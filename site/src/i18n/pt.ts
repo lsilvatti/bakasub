@@ -19,7 +19,7 @@ export const pt = {
   'hero.titleStrong': 'Extraia, traduza com IA e remuxe',
   'hero.titleRest': 'as legendas dos seus vídeos .mkv.',
   'hero.lead':
-    'Um app desktop que roda na sua própria máquina. Use sua chave do OpenRouter; seus arquivos nunca saem do seu computador.',
+    'Um app desktop que roda na sua própria máquina. Use sua chave do OpenRouter. O vídeo nunca é enviado; o texto da legenda vai para o OpenRouter.',
   'download.windows': 'Baixar para Windows (.exe)',
   'download.linux': 'Baixar para Linux (.AppImage)',
   'download.others': 'Outras versões',
@@ -61,6 +61,9 @@ export const pt = {
   'features.memory.title': 'Lembra o que já traduziu',
   'features.memory.body':
     'As linhas traduzidas ficam num cache local, então reprocessar um arquivo, ou outro com as mesmas linhas, sai quase de graça.',
+  'features.opensubtitles.title': 'Funciona quando o vídeo não tem legenda',
+  'features.opensubtitles.body':
+    'Use um arquivo de legenda seu ou busque no OpenSubtitles pelo app, e traduza como qualquer outra.',
   'features.tmdb.title': 'Sabe o que você está assistindo',
   'features.tmdb.body':
     'Lê o nome do release e pode buscar a sinopse e os dados do episódio no TMDB para melhorar a tradução.',
@@ -72,8 +75,8 @@ export const pt = {
   'features.tags.title': 'Não mexe na formatação',
   'features.tags.body':
     'Só o texto vai ao modelo: timestamps, estilos e tags voltam exatamente onde estavam.',
-  'features.privacy.title': 'Fica no seu computador',
-  'features.privacy.body': 'Sem conta, sem telemetria. Sua chave e seus arquivos ficam na sua máquina.',
+  'features.privacy.title': 'Sem conta, sem telemetria',
+  'features.privacy.body': 'Sua chave, o cache e os logs ficam na sua máquina. O vídeo nunca é enviado.',
   'pipeline.kicker': 'Como funciona',
   'pipeline.title': 'Três etapas, um job',
   'pipeline.lead':
@@ -97,13 +100,16 @@ export const pt = {
   'privacy.telemetry.title': 'Sem telemetria',
   'privacy.telemetry.body':
     'Os logs ficam na sua máquina. O arquivo de log exportado esconde sua API key e troca sua pasta pessoal por ~.',
-  'privacy.local.title': 'Chave e arquivos ficam locais',
+  'privacy.local.title': 'Chave e dados ficam locais',
   'privacy.local.body':
     'Sua chave é guardada criptografada no chaveiro do sistema, quando houver um. Configurações, cache e logs ficam na sua pasta de dados do usuário.',
   'privacy.sentTitle': 'O que sai do seu computador',
   'privacy.sent.openrouter':
-    'O OpenRouter recebe o texto das legendas a traduzir, suas notas, as instruções do preset e o glossário. Timestamps e tags não são enviados.',
+    'O OpenRouter recebe o texto das legendas a traduzir com as falas vizinhas como contexto, suas notas, as instruções do preset e o glossário, e a sinopse do TMDB se você incluí-la. Timestamps e tags não são enviados.',
   'privacy.sent.tmdb': 'O TMDB recebe o título extraído do nome do arquivo, só se você adicionar uma chave do TMDB.',
-  'privacy.sent.none': 'Nada é enviado até você iniciar um job.',
+  'privacy.sent.opensubtitles':
+    'O OpenSubtitles, só se você adicionar a chave dele e abrir a busca, recebe o título, a temporada e o episódio extraídos do nome do arquivo, uma impressão digital do vídeo (o tamanho e um checksum dos primeiros e últimos 64 KiB) e, se você entrou na conta, suas credenciais.',
+  'privacy.sent.github':
+    'O GitHub é consultado para verificar atualizações do app e ler o manifesto dos downloads do mkvtoolnix e do ffmpeg. As ferramentas vêm dos sites dos próprios autores e são conferidas pelo SHA-256 desse manifesto.',
   'privacy.guideLink': 'Leia as notas completas de privacidade no guia do usuário (em inglês)'
 } as const satisfies Dictionary

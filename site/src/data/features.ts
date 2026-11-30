@@ -9,10 +9,11 @@ export interface ContentItem {
   body: TranslationKey
 }
 
-/** The seven points of the README "What it does" list, in reading order. */
+/** The README "What it does" list, in reading order (translation and the MKV workflow live in the lead and the pipeline). */
 export const features = [
   { id: 'cost', icon: 'receipt', title: 'features.cost.title', body: 'features.cost.body' },
   { id: 'memory', icon: 'database', title: 'features.memory.title', body: 'features.memory.body' },
+  { id: 'opensubtitles', icon: 'search', title: 'features.opensubtitles.title', body: 'features.opensubtitles.body' },
   { id: 'tmdb', icon: 'film', title: 'features.tmdb.title', body: 'features.tmdb.body' },
   { id: 'presets', icon: 'book', title: 'features.presets.title', body: 'features.presets.body' },
   { id: 'batch', icon: 'layers', title: 'features.batch.title', body: 'features.batch.body' },
@@ -32,4 +33,9 @@ export const privacyPoints = [
   { id: 'local', icon: 'key', title: 'privacy.local.title', body: 'privacy.local.body' }
 ] as const satisfies readonly ContentItem[]
 
-export const privacySent = ['privacy.sent.openrouter', 'privacy.sent.tmdb', 'privacy.sent.none'] as const satisfies readonly TranslationKey[]
+export const privacySent = [
+  'privacy.sent.openrouter',
+  'privacy.sent.tmdb',
+  'privacy.sent.opensubtitles',
+  'privacy.sent.github'
+] as const satisfies readonly TranslationKey[]
