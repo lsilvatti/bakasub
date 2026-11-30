@@ -35,6 +35,7 @@ function setup(o: {
   link?: string
   body?: string | Uint8Array
   status?: number
+  route?: (url: string) => Response
 }): {
   service: SubtitleSourceService
   search: ReturnType<typeof vi.fn>
@@ -46,8 +47,8 @@ function setup(o: {
     p.moviehash ? (o.byHash ?? []) : (o.byQuery ?? [])
   )
   const requestDownload = vi.fn(async () => ({ link: o.link ?? LINK, remaining: 9 }))
-  const fetch = vi.fn(
-    async () => new Response((o.body ?? SRT) as BodyInit, { status: o.status ?? 200 })
+  const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async (url) =>
+    o.route ? o.route(url) : new Response((o.body ?? SRT) as BodyInit, { status: o.status ?? 200 })
   )
   const cacheDir = join(dir, 'cache')
   return {
@@ -165,6 +166,70 @@ describe('download', () => {
     const gone = setup({ status: 410 })
     await expect(gone.service.download(5)).rejects.toMatchObject({ code: 'NETWORK' })
     expect(existsSync(gone.cacheDir)).toBe(false)
+  })
+})
+
+describe('download redirects', () => {
+  const hop = (location: string | null, status = 302): Response =>
+    new Response(null, { status, headers: location === null ? {} : { location } })
+  const fetchedUrls = (fetch: ReturnType<typeof vi.fn>): string[] =>
+    fetch.mock.calls.map((c) => c[0] as string)
+
+  it('follows allowed hops, relative ones included, with one deadline for the chain', async () => {
+    const { service, fetch, cacheDir } = setup({
+      route: (url) =>
+        url === LINK
+          ? hop('https://dl.opensubtitles.org/a/file.srt', 301)
+          : url === 'https://dl.opensubtitles.org/a/file.srt'
+            ? hop('../b/file.srt', 307)
+            : new Response(SRT)
+    })
+    await expect(service.download(3)).resolves.toMatchObject({ cached: false })
+    expect(fetchedUrls(fetch)).toEqual([
+      LINK,
+      'https://dl.opensubtitles.org/a/file.srt',
+      'https://dl.opensubtitles.org/b/file.srt'
+    ])
+    const inits = fetch.mock.calls.map((c) => c[1] as RequestInit)
+    expect(inits.every((i) => i.redirect === 'manual')).toBe(true)
+    expect(new Set(inits.map((i) => i.signal)).size).toBe(1)
+    expect(readdirSync(cacheDir)).toEqual(['3.srt'])
+  })
+
+  it.each([
+    ['another host', 'https://evil.example/file.srt'],
+    ['plain HTTP', 'http://dl.opensubtitles.org/file.srt'],
+    ['credentials', 'https://u:p@dl.opensubtitles.org/file.srt'],
+    ['a relative scheme-less host', '//evil.example/file.srt']
+  ])('a hop to %s is never requested and nothing is cached', async (_, location) => {
+    const { service, fetch, cacheDir } = setup({
+      route: (url) => (url === LINK ? hop(location) : new Response(SRT))
+    })
+    await expect(service.download(4)).rejects.toMatchObject({ code: 'NETWORK' })
+    expect(fetchedUrls(fetch)).toEqual([LINK])
+    expect(existsSync(cacheDir)).toBe(false)
+  })
+
+  it('a redirect without Location fails', async () => {
+    const { service, fetch, cacheDir } = setup({ route: () => hop(null) })
+    await expect(service.download(6)).rejects.toMatchObject({ code: 'NETWORK' })
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(existsSync(cacheDir)).toBe(false)
+  })
+
+  it('three hops are followed, a fourth fails', async () => {
+    const chain = (hops: number) => (url: string) => {
+      const n = Number(new URL(url).searchParams.get('n') ?? 0)
+      return n < hops ? hop(`${LINK}?n=${n + 1}`) : new Response(SRT)
+    }
+    const ok = setup({ route: chain(3) })
+    await expect(ok.service.download(7)).resolves.toMatchObject({ cached: false })
+    expect(ok.fetch).toHaveBeenCalledTimes(4)
+
+    const tooMany = setup({ route: chain(4) })
+    await expect(tooMany.service.download(8)).rejects.toMatchObject({ code: 'NETWORK' })
+    expect(tooMany.fetch).toHaveBeenCalledTimes(4)
+    expect(readdirSync(tooMany.cacheDir)).not.toContain('8.srt')
   })
 })
 
