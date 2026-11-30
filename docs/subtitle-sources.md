@@ -55,6 +55,13 @@ Before saving a key, the client checks it with a search for a random query that 
 
 The account is optional and raises the daily download quota. It is stored as `opensubtitles.login`, a JSON `{ username, password }` in the vault, and saved only after OpenSubtitles accepts the login. The password has to be kept because the session token lasts about a day. The token itself is never written to disk. The API takes the user name, and an email is refused.
 
+Logging out (or clearing the API key) cannot be undone by a login still in flight. The session keeps a generation counter that every `login()` and `logout()` increments, and drops its token and pending re-login at the same time. A login that finishes in another generation discards its result:
+
+- a background re-login returns no token, so the call that waited on it runs anonymously and nothing is kept;
+- an explicit login neither stores the credentials nor keeps the token, and fails with `CANCELLED` instead of reporting success. A newer login supersedes an older one the same way.
+
+Vault writes go through one queue, so the `delete` of a logout always runs after a `set` already under way, and a `set` queued after a logout is skipped. The request to `/login` itself is not cancelled.
+
 The API key, the password and every token are given to the log redactor before the first request that carries them.
 
 Every request sends `User-Agent: BakaSub v<version>`, which the API requires. It contains no user data.

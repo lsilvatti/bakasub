@@ -7,6 +7,7 @@ function setup(stored: string | null = null): {
   session: OpenSubtitlesSession
   login: ReturnType<typeof vi.fn>
   store: { value: string | null }
+  loginStore: LoginStore
   secrets: string[]
 } {
   const store = { value: stored }
@@ -26,6 +27,7 @@ function setup(stored: string | null = null): {
     }),
     login,
     store,
+    loginStore,
     secrets
   }
 }
@@ -107,5 +109,72 @@ describe('OpenSubtitlesSession', () => {
     const broken = setup('{not json')
     expect(await broken.session.username()).toBeNull()
     expect(await broken.session.run(async (a) => a ?? 'anonymous')).toBe('anonymous')
+  })
+
+  describe('logout during an in-flight login', () => {
+    function deferred<T>(): { promise: Promise<T>; resolve: (v: T) => void } {
+      let resolve!: (v: T) => void
+      const promise = new Promise<T>((r) => (resolve = r))
+      return { promise, resolve }
+    }
+
+    it('re-login: the late token is discarded and the next call is anonymous', async () => {
+      const { session, login } = setup(CREDS)
+      const gate = deferred<OpenSubtitlesAuth>()
+      login.mockImplementationOnce(() => gate.promise)
+      const inFlight = session.run(async (a) => a?.token ?? 'anonymous')
+      await vi.waitFor(() => expect(login).toHaveBeenCalledTimes(1))
+      await session.logout()
+      gate.resolve({ token: 'stale' })
+      expect(await inFlight).toBe('anonymous')
+      expect(await session.run(async (a) => a?.token ?? 'anonymous')).toBe('anonymous')
+      expect(login).toHaveBeenCalledTimes(1)
+    })
+
+    it('explicit login: nothing is stored, no token is kept, and it is not reported as success', async () => {
+      const { session, login, store } = setup()
+      const gate = deferred<OpenSubtitlesAuth>()
+      login.mockImplementationOnce(() => gate.promise)
+      const inFlight = session.login('u', 'hunter2-long')
+      await vi.waitFor(() => expect(login).toHaveBeenCalledTimes(1))
+      await session.logout()
+      gate.resolve({ token: 'stale' })
+      await expect(inFlight).rejects.toMatchObject({ code: 'CANCELLED' })
+      expect(store.value).toBeNull()
+      expect(await session.run(async (a) => a?.token ?? 'anonymous')).toBe('anonymous')
+    })
+
+    it('logout while the vault is writing: the delete runs after the write and wins', async () => {
+      const { session, store, loginStore } = setup()
+      const gate = deferred<void>()
+      const set = loginStore.set
+      let writing = false
+      loginStore.set = async (v) => {
+        writing = true
+        await gate.promise
+        await set(v)
+      }
+      const inFlight = session.login('u', 'hunter2-long')
+      await vi.waitFor(() => expect(writing).toBe(true))
+      const out = session.logout()
+      gate.resolve()
+      await out
+      await expect(inFlight).rejects.toMatchObject({ code: 'CANCELLED' })
+      expect(store.value).toBeNull()
+      expect(await session.run(async (a) => a?.token ?? 'anonymous')).toBe('anonymous')
+    })
+
+    it('a newer login supersedes an older one', async () => {
+      const { session, login, store } = setup()
+      const gate = deferred<OpenSubtitlesAuth>()
+      login.mockImplementationOnce(() => gate.promise)
+      const first = session.login('old', 'hunter2-long')
+      await vi.waitFor(() => expect(login).toHaveBeenCalledTimes(1))
+      await session.login('new', 'other-password')
+      gate.resolve({ token: 'stale' })
+      await expect(first).rejects.toMatchObject({ code: 'CANCELLED' })
+      expect(JSON.parse(store.value!)).toMatchObject({ username: 'new' })
+      expect(await session.run(async (a) => a?.token)).toBe('token-1')
+    })
   })
 })
