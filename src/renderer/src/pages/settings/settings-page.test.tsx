@@ -163,19 +163,19 @@ describe('Settings', () => {
   it('advanced: parallel settings show the recommended band and warn outside it', async () => {
     const { update } = setup()
     await tab('Advanced')
-    const perJob = await screen.findByLabelText('Parallel stretches per file')
+    const perJob = await screen.findByLabelText('Parallel requests per file')
     expect(screen.getByText('Recommended: 2 to 4')).toBeTruthy()
-    expect(screen.queryByText(/stretches may read less consistently/)).toBeNull()
-    expect(screen.queryByText(/some stretches will wait/)).toBeNull()
+    expect(screen.queryByText(/translation may read less consistently/)).toBeNull()
+    expect(screen.queryByText(/Some requests will wait/)).toBeNull()
 
     await userEvent.clear(perJob)
     await userEvent.type(perJob, '6')
     // Avisa enquanto digita, antes de salvar; não bloqueia.
-    expect(screen.getByText(/stretches may read less consistently/)).toBeTruthy()
+    expect(screen.getByText(/translation may read less consistently/)).toBeTruthy()
     await userEvent.tab()
     expect(update).toHaveBeenCalledWith({ 'llm.concurrency.perJob': 6 })
     // 2 jobs × 6 = 12 requisições contra um teto de 8.
-    expect(await screen.findByText(/2 jobs × 6 stretches = 12 requests/)).toBeTruthy()
+    expect(await screen.findByText(/2 jobs × 6 requests = 12, above the limit of 8/)).toBeTruthy()
 
     const free = screen.getByLabelText('Simultaneous requests (free models)')
     await userEvent.clear(free)

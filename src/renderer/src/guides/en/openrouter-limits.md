@@ -49,7 +49,7 @@ In **Settings → Advanced** you can change how BakaSub paces and retries reques
 | Attempts after errors                      | 3          | raise it on an unstable connection                                             |
 | First wait / longest wait between attempts | 1 s / 30 s | raise them on an unstable connection                                           |
 | Extra rounds for a failed part of the file | 2          | set 0 to fail right away instead of waiting minutes                            |
-| Parallel stretches per file                | 4          | 1 translates in sequence; above 4, more cuts in the file                       |
+| Parallel requests per file                 | 4          | 1 translates in sequence; above 4, more cuts in the file                       |
 | Simultaneous requests (paid models)        | 8          | lower it if a provider keeps asking to slow down or your balance is low        |
 | Simultaneous requests (free models)        | 3          | above 3 only causes waits at the 20-per-minute limit                           |
 

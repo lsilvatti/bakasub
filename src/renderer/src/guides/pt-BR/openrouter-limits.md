@@ -49,7 +49,7 @@ Em **Configurações → Avançado** você pode mudar como o BakaSub espaça e r
 | Tentativas após erros                               | 3          | aumente se a conexão for instável                                         |
 | Primeira espera / maior espera entre tentativas     | 1 s / 30 s | aumente se a conexão for instável                                         |
 | Rodadas extras para uma parte do arquivo que falhou | 2          | use 0 para falhar na hora em vez de esperar minutos                       |
-| Trechos em paralelo por arquivo                     | 4          | 1 traduz em sequência; acima de 4, mais cortes no arquivo                 |
+| Requisições em paralelo por arquivo                 | 4          | 1 traduz em sequência; acima de 4, mais cortes no arquivo                 |
 | Requisições simultâneas (modelos pagos)             | 8          | diminua se o provedor vive pedindo calma ou se o seu saldo é baixo        |
 | Requisições simultâneas (modelos gratuitos)         | 3          | acima de 3 só gera esperas pelo limite de 20 por minuto                   |
 

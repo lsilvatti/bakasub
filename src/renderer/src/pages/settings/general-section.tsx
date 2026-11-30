@@ -53,7 +53,6 @@ export function GeneralSection(): React.JSX.Element {
 
       <NumberSetting
         label={t('settings.general.concurrency')}
-        description={t('settings.general.concurrencyHint')}
         help={t('help.concurrency')}
         value={concurrency}
         min={1}
@@ -159,11 +158,7 @@ function SourceLangs(): React.JSX.Element {
   const name = (tag: string): string => languageName(tag, i18n.language)
   const available = TARGET_LANGUAGES.filter((l) => !langs.includes(l))
   return (
-    <SettingRow
-      label={t('settings.general.sourceLangs')}
-      description={t('settings.general.sourceLangsHint')}
-      help={t('help.sourceLangs')}
-    >
+    <SettingRow label={t('settings.general.sourceLangs')} help={t('help.sourceLangs')}>
       {/* An ordered list: position matters (first match wins), so it reads as a ranking. */}
       <div className="grid w-64 gap-2">
         <ol className="grid divide-y rounded-md border bg-background/40">

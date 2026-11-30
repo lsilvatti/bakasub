@@ -29,7 +29,6 @@ export function GlossaryEditor({
         {t('presets.glossary.title')}
         <HelpTip>{t('help.glossary')}</HelpTip>
       </legend>
-      <p className="text-xs text-muted-foreground">{t('presets.glossary.hint')}</p>
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('presets.glossary.empty')}</p>
       ) : (
@@ -57,7 +56,7 @@ export function GlossaryEditor({
                     value={r.target}
                     maxLength={PRESET_LIMITS.target}
                     readOnly={readOnly}
-                    placeholder={t('presets.glossary.targetPlaceholder')}
+                    placeholder={i === 0 ? t('presets.glossary.targetPlaceholder') : undefined}
                     aria-invalid={err === 'targetOrRule' || undefined}
                     onChange={(e) => set(i, { target: e.target.value })}
                   />
@@ -66,7 +65,7 @@ export function GlossaryEditor({
                     value={r.rule}
                     maxLength={PRESET_LIMITS.rule}
                     readOnly={readOnly}
-                    placeholder={t('presets.glossary.rulePlaceholder')}
+                    placeholder={i === 0 ? t('presets.glossary.rulePlaceholder') : undefined}
                     aria-invalid={err === 'targetOrRule' || undefined}
                     onChange={(e) => set(i, { rule: e.target.value })}
                   />

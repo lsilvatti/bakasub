@@ -282,11 +282,10 @@ export const common: LocaleShape<typeof en> = {
       noGlossary: 'Sem glossário',
       style: 'Estilo',
       model: 'Modelo',
-      modelHint: 'Só seus modelos favoritos aparecem. Gerencie em Modelos.',
       language: 'Traduzir para',
-      languageHint: 'Gerencie seus idiomas em Idiomas.',
       notes: 'Notas para o tradutor (opcional)',
-      notesHint: 'Personagens, nomes, tom, tudo que a IA deve saber. {{count}}/{{max}}',
+      notesCount: '{{count}}/{{max}}',
+      notesTooLong: 'Longo demais: {{count}}/{{max}} caracteres.',
       notesPlaceholder: 'ex.: Frieren é uma maga elfa; mantenha honoríficos como -san.'
     },
     output: {
@@ -534,7 +533,7 @@ export const common: LocaleShape<typeof en> = {
       cached: 'Do cache',
       active: 'Em andamento',
       failed: 'Não traduzido',
-      lanes: '{{count}} trechos em paralelo'
+      lanes: '{{count}} em paralelo'
     },
     cost: 'US$ {{value}} até agora',
     confirm: 'Traduzir',
@@ -896,14 +895,11 @@ export const common: LocaleShape<typeof en> = {
       defaultPreset: 'Preset padrão',
       defaultPresetHint: 'Preset selecionado quando você começa uma tradução.',
       concurrency: 'Jobs ao mesmo tempo',
-      concurrencyHint: 'Mais jobs terminam antes, mas dividem os mesmos limites do OpenRouter.',
       autoConfirm: 'Traduzir sem perguntar abaixo de',
       autoConfirmHint:
-        'Pula a confirmação de custo quando a estimativa máxima fica abaixo deste valor. Vazio: sempre perguntar.',
+        'Abaixo deste custo estimado, os jobs começam sem perguntar. Deixe vazio para sempre perguntar.',
       always: 'Sempre perguntar',
       sourceLangs: 'Idiomas de origem preferidos',
-      sourceLangsHint:
-        'Usados para escolher a faixa de legenda de um vídeo automaticamente, nesta ordem.',
       verbose: 'Logs detalhados',
       verboseHint: 'Escreve mais detalhes no log. Útil para relatar um problema.',
       notifications: 'Notificações do sistema',
@@ -940,7 +936,7 @@ export const common: LocaleShape<typeof en> = {
       disconnect: 'Sair'
     },
     cache: {
-      body: 'Toda fala traduzida fica guardada, então traduzir o mesmo arquivo de novo (ou um parecido) é instantâneo e gratuito.',
+      body: 'As falas traduzidas ficam guardadas, então traduzir o mesmo arquivo de novo (ou um parecido) sai quase de graça.',
       size: 'Tamanho em disco',
       entries_one: '{{n}} fala',
       entries_other: '{{n}} falas',
@@ -961,7 +957,7 @@ export const common: LocaleShape<typeof en> = {
       required: 'precisa da {{version}}'
     },
     advanced: {
-      body: 'Como o BakaSub espaça e repete as requisições ao OpenRouter. Os padrões seguem os limites do OpenRouter; mude só se tiver um motivo.',
+      body: 'Como o BakaSub espaça e repete as requisições ao OpenRouter. Os padrões seguem os limites dele.',
       quota: 'Modelos gratuitos hoje',
       quotaValue: '{{used}} de {{limit}} requisições usadas',
       quotaUnknown: 'Não foi possível verificar a cota dos modelos gratuitos.',
@@ -995,12 +991,11 @@ export const common: LocaleShape<typeof en> = {
       seconds: 's',
       parallel: 'Tradução em paralelo',
       parallelBody:
-        'O arquivo é dividido em trechos traduzidos ao mesmo tempo. Cada trecho segue em ordem, com o contexto das falas anteriores; os cortes ficam nas pausas entre falas. Não muda o custo.',
+        'Envia várias requisições por arquivo ao mesmo tempo, com cortes nas pausas entre falas. Cada uma leva o contexto das falas anteriores. Não muda o custo.',
       recommended: 'Recomendado: {{min}} a {{max}}',
-      perJob: 'Trechos em paralelo por arquivo',
-      perJobHint: '1 traduz em sequência, como antes.',
+      perJob: 'Requisições em paralelo por arquivo',
       perJobLow: 'Tradução sequencial: bem mais lenta.',
-      perJobHigh: 'Mais cortes no arquivo: pode reduzir a coerência entre trechos.',
+      perJobHigh: 'Mais cortes no arquivo, então a tradução pode ficar menos coerente.',
       paidMaxInFlight: 'Requisições simultâneas (modelos pagos)',
       paidMaxInFlightHint: 'Somando todos os jobs. Diminui sozinho se o provedor pedir calma.',
       paidMaxInFlightLow: 'Limita o paralelismo quando há mais de um job rodando.',
@@ -1012,7 +1007,7 @@ export const common: LocaleShape<typeof en> = {
       freeMaxInFlightLow: 'Tradução sequencial: bem mais lenta.',
       freeMaxInFlightHigh: 'Vai esbarrar no limite de 20 por minuto e gerar esperas.',
       starved:
-        '{{jobs}} jobs × {{perJob}} trechos = {{wanted}} requisições, mas o limite é {{limit}}: alguns trechos vão esperar vaga.',
+        '{{jobs}} jobs × {{perJob}} requisições = {{wanted}}, acima do limite de {{limit}}. Algumas requisições vão esperar vaga.',
       restore: 'Restaurar padrões',
       restored: 'Padrões restaurados.'
     },
@@ -1032,16 +1027,15 @@ export const common: LocaleShape<typeof en> = {
       install: 'Reiniciar e atualizar',
       retry: 'Tentar novamente',
       failed: 'A atualização falhou. Nada foi alterado.',
-      unsupported:
-        'Esta versão não se atualiza sozinha (build de desenvolvimento ou fora de um AppImage/instalador). Baixe a nova versão na página da release.',
+      unsupported: 'Esta versão não se atualiza sozinha. Baixe a nova versão na página da release.',
       devBuild:
-        'Build de desenvolvimento: a atualização pelo app fica desligada e nunca mexe no BakaSub instalado.',
+        'Build de desenvolvimento: a atualização pelo app fica desligada e não mexe no BakaSub instalado.',
       openRelease: 'Abrir a página da release',
       showNotes: 'Ver notas da versão',
       hideNotes: 'Ocultar notas da versão',
       autoCheck: 'Verificar atualizações automaticamente',
       autoCheckHint:
-        'Procura uma versão nova alguns segundos depois de abrir o BakaSub. Nunca baixa nem instala nada sozinho.',
+        'Verifica alguns segundos depois de abrir o BakaSub. Nunca baixa nem instala sozinho.',
       dialogTitle: 'Uma nova versão do BakaSub está disponível',
       dialogVersions: 'Versão {{current}} → {{latest}}',
       dialogPublished: 'Publicada em {{date}}',
@@ -1086,26 +1080,25 @@ export const common: LocaleShape<typeof en> = {
     preset:
       'Um preset reúne como traduzir: instruções de estilo, glossário e temperatura. Os embutidos servem para tipos comuns de mídia; crie os seus em Presets.',
     model:
-      'O modelo de IA que traduz. Preço, velocidade e qualidade variam muito; veja “Como escolher um modelo” em Modelos.',
-    language: 'O idioma para o qual a legenda é traduzida.',
+      'O modelo de IA que traduz. Só seus favoritos aparecem; gerencie em Modelos. Preço, velocidade e qualidade variam muito: veja “Como escolher um modelo” lá.',
+    language: 'Só seus idiomas aparecem. Gerencie em Idiomas.',
     notes:
       'Enviadas para a IA junto com cada parte do arquivo. Fatos curtos funcionam melhor: quem são os personagens, como falam, palavras a manter.',
     temperature:
-      'Quão livre é a tradução. Baixa (0,1–0,3) fica literal e consistente; perto de 0,5 soa mais natural; acima de 1 começa a improvisar.',
+      'Quão livre é a tradução, de 0 a 2. Baixa (0,1–0,3) fica literal e consistente; perto de 0,5 soa mais natural; acima de 1 começa a improvisar.',
     mediaType:
-      'Para que tipo de mídia é este preset. É um rótulo para você e também vai para a IA como contexto.',
+      'Para que tipo de mídia é este preset, com suas palavras (anime, sitcom, documentário…). Também vai para a IA como contexto.',
     prompt:
       'Instruções de tom e registro (formal, casual, manter piadas, adaptar expressões…). As regras fixas que protegem tempo e formatação são adicionadas pelo BakaSub.',
     glossary:
-      'Termos que a IA deve traduzir sempre do mesmo jeito (nomes, lugares, técnicas). Use uma regra para coisas como “manter honoríficos”. Presets prontos não têm glossário: para criar um, duplique um preset existente ou crie um novo.',
+      'Termos que a IA deve traduzir sempre do mesmo jeito (nomes, lugares, técnicas). Cada entrada precisa de uma tradução ou de uma regra, como “manter honoríficos”. Presets prontos não têm glossário: para criar um, duplique um preset existente ou crie um novo.',
     include:
       'Passa para a IA o título, os gêneros e a sinopse (e a do episódio) para nomes e tom saírem certos. Só o título é enviado ao TMDB.',
     concurrency:
-      'Quantos jobs rodam ao mesmo tempo. Cada job faz as próprias requisições, então mais jobs atingem os limites do OpenRouter antes.',
-    autoConfirm:
-      'Quando o custo máximo estimado fica abaixo deste valor, o job começa sem perguntar. A estimativa continua visível na fila.',
+      'Quantos jobs rodam ao mesmo tempo. Mais jobs terminam antes, mas cada um faz as próprias requisições dentro dos mesmos limites do OpenRouter.',
+    autoConfirm: 'Jobs que começam sem perguntar continuam mostrando a estimativa na fila.',
     sourceLangs:
-      'Quando um vídeo tem várias faixas de legenda, o BakaSub escolhe como origem a primeira desta lista.',
+      'Quando um vídeo tem várias faixas de legenda, o BakaSub escolhe como origem o primeiro idioma desta lista.',
     track:
       'A faixa de legenda que será traduzida. Faixas em imagem (PGS, VobSub) não podem ser traduzidas.'
   },
@@ -1139,13 +1132,11 @@ export const common: LocaleShape<typeof en> = {
     field: {
       name: 'Nome',
       mediaType: 'Tipo de mídia',
-      mediaTypeHint: 'Texto livre, ex.: anime, sitcom, documentário.',
       temperature: 'Temperatura',
-      temperatureHint: 'Mais baixa fica mais perto do original; mais alta é mais livre. De 0 a 2.',
       prompt: 'Instruções de estilo',
-      promptHint: 'Tom, registro, o que manter ou adaptar. {{count}}/{{max}}',
+      promptHint: '{{count}}/{{max}}',
       promptLanguageTip:
-        'Dica: escreva estas instruções em inglês, mesmo traduzindo para outro idioma. Os modelos seguem instruções em inglês com mais precisão; o idioma de destino é definido no job.'
+        'Escreva em inglês, seja qual for o idioma de destino. Os modelos seguem instruções em inglês com mais precisão.'
     },
     error: {
       required: 'Obrigatório.',
@@ -1154,7 +1145,6 @@ export const common: LocaleShape<typeof en> = {
     },
     glossary: {
       title: 'Glossário',
-      hint: 'Nomes e termos que a IA deve seguir. Cada entrada precisa de uma tradução ou de uma regra.',
       source: 'Termo',
       target: 'Tradução',
       rule: 'Regra',

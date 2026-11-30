@@ -204,7 +204,6 @@ function ParallelSettings(): React.JSX.Element {
       <div className="divide-y">
         <NumberSetting
           label={t('settings.advanced.perJob')}
-          description={t('settings.advanced.perJobHint')}
           value={perJob}
           min={1}
           max={8}
