@@ -101,7 +101,7 @@ describe('search', () => {
 
   it('merges without duplicates, flags hash matches and ranks the most useful first', async () => {
     const { service } = setup({
-      byHash: [file(1, { downloads: 3 })],
+      byHash: [file(1, { downloads: 3, hashMatch: true })],
       byQuery: [
         file(1, { downloads: 3 }),
         file(2, { downloads: 900, machineTranslated: true }),
@@ -115,6 +115,19 @@ describe('search', () => {
     expect(results[0].hashMatch).toBe(true)
     expect(results[1].hashMatch).toBe(false)
     expect(results.find((r) => r.fileId === 5)?.language).toBe('pt-BR')
+  })
+
+  it('a hash search result the API did not confirm gets no flag and no ranking boost', async () => {
+    const { service } = setup({
+      byHash: [file(1, { downloads: 1 }), file(2, { downloads: 2, hashMatch: true })],
+      byQuery: [file(1, { downloads: 1 }), file(3, { downloads: 900 })]
+    })
+    const { results } = await service.search({ videoPath: video, languages: [] })
+    expect(results.map((r) => [r.fileId, r.hashMatch])).toEqual([
+      [2, true],
+      [3, false],
+      [1, false]
+    ])
   })
 
   it('the video goes through the path guard', async () => {

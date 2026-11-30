@@ -72,10 +72,10 @@ Every request sends `User-Agent: BakaSub v<version>`, which the API requires. It
 
 `subtitles:search` takes the video path, the languages, and optionally `query`, `season` and `episode`. It sends two requests in parallel:
 
-1. One by movie hash, which is the file size plus a 64-bit sum of the first and last 64 KiB. These results were made for this exact release, so their timing matches.
+1. One by movie hash, which is the file size plus a 64-bit sum of the first and last 64 KiB. A result the API confirms for that hash was made for this exact release, so its timing matches.
 2. One by title. It uses the user's query when there is one. Otherwise it uses the title, season and episode parsed from the file name (`media-context/release-name.ts`).
 
-The service merges the results by file id and flags the hash matches. It orders them by hash match, then human over machine translation, then trusted uploader, then download count. The response includes what was searched, so the form can show it and the user can refine it.
+The service merges the results by file id. A result counts as a hash match ("Made for this file") only when its `moviehash_match` is `true`; coming from the hash search is not enough, and an item with the field `false` or absent gets neither the badge nor the ranking boost. In the live API (2026-11-30) every item of a hash search with hits had `true`, title searches omit the field, and no `false` item was observed. The service orders the results by hash match, then human over machine translation, then trusted uploader, then download count. The response includes what was searched, so the form can show it and the user can refine it.
 
 Query parameters are sent lower-cased and sorted, because the API redirects otherwise. Searching spends no download quota. A file smaller than 64 KiB has no hash and is searched by title only.
 

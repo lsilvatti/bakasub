@@ -44,13 +44,13 @@ function rank(a: SubtitleSearchResult, b: SubtitleSearchResult): number {
   )
 }
 
-function toResult(f: OpenSubtitlesFile, hashMatch: boolean): SubtitleSearchResult {
+function toResult(f: OpenSubtitlesFile): SubtitleSearchResult {
   return {
     fileId: f.fileId,
     release: f.release,
     language: canonicalTag(f.language) ?? f.language,
     downloads: f.downloads,
-    hashMatch: hashMatch || f.hashMatch,
+    hashMatch: f.hashMatch,
     hearingImpaired: f.hearingImpaired,
     machineTranslated: f.machineTranslated,
     trusted: f.trusted,
@@ -94,8 +94,9 @@ export class SubtitleSourceService {
     ])
 
     const merged = new Map<number, SubtitleSearchResult>()
-    for (const f of byHash) merged.set(f.fileId, toResult(f, true))
-    for (const f of byQuery) if (!merged.has(f.fileId)) merged.set(f.fileId, toResult(f, false))
+    // The hash search goes first: only its results carry `moviehash_match`.
+    for (const f of [...byHash, ...byQuery])
+      if (!merged.has(f.fileId)) merged.set(f.fileId, toResult(f))
     return {
       query,
       ...(season !== undefined ? { season } : {}),
