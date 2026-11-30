@@ -1,7 +1,7 @@
 import type { InlineLexer } from '../format'
 import { text } from '../nodes'
 import type { Cue, Node } from '../types'
-import { tokenizePayload, type InlineTag } from './payload-codec'
+import { graphemes, tokenizePayload, type InlineTag } from './payload-codec'
 import type { TranslationUnit } from './segmenter'
 import { validateTokens, type Issue } from './validator'
 
@@ -31,7 +31,11 @@ export function applyTranslation<F>(
   const issues = validateTokens(unit.skeleton, tokens, lexInline)
   if (issues.length > 0) return { ok: false, issues }
 
-  const { head, tail, markers, brs, inline } = unit.skeleton
+  const { head, tail, markers, brs, inline, vertical } = unit.skeleton
+  if (vertical) {
+    const body = verticalNodes(translated, vertical.br)
+    return { ok: true, cue: { ...cue, nodes: [...head, ...body, ...tail] } }
+  }
   const middle: Node[] = []
   let brIndex = 0
   let segment = 0
@@ -64,6 +68,20 @@ export function applyTranslation<F>(
   }
   flush()
   return { ok: true, cue: { ...cue, nodes: [...head, ...middle, ...tail] } }
+}
+
+/**
+ * Texto vertical: um caractere por linha e uma linha vazia entre palavras. Aqui o espaço nas
+ * bordas é aparado, porque viraria linhas vazias soltas no letreiro.
+ */
+function verticalNodes(translated: string, br: Node): Node[] {
+  const lines = graphemes(translated.replace(/\s+/g, ' ').trim()).map((g) => (g === ' ' ? '' : g))
+  const out: Node[] = []
+  lines.forEach((line, i) => {
+    if (i > 0) out.push(br)
+    if (line) out.push(text(line))
+  })
+  return out
 }
 
 const LETTER = /\p{L}/u

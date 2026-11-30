@@ -289,6 +289,60 @@ describe('tradução: reinjeção no ASS', () => {
       expect(toTranslationUnit(ev('Olá {\\i1}mundo'))!.payload).toBe('Olá <x1/>mundo')
     })
   })
+
+  describe('texto vertical (uma letra por \\N)', () => {
+    // Letreiro real (Azumanga Daioh S01E01, faixa "KAA Edited"): "All you can eat" em coluna.
+    const HEAD = '{\\fnGomo\\fs60\\pos(40.5,1035)}'
+    const BODY = `${HEAD}A\\Nl\\Nl\\N\\Ny\\No\\Nu\\N\\Nc\\Na\\Nn\\N\\Ne\\Na\\Nt`
+    const ev = (body: string): Cue<unknown> =>
+      cuesOf(parseAss(`[Events]\nDialogue: 0,0:18:04.00,0:18:09.00,D,,0,0,0,,${body}\n`))[0]
+    const lex = assFormat.lexInline
+
+    it('o modelo recebe a frase inteira, sem <br/>', () => {
+      const u = toTranslationUnit(ev(BODY))!
+      expect(u.payload).toBe('All you can eat')
+      expect(u.skeleton.brs).toEqual([])
+      expect(u.skeleton.vertical).toBeDefined()
+    })
+
+    it('a tradução volta em coluna, com qualquer número de letras e as tags intactas', () => {
+      const c = ev(BODY)
+      const u = toTranslationUnit(c)!
+      expect(validateTranslation(u, 'Rodízio livre', lex)).toEqual([])
+      const r = applyTranslation(c, u, 'Rodízio livre', lex)
+      expect(r.ok).toBe(true)
+      if (!r.ok) return
+      expect(nodesRaw(r.cue.nodes)).toBe(`${HEAD}R\\No\\Nd\\Ní\\Nz\\Ni\\No\\N\\Nl\\Ni\\Nv\\Nr\\Ne`)
+    })
+
+    it('tradução idêntica reproduz a linha original', () => {
+      const c = ev(BODY)
+      const r = applyTranslation(c, toTranslationUnit(c)!, 'All you can eat', lex)
+      expect(r.ok && nodesRaw(r.cue.nodes)).toBe(BODY)
+    })
+
+    it('espaços extras na tradução viram uma única linha vazia', () => {
+      const c = ev(BODY)
+      const r = applyTranslation(c, toTranslationUnit(c)!, '  Só   isso ', lex)
+      expect(r.ok && nodesRaw(r.cue.nodes)).toBe(`${HEAD}S\\Nó\\N\\Ni\\Ns\\Ns\\No`)
+    })
+
+    it('<br/> ou \\N do modelo são rejeitados', () => {
+      const u = toTranslationUnit(ev(BODY))!
+      expect(validateTranslation(u, 'Coma<br/>à vontade', lex).map((i) => i.code)).toEqual([
+        'BR_COUNT_MISMATCH'
+      ])
+      expect(validateTranslation(u, 'C\\No\\Nm\\Na', lex).map((i) => i.code)).toEqual([
+        'RAW_NEWLINE'
+      ])
+    })
+
+    it('linhas comuns com quebra não são texto vertical', () => {
+      expect(toTranslationUnit(ev('Oi\\Ntudo bem?'))!.skeleton.vertical).toBeUndefined()
+      expect(toTranslationUnit(ev('A\\NB'))!.payload).toBe('A<br/>B')
+      expect(toTranslationUnit(ev('A\\N{\\i1}B\\NC'))!.skeleton.vertical).toBeUndefined()
+    })
+  })
 })
 
 describe('reparo ASS', () => {
