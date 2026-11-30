@@ -49,6 +49,17 @@ You are assisting a Senior Front-End Engineer / Tech Lead in building "BakaSub",
 - **Docs Directory:** Maintain a `docs/` directory containing detailed markdown explanations of system flows (e.g., IPC communication lifecycle, AST parsing architecture, LLM chunking logic, sidecar management, and database schemas). 
 - **Continuous Update:** The agent must proactively update these documents as the architecture evolves or new features are implemented.
 
+### 7. Interface & Writing
+Before creating or changing any screen, component, style or user-facing string (app, native notifications or website), read `docs/ui-guidelines.md` and meet every rule that applies. It is the single source for visual and writing rules. Invariants:
+- **Solid pink, neutral greys:** pink (cherry blossom) is the only brand colour, with no gradients or glows. Filled pink marks one primary action per screen.
+- **Flat structure:** one 6px radius; borders only for clickable or truly grouped content; chips only for state or alerts.
+- **Domain over decoration:** character comes from real subtitle lines, tags and timecodes (monospace, tabular numbers). The TMDB artwork behind the wizard and queue stays.
+- **Natural copy:** `en` and `pt-BR` each read as written by a native speaker, in the user's words, one term per concept. Field explanations live in the help icon.
+- **Consistent numbers:** one line-count funnel that adds up; formatting follows the app language.
+- **Accurate claims:** privacy and cost text matches `docs/user-guide.md` exactly.
+
+Existing screens that predate these rules are migrated by dedicated tasks; code you add or change complies from the start.
+
 ## Behavior & Code Output Guidelines (Strict Mode)
 - Adopt a natural, objective, and grounded tone.
 - Point out architectural flaws, logical gaps, or concurrency issues in the provided code directly and constructively.

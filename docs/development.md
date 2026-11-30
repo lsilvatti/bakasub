@@ -59,6 +59,7 @@ CI (`.github/workflows/release.yml`) only runs on tags and manual dispatch, so r
 - **External processes**: always through `ProcessRunner` (timeout, SIGTERM → SIGKILL, tracked for shutdown). Never call `child_process` directly.
 - **Database**: change the schema in `src/main/database/schema`, run `npm run db:generate` and commit the migration. See [`database.md`](./database.md).
 - **UI text**: no user-facing text from the Main, only error codes. Strings go through i18next (English is the source language, `pt-BR` is complete), typed keys. See [`renderer.md`](./renderer.md#i18n).
+- **Look and wording**: screens, styles and user-facing strings (app and site) follow [`ui-guidelines.md`](./ui-guidelines.md).
 - **Secrets**: the OpenRouter key never leaves the Main process in clear text, and logs go through the redactor. See [`logging.md`](./logging.md).
 - **Docs**: update the matching file in `docs/` in the same change. `README.md` and `README-pt.md` are for end users; technical detail belongs here.
 

@@ -24,7 +24,7 @@ Details, scripts and conventions: [`docs/development.md`](./docs/development.md)
 1. Fork, then create a branch from `main` (`feat/short-name`, `fix/short-name`).
 2. Keep the change focused. Unrelated refactors and formatting churn make review hard.
 3. Add or update **tests** for what you change. Parser changes need round-trip tests; UI changes use the typed fake `window.api`.
-4. Update the **docs** that describe the code you touched.
+4. Update the **docs** that describe the code you touched. Changes to screens, styles or user-facing text (app or site) follow the [UI and writing guidelines](./docs/ui-guidelines.md).
 5. Run everything locally (CI does not run on pull requests):
 
    ```bash
