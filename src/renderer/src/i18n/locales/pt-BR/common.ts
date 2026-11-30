@@ -939,7 +939,9 @@ export const common: LocaleShape<typeof en> = {
       connect: 'Entrar',
       connecting: 'Entrando…',
       connectedAs: 'Conectado como {{username}}',
-      disconnect: 'Sair'
+      disconnect: 'Sair',
+      opensubtitlesNoKeyring:
+        'Seu sistema não tem chaveiro, então a API key e a senha ficam salvas sem proteção do sistema. Quem tiver acesso à sua conta de usuário neste computador pode lê-las.'
     },
     cache: {
       body: 'As falas traduzidas ficam guardadas, então traduzir o mesmo arquivo de novo (ou um parecido) sai quase de graça.',

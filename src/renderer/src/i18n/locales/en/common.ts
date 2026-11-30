@@ -927,7 +927,9 @@ export const common = {
       connect: 'Sign in',
       connecting: 'Signing in…',
       connectedAs: 'Signed in as {{username}}',
-      disconnect: 'Sign out'
+      disconnect: 'Sign out',
+      opensubtitlesNoKeyring:
+        'Your system has no keyring, so the API key and the password are stored without system protection. Anyone with access to your user account on this computer could read them.'
     },
     cache: {
       body: 'Translated lines are kept, so translating the same file again (or a similar one) is nearly free.',

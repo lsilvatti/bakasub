@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { GuideDialog } from '@renderer/components/common/guide-dialog'
 import { KeyForm } from '@renderer/components/forms/key-form'
+import { NoKeyringWarning } from '@renderer/components/forms/no-keyring-warning'
 import {
   useApiKeyStatus,
   useOpenSubtitlesStatus,
@@ -20,6 +21,8 @@ export function KeysSection(): React.JSX.Element {
   const setTmdb = useSetTmdbKey()
   const os = useOpenSubtitlesStatus()
   const setOs = useSetOpenSubtitlesKey()
+  // The vault protects every secret the same way; the OpenRouter key status reports it.
+  const noKeyring = or.data?.protection === 'none'
   return (
     <div className="grid gap-6">
       <section className="grid gap-2">
@@ -32,7 +35,7 @@ export function KeysSection(): React.JSX.Element {
           label={t('welcome.key.label')}
           placeholder="sk-or-v1-…"
           present={!!or.data?.present}
-          noKeyring={or.data?.protection === 'none'}
+          noKeyring={noKeyring}
           saving={setOr.isPending}
           error={setOr.error}
           onSave={(key) => setOr.mutateAsync(key)}
@@ -67,7 +70,15 @@ export function KeysSection(): React.JSX.Element {
           onSave={(key) => setOs.mutateAsync(key)}
           onRemove={() => setOs.mutate(null)}
         />
-        {os.data?.keyPresent ? <OpenSubtitlesAccount username={os.data.username} /> : null}
+        {os.data?.keyPresent ? (
+          <>
+            <OpenSubtitlesAccount username={os.data.username} />
+            {/* One warning for the key and the password, instead of one per field. */}
+            {noKeyring ? (
+              <NoKeyringWarning>{t('settings.keys.opensubtitlesNoKeyring')}</NoKeyringWarning>
+            ) : null}
+          </>
+        ) : null}
       </section>
     </div>
   )

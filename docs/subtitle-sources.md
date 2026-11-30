@@ -62,6 +62,8 @@ Logging out (or clearing the API key) cannot be undone by a login still in fligh
 
 Vault writes go through one queue, so the `delete` of a logout always runs after a `set` already under way, and a `set` queued after a logout is skipped. The request to `/login` itself is not cancelled.
 
+With vault protection `none` (no OS keyring, see [database](./database.md)), Settings → Keys shows one warning for the API key and the password while a key is saved, signed in or not. The renderer reads the protection from `settings:api-key-status`: it belongs to the vault, not to one secret. Nothing is blocked.
+
 The API key, the password and every token are given to the log redactor before the first request that carries them.
 
 Every request sends `User-Agent: BakaSub v<version>`, which the API requires. It contains no user data.
