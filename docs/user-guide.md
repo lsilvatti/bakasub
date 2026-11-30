@@ -77,7 +77,7 @@ Pick a video and one or more subtitle files. For each subtitle set the language 
 
 ## Queue
 
-Every job appears in the Queue with tabs **All / Active / Needs you / Done**. "Needs you" means awaiting confirmation, failed or interrupted. Select a job to see its progress timeline, cost, outputs, warnings and untranslated lines. Available actions depend on the state: confirm, cancel, retry (resumes from the step that failed), remove. Errors come with an action when possible (for example, no credits opens the OpenRouter credits page, missing tools offers to install them). The status bar shows running and queued counts, the session cost and a countdown when the app waits on rate limits.
+Every job appears in the Queue with tabs **All / Active / Needs you / Done**. "Needs you" means awaiting confirmation, failed or interrupted; "Done" means completed, with or without warnings, so a cancelled job is listed under All only. Select a job to see its progress timeline, cost, outputs, warnings and untranslated lines. Available actions depend on the state: confirm, cancel, retry (resumes from the step that failed), remove. Errors come with an action when possible (for example, no credits opens the OpenRouter credits page, missing tools offers to install them). The status bar shows running and queued counts, the session cost and a countdown when the app waits on rate limits.
 
 ## Presets and glossary
 

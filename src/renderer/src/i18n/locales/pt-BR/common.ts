@@ -598,8 +598,14 @@ export const common: LocaleShape<typeof en> = {
       notRecorded: 'Não registrado'
     },
     attempt: 'tentativa {{n}}',
-    created: 'Adicionado {{when}}',
-    finished: 'Concluído {{when}}',
+    created: 'Adicionado em {{when}}',
+    ended: {
+      completed: 'Concluído em {{when}}',
+      'completed-with-warnings': 'Concluído com avisos em {{when}}',
+      failed: 'Falhou em {{when}}',
+      cancelled: 'Cancelado em {{when}}',
+      interrupted: 'Interrompido em {{when}}, quando o BakaSub fechou'
+    },
     hint: {
       dailyLimit:
         'Os modelos gratuitos zeram às {{time}} (00:00 UTC). Tente de novo nesse horário ou escolha um modelo pago.',

@@ -12,6 +12,7 @@ import { Button } from '@renderer/components/ui/button'
 import { Tooltip } from '@renderer/components/ui/popover'
 import { Progress } from '@renderer/components/ui/tabs'
 import {
+  CLEARABLE_STATUSES,
   matchesFilter,
   useClearCompletedJobs,
   useJobs,
@@ -39,7 +40,7 @@ export function QueuePage(): React.JSX.Element {
   const select = (id: string | undefined): void =>
     void navigate({ search: { job: id }, replace: true })
   const clear = useClearCompletedJobs()
-  const doneCount = jobs.filter((j) => matchesFilter(j, 'done')).length
+  const clearableCount = jobs.filter((j) => CLEARABLE_STATUSES.has(j.status)).length
   const clearDone = (): void =>
     clear.mutate(undefined, {
       onSuccess: ({ removed }) => {
@@ -66,7 +67,7 @@ export function QueuePage(): React.JSX.Element {
                 size="icon"
                 className="size-9"
                 aria-label={t('queue.clearDone')}
-                disabled={doneCount === 0 || clear.isPending}
+                disabled={clearableCount === 0 || clear.isPending}
                 onClick={clearDone}
               >
                 <BrushCleaning />

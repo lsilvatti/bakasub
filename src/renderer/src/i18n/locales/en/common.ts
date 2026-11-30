@@ -590,8 +590,14 @@ export const common = {
       notRecorded: 'Not recorded'
     },
     attempt: 'attempt {{n}}',
-    created: 'Added {{when}}',
-    finished: 'Finished {{when}}',
+    created: 'Added on {{when}}',
+    ended: {
+      completed: 'Done on {{when}}',
+      'completed-with-warnings': 'Done with warnings on {{when}}',
+      failed: 'Failed on {{when}}',
+      cancelled: 'Cancelled on {{when}}',
+      interrupted: 'Interrupted on {{when}} when BakaSub closed'
+    },
     hint: {
       dailyLimit: 'Free models reset at {{time}} (00:00 UTC). Retry then, or pick a paid model.',
       credits: 'Add credits on OpenRouter',
