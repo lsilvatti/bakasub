@@ -14,7 +14,7 @@ export interface FileArtifact {
 
 /** Saídas de cada etapa, persistidas em `jobs.artifacts` (base do retry por etapa). */
 export interface Artifacts {
-  probe?: { tracks: SubtitleTrack[] }
+  probe?: { tracks: SubtitleTrack[]; mp4?: true }
   extract?: {
     files: (FileArtifact & { trackId: number; format: SubtitleTextFormat; language?: string })[]
   }

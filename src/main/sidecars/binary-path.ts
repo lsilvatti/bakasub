@@ -20,8 +20,3 @@ export function buildRuntimeEnv(archiveType: ArchiveType, root: string): Record<
   const libs = [join(root, 'usr', 'lib'), process.env['LD_LIBRARY_PATH']].filter(Boolean)
   return { LD_LIBRARY_PATH: libs.join(':') }
 }
-
-/** Argumentos de sonda por ferramenta (ffmpeg usa `-version`). */
-export function probeArgs(toolName: string): string[] {
-  return toolName === 'ffmpeg' ? ['-version'] : ['--version']
-}

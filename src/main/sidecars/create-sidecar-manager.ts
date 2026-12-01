@@ -3,10 +3,13 @@ import { remote } from '../config/remote'
 import { AppImageExtractor } from './extractors/appimage.extractor'
 import { SevenZipExtractor } from './extractors/seven-zip.extractor'
 import { InstalledRegistry } from './installed-registry'
+import { LastUsedStore } from './last-used-store'
 import { ManifestClient } from './manifest-client'
 import { ProcessRunner } from './process-runner'
 import { SidecarInstaller } from './sidecar-installer'
 import { SidecarManager } from './sidecar-manager'
+import { SystemToolDetector } from './system-tools'
+import { ToolInspector } from './tool-inspector'
 import type { ConsentGate, Log, SidecarDirs } from './types'
 import type { SidecarProgress } from '../../shared/ipc-contract'
 
@@ -16,9 +19,12 @@ export interface SidecarModuleOptions {
   sevenZipPath: string
   consent: ConsentGate
   emitProgress(p: SidecarProgress): void
+  emitChanged?(): void
   log: Log
   platform?: string
   arch?: string
+  /** Ambiente em que as ferramentas do sistema são procuradas (`PATH`). */
+  env?: NodeJS.ProcessEnv
 }
 
 /** Composition root do módulo de sidecars — livre de `electron`, portanto testável em Node puro. */
@@ -53,15 +59,27 @@ export function createSidecarModule(o: SidecarModuleOptions): {
     timeoutMs: remote.manifestTimeoutMs,
     log: o.log
   })
+  const platform = o.platform ?? process.platform
+  const inspector = new ToolInspector(runner, o.log)
+  const system = new SystemToolDetector({
+    platform,
+    env: o.env ?? process.env,
+    inspector,
+    log: o.log
+  })
   const manager = new SidecarManager({
     manifests,
     registry,
     installer,
+    system,
+    inspector,
+    lastUsed: new LastUsedStore(join(o.binDir, 'last-used.json'), o.log),
     consent: o.consent,
     dirs,
-    platform: o.platform ?? process.platform,
+    platform,
     arch: o.arch ?? process.arch,
     emitProgress: o.emitProgress,
+    emitChanged: o.emitChanged,
     log: o.log
   })
   return { manager, runner, manifests }

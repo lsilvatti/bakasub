@@ -1,0 +1,247 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { QueryClient } from '@tanstack/react-query'
+import { createMemoryHistory } from '@tanstack/react-router'
+import { act } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Job, PublicSettings, SidecarReport, SidecarToolStatus } from '@shared/ipc-contract'
+import { i18n } from '@renderer/i18n'
+import { installFakeApi, ok, type FakeApi } from '@renderer/test/fake-api'
+import { App } from './app'
+import { createAppRouter } from './router'
+
+const settings = {
+  'ui.language': 'en',
+  'translation.defaultModel': 'a/b',
+  'translation.defaultTargetLang': 'pt-BR',
+  'models.favorites': ['a/b'],
+  'languages.favorites': ['pt-BR']
+} as unknown as PublicSettings
+
+const tool = (name: string, over: Partial<SidecarToolStatus> = {}): SidecarToolStatus => ({
+  name,
+  required: name !== 'ffmpeg',
+  requiredVersion: name === 'ffmpeg' ? '9.0.2' : '103.0',
+  installedVersion: name === 'ffmpeg' ? '9.1' : '103.0',
+  source: 'system',
+  state: 'ok',
+  path: `/usr/bin/${name}`,
+  lost: null,
+  ...over
+})
+
+const absent = (name: string, over: Partial<SidecarToolStatus> = {}): SidecarToolStatus =>
+  tool(name, { state: 'missing', source: null, path: null, installedVersion: null, ...over })
+
+const report = (tools: SidecarToolStatus[]): SidecarReport => ({
+  checkedAt: '',
+  manifestUpdatedAt: '',
+  offline: false,
+  installDir: '/data/bin',
+  tools,
+  ready: tools.every((t) => !t.required || t.state === 'ok')
+})
+
+const allSystem = report([tool('ffmpeg'), tool('mkvextract'), tool('mkvmerge')])
+const mixed = report([
+  absent('ffmpeg'),
+  tool('mkvextract', { source: 'downloaded', path: '/data/bin/archives/x/mkvextract' }),
+  tool('mkvmerge')
+])
+const lost = report([
+  absent('ffmpeg'),
+  tool('mkvextract'),
+  absent('mkvmerge', {
+    lost: {
+      reason: 'not-found',
+      source: 'system',
+      path: '/usr/bin/mkvmerge',
+      foundVersion: null,
+      minimumVersion: null
+    }
+  })
+])
+
+function setup(
+  path: string,
+  initial: SidecarReport,
+  o: { jobs?: Job[]; onboarded?: boolean; language?: 'en' | 'pt-BR' } = {}
+): FakeApi & {
+  install: ReturnType<typeof vi.fn>
+  set(next: SidecarReport): void
+} {
+  let current = initial
+  const install = vi.fn(() => ok({ outcome: 'declined' as const }))
+  const fake = installFakeApi({
+    app: { onboardingFinished: () => ok({ acknowledged: true as const }) },
+    jobs: { list: () => ok(o.jobs ?? []), get: (id) => ok(o.jobs!.find((j) => j.id === id)!) },
+    sidecars: { check: () => ok(current), install },
+    presets: { list: () => ok([]) },
+    settings: {
+      apiKeyStatus: () => ok({ present: o.onboarded !== false, protection: 'os' as const }),
+      tmdbKeyStatus: () => ok({ present: false }),
+      get: () => ok({ ...settings, 'ui.language': o.language ?? 'en' })
+    }
+  })
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: 30_000 } }
+  })
+  const router = createAppRouter({
+    queryClient,
+    history: createMemoryHistory({ initialEntries: [path] })
+  })
+  render(<App queryClient={queryClient} router={router} />)
+  return { ...fake, install, set: (next) => (current = next) }
+}
+
+afterEach(async () => {
+  cleanup()
+  await i18n.changeLanguage('en')
+})
+
+describe('Settings → Video tools', () => {
+  it('says where each tool comes from, with the path of the system ones and the version', async () => {
+    setup('/settings?tab=tools', mixed)
+    const row = async (name: string): Promise<HTMLElement> =>
+      (await screen.findByText(name, { selector: 'li span' })).closest('li')!
+    const merge = await row('mkvmerge')
+    expect(within(merge).getByText('103.0')).toBeTruthy()
+    expect(within(merge).getByText(/From your system/)).toBeTruthy()
+    expect(within(merge).getByText('/usr/bin/mkvmerge')).toBeTruthy()
+    const extract = await row('mkvextract')
+    expect(within(extract).getByText('Downloaded by BakaSub')).toBeTruthy()
+    expect(within(extract).queryByText(/archives/)).toBeNull()
+    const ffmpeg = await row('ffmpeg')
+    expect(within(ffmpeg).getByText('Optional')).toBeTruthy()
+    // No version for a tool that is not there and will not be downloaded.
+    expect(within(ffmpeg).queryByText('9.0.2')).toBeNull()
+    // ffmpeg missing blocks nothing and is not downloaded.
+    expect(screen.getByText('The tools BakaSub needs for videos are ready.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Install tools' })).toBeNull()
+  })
+
+  it('in Portuguese', async () => {
+    setup('/settings?tab=tools', mixed, { language: 'pt-BR' })
+    expect(await screen.findByText('Baixada pelo BakaSub')).toBeTruthy()
+    expect(screen.getByText(/^Do sistema/)).toBeTruthy()
+  })
+
+  it('installs only the required tools that are missing', async () => {
+    const { install } = setup(
+      '/settings?tab=tools',
+      report([absent('ffmpeg'), tool('mkvextract'), absent('mkvmerge')])
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Install tools' }))
+    expect(install).toHaveBeenCalledWith(['mkvmerge'])
+  })
+})
+
+describe('Welcome', () => {
+  const steps = async (): Promise<string> =>
+    (await screen.findByRole('list', { name: 'Set up BakaSub' })).textContent ?? ''
+
+  it('skips it without ffmpeg, when the tools videos need come from the system', async () => {
+    setup('/welcome', report([absent('ffmpeg'), tool('mkvextract'), tool('mkvmerge')]), {
+      onboarded: false
+    })
+    await waitFor(async () => expect(await steps()).not.toContain('Video tools'))
+    expect(screen.getByText('Step 1 of 4')).toBeTruthy()
+  })
+
+  it('skips the tools step when all three come from the system', async () => {
+    setup('/welcome', allSystem, { onboarded: false })
+    await waitFor(async () => expect(await steps()).not.toContain('Video tools'))
+    expect(screen.getByText('Step 1 of 4')).toBeTruthy()
+  })
+
+  it('moves on if the tools step disappears while it is open', async () => {
+    const fake = setup('/welcome', mixed)
+    await userEvent.click(await screen.findByRole('button', { name: /Video tools/ }))
+    fake.set(allSystem)
+    act(() => fake.emit('sidecars:changed', null))
+    expect(
+      await screen.findByRole('heading', { name: /Recognize what you translate/ })
+    ).toBeTruthy()
+    expect(screen.getByText('Step 4 of 4')).toBeTruthy()
+  })
+
+  it('keeps it when a tool videos need does not', async () => {
+    setup('/welcome', mixed, { onboarded: false })
+    expect(await steps()).toContain('Video tools')
+    expect(screen.getByText('Step 1 of 5')).toBeTruthy()
+  })
+})
+
+describe('lost tool notice', () => {
+  it('on launch says which tool, what happened, and offers the download', async () => {
+    const { install } = setup('/translate', lost)
+    const notice = await screen.findByRole('alert')
+    expect(notice.textContent).toContain('mkvmerge was not found at /usr/bin/mkvmerge.')
+    expect(install).not.toHaveBeenCalled()
+    await userEvent.click(within(notice).getByRole('button', { name: 'Install tools' }))
+    expect(install).toHaveBeenCalledWith(['mkvmerge'])
+  })
+
+  it.each([
+    [
+      { reason: 'not-running' as const, foundVersion: null, minimumVersion: null },
+      'mkvmerge at /usr/bin/mkvmerge no longer runs.'
+    ],
+    [
+      { reason: 'too-old' as const, foundVersion: '90.0', minimumVersion: '103.0' },
+      'mkvmerge at /usr/bin/mkvmerge is version 90.0. BakaSub needs 103.0 or later.'
+    ]
+  ])('explains %o', async (loss, text) => {
+    setup(
+      '/translate',
+      report([
+        absent('mkvmerge', {
+          lost: { source: 'system', path: '/usr/bin/mkvmerge', ...loss }
+        })
+      ])
+    )
+    expect((await screen.findByRole('alert')).textContent).toContain(text)
+  })
+
+  it('stays out of the way when nothing was lost', async () => {
+    setup('/translate', report([absent('mkvmerge'), absent('ffmpeg')]))
+    expect(await screen.findByText('Tools missing')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('appears when the Main reports a tool that stopped being available', async () => {
+    const fake = setup('/translate', allSystem)
+    await screen.findByText(/mkvmerge 103.0/)
+    expect(screen.queryByRole('alert')).toBeNull()
+    fake.set(lost)
+    act(() => fake.emit('sidecars:changed', null))
+    expect(await screen.findByRole('alert')).toBeTruthy()
+  })
+
+  it('a job that failed for the missing tool keeps its error and points to the notice', async () => {
+    const failed = {
+      id: 'a',
+      kind: 'extract',
+      status: 'failed',
+      sourcePath: '/v/a.mkv',
+      outputPath: null,
+      error: { code: 'SIDECAR_MISSING', message: 'x' },
+      warnings: [],
+      progress: { step: null, stepFraction: null },
+      params: {},
+      createdAt: '2026-11-19T10:00:00.000Z',
+      startedAt: null,
+      finishedAt: null
+    } as unknown as Job
+    setup('/queue?job=a', lost, { jobs: [failed] })
+    const error = (await screen.findByText(/mkvtoolnix is not installed/)).closest<HTMLElement>(
+      '[role="alert"]'
+    )!
+    expect(await within(error).findByText('The notice at the top says what happened.')).toBeTruthy()
+    // Said once, with one download button: both belong to the notice.
+    expect(screen.getAllByText('mkvmerge was not found at /usr/bin/mkvmerge.')).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Install tools' })).toHaveLength(1)
+    expect(within(error).queryByRole('button')).toBeNull()
+  })
+})

@@ -204,6 +204,7 @@ async function run(spec: JobSpec): Promise<RunOutcome & { workDir: string }> {
   })
   const runner = new JobRunner({
     mkv: mkv as unknown as StepDeps['mkv'],
+    ffmpeg: {} as StepDeps['ffmpeg'],
     translator: { translate: translatorRun } as unknown as SubtitleTranslator,
     preflight: {
       run: (input, signal) => {

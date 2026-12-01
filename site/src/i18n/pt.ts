@@ -5,9 +5,9 @@ import type { Dictionary } from './en'
  * `satisfies Dictionary` makes a missing key, or a key `en.ts` does not have, a type error.
  */
 export const pt = {
-  'meta.title': 'BakaSub: tradutor de legendas por IA para MKV',
+  'meta.title': 'BakaSub: tradutor de legendas por IA para MKV e MP4',
   'meta.description':
-    'Extraia, traduza com IA e faça o mux das legendas dos seus vídeos .mkv, num app desktop, na sua própria máquina.',
+    'Extraia, traduza com IA e faça o mux das legendas dos seus vídeos .mkv e .mp4, num app desktop, na sua própria máquina.',
   'nav.home': 'Início do BakaSub',
   'nav.docs': 'Docs',
   'nav.docsLabel': 'Docs (em inglês)',
@@ -17,7 +17,7 @@ export const pt = {
   'nav.language': 'Idioma',
   'hero.kicker': 'Tradutor de legendas por IA',
   'hero.titleStrong': 'Extraia, traduza com IA e faça o mux',
-  'hero.titleRest': 'das legendas dos seus vídeos .mkv.',
+  'hero.titleRest': 'das legendas dos seus vídeos .mkv e .mp4.',
   'hero.lead':
     'Um app que roda no seu computador, com a sua chave do OpenRouter. O vídeo nunca é enviado, mas o texto da legenda vai para o OpenRouter.',
   'download.windows': 'Baixar para Windows (.exe)',
@@ -57,7 +57,7 @@ export const pt = {
   'features.kicker': 'O que faz',
   'features.title': 'Feito em torno do arquivo de legenda, não só do texto',
   'features.lead':
-    'Traduz .srt, .ass, .ssa e .vtt com qualquer modelo do OpenRouter e cuida do MKV em volta deles.',
+    'Traduz .srt, .ass, .ssa e .vtt com qualquer modelo do OpenRouter e cuida do vídeo em volta deles.',
   'features.cost.title': 'Mostra o custo antes de você pagar',
   'features.cost.body':
     'Contagem de tokens e estimativa de preço com os preços atuais do OpenRouter, mais a lista do que não será traduzido.',
@@ -88,13 +88,13 @@ export const pt = {
     'Use cada etapa separada ou rode tudo de uma vez. Um arquivo de legenda sozinho vai direto para a tradução.',
   'pipeline.extract.title': 'Extrair',
   'pipeline.extract.body':
-    'Escolha uma faixa de legenda em texto do .mkv e extraia com o mkvtoolnix.',
+    'Escolha uma faixa de legenda em texto de um vídeo .mkv ou .mp4 e salve. Legendas de MP4 perdem parte da formatação.',
   'pipeline.translate.title': 'Traduzir',
   'pipeline.translate.body':
     'As falas vão para o modelo do OpenRouter que você escolheu, com as falas vizinhas como contexto. As que já estão no cache não são enviadas de novo.',
   'pipeline.remux.title': 'Mux',
   'pipeline.remux.body':
-    'Embuta a faixa traduzida no vídeo, mantendo as outras faixas e as fontes anexadas. Ou salve só o arquivo de legenda.',
+    'Embuta a faixa traduzida num novo MKV, mantendo as outras faixas e as fontes anexadas. Ou salve só o arquivo de legenda.',
   'pipeline.stepLabel': 'Etapa',
   'privacy.kicker': 'Privacidade',
   'privacy.title': 'Sua máquina, sua chave, seus arquivos',

@@ -4,7 +4,7 @@
 
 🇬🇧 [English](./README.md) · 🇧🇷 **Português**
 
-**Extraia, traduza com IA e faça o mux das legendas dos seus vídeos `.mkv`**, num app desktop, na sua própria máquina.
+**Extraia, traduza com IA e faça o mux das legendas dos seus vídeos `.mkv` e `.mp4`**, num app desktop, na sua própria máquina.
 
 Windows x64 e Linux x64 · [GPL-3.0](./LICENSE) · [Site](https://bakasub.silvatti.com.br/pt/)
 
@@ -15,7 +15,7 @@ Windows x64 e Linux x64 · [GPL-3.0](./LICENSE) · [Site](https://bakasub.silvat
 ## O que faz
 
 - **Traduz** `.srt`, `.ass`, `.ssa` e `.vtt` com qualquer modelo do [OpenRouter](https://openrouter.ai). Só o texto vai ao modelo: timestamps, estilos e tags voltam exatamente onde estavam.
-- **Cuida de todo o fluxo do MKV**: extrai uma faixa de legenda, traduz e faz o mux no vídeo (ou só salva o arquivo de legenda). Use cada etapa separada ou rode tudo de uma vez.
+- **Cuida de todo o fluxo do vídeo**: extrai uma faixa de legenda, traduz e faz o mux no vídeo (ou só salva o arquivo de legenda). Use cada etapa separada ou rode tudo de uma vez. MP4 vale como origem; o vídeo gravado é sempre MKV, e [parte da formatação das legendas se perde](./docs/user-guide.md#mp4-videos).
 - **Limpa SRT e WebVTT antes de traduzir** (opcional): remove trechos para surdos, tags de estilo e emojis, que ficam fora do resultado.
 - **Mostra o custo antes de você pagar**: contagem de tokens e estimativa de preço com os preços atuais do OpenRouter, mais a lista do que _não_ será traduzido.
 - **Lembra o que já traduziu**: um cache local deixa o reprocessamento de um arquivo quase de graça.
@@ -41,7 +41,7 @@ Você pode conferir o download com o `SHA256SUMS.txt` da mesma versão.
 Você precisa de uma **chave de API do OpenRouter**: crie uma em [openrouter.ai/keys](https://openrouter.ai/keys). Alguns modelos são grátis (com limite diário); os outros são cobrados por uso.
 
 1. Abra o BakaSub. A configuração inicial pede sua chave do OpenRouter, um modelo favorito e padrão, e os idiomas de destino.
-2. Deixe-o baixar o **mkvtoolnix e o ffmpeg** quando pedir (só baixa com o seu consentimento). É o mkvtoolnix que lê e grava `.mkv`. Arquivos de legenda sozinhos não precisam deles.
+2. O BakaSub usa o **mkvtoolnix** do seu sistema (103.0 ou mais novo). Sem ele, deixe o app baixar quando pedir (só baixa com o seu consentimento). É o mkvtoolnix que lê os vídeos e grava `.mkv`. Para extrair legendas de MP4 é preciso também o **ffmpeg**, oferecido do mesmo jeito. Arquivos de legenda sozinhos não precisam de nenhum dos dois.
 3. Opcionalmente, adicione uma chave grátis do [TMDB](https://www.themoviedb.org/settings/api) para enriquecer as traduções com sinopses.
 4. Vá em **Traduzir**, solte um vídeo ou uma legenda, escolha um preset, revise o custo e confirme.
 
@@ -76,4 +76,4 @@ Achou um bug ou tem uma ideia? [Abra uma issue](https://github.com/lsilvatti/bak
 
 ## Licença
 
-O BakaSub é software livre sob a [GNU GPL v3](./LICENSE). ffmpeg e mkvtoolnix são programas separados, baixados por você e executados como processos externos; mantêm suas próprias licenças. Os dados de filmes e séries vêm do TMDB (atribuição exibida no app); este produto usa a API do TMDB, mas não é endossado nem certificado por ele.
+O BakaSub é software livre sob a [GNU GPL v3](./LICENSE). ffmpeg e mkvtoolnix são programas separados, instalados ou baixados por você e executados como processos externos; mantêm suas próprias licenças. Os dados de filmes e séries vêm do TMDB (atribuição exibida no app); este produto usa a API do TMDB, mas não é endossado nem certificado por ele.

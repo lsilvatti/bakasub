@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { Download, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -15,10 +15,13 @@ import {
   useSetOpenSubtitlesKey,
   useSettings
 } from '@renderer/data/settings'
+import { useProbe } from '@renderer/data/media'
 import { useSubtitleDownload, useSubtitleSearch } from '@renderer/data/subtitles'
 import { errorMessage } from '@renderer/i18n/error-message'
+import { frameRatesDiffer } from '@renderer/lib/frame-rate'
 import { languageName } from '@renderer/lib/languages'
 import { cn } from '@renderer/lib/utils'
+import { FrameRateWarning, SyncNotice } from './opensubtitles-sync'
 
 export interface PickedDownload {
   path: string
@@ -125,6 +128,8 @@ function SearchBody({
   const current = request ?? { videoPath, languages: known }
   const search = useSubtitleSearch(current)
   const download = useSubtitleDownload()
+  const videoFps = useProbe(videoPath).data?.fps
+  const warningId = useId()
 
   // Until the search answers (or if it fails), the form shows what the file name says.
   const fromName = parseReleaseName(videoPath)
@@ -164,7 +169,7 @@ function SearchBody({
       onError: (err) => toast.error(errorMessage(err))
     })
 
-  const results = search.data?.results ?? []
+  const results = search.isError ? [] : (search.data?.results ?? [])
 
   return (
     <div className="grid gap-4">
@@ -238,53 +243,66 @@ function SearchBody({
       ) : results.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('opensubtitles.noResults')}</p>
       ) : (
-        <ul className="grid max-h-[45vh] gap-1.5 overflow-y-auto pr-1">
-          {results.map((r) => (
-            <li
-              key={r.fileId}
-              className="flex items-center gap-3 rounded-lg border bg-background/40 px-3 py-2"
-            >
-              <div className="grid min-w-0 flex-1 gap-1">
-                <span className="truncate text-sm font-medium" title={r.release}>
-                  {r.release}
-                </span>
-                <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                  <span>{r.language ? languageName(r.language, i18n.language) : '—'}</span>
-                  <span>{t('opensubtitles.downloads', { count: r.downloads })}</span>
-                  {r.hashMatch ? (
-                    <Badge tone="success">{t('opensubtitles.badge.hashMatch')}</Badge>
-                  ) : null}
-                  {r.trusted ? (
-                    <Badge tone="primary">{t('opensubtitles.badge.trusted')}</Badge>
-                  ) : null}
-                  {r.hearingImpaired ? (
-                    <Badge>{t('opensubtitles.badge.hearingImpaired')}</Badge>
-                  ) : null}
-                  {r.machineTranslated ? (
-                    <Badge tone="warning">{t('opensubtitles.badge.machine')}</Badge>
-                  ) : null}
-                </span>
-              </div>
-              <Button
-                size="sm"
-                disabled={download.isPending}
-                onClick={() => pick(r)}
-                aria-label={t('opensubtitles.useNamed', { name: r.release })}
-              >
-                <Download />
-                {download.isPending && download.variables === r.fileId
-                  ? t('opensubtitles.downloading')
-                  : t('opensubtitles.use')}
-              </Button>
-            </li>
-          ))}
-        </ul>
+        <>
+          <SyncNotice hasHashMatch={results.some((r) => r.hashMatch)} />
+          <ul className="grid max-h-[45vh] gap-1.5 overflow-y-auto pr-1">
+            {results.map((r) => {
+              // A hash match was made for this very file: its listed rate does not question it.
+              const fpsWarning =
+                !r.hashMatch && frameRatesDiffer(r.fps, videoFps)
+                  ? `${warningId}-${r.fileId}`
+                  : undefined
+              return (
+                <li
+                  key={r.fileId}
+                  className="flex items-center gap-3 rounded-lg border bg-background/40 px-3 py-2"
+                >
+                  <div className="grid min-w-0 flex-1 gap-1">
+                    <span className="truncate text-sm font-medium" title={r.release}>
+                      {r.release}
+                    </span>
+                    <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                      <span>{r.language ? languageName(r.language, i18n.language) : '—'}</span>
+                      <span>{t('opensubtitles.downloads', { count: r.downloads })}</span>
+                      {r.hashMatch ? (
+                        <Badge tone="success">{t('opensubtitles.badge.hashMatch')}</Badge>
+                      ) : null}
+                      {r.trusted ? (
+                        <Badge tone="primary">{t('opensubtitles.badge.trusted')}</Badge>
+                      ) : null}
+                      {r.hearingImpaired ? (
+                        <Badge>{t('opensubtitles.badge.hearingImpaired')}</Badge>
+                      ) : null}
+                      {r.machineTranslated ? (
+                        <Badge tone="warning">{t('opensubtitles.badge.machine')}</Badge>
+                      ) : null}
+                    </span>
+                    {fpsWarning ? (
+                      <FrameRateWarning id={fpsWarning} subtitle={r.fps!} video={videoFps!} />
+                    ) : null}
+                  </div>
+                  <Button
+                    size="sm"
+                    disabled={download.isPending}
+                    onClick={() => pick(r)}
+                    aria-label={t('opensubtitles.useNamed', { name: r.release })}
+                    aria-describedby={fpsWarning}
+                  >
+                    <Download />
+                    {download.isPending && download.variables === r.fileId
+                      ? t('opensubtitles.downloading')
+                      : t('opensubtitles.use')}
+                  </Button>
+                </li>
+              )
+            })}
+          </ul>
+        </>
       )}
 
-      <p className="text-xs text-muted-foreground">
-        {t('opensubtitles.syncNote')}
-        {loggedIn ? '' : ` ${t('opensubtitles.quotaNote')}`}
-      </p>
+      {loggedIn ? null : (
+        <p className="text-xs text-muted-foreground">{t('opensubtitles.quotaNote')}</p>
+      )}
     </div>
   )
 }

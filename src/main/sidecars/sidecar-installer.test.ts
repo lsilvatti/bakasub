@@ -1,8 +1,9 @@
-import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppError } from '../errors'
+import { downloadVerified } from './downloader'
 import { realFs, type FsOps } from './fs-resilient'
 import { SidecarInstaller } from './sidecar-installer'
 import type { InstallUnit } from './types'
@@ -154,6 +155,19 @@ describe('SidecarInstaller (escada de recuo no Windows)', () => {
     }
     await install(build(fs))
     expect((await stat(join(final(), 'bin', 'ffmpeg'))).isFile()).toBe(true)
+  })
+
+  it('cópia já extraída que não roda mais é baixada de novo', async () => {
+    await mkdir(join(final(), 'bin'), { recursive: true })
+    await writeFile(join(final(), 'bin', 'ffmpeg'), 'quebrada')
+    runner.run.mockImplementation(async (...args: unknown[]) => {
+      const body = await readFile(args[0] as string, 'utf8')
+      return { code: body === 'quebrada' ? 127 : 0, stderr: '' }
+    })
+    await install(build({}))
+    expect(downloadVerified).toHaveBeenCalledTimes(1)
+    expect(await readFile(join(final(), 'bin', 'ffmpeg'), 'utf8')).toBe('bin')
+    expect(registry.update).toHaveBeenCalledTimes(1)
   })
 
   it('collectGarbage remove .partial-* e tolera EBUSY', async () => {

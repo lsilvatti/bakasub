@@ -62,11 +62,18 @@ describe('native dialogs follow the app language', () => {
     ['pt-BR', 'subtitle', 'Legendas'],
     ['en', 'any', 'Video and subtitles'],
     ['pt-BR', 'any', 'Vídeos e legendas'],
-    ['pt-BR', 'media', 'Matroska']
+    ['en', 'media', 'Video (MKV, MP4)'],
+    ['pt-BR', 'media', 'Vídeo (MKV, MP4)']
   ] as const)('file filter in %s for %s', async (lang, kind, name) => {
     register(lang)
     await invoke('dialog:open-files', { kind })
     expect(showOpenDialog.mock.calls[0][0].filters[0].name).toBe(name)
+  })
+
+  it('the video filter accepts MKV and MP4', async () => {
+    register('en')
+    await invoke('dialog:open-files', { kind: 'media' })
+    expect(showOpenDialog.mock.calls[0][0].filters[0].extensions).toEqual(['mkv', 'mp4'])
   })
 
   it.each([

@@ -12,6 +12,7 @@ export const errors: LocaleShape<typeof en> = {
   UNSUPPORTED_PLATFORM: 'Esta ferramenta não está disponível para o seu sistema.',
   SIDECAR_BUSY: 'As ferramentas de vídeo já estão sendo instaladas. Aguarde terminar.',
   SIDECAR_MISSING: 'O mkvtoolnix não está instalado. Instale para trabalhar com vídeos.',
+  FFMPEG_MISSING: 'O ffmpeg não foi encontrado. Ele é necessário para extrair legendas de MP4.',
   UNKNOWN_TOOL: 'Ferramenta desconhecida. Os detalhes estão nos logs.',
   CANCELLED: 'Cancelado.',
   MEMORY_BUSY: 'O cache de tradução está ocupado. Tente quando as tarefas em andamento terminarem.',

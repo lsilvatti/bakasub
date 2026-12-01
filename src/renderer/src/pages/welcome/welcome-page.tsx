@@ -63,19 +63,28 @@ export function WelcomePage(): React.JSX.Element {
   const qc = useQueryClient()
   const key = useApiKeyStatus().data
   const settings = useSettings().data
-  const toolsReady = !!useSidecarReport().data?.ready
+  const report = useSidecarReport().data
+  const toolsReady = !!report?.ready
+  // Nothing to do there when the tools videos need are already installed on the system.
+  const required = report?.tools.filter((x) => x.required) ?? []
+  const fromSystem = required.length > 0 && required.every((x) => x.source === 'system')
+  const steps = fromSystem ? STEPS.filter((st) => st.id !== 'tools') : STEPS
 
-  const [index, setIndex] = useState(() => {
+  // By id, not position: the tools step can leave the list once the report arrives.
+  const [currentId, setCurrentId] = useState<StepId>(() => {
     // The route loader already put both in the cache.
     const k = qc.getQueryData<ApiKeyStatus>(qk.settings.apiKey())
     const s = qc.getQueryData<PublicSettings>(qk.settings.all())
-    const first = STEPS.findIndex((st) => st.required && !isDone(st.id, k, s, false))
-    return first === -1 ? 0 : first
+    const first = STEPS.find((st) => st.required && !isDone(st.id, k, s, false))
+    return (first ?? STEPS[0]).id
   })
-  const step = STEPS[index]
+  const index = steps.findIndex(
+    (st) => st.id === (fromSystem && currentId === 'tools' ? 'tmdb' : currentId)
+  )
+  const step = steps[index]
   const done = isDone(step.id, key, settings, toolsReady)
-  const last = index === STEPS.length - 1
-  const allRequired = STEPS.every((st) => !st.required || isDone(st.id, key, settings, toolsReady))
+  const last = index === steps.length - 1
+  const allRequired = steps.every((st) => !st.required || isDone(st.id, key, settings, toolsReady))
 
   // One filled button per screen: while the step still waits for its own action (save a key,
   // install the tools), that button is the primary one and the footer stays secondary.
@@ -86,7 +95,7 @@ export function WelcomePage(): React.JSX.Element {
       // Releases the session's auto update check, held while the wizard is open. Best effort.
       void window.api.app.onboardingFinished().catch(() => undefined)
       void navigate({ to: '/translate' })
-    } else setIndex(index + 1)
+    } else setCurrentId(steps[index + 1].id)
   }
 
   return (
@@ -104,19 +113,19 @@ export function WelcomePage(): React.JSX.Element {
             <LanguageSelect id="welcome-language" className="w-full" />
           </div>
           <ol className="grid gap-1" aria-label={t('welcome.title')}>
-            {STEPS.map((st, i) => {
+            {steps.map((st, i) => {
               const ok = isDone(st.id, key, settings, toolsReady)
               // Later required steps open only once the ones before are done.
-              const reachable = STEPS.slice(0, i).every(
-                (p) => !p.required || isDone(p.id, key, settings, toolsReady)
-              )
+              const reachable = steps
+                .slice(0, i)
+                .every((p) => !p.required || isDone(p.id, key, settings, toolsReady))
               return (
                 <li key={st.id}>
                   <button
                     type="button"
                     disabled={!reachable}
                     aria-current={i === index ? 'step' : undefined}
-                    onClick={() => setIndex(i)}
+                    onClick={() => setCurrentId(st.id)}
                     className={cn(
                       'flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm disabled:opacity-40',
                       i === index
@@ -150,7 +159,7 @@ export function WelcomePage(): React.JSX.Element {
         >
           <div className="grid gap-1">
             <span className="text-xs text-muted-foreground">
-              {t('welcome.stepOf', { n: index + 1, total: STEPS.length })}
+              {t('welcome.stepOf', { n: index + 1, total: steps.length })}
             </span>
             <h2 id="welcome-step" className="text-lg font-semibold">
               {t(`welcome.${step.id}.heading`)}

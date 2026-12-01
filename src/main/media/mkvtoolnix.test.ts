@@ -99,6 +99,32 @@ describe('parseIdentify', () => {
   })
 })
 
+describe('parseIdentify: fps do vídeo', () => {
+  const video = (default_duration?: unknown, id = 0): object => ({
+    id,
+    type: 'video',
+    properties: { codec_id: 'V_MPEG4/ISO/AVC', default_duration }
+  })
+  const fps = (...tracks: object[]): number | undefined => parseIdentify({ tracks }).fps
+
+  it('vem do default_duration (ns por quadro)', () => {
+    expect(fps(video(41708333))).toBeCloseTo(23.976, 3)
+    expect(fps(video(40000000))).toBe(25)
+  })
+  it('vale a primeira faixa de vídeo, mesmo sem duração', () => {
+    expect(fps(video(40000000), video(41708333, 1))).toBe(25)
+    expect(fps(video(undefined), video(41708333, 1))).toBeUndefined()
+  })
+  it.each([undefined, 0, -1, '41708333', null])('sem fps com default_duration %s', (v) => {
+    expect(parseIdentify({ tracks: [video(v)] })).not.toHaveProperty('fps')
+  })
+  it('sem faixa de vídeo, sem fps', () => {
+    expect(
+      fps({ id: 0, type: 'audio', properties: { default_duration: 21333333 } })
+    ).toBeUndefined()
+  })
+})
+
 describe('parseGuiLine', () => {
   it('progresso, aviso, erro; o resto é null', () => {
     expect(parseGuiLine('#GUI#progress 42%')).toEqual({ type: 'progress', percent: 42 })
@@ -174,5 +200,55 @@ describe('buildExtractArgs', () => {
         { trackId: 3, output: '/w/3.srt' }
       ])
     ).toEqual(['--gui-mode', '/v/ep.mkv', 'tracks', '2:/w/2.ass', '3:/w/3.srt'])
+  })
+})
+
+/** `mkvmerge -J` 103.0 on an MP4 written by ffmpeg 9: no `codec_id`; `number` is the MP4 track ID. */
+const IDENTIFY_MP4 = {
+  container: { recognized: true, supported: true, type: 'MP4/QuickTime' },
+  tracks: [
+    { id: 0, type: 'video', codec: 'MPEG-4p2', properties: { language: 'und', number: 1 } },
+    { id: 1, type: 'audio', codec: 'AAC', properties: { language: 'und', number: 2 } },
+    { id: 2, type: 'subtitles', codec: 'Timed Text', properties: { language: 'eng', number: 3 } },
+    {
+      id: 3,
+      type: 'subtitles',
+      codec: 'Timed Text',
+      properties: { language: 'por', number: 4, track_name: 'Brasil' }
+    },
+    { id: 4, type: 'subtitles', codec: 'VobSub', properties: { language: 'und', number: 6 } },
+    { id: 5, type: 'subtitles', codec: 'Something else', properties: { number: 7 } },
+    { id: 6, type: 'subtitles', codec: 'Timed Text', properties: { language: 'eng' } }
+  ]
+}
+
+describe('parseIdentify (MP4)', () => {
+  const info = parseIdentify(IDENTIFY_MP4)
+
+  it('marks the file as MP4; Timed Text becomes SRT and keeps the MP4 track ID', () => {
+    expect(info.mp4).toBe(true)
+    expect(info.subtitles[0]).toEqual({
+      id: 2,
+      codecId: 'Timed Text',
+      format: 'srt',
+      streamId: 3,
+      language: 'en',
+      default: false,
+      forced: false
+    })
+    expect(info.subtitles[1]).toMatchObject({ id: 3, format: 'srt', streamId: 4, name: 'Brasil' })
+  })
+
+  it('picture subtitles and unknown codecs are listed as unsupported', () => {
+    expect(info.subtitles[2]).toMatchObject({ format: null, unsupported: 'image-based' })
+    expect(info.subtitles[3]).toMatchObject({ format: null, unsupported: 'no-parser' })
+  })
+
+  it('a Timed Text track without a track ID cannot be extracted', () => {
+    expect(info.subtitles[4]).toMatchObject({ format: null, unsupported: 'no-parser' })
+  })
+
+  it('a Matroska file is not marked as MP4', () => {
+    expect(parseIdentify(IDENTIFY).mp4).toBeUndefined()
   })
 })

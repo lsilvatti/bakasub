@@ -1,6 +1,6 @@
 # Sidecar management
 
-ffmpeg and mkvtoolnix are never bundled. Everything lives in `src/main/sidecars/`, which has **no dependency on `electron`**: `createSidecarModule()` receives paths, the 7za path, a consent gate, a progress emitter and a logger. This allows running the whole flow in plain Node.
+ffmpeg and mkvtoolnix are never bundled: the app uses the copies installed on the system when they are recent enough, and downloads its own otherwise. Everything lives in `src/main/sidecars/`, which has **no dependency on `electron`**: `createSidecarModule()` receives paths, the 7za path, a consent gate, a progress emitter and a logger. This allows running the whole flow in plain Node.
 
 ## Manifests
 
@@ -17,9 +17,41 @@ Fetched by `ManifestClient` from `manifests/sidecar.json` in this repository, th
 
 The ffmpeg URLs point to **versioned builds hosted by third parties** (martin-riedl.de, gyan.dev). The provider may remove old builds: when a URL starts returning 404, bump to the current build. A silently replaced file fails safely with `CHECKSUM_MISMATCH`.
 
+## Sources and order
+
+`tool-catalog.ts` lists what the app knows about each tool, independently of the manifest:
+
+| Tool         | Required | Oldest system version accepted | Version probe |
+| ------------ | -------- | ------------------------------ | ------------- |
+| `mkvmerge`   | yes      | 103.0                          | `--version`   |
+| `mkvextract` | yes      | 103.0                          | `--version`   |
+| `ffmpeg`     | no       | 9.0.2                          | `-version`    |
+
+Each tool resolves on its own, so the three sources can be mixed: **system copy**, then **downloaded copy**, then **download** (only on request, with consent). The minimum applies to system copies only; the downloaded copy stays pinned to the manifest version.
+
+**Optional** (`ffmpeg`, run only to [extract subtitles from MP4](./jobs.md#mp4-sources)): never blocks `ready`, is not part of the "install tools" action and raises no boot notice. Its download is offered where an MP4 needs it and no usable copy exists (`FfmpegMissing`, `sidecars:install ['ffmpeg']`, same consent dialog). It stays in the manifest because published versions require every tool listed there. A second optional tool such as `ffprobe` would become required for those published versions, which is why MP4 tracks are listed with `mkvmerge`.
+
+### System detection (`path-lookup.ts`, `system-tools.ts`)
+
+- Searches every absolute directory of the user's `PATH`, in order, without a shell. On Windows, mkvmerge and mkvextract are then also searched in `%ProgramFiles%\MKVToolNix`, where the official installer puts them without touching `PATH`. Relative and empty entries are ignored. On Windows the variable names are case-insensitive, quotes are stripped and the extensions come from `PATHEXT` (a `.cmd`/`.bat` shim cannot be spawned without a shell, so it is refused and the search goes on).
+- A candidate is accepted only if the probe exits 0 within 15 s, prints a version in the expected format and that version meets the minimum. ffmpeg git snapshots (`N-…`, `2026-01-01-git-…`) carry no release number and are refused. Otherwise the next candidate is tried.
+- There is no checksum for a system binary: the version read is the only gate, and the origin and path are shown in Settings.
+- System binaries do not get the `LD_LIBRARY_PATH` of the extracted AppImages. If BakaSub itself runs as an AppImage, the entries under `$APPDIR` are also removed from the inherited variable.
+- `SystemToolDetector` depends on neither `electron` nor the manifest, so other modes (such as a container using only installed tools) can reuse it.
+
+A custom install folder that is not in `PATH` is not found (choosing the path by hand is not supported).
+
+### Nothing is remembered as truth
+
+`check()` probes everything again; it runs at every launch (without delaying the window) and whenever the interface asks for a report, and logs the origin, path and version of each tool. `ToolInspector` reuses a successful probe within the session only while the file keeps its size and mtime; failures are never cached. A downloaded copy must also run: one that does not counts as missing, and installing again discards the extracted tree and downloads it anew.
+
+`bin/last-used.json` records which copy of each tool worked last. It never decides which binary runs; it only feeds `lost` in the report: a required tool that worked before and has no usable copy now, with the reason (`not-found`, `not-running`, `too-old`). The interface shows it as a notice above every page, with the download action. When `resolve()` fails with `SIDECAR_MISSING`, the Main emits `sidecars:changed` so the report is fetched again.
+
 ## States
 
-`SidecarManager.check()` never downloads. Per tool: `unsupported` (no artifact for platform/arch), `missing` (not registered or binary absent), `outdated` (registered version differs from the manifest: versions are pinned, not "at least"), `ok`.
+`SidecarManager.check()` never downloads. Per tool: `unsupported` (no usable copy and no artifact for platform/arch), `missing` (no usable copy), `outdated` (downloaded copy whose version differs from the manifest: downloaded versions are pinned, not "at least"; it still runs), `ok`. `source` is `system`, `downloaded` or `null`. `ready` is true when `mkvmerge` and `mkvextract` are `ok`.
+
+If the manifest cannot be loaded (no network and no cache, or an invalid one), the report is still produced, marked `offline`, so system and downloaded copies keep working; `install()` raises the error.
 
 ## Install flow
 
@@ -27,11 +59,12 @@ The ffmpeg URLs point to **versioned builds hosted by third parties** (martin-ri
 sidecars:install { tools }
   └─ mutex (SIDECAR_BUSY if another install is running)
   └─ load manifest, compute pending tools (state != ok)
-  └─ group by sha256 into InstallUnits (mkvextract+mkvmerge share one)
+  └─ group by sha256 into InstallUnits (mkvextract+mkvmerge share one; both enter the unit even
+     if only one is pending, because they share one archive directory)
   └─ ConsentGate.confirmDownload()   ← native dialog in Main, default = Cancel
         declined ─► { outcome: 'declined' }, nothing touches the disk
   └─ per unit (independent: one failing unit does not stop the others; the result carries `failures[]`):
-       1. reuse bin/archives/<sha>/ if all binaries already exist
+       1. reuse bin/archives/<sha>/ if all binaries exist and run (a broken copy is deleted)
        2. downloadVerified()  → bin/downloads/<sha>.<ext>
        3. extract into bin/archives/.partial-<sha>-<uuid>
        4. tryPrune(): copy only needed files, probe the copy, adopt it (fallback: full tree)
@@ -78,12 +111,13 @@ Measured: MKVToolNix AppImage 153 MB → 55 MB; Windows MKVToolNix 260 MB → 50
 const { path, env } = await sidecars.resolve('mkvmerge')
 ```
 
-`env` is mandatory for AppImage-derived binaries: without `LD_LIBRARY_PATH=<root>/usr/lib` they fail to load their libraries. Spawn through `ProcessRunner` (optional timeout, SIGTERM → SIGKILL after a grace period, stderr logged, `onStdoutLine` for line-based progress such as mkvtoolnix `--gui-mode`, children tracked and killed by `disposeAll()` on shutdown).
+`path` is absolute and `source` says where it came from. `env` is mandatory for AppImage-derived binaries: without `LD_LIBRARY_PATH=<root>/usr/lib` they fail to load their libraries. Spawn through `ProcessRunner` (optional timeout, SIGTERM → SIGKILL after a grace period, stderr logged, `onStdoutLine` for line-based progress such as mkvtoolnix `--gui-mode`, children tracked and killed by `disposeAll()` on shutdown).
 
 ## Layout under `userData/bin`
 
 ```
 installed.json                 tool → { version, archiveSha256, archiveType, binaryRelativePath, installedAt }
+last-used.json                 tool → { source, path } of the last copy that worked
 archives/<sha256>/             pruned, deduplicated contents
 downloads/<sha256>.<ext>[.part|.part.json]
 ```

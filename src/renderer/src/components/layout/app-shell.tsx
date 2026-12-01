@@ -1,5 +1,6 @@
 import { Outlet, useRouterState } from '@tanstack/react-router'
 import { ErrorBoundary } from '@renderer/components/common/error-boundary'
+import { ToolsNotice } from '@renderer/components/sidecars/tools-notice'
 import { Sidebar } from './sidebar'
 import { StatusBar } from './status-bar'
 
@@ -9,12 +10,15 @@ export function AppShell(): React.JSX.Element {
     <div className="flex h-screen flex-col">
       <div className="flex min-h-0 flex-1">
         <Sidebar />
-        <main className="relative min-w-0 flex-1 overflow-auto">
-          {/* Per page: a broken screen keeps the sidebar and status bar usable. */}
-          <ErrorBoundary resetKey={path}>
-            <Outlet />
-          </ErrorBoundary>
-        </main>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <ToolsNotice />
+          <main className="relative min-h-0 flex-1 overflow-auto">
+            {/* Per page: a broken screen keeps the sidebar and status bar usable. */}
+            <ErrorBoundary resetKey={path}>
+              <Outlet />
+            </ErrorBoundary>
+          </main>
+        </div>
       </div>
       <StatusBar />
     </div>

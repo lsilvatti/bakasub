@@ -11,6 +11,7 @@ import {
   type ExternalSubtitleValue
 } from '@renderer/components/media/external-subtitle'
 import { MediaPanel } from '@renderer/components/media/media-panel'
+import { Mp4Notice } from '@renderer/components/media/mp4-notice'
 import { TrackPicker } from '@renderer/components/media/track-picker'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter } from '@renderer/components/ui/dialog'
@@ -19,6 +20,7 @@ import { useMediaLookup, useProbe } from '@renderer/data/media'
 import { usePresets } from '@renderer/data/presets'
 import { useOutputPrefs } from '@renderer/data/output-prefs'
 import { useSettings } from '@renderer/data/settings'
+import { useNeedsFfmpeg } from '@renderer/data/sidecars'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { existingTarget } from '@renderer/lib/existing-subtitle'
 import { languageName } from '@renderer/lib/languages'
@@ -140,6 +142,15 @@ export function TranslatePage({
   const preview = state.file
     ? { names: outputNames, folder: outputFolder(state.file.path, state.outputDir) }
     : null
+  // An embedded track of an MP4 takes ffmpeg; the originals kept in the new MKV lose formatting.
+  const mp4WithText = isVideo && !!probe?.mp4 && !noUsableTrack
+  const mp4Extracts = mp4WithText && !state.subtitle
+  const mp4KeepsOriginals =
+    mp4WithText &&
+    state.step === 'output' &&
+    outputMode !== 'subtitle' &&
+    state.mux.keepOriginalSubtitles
+  const needsFfmpeg = useNeedsFfmpeg(mp4Extracts) && state.step !== 'file'
   const cleanup = state.cleanup ?? prefs.cleanup
   const cleanable = cleanupSupport([subtitleExt])
 
@@ -253,6 +264,7 @@ export function TranslatePage({
                           value={state.subtitle}
                           onChange={onSubtitle}
                           prominent={noUsableTrack}
+                          mp4={probe.mp4}
                         />
                       ) : null}
                     </>
@@ -312,6 +324,10 @@ export function TranslatePage({
                     />
                   ) : null}
 
+                  {state.step === 'track' || state.step === 'output' || needsFfmpeg ? (
+                    <Mp4Notice extracts={mp4Extracts} keepsOriginals={mp4KeepsOriginals} />
+                  ) : null}
+
                   <div className="flex items-center justify-end gap-2 border-t pt-4">
                     {index > 0 || onSwitchMode ? (
                       <Button
@@ -323,14 +339,18 @@ export function TranslatePage({
                       </Button>
                     ) : null}
                     {last ? (
-                      <Button variant="default" disabled={create.isPending} onClick={start}>
+                      <Button
+                        variant="default"
+                        disabled={needsFfmpeg || create.isPending}
+                        onClick={start}
+                      >
                         {create.isPending ? t('translate.starting') : t('translate.start')}
                       </Button>
                     ) : (
                       <Button
                         // Without a file, "browse" in the drop area is the primary action.
                         variant={state.file ? 'default' : 'outline'}
-                        disabled={!ready}
+                        disabled={!ready || needsFfmpeg}
                         onClick={() => dispatch({ type: 'next', defaults })}
                       >
                         {t('translate.next')}

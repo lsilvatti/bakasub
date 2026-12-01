@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
+import { AppError } from '../errors'
 import { TranslationCancelled } from '../llm/translate-document'
 import type { MkvInfo } from '../media/mkv-probe'
 import type { Artifacts } from './artifacts'
@@ -49,6 +50,7 @@ let workDir: string
 let outDir: string
 let mkv: { probe: Mock; extract: Mock; mux: Mock }
 let translator: { translate: Mock }
+let ffmpeg: { ensureAvailable: Mock; extractSubtitles: Mock }
 
 beforeEach(() => {
   threshold = null
@@ -82,6 +84,13 @@ beforeEach(() => {
       return { warnings: ['odd timestamps'] }
     })
   }
+  writeFileSync(join(root, 'ep03.mp4'), 'MP4-SOURCE')
+  ffmpeg = {
+    ensureAvailable: vi.fn(async () => undefined),
+    extractSubtitles: vi.fn(async (_src: string, tracks: { output: string }[]) => {
+      for (const t of tracks) writeFileSync(t.output, SRT)
+    })
+  }
   translator = {
     translate: vi.fn(async (input) => ({
       doc: input.doc,
@@ -106,6 +115,7 @@ let preflightRuns: number
 const runner = (): JobRunner =>
   new JobRunner({
     mkv: mkv as unknown as StepDeps['mkv'],
+    ffmpeg: ffmpeg as unknown as StepDeps['ffmpeg'],
     translator: translator as unknown as SubtitleTranslator,
     preflight: {
       run: async () => {
@@ -387,6 +397,7 @@ describe('JobRunner', () => {
     } as JobSpec
     const r = await new JobRunner({
       mkv: mkv as unknown as StepDeps['mkv'],
+      ffmpeg: ffmpeg as unknown as StepDeps['ffmpeg'],
       translator: translator as unknown as SubtitleTranslator,
       preflight: {
         run: async () => ({ estimate: ESTIMATE, coverage: { totals: {} } as never }),
@@ -606,6 +617,7 @@ describe('JobRunner', () => {
     const calls: unknown[] = []
     const r = new JobRunner({
       mkv: mkv as unknown as StepDeps['mkv'],
+      ffmpeg: ffmpeg as unknown as StepDeps['ffmpeg'],
       translator: translator as unknown as SubtitleTranslator,
       preflight: {
         run: async (input) => {
@@ -743,5 +755,146 @@ describe('JobRunner', () => {
       const r2 = await runner().run({ spec, artifacts, workDir }, hooks())
       expect(r2.result.warnings).toContainEqual({ code: 'media-not-sent', notesSent: false })
     })
+  })
+})
+
+describe('JobRunner with an MP4 source', () => {
+  const MP4_INFO: MkvInfo = {
+    mp4: true,
+    attachments: 0,
+    subtitles: [
+      {
+        id: 2,
+        codecId: 'Timed Text',
+        format: 'srt',
+        streamId: 3,
+        language: 'en',
+        default: false,
+        forced: false
+      }
+    ]
+  }
+  const EXTRACTED = { code: 'mp4-extracted' }
+  const ORIGINALS = { code: 'mp4-originals' }
+  const source = (): string => join(root, 'ep03.mp4')
+  const mp4Pipeline = (over: Partial<JobSpec> = {}): JobSpec =>
+    pipeline({ source: source(), ...over } as Partial<JobSpec>)
+
+  beforeEach(() => {
+    mkv.probe.mockImplementation(async () => MP4_INFO)
+    mkv.mux.mockImplementation(async (plan: { output: string }) => {
+      writeFileSync(plan.output, 'MUXED')
+      return { warnings: [] }
+    })
+  })
+
+  it('pipeline: ffmpeg extracts, the video written is an MKV and both losses are reported', async () => {
+    const r = await runner().run({ spec: mp4Pipeline(), artifacts: {}, workDir }, hooks())
+    expect(mkv.extract).not.toHaveBeenCalled()
+    expect(ffmpeg.extractSubtitles).toHaveBeenCalledWith(
+      source(),
+      [{ streamId: 3, output: join(workDir, 'track-2.srt') }],
+      { signal: expect.any(AbortSignal) }
+    )
+    expect(r.result.outputs).toEqual([join(outDir, 'ep03.pt-BR.mkv')])
+    expect(r.result.warnings).toEqual([EXTRACTED, ORIGINALS])
+    expect(r.status).toBe('completed-with-warnings')
+    expect(readFileSync(source(), 'utf8')).toBe('MP4-SOURCE')
+  })
+
+  it('extract: SRT next to the video, with the extraction warning only', async () => {
+    const spec = {
+      kind: 'extract',
+      source: source(),
+      sourceSize: 10,
+      outputDir: outDir,
+      trackIds: [2],
+      naming: 'player'
+    } as JobSpec
+    const r = await runner().run({ spec, artifacts: {}, workDir }, hooks())
+    expect(r.result.outputs).toEqual([join(outDir, 'ep03.en.srt')])
+    expect(r.result.warnings).toEqual([EXTRACTED])
+  })
+
+  it('without ffmpeg the job stops at the first step, before any work', async () => {
+    ffmpeg.ensureAvailable.mockRejectedValue(new AppError('FFMPEG_MISSING', 'ffmpeg'))
+    const h = hooks()
+    const err = await runner()
+      .run({ spec: mp4Pipeline(), artifacts: {}, workDir }, h)
+      .catch((e: unknown) => e as StepFailure)
+    expect(err).toBeInstanceOf(StepFailure)
+    expect((err as StepFailure).step).toBe('probe')
+    expect((err as StepFailure).cause).toMatchObject({ code: 'FFMPEG_MISSING' })
+    expect(translator.translate).not.toHaveBeenCalled()
+    expect(readdirSync(outDir)).toEqual([])
+  })
+
+  it('the extraction warning survives the pause for confirmation', async () => {
+    const spec = mp4Pipeline({ confirmBeforeTranslate: true } as Partial<JobSpec>)
+    const h = hooks()
+    const paused = await runner().run({ spec, artifacts: {}, workDir }, h)
+    expect(paused.status).toBe('awaiting-confirmation')
+    expect(paused.result.warnings).toEqual([EXTRACTED])
+    const artifacts = structuredClone(h.saved.at(-1)!)
+    artifacts.preflight!.estimate.decision = 'confirmed'
+    const r = await runner().run({ spec, artifacts, workDir }, hooks())
+    expect(r.result.warnings).toEqual([EXTRACTED, ORIGINALS])
+  })
+
+  it('mux without the original subtitles: no ffmpeg needed and nothing lost', async () => {
+    const spec = {
+      kind: 'mux',
+      source: source(),
+      sourceSize: 10,
+      outputDir: outDir,
+      subtitles: [
+        {
+          path: join(root, 'ep01.en.srt'),
+          size: 5,
+          language: 'en',
+          name: 'English',
+          default: true
+        }
+      ],
+      setDefault: true,
+      keepOriginalSubtitles: false
+    } as JobSpec
+    const r = await runner().run({ spec, artifacts: {}, workDir }, hooks())
+    expect(ffmpeg.ensureAvailable).not.toHaveBeenCalled()
+    expect(r.result.outputs).toEqual([join(outDir, 'ep03.en.mkv')])
+    expect(r.result.warnings).toEqual([])
+    const keeping = await runner().run(
+      { spec: { ...spec, keepOriginalSubtitles: true } as JobSpec, artifacts: {}, workDir },
+      hooks()
+    )
+    expect(keeping.result.warnings).toEqual([ORIGINALS])
+    expect(ffmpeg.ensureAvailable).not.toHaveBeenCalled()
+  })
+
+  it('external subtitle over an MP4: no ffmpeg and no extraction warning', async () => {
+    const path = join(root, 'ep01.en.srt')
+    const spec = mp4Pipeline({
+      trackId: undefined,
+      externalSubtitle: { path, size: 5, format: 'srt', includeInMux: false }
+    } as Partial<JobSpec>)
+    const r = await runner().run({ spec, artifacts: {}, workDir }, hooks())
+    expect(ffmpeg.ensureAvailable).not.toHaveBeenCalled()
+    expect(r.result.warnings).toEqual([ORIGINALS])
+  })
+
+  it('cancelling the job cancels the extraction signal', async () => {
+    const ac = new AbortController()
+    let received: AbortSignal | undefined
+    ffmpeg.extractSubtitles.mockImplementationOnce(
+      async (_s: string, _t: unknown, opts: { signal: AbortSignal }) => {
+        received = opts.signal
+        ac.abort()
+        throw new AppError('CANCELLED', 'x')
+      }
+    )
+    await expect(
+      runner().run({ spec: mp4Pipeline(), artifacts: {}, workDir }, hooks(ac.signal))
+    ).rejects.toMatchObject({ step: 'extract' })
+    expect(received?.aborted).toBe(true)
   })
 })

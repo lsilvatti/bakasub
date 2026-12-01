@@ -1,7 +1,10 @@
 import { AppError } from '../../errors'
 import type { Step } from '../step-context'
 
-/** `mkvmerge -J`; confere que as faixas pedidas existem e são traduzíveis/extraíveis. */
+/**
+ * `mkvmerge -J`; confere que as faixas pedidas existem e são traduzíveis/extraíveis e, num MP4
+ * com faixa a extrair, que o ffmpeg está disponível.
+ */
 export const probeStep: Step = async (ctx) => {
   const info = await ctx.deps.mkv.probe(ctx.spec.source, ctx.signal)
   const wanted =
@@ -16,5 +19,6 @@ export const probeStep: Step = async (ctx) => {
     if (!t.format)
       throw new AppError('INVALID_INPUT', `Track ${id} is not supported (${t.unsupported})`)
   }
-  ctx.artifacts.probe = { tracks: [...info.subtitles] }
+  if (info.mp4 && wanted.length) await ctx.deps.ffmpeg.ensureAvailable()
+  ctx.artifacts.probe = { tracks: [...info.subtitles], ...(info.mp4 ? { mp4: info.mp4 } : {}) }
 }

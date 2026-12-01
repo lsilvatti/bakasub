@@ -1,5 +1,6 @@
 import type { JobMemoryMode, JobProgress, JobResult, JobWarning } from '../../shared/ipc-contract'
 import type { TranslateProgress, TranslateResult } from '../llm/translate-document'
+import type { Ffmpeg } from '../media/ffmpeg-service'
 import type { MkvToolnix } from '../media/mkvtoolnix-service'
 import type { InlineLexer, SubtitleDocument } from '../parsers'
 import type { PreflightInput, PreflightOutput } from '../preflight/preflighter'
@@ -34,6 +35,8 @@ export interface PreflightDeps {
 
 export interface StepDeps {
   readonly mkv: Pick<MkvToolnix, 'probe' | 'extract' | 'mux'>
+  /** Legendas de MP4 (o `mkvextract` só lê Matroska). */
+  readonly ffmpeg: Pick<Ffmpeg, 'ensureAvailable' | 'extractSubtitles'>
   readonly translator: SubtitleTranslator
   readonly preflight: PreflightDeps
   /** Log do job (o `jobId` vem do contexto assíncrono). */

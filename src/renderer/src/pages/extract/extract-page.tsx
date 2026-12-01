@@ -4,12 +4,14 @@ import { toast } from 'sonner'
 import { FileDrop } from '@renderer/components/files/file-drop'
 import { OutputFolder } from '@renderer/components/files/output-folder'
 import { JobDetail } from '@renderer/components/jobs/job-detail'
+import { Mp4Notice } from '@renderer/components/media/mp4-notice'
 import { TrackPicker } from '@renderer/components/media/track-picker'
 import { ExtractNamingChoice } from '@renderer/components/output/extract-naming'
 import { Button } from '@renderer/components/ui/button'
 import { useCreateJob } from '@renderer/data/jobs'
 import { useProbe } from '@renderer/data/media'
 import { useOutputPrefs } from '@renderer/data/output-prefs'
+import { useNeedsFfmpeg } from '@renderer/data/sidecars'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { extractedNames, outputFolder, repeatedLanguages } from '@renderer/lib/output-names'
 import { cn } from '@renderer/lib/utils'
@@ -36,6 +38,8 @@ export function ExtractPage({
       tr.format !== null && tracks.includes(tr.id)
   )
   const names = source ? extractedNames(source, chosen, effectiveNaming) : []
+  const mp4Extracts = !!probe?.mp4 && probe.subtitles.some((tr) => tr.format !== null)
+  const needsFfmpeg = useNeedsFfmpeg(mp4Extracts)
   const onTracks = useCallback((ids: number[]) => setTracks(ids), [setTracks])
 
   const start = (): void => {
@@ -101,6 +105,7 @@ export function ExtractPage({
               />
             </div>
           ) : null}
+          <Mp4Notice extracts={mp4Extracts} />
           <div className="grid gap-2">
             <h2 className="text-sm font-medium">{t('extractPage.output')}</h2>
             <OutputFolder value={outputDir} onChange={setOutputDir} />
@@ -129,7 +134,7 @@ export function ExtractPage({
             ) : null}
             <Button
               variant={source ? 'default' : 'outline'}
-              disabled={!source || tracks.length === 0 || create.isPending}
+              disabled={!source || tracks.length === 0 || needsFfmpeg || create.isPending}
               onClick={start}
             >
               {t('extractPage.start')}

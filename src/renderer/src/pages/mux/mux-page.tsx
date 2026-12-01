@@ -2,9 +2,11 @@ import { Plus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { unwrap } from '@renderer/lib/ipc'
+import { isMp4 } from '@shared/file-types'
 import { FileDrop } from '@renderer/components/files/file-drop'
 import { OutputFolder } from '@renderer/components/files/output-folder'
 import { JobDetail } from '@renderer/components/jobs/job-detail'
+import { Mp4Notice } from '@renderer/components/media/mp4-notice'
 import { Button } from '@renderer/components/ui/button'
 import { Checkbox } from '@renderer/components/ui/checkbox'
 import { Input } from '@renderer/components/ui/input'
@@ -16,6 +18,7 @@ import {
   SelectValue
 } from '@renderer/components/ui/select'
 import { useCreateJob } from '@renderer/data/jobs'
+import { useProbe } from '@renderer/data/media'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { languageName, TARGET_LANGUAGES } from '@renderer/lib/languages'
 import { usePageState } from '@renderer/lib/page-state'
@@ -38,6 +41,10 @@ export function MuxPage({ onSwitchMode }: { onSwitchMode?: () => void } = {}): R
   const [keepOriginal, setKeepOriginal] = usePageState('mux.keepOriginal', true)
   const [jobId, setJobId] = usePageState<string | null>('mux.jobId', null)
   const create = useCreateJob()
+  // Only an MP4 loses formatting when its subtitles are kept, and only if it has text ones.
+  const probe = useProbe(source && isMp4(source) ? source : null).data
+  const mp4KeepsOriginals =
+    keepOriginal && !!probe?.mp4 && probe.subtitles.some((tr) => tr.format !== null)
   const name = (tag: string): string => languageName(tag, i18n.language)
   const update = (path: string, patch: Partial<MuxRow>): void =>
     setRows((rs) => rs.map((r) => (r.path === path ? { ...r, ...patch } : r)))
@@ -175,6 +182,7 @@ export function MuxPage({ onSwitchMode }: { onSwitchMode?: () => void } = {}): R
             <Checkbox checked={keepOriginal} onCheckedChange={(v) => setKeepOriginal(v === true)} />
             {t('muxPage.keepOriginal')}
           </label>
+          <Mp4Notice keepsOriginals={mp4KeepsOriginals} />
         </div>
 
         <div className="grid gap-2">

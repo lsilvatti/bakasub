@@ -24,6 +24,10 @@ export function jobWarningText(warning: JobWarning | string, t: TFunction): stri
       })
     case 'output-mode':
       return t('jobs.warning.outputMode', { model: warning.model })
+    case 'mp4-extracted':
+      return t('mp4.extracted')
+    case 'mp4-originals':
+      return t('mp4.originals')
     case 'tool':
       return t('jobs.warning.tool', { message: warning.message })
   }

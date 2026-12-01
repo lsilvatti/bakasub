@@ -23,12 +23,15 @@ export function ExternalSubtitle({
   videoPath,
   value,
   onChange,
-  prominent
+  prominent,
+  mp4
 }: {
   videoPath: string
   value: ExternalSubtitleValue | null
   onChange: (value: ExternalSubtitleValue | null) => void
   prominent: boolean
+  /** The video is an MP4: "no usable track" says why. */
+  mp4?: boolean
 }): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const [searching, setSearching] = useState(false)
@@ -71,10 +74,14 @@ export function ExternalSubtitle({
       ) : (
         <div className="grid gap-1">
           <p className={cn('text-sm font-medium', prominent && 'text-warning')}>
-            {prominent ? t('translate.track.none') : t('translate.external.other')}
+            {prominent
+              ? t(mp4 ? 'mp4.noTextTitle' : 'translate.track.none')
+              : t('translate.external.other')}
           </p>
           <p className="text-xs text-muted-foreground">
-            {prominent ? t('translate.external.bodyNone') : t('translate.external.body')}
+            {prominent
+              ? t(mp4 ? 'mp4.noTextTranslate' : 'translate.external.bodyNone')
+              : t('translate.external.body')}
           </p>
         </div>
       )}
