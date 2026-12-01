@@ -224,6 +224,7 @@ describe('lost tool notice', () => {
       id: 'a',
       kind: 'extract',
       status: 'failed',
+      source: '/v/a.mkv',
       sourcePath: '/v/a.mkv',
       outputPath: null,
       error: { code: 'SIDECAR_MISSING', message: 'x' },

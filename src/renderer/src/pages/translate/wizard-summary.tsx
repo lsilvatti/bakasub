@@ -39,7 +39,12 @@ export function WizardSummary({
   const lang = (tag: string): string => languageName(tag, i18n.language)
 
   const rows: SummaryRow<WizardStep>[] = [
-    { step: 'file', label: t('translate.summary.file'), value: state.file?.name ?? null },
+    {
+      step: 'file',
+      label: t('translate.summary.file'),
+      value: state.file?.name ?? null,
+      mono: true
+    },
     {
       step: 'track',
       label: t('translate.summary.track'),
@@ -52,7 +57,9 @@ export function WizardSummary({
             ]
               .filter(Boolean)
               .join(' · ')
-          : null
+          : null,
+      // The step was skipped: the way back to it stays in sight.
+      ...(state.trackAuto ? { action: t('translate.summary.change') } : {})
     },
     {
       step: 'preset',
@@ -88,7 +95,8 @@ export function WizardSummary({
       step: 'output',
       label: t('translate.summary.output'),
       value: state.outputDir ?? t('translate.output.nextToSource'),
-      detail: outputNames.join(' · ')
+      detail: outputNames.join(' · '),
+      mono: true
     }
   ]
 

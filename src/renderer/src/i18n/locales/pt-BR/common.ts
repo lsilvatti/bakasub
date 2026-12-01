@@ -100,11 +100,15 @@ export const common: LocaleShape<typeof en> = {
     free: 'Grátis',
     dynamicPrice: 'Preço variável',
     perMillion: '${{input}} entrada · ${{output}} saída por 1M tokens',
-    context: 'contexto de {{k, number}}k',
+    perEpisode: '≈ {{cost}} por episódio de {{minutes}} min',
+    perEpisodeUnder: 'Menos de {{cost}} por episódio de {{minutes}} min',
+    recommendedTitle: 'Recomendados para legendas',
+    allTitle: 'Todos os modelos',
+    showAll: 'Ver todos os modelos',
+    showRecommended: 'Voltar aos recomendados',
+    filters: 'Filtros',
     moderated: 'Moderado',
     moderatedHint: 'O provedor filtra conteúdo, e algumas falas podem ficar sem tradução.',
-    structured: 'JSON confiável',
-    structuredHint: 'Responde no formato certo e exige menos novas tentativas.',
     sort: {
       label: 'Ordenar',
       catalog: 'Ordem do OpenRouter',
@@ -222,6 +226,7 @@ export const common: LocaleShape<typeof en> = {
       mediaOff: 'Não incluída',
       output: 'Saída',
       empty: 'Escolha um arquivo para começar.',
+      change: 'Trocar',
       edit: 'Editar {{step}}'
     },
     existing: {
@@ -234,6 +239,7 @@ export const common: LocaleShape<typeof en> = {
     next: 'Continuar',
     back: 'Voltar',
     start: 'Estimar custo',
+    startNow: 'Traduzir',
     starting: 'Preparando…',
     another: 'Traduzir outro arquivo',
     file: {
@@ -257,8 +263,6 @@ export const common: LocaleShape<typeof en> = {
       forced: 'Forçada',
       imageBased: 'Legendas em imagem não são aceitas',
       noParser: 'Formato não aceito',
-      fonts_one: '{{count, number}} fonte anexada, mantida para legendas .ass.',
-      fonts_other: '{{count, number}} fontes anexadas, mantidas para legendas .ass.',
       unknownLang: 'Idioma desconhecido'
     },
     external: {
@@ -310,12 +314,19 @@ export const common: LocaleShape<typeof en> = {
         mux: 'MKV com a legenda embutida',
         muxHint: 'Novo MKV com a faixa traduzida. O original não muda.',
         subtitle: 'Só a legenda (para players)',
-        subtitleHint: 'Fica ao lado do vídeo, é mais rápido e não ocupa espaço extra.',
+        subtitleHint:
+          'Fica ao lado do vídeo, sem ocupar espaço extra. Com o mesmo nome e na mesma pasta do vídeo, o player carrega sozinho (ex.: Episodio.mkv e Episodio.pt-BR.ass).',
         both: 'Ambos',
         bothHint: 'O novo MKV e o arquivo de legenda separado.'
       },
-      playersNote:
-        'Com o nome do vídeo e na mesma pasta, a legenda carrega sozinha no player (ex.: Episodio.mkv e Episodio.pt-BR.ass).',
+      more: 'Mais opções',
+      sum: {
+        setDefault: 'legenda traduzida como padrão',
+        keepOriginal: 'mantém as legendas originais',
+        includeOriginal: 'inclui a legenda original',
+        overwrite: 'substitui arquivos existentes',
+        none: 'Nenhuma ativa'
+      },
       previewLabel: 'Arquivos que serão gravados',
       preview_one: 'Será salvo como',
       preview_other: 'Serão salvos como',
@@ -327,7 +338,19 @@ export const common: LocaleShape<typeof en> = {
   },
   cleanup: {
     title: 'Limpeza da legenda',
-    intro: 'Aplicada antes da estimativa de custo. O arquivo de origem não muda.',
+    intro:
+      'Salva como padrão. Aplicada antes da estimativa de custo; o arquivo de origem não muda.',
+    line: 'Limpeza: {{value}}',
+    lineUnsupported: 'Limpeza: indisponível para legendas ASS e SSA',
+    change: 'Alterar',
+    close: 'Pronto',
+    short: {
+      none: 'nenhuma',
+      hearingImpaired: 'remover trechos para surdos',
+      hearingImpairedLyrics: 'remover trechos para surdos, manter letras',
+      removeTags: 'remover tags de estilo',
+      removeEmoji: 'remover emojis'
+    },
     unsupported: 'Indisponível para legendas ASS e SSA, para preservar o posicionamento.',
     mixed: 'Arquivos ASS e SSA não são alterados.',
     hearingImpaired: 'Remover trechos para surdos',
@@ -351,18 +374,13 @@ export const common: LocaleShape<typeof en> = {
       tracks: 'Faixas',
       works: 'Obras',
       preset: 'Preset e contexto',
-      output: 'Saída',
-      review: 'Revisar custo',
-      run: 'Tradução'
+      output: 'Saída'
     },
     review: {
-      heading: 'Revise o custo antes de traduzir',
-      body: 'Nada vai para a IA antes da sua confirmação.',
       noEstimate: 'Estimativa indisponível',
       nothing: 'Tudo em cache',
       empty: 'Nada a enviar',
       dynamic: 'Preço variável',
-      approx: 'aproximado (contagem de tokens estimada)',
       quota: 'A cota diária do modelo grátis pode não bastar para todos os arquivos.',
       pending_one:
         '{{count, number}} arquivo ainda em preparação. Ele aparece aqui quando a estimativa ficar pronta.',
@@ -376,11 +394,13 @@ export const common: LocaleShape<typeof en> = {
       folder: 'Escolher pasta',
       files: 'Escolher arquivos',
       recursive: 'Incluir subpastas',
-      fromFolder: 'Pasta {{path}}',
-      fromFolderRecursive: 'Pasta {{path}}, com subpastas',
+      fromFolder: 'Pasta <path>{{path}}</path>',
+      fromFolderRecursive: 'Pasta <path>{{path}}</path>, com subpastas',
       fromFiles_one: '{{count, number}} arquivo',
       fromFiles_other: '{{count, number}} arquivos',
       reading: 'Lendo os arquivos…',
+      oneWork: '1 obra reconhecida:',
+      change: 'Trocar',
       identifying: 'Reconhecendo as obras no TMDB…',
       none: 'Nenhum vídeo (.mkv, .mp4) ou legenda foi encontrado.',
       truncated: 'Há mais de 2.000 arquivos, e só os primeiros foram listados.',
@@ -444,7 +464,7 @@ export const common: LocaleShape<typeof en> = {
     },
     works: {
       heading: 'Confira as obras',
-      body: 'Os arquivos foram agrupados pela obra reconhecida no nome. Cada obra tem sinopse, preset e notas próprios. Se algo ficou errado, mova arquivos, junte ou separe obras.',
+      body: 'Os arquivos são agrupados pela obra reconhecida no nome; mova arquivos ou junte obras se um grupo estiver errado.',
       regroup: 'Reagrupar automaticamente',
       name: 'Nome da obra',
       manual: 'Manual',
@@ -479,9 +499,6 @@ export const common: LocaleShape<typeof en> = {
     output: {
       heading: 'Onde salvar',
       mirror: 'As subpastas de {{root}} são recriadas dentro da pasta de saída.',
-      confirm: 'Mostrar o custo total e esperar minha confirmação antes de traduzir',
-      confirmOff:
-        'Cada arquivo começa assim que o custo é estimado, respeitando o limite de confirmação das Configurações.',
       review: 'Revisão'
     },
     summary: {
@@ -510,14 +527,11 @@ export const common: LocaleShape<typeof en> = {
     start_other: 'Traduzir {{count, number}} arquivos',
     starting: 'Criando…',
     detail: {
+      label: 'Lote',
       progress_one: '{{done, number}} de {{count, number}} concluído',
       progress_other: '{{done, number}} de {{count, number}} concluídos',
-      awaiting_one: '{{count, number}} arquivo aguarda sua confirmação.',
-      awaiting_other: '{{count, number}} arquivos aguardam sua confirmação.',
-      cost: 'Total estimado: US$ {{low}} – {{high}}',
-      costUnknown:
-        'Alguns arquivos usam um modelo de preço variável, então o total é desconhecido.',
       confirmAll: 'Traduzir todos',
+      generateAll: 'Gerar legendas',
       cancelAll: 'Cancelar todos',
       openQueue: 'Abrir na fila',
       another: 'Traduzir outros arquivos',
@@ -567,18 +581,12 @@ export const common: LocaleShape<typeof en> = {
     lines_other: '{{done, number}} de {{count, number}} falas',
     cached_one: '{{count, number}} do cache',
     cached_other: '{{count, number}} do cache',
-    chunk_one: '{{completed, number}} de {{count, number}} parte',
-    chunk_other: '{{completed, number}} de {{count, number}} partes',
-    inFlight_one: '{{count, number}} em andamento',
-    inFlight_other: '{{count, number}} em andamento',
-    timeline: {
-      label: 'Andamento da tradução ao longo do episódio',
-      translated: 'Traduzido',
-      cached: 'Do cache',
-      active: 'Em andamento',
-      failed: 'Não traduzido',
-      lanes_one: '{{count, number}} em paralelo',
-      lanes_other: '{{count, number}} em paralelo'
+    eta: {
+      lessThanMinute: 'menos de 1 min',
+      minutes_one: 'cerca de {{count, number}} min',
+      minutes_other: 'cerca de {{count, number}} min',
+      hours: 'cerca de {{hours, number}} h {{minutes, number}} min',
+      hoursOnly: 'cerca de {{hours, number}} h'
     },
     cost: 'US$ {{value}} até agora',
     confirm: 'Traduzir',
@@ -591,33 +599,34 @@ export const common: LocaleShape<typeof en> = {
       on: 'Todas as falas vão de novo para a IA, e as novas traduções substituem as do cache.',
       skipped: 'Sem cache'
     },
+    details: 'Detalhes',
     openQueue: 'Abrir na fila',
     logs: 'Ver logs',
+    reveal: 'Mostrar na pasta',
+    revealMissing_one: 'O arquivo não está mais em {{paths}}. Foi apagado ou movido.',
+    revealMissing_other: 'Estes arquivos não estão mais lá: {{paths}}. Foram apagados ou movidos.',
     subtitleFile: 'Legenda salva em',
     outputs: 'Salvo em',
     finalCost: 'Custo: US$ {{value}}',
     costIncomplete: 'Não foi possível determinar todo o custo das requisições interrompidas.',
     costCompare: {
-      heading: 'Custo estimado vs real',
-      estimated: 'Estimado',
-      actual: 'Real',
+      line: 'Custou {{actual}}',
+      lineEstimated: 'Custou {{actual}} · estimado {{range}}',
+      lineSoFar: 'Custo até aqui {{actual}}',
       actualPartial: 'pelo menos US$ {{value}}',
-      notEstimated: 'Não estimado',
-      nothingSent: 'nada foi enviado à IA',
-      within: 'Dentro da faixa estimada',
+      nothingSent: 'Nada foi enviado à IA, então nada foi cobrado.',
       below: '{{pct}}% abaixo da estimativa',
-      belowNoPct: 'Abaixo da estimativa',
+      belowNoPct: 'abaixo da estimativa',
       above: '{{pct}}% acima da estimativa',
-      aboveNoPct: 'Acima da estimativa',
+      aboveNoPct: 'acima da estimativa',
       free: 'Modelo grátis. Nada foi cobrado.',
-      unavailable: 'Com preço variável, só os tokens são estimados, então não há o que comparar.',
-      unfinished: 'A tarefa não terminou, então o custo real é parcial e não dá para comparar.',
       partial: 'Valor parcial. Algumas requisições interrompidas não informaram o custo.',
-      cached_one: 'A estimativa já contava {{count, number}} fala do cache.',
-      cached_other: 'A estimativa já contava {{count, number}} falas do cache.',
-      cacheSkipped: 'A estimativa ignorou o cache, como esta tarefa.',
       approximate: 'Estimativa aproximada, porque este modelo conta tokens de outro jeito.'
     },
+    retryLines_one: 'Tentar esta fala de novo',
+    retryLines_other: 'Tentar estas {{count, number}} falas de novo',
+    lineRetry_one: 'Nova tentativa: {{translated, number}} de {{count, number}} fala traduzida',
+    lineRetry_other: 'Nova tentativa: {{translated, number}} de {{count, number}} falas traduzidas',
     untranslated_one: '{{count, number}} fala ficou no idioma original',
     untranslated_other: '{{count, number}} falas ficaram no idioma original',
     noExcerpt: 'Fala nº {{id}} (texto não registrado nesta tarefa)',
@@ -651,14 +660,6 @@ export const common: LocaleShape<typeof en> = {
       notRecorded: 'Não registrado'
     },
     attempt: 'tentativa {{n}}',
-    created: 'Adicionada em {{when}}',
-    ended: {
-      completed: 'Concluída em {{when}}',
-      'completed-with-warnings': 'Concluída com avisos em {{when}}',
-      failed: 'Falhou em {{when}}',
-      cancelled: 'Cancelada em {{when}}',
-      interrupted: 'Interrompida em {{when}}, quando o BakaSub fechou'
-    },
     hint: {
       dailyLimit: 'O limite volta às {{time}} (00:00 UTC). Para não esperar, use um modelo pago.',
       credits: 'Adicionar créditos no OpenRouter',
@@ -693,7 +694,10 @@ export const common: LocaleShape<typeof en> = {
       cancelled: 'Cancelada',
       interrupted: 'Interrompida'
     },
-    list: 'Tarefas'
+    list: 'Tarefas',
+    detail: 'Detalhes da tarefa',
+    viewCost: 'Ver custo',
+    columns: { episode: 'Episódio', status: 'Status', lines: 'Falas', cost: 'Custo', time: 'Tempo' }
   },
   lineCount: {
     list: {
@@ -729,8 +733,6 @@ export const common: LocaleShape<typeof en> = {
     }
   },
   preflight: {
-    heading: 'Revise antes de traduzir',
-    lines: 'Falas',
     parts_one: '{{count, number}} requisição',
     parts_other: '{{count, number}} requisições',
     tokens: 'Tokens',
@@ -739,12 +741,30 @@ export const common: LocaleShape<typeof en> = {
     cost: 'Custo estimado',
     costRange: 'US$ {{low}} – {{high}}',
     free: 'Grátis',
-    dynamic: 'Preço variável. Só os tokens são estimados.',
+    variable: 'Preço variável',
+    variableHint: 'Só os tokens são estimados.',
     approximate: 'Aproximado, porque este modelo conta tokens de outro jeito.',
     model: 'Modelo {{model}}, preços de {{date}}',
-    nothing: 'Tudo já está no cache, e nada vai para a IA.',
+    zero_one: 'A única fala já está traduzida. Nada vai para a IA, custo zero.',
+    zero_other: 'As {{count, number}} falas já estão traduzidas. Nada vai para a IA, custo zero.',
+    zeroEmpty: 'Este arquivo não tem falas para traduzir. Custo zero.',
+    toAi_one: '{{count, number}} fala vai para a IA',
+    toAi_other: '{{count, number}} falas vão para a IA',
+    lineRetry_one: 'Só esta fala vai para a IA. O resto do arquivo fica como está.',
+    lineRetry_other:
+      'Só estas {{count, number}} falas vão para a IA. O resto do arquivo fica como está.',
+    recalculating: 'Recalculando o custo…',
+    sample: 'Falas do seu arquivo que vão para a IA',
+    skipCache: 'Traduzir de novo sem usar o cache',
+    useCache: 'Usar o cache',
     cacheSkipped: 'Cache ignorado',
-    nothingToTranslate: 'Este arquivo não tem falas para traduzir.',
+    details: 'Detalhes',
+    generate: 'Gerar legenda',
+    adjust: 'Voltar e ajustar',
+    manageModels: 'Gerenciar modelos',
+    autoSource: 'Auto',
+    syncRisk:
+      'Esta legenda não foi reconhecida como feita para este arquivo e pode ficar fora de sincronia. O BakaSub não ajusta o tempo.',
     quotaShort_one:
       'Precisa de ~{{count, number}} requisição grátis e restam {{remaining, number}} hoje. Se o limite acabar, o que foi traduzido fica salvo.',
     quotaShort_other:
@@ -880,7 +900,8 @@ export const common: LocaleShape<typeof en> = {
   },
   coverage: {
     heading: 'Não traduzido',
-    keptHeading: 'Falas mantidas',
+    kept_one: '{{count, number}} fala mantida no original',
+    kept_other: '{{count, number}} falas mantidas no original',
     showSkipped: 'Mostrar falas sem texto',
     hideSkipped: 'Esconder',
     line: 'Linha {{line}}',
@@ -962,7 +983,10 @@ export const common: LocaleShape<typeof en> = {
     noEpisode: 'O TMDB não tem o episódio {{code}} deste título.',
     noEpisodeSynopsis: 'Sem sinopse para {{code}} no TMDB.',
     include: 'Incluir estes detalhes no contexto da tradução',
-    attribution: 'Metadados e imagens do TMDB'
+    attribution: 'Metadados e imagens do TMDB',
+    inEnglish: 'Detalhes em inglês, como a IA os recebe',
+    showMore: 'Ver mais',
+    showLess: 'Ver menos'
   },
   settings: {
     range: 'Use um valor de {{min, number}} a {{max, number}}.',
@@ -982,8 +1006,7 @@ export const common: LocaleShape<typeof en> = {
       defaultPresetHint: 'Selecionado ao começar uma tradução.',
       concurrency: 'Tarefas ao mesmo tempo',
       autoConfirm: 'Traduzir sem perguntar abaixo de',
-      autoConfirmHint: 'Custo estimado. Deixe vazio para sempre perguntar.',
-      always: 'Sempre perguntar',
+      autoConfirmHint: 'Custo estimado. Com 0, só pula a pergunta quando a tradução é grátis.',
       sourceLangs: 'Idiomas de origem preferidos',
       verbose: 'Logs detalhados',
       verboseHint: 'Útil para relatar um problema.',
@@ -1149,7 +1172,7 @@ export const common: LocaleShape<typeof en> = {
   },
   modelsPage: {
     keepOne: 'Mantenha pelo menos um modelo favorito.',
-    body: 'Os favoritos aparecem ao traduzir. Escolha também o padrão. Preços do OpenRouter por 1M tokens.',
+    body: 'Os favoritos aparecem ao traduzir. Escolha também o padrão. Os custos são estimativas com os preços do OpenRouter.',
     refresh: 'Atualizar lista',
     updated: 'Lista de {{date}}',
     missingTitle: 'Não estão mais no OpenRouter',

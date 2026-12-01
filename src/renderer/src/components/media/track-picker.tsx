@@ -125,11 +125,6 @@ export function TrackPicker({
           )
         })}
       </div>
-      {probe.data.attachments > 0 ? (
-        <p className="text-xs text-muted-foreground">
-          {t('translate.track.fonts', { count: probe.data.attachments })}
-        </p>
-      ) : null}
     </div>
   )
 }

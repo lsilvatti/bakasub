@@ -97,11 +97,15 @@ export const common = {
     free: 'Free',
     dynamicPrice: 'Variable price',
     perMillion: '${{input}} in · ${{output}} out per 1M tokens',
-    context: '{{k, number}}k context',
+    perEpisode: '≈ {{cost}} per {{minutes}}-min episode',
+    perEpisodeUnder: 'Under {{cost}} per {{minutes}}-min episode',
+    recommendedTitle: 'Recommended for subtitles',
+    allTitle: 'All models',
+    showAll: 'See all models',
+    showRecommended: 'Back to recommended',
+    filters: 'Filters',
     moderated: 'Moderated',
     moderatedHint: 'The provider filters content, so some lines may stay untranslated.',
-    structured: 'Reliable JSON',
-    structuredHint: 'Answers in the right format, so it needs fewer retries.',
     sort: {
       label: 'Sort',
       catalog: 'OpenRouter order',
@@ -218,6 +222,7 @@ export const common = {
       mediaOff: 'Not included',
       output: 'Output',
       empty: 'Choose a file to get started.',
+      change: 'Change',
       edit: 'Edit {{step}}'
     },
     existing: {
@@ -230,6 +235,7 @@ export const common = {
     next: 'Continue',
     back: 'Back',
     start: 'Estimate cost',
+    startNow: 'Translate',
     starting: 'Preparing…',
     another: 'Translate another file',
     file: {
@@ -253,8 +259,6 @@ export const common = {
       forced: 'Forced',
       imageBased: 'Image subtitles are not supported',
       noParser: 'Format not supported',
-      fonts_one: '{{count, number}} attached font, kept for .ass subtitles.',
-      fonts_other: '{{count, number}} attached fonts, kept for .ass subtitles.',
       unknownLang: 'Unknown language'
     },
     external: {
@@ -307,12 +311,18 @@ export const common = {
         muxHint: 'A new MKV with the translated track. The original is not touched.',
         subtitle: 'Subtitle only (for players)',
         subtitleHint:
-          'Just the subtitle file, next to the video. Faster, with no extra disk space.',
+          'Just the subtitle file, next to the video, with no extra disk space. If it shares the video’s name and folder, players load it on their own (e.g. Episode.mkv and Episode.pt-BR.ass).',
         both: 'Both',
         bothHint: 'The new MKV and the separate subtitle file.'
       },
-      playersNote:
-        'Players load a subtitle on their own if it shares the video’s name and folder (e.g. Episode.mkv and Episode.pt-BR.ass).',
+      more: 'More options',
+      sum: {
+        setDefault: 'translated subtitle is the default',
+        keepOriginal: 'keeps the original subtitles',
+        includeOriginal: 'adds the original subtitle',
+        overwrite: 'replaces existing files',
+        none: 'None selected'
+      },
       previewLabel: 'Files that will be written',
       preview_one: 'Will be saved as',
       preview_other: 'Will be saved as',
@@ -324,7 +334,19 @@ export const common = {
   },
   cleanup: {
     title: 'Subtitle cleanup',
-    intro: 'Applied before the cost estimate. The source file is not changed.',
+    intro:
+      'Saved as the default. Applied before the cost estimate; the source file is not changed.',
+    line: 'Cleanup: {{value}}',
+    lineUnsupported: 'Cleanup: not available for ASS and SSA subtitles',
+    change: 'Change',
+    close: 'Done',
+    short: {
+      none: 'none',
+      hearingImpaired: 'remove hearing-impaired text',
+      hearingImpairedLyrics: 'remove hearing-impaired text, keep lyrics',
+      removeTags: 'remove style tags',
+      removeEmoji: 'remove emoji'
+    },
     unsupported: 'Not available for ASS and SSA subtitles, to keep their positioning intact.',
     mixed: 'ASS and SSA files are not changed.',
     hearingImpaired: 'Remove hearing-impaired text',
@@ -348,18 +370,13 @@ export const common = {
       tracks: 'Tracks',
       works: 'Titles',
       preset: 'Preset & context',
-      output: 'Output',
-      review: 'Review cost',
-      run: 'Translation'
+      output: 'Output'
     },
     review: {
-      heading: 'Review the cost before translating',
-      body: 'Nothing goes to the AI until you confirm.',
       noEstimate: 'Estimate not available',
       nothing: 'All cached',
       empty: 'Nothing to send',
       dynamic: 'Variable price',
-      approx: 'approximate token count',
       quota: "The free model's daily quota may not be enough for every file.",
       pending_one:
         '{{count, number}} file still being prepared. It shows up here when its estimate is ready.',
@@ -373,12 +390,14 @@ export const common = {
       folder: 'Choose a folder',
       files: 'Choose files',
       recursive: 'Include subfolders',
-      fromFolder: 'Folder {{path}}',
-      fromFolderRecursive: 'Folder {{path}}, with subfolders',
+      fromFolder: 'Folder <path>{{path}}</path>',
+      fromFolderRecursive: 'Folder <path>{{path}}</path>, with subfolders',
       fromFiles_one: '{{count, number}} file',
       fromFiles_other: '{{count, number}} files',
       reading: 'Reading the files…',
       identifying: 'Recognizing the titles on TMDB…',
+      oneWork: '1 title recognized:',
+      change: 'Change',
       none: 'No video (.mkv, .mp4) or subtitle file was found.',
       truncated: 'More than 2,000 files. Only the first ones are listed.',
       reason: {
@@ -441,7 +460,7 @@ export const common = {
     },
     works: {
       heading: 'Check the titles',
-      body: 'Files are grouped by the title recognized in their names. Each title has its own synopsis, preset and notes. If a group is wrong, move files, or merge and split titles.',
+      body: 'Files are grouped by the title recognized in their names; move files or merge titles if a group is wrong.',
       regroup: 'Group automatically again',
       name: 'Name',
       manual: 'Manual',
@@ -476,9 +495,6 @@ export const common = {
     output: {
       heading: 'Where to save',
       mirror: 'The subfolders of {{root}} are recreated inside the output folder.',
-      confirm: 'Show the total cost and wait for my confirmation before translating',
-      confirmOff:
-        'Each file starts as soon as its cost is estimated, within the confirmation limit in Settings.',
       review: 'Review'
     },
     summary: {
@@ -507,13 +523,11 @@ export const common = {
     start_other: 'Translate {{count, number}} files',
     starting: 'Creating…',
     detail: {
+      label: 'Batch',
       progress_one: '{{done, number}} of {{count, number}} done',
       progress_other: '{{done, number}} of {{count, number}} done',
-      awaiting_one: '{{count, number}} file is waiting for your confirmation.',
-      awaiting_other: '{{count, number}} files are waiting for your confirmation.',
-      cost: 'Estimated total: US$ {{low}} – {{high}}',
-      costUnknown: 'Some files use a variable-price model, so the total is unknown.',
       confirmAll: 'Translate all',
+      generateAll: 'Create subtitles',
       cancelAll: 'Cancel all',
       openQueue: 'Open in the queue',
       another: 'Translate other files',
@@ -563,18 +577,12 @@ export const common = {
     lines_other: '{{done, number}} of {{count, number}} lines',
     cached_one: '{{count, number}} from the cache',
     cached_other: '{{count, number}} from the cache',
-    chunk_one: '{{completed, number}} of {{count, number}} part',
-    chunk_other: '{{completed, number}} of {{count, number}} parts',
-    inFlight_one: '{{count, number}} in progress',
-    inFlight_other: '{{count, number}} in progress',
-    timeline: {
-      label: 'Translation progress across the episode',
-      translated: 'Translated',
-      cached: 'From the cache',
-      active: 'In progress',
-      failed: 'Not translated',
-      lanes_one: '{{count, number}} in parallel',
-      lanes_other: '{{count, number}} in parallel'
+    eta: {
+      lessThanMinute: 'under 1 min',
+      minutes_one: 'about {{count, number}} min',
+      minutes_other: 'about {{count, number}} min',
+      hours: 'about {{hours, number}} h {{minutes, number}} min',
+      hoursOnly: 'about {{hours, number}} h'
     },
     cost: 'US$ {{value}} so far',
     confirm: 'Translate',
@@ -587,34 +595,34 @@ export const common = {
       on: 'Every line goes to the AI again, and the new translations replace the cached ones.',
       skipped: 'Without cache'
     },
+    details: 'Details',
     openQueue: 'Open in Queue',
     logs: 'Show logs',
+    reveal: 'Show in folder',
+    revealMissing_one: 'The file is no longer at {{paths}}. It was deleted or moved.',
+    revealMissing_other: 'These files are no longer there: {{paths}}. They were deleted or moved.',
     subtitleFile: 'Subtitle saved to',
     outputs: 'Saved to',
     finalCost: 'Cost: US$ {{value}}',
     costIncomplete: 'Cost of interrupted requests could not be fully determined.',
     costCompare: {
-      heading: 'Estimated vs actual cost',
-      estimated: 'Estimated',
-      actual: 'Actual',
+      line: 'Cost {{actual}}',
+      lineEstimated: 'Cost {{actual}} · estimated {{range}}',
+      lineSoFar: 'Cost so far {{actual}}',
       actualPartial: 'at least US$ {{value}}',
-      notEstimated: 'Not estimated',
-      nothingSent: 'nothing was sent to the AI',
-      within: 'Within the estimated range',
-      below: 'Below the estimate by {{pct}}%',
-      belowNoPct: 'Below the estimate',
-      above: 'Above the estimate by {{pct}}%',
-      aboveNoPct: 'Above the estimate',
+      nothingSent: 'Nothing was sent to the AI, so nothing was billed.',
+      below: '{{pct}}% below the estimate',
+      belowNoPct: 'below the estimate',
+      above: '{{pct}}% above the estimate',
+      aboveNoPct: 'above the estimate',
       free: 'Free model. Nothing was billed.',
-      unavailable:
-        'With a variable price only tokens are estimated, so there is nothing to compare.',
-      unfinished: 'The job did not finish, so the actual cost is partial and cannot be compared.',
       partial: 'Partial value. Some interrupted requests did not report their cost.',
-      cached_one: 'The estimate already counted {{count, number}} line from the cache.',
-      cached_other: 'The estimate already counted {{count, number}} lines from the cache.',
-      cacheSkipped: 'The estimate ignored the cache, as this job did.',
       approximate: 'Approximate estimate. This model counts tokens differently.'
     },
+    retryLines_one: 'Retry this line',
+    retryLines_other: 'Retry these {{count, number}} lines',
+    lineRetry_one: 'Retry: {{translated, number}} of {{count, number}} line translated',
+    lineRetry_other: 'Retry: {{translated, number}} of {{count, number}} lines translated',
     untranslated_one: '{{count, number}} line stayed in the original language',
     untranslated_other: '{{count, number}} lines stayed in the original language',
     noExcerpt: 'Line #{{id}} (text not recorded for this job)',
@@ -648,14 +656,6 @@ export const common = {
       notRecorded: 'Not recorded'
     },
     attempt: 'attempt {{n}}',
-    created: 'Added on {{when}}',
-    ended: {
-      completed: 'Done on {{when}}',
-      'completed-with-warnings': 'Done with warnings on {{when}}',
-      failed: 'Failed on {{when}}',
-      cancelled: 'Cancelled on {{when}}',
-      interrupted: 'Interrupted on {{when}} when BakaSub closed'
-    },
     hint: {
       dailyLimit: 'It resets at {{time}} (00:00 UTC). To avoid the wait, pick a paid model.',
       credits: 'Add credits on OpenRouter',
@@ -689,7 +689,10 @@ export const common = {
       cancelled: 'Cancelled',
       interrupted: 'Interrupted'
     },
-    list: 'Jobs'
+    list: 'Jobs',
+    detail: 'Job details',
+    viewCost: 'See cost',
+    columns: { episode: 'Episode', status: 'Status', lines: 'Lines', cost: 'Cost', time: 'Time' }
   },
   lineCount: {
     list: {
@@ -725,8 +728,6 @@ export const common = {
     }
   },
   preflight: {
-    heading: 'Review before translating',
-    lines: 'Lines',
     parts_one: '{{count, number}} request',
     parts_other: '{{count, number}} requests',
     tokens: 'Tokens',
@@ -735,12 +736,31 @@ export const common = {
     cost: 'Estimated cost',
     costRange: 'US$ {{low}} – {{high}}',
     free: 'Free',
-    dynamic: 'Variable price. Only tokens are estimated.',
+    variable: 'Variable price',
+    variableHint: 'Only the tokens are estimated.',
     approximate: 'Approximate. This model counts tokens differently.',
     model: 'Model {{model}}, prices from {{date}}',
-    nothing: 'Everything is already cached, so nothing goes to the AI.',
+    zero_one: 'The only line is already translated. Nothing goes to the AI, at no cost.',
+    zero_other:
+      'All {{count, number}} lines are already translated. Nothing goes to the AI, at no cost.',
+    zeroEmpty: 'This file has no lines to translate. No cost.',
+    toAi_one: '{{count, number}} line goes to the AI',
+    toAi_other: '{{count, number}} lines go to the AI',
+    lineRetry_one: 'Only this line goes to the AI. The rest of the file stays as it is.',
+    lineRetry_other:
+      'Only these {{count, number}} lines go to the AI. The rest of the file stays as it is.',
+    recalculating: 'Recalculating the cost…',
+    sample: 'Lines from your file that go to the AI',
+    skipCache: 'Translate again without the cache',
+    useCache: 'Use the cache',
     cacheSkipped: 'Cache ignored',
-    nothingToTranslate: 'This file has no lines to translate.',
+    details: 'Details',
+    generate: 'Create subtitle',
+    adjust: 'Back to adjust',
+    manageModels: 'Manage models',
+    autoSource: 'Auto',
+    syncRisk:
+      'This subtitle was not recognized as made for this file and may be out of sync. BakaSub does not adjust timing.',
     quotaShort_one:
       'Needs ~{{count, number}} free request and {{remaining, number}} are left today. If the limit runs out, what was translated is saved.',
     quotaShort_other:
@@ -876,7 +896,8 @@ export const common = {
   },
   coverage: {
     heading: 'Not translated',
-    keptHeading: 'Lines kept as is',
+    kept_one: '{{count, number}} line kept in the original',
+    kept_other: '{{count, number}} lines kept in the original',
     showSkipped: 'Show lines with nothing to translate',
     hideSkipped: 'Hide them',
     line: 'Line {{line}}',
@@ -958,7 +979,10 @@ export const common = {
     noEpisode: 'TMDB has no episode {{code}} for this title.',
     noEpisodeSynopsis: 'No synopsis for {{code}} on TMDB.',
     include: 'Include these details in the translation context',
-    attribution: 'Metadata and images from TMDB'
+    attribution: 'Metadata and images from TMDB',
+    inEnglish: 'Details in English, as the AI receives them',
+    showMore: 'Show more',
+    showLess: 'Show less'
   },
   settings: {
     range: 'Use a value from {{min, number}} to {{max, number}}.',
@@ -978,8 +1002,7 @@ export const common = {
       defaultPresetHint: 'Selected when you start a translation.',
       concurrency: 'Jobs at the same time',
       autoConfirm: 'Translate without asking below',
-      autoConfirmHint: 'Estimated cost. Leave it empty to always ask.',
-      always: 'Always ask',
+      autoConfirmHint: 'Estimated cost. 0 skips the question only when the translation is free.',
       sourceLangs: 'Preferred source languages',
       verbose: 'Detailed logs',
       verboseHint: 'Useful when reporting a problem.',
@@ -1143,7 +1166,7 @@ export const common = {
   },
   modelsPage: {
     keepOne: 'Keep at least one favorite model.',
-    body: 'Your favorites are offered when translating. Pick a default too. Prices from OpenRouter, per 1M tokens.',
+    body: 'Your favorites are offered when translating. Pick a default too. Costs are estimates from OpenRouter prices.',
     refresh: 'Refresh list',
     updated: 'List from {{date}}',
     missingTitle: 'No longer on OpenRouter',

@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { FileDrop } from '@renderer/components/files/file-drop'
 import { JobDetail } from '@renderer/components/jobs/job-detail'
 import { Backdrop } from '@renderer/components/media/backdrop'
+import type { JobCreateRequest } from '@shared/ipc-contract'
 import type { MediaChoice } from '@renderer/components/media/media-choice'
 import {
   ExternalSubtitle,
@@ -15,7 +16,7 @@ import { Mp4Notice } from '@renderer/components/media/mp4-notice'
 import { TrackPicker } from '@renderer/components/media/track-picker'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter } from '@renderer/components/ui/dialog'
-import { useCreateJob, useJob } from '@renderer/data/jobs'
+import { useCreateJob, useJob, useStartPreview } from '@renderer/data/jobs'
 import { useMediaLookup, useProbe } from '@renderer/data/media'
 import { usePresets } from '@renderer/data/presets'
 import { useOutputPrefs } from '@renderer/data/output-prefs'
@@ -29,8 +30,7 @@ import { usePageReducer, usePageState } from '@renderer/lib/page-state'
 import { presetLabel } from '@renderer/lib/preset-labels'
 import { suggestPreset } from '@renderer/lib/preset-suggestion'
 import { useStepFocus } from '@renderer/lib/use-step-focus'
-import { MemoryOption } from '@renderer/components/jobs/memory-option'
-import { CleanupOptions } from '@renderer/components/output/cleanup-options'
+import { CleanupLine } from '@renderer/components/output/cleanup-line'
 import { cleanupSupport } from '@renderer/lib/cleanup'
 import { OutputStep } from './output-step'
 import { PresetStep } from './preset-step'
@@ -43,6 +43,7 @@ import {
   canGo,
   initialWizard,
   stepsFor,
+  soleTrack,
   stepValid,
   wizardReducer,
   type WizardStep
@@ -85,7 +86,8 @@ export function TranslatePage({
 
   // Cached queries: the same keys the steps already use.
   const video = state.file?.kind === 'video' ? state.file.path : null
-  const probe = useProbe(video).data
+  const probeQuery = useProbe(video)
+  const probe = probeQuery.data
   const track = probe?.subtitles.find((tr) => tr.id === state.trackId)
   const noUsableTrack = !!probe && !probe.subtitles.some((tr) => tr.format !== null)
   const lookup = useMediaLookup(state.media.ref, null).data
@@ -118,7 +120,12 @@ export function TranslatePage({
   const index = steps.indexOf(state.step)
   const last = index === steps.length - 1
   const stepTitle = useStepFocus<HTMLHeadingElement>(jobId ? 'job' : state.step)
-  const ready = canContinue(state, defaults)
+  // One translatable track: nothing to decide, so Continue skips the track step.
+  const autoTrackId =
+    state.step === 'file' && probe && !state.subtitle ? soleTrack(probe.subtitles) : null
+  // The probe decides whether the track step opens: wait for it (a failed probe goes to the step).
+  const probing = state.step === 'file' && probeQuery.isPending && video !== null
+  const ready = canContinue(state, defaults) && !probing
   const reachable = (s: WizardStep): boolean => canGo(state, s, defaults)
   const go = (s: WizardStep): void => dispatch({ type: 'go', step: s, defaults })
 
@@ -154,23 +161,32 @@ export function TranslatePage({
   const cleanup = state.cleanup ?? prefs.cleanup
   const cleanable = cleanupSupport([subtitleExt])
 
+  const canClean = cleanable !== 'none'
+  const request = (): JobCreateRequest =>
+    buildJobRequest(state, suggestion?.presetId, prefs.mode, canClean ? cleanup : undefined)
+  // On the last step, ask whether the job will stop at the cost review. When it will not, the button
+  // names what happens, as the review would: nothing to the AI → "Create subtitle", else "Translate".
+  const startPreview = useStartPreview(last && !needsFfmpeg ? previewRequest(request) : null)
+  const startLabel =
+    startPreview.needsReview !== false
+      ? t('translate.start')
+      : startPreview.toTranslate === 0
+        ? t('preflight.generate')
+        : t('translate.startNow')
+
   const createJob = (): void => {
-    const canClean = cleanable !== 'none'
-    create.mutate(
-      buildJobRequest(state, suggestion?.presetId, prefs.mode, canClean ? cleanup : undefined),
-      {
-        onSuccess: (job) => {
-          // One call: two settings updates in a row would answer with stale snapshots.
-          prefs.remember({
-            ...(isVideo ? { mode: outputMode } : {}),
-            ...(canClean ? { cleanup } : {})
-          })
-          setConfirmExisting(false)
-          setJobId(job.id)
-        },
-        onError: (err) => toast.error(errorMessage(err))
-      }
-    )
+    create.mutate(request(), {
+      onSuccess: (job) => {
+        // One call: two settings updates in a row would answer with stale snapshots.
+        prefs.remember({
+          ...(isVideo ? { mode: outputMode } : {}),
+          ...(canClean ? { cleanup } : {})
+        })
+        setConfirmExisting(false)
+        setJobId(job.id)
+      },
+      onError: (err) => toast.error(errorMessage(err))
+    })
   }
   // Already has a subtitle in the target language: ask first (never silently).
   const start = (): void => (existing ? setConfirmExisting(true) : createJob())
@@ -192,10 +208,23 @@ export function TranslatePage({
               id={jobId}
               showQueueLink
               inspectPath={state.file?.kind === 'subtitle' ? state.file.path : undefined}
+              onAdjust={(job) => {
+                // The model and the cache choice may have changed on the cost review.
+                const chosen = job.translation?.model
+                dispatch({
+                  type: 'set',
+                  patch: {
+                    memory: job.memory ?? 'use',
+                    ...(chosen && chosen !== model ? { model: chosen } : {})
+                  }
+                })
+                setJobId(null)
+              }}
               onAnother={() => {
                 setJobId(null)
                 dispatch({ type: 'reset' })
               }}
+              onRetranslated={(next) => setJobId(next.id)}
             />
           </section>
         ) : (
@@ -292,6 +321,13 @@ export function TranslatePage({
                       })}
                     />
                   ) : null}
+                  {state.step === 'preset' ? (
+                    <CleanupLine
+                      value={cleanup}
+                      support={cleanable}
+                      onChange={(c) => dispatch({ type: 'set', patch: { cleanup: c } })}
+                    />
+                  ) : null}
                   {state.step === 'output' ? (
                     <OutputStep
                       video={isVideo}
@@ -310,20 +346,6 @@ export function TranslatePage({
                       onOverwrite={(overwrite) => dispatch({ type: 'set', patch: { overwrite } })}
                     />
                   ) : null}
-                  {state.step === 'output' ? (
-                    <MemoryOption
-                      value={state.memory}
-                      onChange={(memory) => dispatch({ type: 'set', patch: { memory } })}
-                    />
-                  ) : null}
-                  {state.step === 'output' ? (
-                    <CleanupOptions
-                      value={cleanup}
-                      support={cleanable}
-                      onChange={(c) => dispatch({ type: 'set', patch: { cleanup: c } })}
-                    />
-                  ) : null}
-
                   {state.step === 'track' || state.step === 'output' || needsFfmpeg ? (
                     <Mp4Notice extracts={mp4Extracts} keepsOriginals={mp4KeepsOriginals} />
                   ) : null}
@@ -344,14 +366,14 @@ export function TranslatePage({
                         disabled={needsFfmpeg || create.isPending}
                         onClick={start}
                       >
-                        {create.isPending ? t('translate.starting') : t('translate.start')}
+                        {create.isPending ? t('translate.starting') : startLabel}
                       </Button>
                     ) : (
                       <Button
                         // Without a file, "browse" in the drop area is the primary action.
                         variant={state.file ? 'default' : 'outline'}
                         disabled={!ready || needsFfmpeg}
-                        onClick={() => dispatch({ type: 'next', defaults })}
+                        onClick={() => dispatch({ type: 'next', defaults, autoTrackId })}
                       >
                         {t('translate.next')}
                       </Button>
@@ -401,4 +423,17 @@ export function TranslatePage({
       </Dialog>
     </div>
   )
+}
+
+/**
+ * The request to preview, or `null` when the answer only exists after the job starts: an embedded
+ * video track is extracted inside the job, so its lines are unknown here.
+ */
+function previewRequest(build: () => JobCreateRequest): JobCreateRequest | null {
+  try {
+    const req = build()
+    return req.kind === 'pipeline' && !req.subtitle ? null : req
+  } catch {
+    return null
+  }
 }

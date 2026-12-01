@@ -1,3 +1,4 @@
+import { preflightDecision } from '../../preflight/decision'
 import type { Step } from '../step-context'
 import { summarizePrompt } from './prompt-summary'
 import { translationInput } from './translation-input'
@@ -10,7 +11,7 @@ export const preflightStep: Step = async (ctx) => {
   const input = await translationInput(ctx)
   const reviewing = ctx.artifacts.reestimate === true
   const preconfirmed = ctx.artifacts.preconfirmed === true
-  const { estimate, coverage } = await ctx.deps.preflight.run(
+  const { estimate, coverage, sample } = await ctx.deps.preflight.run(
     {
       doc: input.doc,
       format: input.format,
@@ -19,19 +20,20 @@ export const preflightStep: Step = async (ctx) => {
       mediaScope: input.mediaScope,
       memory: input.memory,
       targetLang: input.targetLang,
-      sourceLang: input.sourceLang
+      sourceLang: input.sourceLang,
+      ...(input.retry ? { scope: input.retry.scope } : {})
     },
     ctx.signal
   )
-  const confirm =
-    ctx.spec.kind === 'translate' || ctx.spec.kind === 'pipeline'
-      ? ctx.spec.confirmBeforeTranslate
-      : false
-  const threshold = await ctx.deps.preflight.autoConfirmBelowUsd()
-  const cheap = threshold !== null && estimate.cost !== null && estimate.cost.high < threshold
-  // Cota free insuficiente: custo zero não pode confirmar sozinho (o usuário precisa ver o aviso).
-  const shortQuota = estimate.freeQuota?.enough === false
-  if (shortQuota)
+  const decision = preflightDecision({
+    spec: ctx.spec,
+    estimate,
+    threshold: await ctx.deps.preflight.autoConfirmBelowUsd(),
+    retry: !!input.retry,
+    reviewing,
+    preconfirmed
+  })
+  if (estimate.freeQuota?.enough === false)
     ctx.warn({
       code: 'free-quota',
       requests: estimate.freeQuota!.requests,
@@ -41,17 +43,14 @@ export const preflightStep: Step = async (ctx) => {
   ctx.artifacts.preflight = {
     estimate: {
       ...estimate,
-      ...(input.cleanup ? { cleanup: input.cleanup } : {}),
-      decision:
-        // Tudo em cache também para: a revisão mostra a cobertura e que nada vai ao LLM.
-        !confirm || (cheap && !shortQuota && !reviewing)
-          ? 'auto-confirmed'
-          : preconfirmed && !shortQuota
-            ? 'confirmed'
-            : 'needs-confirmation'
+      // Nova tentativa: a conta é só das falas enviadas; a limpeza é da tradução do arquivo.
+      ...(input.cleanup && !input.retry ? { cleanup: input.cleanup } : {}),
+      ...(input.retry ? { lineRetry: true as const } : {}),
+      decision
     },
     coverage,
-    prompt: summarizePrompt(input)
+    prompt: summarizePrompt(input),
+    sample
   }
   delete ctx.artifacts.reestimate
   delete ctx.artifacts.preconfirmed

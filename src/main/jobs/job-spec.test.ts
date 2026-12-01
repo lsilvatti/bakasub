@@ -449,6 +449,31 @@ describe('resolveJobSpec: pipeline with an external subtitle', () => {
     ).toMatchObject({ externalSubtitle: { includeInMux: false } })
   })
 
+  it('freezes the sync risk of a downloaded subtitle and validates it', async () => {
+    const source = join(dir, 'ep01.mkv')
+    const path = join(dir, 'ep01.en.srt')
+    const syncRisk = { frameRates: { subtitle: 25, video: 23.976 } }
+    expect(
+      await resolveJobSpec({ ...base, source, subtitle: { path, syncRisk } }, presets)
+    ).toMatchObject({ externalSubtitle: { syncRisk } })
+    expect(
+      await resolveJobSpec({ ...base, source, subtitle: { path, syncRisk: {} } }, presets)
+    ).toMatchObject({ externalSubtitle: { syncRisk: {} } })
+    expect(
+      await resolveJobSpec({ ...base, source, subtitle: { path } }, presets)
+    ).not.toHaveProperty('externalSubtitle.syncRisk')
+    await expect(
+      resolveJobSpec(
+        {
+          ...base,
+          source,
+          subtitle: { path, syncRisk: { frameRates: { subtitle: -1, video: 24 } } }
+        },
+        presets
+      )
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  })
+
   it('requires exactly one of trackId and subtitle', async () => {
     const source = join(dir, 'ep01.mkv')
     await expect(resolveJobSpec({ ...base, source }, presets)).rejects.toMatchObject({

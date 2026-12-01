@@ -54,16 +54,18 @@ export interface CoverageOptions {
   }[]
 }
 
-const EXCERPT_MAX = 120
+export const EXCERPT_MAX = 120
+
+/** Controles C0/DEL ficam visíveis (␀, ␉…). */
+export function visibleControls(raw: string): string {
+  // eslint-disable-next-line no-control-regex
+  return raw.replace(/[\u0000-\u001f\u007f]/g, (c) =>
+    String.fromCharCode(0x2400 + (c.charCodeAt(0) % 0x80))
+  )
+}
 
 function excerptOf(raw: string): string {
-  const visible = raw
-    .replace(/\r\n|\r|\n/g, ' ⏎ ')
-    // Controles C0/DEL ficam visíveis (␀, ␉…).
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u001f\u007f]/g, (c) =>
-      String.fromCharCode(0x2400 + (c.charCodeAt(0) % 0x80))
-    )
+  const visible = visibleControls(raw.replace(/\r\n|\r|\n/g, ' ⏎ '))
   const chars = [...visible]
   return chars.length > EXCERPT_MAX ? chars.slice(0, EXCERPT_MAX - 1).join('') + '…' : visible
 }

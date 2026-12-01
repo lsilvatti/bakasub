@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '@renderer/i18n'
 import type { Job } from '@shared/ipc-contract'
 import { FailedLines, JobResult } from './job-result'
@@ -86,6 +87,55 @@ describe('JobResult of a cleaned subtitle', () => {
   })
 })
 
+describe('JobResult: translate again without the cache', () => {
+  const finished = (over: Partial<Job>, cache: { hits: number; misses: number }): Job => ({
+    id: 'j3',
+    kind: 'translate',
+    batchId: null,
+    status: 'completed',
+    step: 'write',
+    source: '/a/ep01.en.srt',
+    progress: { step: 'write' },
+    result: { outputs: [], warnings: [], cache: { ...cache, copies: 0 } },
+    error: null,
+    attempt: 1,
+    createdAt: '',
+    updatedAt: '',
+    startedAt: null,
+    finishedAt: null,
+    ...over
+  })
+  const show = (job: Job, onRetranslate = vi.fn()): ReturnType<typeof vi.fn> => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <JobResult job={job} onRetranslate={onRetranslate} />
+      </QueryClientProvider>
+    )
+    return onRetranslate
+  }
+  const button = (): HTMLElement | null =>
+    screen.queryByRole('button', { name: 'Translate again without the cache' })
+
+  it('is offered when cached lines were reused, and asks for it', async () => {
+    const onRetranslate = show(finished({}, { hits: 280, misses: 0 }))
+    await userEvent.click(button()!)
+    expect(onRetranslate).toHaveBeenCalledOnce()
+  })
+
+  it('is not offered when nothing came from the cache, or the cache was already ignored', () => {
+    show(finished({}, { hits: 0, misses: 280 }))
+    expect(button()).toBeNull()
+    cleanup()
+    show(finished({ memory: 'skip' }, { hits: 280, misses: 0 }))
+    expect(button()).toBeNull()
+  })
+
+  it('is not offered for a job that failed', () => {
+    show(finished({ status: 'failed' }, { hits: 280, misses: 0 }))
+    expect(button()).toBeNull()
+  })
+})
+
 describe('JobResult warnings', () => {
   const warned = (warnings: NonNullable<Job['result']>['warnings']): Job => ({
     id: 'j2',
@@ -154,5 +204,161 @@ describe('JobResult warnings', () => {
 
   it('still shows the sentences of jobs saved before the codes', () => {
     expect(show(['odd timestamps'])).toEqual(['odd timestamps'])
+  })
+})
+
+describe('JobResult by state', () => {
+  const ended = (
+    status: Job['status'],
+    result: Job['result'],
+    error: Job['error'] = null
+  ): Job => ({
+    id: 'j3',
+    kind: 'translate',
+    batchId: null,
+    status,
+    step: 'write',
+    source: '/a/ep01.en.srt',
+    progress: { step: 'write' },
+    result,
+    error,
+    attempt: 1,
+    createdAt: '',
+    updatedAt: '',
+    startedAt: null,
+    finishedAt: null
+  })
+  const show = (job: Job): void => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <JobResult job={job} />
+      </QueryClientProvider>
+    )
+  }
+  const usage = {
+    requests: 4,
+    promptTokens: 1000,
+    completionTokens: 500,
+    cachedTokens: 0,
+    cost: 0.021,
+    costIncomplete: false
+  }
+  const estimate = {
+    model: {
+      id: 'a/b',
+      pricing: { prompt: 0.000001, completion: 0.000002 },
+      catalogFetchedAt: null
+    },
+    approximate: false,
+    lines: { total: 10, cached: 0, toTranslate: 10, copies: 0, chunks: 1 },
+    tokens: { input: { low: 1, high: 2 }, output: { low: 1, high: 2 } },
+    cost: { low: 0.015, high: 0.026 },
+    decision: 'confirmed' as const
+  }
+
+  it('done: the status is the biggest element, then the file and a one-line cost', () => {
+    show(
+      ended('completed', {
+        outputs: ['/out/ep01.pt-BR.srt'],
+        subtitle: '/out/ep01.pt-BR.srt',
+        warnings: [],
+        usage,
+        preflight: estimate
+      })
+    )
+    const status = screen.getByText('Done')
+    expect(status.className).toMatch(/text-xl/)
+    expect(screen.getByText('/out/ep01.pt-BR.srt')).toBeTruthy()
+    expect(screen.getByText('Cost US$ 0.021 · estimated 0.015–0.026')).toBeTruthy()
+    expect(screen.queryByText(/stayed in the original language/)).toBeNull()
+  })
+
+  it('done with warnings: a warning status, and the warnings folded', () => {
+    show(
+      ended('completed-with-warnings', {
+        outputs: [],
+        warnings: [{ code: 'media-not-sent', notesSent: false }]
+      })
+    )
+    const status = screen.getByText('Done, with warnings')
+    expect(status.className).toMatch(/text-xl.*text-warning|text-warning.*text-xl/)
+    const folded = screen.getByText('Warnings').closest('details')!
+    expect(folded.open).toBe(false)
+  })
+
+  it('lines left in the original are folded under their count', () => {
+    show(
+      ended('completed-with-warnings', {
+        outputs: [],
+        warnings: [],
+        failedLines: [
+          { cueId: 1, reason: 'UNTRANSLATED_VALIDATION_FAILED', excerpt: 'Hello' },
+          { cueId: 2, reason: 'UNTRANSLATED_CONTENT_FILTERED', excerpt: 'World' }
+        ]
+      })
+    )
+    const folded = screen.getByText('2 lines stayed in the original language').closest('details')!
+    expect(folded.open).toBe(false)
+    expect(folded.contains(screen.getByText('Hello'))).toBe(true)
+  })
+
+  it('offers to retry only the lines left in the original', async () => {
+    const onRetryLines = vi.fn()
+    const lines = {
+      outputs: [],
+      warnings: [],
+      failedLines: [
+        { cueId: 1, reason: 'UNTRANSLATED_VALIDATION_FAILED' as const, excerpt: 'Hello' },
+        { cueId: 2, reason: 'UNTRANSLATED_CONTENT_FILTERED' as const, excerpt: 'World' }
+      ]
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <JobResult job={ended('completed-with-warnings', lines)} onRetryLines={onRetryLines} />
+      </QueryClientProvider>
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Retry these 2 lines' }))
+    expect(onRetryLines).toHaveBeenCalledOnce()
+    cleanup()
+    // Not on a failed job: its own Retry resumes the whole job.
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <JobResult job={ended('failed', lines)} onRetryLines={onRetryLines} />
+      </QueryClientProvider>
+    )
+    expect(screen.queryByRole('button', { name: /Retry these/ })).toBeNull()
+  })
+
+  it('after a retry of some lines: how many went in and what the retries cost', () => {
+    show(
+      ended('completed', {
+        outputs: ['/out/ep01.pt-BR.srt'],
+        warnings: [],
+        failedLines: [],
+        usage,
+        preflight: estimate,
+        lineRetry: { lines: 3, translated: 3, usage: { ...usage, requests: 1, cost: 0.002 } }
+      })
+    )
+    expect(screen.getByText('Retry: 3 of 3 lines translated · US$ 0.0020')).toBeTruthy()
+    expect(screen.getByText('Cost US$ 0.021 · estimated 0.015–0.026')).toBeTruthy()
+  })
+
+  it('failed: the error under a destructive status, with the cost so far', () => {
+    show(
+      ended(
+        'failed',
+        { outputs: [], warnings: [], usage, preflight: estimate },
+        { code: 'LLM_ERROR', message: 'x' }
+      )
+    )
+    expect(screen.getByText('Failed').className).toMatch(/text-destructive/)
+    expect(screen.getByText('Cost so far US$ 0.021')).toBeTruthy()
+  })
+
+  it('cancelled: no output and nothing billed when nothing was sent', () => {
+    show(ended('cancelled', { outputs: [], warnings: [], preflight: estimate }))
+    expect(screen.getByText('Cancelled').className).toMatch(/text-destructive/)
+    expect(screen.getByText('Nothing was sent to the AI, so nothing was billed.')).toBeTruthy()
   })
 })

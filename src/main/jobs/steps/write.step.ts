@@ -25,11 +25,17 @@ export const writeStep: Step = async (ctx) => {
   } else if (spec.kind === 'translate' || spec.kind === 'pipeline') {
     const t = ctx.artifacts.translate
     if (!t) throw new AppError('INVALID_INPUT', 'Translated file is missing')
-    const final = await resolveOutputPath(
-      spec.outputDir,
-      outputNames.subtitle(spec.source, spec.targetLang, t.file.format),
-      opts
-    )
+    // Nova tentativa de falas ou nova tradução sem o cache: substitui no lugar a legenda publicada
+    // antes (nunca a origem).
+    const previous = ctx.artifacts.patch?.previous.subtitle ?? ctx.artifacts.replace?.subtitle
+    const final =
+      previous && previous !== spec.source
+        ? previous
+        : await resolveOutputPath(
+            spec.outputDir,
+            outputNames.subtitle(spec.source, spec.targetLang, t.file.format),
+            opts
+          )
     await atomicCopy(t.file.path, final)
     outputs.push(final)
   }

@@ -1,50 +1,77 @@
 import { useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { CoverageReport } from '@shared/ipc-contract'
+import type { CoverageEntry, CoverageReport } from '@shared/ipc-contract'
 import { Button } from '@renderer/components/ui/button'
-import { formatTimecode as time } from '@renderer/lib/format'
+import { formatTimecode } from '@renderer/lib/format'
+import { cn } from '@renderer/lib/utils'
 
-/**
- * Which lines will not go to the AI: `untranslated` ones are listed (the user should look at
- * them); `skipped` ones (nothing to translate) only on request. The counts are in the line funnel.
- */
-export function CoverageList({ report }: { report: CoverageReport }): React.JSX.Element | null {
+/** Lines that stay in the original language: the user should look at them. */
+export function KeptLines({ report }: { report: CoverageReport }): React.JSX.Element | null {
   const { t } = useTranslation()
-  const [showSkipped, setShowSkipped] = useState(false)
-  const { untranslated, skipped } = report.totals
-  if (untranslated === 0 && skipped === 0) return null
-  const entries = report.entries.filter((e) => showSkipped || e.status === 'untranslated')
-  const wanted = untranslated + (showSkipped ? skipped : 0)
-
+  const total = report.totals.untranslated
+  if (total === 0) return null
   return (
-    <section className="grid gap-2" aria-label={t('coverage.heading')}>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-        {untranslated > 0 ? (
-          <span className="flex items-center gap-1.5 text-warning">
-            <AlertTriangle className="size-4" />
-            {t('coverage.keptHeading')}
-          </span>
-        ) : null}
-        {skipped > 0 ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="ml-auto"
-            onClick={() => setShowSkipped(!showSkipped)}
-          >
-            {showSkipped ? t('coverage.hideSkipped') : t('coverage.showSkipped')}
-          </Button>
-        ) : null}
-      </div>
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-1" aria-label={t('coverage.heading')}>
+      <h3 className="flex items-center gap-1.5 text-sm text-warning">
+        <AlertTriangle className="size-4 shrink-0" aria-hidden />
+        {t('coverage.kept', { count: total })}
+      </h3>
+      <LineList report={report} status="untranslated" total={total} />
+    </section>
+  )
+}
+
+/** Lines with nothing to translate, only on request. */
+export function SkippedLines({ report }: { report: CoverageReport }): React.JSX.Element | null {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const total = report.totals.skipped
+  if (total === 0) return null
+  return (
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-1">
+      <Button
+        size="sm"
+        variant="ghost"
+        className="w-fit px-1"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {open ? t('coverage.hideSkipped') : t('coverage.showSkipped')}
+      </Button>
+      {open ? <LineList report={report} status="skipped" total={total} /> : null}
+    </section>
+  )
+}
+
+/** Line, timecode, reason and the subtitle text, one entry per row. */
+function LineList({
+  report,
+  status,
+  total
+}: {
+  report: CoverageReport
+  status: CoverageEntry['status']
+  total: number
+}): React.JSX.Element {
+  const { t } = useTranslation()
+  const entries = report.entries.filter((e) => e.status === status)
+  return (
+    <>
       {entries.length > 0 ? (
-        <ul className="grid max-h-64 gap-1 overflow-y-auto rounded-md border bg-background/40 p-1.5">
+        <ul
+          className="grid max-h-40 grid-cols-[minmax(0,1fr)] divide-y overflow-y-auto"
+          // Focusable so the list scrolls with the keyboard.
+          tabIndex={0}
+        >
           {entries.map((e, i) => (
-            <li key={i} className="grid gap-0.5 rounded px-2 py-1.5 text-xs odd:bg-muted/40">
+            <li key={i} className="grid grid-cols-[minmax(0,1fr)] gap-0.5 py-1.5 text-xs">
               <span className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
-                <span>{t('coverage.line', { line: e.location.line })}</span>
-                {e.location.startMs !== undefined ? <span>{time(e.location.startMs)}</span> : null}
-                <span className={e.severity === 'warn' ? 'text-warning' : ''}>
+                <span className="data">{t('coverage.line', { line: e.location.line })}</span>
+                {e.location.startMs !== undefined ? (
+                  <span className="data">{formatTimecode(e.location.startMs)}</span>
+                ) : null}
+                <span className={cn(e.severity === 'warn' && 'text-warning')}>
                   {t(`coverage.reason.${e.reason}`)}
                 </span>
                 {e.outcome === 'omitted' ? (
@@ -56,11 +83,11 @@ export function CoverageList({ report }: { report: CoverageReport }): React.JSX.
           ))}
         </ul>
       ) : null}
-      {report.truncated && entries.length < wanted ? (
+      {report.truncated && entries.length < total ? (
         <p className="text-xs text-muted-foreground">
-          {t('coverage.truncated', { shown: entries.length, total: wanted })}
+          {t('coverage.truncated', { shown: entries.length, total })}
         </p>
       ) : null}
-    </section>
+    </>
   )
 }

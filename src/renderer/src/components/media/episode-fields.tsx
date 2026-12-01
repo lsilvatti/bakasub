@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { EpisodeDetails, ReleaseNameInfo } from '@shared/ipc-contract'
 import { episodeCode } from '@renderer/lib/episode'
+import { ClampedText } from './clamped-text'
 import { cn } from '@renderer/lib/utils'
 
 /** Editable season/episode (pre-filled from the file name) and the episode TMDB returned. */
@@ -76,9 +77,7 @@ export function EpisodeFields({
             {details.title ? `: ${details.title}` : ''}
           </p>
           {details.synopsis ? (
-            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-              {details.synopsis}
-            </p>
+            <ClampedText className="text-muted-foreground">{details.synopsis}</ClampedText>
           ) : (
             <p className="text-sm text-muted-foreground">
               {t('media.noEpisodeSynopsis', { code })}

@@ -12,7 +12,8 @@ import type {
   Job,
   JobCreateRequest,
   JobMemoryMode,
-  JobProgressEvent
+  JobProgressEvent,
+  StartPreview
 } from '@shared/ipc-contract'
 import { IpcCallError, unwrap } from '@renderer/lib/ipc'
 import { qk } from './query-keys'
@@ -41,6 +42,31 @@ export const usePreflight = (
     queryFn: () => unwrap(window.api.jobs.preflight(id)),
     enabled
   })
+
+/**
+ * What this request would do if started now (`jobs:start-preview`). `needsReview: null` while
+ * unknown: still checking, an embedded video track, or a failed check. Output choices do not change
+ * the answer, so they stay out of the key.
+ */
+export function useStartPreview(request: JobCreateRequest | null): StartPreview {
+  const keyed = request ? withoutOutput(request) : null
+  const q = useQuery({
+    queryKey: qk.jobs.startPreview(keyed),
+    queryFn: () => unwrap(window.api.jobs.startPreview(request!)),
+    enabled: request !== null,
+    retry: false
+  })
+  return q.data ?? { needsReview: null }
+}
+
+function withoutOutput(request: JobCreateRequest): Partial<JobCreateRequest> {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { outputDir, options, ...rest } = request as JobCreateRequest & {
+    outputDir?: unknown
+    options?: unknown
+  }
+  return rest
+}
 
 export function useCreateJob(): UseMutationResult<Job, Error, JobCreateRequest> {
   const qc = useQueryClient()
@@ -77,13 +103,49 @@ export function useJobAction(): UseMutationResult<
           ? window.api.jobs.retry(id, memory)
           : window.api.jobs[action](id)
       ),
-    onSuccess: (job) => putJob(qc, job)
+    onSuccess: (job, { action }) => {
+      putJob(qc, job)
+      // Cancelling a retry of some lines brings back the estimate of the whole file.
+      if (action === 'cancel') void qc.invalidateQueries({ queryKey: qk.jobs.preflight(job.id) })
+    }
+  })
+}
+
+/** The job goes back to the queue to be re-estimated: the old estimate is dropped. */
+const putReestimated = (qc: QueryClient, job: Job): void => {
+  putJob(qc, job)
+  qc.removeQueries({ queryKey: qk.jobs.preflight(job.id) })
+}
+
+/**
+ * Retry only the lines that stayed in the original language. The job goes back to the queue and
+ * stops at the cost review for those lines; cancelling there brings the result back.
+ */
+export function useRetryLines(): UseMutationResult<Job, Error, { id: string; model?: string }> {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, model }) => unwrap(window.api.jobs.retryLines(id, model)),
+    onSuccess: (job) => putReestimated(qc, job)
   })
 }
 
 /**
- * Preflight review: switch "Ignore the cache". The job goes back to the queue to be
- * re-estimated and stops again for confirmation; the old estimate is dropped.
+ * A finished job translated again without the cache: a new job (same choices) that replaces the
+ * old outputs in place. It lands in the list like `useCreateJob`.
+ */
+export function useRetranslate(): UseMutationResult<Job, Error, string> {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id) => unwrap(window.api.jobs.retranslate(id)),
+    onSuccess: (job) => {
+      qc.setQueryData(qk.jobs.detail(job.id), job)
+      qc.setQueryData<Job[]>(qk.jobs.list(), (list) => (list ? [job, ...list] : list))
+    }
+  })
+}
+
+/**
+ * Cost review: use or ignore the cache. The job is re-estimated and stops again for confirmation.
  */
 export function useSetJobMemory(): UseMutationResult<
   Job,
@@ -93,10 +155,32 @@ export function useSetJobMemory(): UseMutationResult<
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, memory }) => unwrap(window.api.jobs.setMemory(id, memory)),
-    onSuccess: (job) => {
-      putJob(qc, job)
-      qc.removeQueries({ queryKey: qk.jobs.preflight(job.id) })
-    }
+    onSuccess: (job) => putReestimated(qc, job)
+  })
+}
+
+/** The same choice for every file of a batch under review. */
+export function useSetBatchMemory(): UseMutationResult<
+  Job[],
+  Error,
+  { ids: readonly string[]; memory: JobMemoryMode }
+> {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ ids, memory }) =>
+      Promise.all(ids.map((id) => unwrap(window.api.jobs.setMemory(id, memory)))),
+    onSuccess: (jobs) => jobs.forEach((job) => putReestimated(qc, job)),
+    // One file may fail after others changed: read the list again.
+    onError: () => qc.invalidateQueries({ queryKey: qk.jobs.all })
+  })
+}
+
+/** Cost review: translate with another model. Re-estimates like `useSetJobMemory`. */
+export function useSetJobModel(): UseMutationResult<Job, Error, { id: string; model: string }> {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, model }) => unwrap(window.api.jobs.setModel(id, model)),
+    onSuccess: (job) => putReestimated(qc, job)
   })
 }
 
@@ -158,6 +242,15 @@ export function jobCounts(jobs: readonly Job[] | undefined): {
 }
 
 /** Terminal jobs only (the Main refuses the rest with `JOB_INVALID_STATE`). */
+/** Shows the job's saved files in the file manager; `missing` lists the ones gone from disk. */
+export function useRevealJob(): UseMutationResult<
+  { revealed: string[]; missing: string[] },
+  Error,
+  string
+> {
+  return useMutation({ mutationFn: (id) => unwrap(window.api.jobs.reveal(id)) })
+}
+
 export function useRemoveJob(): UseMutationResult<{ removed: true }, Error, string> {
   const qc = useQueryClient()
   return useMutation({

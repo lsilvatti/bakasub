@@ -20,7 +20,7 @@ import {
   initialBatchWizard,
   rowProblems
 } from './batch-state'
-import { autoGroup, mergeWork, moveFile, patchWork, rowsOf } from './works'
+import { autoGroup, mergeWork, moveFile, patchWork, rowsOf, singleWork } from './works'
 
 const track = (
   id: number,
@@ -133,6 +133,35 @@ describe('works', () => {
     expect(g.works.map((w) => w.id)).toEqual(['tmdb:7'])
   })
 
+  describe('a single recognized title', () => {
+    const show = rows.slice(0, 2)
+
+    it('is the one title of every included file', () => {
+      expect(singleWork(autoGroup(show), show)?.id).toBe('tmdb:7')
+      // The movie is left out: the show is all that remains.
+      const left = applyEdits(rows, { '/a/movie.mkv': { include: false } })
+      expect(singleWork(autoGroup(left), left)?.id).toBe('tmdb:7')
+      expect(singleWork(autoGroup(rows), rows)).toBeNull()
+    })
+
+    it('needs a TMDB match and every episode of a series', () => {
+      const unknown = seedRows({ ...plan, items: [plan.items[3]] }, [ids[3]])
+      expect(singleWork(autoGroup(unknown), unknown)).toBeNull()
+      const noEp = applyEdits(show, { '/a/s01.mkv': { episode: null } })
+      expect(singleWork(autoGroup(noEp), noEp)).toBeNull()
+      const movie = [rows[2]]
+      expect(singleWork(autoGroup(movie), movie)?.id).toBe('tmdb:9')
+    })
+
+    it('has no included file: no title', () => {
+      const none = applyEdits(show, {
+        '/a/s01.mkv': { include: false },
+        '/a/s02.mkv': { include: false }
+      })
+      expect(singleWork(autoGroup(none), none)).toBeNull()
+    })
+  })
+
   it('problems: odd track in its work, missing episode in a series, blocking without a track', () => {
     const r = applyEdits(rows, { '/a/s01.mkv': { episode: null } })
     expect(rowProblems(autoGroup(r), r)).toEqual([
@@ -149,6 +178,8 @@ describe('works', () => {
 describe('batch wizard state', () => {
   it('steps: subtitle batches have no track step; a new source resets edits but keeps options', () => {
     expect(batchSteps('translate')).toEqual(['files', 'works', 'preset', 'output'])
+    expect(batchSteps('translate', true)).toEqual(['files', 'preset', 'output'])
+    expect(batchSteps('pipeline', true)).toEqual(['files', 'tracks', 'preset', 'output'])
     let s = batchWizardReducer(initialBatchWizard, { type: 'options', patch: { notes: 'n' } })
     s = batchWizardReducer(s, { type: 'edit', edits: { '/a/s01.mkv': { include: false } } })
     s = batchWizardReducer(s, { type: 'go', step: 'tracks', index: 1, draw: 0.5 })
@@ -219,8 +250,7 @@ describe('batch wizard state', () => {
         }
       ],
       notes: 'batch',
-      options: { outputMode: 'mux', setDefault: true, keepOriginalSubtitles: true },
-      confirmBeforeTranslate: true
+      options: { outputMode: 'mux', setDefault: true, keepOriginalSubtitles: true }
     })
     // Media context off: no media and no episode numbers.
     const off = buildBatchRequest(

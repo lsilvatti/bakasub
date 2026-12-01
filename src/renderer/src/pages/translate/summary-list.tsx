@@ -57,17 +57,31 @@ export function SummaryList<S extends string>({
                   onClick={() => onGo(r.step)}
                   aria-label={`${r.label}: ${r.value}. ${t('translate.summary.edit', { step: stepLabel(r.step) })}`}
                   className={cn(
-                    'grid w-full gap-0.5 rounded-md px-2 py-1.5 text-left disabled:cursor-default',
+                    'grid w-full grid-cols-[minmax(0,1fr)] gap-0.5 rounded-md px-2 py-1.5 text-left disabled:cursor-default',
                     go && 'hover:bg-accent',
                     current === r.step && 'bg-accent/60'
                   )}
                 >
                   <span className="text-[11px] text-muted-foreground">{r.label}</span>
-                  <span className="truncate text-sm" title={r.value}>
-                    {r.value}
+                  <span className="flex min-w-0 items-baseline gap-1.5 text-sm">
+                    <span
+                      className={cn('min-w-0 truncate', r.mono && 'data text-xs')}
+                      title={r.value}
+                    >
+                      {r.value}
+                    </span>
+                    {r.action ? (
+                      <>
+                        <span aria-hidden>·</span>
+                        <span className="shrink-0 text-primary underline">{r.action}</span>
+                      </>
+                    ) : null}
                   </span>
                   {r.detail ? (
-                    <span className="truncate text-xs text-muted-foreground" title={r.detail}>
+                    <span
+                      className={cn('truncate text-xs text-muted-foreground', r.mono && 'data')}
+                      title={r.detail}
+                    >
                       {r.detail}
                     </span>
                   ) : null}

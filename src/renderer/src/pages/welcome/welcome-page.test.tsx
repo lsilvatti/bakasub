@@ -22,6 +22,7 @@ const fresh: PublicSettings = {
 const catalog: ModelList = {
   fetchedAt: '2026-11-19T00:00:00.000Z',
   offline: false,
+  recommended: [],
   models: [
     {
       id: 'google/gemini-flash',
@@ -31,7 +32,8 @@ const catalog: ModelList = {
       isModerated: false,
       pricing: { prompt: 0.0000003, completion: 0.0000025 },
       structuredOutputs: true,
-      responseFormat: true
+      responseFormat: true,
+      episodeCost: 0.02
     },
     {
       id: 'meta/llama:free',
@@ -41,7 +43,8 @@ const catalog: ModelList = {
       isModerated: true,
       pricing: { prompt: 0, completion: 0 },
       structuredOutputs: false,
-      responseFormat: true
+      responseFormat: true,
+      episodeCost: 0.02
     }
   ]
 }
@@ -133,7 +136,7 @@ describe('Onboarding', () => {
   it('starring the first model also makes it the default', async () => {
     const { update } = setup({ key: true, settings: fresh })
     const row = await screen.findByText('Gemini Flash')
-    expect(screen.getByText(/0.3 in · \$2.5 out per 1M tokens/)).toBeTruthy()
+    expect(screen.getByText('≈ $0.02 per 40-min episode')).toBeTruthy()
     await userEvent.click(row)
     expect(update).toHaveBeenCalledWith({
       'models.favorites': ['google/gemini-flash'],

@@ -3,6 +3,10 @@ export interface SummaryRow<S extends string> {
   label: string
   /** `null` = not decided yet: the row is left out (never a placeholder). */
   value: string | null
+  /** The value (and detail) is subtitle data: file name or path, set in the data font. */
+  mono?: boolean
+  /** A short link-like word after the value, for a choice made for the user. */
+  action?: string
   warn?: string
   detail?: string
 }

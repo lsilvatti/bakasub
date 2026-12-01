@@ -1,48 +1,38 @@
+import { useState } from 'react'
+import { MiddleTruncate } from '@renderer/components/common/middle-truncate'
 import { Link } from '@tanstack/react-router'
-import type { TFunction } from 'i18next'
-import { AlertTriangle, Coins } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import type { Batch, Job } from '@shared/ipc-contract'
-import { LineFunnelInline } from '@renderer/components/jobs/line-funnel'
-import { lineFunnel } from '@renderer/components/jobs/line-funnel-counts'
+import type { Job, JobMemoryMode } from '@shared/ipc-contract'
 import { StatusPill } from '@renderer/components/jobs/status-pill'
 import { Button } from '@renderer/components/ui/button'
 import { Progress } from '@renderer/components/ui/tabs'
 import { useBatch, useBatchAction } from '@renderer/data/batches'
-import { useJobs } from '@renderer/data/jobs'
+import { ACTIVE_STATUSES, useJobs, useSetBatchMemory } from '@renderer/data/jobs'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { batchTitle } from '@renderer/lib/batch-title'
 import { formatUsd } from '@renderer/lib/format'
-import { StepBar } from '../step-bar'
+import { cn } from '@renderer/lib/utils'
+import { BatchCostReview } from './batch-cost-review'
 import {
   batchCounts,
   batchFraction,
   batchPhase,
-  batchRunStep,
   finishedCount,
   jobFraction,
   type BatchPhase
 } from './batch-progress'
-import type { BatchStep } from './batch-state'
 
 const baseName = (p: string): string => p.split(/[\\/]/).pop() ?? p
 const pct = (f: number): number => Math.round(f * 100)
 
-type RunStep = BatchStep | 'review' | 'run'
-
-/**
- * After "Start": the wizard's step bar goes on with "Review cost" and "Translation" (driven by
- * the jobs), and the card shows the batch.
- */
+/** After "Start": the batch screen. Its cost review and progress are driven by the jobs. */
 export function BatchRun({
   id,
-  steps,
   onAnother,
   sectionRef
 }: {
   id: string
-  steps: readonly BatchStep[]
   onAnother: () => void
   /** The card, focused when the wizard moves here. */
   sectionRef?: React.Ref<HTMLElement>
@@ -50,31 +40,19 @@ export function BatchRun({
   const { t } = useTranslation()
   const jobs = (useJobs().data ?? []).filter((j) => j.batchId === id)
   const phase = batchPhase(jobs)
-  const all: RunStep[] = [...steps, 'review', 'run']
-  const current: RunStep = batchRunStep(jobs)
   return (
-    <>
-      <StepBar
-        steps={all}
-        current={current}
-        label={(s) => t(`batch.steps.${s}`)}
-        done={(s) => all.indexOf(s) < all.indexOf(current)}
-        reachable={() => false}
-        onGo={() => undefined}
-      />
-      <section
-        ref={sectionRef}
-        tabIndex={-1}
-        aria-label={t(`batch.steps.${current}`)}
-        className="mx-auto grid grid-cols-[minmax(0,1fr)] w-full max-w-3xl min-w-0 rounded-xl border bg-card/92 p-5"
-      >
-        <BatchDetail id={id} jobs={jobs} phase={phase} onAnother={onAnother} />
-      </section>
-    </>
+    <section
+      ref={sectionRef}
+      tabIndex={-1}
+      aria-label={t('batch.detail.label')}
+      className="mx-auto grid grid-cols-[minmax(0,1fr)] w-full max-w-3xl min-w-0 rounded-xl border bg-card/92 p-5"
+    >
+      <BatchDetail id={id} jobs={jobs} phase={phase} onAnother={onAnother} />
+    </section>
   )
 }
 
-/** The batch just created: phase, overall progress, the cost review, then each file live. */
+/** The batch just created: the cost review, then the progress and each file live. */
 export function BatchDetail({
   id,
   jobs,
@@ -89,201 +67,134 @@ export function BatchDetail({
   const { t } = useTranslation()
   const batch = useBatch(id).data
   const action = useBatchAction()
-  const act = (a: 'confirm' | 'cancel'): void =>
-    action.mutate({ id, action: a }, { onError: (err) => toast.error(errorMessage(err)) })
+  const setMemory = useSetBatchMemory()
+  // The files under review while their estimates are redone, so the review does not blink.
+  const [held, setHeld] = useState<readonly Job[] | null>(null)
+  const fail = (err: Error): void => {
+    toast.error(errorMessage(err))
+  }
+  const act = (a: 'confirm' | 'cancel'): void => {
+    setHeld(null)
+    action.mutate({ id, action: a }, { onError: fail })
+  }
+  const awaiting = jobs.filter((j) => j.status === 'awaiting-confirmation')
+  const changeMemory = (memory: JobMemoryMode): void => {
+    setHeld(awaiting)
+    setMemory.mutate(
+      { ids: awaiting.map((j) => j.id), memory },
+      {
+        onError: (err) => {
+          setHeld(null)
+          fail(err)
+        }
+      }
+    )
+  }
+  const holding =
+    held !== null &&
+    (setMemory.isPending ||
+      held.some((h) => {
+        const status = jobs.find((j) => j.id === h.id)?.status
+        return status !== undefined && ACTIVE_STATUSES.has(status)
+      }))
+  if (held && !holding) setHeld(null)
 
   if (!batch) return <p className="text-sm text-muted-foreground">{t('batch.starting')}</p>
   const total = batch.total || jobs.length
   const c = batchCounts(jobs)
   const fraction = batchFraction(jobs)
   const finished = finishedCount(jobs)
-  const awaiting = jobs.filter((j) => j.status === 'awaiting-confirmation')
+  const underReview = holding ? held : awaiting
+  const reviewing = underReview.length > 0
+  const reviewIds = new Set(underReview.map((j) => j.id))
+  // Each file appears once: in the cost review or in this list.
+  const others = jobs.filter((j) => !reviewIds.has(j.id))
+  // Before anything is translating, a progress bar would only show the estimate going by.
+  const showProgress = !reviewing || c.translating > 0 || finished > 0
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-5">
       <header className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-2">
         <h2 className="text-base font-semibold break-all">{batchTitle(batch, t)}</h2>
-        <p className="text-sm text-muted-foreground" aria-live="polite">
-          {t(`batch.detail.phase.${awaiting.length ? 'awaiting' : phase}`)}
-        </p>
-        <div className="flex items-center gap-3">
-          <Progress
-            value={fraction}
-            className="h-2 flex-1"
-            aria-label={t('batch.detail.progress', { done: finished, count: total })}
-          />
-          <span className="text-sm font-medium tabular-nums">{pct(fraction)}%</span>
-        </div>
-        <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span>{t('batch.detail.progress', { done: finished, count: total })}</span>
-          {(['estimating', 'awaiting', 'translating', 'failed', 'cancelled'] as const).map((k) =>
-            c[k] ? (
-              <span key={k} className={k === 'failed' ? 'text-destructive' : undefined}>
-                {t(`batch.detail.count.${k}`, { count: c[k] })}
-              </span>
-            ) : null
-          )}
-        </p>
+        {showProgress ? (
+          <>
+            <p className="text-sm text-muted-foreground" aria-live="polite">
+              {t(`batch.detail.phase.${awaiting.length ? 'awaiting' : phase}`)}
+            </p>
+            <div className="flex items-center gap-3">
+              <Progress
+                value={fraction}
+                className="h-2 flex-1"
+                aria-label={t('batch.detail.progress', { done: finished, count: total })}
+              />
+              <span className="data text-sm font-medium">{pct(fraction)}%</span>
+            </div>
+            <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              <span>{t('batch.detail.progress', { done: finished, count: total })}</span>
+              {(['estimating', 'awaiting', 'translating', 'failed', 'cancelled'] as const).map(
+                (k) =>
+                  c[k] ? (
+                    <span key={k} className={k === 'failed' ? 'text-destructive' : undefined}>
+                      {t(`batch.detail.count.${k}`, { count: c[k] })}
+                    </span>
+                  ) : null
+              )}
+            </p>
+          </>
+        ) : null}
       </header>
 
-      {awaiting.length ? (
-        <CostReview
+      {reviewing ? (
+        <BatchCostReview
           batch={batch}
-          awaiting={awaiting}
+          awaiting={underReview}
           estimating={c.estimating}
           busy={action.isPending}
+          recalculating={holding}
           onConfirm={() => act('confirm')}
+          onMemory={changeMemory}
         />
       ) : null}
 
-      <section
-        aria-labelledby="batch-files"
-        className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-2"
-      >
-        <h3 id="batch-files" className="text-sm font-semibold">
-          {t('batch.detail.files')}
-        </h3>
-        <ul className="grid grid-cols-[minmax(0,1fr)] min-w-0 divide-y rounded-lg border">
-          {jobs.map((j) => (
-            <li key={j.id} className="min-w-0">
-              <FileRow job={j} />
-            </li>
-          ))}
-        </ul>
-      </section>
+      {others.length ? (
+        <section
+          aria-labelledby="batch-files"
+          className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-2"
+        >
+          <h3 id="batch-files" className="text-sm font-semibold">
+            {t('batch.detail.files')}
+          </h3>
+          <ul className="grid grid-cols-[minmax(0,1fr)] min-w-0 divide-y border-y">
+            {others.map((j) => (
+              <li key={j.id} className="min-w-0">
+                <FileRow job={j} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
         {batch.state === 'active' ? (
           <Button
             variant="ghost"
-            className="mr-auto text-destructive"
+            // Neutral during the review: nothing there competes with "Translate all".
+            className={cn('mr-auto', !reviewing && 'text-destructive')}
             disabled={action.isPending}
             onClick={() => act('cancel')}
           >
             {t('batch.detail.cancelAll')}
           </Button>
         ) : null}
-        <Button asChild>
+        <Button variant={reviewing ? 'ghost' : 'outline'} asChild>
           <Link to="/queue">{t('batch.detail.openQueue')}</Link>
         </Button>
-        <Button variant={awaiting.length ? 'outline' : 'default'} onClick={onAnother}>
+        <Button variant={reviewing ? 'ghost' : 'default'} onClick={onAnother}>
           {t('batch.detail.another')}
         </Button>
       </div>
     </div>
   )
-}
-
-/** The preflight of every file waiting for the user: lines, cache, cost, and the total. */
-function CostReview({
-  batch,
-  awaiting,
-  estimating,
-  busy,
-  onConfirm
-}: {
-  batch: Batch
-  awaiting: readonly Job[]
-  estimating: number
-  busy: boolean
-  onConfirm: () => void
-}): React.JSX.Element {
-  const { t, i18n } = useTranslation()
-  const pf = batch.preflight
-  const shortQuota = awaiting.some((j) => j.result?.preflight?.freeQuota?.enough === false)
-  return (
-    <section
-      aria-labelledby="batch-review"
-      className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-3 rounded-lg border border-primary/40 bg-primary-soft/20 p-4"
-    >
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
-        <h3 id="batch-review" className="flex items-center gap-2 text-sm font-semibold">
-          <Coins className="size-4 text-primary" />
-          {t('batch.review.heading')}
-        </h3>
-        <p className="text-xs text-muted-foreground">
-          {t('batch.detail.awaiting', { count: awaiting.length })} {t('batch.review.body')}
-        </p>
-      </div>
-
-      <ul className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-1 text-sm">
-        {awaiting.map((j) => {
-          const e = j.result?.preflight
-          return (
-            <li
-              key={j.id}
-              className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 rounded-md bg-background/40 px-3 py-2"
-            >
-              <span className="truncate" title={j.source}>
-                {baseName(j.source)}
-              </span>
-              <span className="text-right font-medium tabular-nums">
-                {e ? costLabel(e, t, i18n.language) : '—'}
-              </span>
-              <span className="col-span-2 text-xs text-muted-foreground">
-                {e ? (
-                  <LineFunnelInline
-                    funnel={lineFunnel(e.lines, e.cleanup)}
-                    extra={[
-                      ...(e.lines.chunks ? [t('preflight.parts', { count: e.lines.chunks })] : []),
-                      ...(e.memory === 'skip' ? [t('preflight.cacheSkipped')] : [])
-                    ]}
-                  />
-                ) : (
-                  t('batch.review.noEstimate')
-                )}
-              </span>
-            </li>
-          )
-        })}
-      </ul>
-
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-primary/20 pt-3">
-        <p className="text-sm">
-          {pf?.cost
-            ? t('batch.detail.cost', {
-                low: formatUsd(pf.cost.low, i18n.language),
-                high: formatUsd(pf.cost.high, i18n.language)
-              })
-            : t('batch.detail.costUnknown')}
-          {pf?.approximate ? (
-            <span className="text-xs text-muted-foreground"> · {t('batch.review.approx')}</span>
-          ) : null}
-        </p>
-        <Button variant="default" className="ml-auto" disabled={busy} onClick={onConfirm}>
-          {t('batch.detail.confirmAll')}
-        </Button>
-      </div>
-      {shortQuota ? (
-        <p className="flex items-center gap-1.5 text-xs text-warning">
-          <AlertTriangle className="size-3.5 shrink-0" />
-          {t('batch.review.quota')}
-        </p>
-      ) : null}
-      {estimating > 0 ? (
-        <p className="text-xs text-muted-foreground">
-          {t('batch.review.pending', { count: estimating })}
-        </p>
-      ) : null}
-    </section>
-  )
-}
-
-function costLabel(
-  e: NonNullable<NonNullable<Job['result']>['preflight']>,
-  t: TFunction,
-  lang: string
-): string {
-  const free = e.model.pricing?.prompt === 0 && e.model.pricing.completion === 0
-  if (e.lines.toTranslate === 0)
-    return t(e.lines.cached > 0 ? 'batch.review.nothing' : 'batch.review.empty')
-  if (free) return t('preflight.free')
-  return e.cost
-    ? t('preflight.costRange', {
-        low: formatUsd(e.cost.low, lang),
-        high: formatUsd(e.cost.high, lang)
-      })
-    : t('batch.review.dynamic')
 }
 
 /** One file: name, work, and either its live step + progress or its final state. */
@@ -300,11 +211,13 @@ function FileRow({ job: j }: { job: Job }): React.JSX.Element {
       className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-1.5 px-3 py-2.5 text-sm hover:bg-accent/60"
     >
       <span className="flex min-w-0 items-center gap-2">
-        <span className="min-w-0 flex-1 truncate" title={j.source}>
-          {baseName(j.source)}
-        </span>
+        <MiddleTruncate
+          text={baseName(j.source)}
+          title={j.source}
+          className="data flex-1 text-xs"
+        />
         {running ? (
-          <span className="shrink-0 text-xs text-primary tabular-nums">{pct(f)}%</span>
+          <span className="shrink-0 text-xs data text-primary">{pct(f)}%</span>
         ) : (
           <StatusPill status={j.status} />
         )}
@@ -316,7 +229,7 @@ function FileRow({ job: j }: { job: Job }): React.JSX.Element {
           <span>{j.step ? t(`jobs.step.${j.step}`) : t('jobs.status.running')}</span>
         ) : null}
         {running && j.progress.translation ? (
-          <span>
+          <span className="data">
             {t('jobs.lines', {
               done: j.progress.translation.done,
               count: j.progress.translation.total
@@ -324,7 +237,7 @@ function FileRow({ job: j }: { job: Job }): React.JSX.Element {
           </span>
         ) : null}
         {cost ? (
-          <span>
+          <span className="data">
             {t(j.result?.usage ? 'jobs.finalCost' : 'jobs.cost', {
               value: formatUsd(cost, i18n.language)
             })}

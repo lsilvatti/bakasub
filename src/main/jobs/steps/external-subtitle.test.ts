@@ -1,4 +1,4 @@
-import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -8,6 +8,7 @@ import type { StepContext } from '../step-context'
 import { extractStep } from './extract.step'
 import { muxStep } from './mux.step'
 import { probeStep } from './probe.step'
+import { writeStep } from './write.step'
 import { translationInput } from './translation-input'
 
 const SRT = '1\n00:00:01,000 --> 00:00:02,000\nHello there.\n'
@@ -128,6 +129,23 @@ describe('pipeline with an external subtitle', () => {
       }
     ])
     expect(plan.sourceSubtitleTrackIds).toEqual([])
+  })
+
+  it('translated again without the cache: the old MKV and subtitle are replaced in place', async () => {
+    const oldMkv = join(dir, 'ep01 [pt-BR] old.mkv')
+    const oldSub = join(dir, 'ep01.pt-BR old.srt')
+    writeFileSync(oldMkv, 'old')
+    writeFileSync(oldSub, 'old')
+    const c = ctx(spec({ outputMode: 'both' }), {
+      translate: { ...translate, file: { ...translate.file, path: translated } },
+      replace: { mkv: oldMkv, subtitle: oldSub }
+    })
+    await muxStep(c.ctx)
+    await writeStep(c.ctx)
+    expect(c.ctx.artifacts.mux?.output).toBe(oldMkv)
+    expect(c.ctx.artifacts.write?.outputs).toEqual([oldSub])
+    expect(readFileSync(oldMkv, 'utf8')).toBe('muxed')
+    expect(readFileSync(oldSub, 'utf8')).toBe(SRT)
   })
 
   it('mux with includeInMux: the original goes after it, in the source language, never as default', async () => {

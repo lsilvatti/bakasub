@@ -107,7 +107,7 @@ export function MuxPage({ onSwitchMode }: { onSwitchMode?: () => void } = {}): R
               return (
                 <li key={r.path} className="grid gap-2 rounded-lg border bg-background/40 p-3">
                   <div className="flex items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{file}</span>
+                    <span className="data min-w-0 flex-1 truncate text-sm font-medium">{file}</span>
                     <Button
                       variant="ghost"
                       size="icon"

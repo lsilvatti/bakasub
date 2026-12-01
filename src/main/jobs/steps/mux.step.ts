@@ -8,7 +8,10 @@ import type { Step } from '../step-context'
 
 const SPACE_MARGIN = 1.05
 
-/** MKV novo ao lado (nunca sobrescreve a origem), gravado em `.partial` e renomeado no fim. */
+/**
+ * MKV novo ao lado (nunca sobrescreve a origem), gravado em `.partial` e renomeado no fim. Numa
+ * nova tentativa de falas, o `.partial` substitui o MKV que o próprio job gerou antes.
+ */
 export const muxStep: Step = async (ctx) => {
   const { spec } = ctx
   let subtitles: MuxSubtitle[]
@@ -49,7 +52,16 @@ export const muxStep: Step = async (ctx) => {
     subtitleBytes = spec.subtitles.reduce((n, s) => n + s.size, 0)
   } else throw new AppError('INVALID_INPUT', `mux step in a ${spec.kind} job`)
 
-  const final = await uniquePath(spec.outputDir, outputNames.muxed(spec.source, lang))
+  // Nova tentativa de falas ou nova tradução sem o cache: o MKV gerado antes é substituído no lugar
+  // (rename atômico no fim).
+  const previous =
+    spec.kind === 'pipeline'
+      ? (ctx.artifacts.patch?.previous.mkv ?? ctx.artifacts.replace?.mkv)
+      : undefined
+  const final =
+    previous && previous !== spec.source
+      ? previous
+      : await uniquePath(spec.outputDir, outputNames.muxed(spec.source, lang))
   const partial = outputNames.partial(final)
   await ensureFreeSpace(spec.outputDir, Math.ceil((spec.sourceSize + subtitleBytes) * SPACE_MARGIN))
 

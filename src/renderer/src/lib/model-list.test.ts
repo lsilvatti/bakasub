@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { ModelSummary } from '@shared/ipc-contract'
-import { defaultModelListOptions, families, filterAndSortModels, inPriceRange } from './model-list'
+import {
+  defaultModelListOptions,
+  families,
+  filterAndSortModels,
+  inPriceRange,
+  recommendedModels
+} from './model-list'
 
 const m = (id: string, over: Partial<ModelSummary> = {}): ModelSummary => ({
   id,
@@ -11,6 +17,7 @@ const m = (id: string, over: Partial<ModelSummary> = {}): ModelSummary => ({
   pricing: { prompt: 1e-6, completion: 1e-6 },
   structuredOutputs: false,
   responseFormat: true,
+  episodeCost: 0.02,
   ...over
 })
 
@@ -67,5 +74,21 @@ describe('price range', () => {
     expect(ids(filterAndSortModels(list, { ...o, priceMin: 0, priceMax: 0 }, []))).toEqual([
       'meta/c:free'
     ])
+  })
+})
+
+describe('recommendedModels', () => {
+  it('keeps the curated order, skips ids the catalog lacks, favorites first', () => {
+    const rec = ['google/a', 'gone/x', 'anthropic/b']
+    expect(ids(recommendedModels(list, rec, []))).toEqual(['google/a', 'anthropic/b'])
+    expect(ids(recommendedModels(list, rec, ['anthropic/b']))).toEqual(['anthropic/b', 'google/a'])
+  })
+
+  it('a favorite outside the recommended list does not enter it', () => {
+    expect(ids(recommendedModels(list, ['google/a'], ['meta/c:free']))).toEqual(['google/a'])
+  })
+
+  it('is empty without recommendations', () => {
+    expect(recommendedModels(list, [], ['google/a'])).toEqual([])
   })
 })

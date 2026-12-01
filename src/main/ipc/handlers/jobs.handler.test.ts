@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { StartPreviewService } from '../../preflight/start-preview'
 import type { JobManager } from '../../jobs/job-manager'
 
 type Opts = {
@@ -16,11 +17,14 @@ const parse = (channel: string, v: unknown): { success: boolean; data?: unknown 
   registered.get(channel)!.input!.safeParse(v)
 
 describe('job handlers: memory mode', () => {
-  const jobs = { retry: vi.fn(), setMemory: vi.fn(), create: vi.fn() }
+  const jobs = { retry: vi.fn(), setMemory: vi.fn(), setModel: vi.fn(), create: vi.fn() }
   beforeEach(() => {
     registered.clear()
     for (const f of Object.values(jobs)) f.mockReset()
-    registerJobHandlers({ jobs: jobs as unknown as JobManager })
+    registerJobHandlers({
+      jobs: jobs as unknown as JobManager,
+      startPreview: {} as unknown as StartPreviewService
+    })
   })
 
   it('jobs:create accepts memory on translate/pipeline and rejects unknown values', () => {
@@ -51,5 +55,14 @@ describe('job handlers: memory mode', () => {
     expect(parse('jobs:set-memory', { id: '', memory: 'skip' }).success).toBe(false)
     await registered.get('jobs:set-memory')!.handle({ id: 'j1', memory: 'skip' })
     expect(jobs.setMemory).toHaveBeenCalledWith('j1', 'skip')
+  })
+
+  it('jobs:set-model requires a model id', async () => {
+    expect(parse('jobs:set-model', { id: 'j1', model: 'a/b' }).success).toBe(true)
+    expect(parse('jobs:set-model', { id: 'j1' }).success).toBe(false)
+    expect(parse('jobs:set-model', { id: 'j1', model: '  ' }).success).toBe(false)
+    expect(parse('jobs:set-model', { id: '', model: 'a/b' }).success).toBe(false)
+    await registered.get('jobs:set-model')!.handle({ id: 'j1', model: 'a/b' })
+    expect(jobs.setModel).toHaveBeenCalledWith('j1', 'a/b')
   })
 })

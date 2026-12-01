@@ -2,7 +2,11 @@ import { useId, useState, type FormEvent } from 'react'
 import { Download, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import type { SubtitleSearchRequest, SubtitleSearchResult } from '@shared/ipc-contract'
+import type {
+  SubtitleSearchRequest,
+  SubtitleSearchResult,
+  SubtitleSyncRisk
+} from '@shared/ipc-contract'
 import { parseReleaseName } from '@shared/release-name'
 import { GuideDialog } from '@renderer/components/common/guide-dialog'
 import { KeyForm } from '@renderer/components/forms/key-form'
@@ -27,6 +31,21 @@ export interface PickedDownload {
   path: string
   name: string
   language?: string
+  syncRisk?: SubtitleSyncRisk
+}
+
+/**
+ * What the cost review must still say about a pick: nothing for a hash match (made for this very
+ * file, so its listed rate does not question it), else the frame rates when they differ.
+ */
+function syncRiskOf(
+  r: SubtitleSearchResult,
+  videoFps: number | undefined
+): SubtitleSyncRisk | undefined {
+  if (r.hashMatch) return undefined
+  return frameRatesDiffer(r.fps, videoFps)
+    ? { frameRates: { subtitle: r.fps!, video: videoFps! } }
+    : {}
 }
 
 const toNumber = (s: string): number | undefined => {
@@ -164,7 +183,13 @@ function SearchBody({
       onSuccess: (d) => {
         if (d.remaining !== undefined)
           toast.info(t('opensubtitles.remaining', { count: d.remaining }))
-        onPick({ path: d.path, name: r.release, ...(r.language ? { language: r.language } : {}) })
+        const syncRisk = syncRiskOf(r, videoFps)
+        onPick({
+          path: d.path,
+          name: r.release,
+          ...(r.language ? { language: r.language } : {}),
+          ...(syncRisk ? { syncRisk } : {})
+        })
       },
       onError: (err) => toast.error(errorMessage(err))
     })
@@ -247,11 +272,9 @@ function SearchBody({
           <SyncNotice hasHashMatch={results.some((r) => r.hashMatch)} />
           <ul className="grid max-h-[45vh] gap-1.5 overflow-y-auto pr-1">
             {results.map((r) => {
-              // A hash match was made for this very file: its listed rate does not question it.
-              const fpsWarning =
-                !r.hashMatch && frameRatesDiffer(r.fps, videoFps)
-                  ? `${warningId}-${r.fileId}`
-                  : undefined
+              const fpsWarning = syncRiskOf(r, videoFps)?.frameRates
+                ? `${warningId}-${r.fileId}`
+                : undefined
               return (
                 <li
                   key={r.fileId}

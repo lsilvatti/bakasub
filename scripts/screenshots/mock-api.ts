@@ -73,7 +73,7 @@ const settings: PublicSettings = {
     'deepseek/deepseek-chat-v3.1'
   ],
   'jobs.concurrency': 2,
-  'preflight.autoConfirmBelowUsd': null,
+  'preflight.autoConfirmBelowUsd': 0,
   'tracks.preferredSourceLangs': ['en'],
   'logs.level': 'info',
   'updates.autoCheck': true,

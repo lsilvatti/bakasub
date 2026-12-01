@@ -34,6 +34,8 @@ export interface Artifacts {
     coverage: import('../parsers').CoverageReport
     /** System Prompt e blocos enviados (ausente em jobs anteriores a este campo). */
     prompt?: import('../../shared/ipc-contract').PromptSummary
+    /** Falas de amostra da confirmação de custo (ausente em jobs anteriores a este campo). */
+    sample?: import('../../shared/ipc-contract').PreflightSampleLine[]
   }
   /**
    * Preflight refeito a pedido da revisão (`jobs:set-memory`): a nova estimativa sempre para
@@ -46,6 +48,35 @@ export interface Artifacts {
    * Consumido pelo preflight.
    */
   preconfirmed?: true
+  /**
+   * Nova tentativa das falas que ficaram no original (`jobs:retry-lines`): a tradução de antes
+   * (`base`, cópia no workdir) é o arquivo de partida; só `cueIds` vão ao LLM e as saídas de
+   * antes são substituídas no lugar. `previous` devolve o job ao estado anterior num cancelamento.
+   */
+  patch?: {
+    base: FileArtifact & { format: SubtitleTextFormat }
+    cueIds: number[]
+    previous: {
+      status: 'completed-with-warnings'
+      result: import('../../shared/ipc-contract').JobResult
+      /** Artefatos de antes (`translate.file` = `base`): restaurados num cancelamento. */
+      artifacts: Omit<Artifacts, 'patch'>
+      /** Legenda publicada antes (substituída no lugar). */
+      subtitle?: string
+      /** MKV gerado antes (substituído no lugar). */
+      mkv?: string
+    }
+  }
+  /**
+   * Nova tradução sem o cache de um job concluído (`jobs:retranslate`): as saídas dele, que este job
+   * substitui no lugar (troca atômica no fim; cancelar ou falhar não as toca).
+   */
+  replace?: {
+    /** Legenda publicada pelo job anterior. */
+    subtitle?: string
+    /** MKV gerado pelo job anterior. */
+    mkv?: string
+  }
   validate?: { ok: true }
   write?: { outputs: string[] }
   mux?: { output: string; warnings: string[] }

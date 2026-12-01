@@ -8,6 +8,7 @@ import type {
 import { AppError } from '../errors'
 import type { HashedUnit } from '../memory/context-hash'
 import { JobMemoryService } from '../memory/job-memory.service'
+import { scopeLookup, type LookupScope } from '../memory/scope-lookup'
 import {
   applyTranslation,
   validateTranslation,
@@ -72,6 +73,11 @@ export interface TranslateInput<F> {
   readonly mediaScope?: string
   /** `skip`: nenhum hit do Job Memory; tudo vai ao LLM e as traduções novas sobrescrevem. */
   readonly memory?: JobMemoryMode
+  /**
+   * Tradução parcial: só estas falas vão ao cache e ao LLM; as fixas servem de contexto e não
+   * contam nas linhas nem são gravadas (ver `scopeLookup`).
+   */
+  readonly scope?: LookupScope
   readonly limits?: Partial<ChunkLimits>
 }
 
@@ -170,13 +176,22 @@ export async function translateDocument<F>(
 
   const skipMemory = input.memory === 'skip'
   if (skipMemory) log.info('job memory: saved translations ignored for this job')
-  const lookup = await deps.memory.lookupDocument(input.doc, ctx, { skip: skipMemory })
+  const full = await deps.memory.lookupDocument(input.doc, ctx, { skip: skipMemory })
+  const lookup = input.scope
+    ? scopeLookup(full, input.scope, input.format.lexInline)
+    : { ...full, context: new Map<number, never>() }
   const known = new Map<number, string>()
   for (const [cueId, hit] of lookup.hits) known.set(cueId, hit.translated)
-  // Contexto do LLM: cache + representantes. As cópias repetiriam a mesma fala no `<context>`.
-  const timeline: HashedUnit[] = [...[...lookup.hits.values()].map((h) => h.unit), ...lookup.misses]
+  for (const [cueId, fixed] of lookup.context) known.set(cueId, fixed.translated)
+  // Contexto do LLM: cache + traduções fixas + representantes. As cópias repetiriam a mesma fala.
+  const timeline: HashedUnit[] = [
+    ...[...lookup.hits.values()].map((h) => h.unit),
+    ...[...lookup.context.values()].map((c) => c.unit),
+    ...lookup.misses
+  ]
   const copyUnits = [...lookup.copies.values()].flat()
-  const allUnits = [...timeline, ...copyUnits]
+  // Linhas do job: as fixas (contexto) ficam de fora das contas e do resultado.
+  const allUnits = [...[...lookup.hits.values()].map((h) => h.unit), ...lookup.misses, ...copyUnits]
   const total = allUnits.length
   const distinct = new Set(allUnits.map((u) => u.hash)).size
   const maxFailed = Math.floor(distinct * MAX_FAILED_RATIO)

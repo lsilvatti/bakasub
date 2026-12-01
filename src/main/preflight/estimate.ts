@@ -13,7 +13,7 @@ import {
   responseSchema
 } from '../llm/prompt-builder'
 import { planLanes } from '../llm/segmenter'
-import type { DocumentLookup } from '../memory/job-memory.service'
+import type { DocumentLookup, MemoryHitResult } from '../memory/job-memory.service'
 import type { SubtitleDocument } from '../parsers'
 import { countMessageTokens, countTokens, isExactTokenizer } from './token-counter'
 
@@ -33,8 +33,11 @@ export interface EstimateInput {
   readonly sourceLang?: string
   readonly media?: string
   readonly model: ModelInfo
-  /** Resultado de `lookupDocument(..., { peek: true })`. */
-  readonly lookup: DocumentLookup
+  /**
+   * Resultado de `lookupDocument(..., { peek: true })`; `context` (tradução parcial, ver
+   * `scopeLookup`) entra no contexto simulado sem contar como linha.
+   */
+  readonly lookup: DocumentLookup & { readonly context?: ReadonlyMap<number, MemoryHitResult> }
   readonly catalogFetchedAt: number | null
   readonly limits?: Partial<ChunkLimits>
   /** `llm.concurrency.perJob`: o mesmo corte em lanes da execução. Padrão 1. */
@@ -58,7 +61,10 @@ export function estimatePreflight(input: EstimateInput): Omit<PreflightEstimate,
   })
   const cached = new Map<number, string>()
   for (const [cueId, hit] of lookup.hits) cached.set(cueId, hit.translated)
-  const timeline = [...[...lookup.hits.values()].map((h) => h.unit), ...lookup.misses]
+  const fixed = [...(lookup.context?.values() ?? [])]
+  for (const f of fixed) cached.set(f.unit.cueId, f.translated)
+  const counted = [...lookup.hits.values()].map((h) => h.unit)
+  const timeline = [...counted, ...fixed.map((f) => f.unit), ...lookup.misses]
   const lanes = planLanes(lookup.misses, {
     maxLanes: input.maxLanes ?? 1,
     limits: { ...DEFAULT_CHUNK_LIMITS, ...input.limits }
@@ -110,7 +116,7 @@ export function estimatePreflight(input: EstimateInput): Omit<PreflightEstimate,
     },
     approximate,
     lines: {
-      total: timeline.length + copies,
+      total: counted.length + lookup.misses.length + copies,
       cached: lookup.hits.size,
       toTranslate: lookup.misses.length,
       copies,

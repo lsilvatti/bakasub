@@ -8,8 +8,10 @@ import type {
 import { AppError } from '../../errors'
 import { buildMediaContext } from '../../media-context/media-block'
 import { mediaScope } from '../../memory/memory-key'
+import type { LookupScope } from '../../memory/scope-lookup'
 import { cleanDocument, type SubtitleDocument, type SubtitleFormat } from '../../parsers'
 import type { PresetSnapshot } from '../job-spec'
+import { lineRetryScope } from '../line-retry'
 import type { StepContext } from '../step-context'
 import { formatFromPath, readSubtitle, type TextFormatId } from './subtitle-io'
 
@@ -32,6 +34,11 @@ export interface TranslationInput {
   readonly cleanup?: SubtitleCleanupReport
   /** Correções do reparo que só a limpeza provoca (a renumeração do SRT): não viram aviso. */
   readonly cleanupFixes?: ReadonlySet<string>
+  /**
+   * Nova tentativa das falas que ficaram no original (`artifacts.patch`): o arquivo gerado de
+   * antes (`base`) e o escopo (só estas falas vão ao LLM).
+   */
+  readonly retry?: { readonly base: SubtitleDocument<unknown>; readonly scope: LookupScope }
 }
 
 /**
@@ -39,7 +46,9 @@ export interface TranslationInput {
  * com a limpeza do job, feita só em memória. Compartilhado por `preflight` e `translate`, para a
  * estimativa valer exatamente para o que será enviado.
  */
-export async function translationInput(ctx: StepContext): Promise<TranslationInput> {
+export async function translationInput(
+  ctx: Pick<StepContext, 'spec' | 'artifacts'>
+): Promise<TranslationInput> {
   const { spec } = ctx
   if (spec.kind !== 'translate' && spec.kind !== 'pipeline')
     throw new AppError('INVALID_INPUT', `translation step in a ${spec.kind} job`)
@@ -61,8 +70,17 @@ export async function translationInput(ctx: StepContext): Promise<TranslationInp
   }
   const read = await readSubtitle(path, formatId)
   const { format } = read
+  const cleaned = applyCleanup(read.doc, format, spec.cleanup, path)
+  const patch = ctx.artifacts.patch
+  const retry = patch
+    ? await (async () => {
+        const base = (await readSubtitle(patch.base.path, patch.base.format)).doc
+        return { base, scope: lineRetryScope(cleaned.doc, base, patch.cueIds) }
+      })()
+    : undefined
   return {
-    ...applyCleanup(read.doc, format, spec.cleanup, path),
+    ...cleaned,
+    ...(retry ? { retry } : {}),
     format,
     formatId,
     preset: spec.preset,

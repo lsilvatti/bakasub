@@ -24,6 +24,8 @@ export {
 } from './core/segmentation/reinject'
 export type { Issue, IssueCode } from './core/segmentation/validator'
 export {
+  EXCERPT_MAX,
+  visibleControls,
   analyzeCoverage,
   type CoverageEntry,
   type CoverageReport,

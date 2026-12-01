@@ -46,4 +46,67 @@ describe('JobProgress', () => {
     expect(screen.getByText('1.001 do cache')).toBeTruthy()
     expect(screen.getByText(/US\$ 0,012/)).toBeTruthy()
   })
+
+  const at = (isoStart: string, ms: number): number => Date.parse(isoStart) + ms
+
+  it('says the lines and the time left, with no parts or parallel lanes', () => {
+    const running: Job = {
+      ...job,
+      startedAt: '2026-12-01T10:00:00.000Z',
+      progress: {
+        step: 'translate',
+        translation: {
+          done: 621,
+          total: 635,
+          cached: 100,
+          chunk: { completed: 5, count: 8, inFlight: 3 }
+        },
+        cost: 0.012
+      }
+    }
+    // 521 lines in 10 min: the 14 left take about 16 s, under a minute.
+    render(<JobProgress job={running} now={at(running.startedAt!, 600_000)} />)
+    expect(screen.getByText('621 of 635 lines · under 1 min')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/part|parallel|in progress/)
+    expect(screen.getAllByRole('progressbar')).toHaveLength(1)
+  })
+
+  it('rounds the time left to minutes', () => {
+    const running: Job = {
+      ...job,
+      startedAt: '2026-12-01T10:00:00.000Z',
+      progress: { step: 'translate', translation: { done: 300, total: 635, cached: 0 } }
+    }
+    // 300 lines in 5 min: the other 335 take about 5 min 35 s.
+    render(<JobProgress job={running} now={at(running.startedAt!, 300_000)} />)
+    expect(screen.getByText('300 of 635 lines · about 6 min')).toBeTruthy()
+  })
+
+  it('shows no estimate before there is a pace to go on', () => {
+    const early: Job = {
+      ...job,
+      startedAt: '2026-12-01T10:00:00.000Z',
+      progress: { step: 'translate', translation: { done: 1001, total: 1200, cached: 1001 } }
+    }
+    render(<JobProgress job={early} now={at(early.startedAt!, 60_000)} />)
+    expect(screen.getByText('1,001 of 1,200 lines')).toBeTruthy()
+  })
+
+  it('a queued job shows no estimate', () => {
+    const queued: Job = { ...job, status: 'queued', startedAt: '2026-12-01T10:00:00.000Z' }
+    render(<JobProgress job={queued} now={at(queued.startedAt!, 600_000)} />)
+    expect(screen.getByText('Waiting in the queue')).toBeTruthy()
+    expect(screen.queryByText(/about|under 1 min/)).toBeNull()
+  })
+
+  it('the estimate follows the app language', async () => {
+    await i18n.changeLanguage('pt-BR')
+    const running: Job = {
+      ...job,
+      startedAt: '2026-12-01T10:00:00.000Z',
+      progress: { step: 'translate', translation: { done: 300, total: 635, cached: 0 } }
+    }
+    render(<JobProgress job={running} now={at(running.startedAt!, 300_000)} />)
+    expect(screen.getByText('300 de 635 falas · cerca de 6 min')).toBeTruthy()
+  })
 })

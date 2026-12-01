@@ -3,7 +3,7 @@ import type { BatchPlan, SubtitleTrackInfo } from '@shared/ipc-contract'
 import { languageName } from '@renderer/lib/languages'
 import type { BatchRow, RowEdit, RowProblem } from './batch-rows'
 import type { BatchFlavor, BatchOptions } from './batch-state'
-import type { Grouping, PresetSuggestions } from './works'
+import type { Grouping, PresetSuggestions, Work } from './works'
 
 /** What every step of the batch wizard reads and changes. */
 export interface BatchCtx {
@@ -11,6 +11,8 @@ export interface BatchCtx {
   flavor: BatchFlavor
   rows: BatchRow[]
   grouping: Grouping
+  /** Every included file is one recognized title: no Titles step, one form for the preset. */
+  single: Work | null
   /** The user changed the automatic grouping. */
   regrouped: boolean
   problems: (RowProblem | null)[]

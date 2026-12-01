@@ -13,6 +13,7 @@ import { onboardedSettings } from '@renderer/test/fixtures'
 const catalog: ModelList = {
   fetchedAt: '2026-11-19T00:00:00.000Z',
   offline: false,
+  recommended: ['a/b'],
   models: [
     {
       id: 'a/b',
@@ -22,7 +23,19 @@ const catalog: ModelList = {
       isModerated: false,
       pricing: { prompt: 1e-6, completion: 2e-6 },
       structuredOutputs: true,
-      responseFormat: true
+      responseFormat: true,
+      episodeCost: 0.0194
+    },
+    {
+      id: 'c/d:free',
+      name: 'Model CD',
+      contextLength: 8_000,
+      maxCompletionTokens: null,
+      isModerated: false,
+      pricing: { prompt: 0, completion: 0 },
+      structuredOutputs: false,
+      responseFormat: true,
+      episodeCost: 0
     }
   ]
 }
@@ -98,11 +111,48 @@ describe('Models', () => {
     })
   })
 
-  it('refresh bypasses the cache; the quota is shown', async () => {
+  it('refresh bypasses the cache', async () => {
     const { list } = setup('/models', onboardedSettings)
-    expect(await screen.findByText('42 of 50 free-model requests left today')).toBeTruthy()
+    await screen.findByText('Model AB')
     await userEvent.click(screen.getByRole('button', { name: 'Refresh list' }))
     expect(list).toHaveBeenLastCalledWith(true)
+  })
+
+  it('shows the free-request quota only to someone who uses a free model', async () => {
+    setup('/models', {
+      ...onboardedSettings,
+      'models.favorites': ['a/b', 'c/d:free'],
+      'translation.defaultModel': 'a/b'
+    })
+    expect(await screen.findByText('42 of 50 free-model requests left today')).toBeTruthy()
+    cleanup()
+    setup('/models', { ...onboardedSettings, 'models.favorites': ['a/b'] })
+    await screen.findByText('Model AB')
+    expect(screen.queryByText(/free-model requests left today/)).toBeNull()
+  })
+})
+
+describe('Models: recommended and cost per episode', () => {
+  it('lists the recommended models first, with the cost per episode and no JSON or context chips', async () => {
+    setup('/models', onboardedSettings)
+    expect(await screen.findByText('Recommended for subtitles')).toBeTruthy()
+    expect(screen.getByText('≈ $0.02 per 40-min episode')).toBeTruthy()
+    // Only recommended models in this view; the others wait behind "See all models".
+    expect(screen.queryByText('Model CD')).toBeNull()
+    expect(screen.queryByText('Reliable JSON')).toBeNull()
+    expect(screen.queryByText(/k context/)).toBeNull()
+    expect(screen.queryByRole('slider', { name: 'Maximum price' })).toBeNull()
+  })
+
+  it('"See all models" opens the catalog with the filters collapsed', async () => {
+    setup('/models', onboardedSettings)
+    await userEvent.click(await screen.findByRole('button', { name: 'See all models' }))
+    expect(screen.getByText('Model CD')).toBeTruthy()
+    expect(screen.queryByRole('slider', { name: 'Maximum price' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    expect(screen.getByRole('slider', { name: 'Maximum price' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Back to recommended' }))
+    expect(screen.queryByText('Model CD')).toBeNull()
   })
 })
 
@@ -116,6 +166,8 @@ describe('Models: guard and price range', () => {
 
   it('the price range hides models outside it (input and output)', async () => {
     setup('/models', onboardedSettings)
+    await userEvent.click(await screen.findByRole('button', { name: 'See all models' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Filters' }))
     expect(await screen.findByText('Model AB')).toBeTruthy()
     const max = screen.getByRole('slider', { name: 'Maximum price' })
     max.focus()

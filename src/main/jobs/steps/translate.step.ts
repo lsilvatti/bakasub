@@ -5,6 +5,7 @@ import { TranslationCancelled } from '../../llm/translate-document'
 import { analyzeCoverage, type SubtitleDocument } from '../../parsers'
 import { analyzeTermConsistency, describeVariations } from '../../quality/term-consistency'
 import { fileArtifact } from '../artifacts'
+import { mergeRetriedLines } from '../line-retry'
 import type { Step } from '../step-context'
 import { writeSubtitle } from './subtitle-io'
 import { mediaWarning } from './prompt-summary'
@@ -29,7 +30,8 @@ export const translateStep: Step = async (ctx) => {
         mediaScope: input.mediaScope,
         memory: input.memory,
         targetLang: input.targetLang,
-        sourceLang: input.sourceLang
+        sourceLang: input.sourceLang,
+        ...(input.retry ? { scope: input.retry.scope } : {})
       },
       {
         signal: ctx.signal,
@@ -56,12 +58,17 @@ export const translateStep: Step = async (ctx) => {
   for (const n of result.notices ?? []) ctx.warn(n)
 
   const out = join(ctx.workDir, `translated.${id}`)
-  const fixes = (await writeSubtitle(out, result.doc, format)).filter(
+  // Nova tentativa: o arquivo de antes, só com as falas do escopo trocadas.
+  const translated = input.retry
+    ? mergeRetriedLines(input.retry.base, result.doc, input.retry.scope.cueIds)
+    : result.doc
+  const fixes = (await writeSubtitle(out, translated, format)).filter(
     (code) => !input.cleanupFixes?.has(code)
   )
-  if (fixes.length) ctx.warn({ code: 'auto-fixed', fixes: [...new Set(fixes)] })
+  // O arquivo de antes já passou pelo reparo: o que sobrar foi avisado na primeira tradução.
+  if (fixes.length && !input.retry) ctx.warn({ code: 'auto-fixed', fixes: [...new Set(fixes)] })
   // Local e determinística (sem LLM): termos recorrentes traduzidos de formas diferentes.
-  const consistency = analyzeTermConsistency(doc, result.doc, input.preset, {
+  const consistency = analyzeTermConsistency(doc, translated, input.preset, {
     glossary: input.preset.glossary,
     skipCueIds: new Set(result.failed.map((f) => f.cueId))
   })

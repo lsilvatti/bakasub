@@ -3,7 +3,6 @@ import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { Job, JobMemoryMode } from '@shared/ipc-contract'
-import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
 import { Tooltip } from '@renderer/components/ui/popover'
 import {
@@ -15,16 +14,20 @@ import {
   useJobAction,
   usePreflight,
   useRemoveJob,
+  useRetranslate,
+  useRetryLines,
+  useRevealJob,
   useSetJobMemory,
+  useSetJobModel,
   type JobAction
 } from '@renderer/data/jobs'
 import { errorMessage } from '@renderer/i18n/error-message'
-import { episodeCode } from '@renderer/lib/episode'
+import { JobHeader } from './job-header'
 import { JobProgress } from './job-progress'
 import { JobResult } from './job-result'
 import { JobSetup } from './job-setup'
+import { JobReview } from './job-review'
 import { MemoryOption } from './memory-option'
-import { PreflightReview } from './preflight-review'
 import { PromptSummary } from './prompt-summary'
 
 /** The "do it again" label of the wizard that created the job. */
@@ -35,35 +38,32 @@ const ANOTHER_LABEL = {
   pipeline: 'translate.another'
 } as const satisfies Record<Job['kind'], string>
 
-type EndedStatus = Exclude<Job['status'], 'queued' | 'running' | 'awaiting-confirmation'>
-
-const when = (iso: string, lang: string): string => {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime())
-    ? ''
-    : new Intl.DateTimeFormat(lang, { dateStyle: 'short', timeStyle: 'short' }).format(d)
-}
-
 /**
- * One job, whatever its state: preflight review (confirm/cancel), live progress, or the result.
+ * One job, whatever its state: cost review (`JobReview`), live progress, or the result.
  * Used by the wizard (after creating) and by the queue inspector.
  */
 export function JobDetail({
   id,
   onAnother,
   onRemoved,
+  onAdjust,
   showQueueLink = false,
-  inspectPath
+  inspectPath,
+  onRetranslated
 }: {
   id: string
   /** Wizard: "Translate/Extract/Mux another…" once the job is over (label follows `job.kind`). */
   onAnother?: () => void
   onRemoved?: () => void
+  /** Wizard: the user left the cost review to change the choices; the job no longer exists. */
+  onAdjust?: (job: Job) => void
   showQueueLink?: boolean
   /** Wizard: the subtitle file behind the job, for the encoding and parser check. */
   inspectPath?: string
+  /** "Translate again without the cache" made a new job: show it instead of this one. */
+  onRetranslated?: (job: Job) => void
 }): React.JSX.Element {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const query = useJob(id)
   const job = query.data
   const waiting = job?.status === 'awaiting-confirmation'
@@ -74,6 +74,11 @@ export function JobDetail({
   const action = useJobAction()
   const remove = useRemoveJob()
   const setMemory = useSetJobMemory()
+  const setModel = useSetJobModel()
+  const retryLines = useRetryLines()
+  const retranslate = useRetranslate()
+  // The review on screen while a change replaces its job or its estimate, so it does not blink.
+  const [held, setHeld] = useState<{ review: typeof preflight.data; leaving: boolean } | null>(null)
   const [retryChoice, setRetryMemory] = useState<JobMemoryMode | null>(null)
   const act = (a: JobAction, memory?: JobMemoryMode): void =>
     action.mutate(
@@ -85,8 +90,27 @@ export function JobDetail({
         onError: (err) => toast.error(errorMessage(err))
       }
     )
-  const changeMemory = (memory: JobMemoryMode): void =>
-    setMemory.mutate({ id, memory }, { onError: (err) => toast.error(errorMessage(err)) })
+  const fail = (err: Error): void => {
+    setHeld(null)
+    toast.error(errorMessage(err))
+  }
+  const holdReview = (leaving = false): void => setHeld({ review: preflight.data, leaving })
+  const changeMemory = (memory: JobMemoryMode): void => {
+    holdReview()
+    setMemory.mutate({ id, memory }, { onError: fail })
+  }
+  const changeModel = (model: string): void => {
+    holdReview()
+    setModel.mutate({ id, model }, { onError: fail })
+  }
+  const holding =
+    held !== null &&
+    (held.leaving ||
+      setMemory.isPending ||
+      setModel.isPending ||
+      active ||
+      (waiting && !preflight.data))
+  if (held && !holding) setHeld(null)
 
   if (!job && query.isError) {
     const leave = onRemoved ?? onAnother
@@ -104,70 +128,90 @@ export function JobDetail({
     )
   }
   if (!job) return <p className="text-sm text-muted-foreground">{t('translate.starting')}</p>
-  const busy = action.isPending || remove.isPending || setMemory.isPending
+  const busy = action.isPending || remove.isPending || retryLines.isPending || retranslate.isPending
   // Retry: starts from the job's original choice; the user may switch it before retrying.
   const retryable = translates && RETRYABLE_STATUSES.has(job.status) && !retryReturnsToReview(job)
   const retryMemory = retryChoice ?? job.memory ?? 'use'
 
+  if (waiting || holding) {
+    const adjust = onAdjust
+    return (
+      <JobReview
+        job={job}
+        review={(holding ? held.review : preflight.data) ?? undefined}
+        error={preflight.isError ? errorMessage(preflight.error) : undefined}
+        recalculating={holding && !held.leaving}
+        busy={busy || !!held?.leaving}
+        inspectPath={inspectPath}
+        showQueueLink={showQueueLink}
+        onConfirm={() => act('confirm')}
+        onCancel={() => {
+          setHeld(null)
+          act('cancel')
+        }}
+        onAdjust={
+          // A retry of some lines has nothing to adjust: leaving would drop a finished job.
+          adjust && !(held?.review ?? preflight.data)?.estimate.lineRetry
+            ? () => {
+                // Nothing was sent to the AI: the job is dropped, not kept as cancelled.
+                holdReview(true)
+                action.mutate(
+                  { id, action: 'cancel' },
+                  {
+                    onSuccess: () =>
+                      remove.mutate(id, { onSuccess: () => adjust(job), onError: fail }),
+                    onError: fail
+                  }
+                )
+              }
+            : undefined
+        }
+        onMemory={changeMemory}
+        onModel={changeModel}
+      />
+    )
+  }
+
   return (
     <div className="grid gap-4">
-      <header className="grid gap-1">
-        {job.media ? (
-          <p className="text-sm text-violet">
-            {job.media.title}
-            {job.media.year ? ` (${job.media.year})` : ''}
-            {job.media.episode
-              ? ` · ${episodeCode(job.media.episode.season, job.media.episode.episode)}${job.media.episode.title ? `: ${job.media.episode.title}` : ''}`
-              : ''}
-          </p>
-        ) : null}
-        <h2 className="text-base font-semibold break-all">{job.source}</h2>
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          <Badge tone="violet">{t(`jobs.kind.${job.kind}`)}</Badge>
-          {job.batchId ? <Badge>{t('jobs.batch')}</Badge> : null}
-          {job.memory === 'skip' ? <Badge tone="primary">{t('jobs.memory.skipped')}</Badge> : null}
-          {/* Finished: the status and its time in one stamp ("Cancelled on …"). */}
-          <span>
-            {job.finishedAt && isTerminal(job.status)
-              ? t(`jobs.ended.${job.status as EndedStatus}`, {
-                  when: when(job.finishedAt, i18n.language)
-                })
-              : t(`jobs.status.${job.status}`)}
-          </span>
-          {job.attempt > 1 ? <span>{t('jobs.attempt', { n: job.attempt })}</span> : null}
-          <span>{t('jobs.created', { when: when(job.createdAt, i18n.language) })}</span>
-        </p>
-        {translates ? (
-          <div className="mt-2">
-            <JobSetup setup={job.translation ?? {}} />
-          </div>
-        ) : null}
-      </header>
+      <JobHeader job={job} />
 
-      {waiting ? (
-        preflight.data ? (
-          <>
-            <PreflightReview
-              estimate={preflight.data.estimate}
-              coverage={preflight.data.coverage}
-              inspectPath={inspectPath}
-              prompt={preflight.data.prompt ?? null}
-            />
-            <MemoryOption value={job.memory ?? 'use'} onChange={changeMemory} disabled={busy} />
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">{t('translate.starting')}</p>
-        )
-      ) : active ? (
+      {active ? (
         <JobProgress job={job} />
       ) : (
-        <>
-          <JobResult job={job} />
-          {translates && preflight.data ? (
-            <PromptSummary prompt={preflight.data.prompt ?? null} />
-          ) : null}
-        </>
+        <JobResult
+          job={job}
+          retryingLines={busy}
+          onRetryLines={
+            translates
+              ? () =>
+                  retryLines.mutate({ id }, { onError: (err) => toast.error(errorMessage(err)) })
+              : undefined
+          }
+          onRetranslate={
+            translates
+              ? () =>
+                  retranslate.mutate(id, {
+                    onSuccess: (next) => onRetranslated?.(next),
+                    onError: (err) => toast.error(errorMessage(err))
+                  })
+              : undefined
+          }
+          retranslating={busy}
+        />
       )}
+
+      {translates ? (
+        <details className="text-sm text-muted-foreground">
+          <summary className="cursor-pointer">{t('jobs.details')}</summary>
+          <div className="mt-3 grid gap-4">
+            <JobSetup setup={job.translation ?? {}} />
+            {!active && preflight.data ? (
+              <PromptSummary prompt={preflight.data.prompt ?? null} />
+            ) : null}
+          </div>
+        </details>
+      ) : null}
 
       {retryable ? (
         <MemoryOption value={retryMemory} onChange={setRetryMemory} disabled={busy} />
@@ -176,7 +220,6 @@ export function JobDetail({
       <JobActions
         job={job}
         busy={busy}
-        canConfirm={!!preflight.data}
         // Untouched = omitted: the Main keeps the job's original choice.
         onAct={(a) => act(a, a === 'retry' ? (retryChoice ?? undefined) : undefined)}
         onRemove={() =>
@@ -195,7 +238,6 @@ export function JobDetail({
 function JobActions({
   job,
   busy,
-  canConfirm,
   onAct,
   onRemove,
   onAnother,
@@ -203,15 +245,22 @@ function JobActions({
 }: {
   job: Job
   busy: boolean
-  canConfirm: boolean
   onAct: (a: JobAction) => void
   onRemove: () => void
   onAnother?: () => void
   showQueueLink: boolean
 }): React.JSX.Element {
   const { t } = useTranslation()
-  const waiting = job.status === 'awaiting-confirmation'
   const active = ACTIVE_STATUSES.has(job.status)
+  const reveal = useRevealJob()
+  const showFolder = (): void =>
+    reveal.mutate(job.id, {
+      onSuccess: ({ missing }) => {
+        if (missing.length)
+          toast.error(t('jobs.revealMissing', { count: missing.length, paths: missing.join(', ') }))
+      },
+      onError: (err) => toast.error(errorMessage(err))
+    })
   return (
     <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
       <Button variant="ghost" asChild className={showQueueLink ? '' : 'mr-auto'}>
@@ -226,12 +275,17 @@ function JobActions({
           </Link>
         </Button>
       ) : null}
-      {waiting || active ? (
+      {active ? (
         <Tooltip content={t('jobs.cancelHint')}>
           <Button variant="destructive" disabled={busy} onClick={() => onAct('cancel')}>
             {t('jobs.cancel')}
           </Button>
         </Tooltip>
+      ) : null}
+      {isTerminal(job.status) && job.result?.outputs.length ? (
+        <Button variant="outline" disabled={reveal.isPending} onClick={showFolder}>
+          {t('jobs.reveal')}
+        </Button>
       ) : null}
       {isTerminal(job.status) && !onAnother ? (
         <Button variant="ghost" disabled={busy} onClick={onRemove}>
@@ -241,11 +295,6 @@ function JobActions({
       {RETRYABLE_STATUSES.has(job.status) ? (
         <Button disabled={busy} onClick={() => onAct('retry')}>
           {t('jobs.retry')}
-        </Button>
-      ) : null}
-      {waiting ? (
-        <Button variant="default" disabled={busy || !canConfirm} onClick={() => onAct('confirm')}>
-          {t('jobs.confirm')}
         </Button>
       ) : null}
       {onAnother && isTerminal(job.status) ? (

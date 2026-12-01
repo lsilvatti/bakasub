@@ -4,6 +4,13 @@
 @import '@shared/brand/tokens.css';
 @import '@shared/brand/theme.css';
 
+/* Subtitle data (file names, paths, timecodes, line numbers, raw lines, counts, tokens, costs):
+   monospace with aligned digits. Prose, labels, headings and buttons stay sans. See docs/ui-guidelines.md, Type. */
+@utility data {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
 @layer base {
   * {
     @apply border-border;

@@ -69,10 +69,7 @@ export function GeneralSection(): React.JSX.Element {
         max={1000}
         step={0.01}
         unit="US$"
-        nullable
-        emptyLabel={t('settings.general.always')}
-        inputClassName="w-48"
-        onSave={setAutoConfirm}
+        onSave={(v) => v !== null && setAutoConfirm(v)}
       />
 
       <SourceLangs />

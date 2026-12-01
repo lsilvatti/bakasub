@@ -168,7 +168,7 @@ export interface PublicSettings {
   'translation.targetLangs': string[]
   'models.favorites': string[]
   'jobs.concurrency': number
-  'preflight.autoConfirmBelowUsd': number | null
+  'preflight.autoConfirmBelowUsd': number
   'tracks.preferredSourceLangs': string[]
   'logs.level': 'info' | 'debug'
   /** Checagem silenciosa de atualização ~30 s após o boot. Nunca baixa nem instala sozinha. */
@@ -483,6 +483,14 @@ export interface SubtitleCleanupReport {
   changedCues: number
 }
 
+/**
+ * A downloaded subtitle that was not recognized as made for the video (no hash match), so it may
+ * be out of sync. `frameRates` only when both are known and differ.
+ */
+export interface SubtitleSyncRisk {
+  frameRates?: { subtitle: number; video: number }
+}
+
 /** Pedido do renderer. Caminhos vêm do diálogo/drag & drop e são revalidados no Main. */
 export type JobCreateRequest =
   | {
@@ -516,6 +524,8 @@ export type JobCreateRequest =
       /** Para em `awaiting-confirmation` com a estimativa de custo. Padrão `true`. */
       options?: WriteOptions
       confirmBeforeTranslate?: boolean
+      /** Só o Main (lotes) usa: a decisão do custo fica com o total do lote. */
+      deferConfirmToBatch?: boolean
       /** Padrão `use`. Congelado no spec; o retry herda (ou troca, ver `jobs:retry`). */
       memory?: JobMemoryMode
       cleanup?: SubtitleCleanupOptions
@@ -532,7 +542,7 @@ export type JobCreateRequest =
       source: string
       /** Exactly one of `trackId` and `subtitle` (a subtitle from outside the video). */
       trackId?: number
-      subtitle?: { path: string; language?: string }
+      subtitle?: { path: string; language?: string; syncRisk?: SubtitleSyncRisk }
       /** Padrão: `translation.defaultPresetId`. */
       presetId?: string
       /** Id OpenRouter. Padrão: `translation.defaultModel`. */
@@ -558,6 +568,8 @@ export type JobCreateRequest =
         }
       /** Para em `awaiting-confirmation` com a estimativa de custo. Padrão `true`. */
       confirmBeforeTranslate?: boolean
+      /** Só o Main (lotes) usa: a decisão do custo fica com o total do lote. */
+      deferConfirmToBatch?: boolean
       /** Padrão `use`. Congelado no spec; o retry herda (ou troca, ver `jobs:retry`). */
       memory?: JobMemoryMode
       cleanup?: SubtitleCleanupOptions
@@ -710,6 +722,16 @@ export interface JobResult {
   cleanup?: SubtitleCleanupReport
   /** Estimativa do preflight (a cobertura completa vem de `jobs:preflight`). */
   preflight?: PreflightEstimate
+  /**
+   * Novas tentativas das falas que ficaram no original (`jobs:retry-lines`). `usage`, `cache` e
+   * `preflight` continuam sendo os da tradução do arquivo; aqui ficam a última tentativa (`lines`
+   * enviadas, `translated` que entraram no arquivo) e o custo somado de todas.
+   */
+  lineRetry?: {
+    lines: number
+    translated: number
+    usage?: NonNullable<JobResult['usage']>
+  }
 }
 
 /** Mídia congelada no job, para a fila (título, arte, episódio). Sem sinopse. */
@@ -732,8 +754,13 @@ export interface JobTranslationSummary {
   /** Preset as it was named when the job was created. */
   preset?: { id: string; name: string }
   targetLang?: string
-  /** Absent = detected from the file/track when the job ran (or left to the model). */
+  /**
+   * The language of the source: frozen in the spec, else the one of the extracted track. Absent =
+   * unknown (left to the model).
+   */
   sourceLang?: string
+  /** The external subtitle may be out of sync with the video (see `SubtitleSyncRisk`). */
+  syncRisk?: SubtitleSyncRisk
 }
 
 export interface Job {
@@ -803,10 +830,17 @@ export interface ModelSummary {
   responseFormat: boolean
   /** Família do tokenizer (GPT, Claude…): só GPT tem contagem local exata. */
   tokenizer?: string
+  /**
+   * Custo estimado em US$ de um episódio de referência (40 min, 800 falas), pelo estimador do
+   * app com o preço do catálogo. `null` com preço dinâmico.
+   */
+  episodeCost: number | null
 }
 
 export interface ModelList {
   models: ModelSummary[]
+  /** Ids recomendados para legendas presentes no catálogo, na ordem curada. */
+  recommended: string[]
   fetchedAt: string
   offline: boolean
 }
@@ -1015,7 +1049,24 @@ export interface CoverageReport {
   truncated: boolean
 }
 
+/** Pedaço de uma fala da prévia: texto, tag de formatação (`{\an8}`, `<i>`) ou quebra de linha. */
+export interface PreflightSamplePart {
+  kind: 'text' | 'tag' | 'break'
+  /** Controles visíveis; o conjunto de todos os pedaços tem no máximo 120 caracteres. */
+  text: string
+}
+
+/** Uma das 3 a 4 falas reais, entre as que vão à IA, mostradas na confirmação de custo. */
+export interface PreflightSampleLine {
+  cueId: number
+  /** Linha (1-based) onde a fala começa no arquivo. */
+  line: number
+  startMs: number
+  parts: readonly PreflightSamplePart[]
+}
+
 /** Severidade de um diagnóstico do parser. */
+
 export type DiagnosticSeverity = 'info' | 'warn' | 'error'
 
 /** Espelho serializável do `Diagnostic` do parser (o Main checa a compatibilidade no tipo). */
@@ -1109,6 +1160,11 @@ export interface PreflightEstimate {
   freeQuota?: FreeQuotaStatus & { requests: number; enough: boolean | null }
   /** Decisão tomada pelo job. */
   decision: 'auto-confirmed' | 'needs-confirmation' | 'confirmed'
+  /**
+   * Nova tentativa de algumas falas (`jobs:retry-lines`): `lines` conta só elas; o resto do
+   * arquivo fica como está.
+   */
+  lineRetry?: true
 }
 
 /**
@@ -1149,6 +1205,14 @@ export type IpcError = { code: string; message: string }
 export type IpcResult<T> = { ok: true; data: T } | { ok: false; error: IpcError }
 
 /** Canais request/response (ipcRenderer.invoke <-> ipcMain.handle). */
+/** O que um pedido faria se criado agora (`jobs:start-preview`). */
+export interface StartPreview {
+  /** Pararia na revisão de custo; `null` = só dá para saber depois. */
+  readonly needsReview: boolean | null
+  /** Falas que iriam à IA (`0` = tudo em cache: a ação se chama "Gerar legenda", como na revisão). */
+  readonly toTranslate?: number
+}
+
 export interface IpcInvokeContract {
   'app:get-info': { req: void; res: AppInfo }
   /** Nunca rejeita por falha de rede: devolve `offline: true`. Sem download nem instalação. */
@@ -1248,6 +1312,11 @@ export interface IpcInvokeContract {
   'dialog:choose-output-dir': { req: void; res: { path: string | null } }
   /** Responde já com o job enfileirado; a execução é assíncrona (`jobs:progress`). */
   'jobs:create': { req: JobCreateRequest; res: Job }
+  /**
+   * Se o pedido, criado agora, pararia na revisão de custo. Sem criar job nem chamar o LLM: lê a
+   * origem e a Job Memory. `null` quando só dá para saber depois (faixa embutida de vídeo) ou falhou.
+   */
+  'jobs:start-preview': { req: JobCreateRequest; res: StartPreview }
   'jobs:list': { req: void; res: Job[] }
   'jobs:get': { req: { id: string }; res: Job }
   'jobs:cancel': { req: { id: string }; res: Job }
@@ -1256,6 +1325,18 @@ export interface IpcInvokeContract {
    * artefatos dessas etapas são descartados); só `translate`/`pipeline`.
    */
   'jobs:retry': { req: { id: string; memory?: JobMemoryMode }; res: Job }
+  /**
+   * Nova tentativa só das falas que ficaram no original de um job `completed-with-warnings`
+   * (`translate`/`pipeline`). Volta à fila, estima só essas falas e para para confirmação (onde o
+   * modelo pode ser trocado); depois substitui as saídas no lugar. `model` ausente = o do job.
+   * Sem a tradução guardada (mais de 7 dias) → `JOB_INVALID_STATE`.
+   */
+  'jobs:retry-lines': { req: { id: string; model?: string }; res: Job }
+  /**
+   * Job concluído: um job novo com as mesmas escolhas que ignora o cache e substitui no lugar as
+   * saídas do anterior. Passa pela revisão de custo como qualquer job.
+   */
+  'jobs:retranslate': { req: { id: string }; res: Job }
   'jobs:remove': { req: { id: string }; res: { removed: true } }
   /** Remove todos os concluídos/cancelados (falhas e interrompidos ficam). */
   'jobs:clear-completed': { req: void; res: { removed: string[] } }
@@ -1266,8 +1347,18 @@ export interface IpcInvokeContract {
    * para de novo para confirmação, mesmo abaixo do limite de confirmação automática).
    */
   'jobs:set-memory': { req: { id: string; memory: JobMemoryMode }; res: Job }
+  /**
+   * Troca o modelo de um job em `awaiting-confirmation` (o preset congelado não muda no resto):
+   * refaz só o preflight, como `jobs:set-memory`.
+   */
+  'jobs:set-model': { req: { id: string; model: string }; res: Job }
   /** Esconde as sugestões de consistência de termos deste job (job terminal; não toca no preset). */
   'jobs:dismiss-consistency': { req: { id: string }; res: Job }
+  /**
+   * Mostra no gerenciador de arquivos as saídas que o job registrou (um arquivo por pasta). O
+   * caminho nunca vem do renderer. `missing`: saídas que não existem mais (apagadas ou movidas).
+   */
+  'jobs:reveal': { req: { id: string }; res: { revealed: string[]; missing: string[] } }
   /**
    * Inspeciona uma legenda (.srt/.ass/.ssa/.vtt) sem custo de LLM e sem criar job: diagnósticos
    * do parser, cobertura e encoding detectado. Caminho revalidado no Main.
@@ -1276,7 +1367,13 @@ export interface IpcInvokeContract {
   /** Estimativa + cobertura completa (o que não será traduzido, onde e por quê). */
   'jobs:preflight': {
     req: { id: string }
-    res: { estimate: PreflightEstimate; coverage: CoverageReport; prompt?: PromptSummary } | null
+    res: {
+      estimate: PreflightEstimate
+      coverage: CoverageReport
+      prompt?: PromptSummary
+      /** Ausente em jobs anteriores a este campo e quando nada vai à IA. */
+      sample?: PreflightSampleLine[]
+    } | null
   }
   /** Pasta de entrada de um batch (legível). `null` se cancelado. */
   'dialog:open-folder': { req: void; res: { path: string | null } }
@@ -1368,11 +1465,15 @@ export const INVOKE_CHANNELS = [
   'dialog:open-files',
   'dialog:choose-output-dir',
   'jobs:create',
+  'jobs:start-preview',
   'jobs:list',
   'jobs:get',
   'jobs:cancel',
   'jobs:retry',
+  'jobs:retry-lines',
+  'jobs:retranslate',
   'jobs:set-memory',
+  'jobs:set-model',
   'jobs:remove',
   'jobs:clear-completed',
   'dialog:open-folder',
@@ -1386,6 +1487,7 @@ export const INVOKE_CHANNELS = [
   'batches:confirm',
   'jobs:confirm',
   'jobs:dismiss-consistency',
+  'jobs:reveal',
   'jobs:preflight',
   'files:inspect'
 ] as const satisfies readonly InvokeChannel[]
@@ -1482,18 +1584,28 @@ export interface BakaSubApi {
   }
   jobs: {
     create(request: JobCreateRequest): Promise<IpcResult<Job>>
+    startPreview(request: JobCreateRequest): Promise<IpcResult<StartPreview>>
     list(): Promise<IpcResult<Job[]>>
     get(id: string): Promise<IpcResult<Job>>
     cancel(id: string): Promise<IpcResult<Job>>
     retry(id: string, memory?: JobMemoryMode): Promise<IpcResult<Job>>
+    retryLines(id: string, model?: string): Promise<IpcResult<Job>>
+    retranslate(id: string): Promise<IpcResult<Job>>
     remove(id: string): Promise<IpcResult<{ removed: true }>>
     clearCompleted(): Promise<IpcResult<{ removed: string[] }>>
     confirm(id: string): Promise<IpcResult<Job>>
     setMemory(id: string, memory: JobMemoryMode): Promise<IpcResult<Job>>
+    setModel(id: string, model: string): Promise<IpcResult<Job>>
     dismissConsistency(id: string): Promise<IpcResult<Job>>
-    preflight(
-      id: string
-    ): Promise<IpcResult<{ estimate: PreflightEstimate; coverage: CoverageReport } | null>>
+    reveal(id: string): Promise<IpcResult<{ revealed: string[]; missing: string[] }>>
+    preflight(id: string): Promise<
+      IpcResult<{
+        estimate: PreflightEstimate
+        coverage: CoverageReport
+        prompt?: PromptSummary
+        sample?: PreflightSampleLine[]
+      } | null>
+    >
   }
   subtitles: {
     search(request: SubtitleSearchRequest): Promise<IpcResult<SubtitleSearchResponse>>

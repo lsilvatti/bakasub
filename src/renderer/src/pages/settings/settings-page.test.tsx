@@ -129,7 +129,7 @@ describe('Settings', () => {
     )
   })
 
-  it('clearing the auto-confirm amount means "always ask"', async () => {
+  it('the auto-confirm amount is saved', async () => {
     const { update } = setup()
     const field = await screen.findByLabelText('Translate without asking below')
     await userEvent.type(field, '0.5')

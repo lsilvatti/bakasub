@@ -8,7 +8,7 @@ export const onboardedSettings: PublicSettings = {
   'translation.targetLangs': ['pt-BR'],
   'models.favorites': ['a/b'],
   'jobs.concurrency': 2,
-  'preflight.autoConfirmBelowUsd': null,
+  'preflight.autoConfirmBelowUsd': 0,
   'tracks.preferredSourceLangs': ['en'],
   'logs.level': 'info',
   'updates.autoCheck': true,

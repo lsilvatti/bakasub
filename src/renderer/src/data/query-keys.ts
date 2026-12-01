@@ -49,6 +49,7 @@ export const qk = {
     all: ['jobs'] as const,
     list: () => ['jobs', 'list'] as const,
     detail: (id: string) => ['jobs', 'detail', id] as const,
-    preflight: (id: string) => ['jobs', 'preflight', id] as const
+    preflight: (id: string) => ['jobs', 'preflight', id] as const,
+    startPreview: (request: unknown) => ['jobs', 'start-preview', request] as const
   }
 }

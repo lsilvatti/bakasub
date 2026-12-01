@@ -474,6 +474,93 @@ describe('JobManager', () => {
     })
   })
 
+  describe('revisão: setModel', () => {
+    const estimate: PreflightEstimate = {
+      model: { id: 'a/b', pricing: null, catalogFetchedAt: null },
+      approximate: true,
+      lines: { total: 1, cached: 0, toTranslate: 1, copies: 0, chunks: 1 },
+      tokens: { input: { low: 1, high: 2 }, output: { low: 1, high: 2 } },
+      cost: null,
+      decision: 'needs-confirmation'
+    }
+    const awaitReview = async (): Promise<void> => {
+      await manager.create(req())
+      await tick()
+      await pending[0].hooks.onArtifacts({
+        preflight: { estimate, coverage: { byReason: {} } as never }
+      })
+      pending[0].resolve({
+        status: 'awaiting-confirmation',
+        result: { outputs: [], warnings: [], preflight: estimate }
+      })
+      await until(async () => (await manager.get('job-1')).status === 'awaiting-confirmation')
+    }
+
+    it('troca o modelo congelado, refaz só o preflight e força nova confirmação', async () => {
+      await awaitReview()
+      const before = (await manager.get('job-1')).translation!
+      // Mesmo modelo: nada muda.
+      expect((await manager.setModel('job-1', before.model!)).status).toBe('awaiting-confirmation')
+
+      const j = await manager.setModel('job-1', 'acme/other')
+      expect(j).toMatchObject({
+        status: 'queued',
+        result: null,
+        translation: { model: 'acme/other', preset: before.preset }
+      })
+      await until(() => pending.length === 2)
+      expect(pending[1].input.spec).toMatchObject({ preset: { model: 'acme/other' } })
+      expect(pending[1].input.artifacts).toEqual({ reestimate: true })
+      await expect(manager.setModel('job-1', 'a/b')).rejects.toMatchObject({
+        code: 'JOB_INVALID_STATE'
+      })
+    })
+
+    it('num job que não traduz: JOB_INVALID_STATE fora da revisão', async () => {
+      writeFileSync(join(root, 'a.mkv'), 'x')
+      await manager.create({ kind: 'extract', source: join(root, 'a.mkv'), trackIds: [1] })
+      await tick()
+      await expect(manager.setModel('job-1', 'a/b')).rejects.toMatchObject({
+        code: 'JOB_INVALID_STATE'
+      })
+    })
+  })
+
+  describe('retranslate (sem o cache)', () => {
+    it('cria um job novo com o spec congelado, memory skip, fora do lote, substituindo as saídas que existem', async () => {
+      const published = join(root, 'a.pt-BR.srt')
+      writeFileSync(published, 'old')
+      await manager.create({ ...req(), deferConfirmToBatch: true } as JobCreateRequest)
+      await until(() => pending.length === 1)
+      pending[0].resolve({
+        status: 'completed',
+        result: { outputs: [published], warnings: [], subtitle: published }
+      })
+      await until(async () => (await manager.get('job-1')).status === 'completed')
+      // O MKV de antes foi apagado: não entra no `replace`.
+      await repo.update('job-1', {
+        artifacts: { mux: { output: join(root, 'gone.mkv'), warnings: [] } }
+      })
+
+      const next = await manager.retranslate('job-1')
+      expect(next).toMatchObject({ id: 'job-2', status: 'queued', memory: 'skip' })
+      const row = (await repo.get('job-2'))!
+      expect(row.spec).toMatchObject({ memory: 'skip', deferConfirmToBatch: false })
+      expect(row.artifacts).toEqual({ replace: { subtitle: published } })
+      // O job de antes fica como estava.
+      expect((await manager.get('job-1')).status).toBe('completed')
+    })
+
+    it('só para job concluído que traduz', async () => {
+      await manager.create(req())
+      await until(() => pending.length === 1)
+      await expect(manager.retranslate('job-1')).rejects.toMatchObject({
+        code: 'JOB_INVALID_STATE'
+      })
+      done(pending[0], 'completed')
+    })
+  })
+
   it('dismissConsistency grava a flag no resultado de um job terminal com relatório', async () => {
     const consistency = {
       analyzedCues: 1,

@@ -4,7 +4,6 @@ import {
   batchCounts,
   batchFraction,
   batchPhase,
-  batchRunStep,
   finishedCount,
   jobFraction
 } from './batch-progress'
@@ -123,19 +122,5 @@ describe('batchPhase', () => {
         cancelled
       ])
     ).toEqual({ estimating: 1, awaiting: 1, translating: 1, done: 1, failed: 2, cancelled: 1 })
-  })
-})
-
-describe('batchRunStep', () => {
-  it('stays on the cost review until a translation starts', () => {
-    expect(batchRunStep([awaiting])).toBe('review')
-    expect(batchRunStep([translating(5)])).toBe('run')
-    expect(batchRunStep([completed])).toBe('run')
-  })
-
-  it('a batch that ended shows where it stopped', () => {
-    expect(batchRunStep([cancelled])).toBe('review')
-    expect(batchRunStep([job({ status: 'failed', step: 'extract' })])).toBe('review')
-    expect(batchRunStep([job({ status: 'cancelled', step: 'translate' })])).toBe('run')
   })
 })

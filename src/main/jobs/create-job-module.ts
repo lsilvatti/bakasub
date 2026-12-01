@@ -21,10 +21,11 @@ import type { MediaContextService } from '../media-context/media-context.service
 import { PreferencesService } from '../settings/preferences.service'
 import { SettingsService } from '../settings/settings.service'
 import type { JobProgressEvent } from '../../shared/ipc-contract'
+import { StartPreviewService } from '../preflight/start-preview'
 import { JobManager } from './job-manager'
 import { JobRunner } from './job-runner'
-import type { MediaLookupSource } from './job-spec'
-import { Preflighter } from '../preflight/preflighter'
+import { resolveJobSpec, type MediaLookupSource } from './job-spec'
+import { Preflighter, type PreflightInput } from '../preflight/preflighter'
 import type { SubtitleTranslator } from './step-context'
 
 export interface JobModuleOptions {
@@ -56,6 +57,7 @@ export interface JobModuleOptions {
  */
 export function createJobModule(o: JobModuleOptions): {
   jobs: JobManager
+  startPreview: StartPreviewService
   presets: PresetService
   mkv: MkvToolnix
   models: ModelCatalog
@@ -111,7 +113,8 @@ export function createJobModule(o: JobModuleOptions): {
           mediaScope: input.mediaScope,
           memory: input.memory,
           targetLang: input.targetLang,
-          sourceLang: input.sourceLang
+          sourceLang: input.sourceLang,
+          ...(input.scope ? { scope: input.scope } : {})
         },
         { llm: client, memory: o.memory, models, log: o.log.llm, limiter, retrySettings, lanes },
         opts
@@ -120,6 +123,7 @@ export function createJobModule(o: JobModuleOptions): {
 
   // `presets` precisa de `jobs` (preset em uso) e vice-versa (cópia do preset): referência tardia.
   let jobsRef: JobManager | null = null
+  let batchesRef: BatchService | null = null
   const presets = new PresetService(new PresetRepository(o.db), {
     isInUse: (id) => jobsRef?.isPresetInUse(id) ?? false
   })
@@ -138,23 +142,35 @@ export function createJobModule(o: JobModuleOptions): {
           o.log.jobs.warn('media context lookup failed; the job continues without it', err)
       }
     : undefined
+  const preflightDeps = {
+    run: (input: PreflightInput, signal?: AbortSignal) => preflighter.run(input, signal),
+    autoConfirmBelowUsd: () => settings.get('preflight.autoConfirmBelowUsd')
+  }
+  const startPreview = new StartPreviewService({
+    resolve: (request) => resolveJobSpec(request, presetSource, media),
+    preflight: preflightDeps,
+    log: o.log.jobs
+  })
   const jobs = new JobManager({
     repo: new JobRepository(o.db),
     runner: new JobRunner({
       mkv,
       ffmpeg: new Ffmpeg(o.runner, o.tools),
       translator,
-      preflight: {
-        run: (input, signal) => preflighter.run(input, signal),
-        autoConfirmBelowUsd: () => settings.get('preflight.autoConfirmBelowUsd')
-      },
+      preflight: preflightDeps,
       log: o.log.jobs
     }),
     presets: presetSource,
     ...(media ? { media } : {}),
     workRoot: o.workRoot,
     concurrency: () => settings.get('jobs.concurrency'),
-    emit: o.emit,
+    emit: (event) => {
+      o.emit(event)
+      if (event.status === 'awaiting-confirmation')
+        void batchesRef
+          ?.settleTotal(event.id)
+          .catch((err: unknown) => o.log.jobs.error('batch total', err))
+    },
     log: o.log.jobs
   })
   jobsRef = jobs
@@ -164,8 +180,10 @@ export function createJobModule(o: JobModuleOptions): {
     mkv,
     presets: presetSource,
     ...(media ? { media } : {}),
-    preferredSourceLangs: () => settings.get('tracks.preferredSourceLangs')
+    preferredSourceLangs: () => settings.get('tracks.preferredSourceLangs'),
+    autoConfirmBelowUsd: () => settings.get('preflight.autoConfirmBelowUsd')
   })
+  batchesRef = batches
   const preferences = new PreferencesService({
     settings,
     presetExists: (id) =>
@@ -182,5 +200,16 @@ export function createJobModule(o: JobModuleOptions): {
   })
   const validateApiKey = (key: string): Promise<KeyInfo> =>
     validateOpenRouterKey((signal, k) => client.keyInfo(signal, k), key)
-  return { jobs, presets, mkv, models, settings, preferences, batches, freeQuota, validateApiKey }
+  return {
+    jobs,
+    startPreview,
+    presets,
+    mkv,
+    models,
+    settings,
+    preferences,
+    batches,
+    freeQuota,
+    validateApiKey
+  }
 }

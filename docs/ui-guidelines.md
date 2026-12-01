@@ -80,6 +80,8 @@ One term per concept in the app, guides, notifications, site and READMEs. Techni
 ## Type
 
 - The monospace font with `tabular-nums` is for subtitle data: file names, paths, timecodes, line numbers, raw subtitle text, line counts, tokens and costs.
+- One pattern: the `data` class (`src/renderer/src/styles/main.css`: `--font-mono` with `tabular-nums`, JetBrains Mono already bundled). Never combine `font-mono` and `tabular-nums` by hand. Put it only on the data span, not on the whole sentence around it (use `<Trans>` to wrap a path inside a translated string).
+- Long file names use `MiddleTruncate` (keeps the episode and extension, full name in the tooltip) with `data`.
 - Prose, labels, headings and buttons use the sans font.
 - Sentence case. No letter-spaced uppercase labels above headings.
 

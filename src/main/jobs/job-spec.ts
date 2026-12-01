@@ -10,6 +10,7 @@ import type {
   OutputMode,
   Preset,
   SubtitleCleanupOptions,
+  SubtitleSyncRisk,
   SubtitleTextFormat
 } from '../../shared/ipc-contract'
 import { formatFromPath } from './steps/subtitle-io'
@@ -109,6 +110,7 @@ export interface ExternalSubtitleSpec {
   readonly size: number
   readonly format: SubtitleTextFormat
   readonly includeInMux: boolean
+  readonly syncRisk?: SubtitleSyncRisk
 }
 
 export type JobSpec =
@@ -132,6 +134,8 @@ export type JobSpec =
         /** O usuário pediu o contexto do TMDB e ele não pôde ser obtido: o `ErrorCode` (o job avisa). */
         readonly mediaUnavailable?: string
         readonly confirmBeforeTranslate: boolean
+        /** Job de um lote: o limite de `preflight.autoConfirmBelowUsd` vale para o total, não para ele. */
+        readonly deferConfirmToBatch?: boolean
         /** Ausente em jobs antigos = `use`. Use `jobMemoryMode`. */
         readonly memory?: JobMemoryMode
         /** Ausente = sem limpeza (jobs antigos inclusive). */
@@ -156,6 +160,7 @@ export type JobSpec =
         readonly media?: MediaContextLookup
         readonly mediaUnavailable?: string
         readonly confirmBeforeTranslate: boolean
+        readonly deferConfirmToBatch?: boolean
         readonly memory?: JobMemoryMode
         readonly cleanup?: SubtitleCleanupOptions
       })
@@ -171,6 +176,11 @@ export const jobMemoryModeSchema = z.enum(['use', 'skip']) satisfies z.ZodType<J
 
 const path = z.string().min(1).max(4096)
 const lang = z.string().min(1).max(64)
+export const modelIdSchema = z.string().trim().min(1).max(200)
+const frameRate = z.number().positive().max(1000)
+const syncRisk = z.object({
+  frameRates: z.object({ subtitle: frameRate, video: frameRate }).optional()
+}) satisfies z.ZodType<SubtitleSyncRisk>
 const trackId = z.number().int().min(0).max(10_000)
 const episodeNumber = z.number().int().min(0).max(9999)
 const mediaRequest = z.object({
@@ -200,7 +210,7 @@ export const JobCreateRequestSchema = z.discriminatedUnion('kind', [
     kind: z.literal('translate'),
     source: path,
     presetId: z.string().min(1).max(64).optional(),
-    model: z.string().trim().min(1).max(200).optional(),
+    model: modelIdSchema.optional(),
     notes: z.string().max(MAX_USER_NOTES).optional(),
     media: mediaRequest.optional(),
     targetLang: lang.optional(),
@@ -208,6 +218,7 @@ export const JobCreateRequestSchema = z.discriminatedUnion('kind', [
     outputDir: path.optional(),
     options: z.object({ overwrite: z.boolean().optional() }).optional(),
     confirmBeforeTranslate: z.boolean().optional(),
+    deferConfirmToBatch: z.boolean().optional(),
     memory: jobMemoryModeSchema.optional(),
     cleanup: cleanupSchema.optional()
   }),
@@ -232,9 +243,11 @@ export const JobCreateRequestSchema = z.discriminatedUnion('kind', [
     kind: z.literal('pipeline'),
     source: path,
     trackId: trackId.optional(),
-    subtitle: z.object({ path, language: lang.optional() }).optional(),
+    subtitle: z
+      .object({ path, language: lang.optional(), syncRisk: syncRisk.optional() })
+      .optional(),
     presetId: z.string().min(1).max(64).optional(),
-    model: z.string().trim().min(1).max(200).optional(),
+    model: modelIdSchema.optional(),
     notes: z.string().max(MAX_USER_NOTES).optional(),
     media: mediaRequest.optional(),
     targetLang: lang.optional(),
@@ -251,6 +264,7 @@ export const JobCreateRequestSchema = z.discriminatedUnion('kind', [
       })
       .optional(),
     confirmBeforeTranslate: z.boolean().optional(),
+    deferConfirmToBatch: z.boolean().optional(),
     memory: jobMemoryModeSchema.optional(),
     cleanup: cleanupSchema.optional()
   })
@@ -338,6 +352,7 @@ export async function resolveJobSpec(
         ...withLang(optionalLang(req.sourceLang) ?? langFromFilename(src.path)),
         ...overwrite(req.options?.overwrite),
         confirmBeforeTranslate: req.confirmBeforeTranslate ?? true,
+        ...(req.deferConfirmToBatch ? { deferConfirmToBatch: true } : {}),
         memory: req.memory ?? 'use',
         ...withCleanup(req.cleanup)
       }
@@ -384,6 +399,7 @@ export async function resolveJobSpec(
         outputMode: req.options?.outputMode ?? (req.options?.alsoWriteSubtitle ? 'both' : 'mux'),
         ...overwrite(req.options?.overwrite),
         confirmBeforeTranslate: req.confirmBeforeTranslate ?? true,
+        ...(req.deferConfirmToBatch ? { deferConfirmToBatch: true } : {}),
         memory: req.memory ?? 'use',
         ...withCleanup(req.cleanup)
       }
@@ -406,7 +422,8 @@ async function pipelineOrigin(
         path: f.path,
         size: f.size,
         format: formatFromPath(f.path),
-        includeInMux: mode !== 'subtitle' && (req.options?.includeSourceSubtitle ?? false)
+        includeInMux: mode !== 'subtitle' && (req.options?.includeSourceSubtitle ?? false),
+        ...(req.subtitle.syncRisk ? { syncRisk: req.subtitle.syncRisk } : {})
       }
     },
     sourceLang: optionalLang(req.subtitle.language) ?? langFromFilename(f.path)

@@ -173,6 +173,8 @@ export interface BatchServiceDeps {
   /** TMDB por obra (mesma fonte dos jobs avulsos); sem ela os jobs vão sem contexto de mídia. */
   readonly media?: MediaLookupSource
   readonly preferredSourceLangs: () => Promise<string[]>
+  /** `preflight.autoConfirmBelowUsd`: aplicado ao custo total do lote. Sem ele, o usuário sempre confirma. */
+  readonly autoConfirmBelowUsd?: () => Promise<number> | number
   readonly newId?: () => string
 }
 
@@ -182,6 +184,8 @@ export interface BatchServiceDeps {
  */
 export class BatchService {
   private readonly newId: () => string
+  /** Lotes cujo custo total já foi decidido (automático ou entregue ao usuário): decide uma vez. */
+  private readonly decided = new Set<string>()
   constructor(private readonly deps: BatchServiceDeps) {
     this.newId = deps.newId ?? randomUUID
   }
@@ -294,6 +298,34 @@ export class BatchService {
     return this.get(id)
   }
 
+  /**
+   * Chamado quando um job do lote para na confirmação. Quando todos os arquivos já têm estimativa,
+   * aplica o limite das Configurações ao custo total: abaixo dele (ou custo zero) o lote segue
+   * sozinho; senão fica para o usuário confirmar uma vez. Decide uma vez por lote: uma nova
+   * estimativa pedida pelo usuário não é confirmada por ele.
+   */
+  async settleTotal(jobId: string): Promise<void> {
+    const limit = this.deps.autoConfirmBelowUsd
+    if (!limit) return
+    const batchId = (await this.deps.jobs.get(jobId)).batchId
+    if (!batchId || this.decided.has(batchId)) return
+    const live = (await this.jobsOf(batchId)).filter((j) => !TERMINAL.has(j.status))
+    const waiting = live.filter((j) => j.status === 'awaiting-confirmation')
+    // Ainda há arquivo na fila ou sendo estimado: o total ainda não existe.
+    if (!waiting.length || waiting.length !== live.length) return
+    this.decided.add(batchId)
+    const estimates = waiting.map((j) => j.result?.preflight)
+    // Cota free curta: o usuário precisa ver o aviso, mesmo com custo zero.
+    if (estimates.some((e) => !e || e.freeQuota?.enough === false)) return
+    const cost = (await this.preflightTotals(batchId))?.cost ?? null
+    const threshold = await limit()
+    if (!cost || !(cost.high < threshold || cost.high === 0)) return
+    for (const j of waiting)
+      await this.deps.jobs.confirm(j.id).catch((err: unknown) => {
+        if (!(err instanceof AppError && err.code === 'JOB_INVALID_STATE')) throw err
+      })
+  }
+
   /** Só quando todos os jobs terminaram: remove os jobs (e seus diretórios) e o batch. */
   async remove(id: string): Promise<void> {
     const b = await this.get(id)
@@ -357,6 +389,8 @@ export class BatchService {
           }
         : {}),
       confirmBeforeTranslate: req.confirmBeforeTranslate,
+      // Com confirmação, o limite das Configurações vale para o total do lote, não por arquivo.
+      ...(req.confirmBeforeTranslate !== false ? { deferConfirmToBatch: true } : {}),
       ...(req.memory ? { memory: req.memory } : {}),
       ...(req.cleanup ? { cleanup: req.cleanup } : {})
     }

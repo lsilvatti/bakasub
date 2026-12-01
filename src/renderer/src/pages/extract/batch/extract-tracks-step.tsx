@@ -53,7 +53,7 @@ export function ExtractTracksStep({
                   }
                 />
                 <span className="min-w-0 flex-1">{text(c.track, false)}</span>
-                <span className="text-xs text-muted-foreground tabular-nums">
+                <span className="data text-xs text-muted-foreground">
                   {c.selected}/{c.files}
                 </span>
               </label>
@@ -72,7 +72,7 @@ export function ExtractTracksStep({
           return (
             <Collapsible
               key={r.item.path}
-              title={<span className="break-all">{r.item.relPath}</span>}
+              title={<span className="data break-all">{r.item.relPath}</span>}
               badge={blocked ? <Badge tone="warning">{t('batch.problem.no-track')}</Badge> : null}
               summary={t('extractBatch.tracks.count', {
                 selected: r.trackIds.length,
@@ -126,7 +126,7 @@ export function ExtractTracksStep({
           <ul className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-1.5">
             {left.map((r) => (
               <li key={r.item.path} className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="min-w-0 flex-1 break-all">{r.item.relPath}</span>
+                <span className="data min-w-0 flex-1 break-all">{r.item.relPath}</span>
                 <Button
                   size="sm"
                   variant="ghost"

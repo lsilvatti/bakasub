@@ -12,7 +12,7 @@ JobManager (FIFO, concurrency = settings 'jobs.concurrency', default 2)
 jobs:progress (throttled 250 ms; state transitions immediately)
 ```
 
-During the translate step `progress.translation` carries `done/total/cached`, `chunk { completed, count, inFlight }` and the `timeline` map of the episode (cached, translated, failed and in-flight ranges, plus the lane cuts; see [`llm.md`](./llm.md#lanes-parallel-translation)). While every lane waits on OpenRouter (rate limit, lane cooldown after a 429, backoff), `progress.waiting { reason, untilMs }` is set; it is cleared when the request goes out and never kept in a terminal state. See [`rate-limits.md`](./rate-limits.md).
+During the translate step `progress.translation` carries `done/total/cached`, `chunk { completed, count, inFlight }` and the `timeline` map of the episode (cached, translated, failed and in-flight ranges, plus the lane cuts; see [`llm.md`](./llm.md#lanes-parallel-translation)). The renderer no longer draws `chunk` or `timeline`: the progress is a single bar plus "done of total lines · time left". The time left (`components/jobs/eta.ts`) projects the pace of `done - cached` since `startedAt` over the lines still missing, and shows nothing until 5 lines and 5 s of work. While every lane waits on OpenRouter (rate limit, lane cooldown after a 429, backoff), `progress.waiting { reason, untilMs }` is set; it is cleared when the request goes out and never kept in a terminal state. See [`rate-limits.md`](./rate-limits.md).
 
 ## Kinds
 
@@ -53,7 +53,7 @@ Steps (`steps/*.step.ts`) are shared by every kind (`plan.ts`):
 
 ### Subtitle cleanup (`cleanup`)
 
-`translate` and `pipeline` requests (`jobs:create`) and batches (`batches:create`, one choice for every job) accept `cleanup?: { hearingImpaired, keepLyrics, removeTags, removeEmoji }`, all four booleans (Zod; anything else → `INVALID_INPUT`). The rules are in [`parsing.md`](./parsing.md#cleanup-before-translation-cleanup). The translation wizards send it from their output step (see [`renderer.md`](./renderer.md)).
+`translate` and `pipeline` requests (`jobs:create`) and batches (`batches:create`, one choice for every job) accept `cleanup?: { hearingImpaired, keepLyrics, removeTags, removeEmoji }`, all four booleans (Zod; anything else → `INVALID_INPUT`). The rules are in [`parsing.md`](./parsing.md#cleanup-before-translation-cleanup). The translation wizards send it from the cleanup line of their preset step (see [`renderer.md`](./renderer.md)).
 
 - **Frozen at creation** in the spec, so retries (with or without a `memory` change) and `jobs:set-memory` reuse it. A batch also keeps it in its `options` JSON. With `hearingImpaired`, `removeTags` and `removeEmoji` all off (`keepLyrics` alone does nothing) the spec has no `cleanup`. No `cleanup`, including every job persisted before it, changes nothing. `extract` and `mux` ignore it.
 - **Where it runs**: `translationInput` applies `cleanDocument` in memory after parsing, so `preflight` and `translate` get the same cues. Only SRT and WebVTT change; ASS/SSA pass through and report zeros. The source file is never written, and a `pipeline` that embeds the original external subtitle muxes that file as it is.
@@ -94,6 +94,7 @@ queued → running(step) → [awaiting-confirmation] → completed | completed-w
 - `awaiting-confirmation`: the preflight is waiting for the user ([`preflight.md`](./preflight.md)); not running, the slot is free, survives restarts; `jobs:confirm` re-queues it, `jobs:cancel` discards it.
 - **Warnings** (`JobResult.warnings`, `JobWarning`): the Main records a code and its data (`free-quota`, `media-not-sent`, `auto-fixed`, `output-mode`, `mp4-extracted`, `mp4-originals`, `tool`) and the renderer words them (`lib/job-warnings.ts`), dropping repeats. `tool` carries mkvtoolnix's own message, shown in the tool's language. Jobs saved earlier hold plain sentences, which are shown as they are; `spec.mediaUnavailable` follows the same rule (error code now, sentence before).
 - `completed-with-warnings`: translation left lines untranslated (`result.failedLines`: `cueId`, `reason`, and the source `excerpt` + `location` (line, start/end ms) built with `analyzeCoverage`, so the UI lists which lines stayed in the original language) or mkvtoolnix reported warnings (`result.warnings`). The term consistency report (`result.consistency`, see [`llm.md`](./llm.md#term-consistency-pass-qualityterm-consistencyts)) is informational and never changes the status; `jobs:dismiss-consistency` only sets `result.consistencyDismissed` on a terminal job that has one.
+- **Show in folder** (`jobs:reveal`): the Main reads `result.outputs` of the job itself (the renderer sends only the job id, never a path) and calls `shell.showItemInFolder` on one existing file per folder (`jobs/reveal-outputs.ts`), so MKV + subtitle in the same folder open it once. Outputs deleted or moved come back in `missing` and the UI shows a toast naming them. The button is secondary and appears on every finished job with outputs (translate, extract and mux, in the wizard and in the queue).
 - `failed`: `error = { code, message }` (`AppError` code, or `INTERNAL` for bugs) and `step` = where it stopped. The work dir is kept.
 - `cancelled` (user) deletes the work dir; `interrupted` (shutdown or crash) keeps it. On boot, `running` rows become `interrupted`.
 - `result.usage` keeps the LLM cost even for cancelled/failed jobs.
@@ -103,16 +104,41 @@ queued → running(step) → [awaiting-confirmation] → completed | completed-w
 The renderer never gets the spec; `toDto` derives small summaries from it:
 
 - `Job.media` (`media-summary.ts`): title, artwork and episode of the frozen TMDB context.
-- `Job.translation` (`translation-summary.ts`, `translate`/`pipeline` only): `model` (OpenRouter id), `preset` (`{ id, name }` as named at creation), `targetLang`, `sourceLang`, read from the `PresetSnapshot` and languages the spec froze in `resolveJobSpec`. Every field is optional and type-checked: a spec persisted without one (or with a malformed one) just omits it and the UI says "not recorded". No migration is needed.
+- `Job.translation` (`translation-summary.ts`, `translate`/`pipeline` only): `model` (OpenRouter id), `preset` (`{ id, name }` as named at creation), `targetLang`, `sourceLang`, read from the `PresetSnapshot` and languages the spec froze in `resolveJobSpec`; without a frozen `sourceLang` the language of the extracted track (`artifacts.extract`, the one the translation uses) fills it. `syncRisk` is the one frozen with an external subtitle (`subtitle.syncRisk` of `jobs:create`). Every field is optional and type-checked: a spec persisted without one (or with a malformed one) just omits it and the UI says "not recorded". No migration is needed.
 - `Job.memory` (`jobMemoryMode`).
 
 ## Retry, cancel, remove
 
 - `jobs:retry` (failed / cancelled / interrupted): back to `queued`, `attempt + 1`. The runner resumes at the **first step whose artifact does not verify** (`artifacts.ts`: probe info, extracted and translated files with size + sha256); everything from there on is redone. Outputs (`write`, `mux`) are always redone. Translation is cheap anyway thanks to the Job Memory. The retry keeps the job's `memory` choice; `jobs:retry { id, memory }` can switch it, which also drops the `preflight` and `translate` artifacts (see [`job-memory.md`](./job-memory.md)). Without a switch, an unfinished translation also re-runs the preflight, without asking again if the old estimate had been accepted, so the estimated vs actual comparison covers one attempt (see [`preflight.md`](./preflight.md#decision)).
+- `jobs:retry-lines { id, model? }`: retry **only the lines that stayed in the original** of a `completed-with-warnings` `translate`/`pipeline` job; see [below](#retry-only-the-lines-left-in-the-original-jobsretry-lines).
+- `jobs:retranslate { id }` (`completed` / `completed-with-warnings`, `translate`/`pipeline`): "Translate again without the cache". A **new** job (the finished one stays as it is) with the frozen spec (preset snapshot, model, TMDB context, output choices), `memory: 'skip'` and `deferConfirmToBatch: false` (outside the batch, which has finished). `artifacts.replace = { subtitle?, mkv? }` holds the outputs of the old job that still exist: `write` and `mux` write over them in place, exactly like `patch.previous` of a line retry (atomic rename at the end, never the source), so a cancel or a failure leaves the old translation untouched. Outputs deleted since then are left out and the new job names its files as usual. It pays for the whole file, so it goes through the preflight decision like any job.
 - `jobs:cancel`: queued → `cancelled` directly; running → abort (LLM request and backoff, child processes); a translation already paid for is still written to the cache.
 - `jobs:remove`: terminal jobs only; deletes the row and the work dir.
 - `jobs:clear-completed`: the queue's "Remove finished". Deletes every `completed`, `completed-with-warnings` and `cancelled` job in one `DELETE … WHERE id IN (…)`, then their work dirs (a dir that fails to go is collected later as an orphan). Failed and interrupted jobs stay, since they still need a decision.
 - Presets: the job stores a **resolved snapshot** of the preset (`spec.preset`, model and target language already decided, see [`presets.md`](./presets.md)), so editing the preset or updating the built-ins does not change a queued job or its retry; deleting a preset used by a non-terminal job → `PRESET_IN_USE`.
+
+## Retry only the lines left in the original (`jobs:retry-lines`)
+
+The result offers "Retry these N lines" when a translation left lines in the original language (`result.failedLines`). Only those lines go to the AI; everything else in the file (timecodes, tags, translated lines, unparsed blocks) is written back byte for byte.
+
+```
+completed-with-warnings ──retryLines(id, model?)──► queued (same job, attempt + 1)
+  artifacts.translate.file  → renamed to patch-base.<ext>  (artifacts.patch.base)
+  artifacts.patch = { base, cueIds (failed), previous { status, result, artifacts, subtitle?, mkv? } }
+  preflight, translate, write, mux dropped; reestimate = true
+preflight (scope = failed lines) → awaiting-confirmation (always) → jobs:confirm
+translate (scope) → merge into base → write / mux replace the previous outputs in place
+```
+
+- **Kept translation.** A `translate`/`pipeline` job that ends with `failedLines` keeps its work dir (`keepsTranslation`), so the translated file is there for the retry. The 7-day housekeeping still removes it; after that `retryLines` answers `JOB_INVALID_STATE` (nothing to retry from).
+- **Scope** (`LookupScope`, `memory/scope-lookup.ts`): `translationInput` reads the base, aligns it with the source by cue id (the id is the cue's ordinal; same count and same start/end per cue, else `JOB_INVALID_STATE`) and builds `{ cueIds, pinned }`: `pinned` is the translated payload of every other line, read from the base. `scopeLookup` cuts the full-document lookup (the context hash needs the previous line, so the lookup is always of the whole file) down to the scope: hits and misses of the scope only, copies regrouped by hash inside the scope, and the pinned lines as `context` (validated against the source skeleton). The context goes into `<context>` like cache hits but is never counted as a line of the job and never written to the Job Memory.
+- **Cost before confirming.** `preflight` gets the same scope: `lines` counts only the scoped lines (`skipped`/`untranslated` 0, no `cleanup`) and `estimate.lineRetry = true`. The decision is always `needs-confirmation` (even without `confirmBeforeTranslate` and below the auto-confirm threshold), except when resuming an interrupted retry whose estimate was already accepted. The model can be changed there (`jobs:set-model`) or passed in `jobs:retry-lines`. `deferConfirmToBatch` is cleared: the batch has finished, the confirmation is the job's.
+- **Merge** (`mergeRetriedLines`): the base document with only the nodes of the scoped cues replaced by the new translation (`applyTranslation` only changes nodes). Lines that fail again stay as they were. Consistency is recomputed on the whole file; the `auto-fixed` warning is not repeated.
+- **Outputs replaced in place.** `write` copies over the subtitle published before (`patch.previous.subtitle`, atomic rename, never the source); `mux` writes `.partial` and renames it over the MKV the job wrote before (`patch.previous.mkv`). Until that rename the old files are untouched.
+- **Job Memory.** New translations are committed per chunk as in any job, under the key of the model used for the retry. The pinned lines are not re-committed.
+- **Result** (`lineRetryResult`): the result of the file (`usage`, `cache`, `preflight`, `cleanup`) stays as it was; `outputs`, `failedLines` (what is still in the original), `consistency` (and `consistencyDismissed` cleared) are updated, and `lineRetry = { lines, translated, usage }` records the last retry, with the cost summed across all retries. `artifacts.patch` is removed when the job ends.
+- **Cancel** (in the review, queued or while translating): the job goes back to its previous status, result and artifacts (`restoreLineRetry`); what was already paid is added to `lineRetry.usage`. Translations accepted before the cancel are in the Job Memory, so the next retry gets them from the cache.
+- **Failure** → `failed`, with the previous result (the outputs are still listed) and the error; **shutdown** → `interrupted`, same result. `jobs:retry` resumes the retry (the patch is still in the artifacts). The published files are never half written: every final file goes through `.partial` + rename.
 
 ## Shutdown and housekeeping
 

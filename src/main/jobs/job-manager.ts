@@ -1,6 +1,6 @@
 import { runWithJob } from '../logging/job-context'
 import { randomUUID } from 'node:crypto'
-import { mkdir, readdir, rm } from 'node:fs/promises'
+import { access, mkdir, readdir, rename, rm } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type {
   Job,
@@ -15,7 +15,7 @@ import { mediaSummary } from './media-summary'
 import { translationSummary } from './translation-summary'
 import { AppError } from '../errors'
 import { TranslationCancelled } from '../llm/translate-document'
-import { isStepComplete, type Artifacts } from './artifacts'
+import { fileArtifact, isStepComplete, type Artifacts } from './artifacts'
 import type { RunHooks, RunOutcome } from './job-runner'
 import { StepFailure } from './job-runner'
 import {
@@ -25,6 +25,7 @@ import {
   type PresetSource,
   type MediaLookupSource
 } from './job-spec'
+import { cancelledLineRetryResult } from './line-retry'
 import { createThrottle, type Throttle } from './throttle'
 
 const TERMINAL: ReadonlySet<JobStatus> = new Set([
@@ -37,6 +38,7 @@ const TERMINAL: ReadonlySet<JobStatus> = new Set([
 /** "Concluídos" da fila: terminais que não pedem ação (falhas/interrompidos ficam). */
 const FINISHED: readonly JobStatus[] = ['completed', 'completed-with-warnings', 'cancelled']
 const RETRYABLE: ReadonlySet<JobStatus> = new Set(['failed', 'cancelled', 'interrupted'])
+const COMPLETED: ReadonlySet<JobStatus> = new Set(['completed', 'completed-with-warnings'])
 const PROGRESS_THROTTLE_MS = 250
 const WORKDIR_RETENTION_MS = 7 * 86_400_000
 
@@ -76,7 +78,7 @@ function toDto(r: JobRow): Job {
   const spec = r.spec as { source?: string }
   const media = mediaSummary(r.spec)
   const memory = jobMemoryMode(r.spec)
-  const translation = translationSummary(r.spec)
+  const translation = translationSummary(r.spec, r.artifacts)
   return {
     id: r.id,
     kind: r.kind,
@@ -118,6 +120,14 @@ async function reestimateUnfinished(raw: unknown): Promise<Artifacts | null> {
   const next = withoutSteps(a, ['preflight', 'translate'])
   if (accepted) next.preconfirmed = true
   return next
+}
+
+/**
+ * Tradução que deixou falas no original: o workdir (com a tradução) fica, para a nova tentativa
+ * só dessas falas (`retryLines`). Some com a limpeza dos 7 dias, como o de qualquer job terminal.
+ */
+function keepsTranslation(kind: JobRow['kind'], result: Job['result']): boolean {
+  return (kind === 'translate' || kind === 'pipeline') && (result?.failedLines?.length ?? 0) > 0
 }
 
 function isCancellation(err: unknown): boolean {
@@ -183,6 +193,7 @@ export class JobManager {
       run.controller.abort()
       await run.done
     } else if (row.status === 'queued' || row.status === 'awaiting-confirmation') {
+      if (await this.restoreLineRetry(id, undefined)) return this.get(id)
       await this.deps.repo.update(id, { status: 'cancelled', finishedAt: new Date(this.now()) })
       this.emitNow(id, 'cancelled', row.progress)
     } else throw new AppError('JOB_INVALID_STATE', `Job ${id} is ${row.status}`)
@@ -251,15 +262,148 @@ export class JobManager {
   }
 
   /**
-   * Revisão do preflight: troca o `memory` de um job em `awaiting-confirmation` e refaz só a
-   * estimativa. O job volta à fila e para de novo para confirmação (`reestimate`).
+   * Traduz de novo, sem o cache, o arquivo de um job concluído: um job novo com o spec congelado
+   * (preset, modelo, contexto do TMDB, saída) e `memory: 'skip'`, que substitui no lugar as saídas
+   * que ainda existem (`artifacts.replace`). Paga o arquivo inteiro, então passa pela decisão do
+   * preflight como qualquer job; fora do lote, já que o lote acabou.
    */
+  async retranslate(id: string): Promise<Job> {
+    if (this.disposed) throw new AppError('CANCELLED', 'Shutting down')
+    const row = await this.row(id)
+    if (!COMPLETED.has(row.status) || this.running.has(id))
+      throw new AppError('JOB_INVALID_STATE', `Job ${id} is ${row.status}`)
+    const spec = row.spec as JobSpec
+    if (spec.kind !== 'translate' && spec.kind !== 'pipeline')
+      throw new AppError('INVALID_INPUT', `Job ${id} (${row.kind}) does not translate`)
+    const artifacts = (row.artifacts ?? {}) as Artifacts
+    const replace = {
+      ...((await exists(row.result?.subtitle)) ? { subtitle: row.result!.subtitle! } : {}),
+      ...((await exists(artifacts.mux?.output)) ? { mkv: artifacts.mux!.output } : {})
+    }
+    const next = await this.deps.repo.insert({
+      id: this.newId(),
+      kind: spec.kind,
+      spec: { ...spec, memory: 'skip', deferConfirmToBatch: false } as JobSpec,
+      status: 'queued',
+      ...(Object.keys(replace).length ? { artifacts: { replace } } : {})
+    })
+    this.pump()
+    return toDto(next)
+  }
+
+  /**
+   * Nova tentativa só das falas que ficaram no original. A tradução do job vira o arquivo de
+   * partida (`patch.base`); preflight e tradução são refeitos só para essas falas e o job para
+   * sempre na confirmação, com o custo delas. As saídas de antes são substituídas no lugar.
+   * Cancelar (antes ou durante) devolve o job ao resultado de antes (`restoreLineRetry`).
+   */
+  async retryLines(id: string, model?: string): Promise<Job> {
+    const row = await this.row(id)
+    const failed = row.result?.failedLines ?? []
+    if (row.status !== 'completed-with-warnings' || this.running.has(id) || !failed.length)
+      throw new AppError('JOB_INVALID_STATE', `Job ${id} is ${row.status}`)
+    const spec = row.spec as JobSpec
+    if (spec.kind !== 'translate' && spec.kind !== 'pipeline')
+      throw new AppError('INVALID_INPUT', `Job ${id} (${row.kind}) does not translate`)
+    const artifacts = (row.artifacts ?? {}) as Artifacts
+    const translated = artifacts.translate
+    if (!translated || !(await isStepComplete('translate', artifacts)))
+      throw new AppError('JOB_INVALID_STATE', `Job ${id} no longer keeps its translation`)
+
+    // Cópia de partida fora do caminho que a nova tradução vai gravar.
+    const basePath = join(this.workDir(id), `patch-base.${translated.file.format}`)
+    await rename(translated.file.path, basePath)
+    const base = { ...(await fileArtifact(basePath)), format: translated.file.format }
+    const previous: Omit<Artifacts, 'patch'> = {
+      ...artifacts,
+      translate: { ...translated, file: base }
+    }
+    delete (previous as Artifacts).patch
+    const next = withoutSteps(previous, ['preflight', 'translate', 'write', 'mux'])
+    delete next.preconfirmed
+    next.reestimate = true
+    next.patch = {
+      base,
+      cueIds: [...new Set(failed.map((f) => f.cueId))],
+      previous: {
+        status: 'completed-with-warnings',
+        result: row.result!,
+        artifacts: previous,
+        ...(artifacts.write?.outputs[0] && row.result?.subtitle
+          ? { subtitle: row.result.subtitle }
+          : {}),
+        ...(artifacts.mux ? { mkv: artifacts.mux.output } : {})
+      }
+    }
+    const modelSpec = model ? this.modelChange(row, model)?.spec : undefined
+    // O lote já acabou: a confirmação desta tentativa é do job, não do total do lote.
+    const nextSpec = { ...(modelSpec ?? spec), deferConfirmToBatch: false } as JobSpec
+    await this.deps.repo.update(id, {
+      spec: nextSpec,
+      artifacts: next as Record<string, unknown>,
+      status: 'queued',
+      attempt: row.attempt + 1,
+      error: null,
+      finishedAt: null,
+      progress: { step: null }
+    })
+    this.pump()
+    return this.get(id)
+  }
+
+  /**
+   * Nova tentativa de falas cancelada: volta ao resultado e aos artefatos de antes (o arquivo
+   * publicado nunca foi tocado), com o que já foi pago somado em `lineRetry`. `false` = o job
+   * não está numa nova tentativa.
+   */
+  private async restoreLineRetry(
+    id: string,
+    spent: NonNullable<Job['result']>['usage']
+  ): Promise<boolean> {
+    const row = await this.row(id)
+    const patch = (row.artifacts as Artifacts | null)?.patch
+    if (!patch) return false
+    const progress: JobProgress = { step: null }
+    await this.deps.repo.update(id, {
+      status: patch.previous.status,
+      step: null,
+      progress,
+      artifacts: patch.previous.artifacts as Record<string, unknown>,
+      result: cancelledLineRetryResult(patch, spent),
+      error: null,
+      finishedAt: new Date(this.now())
+    })
+    this.running.get(id)?.throttle.cancel()
+    this.emitNow(id, patch.previous.status, progress)
+    return true
+  }
+
+  /** Revisão do preflight: troca o `memory` de um job em `awaiting-confirmation`. */
   async setMemory(id: string, memory: JobMemoryMode): Promise<Job> {
+    const row = await this.reviewRow(id)
+    return this.reestimate(id, this.memoryChange(row, memory))
+  }
+
+  /** Revisão do preflight: troca o modelo congelado de um job em `awaiting-confirmation`. */
+  async setModel(id: string, model: string): Promise<Job> {
+    const row = await this.reviewRow(id)
+    return this.reestimate(id, this.modelChange(row, model))
+  }
+
+  private async reviewRow(id: string): Promise<JobRow> {
     const row = await this.row(id)
     if (row.status !== 'awaiting-confirmation' || this.running.has(id))
       throw new AppError('JOB_INVALID_STATE', `Job ${id} is ${row.status}`)
-    const change = this.memoryChange(row, memory)
+    return row
+  }
+
+  /**
+   * Refaz só a estimativa com o novo spec: o job volta à fila e para de novo para confirmação
+   * (`reestimate`). `null` = nada mudou.
+   */
+  private async reestimate(id: string, change: { spec: JobSpec } | null): Promise<Job> {
     if (!change) return this.get(id)
+    const row = await this.row(id)
     const artifacts = withoutSteps(row.artifacts, ['preflight', 'translate'])
     artifacts.reestimate = true
     await this.deps.repo.update(id, {
@@ -271,6 +415,15 @@ export class JobManager {
     })
     this.pump()
     return this.get(id)
+  }
+
+  /** Novo spec quando o modelo muda; `null` sem mudança. Só jobs que traduzem. */
+  private modelChange(row: JobRow, model: string): { spec: JobSpec } | null {
+    const spec = row.spec as JobSpec
+    if (spec.kind !== 'translate' && spec.kind !== 'pipeline')
+      throw new AppError('INVALID_INPUT', `Job ${row.id} (${row.kind}) does not translate`)
+    if (spec.preset.model === model) return null
+    return { spec: { ...spec, preset: { ...spec.preset, model } } }
   }
 
   /** Novo spec quando `memory` muda; `null` sem mudança. Só jobs que traduzem. */
@@ -398,7 +551,10 @@ export class JobManager {
         (outcome) =>
           outcome.status === 'awaiting-confirmation'
             ? this.pause(id, progress, outcome.result)
-            : this.finish(id, outcome.status, progress, { result: outcome.result }),
+            : this.finish(id, outcome.status, progress, {
+                result: outcome.result,
+                keepWorkDir: keepsTranslation(row.kind, outcome.result)
+              }),
         (err) => this.fail(id, err, progress, controller.signal.aborted)
       )
       .catch((err) => this.log.error(`job ${id} bookkeeping failed`, err))
@@ -432,13 +588,17 @@ export class JobManager {
     const failure = err instanceof StepFailure ? err : null
     const cause = failure ? failure.cause : err
     const partial = failure?.partial ?? null
+    const patch = ((await this.deps.repo.get(id))?.artifacts as Artifacts | null)?.patch
     if (aborted || isCancellation(cause)) {
+      // Nova tentativa de falas cancelada pelo usuário: o job volta a como estava.
+      if (patch && !this.disposed && (await this.restoreLineRetry(id, partial?.usage))) return
       // No shutdown o job foi interrompido, não cancelado pelo usuário: fica retomável.
       const status: JobStatus = this.disposed ? 'interrupted' : 'cancelled'
       await this.finish(id, status, progress, {
-        result: partial,
+        // Nova tentativa interrompida: o arquivo de antes não mudou, nem o resultado que o mostra.
+        result: patch ? cancelledLineRetryResult(patch, partial?.usage) : partial,
         step: failure?.step ?? null,
-        keepWorkDir: status === 'interrupted'
+        keepWorkDir: status === 'interrupted' || !!patch
       })
       return
     }
@@ -449,7 +609,8 @@ export class JobManager {
     if (!(cause instanceof AppError)) this.log.error(`job ${id} failed unexpectedly`, cause)
     else this.log.warn(`job ${id} failed: ${error.code} ${error.message}`)
     await this.finish(id, 'failed', progress, {
-      result: partial,
+      // Nova tentativa que falhou: as saídas de antes continuam lá (o `jobs:retry` retoma).
+      result: patch ? cancelledLineRetryResult(patch, partial?.usage) : partial,
       error,
       step: failure?.step ?? null,
       keepWorkDir: true
@@ -511,3 +672,11 @@ export class JobManager {
     }
   }
 }
+
+const exists = (path: string | undefined): Promise<boolean> =>
+  path
+    ? access(path).then(
+        () => true,
+        () => false
+      )
+    : Promise.resolve(false)

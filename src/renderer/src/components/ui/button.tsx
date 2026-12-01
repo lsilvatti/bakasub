@@ -11,13 +11,16 @@ const buttonVariants = cva(
         default: 'bg-brand text-white shadow-sm hover:opacity-90',
         outline: 'border bg-card hover:bg-accent',
         ghost: 'text-muted-foreground hover:bg-accent hover:text-foreground',
-        destructive: 'text-destructive hover:bg-destructive/10'
+        destructive: 'text-destructive hover:bg-destructive/10',
+        /** A choice written as text: it never competes with the primary action. */
+        link: 'text-primary underline-offset-4 hover:underline'
       },
       size: {
         sm: 'h-7 px-2.5 text-xs',
         default: 'h-9 px-3.5 text-sm',
         lg: 'h-11 px-5 text-sm',
-        icon: 'size-8'
+        icon: 'size-8',
+        inline: 'text-sm'
       }
     },
     defaultVariants: { variant: 'outline', size: 'default' }

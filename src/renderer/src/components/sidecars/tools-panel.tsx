@@ -39,7 +39,7 @@ export function ToolsPanel(): React.JSX.Element {
           <li key={tool.name} className="grid gap-0.5 text-sm">
             <div className="flex items-center gap-2">
               <span className="font-medium">{tool.name}</span>
-              <span className="font-mono text-xs text-muted-foreground tabular-nums">
+              <span className="data text-xs text-muted-foreground tabular-nums">
                 {/* Missing: the version the download would bring, if there is one. */}
                 {tool.installedVersion ?? (tool.required ? tool.requiredVersion : null)}
               </span>
@@ -50,7 +50,7 @@ export function ToolsPanel(): React.JSX.Element {
             {tool.source === 'system' ? (
               <span className="text-xs text-muted-foreground">
                 {t('welcome.tools.source.system')} ·{' '}
-                <span className="font-mono break-all">{tool.path}</span>
+                <span className="data break-all">{tool.path}</span>
               </span>
             ) : tool.source === 'downloaded' ? (
               <span className="text-xs text-muted-foreground">

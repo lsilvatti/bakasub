@@ -99,3 +99,20 @@ export function inPriceRange(m: ModelSummary, min: number | null, max: number | 
  * small steps matter; the last stop means "and above" (only a handful of models cost more than $10).
  */
 export const PRICE_STOPS: readonly number[] = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 1, 3, 5, 10]
+
+/**
+ * The recommended view: curated ids that the catalog still lists (the Main already drops absent
+ * ones; this also guards a stale `ModelList`), favorites first in their chosen order, the rest in
+ * the curated order.
+ */
+export function recommendedModels(
+  models: readonly ModelSummary[],
+  recommended: readonly string[],
+  favorites: readonly string[]
+): ModelSummary[] {
+  const byId = new Map(models.map((m) => [m.id, m]))
+  const curated = recommended.flatMap((id) => byId.get(id) ?? [])
+  const fav = new Set(favorites)
+  const starred = favorites.flatMap((id) => (curated.some((m) => m.id === id) ? byId.get(id)! : []))
+  return [...starred, ...curated.filter((m) => !fav.has(m.id))]
+}

@@ -55,6 +55,7 @@ export function BatchSummary({
     {
       step: 'files',
       label: t('batch.summary.source'),
+      mono: source?.type === 'folder',
       value:
         source?.type === 'folder'
           ? source.path

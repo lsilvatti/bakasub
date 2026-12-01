@@ -5,6 +5,12 @@ interface FrozenTranslation {
   preset?: { id?: unknown; name?: unknown; model?: unknown } | null
   targetLang?: unknown
   sourceLang?: unknown
+  trackId?: unknown
+  externalSubtitle?: { syncRisk?: unknown } | null
+}
+
+interface ExtractedFiles {
+  extract?: { files?: readonly { trackId?: unknown; language?: unknown }[] }
 }
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined)
@@ -14,8 +20,14 @@ const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v 
  * FROZEN in the spec at creation (editing or deleting the preset later changes nothing here).
  * Every field is optional: specs persisted before a field existed (or malformed ones) simply omit
  * it, and the UI says "not recorded". `undefined` for kinds that do not translate.
+ *
+ * `artifacts`: a spec without a source language takes the one of the extracted track, the same
+ * the translation uses.
  */
-export function translationSummary(spec: unknown): JobTranslationSummary | undefined {
+export function translationSummary(
+  spec: unknown,
+  artifacts?: unknown
+): JobTranslationSummary | undefined {
   const s = spec as FrozenTranslation | null
   if (s?.kind !== 'translate' && s?.kind !== 'pipeline') return undefined
   const p = s.preset && typeof s.preset === 'object' ? s.preset : undefined
@@ -23,11 +35,19 @@ export function translationSummary(spec: unknown): JobTranslationSummary | undef
   const presetId = str(p?.id)
   const presetName = str(p?.name)
   const targetLang = str(s.targetLang)
-  const sourceLang = str(s.sourceLang)
+  const sourceLang = str(s.sourceLang) ?? str(trackLanguage(s, artifacts))
+  const syncRisk = s.externalSubtitle?.syncRisk as JobTranslationSummary['syncRisk']
   return {
     ...(model ? { model } : {}),
     ...(presetId && presetName ? { preset: { id: presetId, name: presetName } } : {}),
     ...(targetLang ? { targetLang } : {}),
-    ...(sourceLang ? { sourceLang } : {})
+    ...(sourceLang ? { sourceLang } : {}),
+    ...(syncRisk ? { syncRisk } : {})
   }
+}
+
+function trackLanguage(s: FrozenTranslation, artifacts: unknown): unknown {
+  if (s.trackId === undefined) return undefined
+  const files = (artifacts as ExtractedFiles | null | undefined)?.extract?.files
+  return files?.find((f) => f.trackId === s.trackId)?.language
 }

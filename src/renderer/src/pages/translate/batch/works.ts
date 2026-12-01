@@ -1,4 +1,4 @@
-import type { MediaRef } from '@shared/ipc-contract'
+import type { MediaRef, MediaSearchResult } from '@shared/ipc-contract'
 import type { PresetSuggestion } from '@renderer/lib/preset-suggestion'
 import type { BatchRow } from './batch-rows'
 
@@ -114,3 +114,25 @@ export type PresetSuggestions = Readonly<Record<string, PresetSuggestion | null 
 /** The preset a work runs with; `null` = the default from Settings (resolved by the Main). */
 export const workPreset = (w: Work, suggestions: PresetSuggestions): string | null =>
   w.presetId ?? suggestions[w.id]?.presetId ?? null
+
+/**
+ * The one title every included file belongs to, when it was recognized on TMDB and its episodes
+ * are all known: the batch then reads like a single file and skips the Titles step.
+ */
+export function singleWork(g: Grouping, rows: readonly BatchRow[]): Work | null {
+  const included = rows.filter((r) => r.include)
+  const ids = new Set(included.map((r) => g.of[r.item.path]))
+  if (ids.size !== 1) return null
+  const w = g.works.find((x) => x.id === [...ids][0])
+  if (!w?.ref) return null
+  const missing = included.some((r) => r.season === null || r.episode === null)
+  return w.ref.kind === 'series' && missing ? null : w
+}
+
+/** A title picked from the TMDB search; a name the user typed is kept, otherwise it follows. */
+export function retitle(g: Grouping, w: Work, res: MediaSearchResult, shown: string): Grouping {
+  return patchWork(g, w.id, {
+    ref: { provider: 'tmdb', id: res.id, kind: res.kind },
+    name: w.name === shown ? res.title : w.name
+  })
+}

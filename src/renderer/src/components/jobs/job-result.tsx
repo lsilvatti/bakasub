@@ -1,6 +1,7 @@
 import { AlertTriangle, CheckCircle2, FileCheck2, XCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { FailedLine, Job, JobWarning } from '@shared/ipc-contract'
+import { Button } from '@renderer/components/ui/button'
 import { formatTimecode, formatUsd } from '@renderer/lib/format'
 import { jobWarningText } from '@renderer/lib/job-warnings'
 import { CostComparison } from './cost-comparison'
@@ -13,7 +14,25 @@ import { TermConsistency } from './term-consistency'
  * Terminal state: outputs, cost (against the preflight estimate when there was one), untranslated
  * lines and warnings, or the error.
  */
-export function JobResult({ job }: { job: Job }): React.JSX.Element {
+export function JobResult({
+  job,
+  onRetryLines,
+  retryingLines = false,
+  onRetranslate,
+  retranslating = false
+}: {
+  job: Job
+  /** Sends only the lines that stayed in the original language back to the AI. */
+  onRetryLines?: () => void
+  retryingLines?: boolean
+  /**
+   * Wizard: translates the file again ignoring the cache. Offered when cached lines were reused,
+   * since only the result shows whether they were good, and a fully cached job skips the review
+   * that holds the cache choice.
+   */
+  onRetranslate?: () => void
+  retranslating?: boolean
+}): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const r = job.result
   const funnel = r ? resultFunnel(r) : null
@@ -22,6 +41,8 @@ export function JobResult({ job }: { job: Job }): React.JSX.Element {
   const warnings = r?.warnings.filter((w) => !isFormattingLoss(w)) ?? []
   const failed =
     job.status === 'failed' || job.status === 'cancelled' || job.status === 'interrupted'
+  const reusedCache =
+    !failed && job.memory !== 'skip' && (r?.cache?.hits ?? 0) > 0 && !r?.cache?.skipped
   const Icon = failed
     ? XCircle
     : job.status === 'completed-with-warnings'
@@ -35,8 +56,8 @@ export function JobResult({ job }: { job: Job }): React.JSX.Element {
 
   return (
     <div className="grid gap-3">
-      <p className={`flex items-center gap-2 text-sm font-medium ${tone}`}>
-        <Icon className="size-4" />
+      <p className={`flex items-center gap-2.5 text-xl font-semibold ${tone}`}>
+        <Icon className="size-6 shrink-0" />
         {t(`jobs.status.${job.status}`)}
       </p>
       <JobError job={job} />
@@ -44,7 +65,7 @@ export function JobResult({ job }: { job: Job }): React.JSX.Element {
         <div className="grid gap-1">
           <span className="text-xs text-muted-foreground">{t('jobs.outputs')}</span>
           {r.outputs.map((o) => (
-            <span key={o} className="flex items-center gap-2 text-sm break-all">
+            <span key={o} className="data flex items-center gap-2 text-sm break-all">
               <FileCheck2 className="size-4 shrink-0 text-success" />
               <span className="min-w-0">
                 {o === r.subtitle ? (
@@ -58,17 +79,34 @@ export function JobResult({ job }: { job: Job }): React.JSX.Element {
           ))}
         </div>
       ) : null}
-      {funnel ? (
-        <p className="text-xs text-muted-foreground">
-          <LineFunnelInline funnel={funnel} />
-        </p>
-      ) : null}
       {r?.preflight ? (
         <CostComparison estimate={r.preflight} usage={r.usage} status={job.status} />
       ) : r?.usage ? (
-        <p className="text-xs text-muted-foreground">
-          {t('jobs.finalCost', { value: formatUsd(r.usage.cost, i18n.language) })}
+        <p className="data text-sm text-muted-foreground">
+          {t('jobs.costCompare.line', { actual: `US$ ${formatUsd(r.usage.cost, i18n.language)}` })}
           {r.usage.costIncomplete ? ` · ${t('jobs.costIncomplete')}` : ''}
+        </p>
+      ) : null}
+      {funnel ? (
+        <p className="data text-xs text-muted-foreground">
+          <LineFunnelInline funnel={funnel} />
+        </p>
+      ) : null}
+      {onRetranslate && reusedCache ? (
+        <div>
+          <Button variant="outline" size="sm" disabled={retranslating} onClick={onRetranslate}>
+            {t('preflight.skipCache')}
+          </Button>
+        </div>
+      ) : null}
+      {r?.lineRetry ? (
+        <p className="data text-sm text-muted-foreground">
+          {[
+            t('jobs.lineRetry', { count: r.lineRetry.lines, translated: r.lineRetry.translated }),
+            ...(r.lineRetry.usage?.requests
+              ? [`US$ ${formatUsd(r.lineRetry.usage.cost, i18n.language)}`]
+              : [])
+          ].join(' · ')}
         </p>
       ) : null}
       {losses.map((w) => (
@@ -77,7 +115,16 @@ export function JobResult({ job }: { job: Job }): React.JSX.Element {
           {jobWarningText(w, t)}
         </p>
       ))}
-      {r?.failedLines?.length ? <FailedLines lines={r.failedLines} /> : null}
+      {r?.failedLines?.length ? (
+        <div className="grid justify-items-start gap-2">
+          <FailedLines lines={r.failedLines} />
+          {onRetryLines && job.status === 'completed-with-warnings' ? (
+            <Button variant="outline" size="sm" disabled={retryingLines} onClick={onRetryLines}>
+              {t('jobs.retryLines', { count: r.failedLines.length })}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {r?.consistency?.terms.length && !r.consistencyDismissed ? (
         <TermConsistency jobId={job.id} report={r.consistency} mediaTitle={job.media?.title} />
       ) : null}
@@ -98,30 +145,32 @@ export function JobResult({ job }: { job: Job }): React.JSX.Element {
 const isFormattingLoss = (w: JobWarning | string): boolean =>
   typeof w !== 'string' && (w.code === 'mp4-extracted' || w.code === 'mp4-originals')
 
-/** Lines left in the original language: where they are, why, and the original text. */
+/** Lines left in the original language, folded under their count: where, why and the text. */
 export function FailedLines({ lines }: { lines: readonly FailedLine[] }): React.JSX.Element {
   const { t } = useTranslation()
   return (
-    <section className="grid gap-2" aria-label={t('jobs.untranslated', { count: lines.length })}>
-      <p className="flex items-center gap-1.5 text-sm text-warning">
+    <details className="grid gap-2 text-sm">
+      <summary className="flex cursor-pointer items-center gap-1.5 text-warning">
         <AlertTriangle className="size-4 shrink-0" />
         {t('jobs.untranslated', { count: lines.length })}
-      </p>
-      <ul className="grid max-h-64 gap-1 overflow-y-auto rounded-md border bg-background/40 p-1.5">
+      </summary>
+      <ul className="mt-2 grid max-h-64 gap-1 overflow-y-auto rounded-md border bg-background/40 p-1.5">
         {lines.map((l) => (
           <li
             key={l.cueId}
             className="grid min-w-0 gap-0.5 rounded px-2 py-1.5 text-xs odd:bg-muted/40"
           >
             <span className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
-              {l.location ? <span>{t('coverage.line', { line: l.location.line })}</span> : null}
+              {l.location ? (
+                <span className="data">{t('coverage.line', { line: l.location.line })}</span>
+              ) : null}
               {l.location?.startMs !== undefined ? (
-                <span>{formatTimecode(l.location.startMs)}</span>
+                <span className="data">{formatTimecode(l.location.startMs)}</span>
               ) : null}
               <span className="text-warning">{t(`coverage.reason.${l.reason}`)}</span>
             </span>
             {l.excerpt ? (
-              <code className="font-mono break-words whitespace-pre-wrap text-foreground/90">
+              <code className="data break-words whitespace-pre-wrap text-foreground/90">
                 {l.excerpt}
               </code>
             ) : (
@@ -130,6 +179,6 @@ export function FailedLines({ lines }: { lines: readonly FailedLine[] }): React.
           </li>
         ))}
       </ul>
-    </section>
+    </details>
   )
 }

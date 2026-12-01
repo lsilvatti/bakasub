@@ -27,7 +27,8 @@ const failure = (code: ErrorCode): Promise<IpcResult<SubtitleSearchResponse>> =>
 function setup(
   answer: (req: SubtitleSearchRequest) => Promise<IpcResult<SubtitleSearchResponse>>,
   videoPath = VIDEO,
-  videoFps?: number
+  videoFps?: number,
+  onPick: (subtitle: unknown) => void = () => undefined
 ): ReturnType<typeof vi.fn> {
   const search = vi.fn(answer)
   installFakeApi({
@@ -47,7 +48,7 @@ function setup(
           videoPath={videoPath}
           open
           onOpenChange={() => undefined}
-          onPick={() => undefined}
+          onPick={onPick}
         />
       </I18nextProvider>
     </QueryClientProvider>
@@ -195,6 +196,21 @@ describe('OpenSubtitles sync warnings', () => {
     expect(
       matched.getByRole('button', { name: 'Use Release 1' }).getAttribute('aria-describedby')
     ).toBeNull()
+  })
+
+  it.each([
+    ['a differing rate', { fps: 25 }, { frameRates: { subtitle: 25, video: 24000 / 1001 } }],
+    ['no match for the file', {}, {}],
+    ['a hash match', { hashMatch: true, fps: 25 }, undefined]
+  ])('a picked subtitle takes its sync risk with it: %s', async (_name, patch, syncRisk) => {
+    const onPick = vi.fn()
+    setup(found(result(1, patch)), VIDEO, 24000 / 1001, onPick)
+    const item = within(await row('Release 1'))
+    // The frame rate of the video arrives with the probe.
+    if (syncRisk && 'frameRates' in syncRisk) await item.findByText(FPS)
+    await userEvent.click(item.getByRole('button', { name: 'Use Release 1' }))
+    await waitFor(() => expect(onPick).toHaveBeenCalled())
+    expect(onPick.mock.calls[0][0].syncRisk).toEqual(syncRisk)
   })
 
   it('says nothing about sync when there is no result', async () => {

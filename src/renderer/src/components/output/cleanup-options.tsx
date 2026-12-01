@@ -31,9 +31,9 @@ export function CleanupOptions({
     onChange: (checked) => onChange({ ...value, [key]: checked })
   })
   return (
-    <div className="border-t pt-4">
+    <div>
       <fieldset className="grid grid-cols-[minmax(0,1fr)] gap-2" aria-describedby={intro}>
-        <legend className="mb-1 text-sm font-medium">{t('cleanup.title')}</legend>
+        <legend className="sr-only">{t('cleanup.title')}</legend>
         <p id={intro} className="text-xs text-muted-foreground">
           {disabled ? t('cleanup.unsupported') : t('cleanup.intro')}
         </p>

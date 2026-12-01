@@ -1,9 +1,15 @@
-import type { FreeQuotaStatus, JobMemoryMode, PreflightEstimate } from '../../shared/ipc-contract'
+import type {
+  FreeQuotaStatus,
+  JobMemoryMode,
+  PreflightEstimate,
+  PreflightSampleLine
+} from '../../shared/ipc-contract'
 import { AppError } from '../errors'
 import type { CatalogSnapshot, ModelInfo } from '../llm/model-catalog'
 import { parseGlossary } from '../llm/prompt-builder'
 import { laneOf } from '../llm/rate-limiter'
 import { JobMemoryService } from '../memory/job-memory.service'
+import { scopeLookup, type LookupScope } from '../memory/scope-lookup'
 import {
   analyzeCoverage,
   type CoverageReport,
@@ -11,6 +17,7 @@ import {
   type SubtitleDocument
 } from '../parsers'
 import { estimatePreflight } from './estimate'
+import { pickSample } from './sample'
 
 export interface PreflightInput {
   readonly doc: SubtitleDocument<unknown>
@@ -28,6 +35,8 @@ export interface PreflightInput {
   readonly mediaScope?: string
   /** `skip`: estimativa sem desconto de hits (o job vai ignorar o cache). Padrão `use`. */
   readonly memory?: JobMemoryMode
+  /** Tradução parcial (nova tentativa de algumas falas): a estimativa conta só elas. */
+  readonly scope?: LookupScope
 }
 
 /** Reparos e rodadas extras: requisições além de uma por chunk. */
@@ -36,6 +45,8 @@ const REQUEST_MARGIN = 1.25
 export interface PreflightOutput {
   readonly estimate: Omit<PreflightEstimate, 'decision'>
   readonly coverage: CoverageReport
+  /** 3 a 4 falas entre as que vão à IA; vazio quando nada vai. */
+  readonly sample?: PreflightSampleLine[]
 }
 
 /** Liga catálogo (preço e capacidades), Job Memory em `peek` e o estimador. Sem rede de LLM. */
@@ -74,10 +85,11 @@ export class Preflighter {
       sourceLang: input.sourceLang
     })
     const memory = input.memory ?? 'use'
-    const lookup = await this.deps.memory.lookupDocument(input.doc, ctx, {
+    const full = await this.deps.memory.lookupDocument(input.doc, ctx, {
       peek: true,
       skip: memory === 'skip'
     })
+    const lookup = input.scope ? scopeLookup(full, input.scope, input.format.lexInline) : full
     const estimate = estimatePreflight({
       doc: input.doc,
       preset: { glossary, prompt: input.preset.prompt },
@@ -95,8 +107,11 @@ export class Preflighter {
         : null
     const requests = Math.ceil(estimate.lines.chunks * REQUEST_MARGIN)
     const coverage = analyzeCoverage(input.doc)
-    // A estimativa leva a conta inteira das falas: lote e resultado não têm a cobertura.
-    const { skipped, untranslated } = coverage.totals
+    // A estimativa leva a conta inteira das falas: lote e resultado não têm a cobertura. Numa
+    // tradução parcial, as falas da conta são só as do escopo.
+    const { skipped, untranslated } = input.scope
+      ? { skipped: 0, untranslated: 0 }
+      : coverage.totals
     const withMemory = {
       ...estimate,
       lines: { ...estimate.lines, skipped, untranslated },
@@ -113,7 +128,12 @@ export class Preflighter {
             }
           }
         : withMemory,
-      coverage
+      coverage,
+      // As falas enviadas à IA: os representantes sem cache (já restritos ao escopo, se houver).
+      sample: pickSample(
+        input.doc,
+        lookup.misses.map((m) => m.cueId)
+      )
     }
   }
 }
