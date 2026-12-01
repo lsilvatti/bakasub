@@ -19,6 +19,10 @@ export function registerJobHandlers(deps: { jobs: JobManager }): void {
     input: byId.extend({ memory: jobMemoryModeSchema.optional() }),
     handle: ({ id, memory }) => deps.jobs.retry(id, memory)
   })
+  createHandler('jobs:retry-lines', {
+    input: byId.extend({ model: modelIdSchema.optional() }),
+    handle: ({ id, model }) => deps.jobs.retryLines(id, model)
+  })
   createHandler('jobs:set-memory', {
     input: byId.extend({ memory: jobMemoryModeSchema }),
     handle: ({ id, memory }) => deps.jobs.setMemory(id, memory)

@@ -36,7 +36,8 @@ vi.mock('@renderer/data/jobs', async (importActual) => ({
   useRemoveJob: () => remove,
   useSetJobMemory: () => idle,
   useSetJobModel: () => setModel,
-  useRevealJob: () => reveal
+  useRevealJob: () => reveal,
+  useRetryLines: () => idle
 }))
 vi.mock('@renderer/data/settings', () => ({
   useSettings: () => ({
@@ -322,6 +323,21 @@ describe('JobDetail cost review', () => {
     expect(action.mutate.mock.calls[0][0]).toMatchObject({ id: 'j1', action: 'cancel' })
     expect(remove.mutate.mock.calls[0][0]).toBe('j1')
     expect(onAdjust).toHaveBeenCalledWith(expect.objectContaining({ memory: 'skip' }))
+  })
+
+  it('a retry of some lines says only they go to the AI and offers no way back to adjust', () => {
+    review(3)
+    state.estimate = {
+      ...state.estimate!,
+      lines: { ...state.estimate!.lines, total: 3 },
+      lineRetry: true
+    }
+    render(<JobDetail id="j1" onAdjust={vi.fn()} />)
+    expect(
+      screen.getByText('Only these 3 lines go to the AI. The rest of the file stays as it is.')
+    ).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Back to adjust' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Translate' })).toBeTruthy()
   })
 
   it('confirm waits for the estimate, but cancel does not', () => {

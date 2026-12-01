@@ -516,6 +516,80 @@ describe('JobRunner', () => {
     ])
   })
 
+  it('nova tentativa de falas (pipeline both): substitui no lugar a legenda e o MKV de antes', async () => {
+    const spec = pipeline({ outputMode: 'both' } as Partial<JobSpec>)
+    translator.translate.mockImplementationOnce(async (input: { doc: unknown }) => ({
+      doc: input.doc,
+      failed: [{ cueId: 1, reason: 'UNTRANSLATED_VALIDATION_FAILED', issues: [] }],
+      usage,
+      cache: { hits: 0, misses: 1 },
+      status: 'completed-with-warnings'
+    }))
+    const h1 = hooks()
+    const first = await runner().run({ spec, artifacts: {}, workDir }, h1)
+    const [subtitle, mkvOut] = first.result.outputs
+    expect(first.result.failedLines).toHaveLength(1)
+    const before = h1.saved.at(-1)!
+
+    // O que `JobManager.retryLines` monta: a tradução vira a base, as etapas seguintes são refeitas.
+    const basePath = join(workDir, 'patch-base.ass')
+    writeFileSync(basePath, readFileSync(before.translate!.file.path))
+    const { fileArtifact } = await import('./artifacts')
+    const base = { ...(await fileArtifact(basePath)), format: 'ass' as const }
+    translator.translate.mockImplementationOnce(async (input: { doc: { items: unknown[] } }) => ({
+      doc: {
+        ...input.doc,
+        items: input.doc.items.map((i) =>
+          (i as { kind: string }).kind === 'cue'
+            ? { ...(i as object), nodes: [{ type: 'text', value: 'Olá', raw: 'Olá' }] }
+            : i
+        )
+      },
+      failed: [],
+      usage,
+      cache: { hits: 0, misses: 1 },
+      status: 'completed'
+    }))
+    const h2 = hooks()
+    const r = await runner().run(
+      {
+        spec,
+        artifacts: {
+          probe: before.probe,
+          extract: before.extract,
+          preconfirmed: true,
+          patch: {
+            base,
+            cueIds: [1],
+            previous: {
+              status: 'completed-with-warnings',
+              result: first.result,
+              artifacts: before,
+              subtitle,
+              mkv: mkvOut
+            }
+          }
+        },
+        workDir
+      },
+      h2
+    )
+    expect(h2.steps).toEqual(['preflight', 'translate', 'write', 'mux'])
+    expect(translator.translate.mock.calls[1][0].scope).toMatchObject({ cueIds: new Set([1]) })
+    // Mesmos caminhos: nada de ` (2)` nem `.partial` sobrando.
+    expect(r.result.outputs).toEqual([subtitle, mkvOut])
+    expect(readdirSync(outDir).sort()).toEqual(['ep01.pt-BR.ass', 'ep01.pt-BR.mkv'])
+    expect(mkv.mux.mock.calls[1][0].output).toContain('bakasub-partial')
+    expect(readFileSync(subtitle, 'utf8')).toContain(',,Olá')
+    expect(r.status).toBe('completed-with-warnings') // o aviso do mux continua
+    expect(r.result).toMatchObject({
+      failedLines: [],
+      lineRetry: { lines: 1, translated: 1, usage },
+      usage: first.result.usage
+    })
+    expect(h2.saved.at(-1)?.patch).toBeUndefined()
+  })
+
   it('cancelamento na tradução: StepFailure com o uso já gasto', async () => {
     translator.translate.mockRejectedValueOnce(new TranslationCancelled({ ...usage, cost: 0.2 }))
     const err = await runner()

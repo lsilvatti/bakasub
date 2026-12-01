@@ -58,6 +58,11 @@ export function JobReview({
         </Link>
       ) : null}
       <ReviewHeader job={job} />
+      {review?.estimate.lineRetry ? (
+        <p className="text-sm text-muted-foreground">
+          {t('preflight.lineRetry', { count: review.estimate.lines.total })}
+        </p>
+      ) : null}
 
       {review ? (
         <PreflightReview

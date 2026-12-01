@@ -79,3 +79,7 @@ Jobs of a batch (`deferConfirmToBatch` in the spec, set by `BatchService` unless
 ## Cost per episode (model list)
 
 The Models page shows `≈ $ per 40-min episode` for each model (`preflight/episode-cost.ts`, constants in `shared/reference-episode.ts`). It runs `estimatePreflight` over a synthetic reference episode (40 min, 800 lines, with a small glossary and speaker labels) using the real system prompt, and prices the midpoint of the token range with the catalog price of the moment. Token counts are computed once per combination of `structuredOutputs` and exact tokenizer; the price is applied per model. This is not the cost of a real file, and the ranking's dollar values are not used. The curated recommended ids live in `llm/recommended-models.ts`, with the reason for each choice.
+
+## Retrying some lines
+
+`jobs:retry-lines` re-runs the preflight with a scope (see [`jobs.md`](./jobs.md#retry-only-the-lines-left-in-the-original-jobsretry-lines)): `Preflighter.run({ scope })` cuts the lookup with `scopeLookup`, so `lines` counts only the lines being retried (`skipped`/`untranslated` 0) and the other lines enter the simulated `<context>` with their translation from the file. The estimate carries `lineRetry: true` and always stops for confirmation.

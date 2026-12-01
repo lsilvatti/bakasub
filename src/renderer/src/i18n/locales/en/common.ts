@@ -618,6 +618,10 @@ export const common = {
       partial: 'Partial value. Some interrupted requests did not report their cost.',
       approximate: 'Approximate estimate. This model counts tokens differently.'
     },
+    retryLines_one: 'Retry this line',
+    retryLines_other: 'Retry these {{count, number}} lines',
+    lineRetry_one: 'Retry: {{translated, number}} of {{count, number}} line translated',
+    lineRetry_other: 'Retry: {{translated, number}} of {{count, number}} lines translated',
     untranslated_one: '{{count, number}} line stayed in the original language',
     untranslated_other: '{{count, number}} lines stayed in the original language',
     noExcerpt: 'Line #{{id}} (text not recorded for this job)',
@@ -738,6 +742,9 @@ export const common = {
     zeroEmpty: 'This file has no lines to translate. No cost.',
     toAi_one: '{{count, number}} line goes to the AI',
     toAi_other: '{{count, number}} lines go to the AI',
+    lineRetry_one: 'Only this line goes to the AI. The rest of the file stays as it is.',
+    lineRetry_other:
+      'Only these {{count, number}} lines go to the AI. The rest of the file stays as it is.',
     recalculating: 'Recalculating the cost…',
     skipCache: 'Translate again without the cache',
     useCache: 'Use the cache',

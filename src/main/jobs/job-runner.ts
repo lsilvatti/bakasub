@@ -1,6 +1,7 @@
 import type { JobProgress, JobResult, JobStep, JobWarning } from '../../shared/ipc-contract'
 import { isStepComplete, type Artifacts } from './artifacts'
 import type { JobSpec } from './job-spec'
+import { lineRetryResult } from './line-retry'
 import { mp4Notices } from './mp4-notices'
 import { planFor, STEPS } from './plan'
 import type { StepDeps } from './step-context'
@@ -80,7 +81,13 @@ export class JobRunner {
       await hooks.onArtifacts(artifacts)
     }
 
-    const result = partial()
+    // Nova tentativa de falas: o resultado é o do arquivo, atualizado (ver `lineRetryResult`).
+    const result = artifacts.patch ? lineRetryResult(artifacts.patch, partial()) : partial()
+    if (artifacts.patch) {
+      // Saídas substituídas: a tentativa acabou (uma próxima parte do arquivo novo).
+      delete artifacts.patch
+      await hooks.onArtifacts(artifacts)
+    }
     const warned = result.warnings.length > 0 || (result.failedLines?.length ?? 0) > 0
     return { status: warned ? 'completed-with-warnings' : 'completed', result }
   }

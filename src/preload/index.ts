@@ -110,6 +110,7 @@ const api: BakaSubApi = {
     get: (id) => invoke('jobs:get', { id }),
     cancel: (id) => invoke('jobs:cancel', { id }),
     retry: (id, memory) => invoke('jobs:retry', memory ? { id, memory } : { id }),
+    retryLines: (id, model) => invoke('jobs:retry-lines', model ? { id, model } : { id }),
     remove: (id) => invoke('jobs:remove', { id }),
     clearCompleted: () => invoke('jobs:clear-completed'),
     confirm: (id) => invoke('jobs:confirm', { id }),

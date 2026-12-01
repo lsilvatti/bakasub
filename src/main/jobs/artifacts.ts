@@ -46,6 +46,25 @@ export interface Artifacts {
    * Consumido pelo preflight.
    */
   preconfirmed?: true
+  /**
+   * Nova tentativa das falas que ficaram no original (`jobs:retry-lines`): a tradução de antes
+   * (`base`, cópia no workdir) é o arquivo de partida; só `cueIds` vão ao LLM e as saídas de
+   * antes são substituídas no lugar. `previous` devolve o job ao estado anterior num cancelamento.
+   */
+  patch?: {
+    base: FileArtifact & { format: SubtitleTextFormat }
+    cueIds: number[]
+    previous: {
+      status: 'completed-with-warnings'
+      result: import('../../shared/ipc-contract').JobResult
+      /** Artefatos de antes (`translate.file` = `base`): restaurados num cancelamento. */
+      artifacts: Omit<Artifacts, 'patch'>
+      /** Legenda publicada antes (substituída no lugar). */
+      subtitle?: string
+      /** MKV gerado antes (substituído no lugar). */
+      mkv?: string
+    }
+  }
   validate?: { ok: true }
   write?: { outputs: string[] }
   mux?: { output: string; warnings: string[] }

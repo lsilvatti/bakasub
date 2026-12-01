@@ -110,10 +110,34 @@ The renderer never gets the spec; `toDto` derives small summaries from it:
 ## Retry, cancel, remove
 
 - `jobs:retry` (failed / cancelled / interrupted): back to `queued`, `attempt + 1`. The runner resumes at the **first step whose artifact does not verify** (`artifacts.ts`: probe info, extracted and translated files with size + sha256); everything from there on is redone. Outputs (`write`, `mux`) are always redone. Translation is cheap anyway thanks to the Job Memory. The retry keeps the job's `memory` choice; `jobs:retry { id, memory }` can switch it, which also drops the `preflight` and `translate` artifacts (see [`job-memory.md`](./job-memory.md)). Without a switch, an unfinished translation also re-runs the preflight, without asking again if the old estimate had been accepted, so the estimated vs actual comparison covers one attempt (see [`preflight.md`](./preflight.md#decision)).
+- `jobs:retry-lines { id, model? }`: retry **only the lines that stayed in the original** of a `completed-with-warnings` `translate`/`pipeline` job; see [below](#retry-only-the-lines-left-in-the-original-jobsretry-lines).
 - `jobs:cancel`: queued → `cancelled` directly; running → abort (LLM request and backoff, child processes); a translation already paid for is still written to the cache.
 - `jobs:remove`: terminal jobs only; deletes the row and the work dir.
 - `jobs:clear-completed`: the queue's "Remove finished". Deletes every `completed`, `completed-with-warnings` and `cancelled` job in one `DELETE … WHERE id IN (…)`, then their work dirs (a dir that fails to go is collected later as an orphan). Failed and interrupted jobs stay, since they still need a decision.
 - Presets: the job stores a **resolved snapshot** of the preset (`spec.preset`, model and target language already decided, see [`presets.md`](./presets.md)), so editing the preset or updating the built-ins does not change a queued job or its retry; deleting a preset used by a non-terminal job → `PRESET_IN_USE`.
+
+## Retry only the lines left in the original (`jobs:retry-lines`)
+
+The result offers "Retry these N lines" when a translation left lines in the original language (`result.failedLines`). Only those lines go to the AI; everything else in the file (timecodes, tags, translated lines, unparsed blocks) is written back byte for byte.
+
+```
+completed-with-warnings ──retryLines(id, model?)──► queued (same job, attempt + 1)
+  artifacts.translate.file  → renamed to patch-base.<ext>  (artifacts.patch.base)
+  artifacts.patch = { base, cueIds (failed), previous { status, result, artifacts, subtitle?, mkv? } }
+  preflight, translate, write, mux dropped; reestimate = true
+preflight (scope = failed lines) → awaiting-confirmation (always) → jobs:confirm
+translate (scope) → merge into base → write / mux replace the previous outputs in place
+```
+
+- **Kept translation.** A `translate`/`pipeline` job that ends with `failedLines` keeps its work dir (`keepsTranslation`), so the translated file is there for the retry. The 7-day housekeeping still removes it; after that `retryLines` answers `JOB_INVALID_STATE` (nothing to retry from).
+- **Scope** (`LookupScope`, `memory/scope-lookup.ts`): `translationInput` reads the base, aligns it with the source by cue id (the id is the cue's ordinal; same count and same start/end per cue, else `JOB_INVALID_STATE`) and builds `{ cueIds, pinned }`: `pinned` is the translated payload of every other line, read from the base. `scopeLookup` cuts the full-document lookup (the context hash needs the previous line, so the lookup is always of the whole file) down to the scope: hits and misses of the scope only, copies regrouped by hash inside the scope, and the pinned lines as `context` (validated against the source skeleton). The context goes into `<context>` like cache hits but is never counted as a line of the job and never written to the Job Memory.
+- **Cost before confirming.** `preflight` gets the same scope: `lines` counts only the scoped lines (`skipped`/`untranslated` 0, no `cleanup`) and `estimate.lineRetry = true`. The decision is always `needs-confirmation` (even without `confirmBeforeTranslate` and below the auto-confirm threshold), except when resuming an interrupted retry whose estimate was already accepted. The model can be changed there (`jobs:set-model`) or passed in `jobs:retry-lines`. `deferConfirmToBatch` is cleared: the batch has finished, the confirmation is the job's.
+- **Merge** (`mergeRetriedLines`): the base document with only the nodes of the scoped cues replaced by the new translation (`applyTranslation` only changes nodes). Lines that fail again stay as they were. Consistency is recomputed on the whole file; the `auto-fixed` warning is not repeated.
+- **Outputs replaced in place.** `write` copies over the subtitle published before (`patch.previous.subtitle`, atomic rename, never the source); `mux` writes `.partial` and renames it over the MKV the job wrote before (`patch.previous.mkv`). Until that rename the old files are untouched.
+- **Job Memory.** New translations are committed per chunk as in any job, under the key of the model used for the retry. The pinned lines are not re-committed.
+- **Result** (`lineRetryResult`): the result of the file (`usage`, `cache`, `preflight`, `cleanup`) stays as it was; `outputs`, `failedLines` (what is still in the original), `consistency` (and `consistencyDismissed` cleared) are updated, and `lineRetry = { lines, translated, usage }` records the last retry, with the cost summed across all retries. `artifacts.patch` is removed when the job ends.
+- **Cancel** (in the review, queued or while translating): the job goes back to its previous status, result and artifacts (`restoreLineRetry`); what was already paid is added to `lineRetry.usage`. Translations accepted before the cancel are in the Job Memory, so the next retry gets them from the cache.
+- **Failure** → `failed`, with the previous result (the outputs are still listed) and the error; **shutdown** → `interrupted`, same result. `jobs:retry` resumes the retry (the patch is still in the artifacts). The published files are never half written: every final file goes through `.partial` + rename.
 
 ## Shutdown and housekeeping
 

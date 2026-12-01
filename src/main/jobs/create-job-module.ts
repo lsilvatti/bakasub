@@ -111,7 +111,8 @@ export function createJobModule(o: JobModuleOptions): {
           mediaScope: input.mediaScope,
           memory: input.memory,
           targetLang: input.targetLang,
-          sourceLang: input.sourceLang
+          sourceLang: input.sourceLang,
+          ...(input.scope ? { scope: input.scope } : {})
         },
         { llm: client, memory: o.memory, models, log: o.log.llm, limiter, retrySettings, lanes },
         opts

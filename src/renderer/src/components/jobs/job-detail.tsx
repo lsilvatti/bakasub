@@ -14,6 +14,7 @@ import {
   useJobAction,
   usePreflight,
   useRemoveJob,
+  useRetryLines,
   useRevealJob,
   useSetJobMemory,
   useSetJobModel,
@@ -70,6 +71,7 @@ export function JobDetail({
   const remove = useRemoveJob()
   const setMemory = useSetJobMemory()
   const setModel = useSetJobModel()
+  const retryLines = useRetryLines()
   // The review on screen while a change replaces its job or its estimate, so it does not blink.
   const [held, setHeld] = useState<{ review: typeof preflight.data; leaving: boolean } | null>(null)
   const [retryChoice, setRetryMemory] = useState<JobMemoryMode | null>(null)
@@ -121,7 +123,7 @@ export function JobDetail({
     )
   }
   if (!job) return <p className="text-sm text-muted-foreground">{t('translate.starting')}</p>
-  const busy = action.isPending || remove.isPending
+  const busy = action.isPending || remove.isPending || retryLines.isPending
   // Retry: starts from the job's original choice; the user may switch it before retrying.
   const retryable = translates && RETRYABLE_STATUSES.has(job.status) && !retryReturnsToReview(job)
   const retryMemory = retryChoice ?? job.memory ?? 'use'
@@ -143,18 +145,21 @@ export function JobDetail({
           act('cancel')
         }}
         onAdjust={
-          adjust &&
-          (() => {
-            // Nothing was sent to the AI: the job is dropped, not kept as cancelled.
-            holdReview(true)
-            action.mutate(
-              { id, action: 'cancel' },
-              {
-                onSuccess: () => remove.mutate(id, { onSuccess: () => adjust(job), onError: fail }),
-                onError: fail
+          // A retry of some lines has nothing to adjust: leaving would drop a finished job.
+          adjust && !(held?.review ?? preflight.data)?.estimate.lineRetry
+            ? () => {
+                // Nothing was sent to the AI: the job is dropped, not kept as cancelled.
+                holdReview(true)
+                action.mutate(
+                  { id, action: 'cancel' },
+                  {
+                    onSuccess: () =>
+                      remove.mutate(id, { onSuccess: () => adjust(job), onError: fail }),
+                    onError: fail
+                  }
+                )
               }
-            )
-          })
+            : undefined
         }
         onMemory={changeMemory}
         onModel={changeModel}
@@ -166,7 +171,20 @@ export function JobDetail({
     <div className="grid gap-4">
       <JobHeader job={job} />
 
-      {active ? <JobProgress job={job} /> : <JobResult job={job} />}
+      {active ? (
+        <JobProgress job={job} />
+      ) : (
+        <JobResult
+          job={job}
+          retryingLines={busy}
+          onRetryLines={
+            translates
+              ? () =>
+                  retryLines.mutate({ id }, { onError: (err) => toast.error(errorMessage(err)) })
+              : undefined
+          }
+        />
+      )}
 
       {translates ? (
         <details className="text-sm text-muted-foreground">

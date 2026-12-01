@@ -2,6 +2,7 @@ import type { JobMemoryMode, JobProgress, JobResult, JobWarning } from '../../sh
 import type { TranslateProgress, TranslateResult } from '../llm/translate-document'
 import type { Ffmpeg } from '../media/ffmpeg-service'
 import type { MkvToolnix } from '../media/mkvtoolnix-service'
+import type { LookupScope } from '../memory/scope-lookup'
 import type { InlineLexer, SubtitleDocument } from '../parsers'
 import type { PreflightInput, PreflightOutput } from '../preflight/preflighter'
 import type { Artifacts } from './artifacts'
@@ -22,6 +23,8 @@ export interface SubtitleTranslator {
       memory?: JobMemoryMode
       targetLang: string
       sourceLang?: string
+      /** Nova tentativa de algumas falas: só elas vão ao LLM. */
+      scope?: LookupScope
     },
     opts: { signal: AbortSignal; onProgress: (p: TranslateProgress) => void }
   ): Promise<TranslateResult<F>>

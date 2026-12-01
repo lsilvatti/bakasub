@@ -19,12 +19,14 @@ export const preflightStep: Step = async (ctx) => {
       mediaScope: input.mediaScope,
       memory: input.memory,
       targetLang: input.targetLang,
-      sourceLang: input.sourceLang
+      sourceLang: input.sourceLang,
+      ...(input.retry ? { scope: input.retry.scope } : {})
     },
     ctx.signal
   )
   const translating = ctx.spec.kind === 'translate' || ctx.spec.kind === 'pipeline'
-  const confirm = translating ? ctx.spec.confirmBeforeTranslate : false
+  // Nova tentativa de algumas falas: o custo sempre aparece antes (ver `jobs:retry-lines`).
+  const confirm = translating ? ctx.spec.confirmBeforeTranslate || !!input.retry : false
   // Arquivo de um lote: o limite vale para o total, que o lote decide quando todos estiverem prontos.
   const deferred = translating && ctx.spec.deferConfirmToBatch === true
   const threshold = await ctx.deps.preflight.autoConfirmBelowUsd()
@@ -43,7 +45,9 @@ export const preflightStep: Step = async (ctx) => {
   ctx.artifacts.preflight = {
     estimate: {
       ...estimate,
-      ...(input.cleanup ? { cleanup: input.cleanup } : {}),
+      // Nova tentativa: a conta é só das falas enviadas; a limpeza é da tradução do arquivo.
+      ...(input.cleanup && !input.retry ? { cleanup: input.cleanup } : {}),
+      ...(input.retry ? { lineRetry: true as const } : {}),
       decision:
         // Tudo em cache também para: a revisão mostra a cobertura e que nada vai ao LLM.
         !confirm || (cheap && !deferred && !shortQuota && !reviewing)

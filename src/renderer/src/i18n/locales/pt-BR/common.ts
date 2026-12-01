@@ -622,6 +622,10 @@ export const common: LocaleShape<typeof en> = {
       partial: 'Valor parcial. Algumas requisições interrompidas não informaram o custo.',
       approximate: 'Estimativa aproximada, porque este modelo conta tokens de outro jeito.'
     },
+    retryLines_one: 'Tentar esta fala de novo',
+    retryLines_other: 'Tentar estas {{count, number}} falas de novo',
+    lineRetry_one: 'Nova tentativa: {{translated, number}} de {{count, number}} fala traduzida',
+    lineRetry_other: 'Nova tentativa: {{translated, number}} de {{count, number}} falas traduzidas',
     untranslated_one: '{{count, number}} fala ficou no idioma original',
     untranslated_other: '{{count, number}} falas ficaram no idioma original',
     noExcerpt: 'Fala nº {{id}} (texto não registrado nesta tarefa)',
@@ -742,6 +746,9 @@ export const common: LocaleShape<typeof en> = {
     zeroEmpty: 'Este arquivo não tem falas para traduzir. Custo zero.',
     toAi_one: '{{count, number}} fala vai para a IA',
     toAi_other: '{{count, number}} falas vão para a IA',
+    lineRetry_one: 'Só esta fala vai para a IA. O resto do arquivo fica como está.',
+    lineRetry_other:
+      'Só estas {{count, number}} falas vão para a IA. O resto do arquivo fica como está.',
     recalculating: 'Recalculando o custo…',
     skipCache: 'Traduzir de novo sem usar o cache',
     useCache: 'Usar o cache',

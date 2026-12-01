@@ -722,6 +722,16 @@ export interface JobResult {
   cleanup?: SubtitleCleanupReport
   /** Estimativa do preflight (a cobertura completa vem de `jobs:preflight`). */
   preflight?: PreflightEstimate
+  /**
+   * Novas tentativas das falas que ficaram no original (`jobs:retry-lines`). `usage`, `cache` e
+   * `preflight` continuam sendo os da tradução do arquivo; aqui ficam a última tentativa (`lines`
+   * enviadas, `translated` que entraram no arquivo) e o custo somado de todas.
+   */
+  lineRetry?: {
+    lines: number
+    translated: number
+    usage?: NonNullable<JobResult['usage']>
+  }
 }
 
 /** Mídia congelada no job, para a fila (título, arte, episódio). Sem sinopse. */
@@ -1133,6 +1143,11 @@ export interface PreflightEstimate {
   freeQuota?: FreeQuotaStatus & { requests: number; enough: boolean | null }
   /** Decisão tomada pelo job. */
   decision: 'auto-confirmed' | 'needs-confirmation' | 'confirmed'
+  /**
+   * Nova tentativa de algumas falas (`jobs:retry-lines`): `lines` conta só elas; o resto do
+   * arquivo fica como está.
+   */
+  lineRetry?: true
 }
 
 /**
@@ -1280,6 +1295,13 @@ export interface IpcInvokeContract {
    * artefatos dessas etapas são descartados); só `translate`/`pipeline`.
    */
   'jobs:retry': { req: { id: string; memory?: JobMemoryMode }; res: Job }
+  /**
+   * Nova tentativa só das falas que ficaram no original de um job `completed-with-warnings`
+   * (`translate`/`pipeline`). Volta à fila, estima só essas falas e para para confirmação (onde o
+   * modelo pode ser trocado); depois substitui as saídas no lugar. `model` ausente = o do job.
+   * Sem a tradução guardada (mais de 7 dias) → `JOB_INVALID_STATE`.
+   */
+  'jobs:retry-lines': { req: { id: string; model?: string }; res: Job }
   'jobs:remove': { req: { id: string }; res: { removed: true } }
   /** Remove todos os concluídos/cancelados (falhas e interrompidos ficam). */
   'jobs:clear-completed': { req: void; res: { removed: string[] } }
@@ -1406,6 +1428,7 @@ export const INVOKE_CHANNELS = [
   'jobs:get',
   'jobs:cancel',
   'jobs:retry',
+  'jobs:retry-lines',
   'jobs:set-memory',
   'jobs:set-model',
   'jobs:remove',
@@ -1522,6 +1545,7 @@ export interface BakaSubApi {
     get(id: string): Promise<IpcResult<Job>>
     cancel(id: string): Promise<IpcResult<Job>>
     retry(id: string, memory?: JobMemoryMode): Promise<IpcResult<Job>>
+    retryLines(id: string, model?: string): Promise<IpcResult<Job>>
     remove(id: string): Promise<IpcResult<{ removed: true }>>
     clearCompleted(): Promise<IpcResult<{ removed: string[] }>>
     confirm(id: string): Promise<IpcResult<Job>>

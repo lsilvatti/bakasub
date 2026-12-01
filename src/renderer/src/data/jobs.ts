@@ -77,7 +77,11 @@ export function useJobAction(): UseMutationResult<
           ? window.api.jobs.retry(id, memory)
           : window.api.jobs[action](id)
       ),
-    onSuccess: (job) => putJob(qc, job)
+    onSuccess: (job, { action }) => {
+      putJob(qc, job)
+      // Cancelling a retry of some lines brings back the estimate of the whole file.
+      if (action === 'cancel') void qc.invalidateQueries({ queryKey: qk.jobs.preflight(job.id) })
+    }
   })
 }
 
@@ -85,6 +89,18 @@ export function useJobAction(): UseMutationResult<
 const putReestimated = (qc: QueryClient, job: Job): void => {
   putJob(qc, job)
   qc.removeQueries({ queryKey: qk.jobs.preflight(job.id) })
+}
+
+/**
+ * Retry only the lines that stayed in the original language. The job goes back to the queue and
+ * stops at the cost review for those lines; cancelling there brings the result back.
+ */
+export function useRetryLines(): UseMutationResult<Job, Error, { id: string; model?: string }> {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, model }) => unwrap(window.api.jobs.retryLines(id, model)),
+    onSuccess: (job) => putReestimated(qc, job)
+  })
 }
 
 /**

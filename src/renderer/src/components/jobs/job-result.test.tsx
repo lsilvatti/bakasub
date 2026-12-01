@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '@renderer/i18n'
 import type { Job } from '@shared/ipc-contract'
 import { FailedLines, JobResult } from './job-result'
@@ -250,6 +251,48 @@ describe('JobResult by state', () => {
     const folded = screen.getByText('2 lines stayed in the original language').closest('details')!
     expect(folded.open).toBe(false)
     expect(folded.contains(screen.getByText('Hello'))).toBe(true)
+  })
+
+  it('offers to retry only the lines left in the original', async () => {
+    const onRetryLines = vi.fn()
+    const lines = {
+      outputs: [],
+      warnings: [],
+      failedLines: [
+        { cueId: 1, reason: 'UNTRANSLATED_VALIDATION_FAILED' as const, excerpt: 'Hello' },
+        { cueId: 2, reason: 'UNTRANSLATED_CONTENT_FILTERED' as const, excerpt: 'World' }
+      ]
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <JobResult job={ended('completed-with-warnings', lines)} onRetryLines={onRetryLines} />
+      </QueryClientProvider>
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Retry these 2 lines' }))
+    expect(onRetryLines).toHaveBeenCalledOnce()
+    cleanup()
+    // Not on a failed job: its own Retry resumes the whole job.
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <JobResult job={ended('failed', lines)} onRetryLines={onRetryLines} />
+      </QueryClientProvider>
+    )
+    expect(screen.queryByRole('button', { name: /Retry these/ })).toBeNull()
+  })
+
+  it('after a retry of some lines: how many went in and what the retries cost', () => {
+    show(
+      ended('completed', {
+        outputs: ['/out/ep01.pt-BR.srt'],
+        warnings: [],
+        failedLines: [],
+        usage,
+        preflight: estimate,
+        lineRetry: { lines: 3, translated: 3, usage: { ...usage, requests: 1, cost: 0.002 } }
+      })
+    )
+    expect(screen.getByText('Retry: 3 of 3 lines translated · US$ 0.0020')).toBeTruthy()
+    expect(screen.getByText('Cost US$ 0.021 · estimated 0.015–0.026')).toBeTruthy()
   })
 
   it('failed: the error under a destructive status, with the cost so far', () => {

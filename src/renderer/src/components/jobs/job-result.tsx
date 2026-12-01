@@ -1,6 +1,7 @@
 import { AlertTriangle, CheckCircle2, FileCheck2, XCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { FailedLine, Job, JobWarning } from '@shared/ipc-contract'
+import { Button } from '@renderer/components/ui/button'
 import { formatTimecode, formatUsd } from '@renderer/lib/format'
 import { jobWarningText } from '@renderer/lib/job-warnings'
 import { CostComparison } from './cost-comparison'
@@ -13,7 +14,16 @@ import { TermConsistency } from './term-consistency'
  * Terminal state: outputs, cost (against the preflight estimate when there was one), untranslated
  * lines and warnings, or the error.
  */
-export function JobResult({ job }: { job: Job }): React.JSX.Element {
+export function JobResult({
+  job,
+  onRetryLines,
+  retryingLines = false
+}: {
+  job: Job
+  /** Sends only the lines that stayed in the original language back to the AI. */
+  onRetryLines?: () => void
+  retryingLines?: boolean
+}): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const r = job.result
   const funnel = r ? resultFunnel(r) : null
@@ -71,13 +81,32 @@ export function JobResult({ job }: { job: Job }): React.JSX.Element {
           <LineFunnelInline funnel={funnel} />
         </p>
       ) : null}
+      {r?.lineRetry ? (
+        <p className="text-sm text-muted-foreground">
+          {[
+            t('jobs.lineRetry', { count: r.lineRetry.lines, translated: r.lineRetry.translated }),
+            ...(r.lineRetry.usage?.requests
+              ? [`US$ ${formatUsd(r.lineRetry.usage.cost, i18n.language)}`]
+              : [])
+          ].join(' · ')}
+        </p>
+      ) : null}
       {losses.map((w) => (
         <p key={jobWarningText(w, t)} className="flex gap-1.5 text-sm text-warning">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
           {jobWarningText(w, t)}
         </p>
       ))}
-      {r?.failedLines?.length ? <FailedLines lines={r.failedLines} /> : null}
+      {r?.failedLines?.length ? (
+        <div className="grid justify-items-start gap-2">
+          <FailedLines lines={r.failedLines} />
+          {onRetryLines && job.status === 'completed-with-warnings' ? (
+            <Button variant="outline" size="sm" disabled={retryingLines} onClick={onRetryLines}>
+              {t('jobs.retryLines', { count: r.failedLines.length })}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {r?.consistency?.terms.length && !r.consistencyDismissed ? (
         <TermConsistency jobId={job.id} report={r.consistency} mediaTitle={job.media?.title} />
       ) : null}
