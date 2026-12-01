@@ -1,4 +1,5 @@
 import type { AppInfoService } from '../services/app-info.service'
+import type { ConsentLanguage } from '../services/sidecar-consent-text'
 import type { AppUpdater, AutoCheckHandle } from '../services/app-updater'
 import type { BatchService } from '../batch/batch-service'
 import type { JobManager } from '../jobs/job-manager'
@@ -43,6 +44,8 @@ export interface IpcDependencies {
   freeQuota: FreeQuota
   validateApiKey: (key: string) => Promise<unknown>
   subtitleSources: Parameters<typeof registerSubtitleHandlers>[0]['subtitleSources']
+  /** App language for the text of native dialogs. */
+  language: () => Promise<ConsentLanguage>
 }
 
 /** Composition root dos handlers IPC. Um arquivo por domínio em ./handlers. */
@@ -56,7 +59,7 @@ export function registerIpc(deps: IpcDependencies): void {
   registerMediaHandlers(deps)
   registerFileHandlers()
   registerBatchHandlers(deps)
-  registerLogHandlers()
+  registerLogHandlers(deps)
   registerMediaContextHandlers(deps)
   registerSubtitleHandlers(deps)
 }

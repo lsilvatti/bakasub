@@ -55,7 +55,7 @@ export function QueuePage(): React.JSX.Element {
       <ResizableAside storageKey="queue.listWidth">
         <div className="grid gap-3 border-b p-3">
           <div className="flex gap-2">
-            <Button variant="default" className="flex-1" asChild>
+            <Button className="flex-1" asChild>
               <Link to="/translate">
                 <Plus />
                 {t('queue.new')}
@@ -85,7 +85,7 @@ export function QueuePage(): React.JSX.Element {
                   aria-selected={filter === f}
                   onClick={() => setFilter(f)}
                   className={cn(
-                    'rounded-md px-2 py-1 whitespace-nowrap',
+                    'rounded-md px-1.5 py-1 whitespace-nowrap',
                     filter === f
                       ? 'bg-accent font-medium text-foreground'
                       : 'text-muted-foreground hover:text-foreground'

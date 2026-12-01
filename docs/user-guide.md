@@ -7,7 +7,7 @@ How to use BakaSub day to day. For installation see the [README](../README.md); 
 - **Job**: one unit of work (extract, translate, mux, or the full pipeline for a video). Jobs run in the background and live in the **Queue**.
 - **Batch**: many files at once. It creates one job per file.
 - **Preset**: the _style_ of a translation (media type, temperature, style instructions, glossary). The model and the target language are chosen per job.
-- **Video tools**: ffmpeg and mkvtoolnix, the external programs that read and write MKV files. They are downloaded on demand.
+- **Video tools**: mkvtoolnix and ffmpeg, external programs downloaded on demand. mkvtoolnix reads and writes MKV files.
 - **Translation cache**: translated lines, saved on your computer.
 
 ## First run

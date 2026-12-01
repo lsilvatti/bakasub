@@ -20,7 +20,7 @@ const codes = {
   LLM_BAD_REQUEST: 'The model rejected the request. Try another model.',
   LLM_UNAVAILABLE: 'The model is unavailable right now. Retry later or pick another model.',
   LLM_DAILY_LIMIT:
-    'You reached the daily limit for free models. It resets at 00:00 UTC. Translated lines are saved, so retry then to continue.',
+    'You reached the daily limit for free models. Translated lines are saved, so retry later to continue.',
   LLM_UNKNOWN_MODEL: 'This model is no longer available on OpenRouter. Pick another one.',
   LLM_TOO_MANY_FAILURES: 'Too many lines failed to translate. Try another model or preset.',
   LLM_NO_ENDPOINT:

@@ -165,7 +165,7 @@ export const common = {
     },
     tools: {
       heading: 'Video tools',
-      body: 'mkvtoolnix extracts and embeds subtitles in .mkv videos. BakaSub downloads it only if you confirm. Subtitle files work without it.',
+      body: 'BakaSub downloads mkvtoolnix and ffmpeg only if you confirm. mkvtoolnix extracts and embeds subtitles in .mkv videos. Subtitle files work without them.',
       ready: 'All tools are installed.',
       install: 'Install tools',
       installing: 'Installing…',
@@ -369,6 +369,17 @@ export const common = {
       identifying: 'Recognizing the titles on TMDB…',
       none: 'No video (.mkv) or subtitle file was found.',
       truncated: 'More than 2,000 files. Only the first ones are listed.',
+      reason: {
+        relative: 'invalid path',
+        'not-found': 'not found',
+        'not-a-file': 'not a file',
+        'not-a-directory': 'not a folder',
+        extension: 'unsupported file type',
+        unreadable: 'no permission to read',
+        'not-writable': 'no permission to write',
+        'too-large': 'too large',
+        unknown: 'could not be read'
+      },
       rejected_one: '{{count, number}} file was refused:',
       rejected_other: '{{count, number}} files were refused:',
       both: 'This folder has videos and subtitle files. Translate:',
@@ -421,7 +432,7 @@ export const common = {
       regroup: 'Group automatically again',
       name: 'Name',
       manual: 'Manual',
-      tmdb: 'Title on TMDB',
+      tmdb: 'TMDB match',
       series: 'Series',
       movie: 'Movie',
       notFound: 'Not found on TMDB',
@@ -621,12 +632,11 @@ export const common = {
       interrupted: 'Interrupted on {{when}} when BakaSub closed'
     },
     hint: {
-      dailyLimit:
-        'The free-model limit resets at {{time}} (00:00 UTC). Retry then, or pick a paid model.',
+      dailyLimit: 'It resets at {{time}} (00:00 UTC). To avoid the wait, pick a paid model.',
       credits: 'Add credits on OpenRouter',
       privacy: 'Open OpenRouter privacy settings',
       sidecar: 'Install tools',
-      interrupted: 'BakaSub closed during this job. Retrying resumes from the step that stopped.'
+      interrupted: 'Retrying resumes from the step that stopped.'
     }
   },
   queue: {

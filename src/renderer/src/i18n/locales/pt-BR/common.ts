@@ -168,7 +168,7 @@ export const common: LocaleShape<typeof en> = {
     },
     tools: {
       heading: 'Ferramentas de vídeo',
-      body: 'O mkvtoolnix extrai e embute legendas em vídeos .mkv. O BakaSub só baixa se você confirmar. Arquivos de legenda funcionam sem ele.',
+      body: 'O BakaSub baixa o mkvtoolnix e o ffmpeg só se você confirmar. O mkvtoolnix extrai e embute legendas em vídeos .mkv. Arquivos de legenda funcionam sem eles.',
       ready: 'Todas as ferramentas estão instaladas.',
       install: 'Instalar ferramentas',
       installing: 'Instalando…',
@@ -371,6 +371,17 @@ export const common: LocaleShape<typeof en> = {
       identifying: 'Reconhecendo as obras no TMDB…',
       none: 'Nenhum vídeo (.mkv) ou legenda foi encontrado.',
       truncated: 'Há mais de 2.000 arquivos, e só os primeiros foram listados.',
+      reason: {
+        relative: 'caminho inválido',
+        'not-found': 'não encontrado',
+        'not-a-file': 'não é um arquivo',
+        'not-a-directory': 'não é uma pasta',
+        extension: 'tipo de arquivo não aceito',
+        unreadable: 'sem permissão de leitura',
+        'not-writable': 'sem permissão de escrita',
+        'too-large': 'grande demais',
+        unknown: 'não pôde ser lido'
+      },
       rejected_one: '{{count, number}} arquivo foi recusado:',
       rejected_other: '{{count, number}} arquivos foram recusados:',
       both: 'Esta pasta tem vídeos e legendas. Traduzir:',
@@ -623,12 +634,11 @@ export const common: LocaleShape<typeof en> = {
       interrupted: 'Interrompida em {{when}}, quando o BakaSub fechou'
     },
     hint: {
-      dailyLimit:
-        'O limite dos modelos grátis volta às {{time}} (00:00 UTC). Tente de novo depois disso ou use um modelo pago.',
+      dailyLimit: 'O limite volta às {{time}} (00:00 UTC). Para não esperar, use um modelo pago.',
       credits: 'Adicionar créditos no OpenRouter',
       privacy: 'Abrir as configurações de privacidade do OpenRouter',
       sidecar: 'Instalar ferramentas',
-      interrupted: 'O BakaSub fechou durante a tarefa. Tentar de novo retoma da etapa em que parou.'
+      interrupted: 'Tentar de novo retoma da etapa em que parou.'
     }
   },
   queue: {
@@ -880,7 +890,7 @@ export const common: LocaleShape<typeof en> = {
     downloads_other: '{{count, number}} downloads',
     badge: {
       hashMatch: 'Feita para este arquivo',
-      trusted: 'Uploader confiável',
+      trusted: 'Autor confiável',
       hearingImpaired: 'Para surdos',
       machine: 'Tradução automática'
     },

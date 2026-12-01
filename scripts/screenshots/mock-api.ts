@@ -188,6 +188,12 @@ const baseJob = (over: Partial<Job> & Pick<Job, 'id' | 'status' | 'source'>): Jo
   batchId: null,
   step: null,
   progress: { step: null },
+  translation: {
+    model: 'google/gemini-2.5-flash',
+    preset: { id: customPreset.id, name: customPreset.name },
+    sourceLang: 'en',
+    targetLang: 'pt-BR'
+  },
   result: null,
   error: null,
   attempt: 1,

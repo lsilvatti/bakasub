@@ -6,11 +6,13 @@ import { z } from 'zod'
 import { readLogTail, readLogsForExport } from '../../logging/log-files'
 import { RateLimiter } from '../../logging/log-stream'
 import { LOG_FILES_KEPT, logFile, logger, redactor, watchLogs } from '../../logging/logger'
+import { dialogText } from '../../services/dialog-texts'
+import type { ConsentLanguage } from '../../services/sidecar-consent-text'
 import { createHandler } from '../create-handler'
 
 const Level = z.enum(['debug', 'info', 'warn', 'error'])
 
-export function registerLogHandlers(): void {
+export function registerLogHandlers(deps: { language: () => Promise<ConsentLanguage> }): void {
   createHandler('logs:tail', {
     input: z.object({
       limit: z.number().int().min(1).max(2000).optional(),
@@ -39,7 +41,7 @@ export function registerLogHandlers(): void {
       const win = BrowserWindow.fromWebContents(event.sender)
       const stamp = new Date().toISOString().slice(0, 10)
       const options = {
-        title: 'Export logs',
+        title: dialogText(await deps.language()).exportLogs,
         defaultPath: `bakasub-logs-${stamp}.log`,
         filters: [{ name: 'Log', extensions: ['log', 'txt'] }]
       }

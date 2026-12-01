@@ -41,7 +41,7 @@ You can check a download against `SHA256SUMS.txt` from the same release.
 You need an **OpenRouter API key**: create one at [openrouter.ai/keys](https://openrouter.ai/keys). Some models are free (with a daily limit); others are paid per use.
 
 1. Open BakaSub. The first-run guide asks for your OpenRouter key, a favorite and default model, and your target languages.
-2. Let it download **ffmpeg and mkvtoolnix** when asked (needed for `.mkv`; it only downloads with your consent). Subtitle files alone do not need them.
+2. Let it download **mkvtoolnix and ffmpeg** when asked (it only downloads with your consent). mkvtoolnix is what reads and writes `.mkv`. Subtitle files alone do not need them.
 3. Optionally add a free [TMDB](https://www.themoviedb.org/settings/api) key to enrich translations with synopses.
 4. Go to **Translate**, drop a video or a subtitle file, pick a preset, review the cost and confirm.
 

@@ -21,7 +21,7 @@ export const errors: LocaleShape<typeof en> = {
   LLM_UNAVAILABLE:
     'O modelo está indisponível no momento. Tente mais tarde ou escolha outro modelo.',
   LLM_DAILY_LIMIT:
-    'O limite diário dos modelos grátis acabou e volta às 00:00 UTC. O que foi traduzido fica salvo. Tente de novo depois para continuar.',
+    'O limite diário dos modelos grátis acabou. O que foi traduzido fica salvo, então tente de novo depois para continuar.',
   LLM_UNKNOWN_MODEL: 'Este modelo não está mais disponível no OpenRouter. Escolha outro.',
   LLM_TOO_MANY_FAILURES: 'Muitas falas não puderam ser traduzidas. Tente outro modelo ou preset.',
   LLM_NO_ENDPOINT:
