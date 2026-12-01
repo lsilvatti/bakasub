@@ -125,3 +125,50 @@ describe('JobDetail translation setup', () => {
     expect(screen.queryByLabelText('Translation setup')).toBeNull()
   })
 })
+
+describe('JobDetail finished stamp', () => {
+  const finishedAt = '2026-11-30T14:20:00.000Z'
+
+  it.each([
+    ['completed', 'Done on'],
+    ['completed-with-warnings', 'Done with warnings on'],
+    ['failed', 'Failed on'],
+    ['cancelled', 'Cancelled on'],
+    ['interrupted', 'Interrupted on']
+  ] as const)('a %s job says how it ended, not "Done"', (status, prefix) => {
+    state.job = job(status, { finishedAt })
+    render(<JobDetail id="j1" />)
+    expect(screen.getByText((text) => text.startsWith(prefix))).toBeTruthy()
+    if (status !== 'completed' && status !== 'completed-with-warnings')
+      expect(screen.queryByText((text) => text.startsWith('Done'))).toBeNull()
+  })
+
+  it('a job still in progress shows its status without a stamp', () => {
+    state.job = job('running')
+    render(<JobDetail id="j1" />)
+    expect(screen.getByText('Running')).toBeTruthy()
+  })
+})
+
+describe('JobDetail retry memory option', () => {
+  const option = (): HTMLElement | null => screen.queryByText('Ignore saved translations')
+
+  it('is hidden when the cancelled job goes back to the cost review on retry', () => {
+    state.job = job('cancelled', { step: 'preflight', finishedAt: '2026-11-30T14:20:00.000Z' })
+    render(<JobDetail id="j1" />)
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
+    expect(option()).toBeNull()
+  })
+
+  it('is offered when the retry resumes the translation', () => {
+    state.job = job('cancelled', { step: 'translate' })
+    render(<JobDetail id="j1" />)
+    expect(option()).toBeTruthy()
+  })
+
+  it('is absent from completed jobs', () => {
+    state.job = job('completed')
+    render(<JobDetail id="j1" />)
+    expect(option()).toBeNull()
+  })
+})

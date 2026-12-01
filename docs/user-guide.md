@@ -77,7 +77,7 @@ Pick a video and one or more subtitle files. For each subtitle set the language 
 
 ## Queue
 
-Every job appears in the Queue with tabs **All / Active / Needs you / Done**. "Needs you" means awaiting confirmation, failed or interrupted. Select a job to see its progress timeline, cost, outputs, warnings and untranslated lines. Available actions depend on the state: confirm, cancel, retry (resumes from the step that failed), remove. Errors come with an action when possible (for example, no credits opens the OpenRouter credits page, missing tools offers to install them). The status bar shows running and queued counts, the session cost and a countdown when the app waits on rate limits.
+Every job appears in the Queue with tabs **All / Active / Needs you / Done**. "Needs you" means awaiting confirmation, failed or interrupted; "Done" means completed, with or without warnings, so a cancelled job is listed under All only. Select a job to see its progress timeline, cost, outputs, warnings and untranslated lines. Available actions depend on the state: confirm, cancel, retry (resumes from the step that failed), remove. Errors come with an action when possible (for example, no credits opens the OpenRouter credits page, missing tools offers to install them). The status bar shows running and queued counts, the session cost and a countdown when the app waits on rate limits.
 
 ## Presets and glossary
 
@@ -92,7 +92,7 @@ A preset in use by a queued or running job cannot be deleted.
 ## Settings
 
 - **General**: app language (system, English, Português do Brasil), default preset, jobs at the same time, auto-confirm threshold, preferred source languages, detailed logs, system notifications. Notifications appear only while BakaSub is in the background (never while its window is in front): a file finished, failed or waits for cost confirmation; a batch finished or waits for confirmation (one notification per batch); a new version is available. Each category can be turned off, or all of them at once. Clicking a notification brings the window back on that job, batch or the About panel.
-- **Keys**: OpenRouter, TMDB and OpenSubtitles (API key, plus an optional account sign-in for a bigger daily download limit).
+- **Keys**: OpenRouter, TMDB and OpenSubtitles (API key, plus an optional account sign-in for a bigger daily download limit). The OpenSubtitles API key and password are stored encrypted with your OS keyring when there is one; if there is none, once the API key is saved the app warns you that both are stored without OS protection. Signing in still works.
 - **Translation cache**: size on disk, number of lines, last used date. You can prune entries not used for a number of days or clear everything. This is disabled while a job is running.
 - **Video tools**: install or re-check ffmpeg and mkvtoolnix.
 - **Advanced**: parallelism and rate-limit tuning, with the recommended range shown; values outside it warn but do not block. "Restore defaults" resets only these.

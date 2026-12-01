@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
 import type { Job } from '@shared/ipc-contract'
-import { applyJobProgress, jobCounts } from './jobs'
+import { applyJobProgress, CLEARABLE_STATUSES, jobCounts, matchesFilter } from './jobs'
 import { qk } from './query-keys'
 
 const job = (id: string, over: Partial<Job> = {}): Job => ({
@@ -70,5 +70,33 @@ describe('jobCounts', () => {
       ])
     ).toEqual({ running: 2, queued: 1, awaiting: 1 })
     expect(jobCounts(undefined)).toEqual({ running: 0, queued: 0, awaiting: 0 })
+  })
+})
+
+describe('queue filters', () => {
+  const statuses: Job['status'][] = [
+    'queued',
+    'running',
+    'awaiting-confirmation',
+    'completed',
+    'completed-with-warnings',
+    'failed',
+    'cancelled',
+    'interrupted'
+  ]
+  const of = (f: Parameters<typeof matchesFilter>[1]): Job['status'][] =>
+    statuses.filter((status) => matchesFilter(job('1', { status }), f))
+
+  it('"Done" holds only jobs that finished their work', () => {
+    expect(of('done')).toEqual(['completed', 'completed-with-warnings'])
+  })
+
+  it('a cancelled job is listed under "All" only, and is still cleared', () => {
+    expect(of('all')).toContain('cancelled')
+    expect(of('active')).not.toContain('cancelled')
+    expect(of('attention')).not.toContain('cancelled')
+    expect([...CLEARABLE_STATUSES].sort()).toEqual(
+      ['cancelled', 'completed', 'completed-with-warnings'].sort()
+    )
   })
 })

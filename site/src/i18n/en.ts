@@ -18,7 +18,7 @@ export const en = {
   'hero.titleStrong': 'Extract, translate with AI and re\u2011mux',
   'hero.titleRest': 'the subtitles of your .mkv videos.',
   'hero.lead':
-    'A desktop app that runs on your own machine. Bring your OpenRouter key; your files never leave your computer.',
+    'A desktop app that runs on your own machine. Bring your OpenRouter key. The video is never uploaded; the subtitle text goes to OpenRouter.',
   'download.windows': 'Download for Windows (.exe)',
   'download.linux': 'Download for Linux (.AppImage)',
   'download.others': 'Other versions',
@@ -61,6 +61,9 @@ export const en = {
   'features.memory.title': 'Remembers what it translated',
   'features.memory.body':
     'Translated lines are kept in a local cache, so reprocessing a file, or another one with the same lines, is nearly free.',
+  'features.opensubtitles.title': 'Works when the video has no subtitle',
+  'features.opensubtitles.body':
+    'Bring your own subtitle file or search OpenSubtitles from the app, then translate it like any other.',
   'features.tmdb.title': 'Knows what you are watching',
   'features.tmdb.body':
     'It reads the release name and can pull the synopsis and episode details from TMDB to improve the translation.',
@@ -72,8 +75,8 @@ export const en = {
   'features.tags.title': 'Leaves the formatting alone',
   'features.tags.body':
     'Only the text goes to the model: timestamps, styles and tags come back exactly where they were.',
-  'features.privacy.title': 'Stays on your computer',
-  'features.privacy.body': 'No account, no telemetry. Your key and your files stay on your machine.',
+  'features.privacy.title': 'No account, no telemetry',
+  'features.privacy.body': 'Your key, cache and logs stay on your machine. The video is never uploaded.',
   'pipeline.kicker': 'How it works',
   'pipeline.title': 'Three steps, one job',
   'pipeline.lead':
@@ -96,14 +99,17 @@ export const en = {
   'privacy.telemetry.title': 'No telemetry',
   'privacy.telemetry.body':
     'Logs stay on your machine. The exported log file hides your API key and replaces your home folder with ~.',
-  'privacy.local.title': 'Key and files stay local',
+  'privacy.local.title': 'Key and data stay local',
   'privacy.local.body':
     'Your key is stored encrypted with the OS keyring when there is one. Settings, cache and logs live in your user data folder.',
   'privacy.sentTitle': 'What does leave your computer',
   'privacy.sent.openrouter':
-    'OpenRouter receives the subtitle text to translate, your notes, the preset instructions and the glossary. Timestamps and tags are not sent.',
+    'OpenRouter receives the subtitle text to translate with neighboring lines as context, your notes, the preset instructions and glossary, and the TMDB synopsis if you include it. Timestamps and tags are not sent.',
   'privacy.sent.tmdb': 'TMDB receives the title parsed from the file name, only if you add a TMDB key.',
-  'privacy.sent.none': 'Nothing is sent until you start a job.',
+  'privacy.sent.opensubtitles':
+    'OpenSubtitles, only if you add its key and open its search, receives the title, season and episode parsed from the file name, a fingerprint of the video (its size and a checksum of its first and last 64 KiB) and, if you signed in, your account credentials.',
+  'privacy.sent.github':
+    'GitHub is contacted to check for app updates and to read the manifest of the mkvtoolnix and ffmpeg downloads. The tools come from their publishers\' sites and are checked against the SHA-256 in that manifest.',
   'privacy.guideLink': 'Read the full privacy notes in the user guide'
 } as const
 

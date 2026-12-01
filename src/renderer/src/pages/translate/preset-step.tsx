@@ -63,11 +63,7 @@ export function PresetStep({
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          label={t('translate.preset.model')}
-          hint={t('translate.preset.modelHint')}
-          help={t('help.model')}
-        >
+        <Field label={t('translate.preset.model')} help={t('help.model')}>
           <Select value={model} onValueChange={(v) => onChange({ model: v })}>
             <SelectTrigger>
               <SelectValue />
@@ -81,11 +77,7 @@ export function PresetStep({
             </SelectContent>
           </Select>
         </Field>
-        <Field
-          label={t('translate.preset.language')}
-          hint={t('translate.preset.languageHint')}
-          help={t('help.language')}
-        >
+        <Field label={t('translate.preset.language')} help={t('help.language')}>
           <Select value={lang} onValueChange={(v) => onChange({ targetLang: v })}>
             <SelectTrigger>
               <SelectValue />
@@ -104,10 +96,10 @@ export function PresetStep({
       <Field
         label={notesLabel ?? t('translate.preset.notes')}
         help={t('help.notes')}
-        hint={t('translate.preset.notesHint', { count: state.notes.length, max: NOTES_MAX })}
+        hint={t('translate.preset.notesCount', { count: state.notes.length, max: NOTES_MAX })}
         error={
           state.notes.length > NOTES_MAX
-            ? t('translate.preset.notesHint', { count: state.notes.length, max: NOTES_MAX })
+            ? t('translate.preset.notesTooLong', { count: state.notes.length, max: NOTES_MAX })
             : undefined
         }
       >

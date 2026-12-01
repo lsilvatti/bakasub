@@ -51,12 +51,13 @@ You are assisting a Senior Front-End Engineer / Tech Lead in building "BakaSub",
 
 ### 7. Interface & Writing
 Before creating or changing any screen, component, style or user-facing string (app, native notifications or website), read `docs/ui-guidelines.md` and meet every rule that applies. It is the single source for visual and writing rules. Invariants:
-- **Solid pink, neutral greys:** pink (cherry blossom) is the only brand colour, with no gradients or glows. Filled pink marks one primary action per screen.
-- **Flat structure:** one 6px radius; borders only for clickable or truly grouped content; chips only for state or alerts.
-- **Domain over decoration:** character comes from real subtitle lines, tags and timecodes (monospace, tabular numbers). The TMDB artwork behind the wizard and queue stays.
-- **Natural copy:** `en` and `pt-BR` each read as written by a native speaker, in the user's words, one term per concept. Field explanations live in the help icon.
-- **Consistent numbers:** one line-count funnel that adds up; formatting follows the app language.
+- **Lean copy:** say each thing once. Explanations that change what the person does stay; repetition and filler go.
+- **Natural copy:** `en` and `pt-BR` each read as written by a native speaker, in the user's words, one term per concept.
 - **Accurate claims:** privacy and cost text matches `docs/user-guide.md` exactly.
+- **Consistent numbers:** one line-count funnel that adds up; formatting follows the app language.
+- **Colours stay:** pink, violet, the brand gradient and the purple surfaces are deliberate.
+- **Clear hierarchy:** one thing that matters and one primary action per screen; comparable lists are dense tables; one 6px radius, no nested bordered boxes.
+- **Domain character:** real subtitle lines, tags and timecodes (monospace, tabular numbers) come before decoration. Icons and glows are used sparingly, and an icon is never the only cue. The TMDB artwork behind the wizard and queue stays.
 
 Existing screens that predate these rules are migrated by dedicated tasks; code you add or change complies from the start.
 

@@ -15,6 +15,8 @@ import type { OpenSubtitlesClient, OpenSubtitlesFile } from './opensubtitles-cli
 import type { OpenSubtitlesSession } from './opensubtitles-session'
 
 const DOWNLOAD_TIMEOUT_MS = 30_000
+const MAX_REDIRECTS = 3
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
 const MAX_RESULTS = 60
 const LINK_HOST = /(^|\.)opensubtitles\.(com|org)$/
 
@@ -42,13 +44,13 @@ function rank(a: SubtitleSearchResult, b: SubtitleSearchResult): number {
   )
 }
 
-function toResult(f: OpenSubtitlesFile, hashMatch: boolean): SubtitleSearchResult {
+function toResult(f: OpenSubtitlesFile): SubtitleSearchResult {
   return {
     fileId: f.fileId,
     release: f.release,
     language: canonicalTag(f.language) ?? f.language,
     downloads: f.downloads,
-    hashMatch: hashMatch || f.hashMatch,
+    hashMatch: f.hashMatch,
     hearingImpaired: f.hearingImpaired,
     machineTranslated: f.machineTranslated,
     trusted: f.trusted,
@@ -92,8 +94,9 @@ export class SubtitleSourceService {
     ])
 
     const merged = new Map<number, SubtitleSearchResult>()
-    for (const f of byHash) merged.set(f.fileId, toResult(f, true))
-    for (const f of byQuery) if (!merged.has(f.fileId)) merged.set(f.fileId, toResult(f, false))
+    // The hash search goes first: only its results carry `moviehash_match`.
+    for (const f of [...byHash, ...byQuery])
+      if (!merged.has(f.fileId)) merged.set(f.fileId, toResult(f))
     return {
       query,
       ...(season !== undefined ? { season } : {}),
@@ -144,16 +147,24 @@ export class SubtitleSourceService {
     }
   }
 
+  /**
+   * Redirects are followed by hand so that every hop is checked against the
+   * same domain rule before it is requested. Relies on Node's fetch, which
+   * exposes the 3xx response and its `Location` with `redirect: 'manual'`
+   * (Electron's `net.fetch` does not behave the same way).
+   * One deadline covers the whole chain, body included.
+   */
   private async fetchFile(link: string, signal?: AbortSignal): Promise<Buffer> {
     const timeout = AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)
-    let res: Response
-    try {
-      res = await this.fetch(link, {
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout
-      })
-    } catch (err) {
-      if (signal?.aborted) throw new AppError('CANCELLED', 'Subtitle download cancelled')
-      throw new AppError('NETWORK', 'OpenSubtitles download failed', { cause: err })
+    const deadline = signal ? AbortSignal.any([signal, timeout]) : timeout
+    let url = link
+    let res = await this.request(url, deadline, signal)
+    for (let hops = 0; REDIRECT_STATUSES.has(res.status); hops++) {
+      await res.body?.cancel().catch(() => undefined)
+      if (hops >= MAX_REDIRECTS)
+        throw new AppError('NETWORK', 'OpenSubtitles download redirected too many times')
+      url = nextHop(url, res.headers.get('location'))
+      res = await this.request(url, deadline, signal)
     }
     if (!res.ok || !res.body) throw new AppError('NETWORK', `OpenSubtitles download ${res.status}`)
     const chunks: Uint8Array[] = []
@@ -175,4 +186,31 @@ export class SubtitleSourceService {
     if (size === 0) throw new AppError('INVALID_SUBTITLE', 'Downloaded subtitle is empty')
     return Buffer.concat(chunks)
   }
+
+  private async request(
+    url: string,
+    deadline: AbortSignal,
+    signal?: AbortSignal
+  ): Promise<Response> {
+    try {
+      return await this.fetch(url, { signal: deadline, redirect: 'manual' })
+    } catch (err) {
+      if (signal?.aborted) throw new AppError('CANCELLED', 'Subtitle download cancelled')
+      throw new AppError('NETWORK', 'OpenSubtitles download failed', { cause: err })
+    }
+  }
+}
+
+/** Resolves a `Location` (absolute or relative) and applies the download link rule to it. */
+function nextHop(from: string, location: string | null): string {
+  if (!location) throw new AppError('NETWORK', 'OpenSubtitles download redirect has no Location')
+  let next: string
+  try {
+    next = new URL(location, from).href
+  } catch {
+    throw new AppError('NETWORK', 'OpenSubtitles download redirect is not a valid URL')
+  }
+  if (!isAllowedDownloadLink(next))
+    throw new AppError('NETWORK', 'OpenSubtitles download redirected outside its domain')
+  return next
 }

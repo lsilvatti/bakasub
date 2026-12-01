@@ -276,11 +276,10 @@ export const common = {
       noGlossary: 'No glossary',
       style: 'Style',
       model: 'Model',
-      modelHint: 'Only your favorite models are listed. Manage them in Models.',
       language: 'Translate into',
-      languageHint: 'Manage your languages in Languages.',
       notes: 'Notes for the translator (optional)',
-      notesHint: 'Characters, names, tone, anything the AI should know. {{count}}/{{max}}',
+      notesCount: '{{count}}/{{max}}',
+      notesTooLong: 'Too long: {{count}}/{{max}} characters.',
       notesPlaceholder: 'e.g. Frieren is an elf mage; keep honorifics like -san.'
     },
     output: {
@@ -527,7 +526,7 @@ export const common = {
       cached: 'From cache',
       active: 'In progress',
       failed: 'Not translated',
-      lanes: '{{count}} stretches in parallel'
+      lanes: '{{count}} in parallel'
     },
     cost: 'US$ {{value}} so far',
     confirm: 'Translate',
@@ -591,8 +590,14 @@ export const common = {
       notRecorded: 'Not recorded'
     },
     attempt: 'attempt {{n}}',
-    created: 'Added {{when}}',
-    finished: 'Finished {{when}}',
+    created: 'Added on {{when}}',
+    ended: {
+      completed: 'Done on {{when}}',
+      'completed-with-warnings': 'Done with warnings on {{when}}',
+      failed: 'Failed on {{when}}',
+      cancelled: 'Cancelled on {{when}}',
+      interrupted: 'Interrupted on {{when}} when BakaSub closed'
+    },
     hint: {
       dailyLimit: 'Free models reset at {{time}} (00:00 UTC). Retry then, or pick a paid model.',
       credits: 'Add credits on OpenRouter',
@@ -885,13 +890,11 @@ export const common = {
       defaultPreset: 'Default preset',
       defaultPresetHint: 'Preset selected when you start a translation.',
       concurrency: 'Jobs at the same time',
-      concurrencyHint: 'More jobs finish sooner but share the same OpenRouter limits.',
       autoConfirm: 'Translate without asking below',
       autoConfirmHint:
-        'Skip the cost confirmation when the highest estimate is below this amount. Empty: always ask.',
+        'Below this estimated cost, jobs start without asking. Leave it empty to always ask.',
       always: 'Always ask',
       sourceLangs: 'Preferred source languages',
-      sourceLangsHint: 'Used to pick the subtitle track of a video automatically, in this order.',
       verbose: 'Detailed logs',
       verboseHint: 'Writes more detail to the log. Useful when reporting a problem.',
       notifications: 'System notifications',
@@ -924,10 +927,12 @@ export const common = {
       connect: 'Sign in',
       connecting: 'Signing in…',
       connectedAs: 'Signed in as {{username}}',
-      disconnect: 'Sign out'
+      disconnect: 'Sign out',
+      opensubtitlesNoKeyring:
+        'Your system has no keyring, so the API key and the password are stored without system protection. Anyone with access to your user account on this computer could read them.'
     },
     cache: {
-      body: 'Every translated line is kept, so translating the same file again (or a similar one) is instant and free.',
+      body: 'Translated lines are kept, so translating the same file again (or a similar one) is nearly free.',
       size: 'Size on disk',
       entries_one: '{{n}} line',
       entries_other: '{{n}} lines',
@@ -948,7 +953,7 @@ export const common = {
       required: 'needs {{version}}'
     },
     advanced: {
-      body: 'How BakaSub paces and retries requests to OpenRouter. The defaults follow OpenRouter limits; change them only if you have a reason.',
+      body: 'How BakaSub paces and retries requests to OpenRouter. The defaults follow its limits.',
       quota: 'Free models today',
       quotaValue: '{{used}} of {{limit}} requests used',
       quotaUnknown: 'Could not check the free-model quota.',
@@ -981,12 +986,11 @@ export const common = {
       seconds: 's',
       parallel: 'Parallel translation',
       parallelBody:
-        'The file is split into stretches translated at the same time. Each stretch runs in order, with the context of the previous lines; cuts land on pauses between lines. Cost stays the same.',
+        'Sends several requests per file at the same time, cut at pauses between lines. Each keeps the context of the lines before it. Cost stays the same.',
       recommended: 'Recommended: {{min}} to {{max}}',
-      perJob: 'Parallel stretches per file',
-      perJobHint: '1 translates in sequence, as before.',
+      perJob: 'Parallel requests per file',
       perJobLow: 'Sequential translation: much slower.',
-      perJobHigh: 'More cuts in the file: stretches may read less consistently.',
+      perJobHigh: 'More cuts in the file, so the translation may read less consistently.',
       paidMaxInFlight: 'Simultaneous requests (paid models)',
       paidMaxInFlightHint: 'Across all jobs. Lowers itself when a provider asks to slow down.',
       paidMaxInFlightLow: 'Limits parallelism when more than one job is running.',
@@ -997,7 +1001,7 @@ export const common = {
       freeMaxInFlightLow: 'Sequential translation: much slower.',
       freeMaxInFlightHigh: 'Will hit the 20-per-minute limit and cause waits.',
       starved:
-        '{{jobs}} jobs × {{perJob}} stretches = {{wanted}} requests, but the limit is {{limit}}: some stretches will wait for a slot.',
+        '{{jobs}} jobs × {{perJob}} requests = {{wanted}}, above the limit of {{limit}}. Some requests will wait for a slot.',
       restore: 'Restore defaults',
       restored: 'Defaults restored.'
     },
@@ -1018,15 +1022,14 @@ export const common = {
       retry: 'Try again',
       failed: 'The update failed. Nothing was changed.',
       unsupported:
-        'This build cannot update itself (development build or not an AppImage/installer). Download the new version from the release page.',
-      devBuild:
-        'Development build: in-app updates are off, so it never touches the installed BakaSub.',
+        'This build cannot update itself. Download the new version from the release page.',
+      devBuild: 'Development build: in-app updates are off and never touch the installed BakaSub.',
       openRelease: 'Open the release page',
       showNotes: 'Show release notes',
       hideNotes: 'Hide release notes',
       autoCheck: 'Check for updates automatically',
       autoCheckHint:
-        'Looks for a new version a few seconds after BakaSub starts. It never downloads or installs anything by itself.',
+        'Checks a few seconds after BakaSub starts. Never downloads or installs on its own.',
       dialogTitle: 'A new version of BakaSub is available',
       dialogVersions: 'Version {{current}} → {{latest}}',
       dialogPublished: 'Published on {{date}}',
@@ -1071,26 +1074,25 @@ export const common = {
     preset:
       'A preset bundles how to translate: style instructions, glossary and temperature. Built-in presets fit common media; make your own in Presets.',
     model:
-      'The AI model that translates. Price, speed and quality vary a lot; see “How to choose a model” in Models.',
-    language: 'The language the subtitle is translated into.',
+      'The AI model that translates. Only your favorites are listed; manage them in Models. Price, speed and quality vary a lot: see “How to choose a model” there.',
+    language: 'Only your languages are listed. Manage them in Languages.',
     notes:
       'Sent to the AI with every part of the file. Short facts work best: who the characters are, how they speak, words to keep.',
     temperature:
-      'How free the translation is. Low (0.1–0.3) stays literal and consistent; around 0.5 reads more natural; above 1 it starts to improvise.',
+      'How free the translation is, from 0 to 2. Low (0.1–0.3) stays literal and consistent; around 0.5 reads more natural; above 1 it starts to improvise.',
     mediaType:
-      'What kind of media this preset is for. It is a label for you and is also given to the AI as context.',
+      'What kind of media this preset is for, in your own words (anime, sitcom, documentary…). It is also given to the AI as context.',
     prompt:
       'Instructions about tone and register (formal, casual, keep jokes, adapt idioms…). The fixed rules that protect timing and formatting are added by BakaSub.',
     glossary:
-      'Terms the AI must always translate the same way (names, places, techniques). Use a rule for things like “keep honorifics”. Built-in presets have no glossary: to add one, duplicate an existing preset or create a new one.',
+      'Terms the AI must always translate the same way (names, places, techniques). Each entry needs a translation or a rule, such as “keep honorifics”. Built-in presets have no glossary: to add one, duplicate an existing preset or create a new one.',
     include:
       'Gives the AI the title, genres and synopsis (and the episode synopsis) so names and tone come out right. Nothing is sent to TMDB except the title.',
     concurrency:
-      'How many jobs run at once. Each running job sends its own requests, so more jobs reach the OpenRouter limits sooner.',
-    autoConfirm:
-      'When the highest estimated cost is below this amount, the job starts without asking. The estimate is always shown in the queue.',
+      'How many jobs run at once. More jobs finish sooner, but each sends its own requests to the same OpenRouter limits.',
+    autoConfirm: 'Jobs that start without asking still show their estimate in the queue.',
     sourceLangs:
-      'When a video has several subtitle tracks, BakaSub picks the first one in this list as the source.',
+      'When a video has several subtitle tracks, BakaSub picks the first language in this list as the source.',
     track:
       'The subtitle track that will be translated. Image-based tracks (PGS, VobSub) cannot be translated.'
   },
@@ -1124,13 +1126,11 @@ export const common = {
     field: {
       name: 'Name',
       mediaType: 'Media type',
-      mediaTypeHint: 'Free text, e.g. anime, sitcom, documentary.',
       temperature: 'Temperature',
-      temperatureHint: 'Lower stays closer to the original; higher is freer. 0 to 2.',
       prompt: 'Style instructions',
-      promptHint: 'Tone, register, what to keep or adapt. {{count}}/{{max}}',
+      promptHint: '{{count}}/{{max}}',
       promptLanguageTip:
-        'Tip: write these instructions in English, even when translating into another language. Models follow English instructions more reliably; the target language is set by the job.'
+        'Write these in English, whatever the target language. Models follow English instructions more reliably.'
     },
     error: {
       required: 'Required.',
@@ -1139,7 +1139,6 @@ export const common = {
     },
     glossary: {
       title: 'Glossary',
-      hint: 'Names and terms the AI must follow. Each entry needs a translation or a rule.',
       source: 'Term',
       target: 'Translation',
       rule: 'Rule',

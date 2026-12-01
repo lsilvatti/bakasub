@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { CheckCircle2, KeyRound, ShieldAlert } from 'lucide-react'
+import { CheckCircle2, KeyRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@renderer/components/ui/button'
 import { Field } from '@renderer/components/ui/field'
 import { Input } from '@renderer/components/ui/input'
+import { NoKeyringWarning } from '@renderer/components/forms/no-keyring-warning'
 import { errorMessage } from '@renderer/i18n/error-message'
 
 /**
@@ -94,12 +95,7 @@ export function KeyForm({
           </div>
         </form>
       ) : null}
-      {present && noKeyring ? (
-        <p className="flex gap-2 text-xs text-warning">
-          <ShieldAlert className="size-4 shrink-0" />
-          {t('keyForm.noKeyring')}
-        </p>
-      ) : null}
+      {present && noKeyring ? <NoKeyringWarning>{t('keyForm.noKeyring')}</NoKeyringWarning> : null}
     </div>
   )
 }

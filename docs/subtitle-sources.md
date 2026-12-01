@@ -55,6 +55,15 @@ Before saving a key, the client checks it with a search for a random query that 
 
 The account is optional and raises the daily download quota. It is stored as `opensubtitles.login`, a JSON `{ username, password }` in the vault, and saved only after OpenSubtitles accepts the login. The password has to be kept because the session token lasts about a day. The token itself is never written to disk. The API takes the user name, and an email is refused.
 
+Logging out (or clearing the API key) cannot be undone by a login still in flight. The session keeps a generation counter that every `login()` and `logout()` increments, and drops its token and pending re-login at the same time. A login that finishes in another generation discards its result:
+
+- a background re-login returns no token, so the call that waited on it runs anonymously and nothing is kept;
+- an explicit login neither stores the credentials nor keeps the token, and fails with `CANCELLED` instead of reporting success. A newer login supersedes an older one the same way.
+
+Vault writes go through one queue, so the `delete` of a logout always runs after a `set` already under way, and a `set` queued after a logout is skipped. The request to `/login` itself is not cancelled.
+
+With vault protection `none` (no OS keyring, see [database](./database.md)), Settings → Keys shows one warning for the API key and the password while a key is saved, signed in or not. The renderer reads the protection from `settings:api-key-status`: it belongs to the vault, not to one secret. Nothing is blocked.
+
 The API key, the password and every token are given to the log redactor before the first request that carries them.
 
 Every request sends `User-Agent: BakaSub v<version>`, which the API requires. It contains no user data.
@@ -63,10 +72,10 @@ Every request sends `User-Agent: BakaSub v<version>`, which the API requires. It
 
 `subtitles:search` takes the video path, the languages, and optionally `query`, `season` and `episode`. It sends two requests in parallel:
 
-1. One by movie hash, which is the file size plus a 64-bit sum of the first and last 64 KiB. These results were made for this exact release, so their timing matches.
+1. One by movie hash, which is the file size plus a 64-bit sum of the first and last 64 KiB. A result the API confirms for that hash was made for this exact release, so its timing matches.
 2. One by title. It uses the user's query when there is one. Otherwise it uses the title, season and episode parsed from the file name (`media-context/release-name.ts`).
 
-The service merges the results by file id and flags the hash matches. It orders them by hash match, then human over machine translation, then trusted uploader, then download count. The response includes what was searched, so the form can show it and the user can refine it.
+The service merges the results by file id. A result counts as a hash match ("Made for this file") only when its `moviehash_match` is `true`; coming from the hash search is not enough, and an item with the field `false` or absent gets neither the badge nor the ranking boost. In the live API (2026-11-30) every item of a hash search with hits had `true`, title searches omit the field, and no `false` item was observed. The service orders the results by hash match, then human over machine translation, then trusted uploader, then download count. The response includes what was searched, so the form can show it and the user can refine it.
 
 Query parameters are sent lower-cased and sorted, because the API redirects otherwise. Searching spends no download quota. A file smaller than 64 KiB has no hash and is searched by title only.
 
@@ -76,20 +85,20 @@ Query parameters are sent lower-cased and sorted, because the API redirects othe
 
 1. If `cache/opensubtitles/<fileId>.srt` exists and still parses, it returns that file. No request is made and no quota is spent.
 2. It asks the API for a temporary link, always converted to SRT.
-3. It fetches the link only if it is HTTPS on `opensubtitles.com` or `opensubtitles.org`, or one of their subdomains. The 50 MB cap applies while the body streams in.
+3. It fetches the link only if it is HTTPS on `opensubtitles.com` or `opensubtitles.org`, or one of their subdomains, with no credentials in the URL. Redirects are followed by hand (`redirect: 'manual'`): each `Location`, relative ones resolved against the current URL, must pass the same rule before it is requested. At most 3 redirects are followed. This relies on Node's `fetch`, which returns the 3xx response with its `Location`; switching to Electron's `net.fetch` changes that behaviour. A 30 s deadline covers the whole chain, body included, and the 50 MB cap applies while the body streams in.
 4. It writes the body to `.partial` and parses it with the SRT parser. The file is renamed into the cache only if it parses.
 
 The local file name is built from the id. The remote file name never reaches the file system.
 
 ### Errors
 
-| Code                        | When                                                                                         |
-| --------------------------- | -------------------------------------------------------------------------------------------- |
-| `OPENSUBTITLES_KEY_MISSING` | The vault has no API key. No request is made.                                                |
-| `OPENSUBTITLES_AUTH`        | 401 or 403, after one re-login. Also 400 on `/login`, for a wrong user name or password.     |
-| `OPENSUBTITLES_QUOTA`       | 406 on `/download`. The daily download quota is used up.                                     |
-| `NETWORK`                   | Unreachable, 429 or 5xx, an unexpected response shape, or a download link on another domain. |
-| `INVALID_SUBTITLE`          | The downloaded file is empty, too large or does not parse.                                   |
+| Code                        | When                                                                                                                                                           |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OPENSUBTITLES_KEY_MISSING` | The vault has no API key. No request is made.                                                                                                                  |
+| `OPENSUBTITLES_AUTH`        | 401 or 403, after one re-login. Also 400 on `/login`, for a wrong user name or password.                                                                       |
+| `OPENSUBTITLES_QUOTA`       | 406 on `/download`. The daily download quota is used up.                                                                                                       |
+| `NETWORK`                   | Unreachable, 429 or 5xx, an unexpected response shape, a download link or redirect on another domain, a redirect without `Location`, or more than 3 redirects. |
+| `INVALID_SUBTITLE`          | The downloaded file is empty, too large or does not parse.                                                                                                     |
 
 ## Known limits
 

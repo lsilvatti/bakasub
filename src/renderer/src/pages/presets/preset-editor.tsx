@@ -172,9 +172,6 @@ export function PresetEditor({
           <option key={m} value={m} />
         ))}
       </datalist>
-      <p className="-mt-2 text-xs text-muted-foreground">
-        {t('presets.field.mediaTypeHint')} {t('presets.field.temperatureHint')}
-      </p>
 
       <Field
         label={t('presets.field.prompt')}

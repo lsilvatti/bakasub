@@ -10,6 +10,7 @@ import {
   ACTIVE_STATUSES,
   isTerminal,
   RETRYABLE_STATUSES,
+  retryReturnsToReview,
   useJob,
   useJobAction,
   usePreflight,
@@ -33,6 +34,8 @@ const ANOTHER_LABEL = {
   translate: 'translate.another',
   pipeline: 'translate.another'
 } as const satisfies Record<Job['kind'], string>
+
+type EndedStatus = Exclude<Job['status'], 'queued' | 'running' | 'awaiting-confirmation'>
 
 const when = (iso: string, lang: string): string => {
   const d = new Date(iso)
@@ -103,7 +106,7 @@ export function JobDetail({
   if (!job) return <p className="text-sm text-muted-foreground">{t('translate.starting')}</p>
   const busy = action.isPending || remove.isPending || setMemory.isPending
   // Retry: starts from the job's original choice; the user may switch it before retrying.
-  const retryable = translates && RETRYABLE_STATUSES.has(job.status)
+  const retryable = translates && RETRYABLE_STATUSES.has(job.status) && !retryReturnsToReview(job)
   const retryMemory = retryChoice ?? job.memory ?? 'use'
 
   return (
@@ -123,12 +126,16 @@ export function JobDetail({
           <Badge tone="violet">{t(`jobs.kind.${job.kind}`)}</Badge>
           {job.batchId ? <Badge>{t('jobs.batch')}</Badge> : null}
           {job.memory === 'skip' ? <Badge tone="primary">{t('jobs.memory.skipped')}</Badge> : null}
-          <span>{t(`jobs.status.${job.status}`)}</span>
+          {/* Finished: the status and its time in one stamp ("Cancelled on …"). */}
+          <span>
+            {job.finishedAt && isTerminal(job.status)
+              ? t(`jobs.ended.${job.status as EndedStatus}`, {
+                  when: when(job.finishedAt, i18n.language)
+                })
+              : t(`jobs.status.${job.status}`)}
+          </span>
           {job.attempt > 1 ? <span>{t('jobs.attempt', { n: job.attempt })}</span> : null}
           <span>{t('jobs.created', { when: when(job.createdAt, i18n.language) })}</span>
-          {job.finishedAt ? (
-            <span>{t('jobs.finished', { when: when(job.finishedAt, i18n.language) })}</span>
-          ) : null}
         </p>
         {translates ? (
           <div className="mt-2">

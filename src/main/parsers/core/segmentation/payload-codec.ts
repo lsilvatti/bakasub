@@ -35,6 +35,11 @@ export interface Skeleton {
   readonly brs: readonly LineBreakNode[]
   /** Overrides intra-palavra, na ordem original. */
   readonly inline: readonly InlineTag[]
+  /**
+   * Texto vertical (uma letra por quebra): o payload é a frase corrida, sem `<br/>`, e a
+   * tradução é redistribuída uma letra por quebra (`br`), com uma quebra vazia entre palavras.
+   */
+  readonly vertical?: { readonly br: LineBreakNode }
 }
 
 export interface BuiltPayload {
@@ -131,10 +136,56 @@ function isIntraWord(nodes: readonly Node[], i: number): boolean {
   )
 }
 
+/** Mínimo de linhas com uma letra para o cue contar como texto vertical. */
+const VERTICAL_MIN_LETTERS = 3
+
+const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+export const graphemes = (s: string): string[] =>
+  Array.from(graphemeSegmenter.segment(s), (g) => g.segment)
+
+/**
+ * Letreiro em coluna: `A\Nl\Nl\N\Ny\No\Nu`. O miolo só tem texto e quebras, cada linha tem
+ * no máximo um caractere visível e ao menos `VERTICAL_MIN_LETTERS` linhas têm um.
+ * Devolve a frase corrida (linha vazia = espaço entre palavras) ou `null`.
+ */
+function verticalText(middle: readonly Node[]): string | null {
+  if (!middle.every((n) => n.type === 'text' || n.type === 'br')) return null
+  const lines: string[] = ['']
+  for (const n of middle) {
+    if (n.type === 'br') lines.push('')
+    else if (n.type === 'text') lines[lines.length - 1] += n.value
+  }
+  const chars = lines.map((l) => l.trim())
+  if (chars.some((c) => graphemes(c).length > 1)) return null
+  if (chars.filter((c) => c !== '').length < VERTICAL_MIN_LETTERS) return null
+  return chars
+    .map((c) => (c === '' ? ' ' : c))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 export function buildPayload(nodes: readonly Node[]): BuiltPayload {
   const partner = pairTags(nodes)
   const [h, t] = edgeCounts(nodes, partner)
   const end = nodes.length - t
+
+  const middle = nodes.slice(h, end)
+  const vertical = verticalText(middle)
+  const firstBr = middle.find((n): n is LineBreakNode => n.type === 'br')
+  if (vertical !== null && firstBr) {
+    return {
+      payload: vertical,
+      skeleton: {
+        head: nodes.slice(0, h),
+        tail: nodes.slice(end),
+        markers: {},
+        brs: [],
+        inline: [],
+        vertical: { br: firstBr }
+      }
+    }
+  }
 
   const markers: Record<number, Marker> = {}
   const pairId = new Map<number, number>()

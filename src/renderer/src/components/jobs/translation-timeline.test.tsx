@@ -47,7 +47,7 @@ describe('TranslationTimeline', () => {
     render(<TranslationTimeline timeline={base} done={66} />)
     for (const label of ['Translated', 'From cache', 'In progress', 'Not translated'])
       expect(screen.getByText(label)).toBeTruthy()
-    expect(screen.getByText('2 stretches in parallel')).toBeTruthy()
+    expect(screen.getByText('2 in parallel')).toBeTruthy()
     cleanup()
 
     render(

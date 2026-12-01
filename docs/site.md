@@ -99,7 +99,7 @@ Nav (`Docs`) and footer link to `/docs/`. To add a page, create `docs/<name>.md`
 
 ## Content sections
 
-`Features` (7 cards, the README "What it does" list), `Pipeline` (Extract → Translate → Re-mux, an `<ol>` with inline SVG arrows) and `Privacy` (no account, no telemetry, local key and files, plus what does leave the machine) take every string from `features.*`, `pipeline.*` and `privacy.*` in `en.ts`. Each section is a `<section aria-labelledby>` on its `<h2>`, items are `<h3>`; anchors `#features`, `#how-it-works`, `#privacy`.
+`Features` (one card per point of the README "What it does" list, except translation and the MKV workflow, which the lead and `Pipeline` cover), `Pipeline` (Extract → Translate → Re-mux, an `<ol>` with inline SVG arrows) and `Privacy` (no account, no telemetry, local key and data, plus what does leave the machine: OpenRouter, TMDB, OpenSubtitles, GitHub) take every string from `features.*`, `pipeline.*` and `privacy.*` in `en.ts`. Each section is a `<section aria-labelledby>` on its `<h2>`, items are `<h3>`; anchors `#features`, `#how-it-works`, `#privacy`.
 
 Layout, style and copy follow the [UI and writing guidelines](./ui-guidelines.md).
 

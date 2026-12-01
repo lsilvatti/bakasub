@@ -191,9 +191,26 @@ export const RETRYABLE_STATUSES: ReadonlySet<Job['status']> = new Set([
 export const isTerminal = (s: Job['status']): boolean =>
   !ACTIVE_STATUSES.has(s) && s !== 'awaiting-confirmation'
 
+/** What "Clear finished" removes: the Main deletes completed and cancelled jobs. */
+export const CLEARABLE_STATUSES: ReadonlySet<Job['status']> = new Set([
+  'completed',
+  'completed-with-warnings',
+  'cancelled'
+])
+
+/**
+ * A retry of a job cancelled at the cost review redoes the preflight and stops at the review
+ * again, where the memory option is offered: offering it beside "Retry" too would be a no-op.
+ */
+export const retryReturnsToReview = (j: Pick<Job, 'status' | 'step'>): boolean =>
+  j.status === 'cancelled' && j.step === 'preflight'
+
 export type QueueFilter = 'all' | 'active' | 'attention' | 'done'
 
-/** Queue tabs. "Needs you": waiting for confirmation, failed or interrupted. */
+/**
+ * Queue tabs. "Needs you": waiting for confirmation, failed or interrupted. "Done" holds only
+ * what finished its work: a cancelled job appears under "All" (and is still cleared).
+ */
 export function matchesFilter(j: Job, f: QueueFilter): boolean {
   switch (f) {
     case 'all':
@@ -205,11 +222,7 @@ export function matchesFilter(j: Job, f: QueueFilter): boolean {
         j.status === 'awaiting-confirmation' || j.status === 'failed' || j.status === 'interrupted'
       )
     case 'done':
-      return (
-        j.status === 'completed' ||
-        j.status === 'completed-with-warnings' ||
-        j.status === 'cancelled'
-      )
+      return j.status === 'completed' || j.status === 'completed-with-warnings'
   }
 }
 
