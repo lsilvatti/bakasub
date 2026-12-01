@@ -141,7 +141,7 @@ One module for both dialects: `doc.format` is `'ssa'` when `ScriptType: v4.00` (
 
 ## Cleanup before translation (`cleanup/`)
 
-`cleanDocument(doc, options)` is a pure function over the AST that returns `{ doc, report: { removedCues, changedCues } }`. Design and rules: [`superpowers/specs/2026-11-30-subtitle-cleanup-design.md`](./superpowers/specs/2026-11-30-subtitle-cleanup-design.md). No job calls it yet.
+`cleanDocument(doc, options)` is a pure function over the AST that returns `{ doc, report: { removedCues, changedCues } }`. Design and rules: [`superpowers/specs/2026-11-30-subtitle-cleanup-design.md`](./superpowers/specs/2026-11-30-subtitle-cleanup-design.md). `translate` and `pipeline` jobs call it when their spec has `cleanup` ([`jobs.md`](./jobs.md#subtitle-cleanup-cleanup)).
 
 ```ts
 const { doc: clean, report } = cleanDocument(doc, {

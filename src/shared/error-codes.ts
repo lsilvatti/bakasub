@@ -36,6 +36,8 @@ export const APP_ERROR_CODES = [
   'BATCH_NOT_FOUND',
   'MEDIA_TOOL_FAILED',
   'INVALID_SUBTITLE',
+  /** A limpeza escolhida no job tiraria todas as falas da legenda. */
+  'CLEANUP_REMOVED_ALL',
   'SETTINGS_CONFLICT',
   'TARGET_LANG_NOT_SET',
   'TMDB_AUTH',

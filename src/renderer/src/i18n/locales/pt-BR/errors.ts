@@ -41,6 +41,8 @@ export const errors: LocaleShape<typeof en> = {
   BATCH_NOT_FOUND: 'Este lote não existe mais.',
   MEDIA_TOOL_FAILED: 'O mkvtoolnix não conseguiu processar este arquivo.',
   INVALID_SUBTITLE: 'Não foi possível ler este arquivo de legenda.',
+  CLEANUP_REMOVED_ALL:
+    'A limpeza removeria todas as falas desta legenda. Crie o job de novo com menos opções de limpeza.',
   SETTINGS_CONFLICT:
     'O modelo e o idioma padrão precisam continuar nas suas listas. Escolha outro padrão antes de remover.',
   TARGET_LANG_NOT_SET:

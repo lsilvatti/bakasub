@@ -40,6 +40,8 @@ const codes = {
   BATCH_NOT_FOUND: 'This batch no longer exists.',
   MEDIA_TOOL_FAILED: 'mkvtoolnix could not process this file.',
   INVALID_SUBTITLE: 'This subtitle file could not be read.',
+  CLEANUP_REMOVED_ALL:
+    'Cleanup would remove every line of this subtitle. Create the job again with fewer cleanup options.',
   SETTINGS_CONFLICT:
     'The default model and language must stay in your lists. Pick another default before removing it.',
   TARGET_LANG_NOT_SET:

@@ -440,6 +440,25 @@ export interface WriteOptions {
  */
 export type JobMemoryMode = 'use' | 'skip'
 
+/**
+ * Limpeza opcional da legenda antes da tradução (SRT e WebVTT; ASS/SSA ficam intactos). Congelada
+ * no spec; o retry reusa. Ausente = sem limpeza. Espelho de `CleanupOptions` do parser.
+ */
+export interface SubtitleCleanupOptions {
+  /** Trechos para surdos. */
+  hearingImpaired: boolean
+  /** Só tem efeito junto de `hearingImpaired`. */
+  keepLyrics: boolean
+  removeTags: boolean
+  removeEmoji: boolean
+}
+
+/** O que a limpeza fez no arquivo: falas que saíram e falas que ficaram com o texto alterado. */
+export interface SubtitleCleanupReport {
+  removedCues: number
+  changedCues: number
+}
+
 /** Pedido do renderer. Caminhos vêm do diálogo/drag & drop e são revalidados no Main. */
 export type JobCreateRequest =
   | {
@@ -475,6 +494,7 @@ export type JobCreateRequest =
       confirmBeforeTranslate?: boolean
       /** Padrão `use`. Congelado no spec; o retry herda (ou troca, ver `jobs:retry`). */
       memory?: JobMemoryMode
+      cleanup?: SubtitleCleanupOptions
     }
   | {
       kind: 'mux'
@@ -516,6 +536,7 @@ export type JobCreateRequest =
       confirmBeforeTranslate?: boolean
       /** Padrão `use`. Congelado no spec; o retry herda (ou troca, ver `jobs:retry`). */
       memory?: JobMemoryMode
+      cleanup?: SubtitleCleanupOptions
     }
 
 /** `[from, to)` em posições da linha do tempo dos traduzíveis (`timeIndex`). */
@@ -641,6 +662,8 @@ export interface JobResult {
   consistency?: TermConsistencyReport
   /** O usuário dispensou as sugestões de `consistency` neste job (`jobs:dismiss-consistency`). */
   consistencyDismissed?: boolean
+  /** O que a limpeza fez na legenda traduzida (só jobs com `cleanup`). */
+  cleanup?: SubtitleCleanupReport
   /** Estimativa do preflight (a cobertura completa vem de `jobs:preflight`). */
   preflight?: PreflightEstimate
 }
@@ -872,6 +895,8 @@ export interface BatchCreateRequest {
   confirmBeforeTranslate?: boolean
   /** `translate`/`pipeline`: vale para todos os jobs do batch. Padrão `use`. */
   memory?: JobMemoryMode
+  /** `translate`/`pipeline`: vale para todos os jobs do batch. */
+  cleanup?: SubtitleCleanupOptions
 }
 
 export interface Batch {
@@ -1019,6 +1044,11 @@ export interface PreflightEstimate {
   }
   /** O job ignora as traduções salvas: `cached` é 0 e o custo é cheio. Ausente em jobs antigos. */
   memory?: JobMemoryMode
+  /**
+   * Só jobs com `cleanup`. `lines` já conta a legenda limpa: as falas do arquivo são as de
+   * `lines` mais `removedCues`.
+   */
+  cleanup?: SubtitleCleanupReport
   tokens: { input: Range; output: Range }
   /** USD; `null` quando o preço é dinâmico. */
   cost: Range | null

@@ -25,6 +25,8 @@ export interface Artifacts {
     cache: NonNullable<import('../../shared/ipc-contract').JobResult['cache']>
     /** Passada de consistência de termos (ausente em jobs anteriores a ela). */
     consistency?: import('../../shared/ipc-contract').TermConsistencyReport
+    /** Só jobs com limpeza. */
+    cleanup?: import('../../shared/ipc-contract').SubtitleCleanupReport
   }
   preflight?: {
     estimate: import('../../shared/ipc-contract').PreflightEstimate

@@ -44,10 +44,21 @@ Steps (`steps/*.step.ts`) are shared by every kind (`plan.ts`):
 - **probe**: `mkvmerge -J` → subtitle tracks (`media/mkv-probe.ts`). Supported: `S_TEXT/UTF8`, `S_TEXT/ASCII`, `S_TEXT/ASS`, `S_TEXT/SSA`, `S_TEXT/WEBVTT`. PGS/VobSub/DVB (`image-based`, would need OCR, out of scope) and other text codecs without a parser (`no-parser`, e.g. USF) are listed but rejected. Track language: `language_ietf`, else ISO 639-2 → BCP-47 table (`media/languages.ts`); `und` = unknown.
 - **extract**: one `mkvextract` pass for all requested tracks into the work dir.
 - **preflight**: token/cost estimate and coverage; may stop the job in `awaiting-confirmation` (see [`preflight.md`](./preflight.md)).
-- **translate**: decode → parse → `translateDocument` (see [`llm.md`](./llm.md)) → `serializeRepaired` → UTF-8 (BOM if the source had one). `sourceLang`: job option, else filename suffix (`ep01.en.srt`), else the track language.
+- **translate**: decode → parse → [cleanup](#subtitle-cleanup-cleanup) when asked → `translateDocument` (see [`llm.md`](./llm.md)) → `serializeRepaired` → UTF-8 (BOM if the source had one). `sourceLang`: job option, else filename suffix (`ep01.en.srt`), else the track language.
 - **validate** (mux): each subtitle must parse; nothing is repaired. Failure → `INVALID_SUBTITLE` before touching the MKV.
 - **write**: publishes work-dir files into the output dir (unique name, atomic copy).
 - **mux**: `mkvmerge` keeps every original track and attachment (fonts); the new track gets `--language`, `--track-name` (`<Language> (BakaSub)` in the pipeline) and the default flag; with `setDefault` the original subtitle tracks lose theirs; `keepOriginalSubtitles: false` → `--no-subtitles`.
+
+### Subtitle cleanup (`cleanup`)
+
+`translate` and `pipeline` requests (`jobs:create`) and batches (`batches:create`, one choice for every job) accept `cleanup?: { hearingImpaired, keepLyrics, removeTags, removeEmoji }`, all four booleans (Zod; anything else → `INVALID_INPUT`). The rules are in [`parsing.md`](./parsing.md#cleanup-before-translation-cleanup). The app has no screen that sends it yet.
+
+- **Frozen at creation** in the spec, so retries (with or without a `memory` change) and `jobs:set-memory` reuse it. A batch also keeps it in its `options` JSON. With `hearingImpaired`, `removeTags` and `removeEmoji` all off (`keepLyrics` alone does nothing) the spec has no `cleanup`. No `cleanup`, including every job persisted before it, changes nothing. `extract` and `mux` ignore it.
+- **Where it runs**: `translationInput` applies `cleanDocument` in memory after parsing, so `preflight` and `translate` get the same cues. Only SRT and WebVTT change; ASS/SSA pass through and report zeros. The source file is never written, and a `pipeline` that embeds the original external subtitle muxes that file as it is.
+- **Counts**: `result.preflight.cleanup` (estimate) and `result.cleanup` (what the translated file went through), both `{ removedCues, changedCues }`, present only on jobs with `cleanup`.
+- **Nothing left**: when every cue would be removed, the job fails with `CLEANUP_REMOVED_ALL` at the `preflight` step, before the estimate, any LLM request or any output. A retry fails the same way, since the choice is frozen: create the job again with fewer options.
+- **Cue ids** are not renumbered, so they have gaps; `line` and timecodes still point to the source file. Warnings do not mention repairs that only the cleanup causes (the SRT renumbering after a removal); problems the file already had are still listed.
+- The **Job Memory** key is the same: hashes are computed on the cleaned text, so a cue whose text sent to the model did not change still hits.
 
 ## Outputs never corrupt anything
 
@@ -117,6 +128,7 @@ dialog:open-folder | dialog:open-files (multiple) | drag & drop
   - `pipeline`: one track, by preferred source language (setting `tracks.preferredSourceLangs`, default `['en']`, list order, `en-US` matches `en`) → ASS/SSA before SRT → not forced → name not matching `sign|song|karaoke|lyric` → most events → lowest id.
   - `extract`: every supported text track.
   - Files without a usable track stay in the plan with `skipped` (`no-subtitle-track`, `no-supported-track`, `probe-failed` + `error`).
+- **Cleanup**: the batch-level `cleanup` goes to every `translate` / `pipeline` job (see [subtitle cleanup](#subtitle-cleanup-cleanup)); works have no override.
 - **Create** (`batch-service.ts`): all items are resolved (`resolveJobSpec`, 4 in parallel) before anything is written; one bad item rejects the whole batch (`INVALID_INPUT`, message `item N: …`, always the first failing item in plan order). `translate`/`pipeline` take batch defaults `presetId`, `model`, `targetLang`, `notes` (each falls back to Settings: `translation.defaultPresetId` / `defaultModel` / `defaultTargetLang`; missing → `MODEL_NOT_SET` / `TARGET_LANG_NOT_SET`).
 - **Works** (`groups`): the unit of context of a translate batch. `groups[]` (`BatchGroup`: `name?`, `media?` TMDB ref, `presetId?`, `model?`, `targetLang?`, `notes?`) and `items[].group` (index), with `items[].season`/`episode` for series. A group's settings replace the batch defaults for its files (notes too: an empty string means no notes); `media` comes only from the group, so files without a group, or in a group without `media`, carry no media context. The TMDB lookup goes through the same `MediaLookupSource` as single jobs (a lookup failure is logged and the job runs without it). Unknown group index or `groups` on an `extract` batch → `INVALID_INPUT`. The groups are kept in the batch's `options` JSON.
 - **Mux batches** (`kind: 'mux'`, `mux-pairing.ts`): `batches:plan` scans MKVs **and** subtitles (`.srt .ass .ssa .vtt`) from a folder or loose files, without probing, and returns `BatchMuxPlan`: `items[]` = `{ video, subtitles[] }` (1..32, natural order, each with `language` and `matchedBy`), `unmatchedVideos`, `unmatchedSubtitles`, `rejected`, `truncated`. Pairing is deterministic (no edit-distance guessing):

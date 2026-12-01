@@ -39,6 +39,7 @@ export const preflightStep: Step = async (ctx) => {
   ctx.artifacts.preflight = {
     estimate: {
       ...estimate,
+      ...(input.cleanup ? { cleanup: input.cleanup } : {}),
       decision:
         // Tudo em cache também para: a revisão mostra a cobertura e que nada vai ao LLM.
         !confirm || (cheap && !shortQuota && !reviewing)

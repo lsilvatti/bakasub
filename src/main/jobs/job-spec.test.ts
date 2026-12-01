@@ -57,6 +57,61 @@ describe('resolveJobSpec', () => {
     ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
   })
 
+  it('cleanup is frozen in translate and pipeline specs', async () => {
+    const cleanup = {
+      hearingImpaired: true,
+      keepLyrics: false,
+      removeTags: false,
+      removeEmoji: true
+    }
+    const translate = { kind: 'translate' as const, source: join(dir, 'ep01.en.srt') }
+    expect(
+      await resolveJobSpec({ ...translate, presetId: 'p-test', cleanup }, presets)
+    ).toMatchObject({ cleanup })
+    expect(
+      await resolveJobSpec(
+        {
+          kind: 'pipeline',
+          source: join(dir, 'ep01.mkv'),
+          trackId: 2,
+          presetId: 'p-test',
+          cleanup
+        },
+        presets
+      )
+    ).toMatchObject({ cleanup })
+  })
+
+  it('no cleanup in the spec when none was asked for, or every option is off', async () => {
+    const base = {
+      kind: 'translate' as const,
+      source: join(dir, 'ep01.en.srt'),
+      presetId: 'p-test'
+    }
+    expect(await resolveJobSpec(base, presets)).not.toHaveProperty('cleanup')
+    // `keepLyrics` sozinho não limpa nada.
+    const off = { hearingImpaired: false, keepLyrics: true, removeTags: false, removeEmoji: false }
+    expect(await resolveJobSpec({ ...base, cleanup: off }, presets)).not.toHaveProperty('cleanup')
+  })
+
+  it.each([
+    ['a missing option', { hearingImpaired: true, keepLyrics: true, removeTags: true }],
+    ['a non-boolean', { hearingImpaired: 'yes', keepLyrics: 1, removeTags: 0, removeEmoji: 0 }],
+    ['not an object', true]
+  ])('cleanup with %s is INVALID_INPUT', async (_name, cleanup) => {
+    await expect(
+      resolveJobSpec(
+        {
+          kind: 'translate',
+          source: join(dir, 'ep01.en.srt'),
+          presetId: 'p-test',
+          cleanup
+        } as never,
+        presets
+      )
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  })
+
   it('jobMemoryMode: jobs antigos sem o campo = use; jobs que não traduzem = undefined', () => {
     expect(jobMemoryMode({ kind: 'translate' })).toBe('use')
     expect(jobMemoryMode({ kind: 'pipeline', memory: 'skip' })).toBe('skip')

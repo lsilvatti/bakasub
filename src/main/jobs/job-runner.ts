@@ -94,7 +94,8 @@ export class JobRunner {
         ? {
             cache: a.translate.cache,
             failedLines: a.translate.failedLines,
-            ...(a.translate.consistency ? { consistency: a.translate.consistency } : {})
+            ...(a.translate.consistency ? { consistency: a.translate.consistency } : {}),
+            ...(a.translate.cleanup ? { cleanup: a.translate.cleanup } : {})
           }
         : {}),
       ...(a.preflight ? { preflight: a.preflight.estimate } : {})

@@ -9,6 +9,7 @@ import type {
   MediaType,
   OutputMode,
   Preset,
+  SubtitleCleanupOptions,
   SubtitleTextFormat
 } from '../../shared/ipc-contract'
 import { formatFromPath } from './steps/subtitle-io'
@@ -138,6 +139,8 @@ export type JobSpec =
         readonly confirmBeforeTranslate: boolean
         /** Ausente em jobs antigos = `use`. Use `jobMemoryMode`. */
         readonly memory?: JobMemoryMode
+        /** Ausente = sem limpeza (jobs antigos inclusive). */
+        readonly cleanup?: SubtitleCleanupOptions
       })
   | (Base &
       MuxSpecOptions & { readonly kind: 'mux'; readonly subtitles: readonly MuxSubtitleSpec[] })
@@ -159,6 +162,7 @@ export type JobSpec =
         readonly mediaUnavailable?: string
         readonly confirmBeforeTranslate: boolean
         readonly memory?: JobMemoryMode
+        readonly cleanup?: SubtitleCleanupOptions
       })
 
 /** `memory` efetivo de um spec persistido (`undefined` = não traduz). */
@@ -169,6 +173,13 @@ export function jobMemoryMode(spec: unknown): JobMemoryMode | undefined {
 }
 
 export const jobMemoryModeSchema = z.enum(['use', 'skip']) satisfies z.ZodType<JobMemoryMode>
+
+export const cleanupSchema = z.object({
+  hearingImpaired: z.boolean(),
+  keepLyrics: z.boolean(),
+  removeTags: z.boolean(),
+  removeEmoji: z.boolean()
+}) satisfies z.ZodType<SubtitleCleanupOptions>
 
 const path = z.string().min(1).max(4096)
 const lang = z.string().min(1).max(64)
@@ -209,7 +220,8 @@ export const JobCreateRequestSchema = z.discriminatedUnion('kind', [
     outputDir: path.optional(),
     options: z.object({ overwrite: z.boolean().optional() }).optional(),
     confirmBeforeTranslate: z.boolean().optional(),
-    memory: jobMemoryModeSchema.optional()
+    memory: jobMemoryModeSchema.optional(),
+    cleanup: cleanupSchema.optional()
   }),
   z.object({
     kind: z.literal('mux'),
@@ -251,7 +263,8 @@ export const JobCreateRequestSchema = z.discriminatedUnion('kind', [
       })
       .optional(),
     confirmBeforeTranslate: z.boolean().optional(),
-    memory: jobMemoryModeSchema.optional()
+    memory: jobMemoryModeSchema.optional(),
+    cleanup: cleanupSchema.optional()
   })
 ]) satisfies z.ZodType<JobCreateRequest>
 
@@ -337,7 +350,8 @@ export async function resolveJobSpec(
         ...withLang(optionalLang(req.sourceLang) ?? langFromFilename(src.path)),
         ...overwrite(req.options?.overwrite),
         confirmBeforeTranslate: req.confirmBeforeTranslate ?? true,
-        memory: req.memory ?? 'use'
+        memory: req.memory ?? 'use',
+        ...withCleanup(req.cleanup)
       }
     }
     case 'mux': {
@@ -382,7 +396,8 @@ export async function resolveJobSpec(
         outputMode: req.options?.outputMode ?? (req.options?.alsoWriteSubtitle ? 'both' : 'mux'),
         ...overwrite(req.options?.overwrite),
         confirmBeforeTranslate: req.confirmBeforeTranslate ?? true,
-        memory: req.memory ?? 'use'
+        memory: req.memory ?? 'use',
+        ...withCleanup(req.cleanup)
       }
     }
   }
@@ -409,6 +424,12 @@ async function pipelineOrigin(
     sourceLang: optionalLang(req.subtitle.language) ?? langFromFilename(f.path)
   }
 }
+
+/** Com tudo desligado (`keepLyrics` sozinho não limpa nada) o spec fica sem o campo. */
+const withCleanup = (
+  c: SubtitleCleanupOptions | undefined
+): { cleanup?: SubtitleCleanupOptions } =>
+  c && (c.hearingImpaired || c.removeTags || c.removeEmoji) ? { cleanup: c } : {}
 
 const overwrite = (v: boolean | undefined): { overwrite?: true } => (v ? { overwrite: true } : {})
 
