@@ -188,7 +188,7 @@ describe('batch run', () => {
     expect(dimmed(/Translation/)).toBe(true)
     expect(bar()).toBe('0')
     expect(screen.getByText('0%')).toBeTruthy()
-    expect(screen.getByText('0 of 1 completed')).toBeTruthy()
+    expect(screen.getByText('0 of 1 done')).toBeTruthy()
   })
 
   it('cancelled before the confirmation: says cancelled, with nothing completed', async () => {
@@ -209,8 +209,8 @@ describe('batch run', () => {
       { ...job('ep1', {}), status: 'completed', step: null },
       { ...job('ep2', {}), status: 'cancelled' }
     ])
-    expect(screen.getByText('Batch finished.')).toBeTruthy()
-    expect(screen.getByText('1 of 2 completed')).toBeTruthy()
+    expect(screen.getByText('Batch done.')).toBeTruthy()
+    expect(screen.getByText('1 of 2 done')).toBeTruthy()
     expect(screen.getByText('1 cancelled')).toBeTruthy()
     expect(bar()).toBe('50')
     expect(checked(/Review cost/)).toBe(true)

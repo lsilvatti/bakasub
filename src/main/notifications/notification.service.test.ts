@@ -25,7 +25,7 @@ class FakeNotification implements NativeNotificationLike {
 
 const req: NotificationRequest = {
   kind: 'job',
-  title: 'Job finished',
+  title: 'Job done',
   body: 'ep01.mkv',
   target: { kind: 'job', id: 'j1' }
 }
@@ -65,7 +65,7 @@ describe('NotificationService', () => {
     const { svc, created } = setup()
     expect(await svc.notify(req)).toBe(true)
     expect(created).toHaveLength(1)
-    expect(created[0].opts).toEqual({ title: 'Job finished', body: 'ep01.mkv' })
+    expect(created[0].opts).toEqual({ title: 'Job done', body: 'ep01.mkv' })
     expect(created[0].shown).toBe(true)
   })
 

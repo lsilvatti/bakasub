@@ -269,7 +269,7 @@ describe('Translate several files', () => {
     expect(await screen.findByText('3 ready')).toBeTruthy()
     expect(planCall).toHaveBeenCalledTimes(2)
     expect(screen.getByText('1 left out')).toBeTruthy()
-    expect(screen.getByText('2 works recognized')).toBeTruthy()
+    expect(screen.getByText('2 titles recognized')).toBeTruthy()
     expect(screen.queryByText(/This folder has videos and subtitle files/)).toBeNull()
     // Only the first step's rows: no tracks, works or defaults not seen yet.
     expect(summaryRows()).toEqual(['Source', 'Files'])
@@ -291,7 +291,7 @@ describe('Translate several files', () => {
     expect(screen.getByText('1 left out')).toBeTruthy()
     await next()
 
-    expect(await screen.findByRole('heading', { name: 'Check the works' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Check the titles' })).toBeTruthy()
     const show = screen.getByRole('article', { name: 'The Show' })
     // Absolute numbering (`Show - 02`) read as season 1.
     expect(
@@ -306,15 +306,15 @@ describe('Translate several files', () => {
     ).toEqual(['1', '1'])
     await next()
 
-    expect(await screen.findByRole('heading', { name: 'How to translate each work' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'How to translate each title' })).toBeTruthy()
     // One preset per work, suggested from TMDB; there is no batch-wide preset.
     const showCard = screen.getByRole('button', { name: /^The Show/ }).closest('article')!
     const movieCard = screen.getByRole('button', { name: /^The Movie/ }).closest('article')!
     expect(await within(showCard).findByText('Suggested: Japanese animation on TMDB')).toBeTruthy()
     expect(within(movieCard).getByText('Suggested: a movie on TMDB')).toBeTruthy()
-    await userEvent.click(within(movieCard).getByRole('button', { name: 'Customize this work' }))
+    await userEvent.click(within(movieCard).getByRole('button', { name: 'Customize this title' }))
     await userEvent.type(
-      within(movieCard).getByLabelText('Notes for this work (optional)'),
+      within(movieCard).getByLabelText('Notes for this title (optional)'),
       'Body swap'
     )
     await next()
@@ -324,7 +324,7 @@ describe('Translate several files', () => {
       'Source',
       'Files',
       'Tracks',
-      'Works',
+      'Titles',
       'Preset',
       'Model',
       'Into',
@@ -370,7 +370,7 @@ describe('Translate several files', () => {
       'step'
     )
     expect(screen.getByText('Estimated total: US$ 0.100 – 0.120')).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm all' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Translate all' }))
     expect(confirm).toHaveBeenCalledWith('b1')
   })
 
@@ -380,8 +380,8 @@ describe('Translate several files', () => {
     await screen.findByText('3 ready')
     for (const heading of [
       'Check the subtitle tracks',
-      'Check the works',
-      'How to translate each work',
+      'Check the titles',
+      'How to translate each title',
       'Where to save'
     ]) {
       await next()

@@ -210,8 +210,10 @@ describe('Mux several files', () => {
     expect(await screen.findByText('Muxing…')).toBeTruthy()
     expect(screen.getByText('1 waiting')).toBeTruthy()
     expect(screen.getByText('1 failed')).toBeTruthy()
-    expect(screen.getByText('This subtitle file could not be read.')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Confirm all' })).toBeNull()
+    expect(
+      screen.getByText('This subtitle file could not be read. Choose another file.')
+    ).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Translate all' })).toBeNull()
     expect(screen.getByRole('link', { name: /Show - 01\.mkv/ }).getAttribute('href')).toContain(
       'job=j0'
     )
@@ -241,7 +243,7 @@ describe('Mux several files', () => {
     await next()
     await userEvent.click(await screen.findByRole('button', { name: 'Create 2 videos' }))
     const alert = await screen.findByRole('alert')
-    expect(within(alert).getByText('The batch was not created: fix Show - 02.mkv.')).toBeTruthy()
+    expect(within(alert).getByText('The batch was not created. Fix Show - 02.mkv.')).toBeTruthy()
     await userEvent.click(within(alert).getByRole('button', { name: 'Go to the pairing' }))
     expect(await screen.findByRole('heading', { name: 'Check the pairing' })).toBeTruthy()
   })

@@ -180,7 +180,7 @@ describe('Settings', () => {
     const free = screen.getByLabelText('Simultaneous requests (free models)')
     await userEvent.clear(free)
     await userEvent.type(free, '1')
-    expect(screen.getAllByText('Sequential translation: much slower.')).toHaveLength(1)
+    expect(screen.getAllByText('Sequential translation is much slower.')).toHaveLength(1)
   })
 
   it('cache: size and prune; disabled while a job runs', async () => {

@@ -361,13 +361,13 @@ describe('Translate a file', () => {
     expect(screen.getByText(/Paused after a rate limit · \d s/)).toBeTruthy()
   })
 
-  it('ignore saved translations: wizard, preflight review (re-estimate) and retry', async () => {
+  it('ignore the cache: wizard, preflight review (re-estimate) and retry', async () => {
     const { fake, create, setMemory, retry, update } = setup('/subs/ep01.en.srt')
     await openSingle()
     await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
     await next()
     await next()
-    const option = await screen.findByRole('checkbox', { name: 'Ignore saved translations' })
+    const option = await screen.findByRole('checkbox', { name: 'Ignore the cache' })
     expect((option as HTMLButtonElement).getAttribute('aria-checked')).toBe('false')
     expect(screen.getByText(/reused at no cost/)).toBeTruthy()
     await userEvent.click(option)
@@ -377,8 +377,8 @@ describe('Translate a file', () => {
 
     // Review: the estimate says the cache is ignored; switching back re-estimates.
     expect(await screen.findByText('Cache ignored')).toBeTruthy()
-    expect(screen.getByText('Saved translations ignored')).toBeTruthy()
-    const review = screen.getByRole('checkbox', { name: 'Ignore saved translations' })
+    expect(screen.getByText('Without cache')).toBeTruthy()
+    const review = screen.getByRole('checkbox', { name: 'Ignore the cache' })
     expect(review.getAttribute('aria-checked')).toBe('true')
     await userEvent.click(review)
     expect(setMemory).toHaveBeenCalledWith('j1', 'use')
@@ -387,7 +387,7 @@ describe('Translate a file', () => {
     update({ status: 'failed', memory: 'skip', error: { code: 'LLM_UNAVAILABLE', message: 'x' } })
     fake.emit('jobs:progress', { id: 'j1', status: 'failed', progress: { step: 'translate' } })
     await screen.findByRole('button', { name: 'Retry' })
-    const again = screen.getByRole('checkbox', { name: 'Ignore saved translations' })
+    const again = screen.getByRole('checkbox', { name: 'Ignore the cache' })
     expect(again.getAttribute('aria-checked')).toBe('true')
     await userEvent.click(again)
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
@@ -411,7 +411,7 @@ describe('Translate a file', () => {
     expect(screen.queryByText('Make the translated subtitle the default track')).toBeNull()
     expect(within(preview).queryByText('ep01.pt-BR.mkv')).toBeNull()
     expect(within(preview).getByText(/ep01\.pt-BR\.(ass|srt)/)).toBeTruthy()
-    expect(screen.getByText(/has the video’s name/)).toBeTruthy()
+    expect(screen.getByText(/shares the video’s name/)).toBeTruthy()
     await userEvent.click(
       screen.getByRole('checkbox', { name: /Replace files that already exist/ })
     )

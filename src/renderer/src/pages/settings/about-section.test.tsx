@@ -117,12 +117,12 @@ describe('About → updates', () => {
 
   it('release notes are collapsible and sanitized', async () => {
     setup(available)
-    await userEvent.click(await screen.findByRole('button', { name: 'Show release notes' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Show what’s new' }))
     const notes = screen.getByTestId('release-notes')
     expect(notes.textContent).toContain('Faster')
     expect(notes.querySelector('script, img')).toBeNull()
     expect(notes.textContent).not.toContain('hacked')
-    await userEvent.click(screen.getByRole('button', { name: 'Hide release notes' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Hide what’s new' }))
     expect(screen.queryByTestId('release-notes')).toBeNull()
   })
 
@@ -188,10 +188,10 @@ describe('About → updates', () => {
       state: 'unsupported',
       fallbackUrl: 'https://github.com/x/y/releases'
     })
-    expect(await screen.findByText(/cannot update in-app/)).toBeTruthy()
+    expect(await screen.findByText(/cannot update itself/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Download' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Restart and update' })).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Open the release page' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Open the download page' }))
     expect(app.openExternal).toHaveBeenCalledWith('https://github.com/x/y/releases')
   })
 
@@ -212,7 +212,7 @@ describe('About → updates', () => {
       }
     )
     expect(await screen.findByText(/BakaSub \(dev\) · Version 0\.1\.0-dev/)).toBeTruthy()
-    expect(screen.getByText(/Development build: in-app updates are off/)).toBeTruthy()
+    expect(screen.getByText(/Development version\. In-app updates are off/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Check for updates' })).toBeNull()
   })
 

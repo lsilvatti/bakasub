@@ -151,7 +151,7 @@ describe('JobDetail finished stamp', () => {
 })
 
 describe('JobDetail retry memory option', () => {
-  const option = (): HTMLElement | null => screen.queryByText('Ignore saved translations')
+  const option = (): HTMLElement | null => screen.queryByText('Ignore the cache')
 
   it('is hidden when the cancelled job goes back to the cost review on retry', () => {
     state.job = job('cancelled', { step: 'preflight', finishedAt: '2026-11-30T14:20:00.000Z' })

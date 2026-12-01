@@ -63,7 +63,7 @@ describe('GuideView', () => {
       </I18nextProvider>
     )
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain(
-      'Como conseguir uma key do TMDB'
+      'Como conseguir uma chave do TMDB'
     )
     await act(() => i18n.changeLanguage('en'))
   })

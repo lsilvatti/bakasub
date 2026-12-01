@@ -45,7 +45,7 @@ describe('ActivityNotifier: single jobs', () => {
     notifier.onJobEvent(ev('d', 'cancelled'))
     await notifier.idle()
     expect(sent).toEqual([
-      { kind: 'job', title: 'Job finished', body: 'a.mkv', target: { kind: 'job', id: 'a' } },
+      { kind: 'job', title: 'Job done', body: 'a.mkv', target: { kind: 'job', id: 'a' } },
       { kind: 'job', title: 'Job failed', body: 'b.mkv', target: { kind: 'job', id: 'b' } },
       {
         kind: 'job',
@@ -62,14 +62,14 @@ describe('ActivityNotifier: single jobs', () => {
     notifier.onJobEvent(ev('a', 'queued'))
     notifier.onJobEvent(ev('a', 'completed-with-warnings'))
     await notifier.idle()
-    expect(sent.map((s) => s.title)).toEqual(['Job failed', 'Finished, with warnings'])
+    expect(sent.map((s) => s.title)).toEqual(['Job failed', 'Done, with warnings'])
   })
 
   it('uses the app language', async () => {
     const { notifier, sent } = setup({ lang: 'pt-BR' })
     notifier.onJobEvent(ev('a', 'completed'))
     await notifier.idle()
-    expect(sent[0].title).toBe('Job concluído')
+    expect(sent[0].title).toBe('Tarefa concluída')
   })
 
   it('a failing lookup is logged and does not stop later events', async () => {
@@ -144,7 +144,7 @@ describe('ActivityNotifier: batches', () => {
     expect(sent).toEqual([
       {
         kind: 'batch',
-        title: 'Batch finished with failures',
+        title: 'Batch done, with failures',
         body: 'Season 1: 2 of 3 done, 1 failed',
         target: { kind: 'batch', id: 'b1' }
       }
@@ -163,7 +163,7 @@ describe('ActivityNotifier: batches', () => {
     notifier.onJobEvent(ev('a', 'completed'))
     notifier.onJobEvent(ev('b', 'completed'))
     await notifier.idle()
-    expect(sent.map((s) => s.title)).toEqual(['Batch finished'])
+    expect(sent.map((s) => s.title)).toEqual(['Batch done'])
   })
 
   it('notifies again after a retry finishes the batch a second time', async () => {
@@ -181,7 +181,7 @@ describe('ActivityNotifier: batches', () => {
     batch = { ...batch, counts: { completed: 1 } }
     notifier.onJobEvent(ev('a', 'completed'))
     await notifier.idle()
-    expect(sent.map((s) => s.title)).toEqual(['Batch finished with failures', 'Batch finished'])
+    expect(sent.map((s) => s.title)).toEqual(['Batch done, with failures', 'Batch done'])
   })
 
   it('a batch the user cancelled entirely is not notified', async () => {

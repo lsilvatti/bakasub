@@ -29,8 +29,8 @@ export const common: LocaleShape<typeof en> = {
       checking: 'Verificando ferramentas'
     },
     apiKey: {
-      set: 'API key salva',
-      missing: 'Sem API key'
+      set: 'Chave de API salva',
+      missing: 'Sem chave de API'
     },
     tmdb: { set: 'TMDB ativo', missing: 'TMDB desligado' },
     version: 'v{{version}}',
@@ -63,10 +63,10 @@ export const common: LocaleShape<typeof en> = {
     body: 'O erro foi salvo no log. Tente de novo ou recarregue o BakaSub.'
   },
   guides: {
-    'openrouter-key': 'Como conseguir uma key do OpenRouter',
+    'openrouter-key': 'Como conseguir uma chave do OpenRouter',
     'openrouter-limits': 'Limites, esperas e novas tentativas',
-    'tmdb-key': 'Como conseguir uma key do TMDB',
-    'opensubtitles-key': 'Como conseguir uma API key do OpenSubtitles',
+    'tmdb-key': 'Como conseguir uma chave do TMDB',
+    'opensubtitles-key': 'Como conseguir uma chave de API do OpenSubtitles',
     'choosing-models': 'Como escolher um modelo',
     openExternal: 'Abre no navegador'
   },
@@ -77,20 +77,20 @@ export const common: LocaleShape<typeof en> = {
     in: '{{label}} · {{seconds}} s'
   },
   keyForm: {
-    saved: 'Key salva',
-    notSet: 'Nenhuma key ainda',
-    replace: 'Trocar key',
-    remove: 'Remover key',
+    saved: 'Chave salva',
+    notSet: 'Nenhuma chave ainda',
+    replace: 'Trocar chave',
+    remove: 'Remover chave',
     save: 'Conferir e salvar',
     checking: 'Conferindo…',
     howTo: 'Como conseguir',
     noKeyring:
-      'Sem chaveiro no sistema, a key fica salva sem proteção: quem acessar sua conta de usuário pode lê-la.'
+      'Seu sistema não tem chaveiro. A chave fica sem proteção, e quem acessar sua conta de usuário pode lê-la.'
   },
   models: {
     search: 'Buscar modelos',
     empty: 'Nenhum modelo encontrado.',
-    offline: 'OpenRouter inacessível: mostrando a lista salva.',
+    offline: 'Sem acesso ao OpenRouter. Mostrando a lista salva.',
     loading: 'Carregando modelos do OpenRouter…',
     loadFailed: 'Não foi possível carregar a lista de modelos.',
     favorite: 'Adicionar aos favoritos',
@@ -102,9 +102,9 @@ export const common: LocaleShape<typeof en> = {
     perMillion: '${{input}} entrada · ${{output}} saída por 1M tokens',
     context: 'contexto de {{k, number}}k',
     moderated: 'Moderado',
-    moderatedHint: 'O provedor filtra conteúdo; algumas falas podem ficar sem tradução.',
+    moderatedHint: 'O provedor filtra conteúdo, e algumas falas podem ficar sem tradução.',
     structured: 'JSON confiável',
-    structuredHint: 'Saída estruturada: menos novas tentativas.',
+    structuredHint: 'Responde no formato certo e exige menos novas tentativas.',
     sort: {
       label: 'Ordenar',
       catalog: 'Ordem do OpenRouter',
@@ -120,7 +120,7 @@ export const common: LocaleShape<typeof en> = {
     family: 'Provedor',
     allFamilies: 'Todos os provedores',
     filter: {
-      freeOnly: 'Só gratuitos',
+      freeOnly: 'Só grátis',
       jsonOnly: 'JSON confiável',
       hideModerated: 'Sem moderação',
       favoritesOnly: 'Só favoritos'
@@ -145,7 +145,7 @@ export const common: LocaleShape<typeof en> = {
     skip: 'Pular por enquanto',
     finish: 'Começar a traduzir',
     steps: {
-      key: 'Key do OpenRouter',
+      key: 'Chave do OpenRouter',
       models: 'Modelos',
       languages: 'Idiomas',
       tools: 'Ferramentas de vídeo',
@@ -153,13 +153,13 @@ export const common: LocaleShape<typeof en> = {
     },
     key: {
       heading: 'Conecte sua conta do OpenRouter',
-      body: 'O BakaSub traduz pelo OpenRouter. Cole sua API key: ela é conferida e guardada criptografada neste computador.',
-      label: 'API key do OpenRouter'
+      body: 'O BakaSub traduz pelo OpenRouter. Cole sua chave de API, que é conferida e guardada criptografada neste computador.',
+      label: 'Chave de API do OpenRouter'
     },
     models: {
       heading: 'Escolha os modelos que quer usar',
-      body: 'Os favoritos aparecem ao traduzir. Escolha também o padrão; dá para mudar depois em Modelos.',
-      needOne: 'Marque pelo menos um modelo para continuar.'
+      body: 'Os favoritos aparecem ao traduzir. Escolha também o padrão. Dá para mudar depois em Modelos.',
+      needOne: 'Adicione pelo menos um modelo aos favoritos para continuar.'
     },
     languages: {
       heading: 'Para quais idiomas você traduz?',
@@ -167,14 +167,13 @@ export const common: LocaleShape<typeof en> = {
       needOne: 'Escolha pelo menos um idioma para continuar.'
     },
     tools: {
-      heading: 'Ferramentas para vídeos',
-      body: 'O mkvtoolnix é necessário para extrair e embutir legendas em arquivos .mkv. O BakaSub baixa para você, com sua confirmação. Arquivos de legenda funcionam sem ele.',
+      heading: 'Ferramentas de vídeo',
+      body: 'O mkvtoolnix extrai e embute legendas em vídeos .mkv. O BakaSub só baixa se você confirmar. Arquivos de legenda funcionam sem ele.',
       ready: 'Todas as ferramentas estão instaladas.',
       install: 'Instalar ferramentas',
       installing: 'Instalando…',
       declined: 'Instalação cancelada. Você pode instalar depois em Configurações.',
-      offline:
-        'Não foi possível atualizar a lista de ferramentas; a instalação pode falhar sem conexão.',
+      offline: 'A lista de ferramentas não foi atualizada. Sem conexão, a instalação pode falhar.',
       phase: {
         downloading: 'Baixando',
         extracting: 'Descompactando',
@@ -190,15 +189,15 @@ export const common: LocaleShape<typeof en> = {
     },
     tmdb: {
       heading: 'Reconhecer o que você traduz (opcional)',
-      body: 'Com uma key gratuita do TMDB, o BakaSub reconhece o filme ou a série pelo nome do arquivo e envia a sinopse à IA, o que melhora nomes e tom.',
-      label: 'Key do TMDB',
+      body: 'Com uma chave grátis do TMDB, o BakaSub reconhece a obra e envia a sinopse à IA, o que melhora nomes e tom.',
+      label: 'Chave do TMDB',
       attribution: 'Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.'
     }
   },
   translate: {
     steps: { file: 'Arquivo', track: 'Faixa', preset: 'Preset e contexto', output: 'Saída' },
     stepsLabel: 'Passos',
-    fileChanged: 'O arquivo mudou: revise os próximos passos.',
+    fileChanged: 'O arquivo mudou. Revise os próximos passos.',
     summary: {
       title: 'Resumo',
       file: 'Arquivo',
@@ -268,7 +267,7 @@ export const common: LocaleShape<typeof en> = {
       },
       suggestedByName: 'Sugerido: o nome do preset bate com a mídia',
       useSuggestion: 'Voltar à sugestão ({{preset}})',
-      noSuggestion: 'Sem obra do TMDB: usando o preset padrão.',
+      noSuggestion: 'Sem obra do TMDB. Usando o preset padrão.',
       preset: 'Preset',
       builtin: 'Embutido',
       temperature: 'Temperatura',
@@ -282,7 +281,7 @@ export const common: LocaleShape<typeof en> = {
       notes: 'Notas para o tradutor (opcional)',
       notesCount: '{{used, number}}/{{max, number}}',
       notesTooLong: 'Longo demais: {{used, number}}/{{max, number}} caracteres.',
-      notesPlaceholder: 'ex.: Frieren é uma maga elfa; mantenha honoríficos como -san.'
+      notesPlaceholder: 'ex.: Frieren é uma maga elfa. Mantenha honoríficos como -san.'
     },
     output: {
       heading: 'Onde salvar',
@@ -298,13 +297,12 @@ export const common: LocaleShape<typeof en> = {
         mux: 'MKV com a legenda embutida',
         muxHint: 'Novo MKV com a faixa traduzida. O original não muda.',
         subtitle: 'Só a legenda (para players)',
-        subtitleHint:
-          'Só o arquivo de legenda, ao lado do vídeo: mais rápido e sem ocupar espaço extra.',
+        subtitleHint: 'Fica ao lado do vídeo, é mais rápido e não ocupa espaço extra.',
         both: 'Ambos',
         bothHint: 'O novo MKV e o arquivo de legenda separado.'
       },
       playersNote:
-        'Os players carregam a legenda sozinhos quando ela tem o nome do vídeo e está na mesma pasta (ex.: Episodio.mkv e Episodio.pt-BR.ass).',
+        'Com o nome do vídeo e na mesma pasta, a legenda carrega sozinha no player (ex.: Episodio.mkv e Episodio.pt-BR.ass).',
       previewLabel: 'Arquivos que serão gravados',
       preview_one: 'Será salvo como',
       preview_other: 'Serão salvos como',
@@ -351,16 +349,16 @@ export const common: LocaleShape<typeof en> = {
       nothing: 'Tudo em cache',
       empty: 'Nada a enviar',
       dynamic: 'Preço variável',
-      approx: 'aproximado (tokenizer estimado)',
+      approx: 'aproximado (contagem de tokens estimada)',
       quota: 'A cota diária do modelo grátis pode não bastar para todos os arquivos.',
       pending_one:
-        '{{count, number}} arquivo ainda em preparação; aparece aqui quando a estimativa ficar pronta.',
+        '{{count, number}} arquivo ainda em preparação. Ele aparece aqui quando a estimativa ficar pronta.',
       pending_other:
-        '{{count, number}} arquivos ainda em preparação; aparecem aqui quando as estimativas ficarem prontas.'
+        '{{count, number}} arquivos ainda em preparação. Eles aparecem aqui quando as estimativas ficarem prontas.'
     },
     files: {
       heading: 'Escolha os arquivos',
-      body: 'Uma pasta ou vários arquivos: vídeos (.mkv) ou legendas (.srt, .ass, .ssa, .vtt).',
+      body: 'Uma pasta ou vários arquivos, com vídeos (.mkv) ou legendas (.srt, .ass, .ssa, .vtt).',
       drop: 'Arraste os arquivos para cá ou escolha uma pasta',
       folder: 'Escolher pasta',
       files: 'Escolher arquivos',
@@ -372,7 +370,7 @@ export const common: LocaleShape<typeof en> = {
       reading: 'Lendo os arquivos…',
       identifying: 'Reconhecendo as obras no TMDB…',
       none: 'Nenhum vídeo (.mkv) ou legenda foi encontrado.',
-      truncated: 'Mais de 2.000 arquivos: só os primeiros foram listados.',
+      truncated: 'Há mais de 2.000 arquivos, e só os primeiros foram listados.',
       rejected_one: '{{count, number}} arquivo foi recusado:',
       rejected_other: '{{count, number}} arquivos foram recusados:',
       both: 'Esta pasta tem vídeos e legendas. Traduzir:',
@@ -421,7 +419,7 @@ export const common: LocaleShape<typeof en> = {
     },
     works: {
       heading: 'Confira as obras',
-      body: 'Os arquivos foram agrupados pela obra reconhecida no nome; cada obra tem sinopse, preset e notas próprios. Se o agrupamento errar, mova arquivos ou junte e separe obras.',
+      body: 'Os arquivos foram agrupados pela obra reconhecida no nome. Cada obra tem sinopse, preset e notas próprios. Se algo ficou errado, mova arquivos, junte ou separe obras.',
       regroup: 'Reagrupar automaticamente',
       name: 'Nome da obra',
       manual: 'Manual',
@@ -451,7 +449,7 @@ export const common: LocaleShape<typeof en> = {
       includeMedia: 'Enviar título, gêneros e sinopse (e a do episódio) para a IA',
       withMedia: 'com sinopse',
       withoutMedia: 'sem sinopse',
-      noMedia: 'Sem obra do TMDB: só as notas vão como contexto. Escolha a obra em Obras.'
+      noMedia: 'Sem obra do TMDB, só as notas vão como contexto. Escolha a obra em Obras.'
     },
     output: {
       heading: 'Onde salvar',
@@ -492,8 +490,9 @@ export const common: LocaleShape<typeof en> = {
       awaiting_one: '{{count, number}} arquivo aguarda sua confirmação.',
       awaiting_other: '{{count, number}} arquivos aguardam sua confirmação.',
       cost: 'Total estimado: US$ {{low}} – {{high}}',
-      costUnknown: 'Alguns arquivos usam modelo com preço variável: total desconhecido.',
-      confirmAll: 'Confirmar todos',
+      costUnknown:
+        'Alguns arquivos usam um modelo de preço variável, então o total é desconhecido.',
+      confirmAll: 'Traduzir todos',
       cancelAll: 'Cancelar todos',
       openQueue: 'Abrir na fila',
       another: 'Traduzir outros arquivos',
@@ -527,17 +526,17 @@ export const common: LocaleShape<typeof en> = {
       translate: 'Traduzindo',
       validate: 'Conferindo o resultado',
       write: 'Salvando a legenda',
-      mux: 'Colocando a legenda no vídeo'
+      mux: 'Embutindo a legenda no vídeo'
     },
     status: {
       queued: 'Aguardando na fila',
       running: 'Em andamento',
       'awaiting-confirmation': 'Aguardando sua confirmação',
-      completed: 'Concluído',
-      'completed-with-warnings': 'Concluído, com avisos',
+      completed: 'Concluída',
+      'completed-with-warnings': 'Concluída, com avisos',
       failed: 'Falhou',
-      cancelled: 'Cancelado',
-      interrupted: 'Interrompido quando o BakaSub fechou'
+      cancelled: 'Cancelada',
+      interrupted: 'Interrompida quando o BakaSub fechou'
     },
     lines_one: '{{done, number}} de {{count, number}} fala',
     lines_other: '{{done, number}} de {{count, number}} falas',
@@ -558,14 +557,14 @@ export const common: LocaleShape<typeof en> = {
     },
     cost: 'US$ {{value}} até agora',
     confirm: 'Traduzir',
-    cancel: 'Cancelar job',
+    cancel: 'Cancelar tarefa',
     cancelHint: 'Alguns provedores continuam gerando (e cobrando) a requisição já em andamento.',
     retry: 'Tentar de novo',
     memory: {
-      option: 'Ignorar traduções salvas',
+      option: 'Ignorar o cache',
       off: 'Falas que já estão no cache são reaproveitadas sem custo.',
       on: 'Todas as falas vão de novo para a IA, e as novas traduções substituem as do cache.',
-      skipped: 'Traduções salvas ignoradas'
+      skipped: 'Sem cache'
     },
     openQueue: 'Abrir na fila',
     logs: 'Ver logs',
@@ -585,18 +584,18 @@ export const common: LocaleShape<typeof en> = {
       belowNoPct: 'Abaixo da estimativa',
       above: '{{pct}}% acima da estimativa',
       aboveNoPct: 'Acima da estimativa',
-      free: 'Modelo gratuito: nada foi cobrado.',
-      unavailable: 'Preço variável: só os tokens foram estimados, então não há o que comparar.',
-      unfinished: 'O job não terminou: o custo real é parcial e não dá para comparar.',
-      partial: 'Valor parcial: algumas requisições interrompidas não informaram o custo.',
+      free: 'Modelo grátis. Nada foi cobrado.',
+      unavailable: 'Com preço variável, só os tokens são estimados, então não há o que comparar.',
+      unfinished: 'A tarefa não terminou, então o custo real é parcial e não dá para comparar.',
+      partial: 'Valor parcial. Algumas requisições interrompidas não informaram o custo.',
       cached_one: 'A estimativa já contava {{count, number}} fala do cache.',
       cached_other: 'A estimativa já contava {{count, number}} falas do cache.',
-      cacheSkipped: 'A estimativa ignorou as traduções salvas, como este job.',
-      approximate: 'Estimativa aproximada: este modelo conta tokens de outro jeito.'
+      cacheSkipped: 'A estimativa ignorou o cache, como esta tarefa.',
+      approximate: 'Estimativa aproximada, porque este modelo conta tokens de outro jeito.'
     },
     untranslated_one: '{{count, number}} fala ficou no idioma original',
     untranslated_other: '{{count, number}} falas ficaram no idioma original',
-    noExcerpt: 'Fala nº {{id}} (texto não registrado neste job)',
+    noExcerpt: 'Fala nº {{id}} (texto não registrado nesta tarefa)',
     warnings: 'Avisos',
     remove: 'Remover',
     kind: {
@@ -615,48 +614,49 @@ export const common: LocaleShape<typeof en> = {
       notRecorded: 'Não registrado'
     },
     attempt: 'tentativa {{n}}',
-    created: 'Adicionado em {{when}}',
+    created: 'Adicionada em {{when}}',
     ended: {
-      completed: 'Concluído em {{when}}',
-      'completed-with-warnings': 'Concluído com avisos em {{when}}',
+      completed: 'Concluída em {{when}}',
+      'completed-with-warnings': 'Concluída com avisos em {{when}}',
       failed: 'Falhou em {{when}}',
-      cancelled: 'Cancelado em {{when}}',
-      interrupted: 'Interrompido em {{when}}, quando o BakaSub fechou'
+      cancelled: 'Cancelada em {{when}}',
+      interrupted: 'Interrompida em {{when}}, quando o BakaSub fechou'
     },
     hint: {
       dailyLimit:
-        'Os modelos gratuitos zeram às {{time}} (00:00 UTC). Tente de novo nesse horário ou use um modelo pago.',
+        'O limite dos modelos grátis volta às {{time}} (00:00 UTC). Tente de novo depois disso ou use um modelo pago.',
       credits: 'Adicionar créditos no OpenRouter',
       privacy: 'Abrir as configurações de privacidade do OpenRouter',
       sidecar: 'Instalar ferramentas',
-      interrupted: 'O BakaSub fechou durante o job. Tentar de novo retoma da etapa em que parou.'
+      interrupted: 'O BakaSub fechou durante a tarefa. Tentar de novo retoma da etapa em que parou.'
     }
   },
   queue: {
     new: 'Nova tradução',
-    clearDone: 'Limpar concluídos',
-    clearDoneHint: 'Remove os jobs concluídos e cancelados; os com falha ou interrompidos ficam.',
-    cleared_one: '{{count, number}} job removido',
-    cleared_other: '{{count, number}} jobs removidos',
-    filters: { all: 'Todos', active: 'Ativos', attention: 'Precisam de você', done: 'Concluídos' },
+    clearDone: 'Remover concluídas',
+    clearDoneHint:
+      'Remove as tarefas concluídas e canceladas. As que falharam ou foram interrompidas ficam.',
+    cleared_one: '{{count, number}} tarefa removida',
+    cleared_other: '{{count, number}} tarefas removidas',
+    filters: { all: 'Todas', active: 'Ativas', attention: 'Precisam de você', done: 'Concluídas' },
     empty: {
-      all: 'Nenhum job ainda. Traduza um arquivo para vê-lo aqui.',
+      all: 'Nenhuma tarefa ainda. Traduza um arquivo para vê-la aqui.',
       active: 'Nada em andamento.',
       attention: 'Nada precisa da sua atenção.',
-      done: 'Nenhum job concluído.'
+      done: 'Nenhuma tarefa concluída.'
     },
-    select: 'Selecione um job para ver os detalhes.',
+    select: 'Selecione uma tarefa para ver os detalhes.',
     pill: {
       queued: 'Na fila',
-      running: 'Rodando',
+      running: 'Em andamento',
       'awaiting-confirmation': 'Confirmar',
-      completed: 'Concluído',
+      completed: 'Concluída',
       'completed-with-warnings': 'Avisos',
       failed: 'Falhou',
-      cancelled: 'Cancelado',
-      interrupted: 'Interrompido'
+      cancelled: 'Cancelada',
+      interrupted: 'Interrompida'
     },
-    list: 'Jobs'
+    list: 'Tarefas'
   },
   lineCount: {
     list: {
@@ -702,19 +702,18 @@ export const common: LocaleShape<typeof en> = {
     cost: 'Custo estimado',
     costRange: 'US$ {{low}} – {{high}}',
     free: 'Grátis',
-    dynamic: 'Preço variável: só os tokens são estimados.',
-    approximate: 'Aproximado: este modelo conta tokens de outro jeito.',
+    dynamic: 'Preço variável. Só os tokens são estimados.',
+    approximate: 'Aproximado, porque este modelo conta tokens de outro jeito.',
     model: 'Modelo {{model}}, preços de {{date}}',
-    nothing: 'Tudo já está no cache: nada vai para a IA.',
+    nothing: 'Tudo já está no cache, e nada vai para a IA.',
     cacheSkipped: 'Cache ignorado',
     nothingToTranslate: 'Este arquivo não tem falas para traduzir.',
     quotaShort_one:
-      'Precisa de cerca de {{count, number}} requisição gratuita, e restam {{remaining, number}} hoje. O job pode parar no limite diário, mas o que já foi traduzido fica salvo.',
+      'Precisa de ~{{count, number}} requisição grátis e restam {{remaining, number}} hoje. Se o limite acabar, o que foi traduzido fica salvo.',
     quotaShort_other:
-      'Precisa de cerca de {{count, number}} requisições gratuitas, e restam {{remaining, number}} hoje. O job pode parar no limite diário, mas o que já foi traduzido fica salvo.',
-    quotaUnknown:
-      'Os modelos gratuitos têm limite diário, e não foi possível verificar quanto resta.',
-    quotaOk: '{{remaining, number}} de {{limit, number}} requisições gratuitas restantes hoje'
+      'Precisa de ~{{count, number}} requisições grátis e restam {{remaining, number}} hoje. Se o limite acabar, o que foi traduzido fica salvo.',
+    quotaUnknown: 'Os modelos grátis têm limite diário, e não foi possível verificar quanto resta.',
+    quotaOk: '{{remaining, number}} de {{limit, number}} requisições grátis restantes hoje'
   },
   promptSummary: {
     heading: 'O que a IA recebe',
@@ -727,15 +726,16 @@ export const common: LocaleShape<typeof en> = {
     episode: 'Sinopse do episódio',
     notes: 'Suas notas',
     noMedia: 'Sem contexto de mídia',
-    unavailable: 'Não foi possível buscar os detalhes do TMDB, que não serão enviados: {{reason}}',
+    unavailable:
+      'Não foi possível buscar os detalhes do TMDB, que não serão enviados. Motivo: {{reason}}',
     tokens: 'Prompt de sistema: {{value}} tokens, repetido em cada requisição',
     show: 'Ver o prompt de sistema exato',
-    missing: 'Este job foi criado antes de o BakaSub registrar o prompt.'
+    missing: 'Esta tarefa foi criada antes de o BakaSub registrar o prompt.'
   },
   termConsistency: {
     heading_one: '{{count, number}} termo traduzido de formas diferentes',
     heading_other: '{{count, number}} termos traduzidos de formas diferentes',
-    hint: 'Verificado localmente, sem a IA. Escolha a forma certa de cada termo (ou “Não adicionar”) e salve no glossário para os próximos jobs. Termos já no glossário não aparecem.',
+    hint: 'Verificado no seu computador, sem usar a IA. Escolha a tradução certa de cada termo e salve no glossário para as próximas tarefas. Termos que já estão nele não aparecem.',
     builtin: '“{{name}}” é embutido e não pode ser editado. Salve os termos num preset seu:',
     newName: 'Nome do novo preset',
     newDetails:
@@ -743,16 +743,16 @@ export const common: LocaleShape<typeof en> = {
     create_one: 'Criar preset com {{count, number}} termo',
     create_other: 'Criar preset com {{count, number}} termos',
     created_one:
-      'Preset “{{name}}” criado com {{count, number}} termo. Escolha-o nos próximos jobs.',
+      'Preset “{{name}}” criado com {{count, number}} termo. Escolha-o nas próximas tarefas.',
     created_other:
-      'Preset “{{name}}” criado com {{count, number}} termos. Escolha-o nos próximos jobs.',
+      'Preset “{{name}}” criado com {{count, number}} termos. Escolha-o nas próximas tarefas.',
     target: 'Glossário de “{{name}}”',
-    noneChosen: 'Nenhuma forma escolhida.',
+    noneChosen: 'Nenhuma tradução escolhida.',
     add_one: 'Adicionar {{count, number}} termo ao glossário',
     add_other: 'Adicionar {{count, number}} termos ao glossário',
     added_one: '{{count, number}} termo adicionado a “{{name}}”',
     added_other: '{{count, number}} termos adicionados a “{{name}}”',
-    presetGone: 'O preset deste job (“{{name}}”) não existe mais.',
+    presetGone: 'O preset desta tarefa (“{{name}}”) não existe mais.',
     lines_one: 'em {{count, number}} fala',
     lines_other: 'em {{count, number}} falas',
     unmatched_one: '{{count, number}} fala reformulou',
@@ -768,8 +768,8 @@ export const common: LocaleShape<typeof en> = {
   },
   fileCheck: {
     heading: 'Verificação do arquivo',
-    encHeading: 'Encoding',
-    enc: 'Detectado como {{name}}',
+    encHeading: 'Codificação',
+    enc: 'Detectada como {{name}}',
     bom: 'com BOM',
     conf: {
       certain: 'Certeza',
@@ -778,17 +778,17 @@ export const common: LocaleShape<typeof en> = {
       low: 'Confiança baixa'
     },
     lowWarn:
-      'Encoding incerto ({{name}}, pontuação {{score}}): letras acentuadas podem sair corrompidas. Salve o arquivo como UTF-8 num editor de texto e escolha-o de novo.',
+      'Codificação incerta ({{name}}, pontuação {{score}}). Os acentos podem sair errados. Salve o arquivo como UTF-8 num editor de texto e escolha-o de novo.',
     medWarn:
-      'Encoding ({{name}}) detectado com confiança média. Confira os acentos nas falas abaixo.',
+      'Codificação ({{name}}) detectada com confiança média. Confira os acentos nas falas abaixo.',
     eol: {
       lf: 'LF',
       crlf: 'CRLF',
       cr: 'CR',
       mixed: 'quebras de linha misturadas'
     },
-    diagHeading: 'Avisos do parser',
-    diagNone: 'Nenhum aviso do parser.',
+    diagHeading: 'Avisos do arquivo',
+    diagNone: 'Nenhum aviso no arquivo.',
     diagErrors_one: '{{count, number}} erro',
     diagErrors_other: '{{count, number}} erros',
     diagWarnings_one: '{{count, number}} aviso',
@@ -839,7 +839,7 @@ export const common: LocaleShape<typeof en> = {
       VTT_END_BEFORE_START: 'Uma fala termina antes de começar',
       VTT_EMPTY_CUE: 'Fala vazia',
       VTT_UNPARSEABLE_BLOCK: 'Um bloco não pôde ser lido',
-      SEG_MARKER_COLLISION: 'O texto parece um marcador interno'
+      SEG_MARKER_COLLISION: 'O texto parece um marcador usado pelo BakaSub'
     }
   },
   coverage: {
@@ -857,7 +857,7 @@ export const common: LocaleShape<typeof en> = {
       SKIPPED_FRAGMENT: 'Fragmento de karaokê (uma letra/sílaba por evento)',
       UNTRANSLATED_ORPHAN_TEXT: 'Texto sem tempo depois de uma linha em branco',
       UNTRANSLATED_BAD_TIMING: 'Não foi possível ler a linha de tempo',
-      UNTRANSLATED_MARKER_COLLISION: 'O texto parece um marcador interno',
+      UNTRANSLATED_MARKER_COLLISION: 'O texto parece um marcador usado pelo BakaSub',
       UNTRANSLATED_KARAOKE: 'Linha de karaokê (traduzir quebraria o tempo das sílabas)',
       UNTRANSLATED_BAD_EVENT: 'Linha de diálogo que não pôde ser lida',
       UNTRANSLATED_VALIDATION_FAILED: 'O modelo continuou quebrando a formatação',
@@ -867,7 +867,7 @@ export const common: LocaleShape<typeof en> = {
   opensubtitles: {
     title: 'Buscar no OpenSubtitles',
     description: 'Legendas deste vídeo para usar como origem da tradução.',
-    needsKey: 'O OpenSubtitles exige uma API key gratuita. Ela fica salva em Configurações.',
+    needsKey: 'O OpenSubtitles exige uma chave de API grátis. Ela fica salva em Configurações.',
     query: 'Título',
     season: 'Temporada',
     episode: 'Episódio',
@@ -888,9 +888,9 @@ export const common: LocaleShape<typeof en> = {
     useNamed: 'Usar {{name}}',
     downloading: 'Baixando…',
     syncNote:
-      'As marcadas com “Feita para este arquivo” foram feitas para este vídeo. As outras podem estar fora de sincronia; o BakaSub não ajusta o tempo.',
+      'Legendas sem a marca “Feita para este arquivo” podem estar fora de sincronia. O BakaSub não ajusta o tempo.',
     quotaNote:
-      'Os downloads têm limite diário; entre na sua conta do OpenSubtitles em Configurações para aumentá-lo.',
+      'Os downloads têm limite diário. Entre na sua conta do OpenSubtitles em Configurações para aumentá-lo.',
     remaining_one: 'Resta {{count, number}} download do OpenSubtitles hoje',
     remaining_other: 'Restam {{count, number}} downloads do OpenSubtitles hoje'
   },
@@ -904,8 +904,8 @@ export const common: LocaleShape<typeof en> = {
     notFound:
       '“{{query}}” não foi reconhecido. Busque o título acima ou continue sem contexto de mídia.',
     offline: 'Não foi possível acessar o TMDB. Você pode continuar sem contexto de mídia.',
-    noKey: 'Com uma key gratuita do TMDB, o BakaSub reconhece a obra e envia a sinopse à IA.',
-    addKey: 'Adicionar key do TMDB',
+    noKey: 'Com uma chave grátis do TMDB, o BakaSub reconhece a obra e envia a sinopse à IA.',
+    addKey: 'Adicionar chave do TMDB',
     recognized: 'Reconhecido pelo nome do arquivo',
     series: 'Série',
     movie: 'Filme',
@@ -929,7 +929,7 @@ export const common: LocaleShape<typeof en> = {
     range: 'Use um valor de {{min, number}} a {{max, number}}.',
     tabs: {
       general: 'Geral',
-      keys: 'Keys',
+      keys: 'Chaves',
       cache: 'Cache de tradução',
       tools: 'Ferramentas de vídeo',
       advanced: 'Avançado',
@@ -941,7 +941,7 @@ export const common: LocaleShape<typeof en> = {
       system: 'Igual ao do sistema',
       defaultPreset: 'Preset padrão',
       defaultPresetHint: 'Selecionado ao começar uma tradução.',
-      concurrency: 'Jobs ao mesmo tempo',
+      concurrency: 'Tarefas ao mesmo tempo',
       autoConfirm: 'Traduzir sem perguntar abaixo de',
       autoConfirmHint: 'Custo estimado. Deixe vazio para sempre perguntar.',
       always: 'Sempre perguntar',
@@ -950,8 +950,8 @@ export const common: LocaleShape<typeof en> = {
       verboseHint: 'Útil para relatar um problema.',
       notifications: 'Notificações do sistema',
       notificationsHint: 'Só aparecem com o BakaSub em segundo plano.',
-      notifyJob: 'Jobs',
-      notifyJobHint: 'Um arquivo terminou, falhou ou aguarda a confirmação do custo.',
+      notifyJob: 'Tarefas',
+      notifyJobHint: 'Um arquivo foi concluído, falhou ou aguarda a confirmação do custo.',
       notifyBatch: 'Lotes',
       notifyBatchHint: 'Uma por lote, quando termina ou aguarda confirmação.',
       notifyUpdate: 'Atualizações',
@@ -967,7 +967,7 @@ export const common: LocaleShape<typeof en> = {
       tmdbHint: 'Reconhece filmes e séries e envia a sinopse à IA.',
       opensubtitles: 'OpenSubtitles (opcional)',
       opensubtitlesHint: 'Busca legendas para vídeos que não têm nenhuma.',
-      opensubtitlesLabel: 'API key do OpenSubtitles',
+      opensubtitlesLabel: 'Chave de API do OpenSubtitles',
       opensubtitlesAccount: 'Conta (opcional)',
       opensubtitlesAccountHint:
         'Aumenta o limite diário de downloads. A senha fica guardada criptografada neste computador.',
@@ -979,10 +979,10 @@ export const common: LocaleShape<typeof en> = {
       connectedAs: 'Conectado como {{username}}',
       disconnect: 'Sair',
       opensubtitlesNoKeyring:
-        'Sem chaveiro no sistema, a API key e a senha ficam salvas sem proteção: quem acessar sua conta de usuário pode lê-las.'
+        'Seu sistema não tem chaveiro. A chave de API e a senha ficam sem proteção, e quem acessar sua conta de usuário pode lê-las.'
     },
     cache: {
-      body: 'As falas traduzidas ficam guardadas: traduzir de novo o mesmo arquivo, ou um parecido, sai quase de graça.',
+      body: 'As falas traduzidas ficam guardadas. Traduzir de novo o mesmo arquivo, ou um parecido, sai quase de graça.',
       size: 'Tamanho em disco',
       entries_one: '{{count, number}} fala',
       entries_other: '{{count, number}} falas',
@@ -991,9 +991,9 @@ export const common: LocaleShape<typeof en> = {
       prune: 'Remover falas não usadas há',
       days_one: 'mais de {{count, number}} dia',
       days_other: 'mais de {{count, number}} dias',
-      all: 'Limpar tudo',
+      all: 'Remover tudo',
       apply: 'Remover',
-      busy: 'Aguarde os jobs em andamento terminarem para limpar o cache.',
+      busy: 'Aguarde as tarefas em andamento terminarem para remover falas do cache.',
       done_one: '{{count, number}} fala removida.',
       done_other: '{{count, number}} falas removidas.'
     },
@@ -1004,27 +1004,27 @@ export const common: LocaleShape<typeof en> = {
     },
     advanced: {
       body: 'Como o BakaSub espaça e repete as requisições ao OpenRouter. Os padrões seguem os limites dele.',
-      quota: 'Modelos gratuitos hoje',
+      quota: 'Modelos grátis hoje',
       quotaValue: '{{used, number}} de {{limit, number}} requisições usadas',
-      quotaUnknown: 'Não foi possível verificar a cota dos modelos gratuitos.',
+      quotaUnknown: 'Não foi possível verificar a cota dos modelos grátis.',
       tierAuto: 'Detectado: {{tier}}',
       tier: {
         'under-10': 'menos de US$ 10 em créditos comprados (50 requisições/dia)',
         'over-10': 'US$ 10 ou mais comprados (1000 requisições/dia)',
         unknown: 'desconhecido (assumindo 50 requisições/dia)'
       },
-      freeTier: 'Patamar dos modelos gratuitos',
+      freeTier: 'Patamar dos modelos grátis',
       freeTierHint: 'Detectado pela sua conta. Mude só se estiver errado.',
       tierOptions: {
         auto: 'Automático',
         'under-10': 'Menos de US$ 10 comprados',
         'over-10': 'US$ 10 ou mais comprados'
       },
-      freeRpm: 'Requisições por minuto (modelos gratuitos)',
+      freeRpm: 'Requisições por minuto (modelos grátis)',
       freeRpmHint: 'Diminua se usar a mesma conta do OpenRouter em outros apps ao mesmo tempo.',
       paidRpm: 'Requisições por minuto (modelos pagos)',
       paidRpmHint:
-        'Use se um provedor pede com frequência para diminuir o ritmo. Vazio: sem limite.',
+        'Use se um provedor pede com frequência para diminuir o ritmo. Deixe vazio para não limitar.',
       noLimit: 'Sem limite',
       maxThrottled: 'Tentativas quando pedem para diminuir o ritmo',
       maxTransient: 'Tentativas após erros',
@@ -1036,27 +1036,28 @@ export const common: LocaleShape<typeof en> = {
       seconds: 's',
       parallel: 'Tradução em paralelo',
       parallelBody:
-        'Divide cada arquivo nas pausas entre falas e envia as partes ao mesmo tempo, cada uma com o contexto das falas anteriores. O custo não muda.',
+        'O arquivo é dividido em partes traduzidas ao mesmo tempo, cada uma com o contexto anterior. O custo não muda.',
       recommended: 'Recomendado: {{min, number}} a {{max, number}}',
       perJob: 'Requisições em paralelo por arquivo',
-      perJobLow: 'Tradução sequencial: bem mais lenta.',
-      perJobHigh: 'Mais cortes no arquivo: a tradução pode perder coerência.',
+      perJobLow: 'A tradução em sequência é bem mais lenta.',
+      perJobHigh: 'Com mais cortes no arquivo, a tradução pode perder coerência.',
       paidMaxInFlight: 'Requisições simultâneas (modelos pagos)',
-      paidMaxInFlightHint: 'Somando todos os jobs. Diminui sozinho se o provedor pedir calma.',
-      paidMaxInFlightLow: 'Limita o paralelismo quando há mais de um job rodando.',
+      paidMaxInFlightHint:
+        'Somando todas as tarefas. Cai sozinho se o provedor pedir para diminuir o ritmo.',
+      paidMaxInFlightLow: 'Limita o paralelismo quando há mais de uma tarefa em andamento.',
       paidMaxInFlightHigh:
         'Mais chance de o provedor pedir para diminuir o ritmo e de faltar saldo reservado no OpenRouter.',
-      freeMaxInFlight: 'Requisições simultâneas (modelos gratuitos)',
+      freeMaxInFlight: 'Requisições simultâneas (modelos grátis)',
       freeMaxInFlightHint:
-        'Somando todos os jobs. O OpenRouter aceita 20 por minuto nos gratuitos.',
-      freeMaxInFlightLow: 'Tradução sequencial: bem mais lenta.',
+        'Somando todas as tarefas. O OpenRouter aceita 20 por minuto nos modelos grátis.',
+      freeMaxInFlightLow: 'A tradução em sequência é bem mais lenta.',
       freeMaxInFlightHigh: 'Vai esbarrar no limite de 20 por minuto e gerar esperas.',
       requestCount_one: '{{count, number}} requisição',
       requestCount_other: '{{count, number}} requisições',
       starved_one:
-        '{{count, number}} job × {{requestText}} = {{wanted, number}}, acima do limite de {{limit, number}}. Algumas requisições vão esperar vaga.',
+        '{{count, number}} tarefa × {{requestText}} = {{wanted, number}}, acima do limite de {{limit, number}}. Algumas requisições vão esperar vaga.',
       starved_other:
-        '{{count, number}} jobs × {{requestText}} = {{wanted, number}}, acima do limite de {{limit, number}}. Algumas requisições vão esperar vaga.',
+        '{{count, number}} tarefas × {{requestText}} = {{wanted, number}}, acima do limite de {{limit, number}}. Algumas requisições vão esperar vaga.',
       restore: 'Restaurar padrões',
       restored: 'Padrões restaurados.'
     },
@@ -1076,10 +1077,10 @@ export const common: LocaleShape<typeof en> = {
       install: 'Reiniciar e atualizar',
       retry: 'Tentar de novo',
       failed: 'A atualização falhou. Nada foi alterado.',
-      unsupported: 'Esta versão não se atualiza pelo app. Baixe a nova na página da release.',
+      unsupported: 'Esta versão não se atualiza pelo app. Baixe a nova na página de download.',
       devBuild:
-        'Build de desenvolvimento: a atualização pelo app fica desligada e não mexe no BakaSub instalado.',
-      openRelease: 'Abrir a página da release',
+        'Versão de desenvolvimento. A atualização pelo app fica desligada e não mexe no BakaSub instalado.',
+      openRelease: 'Abrir a página de download',
       showNotes: 'Ver notas da versão',
       hideNotes: 'Ocultar notas da versão',
       autoCheck: 'Verificar atualizações automaticamente',
@@ -1093,13 +1094,13 @@ export const common: LocaleShape<typeof en> = {
         'Nada é baixado sem você decidir. O download e a reinicialização ficam em Configurações → Sobre.',
       dialogLater: 'Depois',
       dialogUpdate: 'Ver detalhes e atualizar',
-      jobsTitle: 'Há jobs em andamento',
+      jobsTitle: 'Há tarefas em andamento',
       jobsBody:
-        'Atualizar reinicia o BakaSub e interrompe os jobs em andamento. Depois, use “Tentar de novo” na Fila para retomar cada um.',
+        'Atualizar reinicia o BakaSub e interrompe as tarefas em andamento. Depois, retome cada uma com “Tentar de novo” na Fila.',
       jobsBack: 'Voltar',
       jobsConfirm: 'Interromper e atualizar',
       author: 'Feito por {{name}}',
-      checkUpdate: 'Verificar atualização',
+      checkUpdate: 'Verificar atualizações',
       repository: 'Repositório',
       coffee: 'Me pague um café',
       data: 'Pasta de dados',
@@ -1109,14 +1110,13 @@ export const common: LocaleShape<typeof en> = {
   },
   modelsPage: {
     keepOne: 'Mantenha pelo menos um modelo favorito.',
-    body: 'Os favoritos aparecem ao traduzir; escolha também o padrão. Preços do OpenRouter, por 1M tokens.',
+    body: 'Os favoritos aparecem ao traduzir. Escolha também o padrão. Preços do OpenRouter por 1M tokens.',
     refresh: 'Atualizar lista',
     updated: 'Lista de {{date}}',
     missingTitle: 'Não estão mais no OpenRouter',
     missingBody: 'Traduzir com estes favoritos vai falhar. Remova-os ou escolha outro padrão.',
     remove: 'Remover',
-    quota:
-      '{{remaining, number}} de {{limit, number}} requisições de modelos gratuitos restantes hoje'
+    quota: '{{remaining, number}} de {{limit, number}} requisições de modelos grátis restantes hoje'
   },
   languagesPage: {
     keepOne: 'Mantenha pelo menos um idioma de destino.',
@@ -1126,25 +1126,25 @@ export const common: LocaleShape<typeof en> = {
   help: {
     label: 'O que é isto?',
     preset:
-      'Um preset reúne como traduzir: instruções de estilo, glossário e temperatura. Os embutidos servem para tipos comuns de mídia; crie os seus em Presets.',
+      'Um preset reúne instruções de estilo, glossário e temperatura. Os embutidos cobrem os tipos comuns de mídia. Crie os seus em Presets.',
     model:
-      'O modelo de IA que traduz. Só seus favoritos aparecem; gerencie em Modelos. Preço, velocidade e qualidade variam muito: veja “Como escolher um modelo”.',
+      'O modelo de IA que traduz. Preço, velocidade e qualidade variam bastante (veja “Como escolher um modelo”). Só os favoritos aparecem. Gerencie em Modelos.',
     language: 'Só seus idiomas aparecem. Gerencie em Idiomas.',
     notes:
-      'Vão para a IA com cada parte do arquivo. Fatos curtos funcionam melhor: quem são os personagens, como falam, palavras a manter.',
+      'Vão para a IA com cada parte do arquivo. Prefira fatos curtos sobre os personagens, o jeito de falar e as palavras a manter.',
     temperature:
-      'Quão livre é a tradução, de 0 a 2. Baixa (0,1–0,3) fica literal e consistente; perto de 0,5 soa mais natural; acima de 1 começa a improvisar.',
+      'Quão livre é a tradução, de 0 a 2. De 0,1 a 0,3 fica literal e consistente. Perto de 0,5 soa mais natural. Acima de 1, começa a improvisar.',
     mediaType:
       'O tipo de mídia, com suas palavras (anime, sitcom, documentário…). Também vai para a IA como contexto.',
     prompt:
-      'Instruções de tom e registro (formal, casual, manter piadas, adaptar expressões…). As regras fixas que protegem tempo e formatação são adicionadas pelo BakaSub.',
+      'Instruções de tom e registro, como formal, casual, manter piadas ou adaptar expressões. O BakaSub já acrescenta as regras que protegem tempo e formatação.',
     glossary:
-      'Termos que a IA deve traduzir sempre do mesmo jeito (nomes, lugares, técnicas). Cada entrada precisa de uma tradução ou de uma regra, como “manter honoríficos”. Presets embutidos não têm glossário: duplique um ou crie um novo.',
+      'Termos que a IA deve traduzir sempre igual, como nomes e lugares. Cada um precisa de uma tradução ou de uma regra, como “manter honoríficos”. Presets embutidos não têm glossário. Duplique um ou crie o seu.',
     include:
-      'Envia à IA título, gêneros e sinopse (e a do episódio) para acertar nomes e tom. Só o título é enviado ao TMDB.',
+      'A IA recebe o título, os gêneros e as sinopses da obra e do episódio, para acertar nomes e tom. O TMDB recebe o título e, em séries, a temporada e o episódio.',
     concurrency:
-      'Mais jobs ao mesmo tempo terminam antes, mas dividem os mesmos limites do OpenRouter.',
-    autoConfirm: 'Jobs que começam sem perguntar continuam mostrando a estimativa na fila.',
+      'Mais tarefas ao mesmo tempo terminam antes, mas dividem os mesmos limites do OpenRouter.',
+    autoConfirm: 'Tarefas que começam sem perguntar continuam mostrando a estimativa na fila.',
     sourceLangs:
       'Quando um vídeo tem várias faixas de legenda, o BakaSub usa como origem o primeiro idioma desta lista.',
     track: 'A faixa que será traduzida. Faixas em imagem (PGS, VobSub) não são aceitas.'
@@ -1154,7 +1154,7 @@ export const common: LocaleShape<typeof en> = {
   presets: {
     copyOf: '{{name}} (cópia)',
     copyOfN: '{{name}} (cópia {{n}})',
-    body: 'Como a IA deve traduzir: tom, glossário de nomes e termos, e quanta liberdade ela tem.',
+    body: 'Definem o tom da tradução, o glossário de nomes e termos e a liberdade da IA.',
     new: 'Novo preset',
     import: 'Importar',
     exportPlain: 'Exportar',
@@ -1166,12 +1166,12 @@ export const common: LocaleShape<typeof en> = {
     custom: 'Seus presets',
     noCustom: 'Você ainda não tem presets próprios. Crie um ou duplique um embutido.',
     select: 'Selecionar para exportar',
-    readOnly: 'Presets embutidos não podem ser alterados; duplique para ter sua versão.',
+    readOnly: 'Presets embutidos não podem ser alterados. Duplique para ter sua versão.',
     copiedFrom: 'Copiado de {{name}}',
     duplicate: 'Duplicar',
     delete: 'Excluir',
     deleteTitle: 'Excluir “{{name}}”?',
-    deleteBody: 'Jobs que já o usaram mantêm as configurações.',
+    deleteBody: 'Tarefas que já o usaram mantêm as configurações.',
     save: 'Salvar preset',
     saved: 'Preset salvo.',
     discard: 'Descartar alterações',
@@ -1183,7 +1183,7 @@ export const common: LocaleShape<typeof en> = {
       prompt: 'Instruções de estilo',
       promptHint: '{{used, number}}/{{max, number}}',
       promptLanguageTip:
-        'Escreva em inglês, qualquer que seja o idioma de destino: os modelos seguem instruções em inglês com mais precisão.'
+        'Escreva em inglês, qualquer que seja o idioma de destino. Os modelos seguem instruções em inglês com mais precisão.'
     },
     error: {
       required: 'Obrigatório.',
@@ -1235,13 +1235,13 @@ export const common: LocaleShape<typeof en> = {
     naming: {
       label: 'Nome dos arquivos',
       player: 'Compatível com player',
-      playerHint: 'Episodio.en.ass: os players carregam sozinhos.',
+      playerHint: 'Ex.: Episodio.en.ass. Os players carregam sozinhos.',
       track: 'Com o id da faixa',
-      trackHint: 'Episodio.3.en.ass: sempre único, mas os players não carregam sozinhos.',
+      trackHint: 'Ex.: Episodio.3.en.ass. Sempre único, mas os players não carregam sozinhos.',
       ambiguous_one:
-        'Em {{count, number}} arquivo, faixas no mesmo idioma recebem um número (Episodio.en.1.ass), e os players podem não carregá-las sozinhos.',
+        '{{count, number}} arquivo tem faixas no mesmo idioma. Elas ganham um número (Episodio.en.1.ass) e podem não carregar sozinhas no player.',
       ambiguous_other:
-        'Em {{count, number}} arquivos, faixas no mesmo idioma recebem um número (Episodio.en.1.ass), e os players podem não carregá-las sozinhos.'
+        '{{count, number}} arquivos têm faixas no mesmo idioma. Elas ganham um número (Episodio.en.1.ass) e podem não carregar sozinhas no player.'
     },
     needTrack: 'Escolha pelo menos uma faixa.'
   },
@@ -1255,7 +1255,7 @@ export const common: LocaleShape<typeof en> = {
     },
     tracks: {
       heading: 'Escolha as faixas a salvar',
-      body: 'Por padrão, todas as faixas de texto são salvas; legendas em imagem não podem ser extraídas. Ajuste por tipo de faixa ou por arquivo.',
+      body: 'Todas as faixas de texto vêm marcadas. Legendas em imagem não podem ser extraídas. Ajuste por tipo de faixa ou por arquivo.',
       kinds: 'Tipos de faixa',
       perFile: 'Arquivos',
       count_one: '{{selected, number}} de {{count, number}} faixa',
@@ -1268,7 +1268,7 @@ export const common: LocaleShape<typeof en> = {
       review_other: '{{count, number}} faixas de {{fileText}} serão salvas.'
     },
     error: {
-      item: 'O lote não foi criado: corrija {{file}}.',
+      item: 'O lote não foi criado. Corrija {{file}}.',
       fix: 'Ir para as faixas'
     },
     start_one: 'Extrair {{count, number}} arquivo',
@@ -1299,7 +1299,7 @@ export const common: LocaleShape<typeof en> = {
     steps: { files: 'Arquivos', pairing: 'Pareamento', output: 'Saída' },
     files: {
       heading: 'Escolha os vídeos e as legendas',
-      body: 'Uma pasta ou vários arquivos com os vídeos (.mkv) e as legendas (.srt, .ass, .ssa, .vtt). O pareamento é feito pelo nome ou por temporada e episódio.',
+      body: 'Uma pasta ou vários arquivos, com vídeos (.mkv) e legendas (.srt, .ass, .ssa, .vtt). O pareamento usa o nome ou a temporada e o episódio.',
       none: 'Nenhum vídeo (.mkv) encontrado.'
     },
     status: {
@@ -1343,18 +1343,18 @@ export const common: LocaleShape<typeof en> = {
       heading: 'Onde salvar',
       next: 'Sem pasta de saída, cada vídeo novo é salvo ao lado do original.',
       collision_one:
-        '{{count, number}} nome se repete na pasta de saída; um número é acrescentado aos seguintes:',
+        '{{count, number}} nome se repete na pasta de saída. Os seguintes ganham um número:',
       collision_other:
-        '{{count, number}} nomes se repetem na pasta de saída; um número é acrescentado aos seguintes:',
+        '{{count, number}} nomes se repetem na pasta de saída. Os seguintes ganham um número:',
       space:
-        'Cada vídeo é copiado por inteiro: é preciso espaço livre equivalente ao tamanho de todos eles.',
+        'Cada vídeo é copiado por inteiro. Você precisa de espaço livre igual ao tamanho de todos eles.',
       subs_one: '{{count, number}} legenda',
       subs_other: '{{count, number}} legendas',
       review_one: '{{count, number}} vídeo com {{subText}} será criado.',
       review_other: '{{count, number}} vídeos com {{subText}} serão criados.'
     },
     error: {
-      item: 'O lote não foi criado: corrija {{file}}.',
+      item: 'O lote não foi criado. Corrija {{file}}.',
       fix: 'Ir para o pareamento'
     },
     start_one: 'Criar {{count, number}} vídeo',
@@ -1381,7 +1381,7 @@ export const common: LocaleShape<typeof en> = {
     }
   },
   muxPage: {
-    body: 'Adicione legendas a um vídeo. O resultado é uma cópia; o original não muda.',
+    body: 'Adicione legendas a um vídeo. O resultado é uma cópia, e o original não muda.',
     video: 'Vídeo',
     subtitles: 'Legendas para adicionar',
     add: 'Adicionar arquivos de legenda',
@@ -1401,7 +1401,7 @@ export const common: LocaleShape<typeof en> = {
     max: 'No máximo 32 legendas.'
   },
   logsPage: {
-    body: 'O que o BakaSub fez, com o mais recente embaixo. Keys e outros segredos nunca entram no log.',
+    body: 'O que o BakaSub fez, com o mais recente embaixo. Chaves e outros segredos nunca entram no log.',
     live: 'Ao vivo',
     level: 'Nível',
     levels: {
@@ -1412,14 +1412,14 @@ export const common: LocaleShape<typeof en> = {
     },
     scope: 'Área',
     allScopes: 'Todas as áreas',
-    job: 'Job {{id}}',
-    filteredJob: 'Só o job: {{name}}',
-    clearJob: 'Mostrar todos os jobs',
+    job: 'Tarefa {{id}}',
+    filteredJob: 'Só a tarefa: {{name}}',
+    clearJob: 'Mostrar todas as tarefas',
     openFolder: 'Abrir pasta de logs',
     export: 'Exportar logs',
     exported: 'Logs exportados.',
     empty: 'Nenhuma linha de log corresponde aos filtros.',
-    jobEmpty: 'Nenhuma linha de log deste job; elas podem ter sido rotacionadas ou apagadas.',
+    jobEmpty: 'Nenhuma linha de log desta tarefa. Elas podem ter sido rotacionadas ou apagadas.',
     loading: 'Lendo o log…',
     loadFailed: 'Não foi possível ler o log.',
     details: 'Detalhes',

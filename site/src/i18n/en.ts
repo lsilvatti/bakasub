@@ -5,7 +5,7 @@
 export const en = {
   'meta.title': 'BakaSub: AI subtitle translator for MKV',
   'meta.description':
-    'Extract, translate with AI and re-mux the subtitles of your .mkv videos, from a desktop app, on your own machine.',
+    'Extract, translate with AI and mux the subtitles of your .mkv videos, from a desktop app, on your own machine.',
   'nav.home': 'BakaSub home',
   'nav.docs': 'Docs',
   'nav.docsLabel': 'Docs',
@@ -14,16 +14,15 @@ export const en = {
   'nav.primary': 'Main',
   'nav.language': 'Language',
   'hero.kicker': 'AI subtitle translator',
-  // U+2011 non-breaking hyphen: keeps "re‑mux" on one line at narrow widths.
-  'hero.titleStrong': 'Extract, translate with AI and re\u2011mux',
+  'hero.titleStrong': 'Extract, translate with AI and mux',
   'hero.titleRest': 'the subtitles of your .mkv videos.',
   'hero.lead':
-    'A desktop app that runs on your own machine. Bring your OpenRouter key. The video is never uploaded; the subtitle text goes to OpenRouter.',
+    'A desktop app that runs on your own machine with your OpenRouter key. The video is never uploaded, but the subtitle text goes to OpenRouter.',
   'download.windows': 'Download for Windows (.exe)',
   'download.linux': 'Download for Linux (.AppImage)',
   'download.others': 'Other versions',
   'download.mobile':
-    'BakaSub is a desktop app for Windows and Linux: open this page on your computer to download it.',
+    'BakaSub is a desktop app for Windows and Linux. Open this page on your computer to download it.',
   'download.version': 'Version {version}',
   'hero.source': 'View source',
   'hero.platforms': 'Windows x64 · Linux x64 · Free and open source',
@@ -40,8 +39,7 @@ export const en = {
   'screenshots.wizard.caption': 'Translation wizard',
   'screenshots.wizard.alt': 'The translation wizard picking a subtitle track from an .mkv file.',
   'screenshots.cost.caption': 'Cost estimate',
-  'screenshots.cost.alt':
-    'Preflight screen with token count, cache hit rate and the estimated cost.',
+  'screenshots.cost.alt': 'Cost review with the line and token counts and the estimated cost.',
   'screenshots.queue.caption': 'Job queue',
   'screenshots.queue.alt': 'The job queue with translations running, waiting and finished.',
   'screenshots.tmdb.caption': 'TMDB context',
@@ -63,13 +61,13 @@ export const en = {
     'A token count and a price estimate from live OpenRouter pricing, plus a list of what will not be translated.',
   'features.memory.title': 'Remembers what it translated',
   'features.memory.body':
-    'Translated lines are kept in a local cache, so reprocessing a file, or another one with the same lines, is nearly free.',
+    'Translated lines are kept in a local cache. Reprocessing a file, or another one with the same lines, is nearly free.',
   'features.opensubtitles.title': 'Works when the video has no subtitle',
   'features.opensubtitles.body':
     'Bring your own subtitle file or search OpenSubtitles from the app, then translate it like any other.',
   'features.tmdb.title': 'Knows what you are watching',
   'features.tmdb.body':
-    'It reads the release name and can pull the synopsis and episode details from TMDB to improve the translation.',
+    'It reads the file name and can pull the synopsis and episode details from TMDB to improve the translation.',
   'features.presets.title': 'Keeps your terms consistent',
   'features.presets.body':
     'Presets for Movie, Series, Anime, Documentary or your own, and a glossary for names, honorifics and jargon.',
@@ -90,10 +88,10 @@ export const en = {
     'Pick a text subtitle track from the .mkv and pull it out with mkvtoolnix.',
   'pipeline.translate.title': 'Translate',
   'pipeline.translate.body':
-    'The text lines go to the OpenRouter model you chose, with neighboring lines as context. Lines already in the cache are not sent again.',
-  'pipeline.remux.title': 'Re\u2011mux',
+    'The lines go to the OpenRouter model you chose, with neighboring lines as context. Lines already in the cache are not sent again.',
+  'pipeline.remux.title': 'Mux',
   'pipeline.remux.body':
-    'Mux the translated track back into the video, keeping the other tracks and the attached fonts, or just save the subtitle file.',
+    'Embed the translated track in the video, keeping the other tracks and the attached fonts. Or just save the subtitle file.',
   'pipeline.stepLabel': 'Step',
   'privacy.kicker': 'Privacy',
   'privacy.title': 'Your machine, your key, your files',
@@ -110,13 +108,13 @@ export const en = {
     'Your key is stored encrypted with the OS keyring when there is one. Settings, cache and logs live in your user data folder.',
   'privacy.sentTitle': 'What does leave your computer',
   'privacy.sent.openrouter':
-    'OpenRouter receives the subtitle text to translate with neighboring lines as context, your notes, the preset instructions and glossary, and the TMDB synopsis if you include it. Timestamps and tags are not sent.',
+    'OpenRouter receives the subtitle text to translate, with neighboring lines as context. It also receives your notes, the preset instructions and glossary, and the TMDB synopsis if you include it. Timestamps and tags are not sent.',
   'privacy.sent.tmdb':
-    'TMDB receives the title parsed from the file name, only if you add a TMDB key.',
+    'TMDB is contacted only if you add a TMDB key. It receives the title parsed from the file name, or the one you type, and, for series, the season and episode.',
   'privacy.sent.opensubtitles':
-    'OpenSubtitles, only if you add its key and open its search, receives the title, season and episode parsed from the file name, a fingerprint of the video (its size and a checksum of its first and last 64 KiB) and, if you signed in, your account credentials.',
+    'OpenSubtitles is contacted only if you add its key and open its search. It receives the title, season and episode parsed from the file name, plus a fingerprint of the video (its size and a checksum of its first and last 64 KiB). If you signed in, it also receives your account credentials.',
   'privacy.sent.github':
-    "GitHub is contacted to check for app updates and to read the manifest of the mkvtoolnix and ffmpeg downloads. The tools come from their publishers' sites and are checked against the SHA-256 in that manifest.",
+    "GitHub is contacted to check for app updates and to read the download list for mkvtoolnix and ffmpeg. The tools come from their publishers' sites and are checked against the SHA-256 in that list.",
   'privacy.guideLink': 'Read the full privacy notes in the user guide'
 } as const
 

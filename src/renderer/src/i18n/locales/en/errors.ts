@@ -4,14 +4,15 @@ import type { ErrorCode } from '@shared/error-codes'
 const codes = {
   NETWORK: 'Could not reach the server. Check your internet connection and try again.',
   INVALID_MANIFEST: 'The download list for the tools is invalid. Try again later.',
-  CHECKSUM_MISMATCH: 'The downloaded file did not pass the integrity check and was discarded.',
-  EXTRACT_FAILED: 'The downloaded tool could not be unpacked.',
+  CHECKSUM_MISMATCH:
+    'The downloaded file did not pass the integrity check and was discarded. Install it again.',
+  EXTRACT_FAILED: 'The downloaded tool could not be unpacked. Install it again.',
   PROBE_FAILED: 'The installed tool did not start. Reinstall it from Settings.',
-  PROCESS_TIMEOUT: 'An external tool took too long and was stopped.',
+  PROCESS_TIMEOUT: 'A video tool took too long and was stopped. Try again.',
   UNSUPPORTED_PLATFORM: 'This tool is not available for your system.',
-  SIDECAR_BUSY: 'The tools are already being installed.',
+  SIDECAR_BUSY: 'The video tools are already being installed. Wait for them to finish.',
   SIDECAR_MISSING: 'mkvtoolnix is not installed. Install it to work with video files.',
-  UNKNOWN_TOOL: 'Unknown tool.',
+  UNKNOWN_TOOL: 'Unknown tool. Details are in the logs.',
   CANCELLED: 'Cancelled.',
   MEMORY_BUSY: 'The translation cache is busy. Try again when the running jobs finish.',
   LLM_AUTH: 'OpenRouter rejected the API key. Check it in Settings.',
@@ -19,46 +20,49 @@ const codes = {
   LLM_BAD_REQUEST: 'The model rejected the request. Try another model.',
   LLM_UNAVAILABLE: 'The model is unavailable right now. Retry later or pick another model.',
   LLM_DAILY_LIMIT:
-    'Daily limit for free models reached. It resets at 00:00 UTC; what was already translated is kept, so retrying later continues from there.',
+    'You reached the daily limit for free models. It resets at 00:00 UTC. Translated lines are saved, so retry then to continue.',
   LLM_UNKNOWN_MODEL: 'This model is no longer available on OpenRouter. Pick another one.',
   LLM_TOO_MANY_FAILURES: 'Too many lines failed to translate. Try another model or preset.',
   LLM_NO_ENDPOINT:
-    'No OpenRouter provider accepted this model for your account. Check the provider restrictions in your OpenRouter privacy settings (allowed/ignored providers, ZDR) or pick another model.',
+    'No OpenRouter provider accepted this model for your account. Check allowed providers, ignored providers and ZDR in your OpenRouter privacy settings, or pick another model.',
   LLM_REASONING_BUDGET:
     'The model spent its whole output budget on reasoning and returned no translation. Pick another model.',
   INVALID_PATH: 'This file or folder cannot be used. Choose it again.',
-  DISK_FULL: 'Not enough free disk space for the output.',
-  PRESET_NOT_FOUND: 'This preset no longer exists.',
-  PRESET_IN_USE: 'This preset is used by a queued or running job.',
-  PRESET_NAME_TAKEN: 'A preset with this name already exists.',
+  DISK_FULL: 'Not enough free disk space for the output. Free up space or pick another folder.',
+  PRESET_NOT_FOUND: 'This preset no longer exists. Choose another one.',
+  PRESET_IN_USE:
+    'A queued or running job uses this preset. Wait for it to finish or cancel the job.',
+  PRESET_NAME_TAKEN: 'A preset with this name already exists. Use another name.',
   PRESET_READ_ONLY: 'Built-in presets cannot be changed. Duplicate it to edit a copy.',
-  MODEL_NOT_SET: 'Choose a model first: star one in Models and make it the default.',
-  INVALID_PRESET_FILE: 'This is not a valid BakaSub presets file.',
-  INVALID_INPUT: 'Some of the information sent was invalid.',
-  JOB_NOT_FOUND: 'This job no longer exists.',
-  JOB_INVALID_STATE: 'This action is not available for the job right now.',
-  BATCH_NOT_FOUND: 'This batch no longer exists.',
-  MEDIA_TOOL_FAILED: 'mkvtoolnix could not process this file.',
-  INVALID_SUBTITLE: 'This subtitle file could not be read.',
+  MODEL_NOT_SET: 'Choose a model first. In Models, add one to favorites and make it the default.',
+  INVALID_PRESET_FILE: 'This is not a BakaSub presets file. Choose a .json exported by the app.',
+  INVALID_INPUT: 'Some of the information is not valid. Check what you entered and try again.',
+  JOB_NOT_FOUND: 'This job no longer exists. Check the Queue.',
+  JOB_INVALID_STATE:
+    'This action is not available for the job right now. Check its status in the Queue.',
+  BATCH_NOT_FOUND: 'This batch no longer exists. Check the Queue.',
+  MEDIA_TOOL_FAILED: 'mkvtoolnix could not process this file. Details are in the logs.',
+  INVALID_SUBTITLE: 'This subtitle file could not be read. Choose another file.',
   CLEANUP_REMOVED_ALL:
     'Cleanup would remove every line of this subtitle. Create the job again with fewer cleanup options.',
   SETTINGS_CONFLICT:
     'The default model and language must stay in your lists. Pick another default before removing it.',
   TARGET_LANG_NOT_SET:
-    'Choose a target language first: add one in Languages and make it the default.',
+    'Choose a target language first. Add one in Languages and make it the default.',
   TMDB_AUTH: 'TMDB rejected the key. Check it in Settings.',
-  TMDB_KEY_MISSING: 'Add a TMDB key in Settings to look up titles. It is optional.',
+  TMDB_KEY_MISSING: 'Add a TMDB key in Settings to look up movies and series. It is optional.',
   OPENSUBTITLES_AUTH:
     'OpenSubtitles rejected the API key or the account. Check them in Settings (the account takes your username, not your email).',
   OPENSUBTITLES_KEY_MISSING: 'Add an OpenSubtitles API key in Settings to search for subtitles.',
   OPENSUBTITLES_QUOTA:
-    'The OpenSubtitles download limit for today was reached. Try again tomorrow, or sign in to your account in Settings for a bigger limit.',
+    'You reached today’s OpenSubtitles download limit. Try tomorrow, or sign in to your account in Settings to raise it.',
   OPENSUBTITLES_UNAVAILABLE: 'OpenSubtitles is down right now. Try again later.',
   URL_NOT_ALLOWED: 'This link cannot be opened from BakaSub.',
-  UPDATE_UNSUPPORTED: 'Updates are only installed on an AppImage or the Windows installer.',
-  UPDATE_NOT_READY: 'No update is ready to install.',
+  UPDATE_UNSUPPORTED:
+    'Updates are only installed on an AppImage or the Windows installer. Get the new version from the download page.',
+  UPDATE_NOT_READY: 'No update is ready to install. Check for updates in Settings → About.',
   UPDATE_JOBS_ACTIVE: 'Jobs are running. Confirm to interrupt them and install the update.',
-  FORBIDDEN: 'The request was blocked.',
+  FORBIDDEN: 'The request was blocked. Reload BakaSub.',
   INTERNAL: 'Something went wrong inside BakaSub. Details are in the logs.'
 } satisfies Record<ErrorCode, string>
 

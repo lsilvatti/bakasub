@@ -8,13 +8,13 @@ OpenRouter limits how often you can call some models. BakaSub keeps track of tho
 
 - **20 requests per minute**;
 - **50 requests per day** if you have bought less than US$ 10 of OpenRouter credits in total;
-- **1000 requests per day** once you have bought US$ 10 or more (this is about credits bought at any time, not your current balance).
+- **1000 requests per day** once you have bought US$ 10 or more (this counts credits bought at any time, not your current balance).
 
 The daily count resets at **00:00 UTC**. BakaSub reads your tier from OpenRouter, so you don't need to tell it whether you have added credits.
 
 **Paid models** have no limit from OpenRouter itself. The company that runs the model can still be busy and ask BakaSub to slow down for a moment.
 
-How many requests does a file take? Roughly one per 40 lines that are not in the translation cache, plus a few more to fix lines the model got wrong. A 24-minute episode is usually 8 to 12 requests. Before translating, BakaSub shows how many requests the job needs and how many you have left today, and asks you to confirm when there aren't enough.
+How many requests does a file take? Roughly one per 40 lines that are not in the translation cache, plus a few more to fix lines the model got wrong. A 24-minute episode is usually 8 to 12 requests. Before translating, BakaSub shows how many requests the job needs and how many you have left today. It asks you to confirm when there aren't enough.
 
 ## What you may see in the queue
 
@@ -24,21 +24,21 @@ How many requests does a file take? Roughly one per 40 lines that are not in the
 
 ## Parallel translation
 
-To go faster, BakaSub splits the file into a few stretches and translates them at the same time. Each stretch runs in order, with the context of the previous lines, and the cuts land on pauses between lines, where context matters least. Cost stays the same: the same lines, the same number of requests.
+To go faster, BakaSub splits the file into parts and translates several at once. Each part runs in order, with the context of the previous lines. Cuts fall on pauses between lines, where context matters least. Cost stays the same, with the same lines and the same number of requests.
 
-If a provider asks to slow down, or OpenRouter's reserved balance can't cover that many requests at once, BakaSub lowers the parallelism by itself and speeds up again once things calm down.
+BakaSub lowers the parallelism by itself if a provider asks to slow down. It does the same if OpenRouter's reserved balance can't cover that many requests. Later, it speeds up again.
 
-Lines that were already translated are never lost. They are saved as the job goes, so retrying a failed job continues where it stopped and doesn't pay for them again.
+Lines that were already translated are never lost. They are saved as the job goes. Retrying a failed job continues where it stopped and doesn't pay for them again.
 
 ## When a job stops
 
-- **Daily limit for free models reached**: wait until 00:00 UTC and retry the job, use a paid model, or add credits (from US$ 10, free models allow 1000 requests per day).
+- **You reached the daily limit for free models**: wait until 00:00 UTC and retry the job. You can also use a paid model or add credits. From US$ 10, free models allow 1000 requests per day.
 - **The model is unavailable right now**: the provider kept failing after every retry. Retry later or pick another model.
 - **Your OpenRouter credits ran out**: add credits and retry the job.
 
 ## Advanced settings
 
-In **Settings → Advanced** you can change how BakaSub paces and retries requests. The defaults match OpenRouter's limits; change them only if you see a reason to.
+In **Settings → Advanced** you can change how BakaSub paces and retries requests. The defaults match OpenRouter's limits. Change them only if you have a reason to.
 
 | Setting                                    | Default    | When to change it                                                              |
 | ------------------------------------------ | ---------- | ------------------------------------------------------------------------------ |

@@ -82,12 +82,12 @@ export const common = {
     checking: 'Checking…',
     howTo: 'How to get one',
     noKeyring:
-      'With no system keyring, the key is stored unprotected: anyone with access to your user account could read it.'
+      'Your system has no keyring. The key is stored unprotected, so anyone with access to your user account can read it.'
   },
   models: {
     search: 'Search models',
     empty: 'No model matches.',
-    offline: 'OpenRouter unreachable: showing the saved list.',
+    offline: 'OpenRouter unreachable. Showing the saved list.',
     loading: 'Loading models from OpenRouter…',
     loadFailed: 'Could not load the model list.',
     favorite: 'Add to favorites',
@@ -99,9 +99,9 @@ export const common = {
     perMillion: '${{input}} in · ${{output}} out per 1M tokens',
     context: '{{k, number}}k context',
     moderated: 'Moderated',
-    moderatedHint: 'The provider filters content; some lines may stay untranslated.',
+    moderatedHint: 'The provider filters content, so some lines may stay untranslated.',
     structured: 'Reliable JSON',
-    structuredHint: 'Structured output: fewer retries.',
+    structuredHint: 'Answers in the right format, so it needs fewer retries.',
     sort: {
       label: 'Sort',
       catalog: 'OpenRouter order',
@@ -150,13 +150,13 @@ export const common = {
     },
     key: {
       heading: 'Connect your OpenRouter account',
-      body: 'BakaSub translates through OpenRouter. Paste your API key: it is checked and stored encrypted on this computer.',
+      body: 'BakaSub translates through OpenRouter. Paste your API key. It is checked and stored encrypted on this computer.',
       label: 'OpenRouter API key'
     },
     models: {
       heading: 'Pick the models you want to use',
-      body: 'Starred models are offered when translating. Choose a default too; you can change them later in Models.',
-      needOne: 'Star at least one model to continue.'
+      body: 'Your favorites are offered when translating. Choose a default too. You can change both later in Models.',
+      needOne: 'Add at least one model to favorites to continue.'
     },
     languages: {
       heading: 'Which languages do you translate into?',
@@ -164,13 +164,13 @@ export const common = {
       needOne: 'Choose at least one language to continue.'
     },
     tools: {
-      heading: 'Tools for video files',
-      body: 'mkvtoolnix is needed to extract and embed subtitles in .mkv files. BakaSub downloads it for you, with your confirmation. Subtitle files work without it.',
+      heading: 'Video tools',
+      body: 'mkvtoolnix extracts and embeds subtitles in .mkv videos. BakaSub downloads it only if you confirm. Subtitle files work without it.',
       ready: 'All tools are installed.',
       install: 'Install tools',
       installing: 'Installing…',
       declined: 'Installation cancelled. You can install the tools later in Settings.',
-      offline: 'The tool list could not be updated; install may fail while offline.',
+      offline: 'The tool list could not be updated. Installing may fail while you are offline.',
       phase: {
         downloading: 'Downloading',
         extracting: 'Unpacking',
@@ -186,7 +186,7 @@ export const common = {
     },
     tmdb: {
       heading: 'Recognize what you translate (optional)',
-      body: 'With a free TMDB key, BakaSub recognizes the movie or show from the file name and gives the AI its synopsis, which improves names and tone.',
+      body: 'With a free TMDB key, BakaSub recognizes the title and sends its synopsis to the AI, which improves names and tone.',
       label: 'TMDB key',
       attribution: 'This product uses the TMDB API but is not endorsed or certified by TMDB.'
     }
@@ -194,7 +194,7 @@ export const common = {
   translate: {
     steps: { file: 'File', track: 'Track', preset: 'Preset & context', output: 'Output' },
     stepsLabel: 'Steps',
-    fileChanged: 'The file changed: review the next steps.',
+    fileChanged: 'The file changed. Review the next steps.',
     summary: {
       title: 'Summary',
       file: 'File',
@@ -264,7 +264,7 @@ export const common = {
       },
       suggestedByName: 'Suggested: the preset name matches the media',
       useSuggestion: 'Back to the suggestion ({{preset}})',
-      noSuggestion: 'No TMDB work: using the default preset.',
+      noSuggestion: 'No TMDB title. Using the default preset.',
       preset: 'Preset',
       builtin: 'Built-in',
       temperature: 'Temperature',
@@ -278,7 +278,7 @@ export const common = {
       notes: 'Notes for the translator (optional)',
       notesCount: '{{used, number}}/{{max, number}}',
       notesTooLong: 'Too long: {{used, number}}/{{max, number}} characters.',
-      notesPlaceholder: 'e.g. Frieren is an elf mage; keep honorifics like -san.'
+      notesPlaceholder: 'e.g. Frieren is an elf mage. Keep honorifics like -san.'
     },
     output: {
       heading: 'Where to save',
@@ -294,12 +294,13 @@ export const common = {
         mux: 'MKV with the subtitle embedded',
         muxHint: 'A new MKV with the translated track. The original is not touched.',
         subtitle: 'Subtitle only (for players)',
-        subtitleHint: 'Just the subtitle file, next to the video: faster and no extra disk space.',
+        subtitleHint:
+          'Just the subtitle file, next to the video. Faster, with no extra disk space.',
         both: 'Both',
         bothHint: 'The new MKV and the separate subtitle file.'
       },
       playersNote:
-        'Players load the subtitle on their own when it has the video’s name and sits in the same folder (e.g. Episode.mkv and Episode.pt-BR.ass).',
+        'Players load a subtitle on their own if it shares the video’s name and folder (e.g. Episode.mkv and Episode.pt-BR.ass).',
       previewLabel: 'Files that will be written',
       preview_one: 'Will be saved as',
       preview_other: 'Will be saved as',
@@ -333,7 +334,7 @@ export const common = {
     steps: {
       files: 'Files',
       tracks: 'Tracks',
-      works: 'Works',
+      works: 'Titles',
       preset: 'Preset & context',
       output: 'Output',
       review: 'Review cost',
@@ -346,16 +347,16 @@ export const common = {
       nothing: 'All cached',
       empty: 'Nothing to send',
       dynamic: 'Variable price',
-      approx: 'approximate (estimated tokenizer)',
+      approx: 'approximate token count',
       quota: "The free model's daily quota may not be enough for every file.",
       pending_one:
-        '{{count, number}} file still being prepared; it shows up here when its estimate is ready.',
+        '{{count, number}} file still being prepared. It shows up here when its estimate is ready.',
       pending_other:
-        '{{count, number}} files still being prepared; they show up here when their estimates are ready.'
+        '{{count, number}} files still being prepared. They show up here when their estimates are ready.'
     },
     files: {
       heading: 'Choose the files',
-      body: 'A folder or several files: videos (.mkv) or subtitle files (.srt, .ass, .ssa, .vtt).',
+      body: 'A folder or several files, with videos (.mkv) or subtitle files (.srt, .ass, .ssa, .vtt).',
       drop: 'Drop files here, or choose a folder',
       folder: 'Choose a folder',
       files: 'Choose files',
@@ -365,9 +366,9 @@ export const common = {
       fromFiles_one: '{{count, number}} file',
       fromFiles_other: '{{count, number}} files',
       reading: 'Reading the files…',
-      identifying: 'Recognizing the works on TMDB…',
+      identifying: 'Recognizing the titles on TMDB…',
       none: 'No video (.mkv) or subtitle file was found.',
-      truncated: 'More than 2,000 files: only the first ones are listed.',
+      truncated: 'More than 2,000 files. Only the first ones are listed.',
       rejected_one: '{{count, number}} file was refused:',
       rejected_other: '{{count, number}} files were refused:',
       both: 'This folder has videos and subtitle files. Translate:',
@@ -383,15 +384,15 @@ export const common = {
       attention_other: '{{count, number}} need you',
       out_one: '{{count, number}} left out',
       out_other: '{{count, number}} left out',
-      works_one: '{{count, number}} work recognized',
-      works_other: '{{count, number}} works recognized'
+      works_one: '{{count, number}} title recognized',
+      works_other: '{{count, number}} titles recognized'
     },
     problem: {
       'no-subtitle-track': 'No subtitles',
       'no-supported-track': 'Only image subtitles (PGS, VobSub)',
       'probe-failed': 'The file could not be read',
       'no-track': 'Pick a track',
-      'odd-track': 'Different track from the rest of the work',
+      'odd-track': 'Different track from the rest of the title',
       'no-episode': 'Episode not recognized'
     },
     issues: {
@@ -406,8 +407,8 @@ export const common = {
     },
     tracks: {
       heading: 'Check the subtitle tracks',
-      body: 'Picked by your preferred source language. Change the track of a whole work or of a single file.',
-      workTrack: 'Track for the whole work',
+      body: 'Picked by your preferred source language. Change the track for a whole title or a single file.',
+      workTrack: 'Track for the whole title',
       pick: 'Pick a track',
       different_one: '{{count, number}} different',
       different_other: '{{count, number}} different',
@@ -415,38 +416,38 @@ export const common = {
       image: 'image'
     },
     works: {
-      heading: 'Check the works',
-      body: 'Files were grouped by the work recognized in their names; each work has its own synopsis, preset and notes. If the grouping is wrong, move files or merge and split works.',
+      heading: 'Check the titles',
+      body: 'Files are grouped by the title recognized in their names. Each title has its own synopsis, preset and notes. If a group is wrong, move files, or merge and split titles.',
       regroup: 'Group automatically again',
-      name: 'Work name',
+      name: 'Name',
       manual: 'Manual',
-      tmdb: 'Work on TMDB',
+      tmdb: 'Title on TMDB',
       series: 'Series',
       movie: 'Movie',
       notFound: 'Not found on TMDB',
       mergeInto: 'Merge with…',
       moveTo: 'Move to…',
-      newWork: 'New work',
+      newWork: 'New title',
       season: 'Season',
       episode: 'Episode',
       files_one: '{{count, number}} file',
       files_other: '{{count, number}} files'
     },
     preset: {
-      heading: 'How to translate each work',
-      body: 'Each work’s preset is suggested from TMDB. Model, language and notes follow the batch defaults, except in customized works.',
+      heading: 'How to translate each title',
+      body: 'Each title’s preset is suggested from TMDB. Model, language and notes follow the batch defaults, except in customized titles.',
       defaults: 'Batch model, language and notes',
-      defaultsHint: 'Used by the works that are not customized',
+      defaultsHint: 'Used by the titles that are not customized',
       modelLang: 'Model, language and notes',
       useDefaults: 'Use the batch defaults',
-      customize: 'Customize this work',
+      customize: 'Customize this title',
       customized: 'Customized',
       usesDefaults: 'Batch defaults',
-      notes: 'Notes for this work (optional)',
+      notes: 'Notes for this title (optional)',
       includeMedia: 'Send the title, genres and synopsis (and the episode’s) to the AI',
       withMedia: 'with synopsis',
       withoutMedia: 'without synopsis',
-      noMedia: 'No TMDB work: only the notes go as context. Pick the work in Works.'
+      noMedia: 'No TMDB title, so only the notes go as context. Pick one in Titles.'
     },
     output: {
       heading: 'Where to save',
@@ -461,11 +462,11 @@ export const common = {
       source: 'Source',
       files: 'Files',
       tracks: 'Tracks',
-      tracksValue: 'Per work, by your preferred language',
-      works: 'Works',
+      tracksValue: 'Per title, by your preferred language',
+      works: 'Titles',
       preset: 'Preset',
-      customized_one: '{{preset}} · {{count, number}} work customized',
-      customized_other: '{{preset}} · {{count, number}} works customized',
+      customized_one: '{{preset}} · {{count, number}} title customized',
+      customized_other: '{{preset}} · {{count, number}} titles customized',
       model: 'Model',
       language: 'Into',
       output: 'Output',
@@ -482,13 +483,13 @@ export const common = {
     start_other: 'Translate {{count, number}} files',
     starting: 'Creating…',
     detail: {
-      progress_one: '{{done, number}} of {{count, number}} completed',
-      progress_other: '{{done, number}} of {{count, number}} completed',
+      progress_one: '{{done, number}} of {{count, number}} done',
+      progress_other: '{{done, number}} of {{count, number}} done',
       awaiting_one: '{{count, number}} file is waiting for your confirmation.',
       awaiting_other: '{{count, number}} files are waiting for your confirmation.',
       cost: 'Estimated total: US$ {{low}} – {{high}}',
-      costUnknown: 'Some files use a model with a variable price: total unknown.',
-      confirmAll: 'Confirm all',
+      costUnknown: 'Some files use a variable-price model, so the total is unknown.',
+      confirmAll: 'Translate all',
       cancelAll: 'Cancel all',
       openQueue: 'Open in the queue',
       another: 'Translate other files',
@@ -497,7 +498,7 @@ export const common = {
         review: 'Preparing the files and estimating the cost…',
         awaiting: 'Waiting for you to confirm the cost.',
         run: 'Translating…',
-        done: 'Batch finished.',
+        done: 'Batch done.',
         cancelled: 'Batch cancelled.'
       },
       count: {
@@ -522,7 +523,7 @@ export const common = {
       translate: 'Translating',
       validate: 'Checking the result',
       write: 'Saving the subtitle',
-      mux: 'Putting the subtitle in the video'
+      mux: 'Embedding the subtitle in the video'
     },
     status: {
       queued: 'Waiting in the queue',
@@ -557,10 +558,10 @@ export const common = {
     cancelHint: 'Some providers keep generating (and billing) the request already in progress.',
     retry: 'Retry',
     memory: {
-      option: 'Ignore saved translations',
+      option: 'Ignore the cache',
       off: 'Lines already in the cache are reused at no cost.',
       on: 'Every line goes to the AI again, and the new translations replace the cached ones.',
-      skipped: 'Saved translations ignored'
+      skipped: 'Without cache'
     },
     openQueue: 'Open in Queue',
     logs: 'Show logs',
@@ -580,14 +581,15 @@ export const common = {
       belowNoPct: 'Below the estimate',
       above: 'Above the estimate by {{pct}}%',
       aboveNoPct: 'Above the estimate',
-      free: 'Free model: nothing was billed.',
-      unavailable: 'Variable price: only tokens were estimated, so there is nothing to compare.',
-      unfinished: 'The job did not finish: the actual cost is partial and cannot be compared.',
-      partial: 'Partial value: some interrupted requests did not report their cost.',
+      free: 'Free model. Nothing was billed.',
+      unavailable:
+        'With a variable price only tokens are estimated, so there is nothing to compare.',
+      unfinished: 'The job did not finish, so the actual cost is partial and cannot be compared.',
+      partial: 'Partial value. Some interrupted requests did not report their cost.',
       cached_one: 'The estimate already counted {{count, number}} line from the cache.',
       cached_other: 'The estimate already counted {{count, number}} lines from the cache.',
-      cacheSkipped: 'The estimate ignored saved translations, as this job did.',
-      approximate: 'Approximate estimate: this model counts tokens differently.'
+      cacheSkipped: 'The estimate ignored the cache, as this job did.',
+      approximate: 'Approximate estimate. This model counts tokens differently.'
     },
     untranslated_one: '{{count, number}} line stayed in the original language',
     untranslated_other: '{{count, number}} lines stayed in the original language',
@@ -619,7 +621,8 @@ export const common = {
       interrupted: 'Interrupted on {{when}} when BakaSub closed'
     },
     hint: {
-      dailyLimit: 'Free models reset at {{time}} (00:00 UTC). Retry then, or pick a paid model.',
+      dailyLimit:
+        'The free-model limit resets at {{time}} (00:00 UTC). Retry then, or pick a paid model.',
       credits: 'Add credits on OpenRouter',
       privacy: 'Open OpenRouter privacy settings',
       sidecar: 'Install tools',
@@ -628,8 +631,8 @@ export const common = {
   },
   queue: {
     new: 'New translation',
-    clearDone: 'Clear finished',
-    clearDoneHint: 'Removes completed and cancelled jobs; failed and interrupted ones stay.',
+    clearDone: 'Remove finished',
+    clearDoneHint: 'Removes done and cancelled jobs. Failed and interrupted ones stay.',
     cleared_one: '{{count, number}} job removed',
     cleared_other: '{{count, number}} jobs removed',
     filters: { all: 'All', active: 'Active', attention: 'Needs you', done: 'Done' },
@@ -696,16 +699,16 @@ export const common = {
     cost: 'Estimated cost',
     costRange: 'US$ {{low}} – {{high}}',
     free: 'Free',
-    dynamic: 'Variable price: only tokens are estimated.',
-    approximate: 'Approximate: this model counts tokens differently.',
+    dynamic: 'Variable price. Only tokens are estimated.',
+    approximate: 'Approximate. This model counts tokens differently.',
     model: 'Model {{model}}, prices from {{date}}',
-    nothing: 'Everything is already cached: nothing goes to the AI.',
+    nothing: 'Everything is already cached, so nothing goes to the AI.',
     cacheSkipped: 'Cache ignored',
     nothingToTranslate: 'This file has no lines to translate.',
     quotaShort_one:
-      'Needs about {{count, number}} free request, and {{remaining, number}} are left today. The job may stop at the daily limit, but what is translated by then is kept.',
+      'Needs ~{{count, number}} free request and {{remaining, number}} are left today. If the limit runs out, what was translated is saved.',
     quotaShort_other:
-      'Needs about {{count, number}} free requests, and {{remaining, number}} are left today. The job may stop at the daily limit, but what is translated by then is kept.',
+      'Needs ~{{count, number}} free requests and {{remaining, number}} are left today. If the limit runs out, what was translated is saved.',
     quotaUnknown: 'Free models have a daily limit, and how much is left could not be checked.',
     quotaOk: '{{remaining, number}} of {{limit, number}} free requests left today'
   },
@@ -720,7 +723,7 @@ export const common = {
     episode: 'Episode synopsis',
     notes: 'Your notes',
     noMedia: 'No media context',
-    unavailable: 'The TMDB details could not be fetched and will not be sent: {{reason}}',
+    unavailable: 'The TMDB details could not be fetched and will not be sent. Reason: {{reason}}',
     tokens: 'System prompt: {{value}} tokens, repeated in every request',
     show: 'Show the exact system prompt',
     missing: 'This job was created before BakaSub recorded the prompt.'
@@ -728,7 +731,7 @@ export const common = {
   termConsistency: {
     heading_one: '{{count, number}} term translated in different ways',
     heading_other: '{{count, number}} terms translated in different ways',
-    hint: 'Checked locally, without the AI. Pick the right rendering of each term (or “Do not add”) and save them in the glossary for future jobs. Terms already in the glossary are not shown.',
+    hint: 'Checked on your computer, without the AI. Pick the right translation of each term and save it to the glossary for future jobs. Terms already there are not listed.',
     builtin: '“{{name}}” is built-in and cannot be edited. Save the terms in a preset of your own:',
     newName: 'New preset name',
     newDetails:
@@ -740,7 +743,7 @@ export const common = {
     created_other:
       'Preset “{{name}}” created with {{count, number}} terms. Choose it in your next jobs.',
     target: 'Glossary of “{{name}}”',
-    noneChosen: 'No rendering chosen.',
+    noneChosen: 'No translation chosen.',
     add_one: 'Add {{count, number}} term to the glossary',
     add_other: 'Add {{count, number}} terms to the glossary',
     added_one: '{{count, number}} term added to “{{name}}”',
@@ -771,7 +774,7 @@ export const common = {
       low: 'Low confidence'
     },
     lowWarn:
-      'Uncertain encoding ({{name}}, score {{score}}): accented letters may come out garbled. Save the file as UTF-8 in a text editor and choose it again.',
+      'Uncertain encoding ({{name}}, score {{score}}). Accented letters may come out garbled. Save the file as UTF-8 in a text editor and choose it again.',
     medWarn:
       'Encoding ({{name}}) detected with medium confidence. Check the accents in the lines below.',
     eol: {
@@ -780,8 +783,8 @@ export const common = {
       cr: 'CR',
       mixed: 'mixed line endings'
     },
-    diagHeading: 'Parser warnings',
-    diagNone: 'No parser warnings.',
+    diagHeading: 'File warnings',
+    diagNone: 'No file warnings.',
     diagErrors_one: '{{count, number}} error',
     diagErrors_other: '{{count, number}} errors',
     diagWarnings_one: '{{count, number}} warning',
@@ -804,35 +807,35 @@ export const common = {
       error: 'Error'
     },
     code: {
-      SRT_INDEX_MISSING: 'Cue number missing',
-      SRT_INDEX_DUPLICATE: 'Repeated cue number',
-      SRT_INDEX_GAP: 'Gap in the cue numbering',
+      SRT_INDEX_MISSING: 'Line number missing',
+      SRT_INDEX_DUPLICATE: 'Repeated line number',
+      SRT_INDEX_GAP: 'Gap in the line numbering',
       SRT_TIME_DOT_SEPARATOR: 'Timestamp uses a dot instead of a comma',
       SRT_TIME_PADDING: 'Timestamp is not zero-padded',
       SRT_ARROW_SPACING: 'Odd spacing around the “-->” arrow',
-      SRT_MISSING_BLANK_LINE: 'Blank line between cues is missing',
+      SRT_MISSING_BLANK_LINE: 'No blank row between subtitle lines',
       SRT_EOL_MIXED: 'Mixed line endings',
       SRT_TRAILING_WS: 'Trailing whitespace',
-      SRT_END_BEFORE_START: 'A cue ends before it starts',
-      SRT_OVERLAP: 'A cue overlaps the next one',
-      SRT_EMPTY_CUE: 'Empty cue',
+      SRT_END_BEFORE_START: 'A line ends before it starts',
+      SRT_OVERLAP: 'A line overlaps the next one',
+      SRT_EMPTY_CUE: 'Empty subtitle line',
       SRT_TIMING_EXTRAS: 'Extra settings after the timing',
       SRT_UNPARSEABLE_BLOCK: 'A block could not be read',
-      SRT_AMBIGUOUS_INDEX: 'The cue number is ambiguous',
+      SRT_AMBIGUOUS_INDEX: 'The line number is ambiguous',
       ASS_EOL_MIXED: 'Mixed line endings',
       ASS_TIME_FORMAT: 'Timestamp in an unusual format',
-      ASS_END_BEFORE_START: 'A cue ends before it starts',
+      ASS_END_BEFORE_START: 'A line ends before it starts',
       ASS_FORMAT_MISSING: 'The “Format:” line is missing',
       ASS_UNPARSEABLE_EVENT: 'An event line could not be read',
       VTT_HEADER_MISSING: 'The WEBVTT header is missing',
       VTT_TIME_FORMAT: 'Timestamp in an unusual format',
-      VTT_MISSING_BLANK_LINE: 'Blank line between cues is missing',
+      VTT_MISSING_BLANK_LINE: 'No blank row between subtitle lines',
       VTT_ARROW_IN_TEXT: 'The text contains “-->”',
       VTT_EOL_MIXED: 'Mixed line endings',
-      VTT_END_BEFORE_START: 'A cue ends before it starts',
-      VTT_EMPTY_CUE: 'Empty cue',
+      VTT_END_BEFORE_START: 'A line ends before it starts',
+      VTT_EMPTY_CUE: 'Empty subtitle line',
       VTT_UNPARSEABLE_BLOCK: 'A block could not be read',
-      SEG_MARKER_COLLISION: 'Text looks like an internal marker'
+      SEG_MARKER_COLLISION: 'Text looks like a marker BakaSub uses'
     }
   },
   coverage: {
@@ -850,7 +853,7 @@ export const common = {
       SKIPPED_FRAGMENT: 'Karaoke fragment (one letter/syllable per event)',
       UNTRANSLATED_ORPHAN_TEXT: 'Text without timing after a blank line',
       UNTRANSLATED_BAD_TIMING: 'The timing line could not be read',
-      UNTRANSLATED_MARKER_COLLISION: 'Text looks like an internal marker',
+      UNTRANSLATED_MARKER_COLLISION: 'Text looks like a marker BakaSub uses',
       UNTRANSLATED_KARAOKE: 'Karaoke line (translating would break the syllable timing)',
       UNTRANSLATED_BAD_EVENT: 'Dialogue line that could not be read',
       UNTRANSLATED_VALIDATION_FAILED: 'The model kept breaking the formatting',
@@ -881,9 +884,9 @@ export const common = {
     useNamed: 'Use {{name}}',
     downloading: 'Downloading…',
     syncNote:
-      'Subtitles marked “Made for this file” match this exact video. The others may be out of sync; BakaSub does not adjust timing.',
+      'Subtitles without the “Made for this file” mark may be out of sync. BakaSub does not adjust timing.',
     quotaNote:
-      'Downloads are limited per day; sign in to OpenSubtitles in Settings to raise the limit.',
+      'Downloads are limited per day. Sign in to OpenSubtitles in Settings to raise the limit.',
     remaining_one: '{{count, number}} OpenSubtitles download left today',
     remaining_other: '{{count, number}} OpenSubtitles downloads left today'
   },
@@ -897,7 +900,7 @@ export const common = {
     notFound:
       '“{{query}}” was not recognized. Search for the title above, or continue without media context.',
     offline: 'TMDB could not be reached. You can continue without media context.',
-    noKey: 'With a free TMDB key, BakaSub recognizes the work and gives the AI its synopsis.',
+    noKey: 'With a free TMDB key, BakaSub recognizes the title and gives the AI its synopsis.',
     addKey: 'Add TMDB key',
     recognized: 'Recognized from the file name',
     series: 'Series',
@@ -944,7 +947,7 @@ export const common = {
       notifications: 'System notifications',
       notificationsHint: 'Only shown while BakaSub is in the background.',
       notifyJob: 'Jobs',
-      notifyJobHint: 'A file finished, failed or waits for the cost to be confirmed.',
+      notifyJobHint: 'A file is done, has failed or waits for the cost to be confirmed.',
       notifyBatch: 'Batches',
       notifyBatchHint: 'One per batch, when it finishes or waits for confirmation.',
       notifyUpdate: 'Updates',
@@ -957,7 +960,7 @@ export const common = {
       openrouter: 'OpenRouter',
       openrouterHint: 'Used for every translation.',
       tmdb: 'TMDB (optional)',
-      tmdbHint: 'Recognizes movies and shows and gives the AI their synopsis.',
+      tmdbHint: 'Recognizes movies and series and gives the AI their synopsis.',
       opensubtitles: 'OpenSubtitles (optional)',
       opensubtitlesHint: 'Finds subtitles for videos that have none.',
       opensubtitlesLabel: 'OpenSubtitles API key',
@@ -972,10 +975,10 @@ export const common = {
       connectedAs: 'Signed in as {{username}}',
       disconnect: 'Sign out',
       opensubtitlesNoKeyring:
-        'With no system keyring, the API key and password are stored unprotected: anyone with access to your user account could read them.'
+        'Your system has no keyring. The API key and password are stored unprotected, so anyone with access to your user account can read them.'
     },
     cache: {
-      body: 'Translated lines are kept: translating the same file again, or a similar one, is nearly free.',
+      body: 'Translated lines are kept. Translating the same file again, or a similar one, is nearly free.',
       size: 'Size on disk',
       entries_one: '{{count, number}} line',
       entries_other: '{{count, number}} lines',
@@ -984,9 +987,9 @@ export const common = {
       prune: 'Remove lines not used for',
       days_one: 'more than {{count, number}} day',
       days_other: 'more than {{count, number}} days',
-      all: 'Clear everything',
+      all: 'Remove everything',
       apply: 'Remove',
-      busy: 'Wait for the running jobs to finish to clear the cache.',
+      busy: 'Wait for the running jobs to finish to remove lines from the cache.',
       done_one: 'Removed {{count, number}} line.',
       done_other: 'Removed {{count, number}} lines.'
     },
@@ -1017,7 +1020,7 @@ export const common = {
       freeRpmHint:
         'Lower it if you use the same OpenRouter account in other apps at the same time.',
       paidRpm: 'Requests per minute (paid models)',
-      paidRpmHint: 'Use if a provider often asks you to slow down. Empty: no limit.',
+      paidRpmHint: 'Use if a provider often asks you to slow down. Leave it empty for no limit.',
       noLimit: 'No limit',
       maxThrottled: 'Attempts when asked to slow down',
       maxTransient: 'Attempts after errors',
@@ -1028,11 +1031,11 @@ export const common = {
       seconds: 's',
       parallel: 'Parallel translation',
       parallelBody:
-        'Splits each file at pauses between lines and sends the parts at once, each with the context of the lines before it. Cost stays the same.',
+        'The file is split into parts translated at the same time, each with the preceding context. Cost stays the same.',
       recommended: 'Recommended: {{min, number}} to {{max, number}}',
       perJob: 'Parallel requests per file',
-      perJobLow: 'Sequential translation: much slower.',
-      perJobHigh: 'More cuts in the file: the translation may read less consistently.',
+      perJobLow: 'Sequential translation is much slower.',
+      perJobHigh: 'With more cuts in the file, the translation may read less consistently.',
       paidMaxInFlight: 'Simultaneous requests (paid models)',
       paidMaxInFlightHint: 'Across all jobs. Lowers itself when a provider asks to slow down.',
       paidMaxInFlightLow: 'Limits parallelism when more than one job is running.',
@@ -1040,7 +1043,7 @@ export const common = {
         'More likely that providers ask you to slow down and that OpenRouter runs out of reserved balance.',
       freeMaxInFlight: 'Simultaneous requests (free models)',
       freeMaxInFlightHint: 'Across all jobs. OpenRouter allows 20 per minute on free models.',
-      freeMaxInFlightLow: 'Sequential translation: much slower.',
+      freeMaxInFlightLow: 'Sequential translation is much slower.',
       freeMaxInFlightHigh: 'Will hit the 20-per-minute limit and cause waits.',
       requestCount_one: '{{count, number}} request',
       requestCount_other: '{{count, number}} requests',
@@ -1068,18 +1071,19 @@ export const common = {
       retry: 'Retry',
       failed: 'The update failed. Nothing was changed.',
       unsupported:
-        'This build cannot update in-app. Download the new version from the release page.',
-      devBuild: 'Development build: in-app updates are off and never touch the installed BakaSub.',
-      openRelease: 'Open the release page',
-      showNotes: 'Show release notes',
-      hideNotes: 'Hide release notes',
+        'This version cannot update itself. Download the new one from the download page.',
+      devBuild:
+        'Development version. In-app updates are off and never touch the installed BakaSub.',
+      openRelease: 'Open the download page',
+      showNotes: 'Show what’s new',
+      hideNotes: 'Hide what’s new',
       autoCheck: 'Check for updates automatically',
       autoCheckHint: 'Shortly after BakaSub starts. Never downloads or installs on its own.',
       dialogTitle: 'A new version of BakaSub is available',
       dialogVersions: 'Version {{current}} → {{latest}}',
       dialogPublished: 'Published on {{date}}',
       dialogSize: 'Download size: {{size}}',
-      dialogNotes: 'Release notes',
+      dialogNotes: 'What’s new',
       dialogHint:
         'Nothing is downloaded until you decide. The download and restart happen in Settings → About.',
       dialogLater: 'Later',
@@ -1094,13 +1098,13 @@ export const common = {
       repository: 'Repository',
       coffee: 'Buy me a coffee',
       data: 'Data folder',
-      tmdb: 'This product uses the TMDB API but is not endorsed or certified by TMDB. Movie and show metadata and images come from The Movie Database (TMDB).',
+      tmdb: 'This product uses the TMDB API but is not endorsed or certified by TMDB. Movie and series metadata and images come from The Movie Database (TMDB).',
       openrouter: 'Translations are made by the models you choose, through OpenRouter.'
     }
   },
   modelsPage: {
     keepOne: 'Keep at least one favorite model.',
-    body: 'Starred models are offered when translating; pick a default too. Prices from OpenRouter, per 1M tokens.',
+    body: 'Your favorites are offered when translating. Pick a default too. Prices from OpenRouter, per 1M tokens.',
     refresh: 'Refresh list',
     updated: 'List from {{date}}',
     missingTitle: 'No longer on OpenRouter',
@@ -1116,22 +1120,22 @@ export const common = {
   help: {
     label: 'What is this?',
     preset:
-      'A preset bundles how to translate: style instructions, glossary and temperature. Built-in presets fit common media; make your own in Presets.',
+      'A preset holds style instructions, a glossary and a temperature. Built-in ones cover common media. Make your own in Presets.',
     model:
-      'The AI model that translates. Only your favorites are listed; manage them in Models. Price, speed and quality vary a lot: see “How to choose a model”.',
+      'The AI model that translates. Price, speed and quality vary a lot (see “How to choose a model”). Only favorites are listed. Manage them in Models.',
     language: 'Only your languages are listed. Manage them in Languages.',
     notes:
-      'Sent to the AI with every part of the file. Short facts work best: who the characters are, how they speak, words to keep.',
+      'Sent to the AI with every part of the file. Short facts work best, such as who the characters are, how they speak and which words to keep.',
     temperature:
-      'How free the translation is, from 0 to 2. Low (0.1–0.3) stays literal and consistent; around 0.5 reads more natural; above 1 it starts to improvise.',
+      'How free the translation is, from 0 to 2. From 0.1 to 0.3 it stays literal and consistent. Around 0.5 it reads more naturally. Above 1 it starts to improvise.',
     mediaType:
       'The kind of media, in your own words (anime, sitcom, documentary…). Also given to the AI as context.',
     prompt:
-      'Instructions about tone and register (formal, casual, keep jokes, adapt idioms…). The fixed rules that protect timing and formatting are added by BakaSub.',
+      'Instructions on tone and register, such as formal or casual, keeping jokes or adapting idioms. BakaSub adds the rules that protect timing and formatting.',
     glossary:
-      'Terms the AI must always translate the same way (names, places, techniques). Each entry needs a translation or a rule, such as “keep honorifics”. Built-in presets have no glossary: duplicate one or create a new preset.',
+      'Terms the AI must always translate the same way, such as names and places. Each needs a translation or a rule, like “keep honorifics”. Built-in presets have no glossary. Duplicate one or create your own.',
     include:
-      'Gives the AI the title, genres and synopsis (and the episode’s) to get names and tone right. Only the title is sent to TMDB.',
+      'The AI gets the title, genres and synopses of the movie or series and the episode, to get names and tone right. TMDB receives the title and, for series, the season and episode.',
     concurrency: 'More jobs at once finish sooner, but they share the same OpenRouter limits.',
     autoConfirm: 'Jobs that start without asking still show their estimate in the queue.',
     sourceLangs:
@@ -1143,7 +1147,7 @@ export const common = {
   presets: {
     copyOf: '{{name}} (copy)',
     copyOfN: '{{name}} (copy {{n}})',
-    body: 'How the AI should translate: tone, a glossary of names and terms, and how creative it can be.',
+    body: 'Set the tone of the translation, a glossary of names and terms, and how creative the AI can be.',
     new: 'New preset',
     import: 'Import',
     exportPlain: 'Export',
@@ -1155,7 +1159,7 @@ export const common = {
     custom: 'Your presets',
     noCustom: 'No presets of your own yet. Create one, or duplicate a built-in preset.',
     select: 'Select to export',
-    readOnly: 'Built-in presets cannot be changed; duplicate one to make your own version.',
+    readOnly: 'Built-in presets cannot be changed. Duplicate one to make your own version.',
     copiedFrom: 'Copied from {{name}}',
     duplicate: 'Duplicate',
     delete: 'Delete',
@@ -1172,7 +1176,7 @@ export const common = {
       prompt: 'Style instructions',
       promptHint: '{{used, number}}/{{max, number}}',
       promptLanguageTip:
-        'Write these in English, whatever the target language: models follow English instructions more reliably.'
+        'Write these in English, whatever the target language. Models follow English instructions more reliably.'
     },
     error: {
       required: 'Required.',
@@ -1224,13 +1228,13 @@ export const common = {
     naming: {
       label: 'File names',
       player: 'Player-compatible',
-      playerHint: 'Episode.en.ass: players load it on their own.',
+      playerHint: 'e.g. Episode.en.ass. Players load it on their own.',
       track: 'With the track id',
-      trackHint: 'Episode.3.en.ass: always unique, but players do not load it on their own.',
+      trackHint: 'e.g. Episode.3.en.ass. Always unique, but players do not load it on their own.',
       ambiguous_one:
-        'In {{count, number}} file, tracks in the same language get a number (Episode.en.1.ass), and players may not load them on their own.',
+        '{{count, number}} file has tracks in the same language. They get a number (Episode.en.1.ass), and players may not load them on their own.',
       ambiguous_other:
-        'In {{count, number}} files, tracks in the same language get a number (Episode.en.1.ass), and players may not load them on their own.'
+        '{{count, number}} files have tracks in the same language. They get a number (Episode.en.1.ass), and players may not load them on their own.'
     },
     needTrack: 'Choose at least one track.'
   },
@@ -1244,7 +1248,7 @@ export const common = {
     },
     tracks: {
       heading: 'Choose the tracks to save',
-      body: 'By default, every text track is saved; image subtitles cannot be extracted. Adjust by kind of track or per file.',
+      body: 'Every text track is selected by default. Image subtitles cannot be extracted. Adjust by kind of track or per file.',
       kinds: 'Kinds of track',
       perFile: 'Files',
       count_one: '{{selected, number}} of {{count, number}} track',
@@ -1257,7 +1261,7 @@ export const common = {
       review_other: '{{count, number}} tracks from {{fileText}} will be saved.'
     },
     error: {
-      item: 'The batch was not created: fix {{file}}.',
+      item: 'The batch was not created. Fix {{file}}.',
       fix: 'Go to the tracks'
     },
     start_one: 'Extract {{count, number}} file',
@@ -1265,9 +1269,9 @@ export const common = {
     starting: 'Starting…',
     run: {
       running: 'Extracting…',
-      done: 'Batch finished.',
-      progress_one: '{{done, number}} of {{count, number}} completed',
-      progress_other: '{{done, number}} of {{count, number}} completed',
+      done: 'Batch done.',
+      progress_one: '{{done, number}} of {{count, number}} done',
+      progress_other: '{{done, number}} of {{count, number}} done',
       another: 'Extract other files',
       count: {
         queued_one: '{{count, number}} waiting',
@@ -1288,7 +1292,7 @@ export const common = {
     steps: { files: 'Files', pairing: 'Pairing', output: 'Output' },
     files: {
       heading: 'Choose the videos and subtitles',
-      body: 'A folder or several files with the videos (.mkv) and subtitle files (.srt, .ass, .ssa, .vtt). They are paired by name or by season and episode.',
+      body: 'A folder or several files, with videos (.mkv) and subtitles (.srt, .ass, .ssa, .vtt). They are paired by name, or by season and episode.',
       none: 'No video (.mkv) was found.'
     },
     status: {
@@ -1332,17 +1336,17 @@ export const common = {
       heading: 'Where to save',
       next: 'Without an output folder, each new video is saved next to its original.',
       collision_one:
-        '{{count, number}} name repeats in the output folder; a number is added to the later ones:',
+        '{{count, number}} name repeats in the output folder. The later ones get a number:',
       collision_other:
-        '{{count, number}} names repeat in the output folder; a number is added to the later ones:',
-      space: 'Each video is copied in full: you need free space about the size of all of them.',
+        '{{count, number}} names repeat in the output folder. The later ones get a number:',
+      space: 'Each video is copied in full. You need free space about the size of all of them.',
       subs_one: '{{count, number}} subtitle',
       subs_other: '{{count, number}} subtitles',
       review_one: '{{count, number}} video with {{subText}} will be created.',
       review_other: '{{count, number}} videos with {{subText}} will be created.'
     },
     error: {
-      item: 'The batch was not created: fix {{file}}.',
+      item: 'The batch was not created. Fix {{file}}.',
       fix: 'Go to the pairing'
     },
     start_one: 'Create {{count, number}} video',
@@ -1350,9 +1354,9 @@ export const common = {
     starting: 'Starting…',
     run: {
       running: 'Muxing…',
-      done: 'Batch finished.',
-      progress_one: '{{done, number}} of {{count, number}} completed',
-      progress_other: '{{done, number}} of {{count, number}} completed',
+      done: 'Batch done.',
+      progress_one: '{{done, number}} of {{count, number}} done',
+      progress_other: '{{done, number}} of {{count, number}} done',
       another: 'Mux other videos',
       count: {
         queued_one: '{{count, number}} waiting',
@@ -1369,7 +1373,7 @@ export const common = {
     }
   },
   muxPage: {
-    body: 'Add subtitles to a video. The result is a copy; the original is not changed.',
+    body: 'Add subtitles to a video. The result is a copy, and the original is not changed.',
     video: 'Video',
     subtitles: 'Subtitles to add',
     add: 'Add subtitle files',
@@ -1407,7 +1411,7 @@ export const common = {
     export: 'Export logs',
     exported: 'Logs exported.',
     empty: 'No log lines match the filters.',
-    jobEmpty: 'No log lines for this job; they may have been rotated out or deleted.',
+    jobEmpty: 'No log lines for this job. They may have been rotated out or deleted.',
     loading: 'Reading the log…',
     loadFailed: 'Could not read the log.',
     details: 'Details',

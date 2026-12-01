@@ -31,7 +31,7 @@ export interface WizardState {
   /** Replace a file that already has the output name instead of writing ` (2)`. */
   overwrite: boolean
   mux: { setDefault: boolean; keepOriginalSubtitles: boolean }
-  /** `skip` = "Ignore saved translations" (off by default). */
+  /** `skip` = "Ignore the cache" (off by default). */
   memory: JobMemoryMode
   /** `null` = the last choice remembered in Settings (`translation.cleanup`). */
   cleanup: SubtitleCleanupOptions | null

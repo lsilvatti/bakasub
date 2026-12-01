@@ -4,7 +4,7 @@
 
 🇬🇧 [English](./README.md) · 🇧🇷 **Português**
 
-**Extraia, traduza com IA e remuxe as legendas dos seus vídeos `.mkv`**, num app desktop, na sua própria máquina.
+**Extraia, traduza com IA e faça o mux das legendas dos seus vídeos `.mkv`**, num app desktop, na sua própria máquina.
 
 Windows x64 e Linux x64 · [GPL-3.0](./LICENSE) · [Site](https://bakasub.silvatti.com.br/pt/)
 
@@ -15,42 +15,42 @@ Windows x64 e Linux x64 · [GPL-3.0](./LICENSE) · [Site](https://bakasub.silvat
 ## O que faz
 
 - **Traduz** `.srt`, `.ass`, `.ssa` e `.vtt` com qualquer modelo do [OpenRouter](https://openrouter.ai). Só o texto vai ao modelo: timestamps, estilos e tags voltam exatamente onde estavam.
-- **Cuida de todo o fluxo do MKV**: extrai uma faixa de legenda, traduz e remuxa no vídeo (ou só salva o arquivo de legenda). Use cada etapa separada ou rode tudo de uma vez.
+- **Cuida de todo o fluxo do MKV**: extrai uma faixa de legenda, traduz e faz o mux no vídeo (ou só salva o arquivo de legenda). Use cada etapa separada ou rode tudo de uma vez.
 - **Limpa SRT e WebVTT antes de traduzir** (opcional): remove trechos para surdos, tags de estilo e emojis, que ficam fora do resultado.
 - **Mostra o custo antes de você pagar**: contagem de tokens e estimativa de preço com os preços atuais do OpenRouter, mais a lista do que _não_ será traduzido.
 - **Lembra o que já traduziu**: um cache local deixa o reprocessamento de um arquivo quase de graça.
 - **Funciona quando o vídeo não tem legenda**: use um arquivo de legenda seu ou busque no [OpenSubtitles](https://www.opensubtitles.com/) pelo app, e traduza como qualquer outra.
-- **Sabe o que você está assistindo**: lê o nome do release e pode buscar sinopse e dados do episódio no TMDB para melhorar a tradução.
+- **Sabe o que você está assistindo**: lê o nome do arquivo e pode buscar sinopse e dados do episódio no TMDB para melhorar a tradução.
 - **Mantém seus termos consistentes** com presets (Filme, Série, Anime, Documentário ou os seus) e um glossário para nomes, honoríficos e jargões.
-- **Trabalha em lote**: traduza, extraia ou remuxe uma pasta ou temporada inteira de uma vez.
+- **Trabalha em lote**: traduza, extraia ou faça o mux de uma pasta ou temporada inteira de uma vez.
 - Interface em inglês e português do Brasil. Sem conta, sem telemetria; sua chave e seus arquivos ficam no seu computador.
 
 ## Instalação
 
-Baixe a última versão na [página de Releases](https://github.com/lsilvatti/bakasub/releases):
+Baixe a última versão na [página de downloads](https://github.com/lsilvatti/bakasub/releases):
 
 | Sistema | Arquivo                 | Observações                                                                                                                             |
 | ------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Windows | `bakasub-<v>-setup.exe` | O Windows pode mostrar um aviso do SmartScreen porque o instalador não é assinado. Escolha "Mais informações" → "Executar assim mesmo". |
 | Linux   | `bakasub-<v>.AppImage`  | `chmod +x bakasub-<v>.AppImage` e execute. A atualização automática só funciona com o AppImage.                                         |
 
-Você pode conferir o download com o `SHA256SUMS.txt` da mesma release.
+Você pode conferir o download com o `SHA256SUMS.txt` da mesma versão.
 
 ## Primeiros passos
 
-Você precisa de uma **API key do OpenRouter**: crie uma em [openrouter.ai/keys](https://openrouter.ai/keys). Alguns modelos são gratuitos (com limite diário); os outros são cobrados por uso.
+Você precisa de uma **chave de API do OpenRouter**: crie uma em [openrouter.ai/keys](https://openrouter.ai/keys). Alguns modelos são grátis (com limite diário); os outros são cobrados por uso.
 
-1. Abra o BakaSub. O guia de primeiro uso pede sua chave do OpenRouter, um modelo favorito e padrão, e os idiomas de destino.
+1. Abra o BakaSub. A configuração inicial pede sua chave do OpenRouter, um modelo favorito e padrão, e os idiomas de destino.
 2. Deixe-o baixar o **ffmpeg e o mkvtoolnix** quando pedir (necessários para `.mkv`; só baixa com o seu consentimento). Arquivos de legenda sozinhos não precisam deles.
-3. Opcionalmente, adicione uma chave gratuita do [TMDB](https://www.themoviedb.org/settings/api) para enriquecer as traduções com sinopses.
+3. Opcionalmente, adicione uma chave grátis do [TMDB](https://www.themoviedb.org/settings/api) para enriquecer as traduções com sinopses.
 4. Vá em **Traduzir**, solte um vídeo ou uma legenda, escolha um preset, revise o custo e confirme.
 
 Progresso, custo e resultados ficam na **Fila**. O passo a passo completo está no [guia do usuário](./docs/user-guide.md) (em inglês).
 
 ## Bom saber
 
-- **Custo e privacidade.** Você paga o OpenRouter diretamente pelo que traduz. O texto das legendas, suas notas e o glossário são enviados ao OpenRouter; o nome do arquivo vai ao TMDB se você adicionar uma chave, e ao OpenSubtitles (com uma impressão digital do arquivo de vídeo) se você adicionar a chave dele e buscar por lá. Nada é enviado sem uma ação sua, e nada vai para o autor. Detalhes no [guia do usuário](./docs/user-guide.md#privacy-what-leaves-your-computer).
-- **Seus dados** ficam na pasta de dados do usuário. Atualizar ou desinstalar o app não os apaga. Builds de desenvolvimento (`npm run dev`) usam uma pasta separada e nunca tocam nos dados do app instalado:
+- **Custo e privacidade.** Você paga o OpenRouter diretamente pelo que traduz. O texto das legendas, suas notas e o glossário são enviados ao OpenRouter. Se você adicionar uma chave do TMDB, ele recebe o título tirado do nome do arquivo, ou o que você digitar, e, em séries, a temporada e o episódio. Se você adicionar a chave do OpenSubtitles e buscar por lá, ele recebe o título, a temporada, o episódio e uma impressão digital do arquivo de vídeo. Nada é enviado sem uma ação sua, e nada vai para o autor. Detalhes no [guia do usuário](./docs/user-guide.md#privacy-what-leaves-your-computer).
+- **Seus dados** ficam na pasta de dados do usuário. Atualizar ou desinstalar o app não os apaga. Versões de desenvolvimento (`npm run dev`) usam uma pasta separada e nunca tocam nos dados do app instalado:
 
   |         | Instalado           | Desenvolvimento         |
   | ------- | ------------------- | ----------------------- |
@@ -60,7 +60,7 @@ Progresso, custo e resultados ficam na **Fila**. O passo a passo completo está 
   Banco, logs, ferramentas baixadas e cache ficam todos dentro dela. `BAKASUB_USER_DATA=<dir>` sobrescreve a pasta (testes, scripts). Detalhes em [Development](./docs/development.md#dev-data-folder) (em inglês).
 
 - **Não suportado**: legendas em imagem (PGS, VobSub, DVB) e macOS.
-- **Limitações conhecidas**: não há tela geral do lote depois de sair da página que o criou (os jobs aparecem um a um na Fila); não há override manual de encoding, então um arquivo mal detectado deve ser salvo de novo como UTF-8.
+- **Limitações conhecidas**: não há tela geral do lote depois de sair da página que o criou (as tarefas aparecem uma a uma na Fila); não há ajuste manual de codificação, então um arquivo mal detectado deve ser salvo de novo como UTF-8.
 
 ## Documentação
 
@@ -68,7 +68,7 @@ A documentação detalhada está em inglês.
 
 - **Usando o app**: [Guia do usuário](./docs/user-guide.md) · [Reportar um problema](./docs/reporting-issues.md)
 - **Contribuindo**: [CONTRIBUTING.md](./CONTRIBUTING.md) · [Desenvolvimento](./docs/development.md) · [Arquitetura](./docs/architecture.md)
-- **Internos**: [IPC](./docs/ipc.md) · [Sidecars](./docs/sidecars.md) · [Banco de dados](./docs/database.md) · [Parsing de legendas](./docs/parsing.md) · [Job Memory](./docs/job-memory.md) · [Tradução LLM](./docs/llm.md) · [Jobs](./docs/jobs.md) · [Preflight](./docs/preflight.md) · [Limites e retries](./docs/rate-limits.md) · [Presets](./docs/presets.md) · [Contexto de mídia](./docs/media-context.md) · [Legendas externas](./docs/subtitle-sources.md) · [Logging](./docs/logging.md) · [Renderer](./docs/renderer.md) · [Tokens de marca](./docs/brand-tokens.md) · [Diretrizes de interface e redação](./docs/ui-guidelines.md) · [Site](./docs/site.md) · [Build e release](./docs/release.md)
+- **Internos**: [IPC](./docs/ipc.md) · [Sidecars](./docs/sidecars.md) · [Banco de dados](./docs/database.md) · [Parsing de legendas](./docs/parsing.md) · [Cache de tradução](./docs/job-memory.md) · [Tradução LLM](./docs/llm.md) · [Jobs](./docs/jobs.md) · [Preflight](./docs/preflight.md) · [Limites e retries](./docs/rate-limits.md) · [Presets](./docs/presets.md) · [Contexto de mídia](./docs/media-context.md) · [Legendas externas](./docs/subtitle-sources.md) · [Logging](./docs/logging.md) · [Renderer](./docs/renderer.md) · [Tokens de marca](./docs/brand-tokens.md) · [Diretrizes de interface e redação](./docs/ui-guidelines.md) · [Site](./docs/site.md) · [Build e release](./docs/release.md)
 
 ## Suporte e contribuição
 

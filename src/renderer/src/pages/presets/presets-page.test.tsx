@@ -171,7 +171,7 @@ describe('Presets', () => {
     const dialog = await screen.findByRole('dialog')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
     expect(remove).toHaveBeenCalledWith('c2')
-    expect(await screen.findByText('This preset is used by a queued or running job.')).toBeTruthy()
+    expect(await screen.findByText(/A queued or running job uses this preset/)).toBeTruthy()
   })
 
   it('export the marked presets; import reports what was skipped', async () => {

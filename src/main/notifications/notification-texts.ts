@@ -38,14 +38,14 @@ const count = (n: number, lang: NotificationLanguage): string =>
 const TEXT: Record<NotificationLanguage, Texts> = {
   en: {
     job: {
-      completed: 'Job finished',
-      'completed-with-warnings': 'Finished, with warnings',
+      completed: 'Job done',
+      'completed-with-warnings': 'Done, with warnings',
       failed: 'Job failed',
       'awaiting-confirmation': 'Confirm the cost to translate'
     },
     unnamedBatch: (n) => `${count(n, 'en')} ${n === 1 ? 'file' : 'files'}`,
-    batchDone: 'Batch finished',
-    batchFailed: 'Batch finished with failures',
+    batchDone: 'Batch done',
+    batchFailed: 'Batch done, with failures',
     batchBody: (s) =>
       `${s.name}: ${count(s.ok, 'en')} of ${count(s.total, 'en')} done` +
       (s.failed ? `, ${count(s.failed, 'en')} failed` : ''),
@@ -57,9 +57,9 @@ const TEXT: Record<NotificationLanguage, Texts> = {
   },
   'pt-BR': {
     job: {
-      completed: 'Job concluído',
-      'completed-with-warnings': 'Concluído, com avisos',
-      failed: 'O job falhou',
+      completed: 'Tarefa concluída',
+      'completed-with-warnings': 'Concluída, com avisos',
+      failed: 'A tarefa falhou',
       'awaiting-confirmation': 'Confirme o custo para traduzir'
     },
     unnamedBatch: (n) => `${count(n, 'pt-BR')} ${n === 1 ? 'arquivo' : 'arquivos'}`,

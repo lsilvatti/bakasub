@@ -22,7 +22,7 @@ const logo = await sharp(root('../../src/renderer/src/assets/logo.svg'), { densi
 const { height: logoH } = await sharp(logo).metadata()
 
 const tagline = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="80">
-  <text x="600" y="48" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="29" fill="#e9e1f2">Extract, translate with AI and re-mux the subtitles of your .mkv videos.</text>
+  <text x="600" y="48" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="29" fill="#e9e1f2">Extract, translate with AI and mux the subtitles of your .mkv videos.</text>
 </svg>`)
 
 const logoTop = Math.round((H - logoH) / 2) - 50

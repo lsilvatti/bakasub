@@ -52,7 +52,7 @@ export interface BatchOptions extends WorkSettings {
   overwrite: boolean
   mux: { setDefault: boolean; keepOriginalSubtitles: boolean }
   confirmBeforeTranslate: boolean
-  /** `skip` = "Ignore saved translations" for every job of the batch. */
+  /** `skip` = "Ignore the cache" for every job of the batch. */
   memory: JobMemoryMode
   /** `null` = the last choice remembered in Settings. One choice for every job of the batch. */
   cleanup: SubtitleCleanupOptions | null

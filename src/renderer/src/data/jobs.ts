@@ -82,7 +82,7 @@ export function useJobAction(): UseMutationResult<
 }
 
 /**
- * Preflight review: switch "Ignore saved translations". The job goes back to the queue to be
+ * Preflight review: switch "Ignore the cache". The job goes back to the queue to be
  * re-estimated and stops again for confirmation; the old estimate is dropped.
  */
 export function useSetJobMemory(): UseMutationResult<
@@ -191,7 +191,7 @@ export const RETRYABLE_STATUSES: ReadonlySet<Job['status']> = new Set([
 export const isTerminal = (s: Job['status']): boolean =>
   !ACTIVE_STATUSES.has(s) && s !== 'awaiting-confirmation'
 
-/** What "Clear finished" removes: the Main deletes completed and cancelled jobs. */
+/** What "Remove finished" removes: the Main deletes completed and cancelled jobs. */
 export const CLEARABLE_STATUSES: ReadonlySet<Job['status']> = new Set([
   'completed',
   'completed-with-warnings',

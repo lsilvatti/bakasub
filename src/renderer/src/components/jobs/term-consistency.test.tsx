@@ -248,7 +248,7 @@ describe('TermConsistency', () => {
     )
     const add = screen.getByRole('button', { name: 'Add 0 terms to the glossary' })
     expect((add as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText('No rendering chosen.')).toBeTruthy()
+    expect(screen.getByText('No translation chosen.')).toBeTruthy()
   })
 
   it('dismiss hides the section for the job without touching the preset', async () => {

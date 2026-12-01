@@ -4,7 +4,7 @@
 
 🇬🇧 **English** · 🇧🇷 [Português](./README-pt.md)
 
-**Extract, translate with AI and re-mux the subtitles of your `.mkv` videos**, from a desktop app, on your own machine.
+**Extract, translate with AI and mux the subtitles of your `.mkv` videos**, from a desktop app, on your own machine.
 
 Windows x64 and Linux x64 · [GPL-3.0](./LICENSE) · [Website](https://bakasub.silvatti.com.br/)
 
@@ -20,7 +20,7 @@ Windows x64 and Linux x64 · [GPL-3.0](./LICENSE) · [Website](https://bakasub.s
 - **Shows the cost before you pay**: a token count and a price estimate from live OpenRouter pricing, plus a list of what will _not_ be translated.
 - **Remembers what it translated**: a local cache makes reprocessing a file nearly free.
 - **Works when the video has no subtitle**: bring your own subtitle file or search [OpenSubtitles](https://www.opensubtitles.com/) from the app, then translate it like any other.
-- **Knows what you are watching**: it reads the release name and can pull the synopsis and episode details from TMDB to improve the translation.
+- **Knows what you are watching**: it reads the file name and can pull the synopsis and episode details from TMDB to improve the translation.
 - **Keeps your terms consistent** with presets (Movie, Series, Anime, Documentary, or your own) and a glossary for names, honorifics and jargon.
 - **Works in bulk**: translate, extract or mux a whole folder or season at once.
 - English and Brazilian Portuguese interface. No account, no telemetry; your key and your files stay on your computer.
@@ -49,8 +49,8 @@ Progress, cost and results are in the **Queue**. A full walkthrough is in the [u
 
 ## Good to know
 
-- **Cost and privacy.** You pay OpenRouter directly for what you translate. The subtitle text, your notes and the glossary are sent to OpenRouter; the file name is sent to TMDB if you add a key, and to OpenSubtitles (with a fingerprint of the video file) if you add its key and search there. Nothing is sent without an action of yours, and nothing goes to the author. Details in the [user guide](./docs/user-guide.md#privacy-what-leaves-your-computer).
-- **Your data** stays in your user data folder. Updating or uninstalling the app does not delete it. Development builds (`npm run dev`) use a separate folder, so they never touch the installed app's data:
+- **Cost and privacy.** You pay OpenRouter directly for what you translate. The subtitle text, your notes and the glossary are sent to OpenRouter. If you add a TMDB key, TMDB receives the title from the file name, or the one you type, and, for series, the season and episode. If you add an OpenSubtitles key and search there, it receives the title, season and episode and a fingerprint of the video file. Nothing is sent without an action of yours, and nothing goes to the author. Details in the [user guide](./docs/user-guide.md#privacy-what-leaves-your-computer).
+- **Your data** stays in your user data folder. Updating or uninstalling the app does not delete it. Development versions (`npm run dev`) use a separate folder, so they never touch the installed app's data:
 
   |         | Installed           | Development             |
   | ------- | ------------------- | ----------------------- |
@@ -66,7 +66,7 @@ Progress, cost and results are in the **Queue**. A full walkthrough is in the [u
 
 - **Using the app**: [User guide](./docs/user-guide.md) · [Reporting a problem](./docs/reporting-issues.md)
 - **Contributing**: [CONTRIBUTING.md](./CONTRIBUTING.md) · [Development](./docs/development.md) · [Architecture](./docs/architecture.md)
-- **Internals** (English): [IPC](./docs/ipc.md) · [Sidecars](./docs/sidecars.md) · [Database](./docs/database.md) · [Subtitle parsing](./docs/parsing.md) · [Job Memory](./docs/job-memory.md) · [LLM translation](./docs/llm.md) · [Jobs](./docs/jobs.md) · [Preflight](./docs/preflight.md) · [Rate limits](./docs/rate-limits.md) · [Presets](./docs/presets.md) · [Media context](./docs/media-context.md) · [External subtitles](./docs/subtitle-sources.md) · [Logging](./docs/logging.md) · [Renderer](./docs/renderer.md) · [Brand tokens](./docs/brand-tokens.md) · [UI and writing guidelines](./docs/ui-guidelines.md) · [Website](./docs/site.md) · [Build and release](./docs/release.md)
+- **Internals** (English): [IPC](./docs/ipc.md) · [Sidecars](./docs/sidecars.md) · [Database](./docs/database.md) · [Subtitle parsing](./docs/parsing.md) · [Translation cache](./docs/job-memory.md) · [LLM translation](./docs/llm.md) · [Jobs](./docs/jobs.md) · [Preflight](./docs/preflight.md) · [Rate limits](./docs/rate-limits.md) · [Presets](./docs/presets.md) · [Media context](./docs/media-context.md) · [External subtitles](./docs/subtitle-sources.md) · [Logging](./docs/logging.md) · [Renderer](./docs/renderer.md) · [Brand tokens](./docs/brand-tokens.md) · [UI and writing guidelines](./docs/ui-guidelines.md) · [Website](./docs/site.md) · [Build and release](./docs/release.md)
 
 ## Support and contributing
 
