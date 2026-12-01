@@ -1,16 +1,36 @@
+import { speakerOf } from '../core/speaker'
 import type { Cue, Item, SubtitleDocument } from '../core/types'
 import { cleanCue, type CueOutcome } from './clean-cue'
 import { dialectFor } from './dialects'
 import { joinGaps, joinTrailing } from './gap'
 import { emojiRule } from './rules/emoji'
+import { hearingImpairedRule } from './rules/hearing-impaired'
 import type { CleanupDialect, CleanupOptions, CleanupResult, CleanupRule } from './types'
+import { isMostlyUppercase } from './uppercase'
 
 /** Tags antes do conteúdo: o que a remoção juntar é revisto na passada seguinte. */
-function rulesFor(options: CleanupOptions, dialect: CleanupDialect): CleanupRule[] {
+function rulesFor(
+  options: CleanupOptions,
+  dialect: CleanupDialect,
+  labels: boolean
+): CleanupRule[] {
+  const { keepLyrics } = options
   return [
     ...(options.removeTags ? [dialect.tagRule] : []),
+    ...(options.hearingImpaired ? [hearingImpairedRule({ keepLyrics, labels })] : []),
     ...(options.removeEmoji ? [emojiRule] : [])
   ]
+}
+
+/** A cue limpa; o rótulo tirado vira o falante quando o formato não trazia um. */
+function changedCue<F>(
+  cue: Cue<F>,
+  leading: string,
+  outcome: CueOutcome & { kind: 'changed' }
+): Cue<F> {
+  const { nodes, speaker } = outcome
+  const named = speaker && !speakerOf(cue.actor) ? { actor: speaker } : {}
+  return { ...cue, leading, nodes, ...named }
 }
 
 /**
@@ -25,8 +45,10 @@ export function cleanDocument<F>(
   const untouched = { doc, report: { removedCues: 0, changedCues: 0 } }
   const dialect = dialectFor(doc.format)
   if (!dialect) return untouched
-  const rules = rulesFor(options, dialect)
-  if (rules.length === 0) return untouched
+  const withoutLabels = rulesFor(options, dialect, false)
+  if (withoutLabels.length === 0) return untouched
+  const labels = options.hearingImpaired && !isMostlyUppercase(doc, withoutLabels, dialect)
+  const rules = labels ? rulesFor(options, dialect, true) : withoutLabels
 
   const eol = doc.meta.dominantEol
   const items: Item<F>[] = []
@@ -47,7 +69,7 @@ export function cleanDocument<F>(
     pending = null
     if (outcome.kind === 'changed') {
       changedCues++
-      items.push({ ...(item as Cue<F>), leading, nodes: outcome.nodes })
+      items.push(changedCue(item as Cue<F>, leading, outcome))
     } else items.push(leading === item.leading ? item : { ...item, leading })
   }
 

@@ -35,11 +35,11 @@ Bring part of Bazarr's "Sub-Zero" content modifications to BakaSub: remove heari
 
 ## Approaches
 
-| Approach | Gains | Costs |
-| --- | --- | --- |
-| **A. Own rules on the AST (chosen by the user)** | Keeps tags and timecodes, counts every change, nothing to download | Each rule has to be written and tested |
-| B. `seconv` before translating | Ready-made hearing-impaired removal, common fixes, casing and tag removal | Needs a tool the app does not ship (the OCR work that would have added it was cancelled), optional 41 to 43 MB download, rewrites the file outside our parser; no emoji removal found |
-| C. Ask the model | Almost no code | Pays for removed text, not deterministic, empty answers are rejected today |
+| Approach                                         | Gains                                                                     | Costs                                                                                                                                                                                 |
+| ------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A. Own rules on the AST (chosen by the user)** | Keeps tags and timecodes, counts every change, nothing to download        | Each rule has to be written and tested                                                                                                                                                |
+| B. `seconv` before translating                   | Ready-made hearing-impaired removal, common fixes, casing and tag removal | Needs a tool the app does not ship (the OCR work that would have added it was cancelled), optional 41 to 43 MB download, rewrites the file outside our parser; no emoji removal found |
+| C. Ask the model                                 | Almost no code                                                            | Pays for removed text, not deterministic, empty answers are rejected today                                                                                                            |
 
 Also decided by the user: translation jobs only, and SRT and WebVTT only.
 
@@ -57,25 +57,32 @@ A pure function, `cleanDocument(doc, options)`, returns the new document and a r
 
 ### Hearing-impaired removal
 
-| Case | Result |
-| --- | --- |
-| Text in `[]`, `()`, `{}` (without a backslash), `（）`, `［］`, `【】` | Removed with the delimiters, also across line breaks and tags of the same cue |
-| Opening delimiter with no closing one | Left as it is |
-| Uppercase label followed by a colon at the start of a line (`JOHN:`, `- MAN 2:`) | Label removed, speech kept. With a single label and no known speaker, the label becomes the cue's speaker, so the model still knows who talks |
-| `Note:` and other labels with lowercase letters, or with fewer than two letters | Kept |
-| File where most cues are entirely uppercase | The label rule is skipped, so `I TOLD HIM: NO` is not cut |
-| Uppercase description without delimiters (`DOOR SLAMS`) | Kept |
-| Two-speaker cue where one line is removed | The remaining line loses its dialogue dash |
+| Case                                                                             | Result                                                                                                                                                                                         |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Text in `[]`, `()`, `{}` (without a backslash), `（）`, `［］`, `【】`           | Removed with the delimiters, also across line breaks and tags of the same cue                                                                                                                  |
+| Opening delimiter with no closing one                                            | Left as it is                                                                                                                                                                                  |
+| `[…]:` or `(…):` at the start of a line (`[Man]: Hi`)                            | The colon goes with the brackets (decided on 2026-12-01)                                                                                                                                       |
+| Uppercase label followed by a colon at the start of a line (`JOHN:`, `- MAN 2:`) | Label removed, speech kept. With a single label and no known speaker, the label becomes the cue's speaker, so the model still knows who talks. Not in a two-person cue (decided on 2026-12-01) |
+| `Note:` and other labels with lowercase letters, or with fewer than two letters  | Kept                                                                                                                                                                                           |
+| File where most cues are entirely uppercase                                      | The label rule is skipped, so `I TOLD HIM: NO` is not cut                                                                                                                                      |
+| Uppercase description without delimiters (`DOOR SLAMS`)                          | Kept                                                                                                                                                                                           |
+| Two-speaker cue where one line is removed                                        | The remaining line loses its dialogue dash                                                                                                                                                     |
 
 Parentheses can hold real speech. The option's help text says that text in brackets and parentheses is removed.
+
+**False positives** (decided on 2026-12-01): cover the common cases and prefer leaving text over removing speech.
+
+- A label is kept when the rest of its line (or the next line, for a label alone) is entirely uppercase (`I TOLD HIM: NO`, and also `MAN: STOP!`).
+- `PS`, `P.S.`, `OBS`, `NOTE`, `NOTA`, `WARNING`, `AVISO` and `ATENÇÃO` are never labels.
+- The parentheses of `:(`, `:)`, `;)` and `:-(`, standing on their own, are not delimiters.
 
 **Lyrics** are text marked with `♪` or `♫`. With "keep song lyrics" on (default), the label rule does not touch those lines and the notes stay. With it off, the text between two notes is removed, and a line with a single note is removed. Delimited content is removed even when it holds notes (`[♪ upbeat music ♪]`). `#` as a music marker is not recognised.
 
 ### Remove style tags
 
-| Format | Removed | Kept |
-| --- | --- | --- |
-| SRT | `i b u s font c v lang`, style overrides inside `{…}` | `\an`, `\a` and `\pos` (position) |
+| Format | Removed                                                                       | Kept                                                           |
+| ------ | ----------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| SRT    | `i b u s font c v lang`, style overrides inside `{…}`                         | `\an`, `\a` and `\pos` (position)                              |
 | WebVTT | `c i b u v lang`, inner timestamps, `ruby` tags and the whole content of `rt` | Cue settings, `STYLE` blocks, the speaker read from `<v Name>` |
 
 ### Remove emoji
