@@ -211,13 +211,15 @@ describe('BatchService.create', () => {
     expect(runs[2].spec).toMatchObject({ kind: 'extract', naming: 'player' })
   })
 
-  it('sem outputDir: saída ao lado de cada arquivo; nome padrão para arquivos avulsos', async () => {
+  it('sem outputDir: saída ao lado de cada arquivo; arquivos avulsos ficam sem nome', async () => {
     const b = await svc.create({
       kind: 'extract',
       root: null,
       items: [{ path: join(root, 'show', 'ep2.mkv'), trackIds: [2, 3] }]
     })
-    expect(b.name).toBe('1 file')
+    // O rótulo é montado na UI, no idioma dela.
+    expect(b.name).toBeNull()
+    expect((await svc.get(b.id)).name).toBeNull()
     await until(() => runs.length === 1)
     expect(runs[0].spec).toMatchObject({
       kind: 'extract',

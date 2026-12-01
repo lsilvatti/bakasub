@@ -113,11 +113,11 @@ export function DiagnosticsList({
         <Chevron className="size-4" />
         <span className="font-medium">{t('fileCheck.diagHeading')}</span>
         <span className={cn('text-xs', totals.error > 0 ? 'text-destructive' : 'text-warning')}>
-          {t('fileCheck.diagSummary', {
-            errors: totals.error,
-            warns: totals.warn,
-            infos: totals.info
-          })}
+          {[
+            t('fileCheck.diagErrors', { count: totals.error }),
+            t('fileCheck.diagWarnings', { count: totals.warn }),
+            t('fileCheck.diagNotes', { count: totals.info })
+          ].join(', ')}
         </span>
       </Button>
       {open ? (

@@ -186,7 +186,7 @@ export function PresetEditor({
         label={t('presets.field.prompt')}
         help={t('help.prompt')}
         hint={t('presets.field.promptHint', {
-          count: draft.prompt.length,
+          used: draft.prompt.length,
           max: PRESET_LIMITS.prompt
         })}
         error={show('prompt')}

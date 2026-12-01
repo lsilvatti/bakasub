@@ -112,7 +112,12 @@ export class ActivityNotifier {
       await this.d.notify({
         kind: 'batch',
         title: failed ? t.batchFailed : t.batchDone,
-        body: t.batchBody({ name: batch.name, total: batch.total, ok, failed }),
+        body: t.batchBody({
+          name: batch.name ?? t.unnamedBatch(batch.total),
+          total: batch.total,
+          ok,
+          failed
+        }),
         target
       })
       return
@@ -127,7 +132,7 @@ export class ActivityNotifier {
     await this.d.notify({
       kind: 'batch',
       title: t.batchConfirm,
-      body: t.batchConfirmBody(batch.name, awaiting),
+      body: t.batchConfirmBody(batch.name ?? t.unnamedBatch(batch.total), awaiting),
       target
     })
   }

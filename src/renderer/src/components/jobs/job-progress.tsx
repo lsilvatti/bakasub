@@ -26,7 +26,7 @@ export function JobProgress({ job }: { job: Job }): React.JSX.Element {
         </span>
         {tr ? (
           <span className="text-muted-foreground">
-            {t('jobs.lines', { done: tr.done, total: tr.total })}
+            {t('jobs.lines', { done: tr.done, count: tr.total })}
             {tr.chunk ? ` · ${t('jobs.chunk', tr.chunk)}` : ''}
             {tr.chunk && tr.chunk.inFlight > 1
               ? ` · ${t('jobs.inFlight', { count: tr.chunk.inFlight })}`

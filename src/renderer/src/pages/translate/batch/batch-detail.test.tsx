@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '@renderer/i18n'
 import type { Batch, Job, PreflightEstimate } from '@shared/ipc-contract'
@@ -61,10 +61,10 @@ const job = (
   finishedAt: null
 })
 
-const show = (jobs: Job[]): void => {
+const show = (jobs: Job[], name: string | null = 'anime'): void => {
   state.batch = {
     id: 'b1',
-    name: 'anime',
+    name,
     kind: 'translate',
     root: null,
     createdAt: '',
@@ -80,6 +80,23 @@ const show = (jobs: Job[]): void => {
   }
   render(<BatchDetail id="b1" jobs={jobs} phase="review" onAnother={() => undefined} />)
 }
+
+describe('batch title', () => {
+  const heading = (): string | null => screen.getByRole('heading', { level: 2 }).textContent
+
+  it('a batch of loose files is titled in the UI language, also after switching it', async () => {
+    show([job('ep1', {})], null)
+    expect(heading()).toBe('1 file')
+    await act(() => i18n.changeLanguage('pt-BR'))
+    expect(heading()).toBe('1 arquivo')
+  })
+
+  it('a stored name is shown as is', async () => {
+    await i18n.changeLanguage('pt-BR')
+    show([job('ep1', {})], '1 file')
+    expect(heading()).toBe('1 file')
+  })
+})
 
 describe('batch cost review', () => {
   it('counts each file with the same names as the single review', () => {

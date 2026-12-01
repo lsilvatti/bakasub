@@ -112,7 +112,7 @@ export function LogsPage(): React.JSX.Element {
         </Select>
         {jobId ? <JobFilter jobId={jobId} onClear={() => void navigate({ search: {} })} /> : null}
         <span className="ml-auto text-xs text-muted-foreground">
-          {t('logsPage.count', { shown: shown.length, total: entries.length })}
+          {t('logsPage.count', { shown: shown.length, count: entries.length })}
         </span>
       </div>
 

@@ -186,8 +186,10 @@ export function MuxBatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): 
                 <p className="text-xs text-muted-foreground">{t('muxBatch.output.space')}</p>
                 <p className="text-sm text-muted-foreground">
                   {t('muxBatch.output.review', {
-                    videos: included.length,
-                    subs: included.reduce((n, r) => n + r.subs.length, 0)
+                    count: included.length,
+                    subText: t('muxBatch.output.subs', {
+                      count: included.reduce((n, r) => n + r.subs.length, 0)
+                    })
                   })}
                 </p>
               </div>

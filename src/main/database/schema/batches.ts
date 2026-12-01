@@ -5,6 +5,7 @@ import type { BatchKind } from '../../../shared/ipc-contract'
 /** Agrupa jobs independentes criados juntos (pasta ou vários arquivos). Não executa nada. */
 export const batches = sqliteTable('batches', {
   id: text('id').primaryKey(),
+  /** `''`: sem nome (arquivos avulsos). O rótulo é montado na leitura, no idioma de quem lê. */
   name: text('name').notNull(),
   kind: text('kind').$type<BatchKind>().notNull(),
   /** Pasta de origem (batch de pasta) ou `null` (arquivos avulsos). */

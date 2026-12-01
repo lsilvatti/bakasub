@@ -876,7 +876,8 @@ export interface BatchCreateRequest {
 
 export interface Batch {
   id: string
-  name: string
+  /** `null`: arquivos avulsos sem nome dado; a UI monta o rótulo a partir de `total`. */
+  name: string | null
   kind: BatchKind
   root: string | null
   createdAt: string

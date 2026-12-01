@@ -223,9 +223,7 @@ export class BatchService {
     const specs = resolved.map((r) => (r as { spec: JobSpec }).spec)
 
     const id = this.newId()
-    const name =
-      req.name ??
-      (realRoot ? basename(realRoot) : `${specs.length} file${specs.length > 1 ? 's' : ''}`)
+    const name = req.name ?? (realRoot ? basename(realRoot) : '')
     await this.deps.batches.insertWithJobs(
       {
         id,
@@ -439,7 +437,7 @@ export class BatchService {
     return {
       ...(preflight ? { preflight } : {}),
       id: r.id,
-      name: r.name,
+      name: r.name || null,
       kind: r.kind,
       root: r.root,
       createdAt: r.createdAt.toISOString(),

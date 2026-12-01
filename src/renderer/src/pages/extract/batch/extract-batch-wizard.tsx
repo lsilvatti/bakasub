@@ -175,8 +175,8 @@ export function ExtractBatchWizard({
                 ) : null}
                 <p className="text-sm text-muted-foreground">
                   {t('extractBatch.output.review', {
-                    files: included,
-                    tracks: rows?.reduce((n, r) => n + (r.include ? r.trackIds.length : 0), 0) ?? 0
+                    fileText: t('batch.files.fromFiles', { count: included }),
+                    count: rows?.reduce((n, r) => n + (r.include ? r.trackIds.length : 0), 0) ?? 0
                   })}
                 </p>
               </div>

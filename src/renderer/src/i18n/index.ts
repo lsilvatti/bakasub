@@ -25,3 +25,9 @@ void i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false }, // React already escapes.
   initAsync: false
 })
+
+// CLDR puts 0 in the "one" category for Portuguese ("0 arquivo"). The interface uses the
+// singular for exactly 1 in every language, so 0 takes the same form as 2.
+const plurals = i18n.services.pluralResolver
+const getSuffix = plurals.getSuffix.bind(plurals)
+plurals.getSuffix = (code, count, options) => getSuffix(code, count === 0 ? 2 : count, options)

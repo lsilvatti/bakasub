@@ -104,7 +104,7 @@ export function PreflightReview({
             className="flex gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning"
           >
             <AlertTriangle className="size-4 shrink-0" />
-            {t('preflight.quotaShort', { requests: q.requests, remaining: q.remaining })}
+            {t('preflight.quotaShort', { count: q.requests, remaining: q.remaining })}
           </p>
         ) : q.enough === null ? (
           <p className="text-xs text-muted-foreground">{t('preflight.quotaUnknown')}</p>

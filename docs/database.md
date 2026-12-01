@@ -113,6 +113,6 @@ Indexes: `(status, created_at)` (FIFO queue), `batch_id`. Every transition is a 
 
 ### `batches`
 
-`id` text PK, `name`, `kind` (`extract` / `translate` / `pipeline`), `root` (source folder or `null`), `options` (JSON: preset id, notes, languages, output dir, mux options), `created_at`. Created together with its jobs in one transaction (`BatchRepository.insertWithJobs`); status is aggregated from `jobs.batch_id`.
+`id` text PK, `name` (the name given at creation or the folder name; `''` for a loose-file batch, read as `null` by `BatchService` so each reader builds the "N files" label in its own language; batches created by older versions keep their stored name), `kind` (`extract` / `translate` / `pipeline`), `root` (source folder or `null`), `options` (JSON: preset id, notes, languages, output dir, mux options), `created_at`. Created together with its jobs in one transaction (`BatchRepository.insertWithJobs`); status is aggregated from `jobs.batch_id`.
 
 Repositories: `preset.repository.ts` (custom presets; validation and built-ins in `PresetService`), `job.repository.ts`, `batch.repository.ts`.

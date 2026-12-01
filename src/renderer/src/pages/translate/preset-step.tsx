@@ -97,10 +97,10 @@ export function PresetStep({
       <Field
         label={notesLabel ?? t('translate.preset.notes')}
         help={t('help.notes')}
-        hint={t('translate.preset.notesCount', { count: state.notes.length, max: NOTES_MAX })}
+        hint={t('translate.preset.notesCount', { used: state.notes.length, max: NOTES_MAX })}
         error={
           state.notes.length > NOTES_MAX
-            ? t('translate.preset.notesTooLong', { count: state.notes.length, max: NOTES_MAX })
+            ? t('translate.preset.notesTooLong', { used: state.notes.length, max: NOTES_MAX })
             : undefined
         }
       >

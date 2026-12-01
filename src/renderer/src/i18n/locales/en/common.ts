@@ -279,8 +279,8 @@ export const common = {
       model: 'Model',
       language: 'Translate into',
       notes: 'Notes for the translator (optional)',
-      notesCount: '{{count, number}}/{{max, number}}',
-      notesTooLong: 'Too long: {{count, number}}/{{max, number}} characters.',
+      notesCount: '{{used, number}}/{{max, number}}',
+      notesTooLong: 'Too long: {{used, number}}/{{max, number}} characters.',
       notesPlaceholder: 'e.g. Frieren is an elf mage; keep honorifics like -san.'
     },
     output: {
@@ -364,13 +364,18 @@ export const common = {
       rejected_one: '{{count, number}} file was refused:',
       rejected_other: '{{count, number}} files were refused:',
       both: 'This folder has videos and subtitle files. Translate:',
-      videos: 'Videos ({{count, number}})',
-      subtitles: 'Subtitle files ({{count, number}})'
+      videos_one: 'Video ({{count, number}})',
+      videos_other: 'Videos ({{count, number}})',
+      subtitles_one: 'Subtitle file ({{count, number}})',
+      subtitles_other: 'Subtitle files ({{count, number}})'
     },
     status: {
-      ready: '{{count, number}} ready',
-      attention: '{{count, number}} need you',
-      out: '{{count, number}} left out',
+      ready_one: '{{count, number}} ready',
+      ready_other: '{{count, number}} ready',
+      attention_one: '{{count, number}} needs you',
+      attention_other: '{{count, number}} need you',
+      out_one: '{{count, number}} left out',
+      out_other: '{{count, number}} left out',
       works_one: '{{count, number}} work recognized',
       works_other: '{{count, number}} works recognized'
     },
@@ -383,7 +388,8 @@ export const common = {
       'no-episode': 'Episode not recognized'
     },
     issues: {
-      title: 'Need you ({{count, number}})',
+      title_one: 'Needs you ({{count, number}})',
+      title_other: 'Need you ({{count, number}})',
       leaveOut: 'Leave out',
       include: 'Include',
       out_one: '{{count, number}} left out',
@@ -458,8 +464,10 @@ export const common = {
       output: 'Output',
       write: 'Write',
       nextToEach: 'Next to each file',
-      included: '{{count, number}} included',
-      includedOut: '{{count, number}} included · {{out, number}} out',
+      included_one: '{{count, number}} included',
+      included_other: '{{count, number}} included',
+      includedOut_one: '{{count, number}} included · {{out, number}} out',
+      includedOut_other: '{{count, number}} included · {{out, number}} out',
       none: '—',
       empty: 'Choose a folder or files to get started.'
     },
@@ -467,7 +475,8 @@ export const common = {
     start_other: 'Translate {{count, number}} files',
     starting: 'Creating…',
     detail: {
-      progress: '{{done, number}} of {{total, number}} finished',
+      progress_one: '{{done, number}} of {{count, number}} finished',
+      progress_other: '{{done, number}} of {{count, number}} finished',
       awaiting_one: '{{count, number}} file is waiting for your confirmation.',
       awaiting_other: '{{count, number}} files are waiting for your confirmation.',
       cost: 'Estimated total: US$ {{low}} – {{high}}',
@@ -515,9 +524,12 @@ export const common = {
       cancelled: 'Cancelled',
       interrupted: 'Interrupted when BakaSub closed'
     },
-    lines: '{{done, number}} of {{total, number}} lines',
-    cached: '{{count, number}} from the cache',
-    chunk: '{{completed, number}} of {{count, number}} parts',
+    lines_one: '{{done, number}} of {{count, number}} line',
+    lines_other: '{{done, number}} of {{count, number}} lines',
+    cached_one: '{{count, number}} from the cache',
+    cached_other: '{{count, number}} from the cache',
+    chunk_one: '{{completed, number}} of {{count, number}} part',
+    chunk_other: '{{completed, number}} of {{count, number}} parts',
     inFlight_one: '{{count, number}} in progress',
     inFlight_other: '{{count, number}} in progress',
     timeline: {
@@ -526,7 +538,8 @@ export const common = {
       cached: 'From the cache',
       active: 'In progress',
       failed: 'Not translated',
-      lanes: '{{count, number}} in parallel'
+      lanes_one: '{{count, number}} in parallel',
+      lanes_other: '{{count, number}} in parallel'
     },
     cost: 'US$ {{value}} so far',
     confirm: 'Translate',
@@ -648,13 +661,16 @@ export const common = {
       file_one: '{{count, number}} line in the file',
       file_other: '{{count, number}} lines in the file',
       fileUnknown: '— lines in the file',
-      skipped: '{{count, number}} nothing to translate',
+      skipped_one: '{{count, number}} nothing to translate',
+      skipped_other: '{{count, number}} nothing to translate',
       untranslated_one: '{{count, number}} kept as is',
       untranslated_other: '{{count, number}} kept as is',
-      cached: '{{count, number}} from the cache',
+      cached_one: '{{count, number}} from the cache',
+      cached_other: '{{count, number}} from the cache',
       copies_one: '{{count, number}} repeat',
       copies_other: '{{count, number}} repeats',
-      toAi: '{{count, number}} sent to the AI'
+      toAi_one: '{{count, number}} sent to the AI',
+      toAi_other: '{{count, number}} sent to the AI'
     }
   },
   preflight: {
@@ -674,8 +690,10 @@ export const common = {
     nothing: 'Everything is already in the translation cache: nothing will be sent to the AI.',
     cacheSkipped: 'Cache ignored',
     nothingToTranslate: 'This file has no lines to translate: nothing will be sent to the AI.',
-    quotaShort:
-      'This needs about {{requests, number}} free-model requests and you have {{remaining, number}} left today. The job may stop when the daily limit is reached; what is translated by then is kept.',
+    quotaShort_one:
+      'This needs about {{count, number}} free-model request and you have {{remaining, number}} left today. The job may stop when the daily limit is reached; what is translated by then is kept.',
+    quotaShort_other:
+      'This needs about {{count, number}} free-model requests and you have {{remaining, number}} left today. The job may stop when the daily limit is reached; what is translated by then is kept.',
     quotaUnknown: 'Free models have a daily limit and BakaSub could not check how much is left.',
     quotaOk: '{{remaining, number}} of {{limit, number}} free requests left today'
   },
@@ -753,13 +771,19 @@ export const common = {
     },
     diagHeading: 'Parser warnings',
     diagNone: 'No parser warnings.',
-    diagSummary: '{{errors, number}} errors, {{warns, number}} warnings, {{infos, number}} notes',
+    diagErrors_one: '{{count, number}} error',
+    diagErrors_other: '{{count, number}} errors',
+    diagWarnings_one: '{{count, number}} warning',
+    diagWarnings_other: '{{count, number}} warnings',
+    diagNotes_one: '{{count, number}} note',
+    diagNotes_other: '{{count, number}} notes',
     show: 'Show list',
     hide: 'Hide list',
     fixAuto: 'fixed on export',
     fixReport: 'report only',
     col: 'col {{column}}',
-    truncated: 'Only the first {{count, number}} are listed.',
+    truncated_one: 'Only {{count, number}} item is listed.',
+    truncated_other: 'Only the first {{count, number}} are listed.',
     unknown: 'Unrecognized problem ({{code}})',
     loading: 'Checking the file…',
     failed: 'Could not check this file: {{message}}',
@@ -1012,8 +1036,12 @@ export const common = {
       freeMaxInFlightHint: 'Across all jobs. OpenRouter allows 20 per minute on free models.',
       freeMaxInFlightLow: 'Sequential translation: much slower.',
       freeMaxInFlightHigh: 'Will hit the 20-per-minute limit and cause waits.',
-      starved:
-        '{{jobs, number}} jobs × {{perJob, number}} requests = {{wanted, number}}, above the limit of {{limit, number}}. Some requests will wait for a slot.',
+      requestCount_one: '{{count, number}} request',
+      requestCount_other: '{{count, number}} requests',
+      starved_one:
+        '{{count, number}} job × {{requestText}} = {{wanted, number}}, above the limit of {{limit, number}}. Some requests will wait for a slot.',
+      starved_other:
+        '{{count, number}} jobs × {{requestText}} = {{wanted, number}}, above the limit of {{limit, number}}. Some requests will wait for a slot.',
       restore: 'Restore defaults',
       restored: 'Defaults restored.'
     },
@@ -1140,7 +1168,7 @@ export const common = {
       mediaType: 'Media type',
       temperature: 'Temperature',
       prompt: 'Style instructions',
-      promptHint: '{{count, number}}/{{max, number}}',
+      promptHint: '{{used, number}}/{{max, number}}',
       promptLanguageTip:
         'Write these in English, whatever the target language. Models follow English instructions more reliably.'
     },
@@ -1217,23 +1245,27 @@ export const common = {
       body: 'By default every text track is saved (image subtitles cannot be extracted). Change a kind of track for all files, or fine-tune each file.',
       kinds: 'Kinds of track',
       perFile: 'Files',
-      count: '{{selected, number}} of {{total, number}} tracks'
+      count_one: '{{selected, number}} of {{count, number}} track',
+      count_other: '{{selected, number}} of {{count, number}} tracks'
     },
     output: {
       heading: 'Where to save',
       next: 'Without an output folder, each file is saved next to its video.',
-      review: '{{tracks, number}} tracks from {{files, number}} files will be saved.'
+      review_one: '{{count, number}} track from {{fileText}} will be saved.',
+      review_other: '{{count, number}} tracks from {{fileText}} will be saved.'
     },
     error: {
       item: 'The batch was not created: fix {{file}}.',
       fix: 'Go to the tracks'
     },
-    start: 'Extract {{count, number}} files',
+    start_one: 'Extract {{count, number}} file',
+    start_other: 'Extract {{count, number}} files',
     starting: 'Starting…',
     run: {
       running: 'Extracting…',
       done: 'Batch finished.',
-      progress: '{{done, number}} of {{total, number}} finished',
+      progress_one: '{{done, number}} of {{count, number}} finished',
+      progress_other: '{{done, number}} of {{count, number}} finished',
       another: 'Extract other files',
       count: {
         queued_one: '{{count, number}} waiting',
@@ -1300,18 +1332,23 @@ export const common = {
       collision_other:
         '{{count, number}} names repeat in the output folder; a number is added to the later ones:',
       space: 'Each video is copied in full: keep free space of about the size of all the videos.',
-      review: '{{videos, number}} videos with {{subs, number}} subtitles will be created.'
+      subs_one: '{{count, number}} subtitle',
+      subs_other: '{{count, number}} subtitles',
+      review_one: '{{count, number}} video with {{subText}} will be created.',
+      review_other: '{{count, number}} videos with {{subText}} will be created.'
     },
     error: {
       item: 'The batch was not created: fix {{file}}.',
       fix: 'Go to the pairing'
     },
-    start: 'Create {{count, number}} videos',
+    start_one: 'Create {{count, number}} video',
+    start_other: 'Create {{count, number}} videos',
     starting: 'Starting…',
     run: {
       running: 'Muxing…',
       done: 'Batch finished.',
-      progress: '{{done, number}} of {{total, number}} finished',
+      progress_one: '{{done, number}} of {{count, number}} finished',
+      progress_other: '{{done, number}} of {{count, number}} finished',
       another: 'Mux other videos',
       count: {
         queued_one: '{{count, number}} waiting',
@@ -1368,6 +1405,7 @@ export const common = {
     loading: 'Reading the log…',
     loadFailed: 'Could not read the log.',
     details: 'Details',
-    count: '{{shown, number}} of {{total, number}} lines'
+    count_one: '{{shown, number}} of {{count, number}} line',
+    count_other: '{{shown, number}} of {{count, number}} lines'
   }
 }

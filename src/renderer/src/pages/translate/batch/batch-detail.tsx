@@ -12,6 +12,7 @@ import { Progress } from '@renderer/components/ui/tabs'
 import { useBatch, useBatchAction } from '@renderer/data/batches'
 import { isTerminal, useJobs } from '@renderer/data/jobs'
 import { errorMessage } from '@renderer/i18n/error-message'
+import { batchTitle } from '@renderer/lib/batch-title'
 import { formatUsd } from '@renderer/lib/format'
 import { StepBar } from '../step-bar'
 import {
@@ -91,7 +92,7 @@ export function BatchDetail({
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-5">
       <header className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-2">
-        <h2 className="text-base font-semibold break-all">{batch.name}</h2>
+        <h2 className="text-base font-semibold break-all">{batchTitle(batch, t)}</h2>
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {t(`batch.detail.phase.${awaiting.length ? 'awaiting' : phase}`)}
         </p>
@@ -99,12 +100,12 @@ export function BatchDetail({
           <Progress
             value={fraction}
             className="h-2 flex-1"
-            aria-label={t('batch.detail.progress', { done: finished, total })}
+            aria-label={t('batch.detail.progress', { done: finished, count: total })}
           />
           <span className="text-sm font-medium tabular-nums">{pct(fraction)}%</span>
         </div>
         <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span>{t('batch.detail.progress', { done: finished, total })}</span>
+          <span>{t('batch.detail.progress', { done: finished, count: total })}</span>
           {(['estimating', 'awaiting', 'translating', 'failed'] as const).map((k) =>
             c[k] ? (
               <span key={k} className={k === 'failed' ? 'text-destructive' : undefined}>
@@ -307,7 +308,7 @@ function FileRow({ job: j }: { job: Job }): React.JSX.Element {
           <span>
             {t('jobs.lines', {
               done: j.progress.translation.done,
-              total: j.progress.translation.total
+              count: j.progress.translation.total
             })}
           </span>
         ) : null}

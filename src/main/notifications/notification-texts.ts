@@ -20,6 +20,8 @@ export interface BatchSummary {
 
 interface Texts {
   job: Record<JobNotifyStatus, string>
+  /** Batch sem nome gravado (arquivos avulsos). */
+  unnamedBatch: (total: number) => string
   batchDone: string
   batchFailed: string
   batchBody: (s: BatchSummary) => string
@@ -41,6 +43,7 @@ const TEXT: Record<NotificationLanguage, Texts> = {
       failed: 'Job failed',
       'awaiting-confirmation': 'Confirm the cost to translate'
     },
+    unnamedBatch: (n) => `${count(n, 'en')} ${n === 1 ? 'file' : 'files'}`,
     batchDone: 'Batch finished',
     batchFailed: 'Batch finished with failures',
     batchBody: (s) =>
@@ -59,10 +62,11 @@ const TEXT: Record<NotificationLanguage, Texts> = {
       failed: 'O job falhou',
       'awaiting-confirmation': 'Confirme o custo para traduzir'
     },
+    unnamedBatch: (n) => `${count(n, 'pt-BR')} ${n === 1 ? 'arquivo' : 'arquivos'}`,
     batchDone: 'Lote concluído',
     batchFailed: 'Lote concluído com falhas',
     batchBody: (s) =>
-      `${s.name}: ${count(s.ok, 'pt-BR')} de ${count(s.total, 'pt-BR')} concluídos` +
+      `${s.name}: ${count(s.ok, 'pt-BR')} de ${count(s.total, 'pt-BR')} ${s.total === 1 ? 'concluído' : 'concluídos'}` +
       (s.failed ? `, ${count(s.failed, 'pt-BR')} com falha` : ''),
     batchConfirm: 'Confirme o custo do lote',
     batchConfirmBody: (name, n) =>
