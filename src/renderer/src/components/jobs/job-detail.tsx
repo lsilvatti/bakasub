@@ -277,7 +277,7 @@ function JobActions({
       ) : null}
       {active ? (
         <Tooltip content={t('jobs.cancelHint')}>
-          <Button variant="destructive" disabled={busy} onClick={() => onAct('cancel')}>
+          <Button variant="ghost" disabled={busy} onClick={() => onAct('cancel')}>
             {t('jobs.cancel')}
           </Button>
         </Tooltip>

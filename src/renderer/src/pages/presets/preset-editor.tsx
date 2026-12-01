@@ -111,6 +111,8 @@ export function PresetEditor({
             <Button
               type="button"
               size="sm"
+              // A built-in preset cannot be edited: copying it is the next step.
+              variant={readOnly ? 'default' : 'outline'}
               disabled={duplicate.isPending}
               onClick={() =>
                 duplicate.mutate(
@@ -119,7 +121,7 @@ export function PresetEditor({
                 )
               }
             >
-              <Copy />
+              <Copy aria-hidden />
               {t('presets.duplicate')}
             </Button>
           ) : null}
@@ -130,7 +132,7 @@ export function PresetEditor({
               variant="destructive"
               onClick={() => setConfirmDelete(true)}
             >
-              <Trash2 />
+              <Trash2 aria-hidden />
               {t('presets.delete')}
             </Button>
           ) : null}
@@ -201,7 +203,7 @@ export function PresetEditor({
       {readOnly ? null : (
         // Informational only: English instructions are recommended, never enforced.
         <p className="-mt-2 flex items-start gap-1.5 text-xs text-muted-foreground">
-          <Languages aria-hidden className="mt-px size-3.5 shrink-0 text-primary" />
+          <Languages aria-hidden className="mt-px size-3.5 shrink-0" />
           <span>{t('presets.field.promptLanguageTip')}</span>
         </p>
       )}

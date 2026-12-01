@@ -102,9 +102,7 @@ export function WelcomePage(): React.JSX.Element {
     <div className="grid min-h-screen place-items-center bg-[radial-gradient(ellipse_at_top,var(--primary-soft),transparent_60%)] p-4">
       <div className="grid w-full max-w-4xl items-center gap-6 md:grid-cols-[13rem_1fr]">
         <aside className="grid content-start gap-4">
-          <h1 className="bg-linear-to-r from-primary to-violet bg-clip-text text-2xl font-semibold text-transparent">
-            {t('welcome.title')}
-          </h1>
+          <h1 className="text-2xl font-semibold">{t('welcome.title')}</h1>
           {/* First thing on screen: the rest of the setup reads in the chosen language. */}
           <div className="grid gap-1">
             <label htmlFor="welcome-language" className="text-xs text-muted-foreground">
@@ -137,7 +135,7 @@ export function WelcomePage(): React.JSX.Element {
                       className={cn(
                         'grid size-5 shrink-0 place-items-center rounded-full border text-[11px]',
                         ok
-                          ? 'border-success bg-success/15 text-success'
+                          ? 'border-muted-foreground/60 bg-muted text-foreground'
                           : i === index
                             ? 'border-primary text-primary'
                             : ''
@@ -158,9 +156,6 @@ export function WelcomePage(): React.JSX.Element {
           aria-labelledby="welcome-step"
         >
           <div className="grid gap-1">
-            <span className="text-xs text-muted-foreground">
-              {t('welcome.stepOf', { n: index + 1, total: steps.length })}
-            </span>
             <h2 id="welcome-step" className="text-lg font-semibold">
               {t(`welcome.${step.id}.heading`)}
             </h2>

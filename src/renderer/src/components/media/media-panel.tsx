@@ -118,16 +118,14 @@ export function MediaPanel({
                 {details.runtime ? (
                   <span>{t('media.runtime', { minutes: details.runtime })}</span>
                 ) : null}
-                {value.auto ? (
-                  <span className="text-xs text-violet">{t('media.recognized')}</span>
-                ) : null}
+                {value.auto ? <span className="text-xs">{t('media.recognized')}</span> : null}
               </p>
               {details.genres.length ? (
                 <ul className="flex flex-wrap gap-1.5">
                   {details.genres.map((g) => (
                     <li
                       key={g}
-                      className="rounded-full bg-secondary px-2 py-0.5 text-xs text-violet"
+                      className="rounded-full bg-secondary px-2 py-0.5 text-xs text-muted-foreground"
                     >
                       {g}
                     </li>

@@ -67,8 +67,8 @@ export function ToolsPanel(): React.JSX.Element {
         </p>
       ) : null}
       {report.data?.ready ? (
-        <p className="flex items-center gap-2 text-sm text-success">
-          <CheckCircle2 className="size-4" />
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <CheckCircle2 aria-hidden className="size-4" />
           {t('welcome.tools.ready')}
         </p>
       ) : missing.length > 0 ? (

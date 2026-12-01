@@ -19,10 +19,10 @@ export function Sidebar(): React.JSX.Element {
         <img src={logo} alt={t('appName')} className="block h-auto w-full" draggable={false} />
       </div>
       <nav aria-label="Main" className="grid gap-5 px-2.5">
-        {/* Translate is the core of the app: on its own, larger, highlighted by colour. */}
+        {/* Translate is the core of the app: on its own and larger. It is outlined only while active, so the sidebar has one highlight. */}
         <Link
           to={`/${main.page}`}
-          className="group flex items-center gap-3 rounded-lg border border-border/70 px-3 py-2.5 text-[15px] font-semibold text-foreground transition-colors hover:border-primary/50 hover:bg-accent"
+          className="group flex items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 text-[15px] font-semibold text-foreground transition-colors hover:bg-accent"
           activeProps={{
             className: 'border-primary/60 bg-linear-to-r from-primary-soft/70 to-transparent'
           }}
@@ -73,7 +73,9 @@ export function Sidebar(): React.JSX.Element {
                   <span
                     className={cn(
                       'rounded-full px-1.5 text-[11px]',
-                      counts.awaiting ? 'bg-warning/20 text-warning' : 'bg-secondary text-violet'
+                      counts.awaiting
+                        ? 'bg-warning/20 text-warning'
+                        : 'bg-secondary text-muted-foreground'
                     )}
                   >
                     {queueBadge}

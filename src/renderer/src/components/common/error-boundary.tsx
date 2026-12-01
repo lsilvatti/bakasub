@@ -34,12 +34,14 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: u
     // `i18n.t` directly: hooks are not allowed in a class, and the provider may be what broke.
     const t = i18n.t.bind(i18n)
     return (
-      <div role="alert" className="mx-auto mt-16 grid max-w-md gap-3 text-center">
-        <AlertTriangle className="mx-auto size-8 text-warning" />
-        <h2 className="text-base font-semibold">{t('common:boundary.title')}</h2>
+      <div role="alert" className="mx-auto mt-16 grid max-w-md gap-3">
+        <h2 className="flex items-center gap-2 text-base font-semibold">
+          <AlertTriangle aria-hidden className="size-5 shrink-0 text-warning" />
+          {t('common:boundary.title')}
+        </h2>
         <p className="text-sm text-muted-foreground">{t('common:boundary.body')}</p>
-        <div className="flex justify-center gap-2">
-          <Button onClick={() => this.setState({ error: null })}>
+        <div className="flex gap-2">
+          <Button variant="default" onClick={() => this.setState({ error: null })}>
             {t('common:actions.retry')}
           </Button>
           <Button variant="ghost" onClick={() => window.location.reload()}>

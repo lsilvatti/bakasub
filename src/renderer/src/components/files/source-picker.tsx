@@ -54,6 +54,7 @@ export function SourcePicker({
 
   return (
     <>
+      {/* Centred on purpose: it is a drop target, not running text. */}
       <div
         onDragOver={(e) => {
           e.preventDefault()
@@ -83,11 +84,11 @@ export function SourcePicker({
         </p>
         <div className="flex flex-wrap justify-center gap-2">
           <Button variant={source ? 'outline' : 'default'} onClick={folder}>
-            <FolderOpen />
+            <FolderOpen aria-hidden />
             {t('batch.files.folder')}
           </Button>
           <Button onClick={files}>
-            <Files />
+            <Files aria-hidden />
             {t('batch.files.files')}
           </Button>
         </div>

@@ -58,7 +58,7 @@ export function KeyForm({
     <div className="grid gap-3">
       {present && !editing ? (
         <div className="flex flex-wrap items-center gap-3 rounded-md border bg-background/40 px-3 py-2">
-          <CheckCircle2 className="size-4 text-success" />
+          <CheckCircle2 aria-hidden className="size-4 text-muted-foreground" />
           <span className="text-sm">{t('keyForm.saved')}</span>
           <span className="ml-auto flex gap-1">
             <Button size="sm" onClick={() => setEditing(true)}>

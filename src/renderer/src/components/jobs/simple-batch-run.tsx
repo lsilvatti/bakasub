@@ -93,7 +93,7 @@ export function SimpleBatchRun({
         {batch.state === 'active' ? (
           <Button
             variant="ghost"
-            className="mr-auto text-destructive"
+            className="mr-auto"
             disabled={action.isPending}
             onClick={() =>
               action.mutate(

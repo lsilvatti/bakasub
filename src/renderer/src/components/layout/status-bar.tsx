@@ -35,7 +35,7 @@ function Dot({ tone }: { tone: 'ok' | 'bad' | 'idle' }): React.JSX.Element {
       aria-hidden
       className={cn(
         'size-1.5 rounded-full',
-        tone === 'ok' ? 'bg-success' : tone === 'bad' ? 'bg-warning' : 'bg-muted-foreground/50'
+        tone === 'bad' ? 'bg-warning' : 'bg-muted-foreground/50'
       )}
     />
   )

@@ -66,7 +66,7 @@ export function JobResult({
           <span className="text-xs text-muted-foreground">{t('jobs.outputs')}</span>
           {r.outputs.map((o) => (
             <span key={o} className="data flex items-center gap-2 text-sm break-all">
-              <FileCheck2 className="size-4 shrink-0 text-success" />
+              <FileCheck2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />
               <span className="min-w-0">
                 {o === r.subtitle ? (
                   <span className="mr-1.5 text-xs text-muted-foreground">

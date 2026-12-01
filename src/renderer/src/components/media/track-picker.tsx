@@ -112,7 +112,7 @@ export function TrackPicker({
               ) : null}
               <span className="ml-auto flex gap-1">
                 {tr.default ? <Badge>{t('translate.track.default')}</Badge> : null}
-                {tr.forced ? <Badge tone="violet">{t('translate.track.forced')}</Badge> : null}
+                {tr.forced ? <Badge tone="muted">{t('translate.track.forced')}</Badge> : null}
                 {tr.unsupported ? (
                   <Badge tone="warning">
                     {tr.unsupported === 'image-based'

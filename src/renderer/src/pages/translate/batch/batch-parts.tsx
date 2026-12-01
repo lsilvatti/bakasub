@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertTriangle, CheckCircle2, ChevronDown, MinusCircle, Sparkles } from 'lucide-react'
+import { AlertTriangle, ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { SubtitleTrackInfo } from '@shared/ipc-contract'
 import { Badge } from '@renderer/components/ui/badge'
@@ -55,7 +55,7 @@ export function TrackSelect({
 export function KindBadge({ work }: { work: Work }): React.JSX.Element {
   const { t } = useTranslation()
   return work.ref ? (
-    <Badge tone="violet">
+    <Badge tone="muted">
       {t(work.ref.kind === 'series' ? 'batch.works.series' : 'batch.works.movie')}
     </Badge>
   ) : (
@@ -98,25 +98,18 @@ export function StatusLine({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
   const out = ctx.rows.length - included
   return (
     <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm" role="status">
-      <span className="flex items-center gap-1.5 text-success">
-        <CheckCircle2 className="size-4" />
-        {t('batch.status.ready', { count: included - attention })}
-      </span>
+      <span>{t('batch.status.ready', { count: included - attention })}</span>
       {attention ? (
         <span className="flex items-center gap-1.5 text-warning">
-          <AlertTriangle className="size-4" />
+          <AlertTriangle aria-hidden className="size-4" />
           {t('batch.status.attention', { count: attention })}
         </span>
       ) : null}
       {out ? (
-        <span className="flex items-center gap-1.5 text-muted-foreground">
-          <MinusCircle className="size-4" />
-          {t('batch.status.out', { count: out })}
-        </span>
+        <span className="text-muted-foreground">{t('batch.status.out', { count: out })}</span>
       ) : null}
       {ctx.single ? null : (
-        <span className="flex items-center gap-1.5 text-violet">
-          <Sparkles className="size-4" />
+        <span className="text-muted-foreground">
           {t('batch.status.works', { count: ctx.grouping.works.length })}
         </span>
       )}
@@ -289,10 +282,7 @@ export function SingleWorkLine({ ctx, work: w }: { ctx: BatchCtx; work: Work }):
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <p className="flex flex-wrap items-center gap-x-2 text-sm">
-        <span className="flex items-center gap-1.5 text-violet">
-          <Sparkles className="size-4" />
-          {t('batch.files.oneWork')}
-        </span>
+        <span className="text-muted-foreground">{t('batch.files.oneWork')}</span>
         <span className="min-w-0 font-medium break-words">{w.name}</span>
         <Button variant="link" size="inline" onClick={() => setOpen(!open)}>
           {t('batch.files.change')}

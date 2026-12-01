@@ -41,7 +41,7 @@ export function MuxFilesStep({
       <RejectedFiles rejected={plan?.rejected ?? []} />
       {plan && view && (plan.items.length || plan.unmatchedVideos.length) ? (
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm" role="status">
-          <span className="text-success">{t('muxBatch.status.paired', { count: paired })}</span>
+          <span>{t('muxBatch.status.paired', { count: paired })}</span>
           {view.unresolved.length ? (
             <span className="text-warning">
               {t('muxBatch.status.unmatchedSubs', { count: view.unresolved.length })}

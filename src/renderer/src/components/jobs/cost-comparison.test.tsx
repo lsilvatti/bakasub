@@ -94,7 +94,7 @@ describe('CostComparison', () => {
     expect(
       screen.getByText('Cost US$ 0.0095 · estimated 0.010–0.020 · 5% below the estimate')
     ).toBeTruthy()
-    expect(p().className).toMatch(/text-success/)
+    expect(p().className).not.toMatch(/text-success|text-warning/)
   })
 
   it('no estimate (dynamic pricing): the cost alone', () => {

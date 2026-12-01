@@ -12,7 +12,6 @@ import { ACTIVE_STATUSES, useJobs, useSetBatchMemory } from '@renderer/data/jobs
 import { errorMessage } from '@renderer/i18n/error-message'
 import { batchTitle } from '@renderer/lib/batch-title'
 import { formatUsd } from '@renderer/lib/format'
-import { cn } from '@renderer/lib/utils'
 import { BatchCostReview } from './batch-cost-review'
 import {
   batchCounts,
@@ -178,8 +177,7 @@ export function BatchDetail({
         {batch.state === 'active' ? (
           <Button
             variant="ghost"
-            // Neutral during the review: nothing there competes with "Translate all".
-            className={cn('mr-auto', !reviewing && 'text-destructive')}
+            className="mr-auto"
             disabled={action.isPending}
             onClick={() => act('cancel')}
           >
@@ -224,7 +222,7 @@ function FileRow({ job: j }: { job: Job }): React.JSX.Element {
       </span>
       {/* An empty line would push the file name off the middle of its row. */}
       <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground empty:hidden">
-        {j.media ? <span className="max-w-full truncate text-violet">{j.media.title}</span> : null}
+        {j.media ? <span className="max-w-full truncate">{j.media.title}</span> : null}
         {running ? (
           <span>{j.step ? t(`jobs.step.${j.step}`) : t('jobs.status.running')}</span>
         ) : null}

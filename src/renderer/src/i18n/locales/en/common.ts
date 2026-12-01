@@ -141,7 +141,6 @@ export const common = {
   },
   welcome: {
     title: 'Set up BakaSub',
-    stepOf: 'Step {{n}} of {{total, number}}',
     next: 'Continue',
     skip: 'Skip for now',
     finish: 'Start translating',

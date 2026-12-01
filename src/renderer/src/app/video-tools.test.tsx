@@ -141,18 +141,21 @@ describe('Welcome', () => {
   const steps = async (): Promise<string> =>
     (await screen.findByRole('list', { name: 'Set up BakaSub' })).textContent ?? ''
 
+  const stepCount = async (): Promise<number> =>
+    (await screen.findByRole('list', { name: 'Set up BakaSub' })).querySelectorAll('li').length
+
   it('skips it without ffmpeg, when the tools videos need come from the system', async () => {
     setup('/welcome', report([absent('ffmpeg'), tool('mkvextract'), tool('mkvmerge')]), {
       onboarded: false
     })
     await waitFor(async () => expect(await steps()).not.toContain('Video tools'))
-    expect(screen.getByText('Step 1 of 4')).toBeTruthy()
+    expect(await stepCount()).toBe(4)
   })
 
   it('skips the tools step when all three come from the system', async () => {
     setup('/welcome', allSystem, { onboarded: false })
     await waitFor(async () => expect(await steps()).not.toContain('Video tools'))
-    expect(screen.getByText('Step 1 of 4')).toBeTruthy()
+    expect(await stepCount()).toBe(4)
   })
 
   it('moves on if the tools step disappears while it is open', async () => {
@@ -163,13 +166,13 @@ describe('Welcome', () => {
     expect(
       await screen.findByRole('heading', { name: /Recognize what you translate/ })
     ).toBeTruthy()
-    expect(screen.getByText('Step 4 of 4')).toBeTruthy()
+    expect(await stepCount()).toBe(4)
   })
 
   it('keeps it when a tool videos need does not', async () => {
     setup('/welcome', mixed, { onboarded: false })
     expect(await steps()).toContain('Video tools')
-    expect(screen.getByText('Step 1 of 5')).toBeTruthy()
+    expect(await stepCount()).toBe(5)
   })
 })
 

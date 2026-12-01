@@ -116,12 +116,13 @@ export function QueuePage(): React.JSX.Element {
             <Tooltip content={t('queue.clearDoneHint')}>
               <Button
                 variant="outline"
-                size="icon"
-                aria-label={t('queue.clearDone')}
+                size="sm"
+                className="h-8"
                 disabled={clearableCount === 0 || clear.isPending}
                 onClick={clearDone}
               >
-                <BrushCleaning />
+                <BrushCleaning aria-hidden />
+                {t('queue.clearDone')}
               </Button>
             </Tooltip>
             <Button variant="outline" size="sm" className="h-8" asChild>

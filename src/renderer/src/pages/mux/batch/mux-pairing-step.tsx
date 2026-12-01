@@ -267,9 +267,9 @@ function SubRow({
           {s.file.relPath}
         </span>
         {s.matchedBy === 'episode' ? (
-          <Badge tone="violet">{t('muxBatch.pairing.byEpisode')}</Badge>
+          <Badge tone="muted">{t('muxBatch.pairing.byEpisode')}</Badge>
         ) : s.matchedBy === 'manual' ? (
-          <Badge tone="violet">{t('muxBatch.pairing.manual')}</Badge>
+          <Badge tone="muted">{t('muxBatch.pairing.manual')}</Badge>
         ) : null}
         <Button
           variant="ghost"

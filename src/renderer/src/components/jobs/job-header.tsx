@@ -35,7 +35,7 @@ export function JobHeader({ job }: { job: Job }): React.JSX.Element {
         )}
       </h2>
       <p className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-        <Badge tone="violet">{t(`jobs.kind.${job.kind}`)}</Badge>
+        <Badge tone="muted">{t(`jobs.kind.${job.kind}`)}</Badge>
         {job.batchId ? <Badge>{t('jobs.batch')}</Badge> : null}
         {job.memory === 'skip' ? <Badge tone="primary">{t('jobs.memory.skipped')}</Badge> : null}
         {job.attempt > 1 ? <span>{t('jobs.attempt', { n: job.attempt })}</span> : null}

@@ -261,15 +261,15 @@ export function TranslatePage({
                     ref={stepTitle}
                     tabIndex={-1}
                     id="translate-step"
-                    className="text-base font-semibold"
+                    // The page title already says "Translate": on the first step this heading
+                    // stays for screen readers and focus, not as a second visible title.
+                    className={state.step === 'file' ? 'sr-only' : 'text-base font-semibold'}
                   >
                     {t(`translate.${state.step}.heading`)}
                   </h2>
                   {state.step === 'file' ? (
                     <>
-                      <p className="-mt-2 text-sm text-muted-foreground">
-                        {t('translate.file.body')}
-                      </p>
+                      <p className="text-sm text-muted-foreground">{t('translate.file.body')}</p>
                       <FileDrop
                         path={state.file?.path ?? null}
                         onFile={(path) => dispatch({ type: 'file', path })}

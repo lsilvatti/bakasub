@@ -61,11 +61,11 @@ export function AboutSection(): React.JSX.Element {
 
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={() => open(REPOSITORY_URL)}>
-          <ExternalLink />
+          <ExternalLink aria-hidden />
           {t('settings.about.repository')}
         </Button>
-        <Button variant="default" onClick={() => open(SUPPORT_URL)}>
-          <Coffee />
+        <Button onClick={() => open(SUPPORT_URL)}>
+          <Coffee aria-hidden />
           {t('settings.about.coffee')}
         </Button>
       </div>
@@ -136,7 +136,7 @@ function UpdatePanel({
 
   const checkButton = (label: string): React.JSX.Element => (
     <Button disabled={check.isPending} onClick={runCheck}>
-      <RefreshCw className={check.isPending ? 'animate-spin' : ''} />
+      <RefreshCw aria-hidden className={check.isPending ? 'animate-spin' : ''} />
       {label}
     </Button>
   )
@@ -167,7 +167,7 @@ function UpdatePanel({
         </div>
       ) : state === 'available' ? (
         <>
-          <p className="text-primary">
+          <p>
             {t('settings.about.update', { latest: status?.latest })}
             {status?.size ? (
               <span className="ml-1 text-muted-foreground">
@@ -178,10 +178,11 @@ function UpdatePanel({
           <Notes status={status} open={notesOpen} onToggle={() => setNotesOpen((o) => !o)} />
           <div>
             <Button
+              variant="default"
               disabled={download.isPending}
               onClick={() => download.mutate(undefined, { onError: fail })}
             >
-              <Download />
+              <Download aria-hidden />
               {t('settings.about.download')}
             </Button>
           </div>
@@ -211,11 +212,15 @@ function UpdatePanel({
         </>
       ) : state === 'downloaded' ? (
         <>
-          <p className="text-primary">{t('settings.about.ready', { latest: status?.latest })}</p>
+          <p>{t('settings.about.ready', { latest: status?.latest })}</p>
           <Notes status={status} open={notesOpen} onToggle={() => setNotesOpen((o) => !o)} />
           <div>
-            <Button disabled={install.isPending} onClick={() => runInstall(false)}>
-              <RotateCw />
+            <Button
+              variant="default"
+              disabled={install.isPending}
+              onClick={() => runInstall(false)}
+            >
+              <RotateCw aria-hidden />
               {t('settings.about.install')}
             </Button>
           </div>

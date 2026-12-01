@@ -21,7 +21,7 @@ import { unwrap } from '@renderer/lib/ipc'
 
 const TONE: Record<LogLevel, 'muted' | 'primary' | 'warning' | 'destructive'> = {
   debug: 'muted',
-  info: 'primary',
+  info: 'muted',
   warn: 'warning',
   error: 'destructive'
 }
@@ -161,7 +161,7 @@ function JobFilter({ jobId, onClear }: { jobId: string; onClear: () => void }): 
         onClick={onClear}
         aria-label={t('logsPage.clearJob')}
       >
-        <X />
+        <X aria-hidden />
       </Button>
     </span>
   )
@@ -176,7 +176,7 @@ function LogLine({ entry: e }: { entry: LogEntry }): React.JSX.Element {
         <Badge tone={TONE[e.level]} className="w-12 shrink-0 justify-center font-sans uppercase">
           {e.level}
         </Badge>
-        <span className="w-16 shrink-0 truncate text-violet">{e.scope}</span>
+        <span className="w-16 shrink-0 truncate text-muted-foreground">{e.scope}</span>
         <span className="min-w-0 flex-1 break-words whitespace-pre-wrap">{e.msg}</span>
         {e.jobId ? (
           <Link

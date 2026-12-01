@@ -39,7 +39,7 @@ export function ExtractFilesStep({
       {plan ? <PlanNotices plan={plan} /> : null}
       {rows?.length ? (
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm" role="status">
-          <span className="text-success">{t('batch.status.ready', { count: ready })}</span>
+          <span>{t('batch.status.ready', { count: ready })}</span>
           {skipped.length ? (
             <span className="text-muted-foreground">
               {t('batch.status.out', { count: skipped.length })}

@@ -144,7 +144,6 @@ export const common: LocaleShape<typeof en> = {
   },
   welcome: {
     title: 'Configurar o BakaSub',
-    stepOf: 'Passo {{n}} de {{total, number}}',
     next: 'Continuar',
     skip: 'Pular por enquanto',
     finish: 'Começar a traduzir',

@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next'
 import type { EpisodeDetails, ReleaseNameInfo } from '@shared/ipc-contract'
 import { episodeCode } from '@renderer/lib/episode'
 import { ClampedText } from './clamped-text'
-import { cn } from '@renderer/lib/utils'
 
 /** Editable season/episode (pre-filled from the file name) and the episode TMDB returned. */
 export function EpisodeFields({
@@ -54,8 +53,7 @@ export function EpisodeFields({
             className={field}
           />
         </label>
-        {/* Same color as "Recognized from the file name": both say the file name was used. */}
-        <span className={cn('text-xs', fromFile ? 'text-violet' : 'text-muted-foreground')}>
+        <span className="text-xs text-muted-foreground">
           {fromFile
             ? t('media.fromFile')
             : fileCode
