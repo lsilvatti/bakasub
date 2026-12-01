@@ -38,6 +38,11 @@ export function LineFunnelList({
           </li>
         ))}
       </ul>
+      {funnel.changed ? (
+        <p className="text-xs text-muted-foreground">
+          {t('lineCount.list.changed', { count: funnel.changed })}
+        </p>
+      ) : null}
       {cacheSkipped ? (
         <p className="text-xs text-muted-foreground">{t('preflight.cacheSkipped')}</p>
       ) : null}
@@ -60,5 +65,10 @@ export function LineFunnelInline({
       ? t('lineCount.inline.fileUnknown')
       : t('lineCount.inline.file', { count: funnel.file })
   const parts = funnel.parts.map(({ stage, count }) => t(`lineCount.inline.${stage}`, { count }))
-  return <span className="font-mono tabular-nums">{[file, ...parts, ...extra].join(' · ')}</span>
+  const changed = funnel.changed ? [t('lineCount.inline.changed', { count: funnel.changed })] : []
+  return (
+    <span className="font-mono tabular-nums">
+      {[file, ...parts, ...changed, ...extra].join(' · ')}
+    </span>
+  )
 }

@@ -28,6 +28,8 @@ import { presetLabel } from '@renderer/lib/preset-labels'
 import { suggestPreset } from '@renderer/lib/preset-suggestion'
 import { useStepFocus } from '@renderer/lib/use-step-focus'
 import { MemoryOption } from '@renderer/components/jobs/memory-option'
+import { CleanupOptions } from '@renderer/components/output/cleanup-options'
+import { cleanupSupport } from '@renderer/lib/cleanup'
 import { OutputStep } from './output-step'
 import { PresetStep } from './preset-step'
 import { suggestionHint } from './suggestion-hint'
@@ -138,16 +140,27 @@ export function TranslatePage({
   const preview = state.file
     ? { names: outputNames, folder: outputFolder(state.file.path, state.outputDir) }
     : null
+  const cleanup = state.cleanup ?? prefs.cleanup
+  const cleanable = cleanupSupport([subtitleExt])
 
-  const createJob = (): void =>
-    create.mutate(buildJobRequest(state, suggestion?.presetId, prefs.mode), {
-      onSuccess: (job) => {
-        if (isVideo) prefs.remember({ mode: outputMode })
-        setConfirmExisting(false)
-        setJobId(job.id)
-      },
-      onError: (err) => toast.error(errorMessage(err))
-    })
+  const createJob = (): void => {
+    const canClean = cleanable !== 'none'
+    create.mutate(
+      buildJobRequest(state, suggestion?.presetId, prefs.mode, canClean ? cleanup : undefined),
+      {
+        onSuccess: (job) => {
+          // One call: two settings updates in a row would answer with stale snapshots.
+          prefs.remember({
+            ...(isVideo ? { mode: outputMode } : {}),
+            ...(canClean ? { cleanup } : {})
+          })
+          setConfirmExisting(false)
+          setJobId(job.id)
+        },
+        onError: (err) => toast.error(errorMessage(err))
+      }
+    )
+  }
   // Already has a subtitle in the target language: ask first (never silently).
   const start = (): void => (existing ? setConfirmExisting(true) : createJob())
 
@@ -289,6 +302,13 @@ export function TranslatePage({
                     <MemoryOption
                       value={state.memory}
                       onChange={(memory) => dispatch({ type: 'set', patch: { memory } })}
+                    />
+                  ) : null}
+                  {state.step === 'output' ? (
+                    <CleanupOptions
+                      value={cleanup}
+                      support={cleanable}
+                      onChange={(c) => dispatch({ type: 'set', patch: { cleanup: c } })}
                     />
                   ) : null}
 

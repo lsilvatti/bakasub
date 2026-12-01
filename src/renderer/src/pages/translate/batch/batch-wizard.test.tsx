@@ -143,7 +143,7 @@ const batchJob = (id: string, source: string, status: Job['status']): Job => ({
   finishedAt: null
 })
 
-function setup(): {
+function setup(tracksPlan: BatchPlan = plan): {
   create: ReturnType<typeof vi.fn>
   confirm: ReturnType<typeof vi.fn>
   planCall: ReturnType<typeof vi.fn>
@@ -168,7 +168,7 @@ function setup(): {
   })
   const confirm = vi.fn(async () => ok({ ...batch, preflight: undefined, counts: { queued: 3 } }))
   const planCall = vi.fn(async (req: { kind: string }) =>
-    ok(req.kind === 'pipeline' ? plan : { ...plan, kind: 'translate' as const, items: [] })
+    ok(req.kind === 'pipeline' ? tracksPlan : { ...plan, kind: 'translate' as const, items: [] })
   )
   installFakeApi({
     jobs: { list: () => ok(jobs) },
@@ -372,6 +372,60 @@ describe('Translate several files', () => {
     expect(screen.getByText('Estimated total: US$ 0.100 – 0.120')).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Confirm all' }))
     expect(confirm).toHaveBeenCalledWith('b1')
+  })
+
+  const toOutput = async (): Promise<void> => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Select several files' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Choose a folder' }))
+    await screen.findByText('3 ready')
+    for (const heading of [
+      'Check the subtitle tracks',
+      'Check the works',
+      'How to translate each work',
+      'Where to save'
+    ]) {
+      await next()
+      await screen.findByRole('heading', { name: heading })
+    }
+  }
+
+  const srtMovie: BatchPlan = {
+    ...plan,
+    items: plan.items.map((i) =>
+      i.path === '/anime/Movie.2016.mkv'
+        ? { ...i, tracks: [{ ...track(3, 'English'), codecId: 'S_TEXT/UTF8', format: 'srt' }] }
+        : i
+    )
+  }
+
+  it('ASS tracks only: the cleanup is disabled and says why', async () => {
+    const { create } = setup()
+    await toOutput()
+    expect(screen.getByRole('group', { name: 'Subtitle cleanup' })).toBeTruthy()
+    expect(screen.getByText(/Not available for ASS and SSA subtitles/)).toBeTruthy()
+    expect(screen.getByRole<HTMLButtonElement>('checkbox', { name: 'Remove emoji' }).disabled).toBe(
+      true
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Translate 3 files' }))
+    expect(create.mock.calls[0][0]).not.toHaveProperty('cleanup')
+  })
+
+  it('mixed batch: says ASS files stay as they are and sends one choice for all', async () => {
+    const { create } = setup(srtMovie)
+    await toOutput()
+    expect(screen.getByText('ASS and SSA files are not changed.')).toBeTruthy()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Remove style tags' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Translate 3 files' }))
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        cleanup: {
+          hearingImpaired: false,
+          keepLyrics: true,
+          removeTags: true,
+          removeEmoji: false
+        }
+      })
+    )
   })
 
   it('the first step switches back to single-file mode', async () => {

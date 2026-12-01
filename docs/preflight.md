@@ -28,16 +28,17 @@ For a job with `cleanup` ([`jobs.md`](./jobs.md#subtitle-cleanup-cleanup)), the 
 
 One funnel, with the same names on every screen (`components/jobs/line-funnel-counts.ts`):
 
-| Part                 | Field (`estimate.lines`) | en / pt-BR                           |
-| -------------------- | ------------------------ | ------------------------------------ |
-| lines in the file    | sum of the parts         | Lines in the file / Falas no arquivo |
-| nothing to translate | `skipped`                | Nothing to translate / Sem texto     |
-| kept as is           | `untranslated`           | Kept as is / Mantidas                |
-| from the cache       | `cached`                 | From the cache / Do cache            |
-| repeats              | `copies`                 | Repeats / Repetidas                  |
-| sent to the AI       | `toTranslate`            | Sent to the AI / Para a IA           |
+| Part                 | Field (`estimate.lines`) | en / pt-BR                                  |
+| -------------------- | ------------------------ | ------------------------------------------- |
+| lines in the file    | sum of the parts         | Lines in the file / Falas no arquivo        |
+| removed by cleanup   | `cleanup.removedCues`    | Removed by cleanup / Removidas pela limpeza |
+| nothing to translate | `skipped`                | Nothing to translate / Sem texto            |
+| kept as is           | `untranslated`           | Kept as is / Mantidas                       |
+| from the cache       | `cached`                 | From the cache / Do cache                   |
+| repeats              | `copies`                 | Repeats / Repetidas                         |
+| sent to the AI       | `toTranslate`            | Sent to the AI / Para a IA                  |
 
-- With `cleanup`, `lines` counts what is left after it: the lines in the source file are that sum plus `estimate.cleanup.removedCues`. The screens do not show removed lines yet.
+- With `cleanup`, `lines` counts what is left after it: the lines in the source file are that sum plus `estimate.cleanup.removedCues`. `lineFunnel(lines, cleanup)` shows them right after the file count (**removed by cleanup**) and the changed lines apart, since they are already in the other parts. `resultFunnel` takes `result.cleanup`.
 - `total = cached + toTranslate + copies` is the number of translatable lines and equals `CoverageReport.totals.translatable`: the estimator and `analyzeCoverage` ask the same `classify` about the same document, and blocks the parser could not read are never translatable (checked with real SRT and ASS files, with and without broken blocks). So the lines in the file are `skipped + untranslated + total = cues + unreadable blocks`.
 - The `Preflighter` copies `totals.skipped` and `totals.untranslated` into the estimate, so the batch review and the result add up without the coverage report. Estimates saved before these fields show the lines in the file as "—"; the single review fills them from the stored coverage.
 - Zero parts are not shown. The review lists the funnel (`LineFunnelList`) once; batch rows and the result write it in one line (`LineFunnelInline`). The coverage list shows which lines are left out, without counting them again; when `entries` was cut at 500 it says how many of the requested lines are listed.

@@ -154,7 +154,7 @@ describe('Queue', () => {
 
   it('interrupted jobs invite a retry', async () => {
     setup('/queue?job=cut')
-    expect(await screen.findByText(/BakaSub closed while this job ran/)).toBeTruthy()
+    expect(await screen.findByText(/BakaSub closed during this job/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
   })
 

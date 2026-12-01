@@ -153,7 +153,7 @@ describe('Mux several files', () => {
       kind: 'mux',
       source: { type: 'folder', path: '/anime', recursive: true }
     })
-    expect(screen.getByText(/The folder has more than 2,000 files/)).toBeTruthy()
+    expect(screen.getByText(/More than 2,000 files/)).toBeTruthy()
     expect(screen.getByText('1 file was refused:')).toBeTruthy()
     expect(screen.getByText('1 subtitle needs a video')).toBeTruthy()
     expect(screen.getByText('1 video without subtitles')).toBeTruthy()
@@ -161,7 +161,7 @@ describe('Mux several files', () => {
 
     expect(await screen.findByRole('heading', { name: 'Check the pairing' })).toBeTruthy()
     // The unpaired subtitle blocks until it has a video.
-    expect(screen.getByText('Solve 1 subtitle to continue.')).toBeTruthy()
+    expect(screen.getByText('Resolve 1 subtitle to continue.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Continue' }).hasAttribute('disabled')).toBe(true)
     await pick('Video for Show - 03.srt', 'NCOP.mkv')
     expect(screen.getByRole('button', { name: 'Continue' }).hasAttribute('disabled')).toBe(false)

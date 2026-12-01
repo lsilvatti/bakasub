@@ -17,9 +17,9 @@ import type {
 } from '../../shared/ipc-contract'
 import type { BatchRepository, BatchRow } from '../database/repositories/batch.repository'
 import { AppError } from '../errors'
+import { cleanupSchema } from '../jobs/cleanup-schema'
 import type { JobManager } from '../jobs/job-manager'
 import {
-  cleanupSchema,
   jobMemoryModeSchema,
   resolveJobSpec,
   type JobSpec,

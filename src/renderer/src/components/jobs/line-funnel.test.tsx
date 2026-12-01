@@ -68,6 +68,75 @@ describe('lineFunnel', () => {
   })
 })
 
+describe('subtitle cleanup in the line count', () => {
+  const cleaned = { removedCues: 12, changedCues: 30 }
+
+  it('comes right after the lines in the file, and the parts still add up', () => {
+    const f = lineFunnel(lines, cleaned)
+    expect(f.file).toBe(424)
+    expect(f.parts[0]).toEqual({ stage: 'removed', count: 12 })
+    expect(f.parts.reduce((n, p) => n + p.count, 0)).toBe(f.file)
+    expect(f.changed).toBe(30)
+  })
+
+  it('says nothing about counts of zero', () => {
+    expect(lineFunnel(lines, { removedCues: 0, changedCues: 0 })).toEqual(lineFunnel(lines))
+  })
+
+  it('keeps the lines in the file unknown when the job did not record them', () => {
+    expect(lineFunnel(olderLines, cleaned).file).toBeNull()
+  })
+
+  it('lists the removed lines in the funnel and the changed ones under it', () => {
+    render(<LineFunnelList funnel={lineFunnel(lines, cleaned)} />)
+    const rows = within(screen.getByRole('list'))
+      .getAllByRole('listitem')
+      .map((li) => li.textContent)
+    expect(rows.slice(0, 3)).toEqual([
+      'Lines in the file424',
+      'Removed by cleanup12',
+      'Nothing to translate22'
+    ])
+    expect(screen.getByText('30 lines changed by cleanup')).toBeTruthy()
+  })
+
+  it('in one line, in Portuguese, with the singular', async () => {
+    await i18n.changeLanguage('pt-BR')
+    const { container } = render(
+      <LineFunnelInline
+        funnel={lineFunnel(
+          { cached: 0, copies: 0, toTranslate: 8, skipped: 0, untranslated: 0 },
+          { removedCues: 1, changedCues: 2 }
+        )}
+        extra={['1 requisição']}
+      />
+    )
+    expect(container.textContent).toBe(
+      '9 falas no arquivo · 1 removida pela limpeza · 8 para a IA · 2 alteradas pela limpeza · 1 requisição'
+    )
+  })
+
+  it('stays in the count of a finished job', () => {
+    const f = resultFunnel({
+      outputs: [],
+      warnings: [],
+      cache: { hits: 58, misses: 331, copies: 23 },
+      cleanup: cleaned,
+      preflight: {
+        model: { id: 'a/b', pricing: null, catalogFetchedAt: null },
+        approximate: false,
+        lines,
+        cleanup: cleaned,
+        tokens: { input: { low: 0, high: 0 }, output: { low: 0, high: 0 } },
+        cost: null,
+        decision: 'confirmed'
+      }
+    })
+    expect(f?.file).toBe(424)
+    expect(f?.changed).toBe(30)
+  })
+})
+
 describe('resultFunnel', () => {
   const result = (cache: JobResult['cache']): JobResult => ({
     outputs: [],

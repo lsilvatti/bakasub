@@ -22,7 +22,7 @@ describe('EncodingIndicator', () => {
       />
     )
     expect(screen.getByText('Low confidence')).toBeTruthy()
-    expect(screen.getByRole('alert').textContent).toContain('not sure')
+    expect(screen.getByRole('alert').textContent).toContain('Uncertain encoding')
     expect(screen.getByRole('alert').textContent).toContain('0.31')
   })
 })

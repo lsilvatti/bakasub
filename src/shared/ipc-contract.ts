@@ -165,6 +165,8 @@ export interface PublicSettings {
   'output.mode': OutputMode
   /** Última nomeação escolhida ao extrair legendas. */
   'output.extractNaming': ExtractNaming
+  /** Última limpeza escolhida ao traduzir; a UI começa por ela. */
+  'translation.cleanup': SubtitleCleanupOptions
   /** Avançado (Settings → Advanced). Ver docs/rate-limits.md. */
   'llm.rateLimit.freeRpm': number
   'llm.rateLimit.paidRpm': number | null

@@ -151,7 +151,7 @@ describe('Extract several files', () => {
       source: { type: 'folder', path: '/anime', recursive: true }
     })
     // Plan warnings and the skipped file with its reason.
-    expect(screen.getByText(/The folder has more than 2,000 files/)).toBeTruthy()
+    expect(screen.getByText(/More than 2,000 files/)).toBeTruthy()
     expect(screen.getByText('1 file was refused:')).toBeTruthy()
     expect(screen.getAllByText('1 left out')).toHaveLength(2)
     await next()

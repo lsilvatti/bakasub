@@ -19,6 +19,7 @@ import type { BatchCtx } from './batch-ctx'
 import { applyEdits, seedRows } from './batch-rows'
 import {
   batchCanGo,
+  batchCleanupSupport,
   batchStepValid,
   batchSteps,
   batchWizardReducer,
@@ -142,12 +143,16 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
       grouping,
       state.options,
       suggestions,
-      prefs.mode
+      prefs.mode,
+      prefs.cleanup
     )
+    const canClean = batchCleanupSupport(ctx.plan.kind, ctx.rows) !== 'none'
     create.mutate(request, {
       onSuccess: (b) => {
-        if (ctx.flavor === 'pipeline')
-          prefs.remember({ mode: state.options.outputMode ?? prefs.mode })
+        prefs.remember({
+          ...(ctx.flavor === 'pipeline' ? { mode: state.options.outputMode ?? prefs.mode } : {}),
+          ...(canClean ? { cleanup: state.options.cleanup ?? prefs.cleanup } : {})
+        })
         setBatchId(b.id)
       },
       onError: (err) => toast.error(errorMessage(err))

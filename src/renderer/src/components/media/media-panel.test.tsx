@@ -115,7 +115,7 @@ describe('MediaPanel', () => {
 
   it('not recognized: the user searches; picking a movie warns about the episode marker', async () => {
     const { value } = setup(identified({ status: 'not-found', match: null }))
-    expect(await screen.findByText(/was not recognized from the file name/)).toBeTruthy()
+    expect(await screen.findByText(/was not recognized\. Search/)).toBeTruthy()
     const input = screen.getByLabelText('Title')
     await userEvent.clear(input)
     await userEvent.type(input, 'Arri')
@@ -135,7 +135,7 @@ describe('MediaPanel', () => {
 
   it('without a TMDB key: one line, the guide and the key form on demand', async () => {
     setup(identified({ status: 'no-key', match: null }))
-    expect(await screen.findByText(/Add a free TMDB key/)).toBeTruthy()
+    expect(await screen.findByText(/With a free TMDB key/)).toBeTruthy()
     await act(() => userEvent.click(screen.getByRole('button', { name: 'Add TMDB key' })))
     expect(screen.getByLabelText('TMDB key')).toBeTruthy()
   })

@@ -11,6 +11,7 @@ import {
 } from './batch-rows'
 import {
   batchCanGo,
+  batchCleanupSupport,
   batchStepValid,
   batchSteps,
   batchWizardReducer,
@@ -313,5 +314,43 @@ describe('outputs of an earlier translation', () => {
       [false, true]
     ])
     expect(applyEdits(rows, { '/a/s01.pt-BR.mkv': { include: true } })[1].include).toBe(true)
+  })
+})
+
+describe('batch subtitle cleanup', () => {
+  const rows = seedRows(plan, ids)
+  const g = autoGroup(rows)
+  const on = { hearingImpaired: true, keepLyrics: true, removeTags: false, removeEmoji: false }
+  const only = (...paths: string[]): typeof rows =>
+    rows.map((r) => ({ ...r, include: paths.includes(r.item.path) }))
+
+  it('knows whether the included videos have subtitles that can be cleaned', () => {
+    // s01 and s02 use ASS tracks, the movie an SRT one.
+    expect(batchCleanupSupport('pipeline', only('/a/movie.mkv'))).toBe('full')
+    expect(batchCleanupSupport('pipeline', only('/a/movie.mkv', '/a/s01.mkv'))).toBe('partial')
+    expect(batchCleanupSupport('pipeline', only('/a/s01.mkv', '/a/s02.mkv'))).toBe('none')
+  })
+
+  it('reads the format of subtitle files from their names', () => {
+    const files = (...paths: string[]): typeof rows =>
+      paths.map((path) => ({
+        ...rows[0],
+        include: true,
+        trackId: null,
+        item: { ...rows[0].item, path, tracks: undefined }
+      }))
+    expect(batchCleanupSupport('translate', files('/a/1.srt', '/a/2.VTT'))).toBe('full')
+    expect(batchCleanupSupport('translate', files('/a/1.srt', '/a/2.SSA'))).toBe('partial')
+    expect(batchCleanupSupport('translate', files('/a/1.ass'))).toBe('none')
+  })
+
+  it('sends the remembered cleanup until the user picks one', () => {
+    const picked = { ...on, hearingImpaired: false, removeTags: true }
+    const req = (cleanup: typeof on | null, list = rows): ReturnType<typeof buildBatchRequest> =>
+      buildBatchRequest(plan, list, g, { ...initialBatchWizard.options, cleanup }, {}, 'mux', on)
+    expect(req(null).cleanup).toEqual(on)
+    expect(req(picked).cleanup).toEqual(picked)
+    expect(req({ ...on, hearingImpaired: false })).not.toHaveProperty('cleanup')
+    expect(req(null, only('/a/s01.mkv'))).not.toHaveProperty('cleanup')
   })
 })

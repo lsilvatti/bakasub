@@ -45,6 +45,12 @@ describe('PreferencesService', () => {
       'ui.language': null,
       'output.mode': 'mux',
       'output.extractNaming': 'player',
+      'translation.cleanup': {
+        hearingImpaired: false,
+        keepLyrics: true,
+        removeTags: false,
+        removeEmoji: false
+      },
       'llm.rateLimit.freeRpm': 20,
       'llm.rateLimit.paidRpm': null,
       'llm.rateLimit.freeTier': 'auto',
@@ -58,6 +64,21 @@ describe('PreferencesService', () => {
       'llm.concurrency.freeMaxInFlight': 3
     })
     expect(s).not.toHaveProperty('models.cache')
+  })
+
+  it('remembers the last subtitle cleanup and rejects a partial one', async () => {
+    const cleanup = {
+      hearingImpaired: true,
+      keepLyrics: false,
+      removeTags: false,
+      removeEmoji: true
+    }
+    await prefs.update({ 'translation.cleanup': cleanup })
+    expect((await prefs.snapshot())['translation.cleanup']).toEqual(cleanup)
+    expect(await code(prefs.update({ 'translation.cleanup': { removeTags: true } as never }))).toBe(
+      'INVALID_INPUT'
+    )
+    expect((await prefs.snapshot())['translation.cleanup']).toEqual(cleanup)
   })
 
   it('making a model the default also stars it', async () => {

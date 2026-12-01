@@ -285,7 +285,7 @@ describe('TermConsistency', () => {
   it('built-in preset: suggests a new preset named after the media, same type and style', async () => {
     const create = vi.fn()
     renderWith([builtin, mine], report('builtin:movie'), { create }, 'The Lord of the Rings')
-    expect(await screen.findByText(/is a built-in preset and cannot be edited/)).toBeTruthy()
+    expect(await screen.findByText(/is built-in and cannot be edited/)).toBeTruthy()
     const name = screen.getByRole('textbox', { name: 'New preset name' }) as HTMLInputElement
     expect(name.value).toBe('The Lord of the Rings')
     expect(screen.getByText(/Media type “Movie”/)).toBeTruthy()

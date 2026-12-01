@@ -24,7 +24,7 @@ describe('MemoryOption', () => {
     const onChange = vi.fn()
     render(<MemoryOption value="skip" onChange={onChange} />)
     expect(box().getAttribute('aria-checked')).toBe('true')
-    expect(screen.getByText(/new translations replace the saved ones/)).toBeTruthy()
+    expect(screen.getByText(/new translations replace the cached ones/)).toBeTruthy()
     await userEvent.click(box())
     expect(onChange).toHaveBeenCalledWith('use')
   })

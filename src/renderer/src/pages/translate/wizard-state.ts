@@ -1,7 +1,13 @@
-import type { JobCreateRequest, JobMemoryMode, OutputMode } from '@shared/ipc-contract'
+import type {
+  JobCreateRequest,
+  JobMemoryMode,
+  OutputMode,
+  SubtitleCleanupOptions
+} from '@shared/ipc-contract'
 import { noMedia, type MediaChoice } from '@renderer/components/media/media-choice'
 import type { ExternalSubtitleValue } from '@renderer/components/media/external-subtitle'
 import { sourceKindOf, type SourceKind } from '@shared/file-types'
+import { activeCleanup } from '@renderer/lib/cleanup'
 
 export type WizardStep = 'file' | 'track' | 'preset' | 'output'
 
@@ -27,6 +33,8 @@ export interface WizardState {
   mux: { setDefault: boolean; keepOriginalSubtitles: boolean }
   /** `skip` = "Ignore saved translations" (off by default). */
   memory: JobMemoryMode
+  /** `null` = the last choice remembered in Settings (`translation.cleanup`). */
+  cleanup: SubtitleCleanupOptions | null
   media: MediaChoice
   /** Furthest step reached: completed steps can be revisited from the step bar. */
   furthest: number
@@ -49,6 +57,7 @@ export const initialWizard: WizardState = {
   overwrite: false,
   mux: { setDefault: true, keepOriginalSubtitles: true },
   memory: 'use',
+  cleanup: null,
   media: noMedia,
   furthest: 0,
   notice: null
@@ -78,6 +87,7 @@ export type WizardAction =
           | 'overwrite'
           | 'memory'
           | 'includeOriginal'
+          | 'cleanup'
         >
       >
     }
@@ -185,15 +195,18 @@ export function canGo(s: WizardState, target: WizardStep, defaults?: Defaults): 
 /**
  * The `jobs:create` request. `suggestedPresetId`: the TMDB suggestion, used when the user kept
  * it. Unset model/language/preset are left to the Main's defaults. `defaultMode`: the output
- * mode remembered in Settings, used when the user did not pick one.
+ * mode remembered in Settings, used when the user did not pick one. `cleanup`: the choice in
+ * effect, left out by the caller when the subtitle cannot be cleaned (ASS/SSA).
  */
 export function buildJobRequest(
   s: WizardState,
   suggestedPresetId?: string | null,
-  defaultMode: OutputMode = 'mux'
+  defaultMode: OutputMode = 'mux',
+  cleanup?: SubtitleCleanupOptions
 ): JobCreateRequest {
   if (!s.file) throw new Error('No file selected')
   const presetId = s.presetId ?? suggestedPresetId
+  const cleaning = activeCleanup(cleanup, 'full')
   const common = {
     source: s.file.path,
     ...(presetId ? { presetId } : {}),
@@ -203,7 +216,8 @@ export function buildJobRequest(
     ...(s.outputDir ? { outputDir: s.outputDir } : {}),
     ...mediaRequest(s.media),
     confirmBeforeTranslate: true,
-    ...(s.memory === 'skip' ? { memory: 'skip' as const } : {})
+    ...(s.memory === 'skip' ? { memory: 'skip' as const } : {}),
+    ...(cleaning ? { cleanup: cleaning } : {})
   }
   const write = s.overwrite ? { overwrite: true } : {}
   if (s.file.kind === 'subtitle')

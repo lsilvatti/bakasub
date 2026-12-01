@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { cleanupSchema } from '../jobs/cleanup-schema'
 
 /**
  * Registro único das configurações comuns: chave -> schema + default. Ler uma chave ausente ou
@@ -51,6 +52,11 @@ export const SETTINGS_SCHEMA = {
   'output.extractNaming': {
     schema: z.enum(['player', 'track']),
     default: 'player' as 'player' | 'track'
+  },
+  /** Última limpeza escolhida ao traduzir. `keepLyrics` só vale com `hearingImpaired`. */
+  'translation.cleanup': {
+    schema: cleanupSchema,
+    default: { hearingImpaired: false, keepLyrics: true, removeTags: false, removeEmoji: false }
   },
   /** `debug` = log detalhado (tela Settings: "Verbose logging"). Vale na hora. */
   'logs.level': { schema: z.enum(['info', 'debug']), default: 'info' as 'info' | 'debug' },

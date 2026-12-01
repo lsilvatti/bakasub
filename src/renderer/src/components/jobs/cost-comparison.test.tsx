@@ -97,7 +97,7 @@ describe('CostComparison', () => {
     )
     expect(screen.getByText('Not estimated')).toBeTruthy()
     expect(screen.getByText('US$ 0.040')).toBeTruthy()
-    expect(screen.getByText(/variable price/)).toBeTruthy()
+    expect(screen.getByText(/Variable price/)).toBeTruthy()
     expect(screen.queryByText(/estimated range|the estimate by/)).toBeNull()
   })
 

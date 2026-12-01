@@ -16,6 +16,7 @@ Windows x64 e Linux x64 · [GPL-3.0](./LICENSE) · [Site](https://bakasub.silvat
 
 - **Traduz** `.srt`, `.ass`, `.ssa` e `.vtt` com qualquer modelo do [OpenRouter](https://openrouter.ai). Só o texto vai ao modelo: timestamps, estilos e tags voltam exatamente onde estavam.
 - **Cuida de todo o fluxo do MKV**: extrai uma faixa de legenda, traduz e remuxa no vídeo (ou só salva o arquivo de legenda). Use cada etapa separada ou rode tudo de uma vez.
+- **Limpa SRT e WebVTT antes de traduzir** (opcional): remove trechos para surdos, tags de estilo e emojis, que ficam fora do resultado.
 - **Mostra o custo antes de você pagar**: contagem de tokens e estimativa de preço com os preços atuais do OpenRouter, mais a lista do que _não_ será traduzido.
 - **Lembra o que já traduziu**: um cache local deixa o reprocessamento de um arquivo quase de graça.
 - **Funciona quando o vídeo não tem legenda**: use um arquivo de legenda seu ou busque no [OpenSubtitles](https://www.opensubtitles.com/) pelo app, e traduza como qualquer outra.

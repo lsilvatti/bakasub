@@ -19,6 +19,12 @@ export const onboardedSettings: PublicSettings = {
   'ui.language': 'en',
   'output.mode': 'mux',
   'output.extractNaming': 'player',
+  'translation.cleanup': {
+    hearingImpaired: false,
+    keepLyrics: true,
+    removeTags: false,
+    removeEmoji: false
+  },
   'llm.rateLimit.freeRpm': 20,
   'llm.rateLimit.paidRpm': null,
   'llm.rateLimit.freeTier': 'auto',

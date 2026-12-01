@@ -33,11 +33,14 @@ export function PreflightReview({
   const q = e.freeQuota
   const nothing = e.lines.toTranslate === 0
   // Estimativas antigas não trazem as falas deixadas de fora; a cobertura do mesmo job traz.
-  const funnel = lineFunnel({
-    skipped: coverage.totals.skipped,
-    untranslated: coverage.totals.untranslated,
-    ...e.lines
-  })
+  const funnel = lineFunnel(
+    {
+      skipped: coverage.totals.skipped,
+      untranslated: coverage.totals.untranslated,
+      ...e.lines
+    },
+    e.cleanup
+  )
 
   return (
     <div className="grid gap-4">

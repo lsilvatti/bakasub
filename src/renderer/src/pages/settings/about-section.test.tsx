@@ -162,7 +162,7 @@ describe('About → updates', () => {
     expect(app.installUpdate).toHaveBeenCalledWith({})
   })
 
-  it('active jobs: asks first; Back changes nothing, confirm retries with confirmJobs', async () => {
+  it('active jobs: asks first; Back changes nothing, confirm installs with confirmJobs', async () => {
     const installUpdate = vi
       .fn()
       .mockImplementationOnce(() => err('UPDATE_JOBS_ACTIVE'))
@@ -171,12 +171,14 @@ describe('About → updates', () => {
     setup({ ...available, state: 'downloaded' }, { installUpdate })
     await userEvent.click(await screen.findByRole('button', { name: 'Restart and update' }))
     expect(await screen.findByText('Jobs are running')).toBeTruthy()
+    // Interrupted jobs do not come back by themselves: the dialog says how to resume them.
+    expect(screen.getByText(/interrupts the jobs in progress.*Retry/)).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Back' }))
     await waitFor(() => expect(screen.queryByText('Jobs are running')).toBeNull())
     expect(installUpdate).toHaveBeenCalledTimes(1)
 
     await userEvent.click(screen.getByRole('button', { name: 'Restart and update' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Cancel jobs and update' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Interrupt and update' }))
     expect(installUpdate).toHaveBeenLastCalledWith({ confirmJobs: true })
   })
 
@@ -186,7 +188,7 @@ describe('About → updates', () => {
       state: 'unsupported',
       fallbackUrl: 'https://github.com/x/y/releases'
     })
-    expect(await screen.findByText(/cannot update itself/)).toBeTruthy()
+    expect(await screen.findByText(/cannot update in-app/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Download' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Restart and update' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Open the release page' }))
@@ -228,7 +230,7 @@ describe('About → updates', () => {
       error: { code: 'NETWORK', message: 'x' }
     })
     expect(await screen.findByText('Could not check for updates.')).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(app.checkUpdate).toHaveBeenCalledOnce()
   })
 

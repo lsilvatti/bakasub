@@ -16,6 +16,7 @@ Windows x64 and Linux x64 · [GPL-3.0](./LICENSE) · [Website](https://bakasub.s
 
 - **Translates** `.srt`, `.ass`, `.ssa` and `.vtt` with any model from [OpenRouter](https://openrouter.ai). Only the text goes to the model: timestamps, styles and tags come back exactly where they were.
 - **Handles the whole MKV workflow**: extract a subtitle track, translate it, and mux it back into the video (or just save the subtitle file). Use each step on its own or run them all in one go.
+- **Cleans SRT and WebVTT before translating** (optional): removes hearing-impaired text, style tags and emoji, so they stay out of the result.
 - **Shows the cost before you pay**: a token count and a price estimate from live OpenRouter pricing, plus a list of what will _not_ be translated.
 - **Remembers what it translated**: a local cache makes reprocessing a file nearly free.
 - **Works when the video has no subtitle**: bring your own subtitle file or search [OpenSubtitles](https://www.opensubtitles.com/) from the app, then translate it like any other.

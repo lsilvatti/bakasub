@@ -25,6 +25,7 @@ import {
   validateInputFile,
   validateOutputDir
 } from '../media/path-guard'
+import { cleanupSchema } from './cleanup-schema'
 
 /**
  * Preset congelado no job, já RESOLVIDO (modelo e idioma decididos na criação): editar o preset
@@ -173,13 +174,6 @@ export function jobMemoryMode(spec: unknown): JobMemoryMode | undefined {
 }
 
 export const jobMemoryModeSchema = z.enum(['use', 'skip']) satisfies z.ZodType<JobMemoryMode>
-
-export const cleanupSchema = z.object({
-  hearingImpaired: z.boolean(),
-  keepLyrics: z.boolean(),
-  removeTags: z.boolean(),
-  removeEmoji: z.boolean()
-}) satisfies z.ZodType<SubtitleCleanupOptions>
 
 const path = z.string().min(1).max(4096)
 const lang = z.string().min(1).max(64)
