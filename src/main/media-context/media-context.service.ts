@@ -7,7 +7,7 @@ import type {
 } from '../../shared/ipc-contract'
 import { AppError } from '../errors'
 import type { MediaProvider } from './cached-provider'
-import { parseReleaseName, type ReleaseInfo } from './release-name'
+import { parseReleaseName, type ReleaseInfo } from '../../shared/release-name'
 
 /**
  * Accents, case, `&` and punctuation do not count when comparing titles. Release names spell an

@@ -11,7 +11,9 @@ UI picks/edits ──► jobs:create { media: { ref, season?, episode? } }
           ──► buildMediaContext(spec.media, spec.notes) ──► <media> block
 ```
 
-## Release name parser (`release-name.ts`)
+## Release name parser (`src/shared/release-name.ts`)
+
+Pure and shared: the Main uses it for identification, subtitle search and mux pairing; the renderer uses it to fill the OpenSubtitles search form.
 
 Deterministic, no library: `Title.S01E05`, `Title.1x05`, `Title.2024`, `Title (2016)`, `[Group] Title - 28 [CRC]`. Brackets (group, CRC, quality) are dropped, separators become spaces, and the title is cut at the first episode marker, year or quality tag. The year is the **last** year in the title region that is not the first word, so `2001.A.Space.Odyssey.1968` and `Blade.Runner.2049.2017` work. Subtitle suffixes (`.en`, `.pt-BR`, `.forced`, `.sdh`) are ignored. Anime absolute numbering (`Show - 28`) is returned as `absoluteEpisode`: there is no automatic mapping to season/episode; the user edits the fields in the UI.
 

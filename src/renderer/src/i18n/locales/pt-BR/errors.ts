@@ -53,6 +53,7 @@ export const errors: LocaleShape<typeof en> = {
     'Adicione uma API key do OpenSubtitles em Configurações para buscar legendas.',
   OPENSUBTITLES_QUOTA:
     'O limite de downloads do OpenSubtitles de hoje foi atingido. Tente amanhã ou entre na sua conta em Configurações para um limite maior.',
+  OPENSUBTITLES_UNAVAILABLE: 'O OpenSubtitles está fora do ar agora. Tente mais tarde.',
   URL_NOT_ALLOWED: 'Este link não pode ser aberto pelo BakaSub.',
   UPDATE_UNSUPPORTED: 'Atualizações só são instaladas no AppImage ou no instalador do Windows.',
   UPDATE_NOT_READY: 'Nenhuma atualização está pronta para instalar.',

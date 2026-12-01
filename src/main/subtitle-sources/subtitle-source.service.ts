@@ -10,8 +10,8 @@ import { AppError } from '../errors'
 import { readSubtitle } from '../jobs/steps/subtitle-io'
 import { canonicalTag } from '../media/languages'
 import { MAX_SUBTITLE_BYTES, MEDIA_EXTENSIONS, validateInputFile } from '../media/path-guard'
-import { parseReleaseName } from '../media-context/release-name'
-import type { OpenSubtitlesClient, OpenSubtitlesFile } from './opensubtitles-client'
+import { parseReleaseName } from '../../shared/release-name'
+import { httpError, type OpenSubtitlesClient, type OpenSubtitlesFile } from './opensubtitles-client'
 import type { OpenSubtitlesSession } from './opensubtitles-session'
 
 const DOWNLOAD_TIMEOUT_MS = 30_000
@@ -166,7 +166,7 @@ export class SubtitleSourceService {
       url = nextHop(url, res.headers.get('location'))
       res = await this.request(url, deadline, signal)
     }
-    if (!res.ok || !res.body) throw new AppError('NETWORK', `OpenSubtitles download ${res.status}`)
+    if (!res.ok || !res.body) throw httpError(res.status, `OpenSubtitles download ${res.status}`)
     const chunks: Uint8Array[] = []
     let size = 0
     try {

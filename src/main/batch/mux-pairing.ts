@@ -4,7 +4,7 @@ import type {
   BatchMuxPlanItem,
   BatchMuxPlanSubtitle
 } from '../../shared/ipc-contract'
-import { parseReleaseName } from '../media-context/release-name'
+import { parseReleaseName } from '../../shared/release-name'
 import { langFromFilename } from '../media/naming'
 import type { ScannedFile } from './scan-files'
 

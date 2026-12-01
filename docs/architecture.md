@@ -33,7 +33,7 @@ src/
     parsers/       subtitle parsing: decoder, common AST, SRT, ASS/SSA, WebVTT, segmentation, coverage (pure, testable)
     llm/           OpenRouter client (SSE), model catalog, chunking, prompts, retries, translateDocument
     memory/        Job Memory: context hash and cache service
-    media-context/ TMDB media context: release-name parser, client, cache, artwork protocol
+    media-context/ TMDB media context: client, cache, artwork protocol
     subtitle-sources/ OpenSubtitles: client, session, movie hash, search and cached download
     media/         mkvtoolnix facade (probe/extract/mux), languages, output naming, path guard
     jobs/          job queue, runner, steps (probe/extract/translate/validate/write/mux), job specs

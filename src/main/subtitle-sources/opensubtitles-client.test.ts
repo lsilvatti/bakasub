@@ -72,13 +72,15 @@ describe('headers and credentials', () => {
     expect(b).not.toBe(a)
   })
 
-  it('401/403 = AUTH, 406 = QUOTA, anything else = NETWORK', async () => {
+  it('401/403 = AUTH, 406 = QUOTA, 5xx = UNAVAILABLE, other statuses = NETWORK', async () => {
     for (const [status, code] of [
       [401, 'OPENSUBTITLES_AUTH'],
       [403, 'OPENSUBTITLES_AUTH'],
       [406, 'OPENSUBTITLES_QUOTA'],
       [429, 'NETWORK'],
-      [500, 'NETWORK']
+      [500, 'OPENSUBTITLES_UNAVAILABLE'],
+      [503, 'OPENSUBTITLES_UNAVAILABLE'],
+      [522, 'OPENSUBTITLES_UNAVAILABLE']
     ] as const) {
       const { client } = setup({ [SEARCH]: { status } })
       await expect(client.search({ query: 'x' })).rejects.toMatchObject({ code })
@@ -86,7 +88,25 @@ describe('headers and credentials', () => {
   })
 })
 
+describe('no response', () => {
+  it('a request that never gets an answer is NETWORK', async () => {
+    const client = new OpenSubtitlesClient({
+      apiKey: async () => 'key-1234',
+      userAgent: 'BakaSub v9.9.9',
+      fetch: async () => Promise.reject(new TypeError('fetch failed'))
+    })
+    await expect(client.search({ query: 'x' })).rejects.toMatchObject({ code: 'NETWORK' })
+  })
+})
+
 describe('login', () => {
+  it('a 503 on /login is the service being down, not the credentials or the connection', async () => {
+    const { client } = setup({ '/api/v1/login': { status: 503 } })
+    await expect(client.login('u', 'p')).rejects.toMatchObject({
+      code: 'OPENSUBTITLES_UNAVAILABLE'
+    })
+  })
+
   it('returns the token and the given host, when it belongs to the service', async () => {
     const ok = setup({
       '/api/v1/login': { body: { token: 'jwt', base_url: 'vip-api.opensubtitles.com' } }

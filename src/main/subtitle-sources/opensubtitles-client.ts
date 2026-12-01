@@ -69,6 +69,11 @@ const DownloadBody = z.looseObject({
   reset_time_utc: z.string().nullish()
 })
 
+/** A 5xx is the service being down; `NETWORK` would send the user to check their connection. */
+export function httpError(status: number, message: string): AppError {
+  return new AppError(status >= 500 ? 'OPENSUBTITLES_UNAVAILABLE' : 'NETWORK', message)
+}
+
 export class OpenSubtitlesClient {
   private readonly fetch: typeof fetch
 
@@ -194,7 +199,7 @@ export class OpenSubtitlesClient {
       throw new AppError('OPENSUBTITLES_AUTH', `OpenSubtitles rejected the credentials (${path})`)
     if (res.status === 406)
       throw new AppError('OPENSUBTITLES_QUOTA', 'OpenSubtitles download quota exceeded')
-    if (!res.ok) throw new AppError('NETWORK', `OpenSubtitles ${res.status} on ${path}`)
+    if (!res.ok) throw httpError(res.status, `OpenSubtitles ${res.status} on ${path}`)
     try {
       return await res.json()
     } catch (err) {

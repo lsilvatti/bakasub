@@ -42,7 +42,7 @@ Your wizard state survives switching pages. Closing the app does not lose jobs: 
 
 #### Searching OpenSubtitles
 
-The search needs your own free OpenSubtitles API key (Settings → Keys; the in-app guide shows how to get one, and the search dialog asks for it the first time). It starts on its own from the file: a fingerprint of the video plus the title, season and episode read from the file name. You can change the title, numbers and languages and search again.
+The search needs your own free OpenSubtitles API key (Settings → Keys; the in-app guide shows how to get one, and the search dialog asks for it the first time). It starts on its own from the file: a fingerprint of the video plus the title, season and episode read from the file name. Those fields are filled in as soon as the dialog opens. You can change the title, numbers and languages and search again.
 
 - **Made for this file** marks subtitles made for this exact video file: their timing matches. Other results match by title and may be out of sync; BakaSub does not adjust timing.
 - **Machine translated** results are a poor source to translate from.
