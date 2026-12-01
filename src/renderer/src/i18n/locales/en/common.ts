@@ -576,18 +576,12 @@ export const common = {
     lines_other: '{{done, number}} of {{count, number}} lines',
     cached_one: '{{count, number}} from the cache',
     cached_other: '{{count, number}} from the cache',
-    chunk_one: '{{completed, number}} of {{count, number}} part',
-    chunk_other: '{{completed, number}} of {{count, number}} parts',
-    inFlight_one: '{{count, number}} in progress',
-    inFlight_other: '{{count, number}} in progress',
-    timeline: {
-      label: 'Translation progress across the episode',
-      translated: 'Translated',
-      cached: 'From the cache',
-      active: 'In progress',
-      failed: 'Not translated',
-      lanes_one: '{{count, number}} in parallel',
-      lanes_other: '{{count, number}} in parallel'
+    eta: {
+      lessThanMinute: 'under 1 min',
+      minutes_one: 'about {{count, number}} min',
+      minutes_other: 'about {{count, number}} min',
+      hours: 'about {{hours, number}} h {{minutes, number}} min',
+      hoursOnly: 'about {{hours, number}} h'
     },
     cost: 'US$ {{value}} so far',
     confirm: 'Translate',
@@ -600,6 +594,7 @@ export const common = {
       on: 'Every line goes to the AI again, and the new translations replace the cached ones.',
       skipped: 'Without cache'
     },
+    details: 'Details',
     openQueue: 'Open in Queue',
     logs: 'Show logs',
     reveal: 'Show in folder',
@@ -610,25 +605,17 @@ export const common = {
     finalCost: 'Cost: US$ {{value}}',
     costIncomplete: 'Cost of interrupted requests could not be fully determined.',
     costCompare: {
-      heading: 'Estimated vs actual cost',
-      estimated: 'Estimated',
-      actual: 'Actual',
+      line: 'Cost {{actual}}',
+      lineEstimated: 'Cost {{actual}} · estimated {{range}}',
+      lineSoFar: 'Cost so far {{actual}}',
       actualPartial: 'at least US$ {{value}}',
-      notEstimated: 'Not estimated',
-      nothingSent: 'nothing was sent to the AI',
-      within: 'Within the estimated range',
-      below: 'Below the estimate by {{pct}}%',
-      belowNoPct: 'Below the estimate',
-      above: 'Above the estimate by {{pct}}%',
-      aboveNoPct: 'Above the estimate',
+      nothingSent: 'Nothing was sent to the AI, so nothing was billed.',
+      below: '{{pct}}% below the estimate',
+      belowNoPct: 'below the estimate',
+      above: '{{pct}}% above the estimate',
+      aboveNoPct: 'above the estimate',
       free: 'Free model. Nothing was billed.',
-      unavailable:
-        'With a variable price only tokens are estimated, so there is nothing to compare.',
-      unfinished: 'The job did not finish, so the actual cost is partial and cannot be compared.',
       partial: 'Partial value. Some interrupted requests did not report their cost.',
-      cached_one: 'The estimate already counted {{count, number}} line from the cache.',
-      cached_other: 'The estimate already counted {{count, number}} lines from the cache.',
-      cacheSkipped: 'The estimate ignored the cache, as this job did.',
       approximate: 'Approximate estimate. This model counts tokens differently.'
     },
     untranslated_one: '{{count, number}} line stayed in the original language',
@@ -664,14 +651,6 @@ export const common = {
       notRecorded: 'Not recorded'
     },
     attempt: 'attempt {{n}}',
-    created: 'Added on {{when}}',
-    ended: {
-      completed: 'Done on {{when}}',
-      'completed-with-warnings': 'Done with warnings on {{when}}',
-      failed: 'Failed on {{when}}',
-      cancelled: 'Cancelled on {{when}}',
-      interrupted: 'Interrupted on {{when}} when BakaSub closed'
-    },
     hint: {
       dailyLimit: 'It resets at {{time}} (00:00 UTC). To avoid the wait, pick a paid model.',
       credits: 'Add credits on OpenRouter',

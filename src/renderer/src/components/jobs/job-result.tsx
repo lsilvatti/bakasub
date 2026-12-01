@@ -35,8 +35,8 @@ export function JobResult({ job }: { job: Job }): React.JSX.Element {
 
   return (
     <div className="grid gap-3">
-      <p className={`flex items-center gap-2 text-sm font-medium ${tone}`}>
-        <Icon className="size-4" />
+      <p className={`flex items-center gap-2.5 text-xl font-semibold ${tone}`}>
+        <Icon className="size-6 shrink-0" />
         {t(`jobs.status.${job.status}`)}
       </p>
       <JobError job={job} />
@@ -58,17 +58,17 @@ export function JobResult({ job }: { job: Job }): React.JSX.Element {
           ))}
         </div>
       ) : null}
-      {funnel ? (
-        <p className="text-xs text-muted-foreground">
-          <LineFunnelInline funnel={funnel} />
-        </p>
-      ) : null}
       {r?.preflight ? (
         <CostComparison estimate={r.preflight} usage={r.usage} status={job.status} />
       ) : r?.usage ? (
-        <p className="text-xs text-muted-foreground">
-          {t('jobs.finalCost', { value: formatUsd(r.usage.cost, i18n.language) })}
+        <p className="text-sm text-muted-foreground">
+          {t('jobs.costCompare.line', { actual: `US$ ${formatUsd(r.usage.cost, i18n.language)}` })}
           {r.usage.costIncomplete ? ` · ${t('jobs.costIncomplete')}` : ''}
+        </p>
+      ) : null}
+      {funnel ? (
+        <p className="text-xs text-muted-foreground">
+          <LineFunnelInline funnel={funnel} />
         </p>
       ) : null}
       {losses.map((w) => (
@@ -98,16 +98,16 @@ export function JobResult({ job }: { job: Job }): React.JSX.Element {
 const isFormattingLoss = (w: JobWarning | string): boolean =>
   typeof w !== 'string' && (w.code === 'mp4-extracted' || w.code === 'mp4-originals')
 
-/** Lines left in the original language: where they are, why, and the original text. */
+/** Lines left in the original language, folded under their count: where, why and the text. */
 export function FailedLines({ lines }: { lines: readonly FailedLine[] }): React.JSX.Element {
   const { t } = useTranslation()
   return (
-    <section className="grid gap-2" aria-label={t('jobs.untranslated', { count: lines.length })}>
-      <p className="flex items-center gap-1.5 text-sm text-warning">
+    <details className="grid gap-2 text-sm">
+      <summary className="flex cursor-pointer items-center gap-1.5 text-warning">
         <AlertTriangle className="size-4 shrink-0" />
         {t('jobs.untranslated', { count: lines.length })}
-      </p>
-      <ul className="grid max-h-64 gap-1 overflow-y-auto rounded-md border bg-background/40 p-1.5">
+      </summary>
+      <ul className="mt-2 grid max-h-64 gap-1 overflow-y-auto rounded-md border bg-background/40 p-1.5">
         {lines.map((l) => (
           <li
             key={l.cueId}
@@ -130,6 +130,6 @@ export function FailedLines({ lines }: { lines: readonly FailedLine[] }): React.
           </li>
         ))}
       </ul>
-    </section>
+    </details>
   )
 }

@@ -12,7 +12,7 @@ JobManager (FIFO, concurrency = settings 'jobs.concurrency', default 2)
 jobs:progress (throttled 250 ms; state transitions immediately)
 ```
 
-During the translate step `progress.translation` carries `done/total/cached`, `chunk { completed, count, inFlight }` and the `timeline` map of the episode (cached, translated, failed and in-flight ranges, plus the lane cuts; see [`llm.md`](./llm.md#lanes-parallel-translation)). While every lane waits on OpenRouter (rate limit, lane cooldown after a 429, backoff), `progress.waiting { reason, untilMs }` is set; it is cleared when the request goes out and never kept in a terminal state. See [`rate-limits.md`](./rate-limits.md).
+During the translate step `progress.translation` carries `done/total/cached`, `chunk { completed, count, inFlight }` and the `timeline` map of the episode (cached, translated, failed and in-flight ranges, plus the lane cuts; see [`llm.md`](./llm.md#lanes-parallel-translation)). The renderer no longer draws `chunk` or `timeline`: the progress is a single bar plus "done of total lines · time left". The time left (`components/jobs/eta.ts`) projects the pace of `done - cached` since `startedAt` over the lines still missing, and shows nothing until 5 lines and 5 s of work. While every lane waits on OpenRouter (rate limit, lane cooldown after a 429, backoff), `progress.waiting { reason, untilMs }` is set; it is cleared when the request goes out and never kept in a terminal state. See [`rate-limits.md`](./rate-limits.md).
 
 ## Kinds
 

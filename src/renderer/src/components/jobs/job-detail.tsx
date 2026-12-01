@@ -3,7 +3,6 @@ import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { Job, JobMemoryMode } from '@shared/ipc-contract'
-import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
 import { Tooltip } from '@renderer/components/ui/popover'
 import {
@@ -21,7 +20,7 @@ import {
   type JobAction
 } from '@renderer/data/jobs'
 import { errorMessage } from '@renderer/i18n/error-message'
-import { episodeCode } from '@renderer/lib/episode'
+import { JobHeader } from './job-header'
 import { JobProgress } from './job-progress'
 import { JobResult } from './job-result'
 import { JobSetup } from './job-setup'
@@ -36,15 +35,6 @@ const ANOTHER_LABEL = {
   translate: 'translate.another',
   pipeline: 'translate.another'
 } as const satisfies Record<Job['kind'], string>
-
-type EndedStatus = Exclude<Job['status'], 'queued' | 'running' | 'awaiting-confirmation'>
-
-const when = (iso: string, lang: string): string => {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime())
-    ? ''
-    : new Intl.DateTimeFormat(lang, { dateStyle: 'short', timeStyle: 'short' }).format(d)
-}
 
 /**
  * One job, whatever its state: cost review (`JobReview`), live progress, or the result.
@@ -68,7 +58,7 @@ export function JobDetail({
   /** Wizard: the subtitle file behind the job, for the encoding and parser check. */
   inspectPath?: string
 }): React.JSX.Element {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const query = useJob(id)
   const job = query.data
   const waiting = job?.status === 'awaiting-confirmation'
@@ -174,49 +164,21 @@ export function JobDetail({
 
   return (
     <div className="grid gap-4">
-      <header className="grid gap-1">
-        {job.media ? (
-          <p className="text-sm text-violet">
-            {job.media.title}
-            {job.media.year ? ` (${job.media.year})` : ''}
-            {job.media.episode
-              ? ` · ${episodeCode(job.media.episode.season, job.media.episode.episode)}${job.media.episode.title ? `: ${job.media.episode.title}` : ''}`
-              : ''}
-          </p>
-        ) : null}
-        <h2 className="text-base font-semibold break-all">{job.source}</h2>
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          <Badge tone="violet">{t(`jobs.kind.${job.kind}`)}</Badge>
-          {job.batchId ? <Badge>{t('jobs.batch')}</Badge> : null}
-          {job.memory === 'skip' ? <Badge tone="primary">{t('jobs.memory.skipped')}</Badge> : null}
-          {/* Finished: the status and its time in one stamp ("Cancelled on …"). */}
-          <span>
-            {job.finishedAt && isTerminal(job.status)
-              ? t(`jobs.ended.${job.status as EndedStatus}`, {
-                  when: when(job.finishedAt, i18n.language)
-                })
-              : t(`jobs.status.${job.status}`)}
-          </span>
-          {job.attempt > 1 ? <span>{t('jobs.attempt', { n: job.attempt })}</span> : null}
-          <span>{t('jobs.created', { when: when(job.createdAt, i18n.language) })}</span>
-        </p>
-        {translates ? (
-          <div className="mt-2">
-            <JobSetup setup={job.translation ?? {}} />
-          </div>
-        ) : null}
-      </header>
+      <JobHeader job={job} />
 
-      {active ? (
-        <JobProgress job={job} />
-      ) : (
-        <>
-          <JobResult job={job} />
-          {translates && preflight.data ? (
-            <PromptSummary prompt={preflight.data.prompt ?? null} />
-          ) : null}
-        </>
-      )}
+      {active ? <JobProgress job={job} /> : <JobResult job={job} />}
+
+      {translates ? (
+        <details className="text-sm text-muted-foreground">
+          <summary className="cursor-pointer">{t('jobs.details')}</summary>
+          <div className="mt-3 grid gap-4">
+            <JobSetup setup={job.translation ?? {}} />
+            {!active && preflight.data ? (
+              <PromptSummary prompt={preflight.data.prompt ?? null} />
+            ) : null}
+          </div>
+        </details>
+      ) : null}
 
       {retryable ? (
         <MemoryOption value={retryMemory} onChange={setRetryMemory} disabled={busy} />

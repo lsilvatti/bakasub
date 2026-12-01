@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import '@renderer/i18n'
+import { i18n } from '@renderer/i18n'
 import type { Job, JobResult as Result, JobStatus, PreflightEstimate } from '@shared/ipc-contract'
 import { CostComparison } from './cost-comparison'
 import { costVerdict } from './cost-verdict'
@@ -75,40 +75,44 @@ describe('costVerdict', () => {
 })
 
 describe('CostComparison', () => {
-  it('completed job: estimated range, actual and the verdict', () => {
+  const p = (): HTMLElement => document.querySelector('p')!
+
+  it('within the range: one plain line, nothing highlighted', () => {
     show(estimate(), usage(0.015))
-    expect(screen.getByText('US$ 0.010 – 0.020')).toBeTruthy()
-    expect(screen.getByText('US$ 0.015')).toBeTruthy()
-    expect(screen.getByText('Within the estimated range')).toBeTruthy()
+    expect(screen.getByText('Cost US$ 0.015 · estimated 0.010–0.020')).toBeTruthy()
+    expect(p().className).not.toMatch(/text-warning|text-success/)
   })
 
-  it('above and below show the % from the nearest bound', () => {
+  it('above and below the range are highlighted, with the % from the nearest bound', () => {
     show(estimate(), usage(0.025))
-    expect(screen.getByText('Above the estimate by 25%')).toBeTruthy()
+    expect(
+      screen.getByText('Cost US$ 0.025 · estimated 0.010–0.020 · 25% above the estimate')
+    ).toBeTruthy()
+    expect(p().className).toMatch(/text-warning/)
     cleanup()
     show(estimate(), usage(0.0095))
-    expect(screen.getByText('Below the estimate by 5%')).toBeTruthy()
+    expect(
+      screen.getByText('Cost US$ 0.0095 · estimated 0.010–0.020 · 5% below the estimate')
+    ).toBeTruthy()
+    expect(p().className).toMatch(/text-success/)
   })
 
-  it('no estimate (dynamic pricing): actual only, no verdict', () => {
+  it('no estimate (dynamic pricing): the cost alone', () => {
     show(
       estimate({ cost: null, model: { id: 'x/y', pricing: null, catalogFetchedAt: null } }),
       usage(0.04)
     )
-    expect(screen.getByText('Not estimated')).toBeTruthy()
-    expect(screen.getByText('US$ 0.040')).toBeTruthy()
-    expect(screen.getByText(/variable price/i)).toBeTruthy()
-    expect(screen.queryByText(/estimated range|the estimate by/)).toBeNull()
+    expect(screen.getByText('Cost US$ 0.040')).toBeTruthy()
+    expect(p().className).not.toMatch(/text-warning|text-success/)
   })
 
-  it('costIncomplete: the value is shown as partial, with a warning and no verdict', () => {
+  it('costIncomplete: "at least", with a warning and no deviation', () => {
     show(estimate(), usage(0.012, { costIncomplete: true }))
-    expect(screen.getByText('at least US$ 0.012')).toBeTruthy()
+    expect(screen.getByText('Cost at least US$ 0.012 · estimated 0.010–0.020')).toBeTruthy()
     expect(screen.getByRole('alert').textContent).toMatch(/Partial value/)
-    expect(screen.queryByText('Within the estimated range')).toBeNull()
   })
 
-  it('free model: no charge, no verdict', () => {
+  it('free model: says nothing was billed', () => {
     show(
       estimate({
         model: {
@@ -120,30 +124,25 @@ describe('CostComparison', () => {
       }),
       usage(0)
     )
-    expect(screen.getByText('Free')).toBeTruthy()
-    expect(screen.getByText('US$ 0.00')).toBeTruthy()
     expect(screen.getByText('Free model. Nothing was billed.')).toBeTruthy()
-    expect(screen.queryByText('Within the estimated range')).toBeNull()
   })
 
-  it('cancelled or failed: actual cost so far, no verdict', () => {
+  it('cancelled or failed: the cost so far, never compared', () => {
     show(estimate(), usage(0.03), 'cancelled')
-    expect(screen.getByText('US$ 0.030')).toBeTruthy()
-    expect(screen.getByText(/did not finish/)).toBeTruthy()
-    expect(screen.queryByText(/the estimate by/)).toBeNull()
-    cleanup()
-    // Cancelled at the review: nothing was sent.
-    show(estimate(), undefined, 'failed')
-    expect(screen.getByText('US$ 0.00')).toBeTruthy()
-    expect(screen.getByText('nothing was sent to the AI')).toBeTruthy()
+    expect(screen.getByText('Cost so far US$ 0.030')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/estimate/)
   })
 
-  it('partial cache: says the estimate already counted the saved lines', () => {
-    show(
-      estimate({ lines: { total: 300, cached: 120, toTranslate: 180, copies: 0, chunks: 4 } }),
-      usage(0.015)
-    )
-    expect(screen.getByText('The estimate already counted 120 lines from the cache.')).toBeTruthy()
+  it('nothing sent to the AI (everything cached, or cancelled at the review)', () => {
+    show(estimate(), undefined, 'failed')
+    expect(screen.getByText('Nothing was sent to the AI, so nothing was billed.')).toBeTruthy()
+  })
+
+  it('follows the app language', async () => {
+    await i18n.changeLanguage('pt-BR')
+    show(estimate(), usage(0.015))
+    expect(screen.getByText('Custou US$ 0,015 · estimado 0,010–0,020')).toBeTruthy()
+    await i18n.changeLanguage('en')
   })
 })
 
@@ -171,8 +170,8 @@ describe('JobResult', () => {
         job={job({ outputs: [], warnings: [], usage: usage(0.015), preflight: estimate() })}
       />
     )
-    expect(screen.getByText('Within the estimated range')).toBeTruthy()
-    expect(screen.queryByText('Cost: US$ 0.015')).toBeNull()
+    expect(screen.getByText('Cost US$ 0.015 · estimated 0.010–0.020')).toBeTruthy()
+    expect(screen.queryByText('Cost US$ 0.015')).toBeNull()
   })
 
   it('counts the lines with what the job really did, in the review names', () => {
@@ -206,6 +205,6 @@ describe('JobResult', () => {
 
   it('without one (older jobs): the plain cost line', () => {
     render(<JobResult job={job({ outputs: [], warnings: [], usage: usage(0.015) })} />)
-    expect(screen.getByText('Cost: US$ 0.015')).toBeTruthy()
+    expect(screen.getByText('Cost US$ 0.015')).toBeTruthy()
   })
 })

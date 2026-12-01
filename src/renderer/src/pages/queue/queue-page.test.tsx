@@ -137,7 +137,7 @@ describe('Queue', () => {
   it('finished jobs show outputs and cost, and can be removed', async () => {
     const { remove } = setup('/queue?job=done')
     expect(await screen.findByText('/out/done.pt-BR.mkv')).toBeTruthy()
-    expect(screen.getByText('Cost: US$ 0.040')).toBeTruthy()
+    expect(screen.getByText('Cost US$ 0.040')).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
     expect(remove).toHaveBeenCalledWith('done')
     expect(await screen.findByText('Select a job to see its details.')).toBeTruthy()

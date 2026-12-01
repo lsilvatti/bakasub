@@ -580,18 +580,12 @@ export const common: LocaleShape<typeof en> = {
     lines_other: '{{done, number}} de {{count, number}} falas',
     cached_one: '{{count, number}} do cache',
     cached_other: '{{count, number}} do cache',
-    chunk_one: '{{completed, number}} de {{count, number}} parte',
-    chunk_other: '{{completed, number}} de {{count, number}} partes',
-    inFlight_one: '{{count, number}} em andamento',
-    inFlight_other: '{{count, number}} em andamento',
-    timeline: {
-      label: 'Andamento da tradução ao longo do episódio',
-      translated: 'Traduzido',
-      cached: 'Do cache',
-      active: 'Em andamento',
-      failed: 'Não traduzido',
-      lanes_one: '{{count, number}} em paralelo',
-      lanes_other: '{{count, number}} em paralelo'
+    eta: {
+      lessThanMinute: 'menos de 1 min',
+      minutes_one: 'cerca de {{count, number}} min',
+      minutes_other: 'cerca de {{count, number}} min',
+      hours: 'cerca de {{hours, number}} h {{minutes, number}} min',
+      hoursOnly: 'cerca de {{hours, number}} h'
     },
     cost: 'US$ {{value}} até agora',
     confirm: 'Traduzir',
@@ -604,6 +598,7 @@ export const common: LocaleShape<typeof en> = {
       on: 'Todas as falas vão de novo para a IA, e as novas traduções substituem as do cache.',
       skipped: 'Sem cache'
     },
+    details: 'Detalhes',
     openQueue: 'Abrir na fila',
     logs: 'Ver logs',
     reveal: 'Mostrar na pasta',
@@ -614,24 +609,17 @@ export const common: LocaleShape<typeof en> = {
     finalCost: 'Custo: US$ {{value}}',
     costIncomplete: 'Não foi possível determinar todo o custo das requisições interrompidas.',
     costCompare: {
-      heading: 'Custo estimado vs real',
-      estimated: 'Estimado',
-      actual: 'Real',
+      line: 'Custou {{actual}}',
+      lineEstimated: 'Custou {{actual}} · estimado {{range}}',
+      lineSoFar: 'Custo até aqui {{actual}}',
       actualPartial: 'pelo menos US$ {{value}}',
-      notEstimated: 'Não estimado',
-      nothingSent: 'nada foi enviado à IA',
-      within: 'Dentro da faixa estimada',
+      nothingSent: 'Nada foi enviado à IA, então nada foi cobrado.',
       below: '{{pct}}% abaixo da estimativa',
-      belowNoPct: 'Abaixo da estimativa',
+      belowNoPct: 'abaixo da estimativa',
       above: '{{pct}}% acima da estimativa',
-      aboveNoPct: 'Acima da estimativa',
+      aboveNoPct: 'acima da estimativa',
       free: 'Modelo grátis. Nada foi cobrado.',
-      unavailable: 'Com preço variável, só os tokens são estimados, então não há o que comparar.',
-      unfinished: 'A tarefa não terminou, então o custo real é parcial e não dá para comparar.',
       partial: 'Valor parcial. Algumas requisições interrompidas não informaram o custo.',
-      cached_one: 'A estimativa já contava {{count, number}} fala do cache.',
-      cached_other: 'A estimativa já contava {{count, number}} falas do cache.',
-      cacheSkipped: 'A estimativa ignorou o cache, como esta tarefa.',
       approximate: 'Estimativa aproximada, porque este modelo conta tokens de outro jeito.'
     },
     untranslated_one: '{{count, number}} fala ficou no idioma original',
@@ -667,14 +655,6 @@ export const common: LocaleShape<typeof en> = {
       notRecorded: 'Não registrado'
     },
     attempt: 'tentativa {{n}}',
-    created: 'Adicionada em {{when}}',
-    ended: {
-      completed: 'Concluída em {{when}}',
-      'completed-with-warnings': 'Concluída com avisos em {{when}}',
-      failed: 'Falhou em {{when}}',
-      cancelled: 'Cancelada em {{when}}',
-      interrupted: 'Interrompida em {{when}}, quando o BakaSub fechou'
-    },
     hint: {
       dailyLimit: 'O limite volta às {{time}} (00:00 UTC). Para não esperar, use um modelo pago.',
       credits: 'Adicionar créditos no OpenRouter',

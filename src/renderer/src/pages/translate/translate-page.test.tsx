@@ -399,7 +399,7 @@ describe('Translate a file', () => {
         waiting: { reason: 'cooldown', untilMs: Date.now() + 9000 }
       }
     })
-    expect(await screen.findByText(/120 of 280 lines · 2 of 7 parts/)).toBeTruthy()
+    expect(await screen.findByText(/120 of 280 lines/)).toBeTruthy()
     expect(screen.getByText(/Paused after a rate limit · \d s/)).toBeTruthy()
   })
 

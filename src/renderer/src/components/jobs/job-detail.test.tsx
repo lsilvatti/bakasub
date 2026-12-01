@@ -165,27 +165,58 @@ describe('JobDetail translation setup', () => {
   })
 })
 
-describe('JobDetail finished stamp', () => {
+describe('JobDetail header', () => {
   const finishedAt = '2026-11-30T14:20:00.000Z'
+  const media = { title: 'Frieren', kind: 'series' as const, year: 2023 }
 
-  it.each([
-    ['completed', 'Done on'],
-    ['completed-with-warnings', 'Done with warnings on'],
-    ['failed', 'Failed on'],
-    ['cancelled', 'Cancelled on'],
-    ['interrupted', 'Interrupted on']
-  ] as const)('a %s job says how it ended, not "Done"', (status, prefix) => {
-    state.job = job(status, { finishedAt })
+  it.each(['completed', 'completed-with-warnings', 'failed', 'cancelled', 'interrupted'] as const)(
+    'a %s job: one heading line with the end date, and the status only in the result',
+    (status) => {
+      state.job = job(status, { finishedAt, media })
+      render(<JobDetail id="j1" />)
+      expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Frieren (2023)')
+      const date = new Intl.DateTimeFormat('en', { dateStyle: 'short', timeStyle: 'short' }).format(
+        new Date(finishedAt)
+      )
+      expect(screen.getByText(date)).toBeTruthy()
+      // The result (mocked here) owns the status; the header does not repeat it.
+      expect(document.body.textContent).not.toMatch(/Done on|Failed on|Cancelled on|Added on/)
+    }
+  )
+
+  it('titles an episode with its code and a file without a title with its name', () => {
+    state.job = job('completed', {
+      media: { ...media, episode: { season: 1, episode: 5, title: 'Phantoms' } }
+    })
+    const { unmount } = render(<JobDetail id="j1" />)
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Frieren · S01E05')
+    expect(screen.getByTitle('Frieren - 05.mkv')).toBeTruthy()
+    unmount()
+    state.job = job('completed')
     render(<JobDetail id="j1" />)
-    expect(screen.getByText((text) => text.startsWith(prefix))).toBeTruthy()
-    if (status !== 'completed' && status !== 'completed-with-warnings')
-      expect(screen.queryByText((text) => text.startsWith('Done'))).toBeNull()
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Frieren - 05.mkv')
   })
 
-  it('a job still in progress shows its status without a stamp', () => {
+  it('a job in progress has no date', () => {
     state.job = job('running')
     render(<JobDetail id="j1" />)
-    expect(screen.getByText('Running')).toBeTruthy()
+    expect(screen.queryByText(/\d{1,2}\/\d{1,2}\/\d{2,4}/)).toBeNull()
+  })
+})
+
+describe('JobDetail details', () => {
+  it('folds the setup under "Details" instead of repeating it in the header', () => {
+    state.job = job('completed')
+    render(<JobDetail id="j1" />)
+    const details = screen.getByText('Details').closest('details')!
+    expect(details.open).toBe(false)
+    expect(details.contains(screen.getByLabelText('Translation setup'))).toBe(true)
+  })
+
+  it('is absent from jobs that do not translate', () => {
+    state.job = job('completed', { kind: 'extract', translation: undefined, memory: undefined })
+    render(<JobDetail id="j1" />)
+    expect(screen.queryByText('Details')).toBeNull()
   })
 })
 
