@@ -4,13 +4,15 @@ import { AlertTriangle, Coins } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { Batch, Job } from '@shared/ipc-contract'
+import { LineFunnelInline } from '@renderer/components/jobs/line-funnel'
+import { lineFunnel } from '@renderer/components/jobs/line-funnel-counts'
 import { StatusPill } from '@renderer/components/jobs/status-pill'
 import { Button } from '@renderer/components/ui/button'
 import { Progress } from '@renderer/components/ui/tabs'
 import { useBatch, useBatchAction } from '@renderer/data/batches'
 import { isTerminal, useJobs } from '@renderer/data/jobs'
 import { errorMessage } from '@renderer/i18n/error-message'
-import { formatInt, formatUsd } from '@renderer/lib/format'
+import { formatUsd } from '@renderer/lib/format'
 import { StepBar } from '../step-bar'
 import {
   batchCounts,
@@ -205,23 +207,20 @@ function CostReview({
                 {baseName(j.source)}
               </span>
               <span className="text-right font-medium tabular-nums">
-                {e ? costLabel(e, t) : '—'}
+                {e ? costLabel(e, t, i18n.language) : '—'}
               </span>
               <span className="col-span-2 text-xs text-muted-foreground">
-                {e
-                  ? [
-                      t('batch.review.lines', {
-                        count: e.lines.toTranslate,
-                        n: formatInt(e.lines.toTranslate, i18n.language)
-                      }),
-                      e.lines.cached > 0
-                        ? t('preflight.cachedLines', { count: e.lines.cached })
-                        : null,
-                      t('preflight.parts', { count: e.lines.chunks })
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')
-                  : t('batch.review.noEstimate')}
+                {e ? (
+                  <LineFunnelInline
+                    funnel={lineFunnel(e.lines)}
+                    extra={[
+                      ...(e.lines.chunks ? [t('preflight.parts', { count: e.lines.chunks })] : []),
+                      ...(e.memory === 'skip' ? [t('preflight.cacheSkipped')] : [])
+                    ]}
+                  />
+                ) : (
+                  t('batch.review.noEstimate')
+                )}
               </span>
             </li>
           )
@@ -232,8 +231,8 @@ function CostReview({
         <p className="text-sm">
           {pf?.cost
             ? t('batch.detail.cost', {
-                low: formatUsd(pf.cost.low),
-                high: formatUsd(pf.cost.high)
+                low: formatUsd(pf.cost.low, i18n.language),
+                high: formatUsd(pf.cost.high, i18n.language)
               })
             : t('batch.detail.costUnknown')}
           {pf?.approximate ? (
@@ -259,18 +258,26 @@ function CostReview({
   )
 }
 
-function costLabel(e: NonNullable<NonNullable<Job['result']>['preflight']>, t: TFunction): string {
+function costLabel(
+  e: NonNullable<NonNullable<Job['result']>['preflight']>,
+  t: TFunction,
+  lang: string
+): string {
   const free = e.model.pricing?.prompt === 0 && e.model.pricing.completion === 0
-  if (e.lines.toTranslate === 0) return t('batch.review.nothing')
+  if (e.lines.toTranslate === 0)
+    return t(e.lines.cached > 0 ? 'batch.review.nothing' : 'batch.review.empty')
   if (free) return t('preflight.free')
   return e.cost
-    ? t('preflight.costRange', { low: formatUsd(e.cost.low), high: formatUsd(e.cost.high) })
+    ? t('preflight.costRange', {
+        low: formatUsd(e.cost.low, lang),
+        high: formatUsd(e.cost.high, lang)
+      })
     : t('batch.review.dynamic')
 }
 
 /** One file: name, work, and either its live step + progress or its final state. */
 function FileRow({ job: j }: { job: Job }): React.JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const running = j.status === 'running'
   const f = jobFraction(j)
   const failed = j.result?.failedLines?.length ?? 0
@@ -306,7 +313,9 @@ function FileRow({ job: j }: { job: Job }): React.JSX.Element {
         ) : null}
         {cost ? (
           <span>
-            {t(j.result?.usage ? 'jobs.finalCost' : 'jobs.cost', { value: formatUsd(cost) })}
+            {t(j.result?.usage ? 'jobs.finalCost' : 'jobs.cost', {
+              value: formatUsd(cost, i18n.language)
+            })}
           </span>
         ) : null}
         {failed ? (

@@ -143,9 +143,7 @@ describe('CostComparison', () => {
       estimate({ lines: { total: 300, cached: 120, toTranslate: 180, copies: 0, chunks: 4 } }),
       usage(0.015)
     )
-    expect(
-      screen.getByText('The estimate already counted 120 lines from saved translations.')
-    ).toBeTruthy()
+    expect(screen.getByText('The estimate already counted 120 lines from the cache.')).toBeTruthy()
   })
 })
 
@@ -175,6 +173,35 @@ describe('JobResult', () => {
     )
     expect(screen.getByText('Within the estimated range')).toBeTruthy()
     expect(screen.queryByText('Cost: US$ 0.015')).toBeNull()
+  })
+
+  it('counts the lines with what the job really did, in the review names', () => {
+    render(
+      <JobResult
+        job={job({
+          outputs: [],
+          warnings: [],
+          usage: usage(0.015),
+          cache: { hits: 80, misses: 309, copies: 20 },
+          preflight: estimate({
+            lines: {
+              total: 389,
+              cached: 58,
+              toTranslate: 308,
+              copies: 23,
+              chunks: 11,
+              skipped: 22,
+              untranslated: 1
+            }
+          })
+        })}
+      />
+    )
+    expect(
+      screen.getByText(
+        '412 lines in the file · 22 nothing to translate · 1 kept as is · 80 from the cache · 20 repeats · 289 sent to the AI'
+      )
+    ).toBeTruthy()
   })
 
   it('without one (older jobs): the plain cost line', () => {

@@ -2,8 +2,9 @@ import { TriangleAlert } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { inputClass } from '@renderer/components/ui/input'
+import { DecimalInput } from '@renderer/components/ui/decimal-input'
 import { HelpTip } from '@renderer/components/ui/help-tip'
+import { formatDecimal, parseDecimal } from '@renderer/lib/format'
 import { cn } from '@renderer/lib/utils'
 
 /** Label + description on the left, the control on the right; stacks on narrow windows. */
@@ -82,18 +83,23 @@ export function NumberSetting({
   recommended?: Recommended
   onSave: (v: number | null) => void
 }): React.JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const id = useId()
   const [draft, setDraft] = useState<string | null>(null)
-  const shown = draft ?? (value === null || value === undefined ? '' : String(value))
-  const parsed = shown.trim() === '' ? null : Number(shown)
+  const shown =
+    draft ??
+    (value === null || value === undefined
+      ? ''
+      : formatDecimal(value, i18n.language, { grouping: false }))
+  const parsed = shown.trim() === '' ? null : parseDecimal(shown)
   const invalid =
     (parsed === null && !nullable) ||
     (parsed !== null &&
-      (!Number.isFinite(parsed) ||
+      (Number.isNaN(parsed) ||
         parsed < min ||
         parsed > max ||
-        (step >= 1 && !Number.isInteger(parsed))))
+        // Whole numbers take no separator: "1.000" must not be read as 1.
+        (step >= 1 && /[.,]/.test(shown))))
 
   const current = invalid ? value : parsed
   const warning =
@@ -138,20 +144,18 @@ export function NumberSetting({
     >
       <span className="grid justify-items-end gap-1.5">
         <span className="flex items-center gap-2">
-          <input
+          <DecimalInput
             id={id}
-            type="number"
-            inputMode="decimal"
             min={min}
             max={max}
             step={step}
             value={shown}
             placeholder={emptyLabel}
             aria-invalid={invalid || undefined}
-            onChange={(e) => setDraft(e.target.value)}
+            onValueChange={setDraft}
             onBlur={commit}
             onKeyDown={(e) => e.key === 'Enter' && commit()}
-            className={cn(inputClass, inputClassName, 'text-right tabular-nums')}
+            className={cn(inputClassName, 'text-right tabular-nums')}
           />
           {unit ? <span className="text-xs text-muted-foreground">{unit}</span> : null}
         </span>

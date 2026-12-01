@@ -39,8 +39,8 @@ export function CostComparison({
               ? t('preflight.free')
               : e.cost
                 ? t('preflight.costRange', {
-                    low: formatUsd(e.cost.low),
-                    high: formatUsd(e.cost.high)
+                    low: formatUsd(e.cost.low, i18n.language),
+                    high: formatUsd(e.cost.high, i18n.language)
                   })
                 : t('jobs.costCompare.notEstimated')}
           </dd>
@@ -49,8 +49,8 @@ export function CostComparison({
           <dt className="text-xs text-muted-foreground">{t('jobs.costCompare.actual')}</dt>
           <dd className="text-sm font-semibold">
             {usage?.costIncomplete
-              ? t('jobs.costCompare.actualPartial', { value: formatUsd(actual) })
-              : `US$ ${formatUsd(actual)}`}
+              ? t('jobs.costCompare.actualPartial', { value: formatUsd(actual, i18n.language) })
+              : `US$ ${formatUsd(actual, i18n.language)}`}
           </dd>
           {!usage || usage.requests === 0 ? (
             <dd className="text-xs text-muted-foreground">{t('jobs.costCompare.nothingSent')}</dd>

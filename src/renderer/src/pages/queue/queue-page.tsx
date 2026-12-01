@@ -30,7 +30,7 @@ const costOf = (j: Job): number | undefined => j.result?.usage?.cost ?? j.progre
 
 /** Workspace queue: filterable list on the left, the selected job (`?job=`) on the right. */
 export function QueuePage(): React.JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const jobs = useJobs().data ?? []
   const { job: selected } = useSearch({ from: '/shell/queue' })
   const navigate = useNavigate({ from: '/queue' })
@@ -144,7 +144,9 @@ export function QueuePage(): React.JSX.Element {
                   ) : (
                     <span className="text-[11px] text-muted-foreground">
                       {t(`jobs.kind.${j.kind}`)}
-                      {costOf(j) !== undefined ? ` · US$ ${formatUsd(costOf(j)!)}` : ''}
+                      {costOf(j) !== undefined
+                        ? ` · US$ ${formatUsd(costOf(j)!, i18n.language)}`
+                        : ''}
                     </span>
                   )}
                 </button>

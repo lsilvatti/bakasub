@@ -17,12 +17,12 @@ export const common: LocaleShape<typeof en> = {
     settings: 'Configurações'
   },
   status: {
-    running_one: '{{count}} em andamento',
-    running_other: '{{count}} em andamento',
-    queued_one: '{{count}} na fila',
-    queued_other: '{{count}} na fila',
-    awaiting_one: '{{count}} aguarda confirmação',
-    awaiting_other: '{{count}} aguardam confirmação',
+    running_one: '{{count, number}} em andamento',
+    running_other: '{{count, number}} em andamento',
+    queued_one: '{{count, number}} na fila',
+    queued_other: '{{count, number}} na fila',
+    awaiting_one: '{{count, number}} aguarda confirmação',
+    awaiting_other: '{{count, number}} aguardam confirmação',
     tools: {
       ok: 'Ferramentas prontas',
       missing: 'Faltam ferramentas',
@@ -100,7 +100,7 @@ export const common: LocaleShape<typeof en> = {
     free: 'Grátis',
     dynamicPrice: 'Preço variável',
     perMillion: '${{input}} entrada · ${{output}} saída por 1M tokens',
-    context: 'contexto de {{k}}k',
+    context: 'contexto de {{k, number}}k',
     moderated: 'Moderado',
     moderatedHint: 'O provedor filtra conteúdo; algumas falas podem ficar sem tradução.',
     structured: 'JSON confiável',
@@ -125,22 +125,22 @@ export const common: LocaleShape<typeof en> = {
       hideModerated: 'Sem moderação',
       favoritesOnly: 'Só favoritos'
     },
-    shown: '{{shown}} de {{total}}',
+    shown: '{{shown, number}} de {{total, number}}',
     favoritesOnly: 'Só favoritos',
-    favoritesCount_one: '{{count}} favorito',
-    favoritesCount_other: '{{count}} favoritos'
+    favoritesCount_one: '{{count, number}} favorito',
+    favoritesCount_other: '{{count, number}} favoritos'
   },
   languages: {
     search: 'Buscar idiomas',
     empty: 'Nenhum idioma encontrado.',
     makeDefault: 'Tornar padrão',
     default: 'Padrão',
-    selectedCount_one: '{{count}} idioma',
-    selectedCount_other: '{{count}} idiomas'
+    selectedCount_one: '{{count, number}} idioma',
+    selectedCount_other: '{{count, number}} idiomas'
   },
   welcome: {
     title: 'Configurar o BakaSub',
-    stepOf: 'Passo {{n}} de {{total}}',
+    stepOf: 'Passo {{n}} de {{total, number}}',
     next: 'Continuar',
     skip: 'Pular por enquanto',
     finish: 'Começar a traduzir',
@@ -240,16 +240,16 @@ export const common: LocaleShape<typeof en> = {
       heading: 'Escolha a faixa de legenda',
       loading: 'Lendo as faixas…',
       none: 'Este vídeo não tem nenhuma faixa de legenda que possa ser traduzida.',
-      events_one: '{{count}} fala',
-      events_other: '{{count}} falas',
+      events_one: '{{count, number}} fala',
+      events_other: '{{count, number}} falas',
       default: 'Padrão',
       forced: 'Forçada',
       imageBased: 'Legendas em imagem não são aceitas',
       noParser: 'Formato não aceito',
       fonts_one:
-        'O vídeo tem {{count}} fonte anexada; ela é mantida para legendas com estilo (.ass).',
+        'O vídeo tem {{count, number}} fonte anexada; ela é mantida para legendas com estilo (.ass).',
       fonts_other:
-        'O vídeo tem {{count}} fontes anexadas; elas são mantidas para legendas com estilo (.ass).',
+        'O vídeo tem {{count, number}} fontes anexadas; elas são mantidas para legendas com estilo (.ass).',
       unknownLang: 'Idioma desconhecido'
     },
     external: {
@@ -277,15 +277,15 @@ export const common: LocaleShape<typeof en> = {
       builtin: 'Embutido',
       temperature: 'Temperatura',
       mediaType: 'Tipo de mídia',
-      glossary_one: '{{count}} entrada no glossário',
-      glossary_other: '{{count}} entradas no glossário',
+      glossary_one: '{{count, number}} entrada no glossário',
+      glossary_other: '{{count, number}} entradas no glossário',
       noGlossary: 'Sem glossário',
       style: 'Estilo',
       model: 'Modelo',
       language: 'Traduzir para',
       notes: 'Notas para o tradutor (opcional)',
-      notesCount: '{{count}}/{{max}}',
-      notesTooLong: 'Longo demais: {{count}}/{{max}} caracteres.',
+      notesCount: '{{count, number}}/{{max, number}}',
+      notesTooLong: 'Longo demais: {{count, number}}/{{max, number}} caracteres.',
       notesPlaceholder: 'ex.: Frieren é uma maga elfa; mantenha honoríficos como -san.'
     },
     output: {
@@ -341,17 +341,16 @@ export const common: LocaleShape<typeof en> = {
     review: {
       heading: 'Revise o custo antes de traduzir',
       body: 'Nada vai para a IA antes da sua confirmação.',
-      lines_one: '{{n}} fala a traduzir',
-      lines_other: '{{n}} falas a traduzir',
       noEstimate: 'Estimativa indisponível',
       nothing: 'Tudo em cache',
+      empty: 'Nada a enviar',
       dynamic: 'Preço dinâmico',
       approx: 'aproximado (tokenizer estimado)',
       quota: 'A cota diária do modelo grátis pode não bastar para todos os arquivos.',
       pending_one:
-        '{{count}} arquivo ainda está sendo preparado; ele aparece aqui quando a estimativa ficar pronta.',
+        '{{count, number}} arquivo ainda está sendo preparado; ele aparece aqui quando a estimativa ficar pronta.',
       pending_other:
-        '{{count}} arquivos ainda estão sendo preparados; eles aparecem aqui quando as estimativas ficarem prontas.'
+        '{{count, number}} arquivos ainda estão sendo preparados; eles aparecem aqui quando as estimativas ficarem prontas.'
     },
     files: {
       heading: 'Escolha os arquivos',
@@ -362,24 +361,24 @@ export const common: LocaleShape<typeof en> = {
       recursive: 'Incluir subpastas',
       fromFolder: 'Pasta {{path}}',
       fromFolderRecursive: 'Pasta {{path}}, com subpastas',
-      fromFiles_one: '{{count}} arquivo',
-      fromFiles_other: '{{count}} arquivos',
+      fromFiles_one: '{{count, number}} arquivo',
+      fromFiles_other: '{{count, number}} arquivos',
       reading: 'Lendo os arquivos…',
       identifying: 'Reconhecendo as obras no TMDB…',
       none: 'Nenhum vídeo (.mkv) ou legenda foi encontrado.',
       truncated: 'A pasta tem mais de 2.000 arquivos: só os primeiros foram listados.',
-      rejected_one: '{{count}} arquivo foi recusado:',
-      rejected_other: '{{count}} arquivos foram recusados:',
+      rejected_one: '{{count, number}} arquivo foi recusado:',
+      rejected_other: '{{count, number}} arquivos foram recusados:',
       both: 'Esta pasta tem vídeos e legendas. Traduzir:',
-      videos: 'Vídeos ({{count}})',
-      subtitles: 'Legendas ({{count}})'
+      videos: 'Vídeos ({{count, number}})',
+      subtitles: 'Legendas ({{count, number}})'
     },
     status: {
-      ready: '{{count}} prontos',
-      attention: '{{count}} precisam de você',
-      out: '{{count}} ficam de fora',
-      works_one: '{{count}} obra reconhecida',
-      works_other: '{{count}} obras reconhecidas'
+      ready: '{{count, number}} prontos',
+      attention: '{{count, number}} precisam de você',
+      out: '{{count, number}} ficam de fora',
+      works_one: '{{count, number}} obra reconhecida',
+      works_other: '{{count, number}} obras reconhecidas'
     },
     problem: {
       'no-subtitle-track': 'Sem legendas',
@@ -390,11 +389,11 @@ export const common: LocaleShape<typeof en> = {
       'no-episode': 'Episódio não reconhecido'
     },
     issues: {
-      title: 'Precisam de você ({{count}})',
+      title: 'Precisam de você ({{count, number}})',
       leaveOut: 'Deixar de fora',
       include: 'Incluir',
-      out_one: '{{count}} fica de fora',
-      out_other: '{{count}} ficam de fora',
+      out_one: '{{count, number}} fica de fora',
+      out_other: '{{count, number}} ficam de fora',
       byYou: 'Deixado de fora por você',
       previousOutput: 'Parece uma tradução anterior (o original está no lote)'
     },
@@ -403,8 +402,8 @@ export const common: LocaleShape<typeof en> = {
       body: 'Escolhidas pelo seu idioma de origem preferido. Troque a faixa de uma obra inteira ou de um arquivo só.',
       workTrack: 'Faixa da obra inteira',
       pick: 'Escolha a faixa',
-      different_one: '{{count}} diferente',
-      different_other: '{{count}} diferentes',
+      different_one: '{{count, number}} diferente',
+      different_other: '{{count, number}} diferentes',
       noLanguage: 'Sem idioma',
       image: 'imagem'
     },
@@ -423,8 +422,8 @@ export const common: LocaleShape<typeof en> = {
       newWork: 'Nova obra',
       season: 'Temporada',
       episode: 'Episódio',
-      files_one: '{{count}} arquivo',
-      files_other: '{{count}} arquivos'
+      files_one: '{{count, number}} arquivo',
+      files_other: '{{count, number}} arquivos'
     },
     preset: {
       heading: 'Como traduzir cada obra',
@@ -458,25 +457,25 @@ export const common: LocaleShape<typeof en> = {
       tracksValue: 'Por obra, pelo seu idioma preferido',
       works: 'Obras',
       preset: 'Preset',
-      customized_one: '{{preset}} · {{count}} obra personalizada',
-      customized_other: '{{preset}} · {{count}} obras personalizadas',
+      customized_one: '{{preset}} · {{count, number}} obra personalizada',
+      customized_other: '{{preset}} · {{count, number}} obras personalizadas',
       model: 'Modelo',
       language: 'Para',
       output: 'Saída',
       write: 'Gravar',
       nextToEach: 'Ao lado de cada arquivo',
-      included: '{{count}} incluídos',
-      includedOut: '{{count}} incluídos · {{out}} de fora',
+      included: '{{count, number}} incluídos',
+      includedOut: '{{count, number}} incluídos · {{out, number}} de fora',
       none: '—',
       empty: 'Escolha uma pasta ou arquivos para começar.'
     },
-    start_one: 'Traduzir {{count}} arquivo',
-    start_other: 'Traduzir {{count}} arquivos',
+    start_one: 'Traduzir {{count, number}} arquivo',
+    start_other: 'Traduzir {{count, number}} arquivos',
     starting: 'Criando…',
     detail: {
-      progress: '{{done}} de {{total}} concluídos',
-      awaiting_one: '{{count}} arquivo aguarda sua confirmação.',
-      awaiting_other: '{{count}} arquivos aguardam sua confirmação.',
+      progress: '{{done, number}} de {{total, number}} concluídos',
+      awaiting_one: '{{count, number}} arquivo aguarda sua confirmação.',
+      awaiting_other: '{{count, number}} arquivos aguardam sua confirmação.',
       cost: 'Total estimado: US$ {{low}} – {{high}}',
       costUnknown: 'Alguns arquivos usam um modelo com preço dinâmico: o total não é conhecido.',
       confirmAll: 'Confirmar todos',
@@ -491,14 +490,14 @@ export const common: LocaleShape<typeof en> = {
         done: 'Lote concluído.'
       },
       count: {
-        estimating_one: '{{count}} em preparação',
-        estimating_other: '{{count}} em preparação',
-        awaiting_one: '{{count}} aguardando você',
-        awaiting_other: '{{count}} aguardando você',
-        translating_one: '{{count}} traduzindo',
-        translating_other: '{{count}} traduzindo',
-        failed_one: '{{count}} com falha ou cancelado',
-        failed_other: '{{count}} com falha ou cancelados'
+        estimating_one: '{{count, number}} em preparação',
+        estimating_other: '{{count, number}} em preparação',
+        awaiting_one: '{{count, number}} aguardando você',
+        awaiting_other: '{{count, number}} aguardando você',
+        translating_one: '{{count, number}} traduzindo',
+        translating_other: '{{count, number}} traduzindo',
+        failed_one: '{{count, number}} com falha ou cancelado',
+        failed_other: '{{count, number}} com falha ou cancelados'
       }
     }
   },
@@ -522,18 +521,18 @@ export const common: LocaleShape<typeof en> = {
       cancelled: 'Cancelado',
       interrupted: 'Interrompido quando o BakaSub fechou'
     },
-    lines: '{{done}} de {{total}} falas',
-    cached: '{{count}} do cache de tradução',
-    chunk: '{{completed}} de {{count}} partes',
-    inFlight_one: '{{count}} em andamento',
-    inFlight_other: '{{count}} em andamento',
+    lines: '{{done, number}} de {{total, number}} falas',
+    cached: '{{count, number}} do cache',
+    chunk: '{{completed, number}} de {{count, number}} partes',
+    inFlight_one: '{{count, number}} em andamento',
+    inFlight_other: '{{count, number}} em andamento',
     timeline: {
       label: 'Andamento da tradução ao longo do episódio',
       translated: 'Traduzido',
       cached: 'Do cache',
       active: 'Em andamento',
       failed: 'Não traduzido',
-      lanes: '{{count}} em paralelo'
+      lanes: '{{count, number}} em paralelo'
     },
     cost: 'US$ {{value}} até agora',
     confirm: 'Traduzir',
@@ -571,14 +570,14 @@ export const common: LocaleShape<typeof en> = {
         'O job não terminou: o custo real cobre só o que rodou até parar, então não há comparação.',
       partial:
         'Valor parcial: o custo de algumas requisições interrompidas não foi informado, então não há comparação.',
-      cached_one: 'A estimativa já contava {{count}} fala vinda das traduções salvas.',
-      cached_other: 'A estimativa já contava {{count}} falas vindas das traduções salvas.',
+      cached_one: 'A estimativa já contava {{count, number}} fala do cache.',
+      cached_other: 'A estimativa já contava {{count, number}} falas do cache.',
       cacheSkipped: 'A estimativa ignorou as traduções salvas, como este job.',
       approximate:
         'Estimativa aproximada: este modelo conta tokens de um jeito diferente do BakaSub.'
     },
-    untranslated_one: '{{count}} fala ficou no idioma original',
-    untranslated_other: '{{count}} falas ficaram no idioma original',
+    untranslated_one: '{{count, number}} fala ficou no idioma original',
+    untranslated_other: '{{count, number}} falas ficaram no idioma original',
     noExcerpt: 'Fala nº {{id}} (texto não registrado neste job)',
     warnings: 'Avisos',
     remove: 'Remover',
@@ -621,8 +620,8 @@ export const common: LocaleShape<typeof en> = {
     clearDone: 'Limpar concluídos',
     clearDoneHint:
       'Remove da fila os jobs concluídos e cancelados. Os que falharam ou foram interrompidos ficam.',
-    cleared_one: '{{count}} job removido',
-    cleared_other: '{{count}} jobs removidos',
+    cleared_one: '{{count, number}} job removido',
+    cleared_other: '{{count, number}} jobs removidos',
     filters: { all: 'Todos', active: 'Ativos', attention: 'Precisam de você', done: 'Concluídos' },
     empty: {
       all: 'Nenhum job ainda. Traduza um arquivo para vê-lo aqui.',
@@ -643,16 +642,34 @@ export const common: LocaleShape<typeof en> = {
     },
     list: 'Jobs'
   },
+  lineCount: {
+    list: {
+      file: 'Falas no arquivo',
+      skipped: 'Sem texto',
+      untranslated: 'Mantidas',
+      cached: 'Do cache',
+      copies: 'Repetidas',
+      copiesHint: '(traduzidas uma vez)',
+      toAi: 'Para a IA'
+    },
+    inline: {
+      file_one: '{{count, number}} fala no arquivo',
+      file_other: '{{count, number}} falas no arquivo',
+      fileUnknown: '— falas no arquivo',
+      skipped: '{{count, number}} sem texto',
+      untranslated_one: '{{count, number}} mantida',
+      untranslated_other: '{{count, number}} mantidas',
+      cached: '{{count, number}} do cache',
+      copies_one: '{{count, number}} repetida',
+      copies_other: '{{count, number}} repetidas',
+      toAi: '{{count, number}} para a IA'
+    }
+  },
   preflight: {
     heading: 'Revise antes de traduzir',
     lines: 'Falas',
-    total: '{{count}} no total',
-    cachedLines: '{{count}} já traduzidas (cache)',
-    toTranslate: '{{count}} para traduzir',
-    copies_one: '{{count}} repetição (traduzida uma vez só)',
-    copies_other: '{{count}} repetições (traduzidas uma vez só)',
-    parts_one: '{{count}} requisição',
-    parts_other: '{{count}} requisições',
+    parts_one: '{{count, number}} requisição',
+    parts_other: '{{count, number}} requisições',
     tokens: 'Tokens',
     tokensIn: '{{low}}–{{high}} de entrada',
     tokensOut: '{{low}}–{{high}} de saída',
@@ -663,18 +680,19 @@ export const common: LocaleShape<typeof en> = {
     approximate: 'Aproximado: este modelo conta tokens de um jeito diferente do BakaSub.',
     model: 'Modelo {{model}}, preços de {{date}}',
     nothing: 'Tudo já está no cache de tradução: nada será enviado para a IA.',
-    cacheSkipped: 'cache ignorado',
+    cacheSkipped: 'Cache ignorado',
+    nothingToTranslate: 'Este arquivo não tem falas para traduzir: nada será enviado para a IA.',
     quotaShort:
-      'Isto precisa de cerca de {{requests}} requisições de modelos gratuitos e restam {{remaining}} hoje. O job pode parar quando o limite diário for atingido; o que já tiver sido traduzido fica salvo.',
+      'Isto precisa de cerca de {{requests, number}} requisições de modelos gratuitos e restam {{remaining, number}} hoje. O job pode parar quando o limite diário for atingido; o que já tiver sido traduzido fica salvo.',
     quotaUnknown:
       'Os modelos gratuitos têm limite diário e o BakaSub não conseguiu verificar quanto resta.',
-    quotaOk: '{{remaining}} de {{limit}} requisições gratuitas restantes hoje'
+    quotaOk: '{{remaining, number}} de {{limit, number}} requisições gratuitas restantes hoje'
   },
   promptSummary: {
     heading: 'O que a IA recebe',
     blocks: 'Blocos no prompt de sistema',
-    glossary_one: 'Glossário ({{count}} termo)',
-    glossary_other: 'Glossário ({{count}} termos)',
+    glossary_one: 'Glossário ({{count, number}} termo)',
+    glossary_other: 'Glossário ({{count, number}} termos)',
     noGlossary: 'Sem glossário',
     style: 'Estilo do preset',
     tmdb: 'Detalhes do TMDB',
@@ -688,37 +706,39 @@ export const common: LocaleShape<typeof en> = {
     missing: 'Este job foi criado antes de o BakaSub registrar o prompt.'
   },
   termConsistency: {
-    heading_one: '{{count}} termo traduzido de formas diferentes',
-    heading_other: '{{count}} termos traduzidos de formas diferentes',
+    heading_one: '{{count, number}} termo traduzido de formas diferentes',
+    heading_other: '{{count, number}} termos traduzidos de formas diferentes',
     hint: 'Verificado localmente, sem a IA. Escolha a forma certa de cada termo, ou “Não adicionar” para deixá-lo de fora, e salve num glossário: os próximos jobs vão usá-las. Termos que já estão no glossário não aparecem.',
     builtin:
       '“{{name}}” é um preset embutido e não pode ser editado. Salve os termos escolhidos num preset seu:',
     newName: 'Nome do novo preset',
     newDetails:
       'Tipo de mídia “{{type}}” e as instruções de estilo de “{{name}}”, mais o glossário dele.',
-    create_one: 'Criar preset com {{count}} termo',
-    create_other: 'Criar preset com {{count}} termos',
-    created_one: 'Preset “{{name}}” criado com {{count}} termo. Escolha-o nos próximos jobs.',
-    created_other: 'Preset “{{name}}” criado com {{count}} termos. Escolha-o nos próximos jobs.',
+    create_one: 'Criar preset com {{count, number}} termo',
+    create_other: 'Criar preset com {{count, number}} termos',
+    created_one:
+      'Preset “{{name}}” criado com {{count, number}} termo. Escolha-o nos próximos jobs.',
+    created_other:
+      'Preset “{{name}}” criado com {{count, number}} termos. Escolha-o nos próximos jobs.',
     target: 'Glossário de “{{name}}”',
     noneChosen: 'Nenhuma forma escolhida.',
-    add_one: 'Adicionar {{count}} termo ao glossário',
-    add_other: 'Adicionar {{count}} termos ao glossário',
-    added_one: '{{count}} termo adicionado a “{{name}}”',
-    added_other: '{{count}} termos adicionados a “{{name}}”',
+    add_one: 'Adicionar {{count, number}} termo ao glossário',
+    add_other: 'Adicionar {{count, number}} termos ao glossário',
+    added_one: '{{count, number}} termo adicionado a “{{name}}”',
+    added_other: '{{count, number}} termos adicionados a “{{name}}”',
     presetGone: 'O preset deste job (“{{name}}”) não existe mais.',
-    lines_one: 'em {{count}} fala',
-    lines_other: 'em {{count}} falas',
-    unmatched_one: '{{count}} fala reformulou',
-    unmatched_other: '{{count}} falas reformularam',
+    lines_one: 'em {{count, number}} fala',
+    lines_other: 'em {{count, number}} falas',
+    unmatched_one: '{{count, number}} fala reformulou',
+    unmatched_other: '{{count, number}} falas reformularam',
     glossaryIgnored: 'Glossário diz “{{target}}”',
     kept: 'mantido como no original',
     choose: 'Usar “{{target}}” para “{{term}}”',
     skip: 'Não adicionar ao glossário',
     skipTerm: 'Não adicionar “{{term}}” ao glossário',
     dismiss: 'Dispensar',
-    ignoredHeading_one: 'A IA não seguiu o glossário em {{count}} termo',
-    ignoredHeading_other: 'A IA não seguiu o glossário em {{count}} termos'
+    ignoredHeading_one: 'A IA não seguiu o glossário em {{count, number}} termo',
+    ignoredHeading_other: 'A IA não seguiu o glossário em {{count, number}} termos'
   },
   fileCheck: {
     heading: 'Verificação do arquivo',
@@ -743,13 +763,13 @@ export const common: LocaleShape<typeof en> = {
     },
     diagHeading: 'Avisos do parser',
     diagNone: 'Nenhum aviso do parser.',
-    diagSummary: '{{errors}} erros, {{warns}} avisos, {{infos}} notas',
+    diagSummary: '{{errors, number}} erros, {{warns, number}} avisos, {{infos, number}} notas',
     show: 'Mostrar lista',
     hide: 'Ocultar lista',
     fixAuto: 'corrigido na exportação',
     fixReport: 'só informativo',
     col: 'col. {{column}}',
-    truncated: 'Só os primeiros {{count}} estão listados.',
+    truncated: 'Só os primeiros {{count, number}} estão listados.',
     unknown: 'Problema não reconhecido ({{code}})',
     loading: 'Verificando o arquivo…',
     failed: 'Não foi possível verificar este arquivo: {{message}}',
@@ -758,11 +778,6 @@ export const common: LocaleShape<typeof en> = {
       warn: 'Aviso',
       error: 'Erro'
     },
-    covHeading: 'Cobertura',
-    covBar: '{{translatable}} de {{total}} falas vão para a IA',
-    covTranslatable: 'Para traduzir: {{count}}',
-    covSkipped: 'Nada a traduzir: {{count}}',
-    covUntranslated: 'Ficam como estão: {{count}}',
     code: {
       SRT_INDEX_MISSING: 'Número da fala ausente',
       SRT_INDEX_DUPLICATE: 'Número de fala repetido',
@@ -797,15 +812,11 @@ export const common: LocaleShape<typeof en> = {
   },
   coverage: {
     heading: 'Não traduzido',
-    summaryUntranslated_one: '{{count}} fala vai ficar no idioma original',
-    summaryUntranslated_other: '{{count}} falas vão ficar no idioma original',
-    summarySkipped_one: '{{count}} fala não tem nada para traduzir',
-    summarySkipped_other: '{{count}} falas não têm nada para traduzir',
-    showSkipped: 'Mostrar falas sem nada para traduzir',
+    keptHeading: 'Falas mantidas',
+    showSkipped: 'Mostrar falas sem texto',
     hideSkipped: 'Esconder',
     line: 'Linha {{line}}',
-    truncated: 'Só as primeiras entradas estão listadas.',
-    kept: 'Mantida como está',
+    truncated: 'Só {{shown, number}} de {{total, number}} aparecem na lista.',
     omitted: 'Deixada de fora',
     reason: {
       SKIPPED_NO_LETTERS: 'Sem palavras (notas musicais, pontos ou só formatação)',
@@ -834,8 +845,8 @@ export const common: LocaleShape<typeof en> = {
     search: 'Buscar',
     searching: 'Buscando…',
     noResults: 'Nenhuma legenda encontrada. Tente outro título ou outro idioma.',
-    downloads_one: '{{count}} download',
-    downloads_other: '{{count}} downloads',
+    downloads_one: '{{count, number}} download',
+    downloads_other: '{{count, number}} downloads',
     badge: {
       hashMatch: 'Feita para este arquivo',
       trusted: 'Uploader confiável',
@@ -849,8 +860,8 @@ export const common: LocaleShape<typeof en> = {
       'As legendas marcadas com "Feita para este arquivo" batem com este vídeo exato. As outras podem estar fora de sincronia; o BakaSub não ajusta o tempo.',
     quotaNote:
       'Os downloads têm limite diário. Conecte sua conta do OpenSubtitles em Configurações para um limite maior.',
-    remaining_one: 'Resta {{count}} download do OpenSubtitles hoje',
-    remaining_other: 'Restam {{count}} downloads do OpenSubtitles hoje'
+    remaining_one: 'Resta {{count, number}} download do OpenSubtitles hoje',
+    remaining_other: 'Restam {{count, number}} downloads do OpenSubtitles hoje'
   },
   media: {
     heading: 'O que é isto?',
@@ -885,7 +896,7 @@ export const common: LocaleShape<typeof en> = {
     attribution: 'Metadados e imagens do TMDB'
   },
   settings: {
-    range: 'Use um valor de {{min}} a {{max}}.',
+    range: 'Use um valor de {{min, number}} a {{max, number}}.',
     tabs: {
       general: 'Geral',
       keys: 'Keys',
@@ -946,18 +957,18 @@ export const common: LocaleShape<typeof en> = {
     cache: {
       body: 'As falas traduzidas ficam guardadas, então traduzir o mesmo arquivo de novo (ou um parecido) sai quase de graça.',
       size: 'Tamanho em disco',
-      entries_one: '{{n}} fala',
-      entries_other: '{{n}} falas',
+      entries_one: '{{count, number}} fala',
+      entries_other: '{{count, number}} falas',
       oldest: 'Menos usada em {{date}}',
       empty: 'O cache está vazio.',
       prune: 'Remover falas não usadas há',
-      days_one: 'mais de {{count}} dia',
-      days_other: 'mais de {{count}} dias',
+      days_one: 'mais de {{count, number}} dia',
+      days_other: 'mais de {{count, number}} dias',
       all: 'Limpar tudo',
       apply: 'Remover',
       busy: 'Espere os jobs em andamento terminarem antes de limpar o cache.',
-      done_one: '{{count}} fala removida.',
-      done_other: '{{count}} falas removidas.'
+      done_one: '{{count, number}} fala removida.',
+      done_other: '{{count, number}} falas removidas.'
     },
     tools: {
       body: 'O mkvtoolnix é necessário para ler as faixas de legenda dos vídeos e colocar as traduções de volta.',
@@ -967,7 +978,7 @@ export const common: LocaleShape<typeof en> = {
     advanced: {
       body: 'Como o BakaSub espaça e repete as requisições ao OpenRouter. Os padrões seguem os limites dele.',
       quota: 'Modelos gratuitos hoje',
-      quotaValue: '{{used}} de {{limit}} requisições usadas',
+      quotaValue: '{{used, number}} de {{limit, number}} requisições usadas',
       quotaUnknown: 'Não foi possível verificar a cota dos modelos gratuitos.',
       tierAuto: 'Detectado: {{tier}}',
       tier: {
@@ -1000,7 +1011,7 @@ export const common: LocaleShape<typeof en> = {
       parallel: 'Tradução em paralelo',
       parallelBody:
         'Envia várias requisições por arquivo ao mesmo tempo, com cortes nas pausas entre falas. Cada uma leva o contexto das falas anteriores. Não muda o custo.',
-      recommended: 'Recomendado: {{min}} a {{max}}',
+      recommended: 'Recomendado: {{min, number}} a {{max, number}}',
       perJob: 'Requisições em paralelo por arquivo',
       perJobLow: 'Tradução sequencial: bem mais lenta.',
       perJobHigh: 'Mais cortes no arquivo, então a tradução pode ficar menos coerente.',
@@ -1015,7 +1026,7 @@ export const common: LocaleShape<typeof en> = {
       freeMaxInFlightLow: 'Tradução sequencial: bem mais lenta.',
       freeMaxInFlightHigh: 'Vai esbarrar no limite de 20 por minuto e gerar esperas.',
       starved:
-        '{{jobs}} jobs × {{perJob}} requisições = {{wanted}}, acima do limite de {{limit}}. Algumas requisições vão esperar vaga.',
+        '{{jobs, number}} jobs × {{perJob, number}} requisições = {{wanted, number}}, acima do limite de {{limit, number}}. Algumas requisições vão esperar vaga.',
       restore: 'Restaurar padrões',
       restored: 'Padrões restaurados.'
     },
@@ -1076,7 +1087,8 @@ export const common: LocaleShape<typeof en> = {
     missingBody:
       'Estes favoritos saíram do catálogo do OpenRouter. Traduzir com eles vai falhar; remova-os ou escolha outro padrão.',
     remove: 'Remover',
-    quota: '{{remaining}} de {{limit}} requisições de modelos gratuitos restantes hoje'
+    quota:
+      '{{remaining, number}} de {{limit, number}} requisições de modelos gratuitos restantes hoje'
   },
   languagesPage: {
     keepOne: 'Mantenha pelo menos um idioma de destino.',
@@ -1119,10 +1131,10 @@ export const common: LocaleShape<typeof en> = {
     new: 'Novo preset',
     import: 'Importar',
     exportPlain: 'Exportar',
-    export_one: 'Exportar {{count}} preset',
-    export_other: 'Exportar {{count}} presets',
-    exported_one: '{{count}} preset exportado.',
-    exported_other: '{{count}} presets exportados.',
+    export_one: 'Exportar {{count, number}} preset',
+    export_other: 'Exportar {{count, number}} presets',
+    exported_one: '{{count, number}} preset exportado.',
+    exported_other: '{{count, number}} presets exportados.',
     builtin: 'Embutidos',
     custom: 'Seus presets',
     noCustom: 'Você ainda não tem presets próprios. Crie um ou duplique um embutido.',
@@ -1142,7 +1154,7 @@ export const common: LocaleShape<typeof en> = {
       mediaType: 'Tipo de mídia',
       temperature: 'Temperatura',
       prompt: 'Instruções de estilo',
-      promptHint: '{{count}}/{{max}}',
+      promptHint: '{{count, number}}/{{max, number}}',
       promptLanguageTip:
         'Escreva em inglês, seja qual for o idioma de destino. Os modelos seguem instruções em inglês com mais precisão.'
     },
@@ -1175,8 +1187,8 @@ export const common: LocaleShape<typeof en> = {
       rename: 'Importar com outro nome',
       skip: 'Pular',
       choose: 'Escolher arquivo',
-      imported_one: '{{count}} preset importado.',
-      imported_other: '{{count}} presets importados.',
+      imported_one: '{{count, number}} preset importado.',
+      imported_other: '{{count, number}} presets importados.',
       skipped: 'Não importados',
       entry: 'Entrada {{n}}',
       nameTaken: 'o nome já existe',
@@ -1200,9 +1212,9 @@ export const common: LocaleShape<typeof en> = {
       track: 'Com o id da faixa',
       trackHint: 'Episodio.3.en.ass: sempre único, mas os players não carregam sozinhos.',
       ambiguous_one:
-        '{{count}} arquivo tem várias faixas no mesmo idioma: elas recebem um número (Episodio.en.1.ass, Episodio.en.2.ass), que os players podem não carregar sozinhos.',
+        '{{count, number}} arquivo tem várias faixas no mesmo idioma: elas recebem um número (Episodio.en.1.ass, Episodio.en.2.ass), que os players podem não carregar sozinhos.',
       ambiguous_other:
-        '{{count}} arquivos têm várias faixas no mesmo idioma: elas recebem um número (Episodio.en.1.ass, Episodio.en.2.ass), que os players podem não carregar sozinhos.'
+        '{{count, number}} arquivos têm várias faixas no mesmo idioma: elas recebem um número (Episodio.en.1.ass, Episodio.en.2.ass), que os players podem não carregar sozinhos.'
     },
     needTrack: 'Escolha pelo menos uma faixa.'
   },
@@ -1219,33 +1231,33 @@ export const common: LocaleShape<typeof en> = {
       body: 'Por padrão todas as faixas de texto são salvas (legendas em imagem não podem ser extraídas). Altere um tipo de faixa para todos os arquivos ou ajuste cada arquivo.',
       kinds: 'Tipos de faixa',
       perFile: 'Arquivos',
-      count: '{{selected}} de {{total}} faixas'
+      count: '{{selected, number}} de {{total, number}} faixas'
     },
     output: {
       heading: 'Onde salvar',
       next: 'Sem pasta de saída, cada arquivo é salvo ao lado do seu vídeo.',
-      review: '{{tracks}} faixas de {{files}} arquivos serão salvas.'
+      review: '{{tracks, number}} faixas de {{files, number}} arquivos serão salvas.'
     },
     error: {
       item: 'O lote não foi criado: corrija {{file}}.',
       fix: 'Ir para as faixas'
     },
-    start: 'Extrair {{count}} arquivos',
+    start: 'Extrair {{count, number}} arquivos',
     starting: 'Iniciando…',
     run: {
       running: 'Extraindo…',
       done: 'Lote concluído.',
-      progress: '{{done}} de {{total}} concluídos',
+      progress: '{{done, number}} de {{total, number}} concluídos',
       another: 'Extrair outros arquivos',
       count: {
-        queued_one: '{{count}} aguardando',
-        queued_other: '{{count}} aguardando',
-        running_one: '{{count}} extraindo',
-        running_other: '{{count}} extraindo',
-        done_one: '{{count}} concluído',
-        done_other: '{{count}} concluídos',
-        failed_one: '{{count}} com falha ou cancelado',
-        failed_other: '{{count}} com falha ou cancelados'
+        queued_one: '{{count, number}} aguardando',
+        queued_other: '{{count, number}} aguardando',
+        running_one: '{{count, number}} extraindo',
+        running_other: '{{count, number}} extraindo',
+        done_one: '{{count, number}} concluído',
+        done_other: '{{count, number}} concluídos',
+        failed_one: '{{count, number}} com falha ou cancelado',
+        failed_other: '{{count, number}} com falha ou cancelados'
       }
     }
   },
@@ -1258,18 +1270,18 @@ export const common: LocaleShape<typeof en> = {
       none: 'Nenhum vídeo (.mkv) encontrado.'
     },
     status: {
-      paired_one: '{{count}} vídeo com legendas',
-      paired_other: '{{count}} vídeos com legendas',
-      unmatchedSubs_one: '{{count}} legenda precisa de um vídeo',
-      unmatchedSubs_other: '{{count}} legendas precisam de um vídeo',
-      unmatchedVideos_one: '{{count}} vídeo sem legendas',
-      unmatchedVideos_other: '{{count}} vídeos sem legendas'
+      paired_one: '{{count, number}} vídeo com legendas',
+      paired_other: '{{count, number}} vídeos com legendas',
+      unmatchedSubs_one: '{{count, number}} legenda precisa de um vídeo',
+      unmatchedSubs_other: '{{count, number}} legendas precisam de um vídeo',
+      unmatchedVideos_one: '{{count, number}} vídeo sem legendas',
+      unmatchedVideos_other: '{{count, number}} vídeos sem legendas'
     },
     pairing: {
       heading: 'Confira o pareamento',
       body: 'Cada vídeo recebe as suas legendas. Mude o idioma, o nome e a faixa padrão, mova uma legenda para outro vídeo ou remova-a.',
-      unresolved_one: '{{count}} legenda sem vídeo',
-      unresolved_other: '{{count}} legendas sem vídeo',
+      unresolved_one: '{{count, number}} legenda sem vídeo',
+      unresolved_other: '{{count, number}} legendas sem vídeo',
       unresolvedBody:
         'O BakaSub não soube dizer a que vídeo estas pertencem (sem correspondência, ou mais de uma). Escolha o vídeo ou ignore a legenda.',
       assignTo: 'Vídeo de {{name}}',
@@ -1279,52 +1291,52 @@ export const common: LocaleShape<typeof en> = {
       pickVideo: 'Escolha o vídeo',
       ignore: 'Ignorar',
       restore: 'Restaurar',
-      videos_one: '{{count}} vídeo será criado',
-      videos_other: '{{count}} vídeos serão criados',
+      videos_one: '{{count, number}} vídeo será criado',
+      videos_other: '{{count, number}} vídeos serão criados',
       noneIncluded: 'Nenhum vídeo com legendas para criar.',
-      count_one: '{{count}} legenda',
-      count_other: '{{count}} legendas',
+      count_one: '{{count, number}} legenda',
+      count_other: '{{count, number}} legendas',
       max: 'Mais de 32 legendas',
       byEpisode: 'Por episódio',
       manual: 'Escolhida por você',
       undetermined: 'Indeterminado',
-      out_one: '{{count}} item de fora',
-      out_other: '{{count}} itens de fora',
+      out_one: '{{count, number}} item de fora',
+      out_other: '{{count, number}} itens de fora',
       noSubtitle: 'sem legendas',
-      blocked_one: 'Resolva {{count}} legenda para continuar.',
-      blocked_other: 'Resolva {{count}} legendas para continuar.'
+      blocked_one: 'Resolva {{count, number}} legenda para continuar.',
+      blocked_other: 'Resolva {{count, number}} legendas para continuar.'
     },
     output: {
       heading: 'Onde salvar',
       next: 'Sem pasta de saída, cada vídeo novo é salvo ao lado do original.',
       collision_one:
-        '{{count}} nome se repete na pasta de saída; um número é acrescentado aos seguintes:',
+        '{{count, number}} nome se repete na pasta de saída; um número é acrescentado aos seguintes:',
       collision_other:
-        '{{count}} nomes se repetem na pasta de saída; um número é acrescentado aos seguintes:',
+        '{{count, number}} nomes se repetem na pasta de saída; um número é acrescentado aos seguintes:',
       space:
         'Cada vídeo é copiado por inteiro: deixe espaço livre de cerca do tamanho de todos os vídeos.',
-      review: '{{videos}} vídeos com {{subs}} legendas serão criados.'
+      review: '{{videos, number}} vídeos com {{subs, number}} legendas serão criados.'
     },
     error: {
       item: 'O lote não foi criado: corrija {{file}}.',
       fix: 'Ir para o pareamento'
     },
-    start: 'Criar {{count}} vídeos',
+    start: 'Criar {{count, number}} vídeos',
     starting: 'Iniciando…',
     run: {
       running: 'Fazendo mux…',
       done: 'Lote concluído.',
-      progress: '{{done}} de {{total}} concluídos',
+      progress: '{{done, number}} de {{total, number}} concluídos',
       another: 'Fazer mux de outros vídeos',
       count: {
-        queued_one: '{{count}} na espera',
-        queued_other: '{{count}} na espera',
-        running_one: '{{count}} em mux',
-        running_other: '{{count}} em mux',
-        done_one: '{{count}} concluído',
-        done_other: '{{count}} concluídos',
-        failed_one: '{{count}} falhou ou foi cancelado',
-        failed_other: '{{count}} falharam ou foram cancelados'
+        queued_one: '{{count, number}} na espera',
+        queued_other: '{{count, number}} na espera',
+        running_one: '{{count, number}} em mux',
+        running_other: '{{count, number}} em mux',
+        done_one: '{{count, number}} concluído',
+        done_other: '{{count, number}} concluídos',
+        failed_one: '{{count, number}} falhou ou foi cancelado',
+        failed_other: '{{count, number}} falharam ou foram cancelados'
       }
     }
   },
@@ -1371,6 +1383,6 @@ export const common: LocaleShape<typeof en> = {
     loading: 'Lendo o log…',
     loadFailed: 'Não foi possível ler o log.',
     details: 'Detalhes',
-    count: '{{shown}} de {{total}} linhas'
+    count: '{{shown, number}} de {{total, number}} linhas'
   }
 }

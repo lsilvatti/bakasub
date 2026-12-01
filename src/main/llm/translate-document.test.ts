@@ -620,6 +620,18 @@ describe('translateDocument', () => {
     })
   })
 
+  it('progresso: as falas do cache já contam como resolvidas e a conta chega ao total', async () => {
+    await translateDocument(input(srt('Sentence one goes right here.')), deps(echo))
+    const events: TranslateProgress[] = []
+    await translateDocument(
+      input(srt('Sentence one goes right here.', 'Sentence two goes right here.')),
+      deps(echo),
+      { onProgress: (p) => events.push(p) }
+    )
+    expect(events[0]).toMatchObject({ done: 1, total: 2, cached: 1 })
+    expect(events.at(-1)).toMatchObject({ done: 2, total: 2, cached: 1 })
+  })
+
   it('glossário e estilo do preset vão no System Prompt; max_tokens proporcional e limitado pelo modelo', async () => {
     const d = deps(echo)
     await translateDocument(

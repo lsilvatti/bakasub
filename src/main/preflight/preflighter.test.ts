@@ -45,10 +45,42 @@ describe('Preflighter', () => {
       preset: { model: 'a/b', glossary: [], temperature: 0.3, prompt: '' },
       targetLang: 'pt-BR'
     })
-    expect(r.estimate.lines).toEqual({ total: 1, cached: 0, toTranslate: 1, copies: 0, chunks: 1 })
+    expect(r.estimate.lines).toEqual({
+      total: 1,
+      cached: 0,
+      toTranslate: 1,
+      copies: 0,
+      chunks: 1,
+      skipped: 1,
+      untranslated: 0
+    })
     expect(r.estimate.model.catalogFetchedAt).toBe(new Date(5).toISOString())
     expect(r.coverage.byReason).toEqual({ SKIPPED_NO_LETTERS: 1 })
   })
+  it('a conta das falas fecha, também com blocos que o parser não leu', async () => {
+    const broken = srtFormat.parse(
+      [
+        '1\n00:00:01,000 --> 00:00:02,000\nHello there my friend.',
+        '2\n00:00:xx,000 --> 00:00:04,000\nBroken timing line',
+        'Orphan text without any timing',
+        '3\n00:00:05,000 --> 00:00:06,000\n♪♪',
+        '4\n00:00:07,000 --> 00:00:08,000\nHello there my friend.'
+      ].join('\n\n') + '\n'
+    )
+    const { estimate, coverage } = await pf().run({
+      doc: broken,
+      format: srtFormat,
+      preset: { model: 'a/b', glossary: [], temperature: 0.3, prompt: '' },
+      targetLang: 'pt-BR'
+    })
+    const l = estimate.lines
+    expect(l.total).toBe(coverage.totals.translatable)
+    expect(l).toMatchObject({ skipped: 1, untranslated: 2, copies: 1, toTranslate: 1 })
+    expect(l.skipped! + l.untranslated! + l.cached + l.copies + l.toTranslate).toBe(
+      coverage.totals.cues + coverage.totals.blocks
+    )
+  })
+
   it('modelo fora do catálogo: LLM_UNKNOWN_MODEL', async () => {
     await expect(
       pf().run({

@@ -323,9 +323,10 @@ describe('Translate a file', () => {
       confirmBeforeTranslate: true
     })
 
-    expect(await screen.findByText('280 to translate')).toBeTruthy()
+    expect(await screen.findByText('Sent to the AI')).toBeTruthy()
+    expect(screen.getByText('280')).toBeTruthy()
     expect(screen.getByText('US$ 0.036 – 0.041')).toBeTruthy()
-    expect(screen.getByText('1 line will stay in the original language')).toBeTruthy()
+    expect(screen.getByText('Lines kept as is')).toBeTruthy()
     expect(screen.getByText(/Karaoke line/)).toBeTruthy()
 
     await userEvent.click(screen.getByRole('button', { name: 'Translate' }))
@@ -364,7 +365,7 @@ describe('Translate a file', () => {
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ memory: 'skip' }))
 
     // Review: the estimate says the cache is ignored; switching back re-estimates.
-    expect(await screen.findByText(/cache ignored/)).toBeTruthy()
+    expect(await screen.findByText('Cache ignored')).toBeTruthy()
     expect(screen.getByText('Saved translations ignored')).toBeTruthy()
     const review = screen.getByRole('checkbox', { name: 'Ignore saved translations' })
     expect(review.getAttribute('aria-checked')).toBe('true')

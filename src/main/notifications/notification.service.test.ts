@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { notificationText } from './notification-texts'
 import {
   NotificationService,
   type NativeNotificationLike,
@@ -144,5 +145,18 @@ describe('NotificationService', () => {
       log: { warn }
     })
     await expect(broken.notify(req)).resolves.toBe(false)
+  })
+})
+
+describe('notificationText', () => {
+  it('file counts use the app language', () => {
+    const summary = { name: 'S', total: 1500, ok: 1200, failed: 1100 }
+    expect(notificationText('pt-BR').batchBody(summary)).toBe(
+      'S: 1.200 de 1.500 concluídos, 1.100 com falha'
+    )
+    expect(notificationText('en').batchBody(summary)).toBe('S: 1,200 of 1,500 done, 1,100 failed')
+    expect(notificationText('pt-BR').batchConfirmBody('S', 1200)).toBe(
+      'S: 1.200 arquivos aguardam você'
+    )
   })
 })

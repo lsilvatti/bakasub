@@ -22,7 +22,7 @@ export interface Artifacts {
     file: FileArtifact & { format: SubtitleTextFormat }
     failedLines: import('../../shared/ipc-contract').FailedLine[]
     usage: NonNullable<import('../../shared/ipc-contract').JobResult['usage']>
-    cache: { hits: number; misses: number }
+    cache: NonNullable<import('../../shared/ipc-contract').JobResult['cache']>
     /** Passada de consistência de termos (ausente em jobs anteriores a ela). */
     consistency?: import('../../shared/ipc-contract').TermConsistencyReport
   }

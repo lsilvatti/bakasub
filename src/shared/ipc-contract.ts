@@ -630,8 +630,12 @@ export interface JobResult {
     cost: number
     costIncomplete: boolean
   }
-  /** `skipped`: o job ignorou as traduções salvas (`memory: 'skip'`); `hits` é 0. */
-  cache?: { hits: number; misses: number; skipped?: boolean }
+  /**
+   * `misses` inclui as `copies` (falas preenchidas com a tradução de outra; ausente em jobs
+   * anteriores a este campo). `skipped`: o job ignorou as traduções salvas (`memory: 'skip'`);
+   * `hits` é 0.
+   */
+  cache?: { hits: number; misses: number; copies?: number; skipped?: boolean }
   failedLines?: FailedLine[]
   /** Termos traduzidos de formas diferentes (ausente em jobs anteriores a esta passada). */
   consistency?: TermConsistencyReport
@@ -997,10 +1001,21 @@ export interface PreflightEstimate {
   /** Tokenizer local (o200k) diferente do do modelo: faixa alargada em ±20%. */
   approximate: boolean
   /**
-   * `toTranslate`: falas distintas enviadas ao LLM. `copies`: falas com o mesmo context hash de
-   * uma delas (letreiro quadro a quadro), resolvidas sem requisição. `total` inclui as duas.
+   * `total`: falas traduzíveis = `cached` + `toTranslate` + `copies`. `toTranslate`: falas
+   * distintas enviadas ao LLM. `copies`: falas com o mesmo context hash de uma delas (letreiro
+   * quadro a quadro), resolvidas sem requisição. `skipped` (nada a traduzir) e `untranslated`
+   * (ficam como estão) completam as falas do arquivo (`CoverageReport.totals`); ausentes em jobs
+   * anteriores a estes campos.
    */
-  lines: { total: number; cached: number; toTranslate: number; copies: number; chunks: number }
+  lines: {
+    total: number
+    cached: number
+    toTranslate: number
+    copies: number
+    chunks: number
+    skipped?: number
+    untranslated?: number
+  }
   /** O job ignora as traduções salvas: `cached` é 0 e o custo é cheio. Ausente em jobs antigos. */
   memory?: JobMemoryMode
   tokens: { input: Range; output: Range }

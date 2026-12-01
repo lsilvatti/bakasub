@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { AlertTriangle, ChevronDown, ChevronRight, Info, OctagonAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type {
-  CoverageReport,
   DetectedEncoding,
   DiagnosticSeverity,
   ParserDiagnostic,
@@ -12,6 +11,7 @@ import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
 import { useInspectSubtitle } from '@renderer/data/media'
 import { errorMessage } from '@renderer/i18n/error-message'
+import { formatDecimal } from '@renderer/lib/format'
 import { cn } from '@renderer/lib/utils'
 
 const CONFIDENCE_TONE = {
@@ -29,9 +29,10 @@ const SEVERITY_STYLE: Record<DiagnosticSeverity, { icon: typeof Info; className:
 
 /** Detected encoding with its confidence; a low or medium one gets a visible warning. */
 export function EncodingIndicator({ encoding }: { encoding: DetectedEncoding }): React.JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const name = encoding.name.toUpperCase()
-  const score = encoding.score === null ? '' : encoding.score.toFixed(2)
+  const score =
+    encoding.score === null ? '' : formatDecimal(encoding.score, i18n.language, { digits: 2 })
   const warn =
     encoding.confidence === 'low'
       ? t('fileCheck.lowWarn', { name, score })
@@ -64,32 +65,6 @@ export function EncodingIndicator({ encoding }: { encoding: DetectedEncoding }):
         </p>
       ) : null}
     </div>
-  )
-}
-
-/** Translatable vs skipped vs untranslated lines, as numbers and a proportional bar. */
-export function CoverageSummary({ report }: { report: CoverageReport }): React.JSX.Element | null {
-  const { t } = useTranslation()
-  const { translatable, skipped, untranslated } = report.totals
-  const total = translatable + skipped + untranslated
-  if (total === 0) return null
-  const pct = (n: number): string => `${(n / total) * 100}%`
-  return (
-    <section className="grid gap-1.5" aria-label={t('fileCheck.covHeading')}>
-      <p className="text-sm">{t('fileCheck.covBar', { translatable, total })}</p>
-      <div className="flex h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
-        <div className="bg-success" style={{ width: pct(translatable) }} />
-        <div className="bg-muted-foreground/40" style={{ width: pct(skipped) }} />
-        <div className="bg-warning" style={{ width: pct(untranslated) }} />
-      </div>
-      <p className="flex flex-wrap gap-x-4 text-xs text-muted-foreground">
-        <span>{t('fileCheck.covTranslatable', { count: translatable })}</span>
-        <span>{t('fileCheck.covSkipped', { count: skipped })}</span>
-        <span className={untranslated > 0 ? 'text-warning' : ''}>
-          {t('fileCheck.covUntranslated', { count: untranslated })}
-        </span>
-      </p>
-    </section>
   )
 }
 

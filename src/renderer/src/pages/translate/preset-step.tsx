@@ -12,6 +12,7 @@ import {
 import { useModels } from '@renderer/data/models'
 import { usePresets } from '@renderer/data/presets'
 import { useSettings } from '@renderer/data/settings'
+import { formatDecimal } from '@renderer/lib/format'
 import { languageName } from '@renderer/lib/languages'
 import { mediaTypeLabel, presetLabel } from '@renderer/lib/preset-labels'
 import { NOTES_MAX } from './wizard-state'
@@ -126,7 +127,7 @@ export function PresetPicker({
   hint?: React.ReactNode
   label?: string
 }): React.JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const settings = useSettings().data
   const presets = usePresets().data ?? []
   const presetId = value ?? settings?.['translation.defaultPresetId'] ?? ''
@@ -155,7 +156,7 @@ export function PresetPicker({
             {preset.builtin ? <Badge>{t('translate.preset.builtin')}</Badge> : null}
           </dd>
           <dt className="text-muted-foreground">{t('translate.preset.temperature')}</dt>
-          <dd>{preset.temperature}</dd>
+          <dd>{formatDecimal(preset.temperature, i18n.language)}</dd>
           <dt className="text-muted-foreground">{t('translate.preset.style')}</dt>
           <dd className="line-clamp-3 whitespace-pre-line">{preset.prompt || '—'}</dd>
           <dt className="sr-only">{t('translate.preset.noGlossary')}</dt>

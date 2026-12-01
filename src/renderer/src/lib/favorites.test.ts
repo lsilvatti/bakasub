@@ -26,10 +26,14 @@ describe('list with default', () => {
 
 describe('pricePerMillion', () => {
   it('formats per-token prices per 1M tokens', () => {
-    expect(pricePerMillion(0)).toBe('0')
-    expect(pricePerMillion(0.00000015)).toBe('0.15')
-    expect(pricePerMillion(0.0000025)).toBe('2.5')
-    expect(pricePerMillion(0.000015)).toBe('15')
-    expect(pricePerMillion(0.00000002)).toBe('0.02')
+    expect(pricePerMillion(0, 'en')).toBe('0')
+    expect(pricePerMillion(0.00000015, 'en')).toBe('0.15')
+    expect(pricePerMillion(0.0000025, 'en')).toBe('2.5')
+    expect(pricePerMillion(0.000015, 'en')).toBe('15')
+    expect(pricePerMillion(0.00000002, 'en')).toBe('0.02')
+  })
+  it('follows the app language', () => {
+    expect(pricePerMillion(0.00000015, 'pt-BR')).toBe('0,15')
+    expect(pricePerMillion(0.0015, 'pt-BR')).toBe('1.500')
   })
 })

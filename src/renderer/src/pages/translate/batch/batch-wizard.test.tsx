@@ -120,7 +120,15 @@ const batchJob = (id: string, source: string, status: Job['status']): Job => ({
           preflight: {
             model: { id: 'm', pricing: { prompt: 1e-6, completion: 1e-6 }, catalogFetchedAt: null },
             approximate: false,
-            lines: { total: 300, cached: 0, toTranslate: 300, copies: 0, chunks: 3 },
+            lines: {
+              total: 300,
+              cached: 0,
+              toTranslate: 300,
+              copies: 0,
+              chunks: 3,
+              skipped: 0,
+              untranslated: 0
+            },
             tokens: { input: { low: 1, high: 2 }, output: { low: 1, high: 2 } },
             cost: { low: 0.03, high: 0.04 },
             decision: 'needs-confirmation'
@@ -342,7 +350,9 @@ describe('Translate several files', () => {
     expect(screen.getByRole('heading', { name: 'Review the cost before translating' })).toBeTruthy()
     // Each file's estimate, then the total.
     expect(screen.getAllByText('US$ 0.030 – 0.040')).toHaveLength(3)
-    expect(screen.getAllByText(/^300 lines to translate/)).toHaveLength(3)
+    expect(
+      screen.getAllByText('300 lines in the file · 300 sent to the AI · 3 requests')
+    ).toHaveLength(3)
     expect(screen.getByRole('button', { name: /Review cost/ }).getAttribute('aria-current')).toBe(
       'step'
     )

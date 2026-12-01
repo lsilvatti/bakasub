@@ -9,9 +9,26 @@ function leaves(t: Tree, prefix = ''): [string, string][] {
   )
 }
 const vars = (s: string): string[] =>
-  [...s.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1]).sort()
+  [...s.matchAll(/\{\{\s*(\w+(?:\s*,\s*\w+)?)\s*\}\}/g)].map((m) => m[1]).sort()
+
+/** Variables that receive a raw quantity, so they need the app language's separators. */
+const QUANTITIES = new Set(
+  'count done total shown selected out max min limit used remaining requests errors warns infos tracks files videos subs wanted jobs perJob completed k'.split(
+    ' '
+  )
+)
 
 describe('locales', () => {
+  for (const lang of Object.keys(resources) as (keyof typeof resources)[])
+    it(`${lang}: every quantity is formatted in the app language ({{x, number}})`, () => {
+      const raw = leaves(resources[lang].common as Tree).flatMap(([key, text]) =>
+        vars(text)
+          .filter((v) => QUANTITIES.has(v))
+          .map((v) => `${key}: {{${v}}}`)
+      )
+      expect(raw).toEqual([])
+    })
+
   for (const lang of Object.keys(resources).filter((l) => l !== 'en') as (keyof typeof resources)[])
     for (const ns of ['common', 'errors'] as const)
       it(`${lang}/${ns}: same keys and the same {{variables}} as English`, () => {

@@ -29,6 +29,7 @@ import {
   toggleItem,
   type ListWithDefault
 } from '@renderer/lib/favorites'
+import { formatDecimal } from '@renderer/lib/format'
 import {
   defaultModelListOptions,
   families,
@@ -165,7 +166,7 @@ function ModelRow({
   onToggle: () => void
   onDefault: () => void
 }): React.JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const free = isFreeModel(m)
   return (
     // Nothing is truncated: names, ids and prices wrap (a cut price or provider is misleading).
@@ -208,8 +209,8 @@ function ModelRow({
               ? t('models.free')
               : m.pricing
                 ? t('models.perMillion', {
-                    input: pricePerMillion(m.pricing.prompt),
-                    output: pricePerMillion(m.pricing.completion)
+                    input: pricePerMillion(m.pricing.prompt, i18n.language),
+                    output: pricePerMillion(m.pricing.completion, i18n.language)
                   })
                 : t('models.dynamicPrice')}
           </span>
@@ -254,7 +255,7 @@ function PriceRange({
   opts: ModelListOptions
   onChange: (patch: Partial<ModelListOptions>) => void
 }): React.JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const last = stops.length - 1
   const index = (v: number | null, fallback: number): number =>
     v === null
@@ -265,7 +266,7 @@ function PriceRange({
         )
   const lo = index(opts.priceMin, 0)
   const hi = index(opts.priceMax, last)
-  const fmt = (v: number): string => `$${v}`
+  const fmt = (v: number): string => `$${formatDecimal(v, i18n.language)}`
   return (
     <div className="grid gap-1.5 rounded-md border bg-background/40 px-3 py-2">
       <div className="flex items-baseline justify-between text-xs">

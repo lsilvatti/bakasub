@@ -1,9 +1,34 @@
 /** US$ amounts: small values keep enough digits to not read as zero. */
-export function formatUsd(v: number): string {
-  if (v === 0) return '0.00'
-  if (v < 0.01) return v.toFixed(4)
-  if (v < 1) return v.toFixed(3)
-  return v.toFixed(2)
+export function formatUsd(v: number, lang: string): string {
+  const digits = v === 0 || v >= 1 ? 2 : v < 0.01 ? 4 : 3
+  return formatDecimal(v, lang, { digits })
+}
+
+/**
+ * Number in the app language (not the system's). Without `digits`, keeps the ones the value has.
+ * `grouping: false` for editable fields, where a thousands separator would read as a decimal one.
+ */
+export function formatDecimal(
+  v: number,
+  lang: string,
+  { digits, grouping = true }: { digits?: number; grouping?: boolean } = {}
+): string {
+  return new Intl.NumberFormat(lang, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits ?? 20,
+    useGrouping: grouping
+  }).format(v)
+}
+
+const TYPED_DECIMAL = /^-?(\d+([.,]\d*)?|[.,]\d+)$/
+
+/**
+ * A number typed in a field: comma or dot as the decimal separator, no thousands separator.
+ * `NaN` for anything else (empty included).
+ */
+export function parseDecimal(text: string): number {
+  const s = text.trim()
+  return TYPED_DECIMAL.test(s) ? Number(s.replace(',', '.')) : NaN
 }
 
 export const formatInt = (n: number, lang: string): string =>
