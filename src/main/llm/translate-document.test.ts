@@ -348,7 +348,9 @@ describe('translateDocument', () => {
       expect(d.calls[1].responseFormat).toMatchObject({ type: 'json_schema' })
       expect(d.calls[1].requireParameters).toBeUndefined()
       expect(d.sleep).not.toHaveBeenCalled()
-      expect(r.notices).toEqual([expect.stringContaining('json_schema_strict -> json_schema')])
+      expect(r.notices).toEqual([
+        { code: 'output-mode', model: MODEL.id, from: 'json_schema_strict', to: 'json_schema' }
+      ])
     })
 
     it('escada completa: estrito → json_schema → json_object → só prompt', async () => {

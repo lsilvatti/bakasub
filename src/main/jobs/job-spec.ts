@@ -58,20 +58,14 @@ async function resolveMedia(
   source: MediaLookupSource | undefined
 ): Promise<{ media?: MediaContextLookup; mediaUnavailable?: string }> {
   if (!req) return {}
-  if (!source) return { mediaUnavailable: 'media context service is not available' }
+  if (!source) return { mediaUnavailable: 'INTERNAL' }
   try {
     return { media: await source.lookup(req.ref, { season: req.season, episode: req.episode }) }
   } catch (err) {
     source.onError?.(err)
-    return { mediaUnavailable: lookupFailure(err) }
+    // The code only: the detail goes to the log (`onError`).
+    return { mediaUnavailable: err instanceof AppError ? err.code : 'INTERNAL' }
   }
-}
-
-const MAX_REASON = 300
-function lookupFailure(err: unknown): string {
-  const code = err instanceof AppError ? `${err.code}: ` : ''
-  const msg = err instanceof Error ? err.message : String(err)
-  return `TMDB lookup failed (${code}${msg})`.slice(0, MAX_REASON)
 }
 
 /** Presets + padrões das configurações (`translation.*`). */
@@ -135,7 +129,7 @@ export type JobSpec =
         readonly notes?: string
         /** Detalhes do TMDB congelados na criação (retry usa os mesmos, mesmo offline). */
         readonly media?: MediaContextLookup
-        /** O usuário pediu o contexto do TMDB e ele não pôde ser obtido: o motivo (o job avisa). */
+        /** O usuário pediu o contexto do TMDB e ele não pôde ser obtido: o `ErrorCode` (o job avisa). */
         readonly mediaUnavailable?: string
         readonly confirmBeforeTranslate: boolean
         /** Ausente em jobs antigos = `use`. Use `jobMemoryMode`. */

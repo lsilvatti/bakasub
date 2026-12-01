@@ -640,11 +640,27 @@ export interface TermConsistencyReport {
   preset: { id: string; name: string }
 }
 
+/**
+ * Something a job went through that did not stop it. The Main records the facts and the
+ * interface words them in the app language.
+ */
+export type JobWarning =
+  | { code: 'free-quota'; requests: number; remaining: number }
+  /** TMDB context was asked for and could not be fetched (the reason is in `PromptSummary`). */
+  | { code: 'media-not-sent'; notesSent: boolean }
+  /** Problems the subtitle writer repaired (parser diagnostic codes). */
+  | { code: 'auto-fixed'; fixes: string[] }
+  /** No endpoint accepted the stricter answer format, so a simpler one was used. */
+  | { code: 'output-mode'; model: string; from: string; to: string }
+  /** The external tool's own words (mkvtoolnix), in its language. */
+  | { code: 'tool'; message: string }
+
 export interface JobResult {
   outputs: string[]
   /** Legenda gravada (`translate`/`pipeline` com saída `subtitle`/`both`); também está em `outputs`. */
   subtitle?: string
-  warnings: string[]
+  /** A plain string is the sentence a job saved before warnings had codes. */
+  warnings: (JobWarning | string)[]
   usage?: {
     requests: number
     promptTokens: number
@@ -1080,7 +1096,10 @@ export interface PromptSummary {
     tmdb: boolean
     episode: boolean
     notes: boolean
-    /** O usuário pediu o contexto do TMDB, mas ele não pôde ser obtido: o motivo. */
+    /**
+     * O usuário pediu o contexto do TMDB, mas ele não pôde ser obtido: o `ErrorCode` do motivo
+     * (jobs antigos guardam a frase pronta).
+     */
     unavailable?: string
   }
 }

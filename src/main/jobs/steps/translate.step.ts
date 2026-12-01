@@ -59,7 +59,7 @@ export const translateStep: Step = async (ctx) => {
   const fixes = (await writeSubtitle(out, result.doc, format)).filter(
     (code) => !input.cleanupFixes?.has(code)
   )
-  if (fixes.length) ctx.warn(`auto-fixed: ${[...new Set(fixes)].join(', ')}`)
+  if (fixes.length) ctx.warn({ code: 'auto-fixed', fixes: [...new Set(fixes)] })
   // Local e determinística (sem LLM): termos recorrentes traduzidos de formas diferentes.
   const consistency = analyzeTermConsistency(doc, result.doc, input.preset, {
     glossary: input.preset.glossary,

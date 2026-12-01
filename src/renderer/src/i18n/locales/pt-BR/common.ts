@@ -608,6 +608,18 @@ export const common: LocaleShape<typeof en> = {
     untranslated_other: '{{count, number}} falas ficaram no idioma original',
     noExcerpt: 'Fala nº {{id}} (texto não registrado nesta tarefa)',
     warnings: 'Avisos',
+    warning: {
+      freeQuota_one:
+        'Precisava de ~{{count, number}} requisição grátis, e restavam {{remaining, number}} no dia.',
+      freeQuota_other:
+        'Precisava de ~{{count, number}} requisições grátis, e restavam {{remaining, number}} no dia.',
+      mediaNotSent: 'Os detalhes do TMDB não foram enviados à IA.',
+      onlyNotes: 'Só as suas notas foram para a IA, sem os detalhes do TMDB.',
+      autoFixed: 'Problemas corrigidos no arquivo salvo: {{list}}.',
+      outputMode:
+        '{{model}} não aceitou o formato de resposta mais rígido, então o BakaSub usou um mais simples.',
+      tool: 'mkvtoolnix: {{message}}'
+    },
     remove: 'Remover',
     kind: {
       extract: 'Extração',
@@ -736,8 +748,7 @@ export const common: LocaleShape<typeof en> = {
     episode: 'Sinopse do episódio',
     notes: 'Suas notas',
     noMedia: 'Sem contexto de mídia',
-    unavailable:
-      'Não foi possível buscar os detalhes do TMDB, que não serão enviados. Motivo: {{reason}}',
+    unavailable: 'Não foi possível buscar os detalhes do TMDB, que não serão enviados. {{reason}}',
     tokens: 'Prompt de sistema: {{value}} tokens, repetido em cada requisição',
     show: 'Ver o prompt de sistema exato',
     missing: 'Esta tarefa foi criada antes de o BakaSub registrar o prompt.'

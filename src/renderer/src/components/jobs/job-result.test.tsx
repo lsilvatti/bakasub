@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import '@renderer/i18n'
+import { i18n } from '@renderer/i18n'
 import type { Job } from '@shared/ipc-contract'
 import { FailedLines, JobResult } from './job-result'
 
@@ -83,5 +83,76 @@ describe('JobResult of a cleaned subtitle', () => {
         '13 lines in the file · 3 removed by cleanup · 10 sent to the AI · 4 lines changed by cleanup'
       )
     ).toBeTruthy()
+  })
+})
+
+describe('JobResult warnings', () => {
+  const warned = (warnings: NonNullable<Job['result']>['warnings']): Job => ({
+    id: 'j2',
+    kind: 'translate',
+    batchId: null,
+    status: 'completed-with-warnings',
+    step: 'write',
+    source: '/a/ep01.en.srt',
+    progress: { step: 'write' },
+    result: { outputs: [], warnings },
+    error: null,
+    attempt: 1,
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+    startedAt: null,
+    finishedAt: null
+  })
+  const show = (warnings: NonNullable<Job['result']>['warnings']): string[] => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <JobResult job={warned(warnings)} />
+      </QueryClientProvider>
+    )
+    return screen.queryAllByRole('listitem', { hidden: true }).map((li) => li.textContent ?? '')
+  }
+
+  afterEach(async () => {
+    await act(() => i18n.changeLanguage('en'))
+  })
+
+  const all: NonNullable<Job['result']>['warnings'] = [
+    { code: 'free-quota', requests: 12, remaining: 3 },
+    { code: 'media-not-sent', notesSent: false },
+    { code: 'media-not-sent', notesSent: true },
+    { code: 'auto-fixed', fixes: ['SRT_TIME_DOT_SEPARATOR', 'SRT_TRAILING_WS'] },
+    { code: 'output-mode', model: 'a/b', from: 'json_schema_strict', to: 'json_schema' },
+    { code: 'tool', message: 'The track has odd timestamps.' }
+  ]
+
+  it('words each warning in English', () => {
+    expect(show(all)).toEqual([
+      'Needed ~12 free requests, with 3 left that day.',
+      'The TMDB details were not sent to the AI.',
+      'Only your notes went to the AI, without the TMDB details.',
+      'Problems fixed in the saved file: Timestamp uses a dot instead of a comma, Trailing whitespace.',
+      'a/b did not accept the stricter answer format, so BakaSub used a simpler one.',
+      'mkvtoolnix: The track has odd timestamps.'
+    ])
+  })
+
+  it('follows the app language', async () => {
+    await act(() => i18n.changeLanguage('pt-BR'))
+    expect(show([{ code: 'free-quota', requests: 1, remaining: 0 }])).toEqual([
+      'Precisava de ~1 requisição grátis, e restavam 0 no dia.'
+    ])
+  })
+
+  it('says each thing once, however many steps down the answer format went', () => {
+    expect(
+      show([
+        { code: 'output-mode', model: 'a/b', from: 'json_schema_strict', to: 'json_schema' },
+        { code: 'output-mode', model: 'a/b', from: 'json_schema', to: 'json_object' }
+      ])
+    ).toHaveLength(1)
+  })
+
+  it('still shows the sentences of jobs saved before the codes', () => {
+    expect(show(['odd timestamps'])).toEqual(['odd timestamps'])
   })
 })

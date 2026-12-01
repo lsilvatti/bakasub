@@ -358,7 +358,8 @@ describe('resolveJobSpec', () => {
       }
     )
     expect(s).not.toHaveProperty('media')
-    expect(s).toMatchObject({ mediaUnavailable: 'TMDB lookup failed (TMDB_KEY_MISSING: no key)' })
+    // The code, not a sentence: the interface says it in the app language.
+    expect(s).toMatchObject({ mediaUnavailable: 'TMDB_KEY_MISSING' })
     expect(onError).toHaveBeenCalled()
   })
 
@@ -372,7 +373,7 @@ describe('resolveJobSpec', () => {
       },
       presets
     )
-    expect(s).toMatchObject({ mediaUnavailable: expect.stringContaining('not available') })
+    expect(s).toMatchObject({ mediaUnavailable: 'INTERNAL' })
   })
 
   it('no media requested: no details and no reason', async () => {

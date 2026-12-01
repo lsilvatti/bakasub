@@ -1,4 +1,4 @@
-import type { PromptSummary } from '../../../shared/ipc-contract'
+import type { JobWarning, PromptSummary } from '../../../shared/ipc-contract'
 import { buildSystemPrompt, parseGlossary } from '../../llm/prompt-builder'
 import { countTokens } from '../../preflight/token-counter'
 import type { TranslationInput } from './translation-input'
@@ -26,10 +26,7 @@ export function summarizePrompt(input: TranslationInput): PromptSummary {
 }
 
 /** Aviso do job quando o contexto de mídia pedido não pôde ir ao LLM. */
-export function mediaWarning(input: TranslationInput): string | null {
-  const why = input.mediaSources.unavailable
-  if (!why) return null
-  return input.mediaSources.notes
-    ? `media context: TMDB details were not sent, only the user notes (${why})`
-    : `media context was not sent to the model (${why})`
+export function mediaWarning(input: TranslationInput): JobWarning | null {
+  const { unavailable, notes } = input.mediaSources
+  return unavailable ? { code: 'media-not-sent', notesSent: notes } : null
 }

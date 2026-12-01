@@ -1,4 +1,4 @@
-import type { JobProgress, JobResult, JobStep } from '../../shared/ipc-contract'
+import type { JobProgress, JobResult, JobStep, JobWarning } from '../../shared/ipc-contract'
 import { isStepComplete, type Artifacts } from './artifacts'
 import type { JobSpec } from './job-spec'
 import { planFor, STEPS } from './plan'
@@ -49,7 +49,7 @@ export class JobRunner {
     // Tudo a partir da primeira etapa incompleta é refeito: artefatos posteriores são descartados.
     for (const step of plan.slice(start)) delete artifacts[step]
 
-    const warnings: string[] = []
+    const warnings: JobWarning[] = []
     let usage: JobResult['usage'] = artifacts.translate?.usage
     const partial = (): JobResult => this.result(artifacts, warnings, usage)
 
@@ -83,7 +83,7 @@ export class JobRunner {
     return { status: warned ? 'completed-with-warnings' : 'completed', result }
   }
 
-  private result(a: Artifacts, warnings: string[], usage: JobResult['usage']): JobResult {
+  private result(a: Artifacts, warnings: JobWarning[], usage: JobResult['usage']): JobResult {
     return {
       outputs: [...(a.write?.outputs ?? []), ...(a.mux ? [a.mux.output] : [])],
       // Legenda gravada por `translate`/`pipeline`; no `extract` são várias (ficam em `outputs`).

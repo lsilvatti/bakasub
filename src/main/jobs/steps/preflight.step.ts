@@ -32,10 +32,12 @@ export const preflightStep: Step = async (ctx) => {
   // Cota free insuficiente: custo zero não pode confirmar sozinho (o usuário precisa ver o aviso).
   const shortQuota = estimate.freeQuota?.enough === false
   if (shortQuota)
-    ctx.warn(
-      `free-model daily quota: ~${estimate.freeQuota!.requests} requests needed, ` +
-        `${estimate.freeQuota!.remaining} left today`
-    )
+    ctx.warn({
+      code: 'free-quota',
+      requests: estimate.freeQuota!.requests,
+      // `enough: false` is only decided with a known count.
+      remaining: estimate.freeQuota!.remaining ?? 0
+    })
   ctx.artifacts.preflight = {
     estimate: {
       ...estimate,

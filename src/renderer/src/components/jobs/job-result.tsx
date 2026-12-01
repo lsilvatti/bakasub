@@ -2,6 +2,7 @@ import { AlertTriangle, CheckCircle2, FileCheck2, XCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { FailedLine, Job } from '@shared/ipc-contract'
 import { formatTimecode, formatUsd } from '@renderer/lib/format'
+import { jobWarningText } from '@renderer/lib/job-warnings'
 import { CostComparison } from './cost-comparison'
 import { JobError } from './job-error'
 import { LineFunnelInline } from './line-funnel'
@@ -75,8 +76,8 @@ export function JobResult({ job }: { job: Job }): React.JSX.Element {
         <details className="text-xs text-muted-foreground">
           <summary className="cursor-pointer">{t('jobs.warnings')}</summary>
           <ul className="mt-1 grid list-disc gap-0.5 pl-5">
-            {r.warnings.map((w, i) => (
-              <li key={i}>{w}</li>
+            {[...new Set(r.warnings.map((w) => jobWarningText(w, t)))].map((text) => (
+              <li key={text}>{text}</li>
             ))}
           </ul>
         </details>

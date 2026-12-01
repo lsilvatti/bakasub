@@ -606,6 +606,18 @@ export const common = {
     untranslated_other: '{{count, number}} lines stayed in the original language',
     noExcerpt: 'Line #{{id}} (text not recorded for this job)',
     warnings: 'Warnings',
+    warning: {
+      freeQuota_one:
+        'Needed ~{{count, number}} free request, with {{remaining, number}} left that day.',
+      freeQuota_other:
+        'Needed ~{{count, number}} free requests, with {{remaining, number}} left that day.',
+      mediaNotSent: 'The TMDB details were not sent to the AI.',
+      onlyNotes: 'Only your notes went to the AI, without the TMDB details.',
+      autoFixed: 'Problems fixed in the saved file: {{list}}.',
+      outputMode:
+        '{{model}} did not accept the stricter answer format, so BakaSub used a simpler one.',
+      tool: 'mkvtoolnix: {{message}}'
+    },
     remove: 'Remove',
     kind: {
       extract: 'Extract',
@@ -733,7 +745,7 @@ export const common = {
     episode: 'Episode synopsis',
     notes: 'Your notes',
     noMedia: 'No media context',
-    unavailable: 'The TMDB details could not be fetched and will not be sent. Reason: {{reason}}',
+    unavailable: 'The TMDB details could not be fetched and will not be sent. {{reason}}',
     tokens: 'System prompt: {{value}} tokens, repeated in every request',
     show: 'Show the exact system prompt',
     missing: 'This job was created before BakaSub recorded the prompt.'

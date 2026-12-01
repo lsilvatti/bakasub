@@ -16,7 +16,7 @@ import type { Artifacts } from './artifacts'
 import type { JobSpec } from './job-spec'
 import { JobRunner, StepFailure, type RunHooks } from './job-runner'
 import type { StepDeps, SubtitleTranslator } from './step-context'
-import type { PreflightEstimate } from '../../shared/ipc-contract'
+import type { PreflightEstimate, JobResult } from '../../shared/ipc-contract'
 
 const ASS = `[Script Info]\nScriptType: v4.00+\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Hello there\n`
 const SRT = `1\n00:00:01,000 --> 00:00:02,000\nHello there\n`
@@ -171,7 +171,7 @@ describe('JobRunner', () => {
     expect(r.result.preflight?.decision).toBe('auto-confirmed')
     expect(r.status).toBe('completed-with-warnings')
     expect(r.result.outputs).toEqual([join(outDir, 'ep01.pt-BR.mkv')])
-    expect(r.result.warnings).toEqual(['odd timestamps'])
+    expect(r.result.warnings).toEqual([{ code: 'tool', message: 'odd timestamps' }])
     expect(r.result.usage).toEqual(usage)
     expect(readFileSync(join(outDir, 'ep01.pt-BR.mkv'), 'utf8')).toContain(
       'Brazilian Portuguese (BakaSub)'
@@ -656,7 +656,7 @@ describe('JobRunner', () => {
       hooks()
     )
     expect(r.status).toBe('awaiting-confirmation')
-    expect(r.result.warnings.join()).toContain('free-model daily quota')
+    expect(r.result.warnings).toContainEqual({ code: 'free-quota', requests: 2, remaining: 1 })
   })
 
   describe('contexto de mídia (<media>) no System Prompt', () => {
@@ -675,7 +675,7 @@ describe('JobRunner', () => {
       over: Partial<JobSpec>
     ): Promise<{
       artifacts: Artifacts
-      warnings: string[]
+      warnings: JobResult['warnings']
       sent: string | undefined
     }> => {
       const h = hooks()
@@ -696,7 +696,7 @@ describe('JobRunner', () => {
       expect(p.system).toContain('Notes from the user:\nBro = mano')
       expect(p.systemTokens).toBeGreaterThan(0)
       expect(sent).toContain('Title: Gurren Lagann')
-      expect(warnings.join()).not.toContain('media context')
+      expect(warnings).not.toContainEqual(expect.objectContaining({ code: 'media-not-sent' }))
     })
 
     it('contexto vazio (nada pedido): sem <media> e sem aviso', async () => {
@@ -705,21 +705,21 @@ describe('JobRunner', () => {
       expect(p.media).toEqual({ tmdb: false, episode: false, notes: false })
       expect(p.system).not.toContain('<media>')
       expect(sent).toBeUndefined()
-      expect(warnings.join()).not.toContain('media context')
+      expect(warnings).not.toContainEqual(expect.objectContaining({ code: 'media-not-sent' }))
     })
 
     it('lookup falho com contexto pedido: o job avisa e o resumo mostra o motivo', async () => {
-      const why = 'TMDB lookup failed (offline)'
+      const why = 'NETWORK'
       const { artifacts, warnings, sent } = await run({ mediaUnavailable: why } as Partial<JobSpec>)
       const p = artifacts.preflight!.prompt!
       expect(p.media).toEqual({ tmdb: false, episode: false, notes: false, unavailable: why })
       expect(p.system).not.toContain('<media>')
       expect(sent).toBeUndefined()
-      expect(warnings).toContain(`media context was not sent to the model (${why})`)
+      expect(warnings).toContainEqual({ code: 'media-not-sent', notesSent: false })
     })
 
     it('lookup falho com notas: só as notas vão, e o aviso diz isso', async () => {
-      const why = 'TMDB lookup failed (offline)'
+      const why = 'NETWORK'
       const { artifacts, warnings, sent } = await run({
         mediaUnavailable: why,
         notes: "Kamina is Simon's bro"
@@ -728,20 +728,20 @@ describe('JobRunner', () => {
         "<media>\nKamina is Simon's bro\n</media>"
       )
       expect(sent).toBe("Kamina is Simon's bro")
-      expect(warnings.join()).toContain('TMDB details were not sent, only the user notes')
+      expect(warnings).toContainEqual({ code: 'media-not-sent', notesSent: true })
     })
 
     it('aviso persiste depois de confirmar (o preflight não roda de novo)', async () => {
       const spec = pipeline({
         confirmBeforeTranslate: true,
-        mediaUnavailable: 'TMDB lookup failed (offline)'
+        mediaUnavailable: 'NETWORK'
       } as Partial<JobSpec>)
       const h = hooks()
       await runner().run({ spec, artifacts: {}, workDir }, h)
       const artifacts = structuredClone(h.saved.at(-1)!)
       artifacts.preflight!.estimate.decision = 'confirmed'
       const r2 = await runner().run({ spec, artifacts, workDir }, hooks())
-      expect(r2.result.warnings.join()).toContain('media context was not sent')
+      expect(r2.result.warnings).toContainEqual({ code: 'media-not-sent', notesSent: false })
     })
   })
 })

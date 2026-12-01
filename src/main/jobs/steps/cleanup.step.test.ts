@@ -302,7 +302,7 @@ describe('cleanup in a translate job', () => {
 
     const gap = DIRTY.replace('\n8\n', '\n20\n')
     const broken = await run(translateSpec('gap.en.srt', gap, ALL))
-    expect(broken.result.warnings).toEqual(['auto-fixed: SRT_INDEX_GAP'])
+    expect(broken.result.warnings).toEqual([{ code: 'auto-fixed', fixes: ['SRT_INDEX_GAP'] }])
   })
 
   it('cleans WebVTT, keeping the header and NOTE blocks', async () => {
