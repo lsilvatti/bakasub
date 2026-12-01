@@ -49,6 +49,7 @@ export function repairSrt(
   const seenIndexes = new Set<number>()
   let out = ''
   let emitted = 0
+  let cueNumber = 0
 
   for (const item of doc.items) {
     if (item.kind === 'unparsed') {
@@ -72,8 +73,8 @@ export function repairSrt(
       fixed('SRT_MISSING_BLANK_LINE', ref, item.line)
     }
 
-    // Índice: sempre o ordinal (1..N).
-    const canonicalIndex = String(item.id)
+    // Índice: sempre a posição entre os cues da saída (1..N); `id` tem saltos se falas saíram.
+    const canonicalIndex = String(++cueNumber)
     if (f.index === null) fixed('SRT_INDEX_MISSING', ref, item.line)
     else if (f.index.raw !== canonicalIndex) {
       const n = Number(f.index.raw.trim())

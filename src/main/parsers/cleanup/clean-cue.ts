@@ -1,0 +1,48 @@
+import type { Node } from '../core/types'
+import { hasVisibleText, tidyLines, toLines } from './tidy'
+import type { CleanupDialect, CleanupRule } from './types'
+
+export type CueOutcome =
+  | { readonly kind: 'unchanged' }
+  | { readonly kind: 'changed'; readonly nodes: readonly Node[] }
+  | { readonly kind: 'removed' }
+
+const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u
+
+const hasLetterOrDigit = (nodes: readonly Node[]): boolean =>
+  LETTER_OR_DIGIT.test(nodes.map((n) => (n.type === 'text' ? n.value : ' ')).join(''))
+
+const sameNodes = (a: readonly Node[], b: readonly Node[]): boolean =>
+  a.length === b.length && a.every((n, i) => n === b[i])
+
+/**
+ * Aplica as regras até nada mais mudar: ao tirar uma tag, o texto vizinho pode formar outra tag
+ * ou um emoji, e limpar duas vezes tem de ser igual a limpar uma. Cada passada que muda algo
+ * encurta o texto, então o laço termina.
+ */
+export function cleanCue(
+  original: readonly Node[],
+  rules: readonly CleanupRule[],
+  dialect: CleanupDialect
+): CueOutcome {
+  let nodes = original
+  let lostContent = false
+  for (;;) {
+    let next = nodes
+    for (const rule of rules) {
+      const result = rule.apply(next)
+      if (result !== next && rule.removesContent) lostContent = true
+      next = result
+    }
+    if (next === nodes) break
+    const before = toLines(nodes)
+    const after = toLines(next)
+    const changed = after.map((line, i) => !sameNodes(line.nodes, before[i].nodes))
+    nodes = dialect.normalize(tidyLines(after, changed))
+  }
+
+  if (nodes === original) return { kind: 'unchanged' }
+  if (!hasVisibleText(nodes) || (lostContent && !hasLetterOrDigit(nodes)))
+    return { kind: 'removed' }
+  return { kind: 'changed', nodes }
+}

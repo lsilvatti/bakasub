@@ -11,6 +11,7 @@ cue   ──► toTranslationUnit ──► payload (text + markers) + skeleton
 LLM   ──► applyTranslation(cue, unit, translated, lexInline) ──► new Cue | Issue[]
 doc   ──► srtFormat.serialize (exact)  |  srtFormat.serializeRepaired (safe fixes)
 doc   ──► analyzeCoverage ──► what will NOT be translated, where and why
+doc   ──► cleanDocument ──► optional removal of style tags and emoji (SRT/VTT)
 ```
 
 ```ts
@@ -94,7 +95,7 @@ Diagnostics carry `code` + `params` only. The Main process never sends localized
 
 ### Repaired serializer (`srt/srt-repair.ts`)
 
-Applies only `auto` fixes and returns `{ text, applied }` (one `AppliedFix` per occurrence). Timing is regenerated from `ms` (`HH:MM:SS,mmm`), keeping coordinates with normalized spacing; indexes become the ordinal; items are separated by exactly the existing blank lines or one if missing; EOLs become the dominant one; trailing spaces/tabs are stripped (including "blank" lines made of spaces). `{ unparsed: 'keep' | 'drop' }` (default `keep`): `drop` removes unparsed blocks and records each one. Idempotent, and never changes any `ms`.
+Applies only `auto` fixes and returns `{ text, applied }` (one `AppliedFix` per occurrence). Timing is regenerated from `ms` (`HH:MM:SS,mmm`), keeping coordinates with normalized spacing; indexes become the position among the output cues (1..N); items are separated by exactly the existing blank lines or one if missing; EOLs become the dominant one; trailing spaces/tabs are stripped (including "blank" lines made of spaces). `{ unparsed: 'keep' | 'drop' }` (default `keep`): `drop` removes unparsed blocks and records each one. Idempotent, and never changes any `ms`.
 
 ## ASS / SSA (`ass/`)
 
@@ -137,6 +138,34 @@ One module for both dialects: `doc.format` is `'ssa'` when `ScriptType: v4.00` (
 - **Escaping**: text produced by a translation is escaped on output (`&` `<` `>` and the decoded NBSP/LRM/RLM become entities), so a model that writes `-->` or `<3` can never break the file. A source and an SRT file with the same sentence share Job Memory entries, because the payload carries decoded text.
 - **Repair** (`vtt-repair.ts`): inserts the missing `WEBVTT` header; regenerates non-canonical timestamps (keeping hours if they were written, and the settings); separates glued cues with a blank line and empties whitespace-only lines, except for a cue glued to orphan lines of the same block (separating it would turn its identifier into trivia, e.g. `NOTE x`); rewrites a raw `-->` in cue text as `--&gt;` (same rendering, valid cue); unifies EOLs. `unparsed: 'drop'` removes unparsed blocks and keeps the trivia before them. Idempotent, and the result reparses without `auto` diagnostics (property test).
 - **Pipeline**: `S_TEXT/WEBVTT` tracks are extractable and translatable (`mkvextract` writes `.vtt`), `.vtt` files are accepted by `translate` and `mux`, and the output keeps the source format (`mkvmerge` muxes WebVTT natively).
+
+## Cleanup before translation (`cleanup/`)
+
+`cleanDocument(doc, options)` is a pure function over the AST that returns `{ doc, report: { removedCues, changedCues } }`. Design and rules: [`superpowers/specs/2026-11-30-subtitle-cleanup-design.md`](./superpowers/specs/2026-11-30-subtitle-cleanup-design.md). No job calls it yet.
+
+```ts
+const { doc: clean, report } = cleanDocument(doc, {
+  hearingImpaired: false, // no rule yet: turning it on changes nothing
+  keepLyrics: false, // only meaningful together with hearingImpaired
+  removeTags: true,
+  removeEmoji: true
+})
+```
+
+Only `srt` and `vtt` are processed. ASS/SSA, all options off, or nothing to clean return **the same document object**. The input is never mutated.
+
+| Option        | SRT                                                                                                                                                                              | WebVTT                                                                                                                                                                                      |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `removeTags`  | removes `i b u s font c v lang` and style overrides; keeps `\an`, `\a` and `\pos`, rewriting mixed blocks (`{\an8\i1}` → `{\an8}`)                                               | removes `c i b u v lang ruby rt`, inner timestamps and the content of `<rt>` (an `<rt>` without `</rt>` or `</ruby>` only loses the tag); cue settings, `STYLE` blocks and `Cue.actor` stay |
+| `removeEmoji` | removes grapheme clusters shown as emoji: `Emoji_Presentation` (flags, joined sequences, skin tones), keycaps, pictographs followed by U+FE0F. `♪ ♫ ♥ © ® ™` stay without U+FE0F | same, applied to the decoded text (`&#x1F600;` is removed too)                                                                                                                              |
+
+**Changed lines** (physical lines where a rule removed something): adjacent text is merged, empty tag pairs are dropped, runs of spaces/tabs collapse (across tags) and line ends are trimmed. A line left without visible text is dropped and its remaining tags (`{\an8}`, one half of a pair) move to the next line, or to the previous one at the end of the cue. Other lines and cues are not touched.
+
+**Removed cues**: a changed cue leaves the document when it has no visible text, or when a content rule (emoji) took something and no letter or digit is left. Tag removal alone keeps `<i>...</i>` as `...`. Remaining cues keep `id`, `line`, `endLine` and timecodes, so references still point to the source file (`id` may have gaps; `repairSrt` numbers the output by position). The text before a removed cue, including the WebVTT header and `NOTE`/`STYLE`/`REGION` blocks, is handed to the next item (or to `trailing`), always followed by a blank line. If every cue is removed the document has none: the caller decides what to do.
+
+**Idempotence.** Rules run until nothing changes, because removing a tag can join text into a new tag or emoji. Changed WebVTT text loses `raw` and is escaped on output. SRT has no escaping, so a line that would become a timing line gets `->` instead of `-->`. Guarantee (property tests): the output of `serializeRepaired` parses again with the timecodes of the kept cues, and cleaning it again changes nothing. The exact `serialize` gives the same guarantee only when the source cues are separated by blank lines.
+
+**Adding a rule**: implement `CleanupRule` (`cleanup/types.ts`). `apply` returns the same array when there is nothing to do, never removes line breaks, and sets `removesContent` when it takes away more than formatting.
 
 ## Segmentation for the LLM (`core/segmentation/`)
 
@@ -194,7 +223,7 @@ Errors use the same envelope as other channels: `INVALID_INPUT` (payload), `INVA
 
 ## Tests
 
-`npm test` (vitest + fast-check, also run in CI on Linux and Windows). Highlights: round-trip properties over generated and arbitrary binary input; scanner coverage (no content lost between items); repair idempotence and `ms` preservation; segmentation identity and "text edits never touch tags"; coverage vs segmenter agreement; decoder BOM/UTF-16/windows-1252; a 10k-cue performance guard (parse ≈ 65 ms locally).
+`npm test` (vitest + fast-check, also run in CI on Linux and Windows). Highlights: round-trip properties over generated and arbitrary binary input; scanner coverage (no content lost between items); repair idempotence and `ms` preservation; cleanup idempotence and timecode preservation; segmentation identity and "text edits never touch tags"; coverage vs segmenter agreement; decoder BOM/UTF-16/windows-1252; a 10k-cue performance guard (parse ≈ 65 ms locally).
 
 ## Non-goals and open points
 
