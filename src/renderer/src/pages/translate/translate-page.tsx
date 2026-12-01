@@ -192,6 +192,18 @@ export function TranslatePage({
               id={jobId}
               showQueueLink
               inspectPath={state.file?.kind === 'subtitle' ? state.file.path : undefined}
+              onAdjust={(job) => {
+                // The model and the cache choice may have changed on the cost review.
+                const chosen = job.translation?.model
+                dispatch({
+                  type: 'set',
+                  patch: {
+                    memory: job.memory ?? 'use',
+                    ...(chosen && chosen !== model ? { model: chosen } : {})
+                  }
+                })
+                setJobId(null)
+              }}
               onAnother={() => {
                 setJobId(null)
                 dispatch({ type: 'reset' })

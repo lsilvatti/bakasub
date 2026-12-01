@@ -54,10 +54,10 @@ export function EncodingIndicator({ encoding }: { encoding: DetectedEncoding }):
         <p
           role="alert"
           className={cn(
-            'flex gap-2 rounded-md border p-3 text-sm',
+            'flex gap-2 rounded-md px-3 py-2 text-sm',
             encoding.confidence === 'low'
-              ? 'border-destructive/40 bg-destructive/10 text-destructive'
-              : 'border-warning/40 bg-warning/10 text-warning'
+              ? 'bg-destructive/10 text-destructive'
+              : 'bg-warning/10 text-warning'
           )}
         >
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
@@ -75,7 +75,7 @@ function DiagnosticRow({ d }: { d: ParserDiagnostic }): React.JSX.Element {
     defaultValue: t('fileCheck.unknown', { code: d.code })
   })
   return (
-    <li className="flex items-start gap-2 rounded px-2 py-1.5 text-xs odd:bg-muted/40">
+    <li className="flex items-start gap-2 py-1.5 text-xs">
       <Icon className={cn('mt-0.5 size-3.5 shrink-0', className)} aria-hidden />
       <span className="sr-only">{t(`fileCheck.sev.${d.severity}`)}</span>
       <span className="grid gap-0.5">
@@ -112,7 +112,16 @@ export function DiagnosticsList({
       >
         <Chevron className="size-4" />
         <span className="font-medium">{t('fileCheck.diagHeading')}</span>
-        <span className={cn('text-xs', totals.error > 0 ? 'text-destructive' : 'text-warning')}>
+        <span
+          className={cn(
+            'text-xs',
+            totals.error > 0
+              ? 'text-destructive'
+              : totals.warn > 0
+                ? 'text-warning'
+                : 'text-muted-foreground'
+          )}
+        >
           {[
             t('fileCheck.diagErrors', { count: totals.error }),
             t('fileCheck.diagWarnings', { count: totals.warn }),
@@ -122,7 +131,7 @@ export function DiagnosticsList({
       </Button>
       {open ? (
         <>
-          <ul className="grid max-h-64 gap-1 overflow-y-auto rounded-md border bg-background/40 p-1.5">
+          <ul className="grid max-h-64 divide-y overflow-y-auto">
             {items.map((d, i) => (
               <DiagnosticRow key={i} d={d} />
             ))}
@@ -138,7 +147,31 @@ export function DiagnosticsList({
   )
 }
 
-/** Encoding + parser warnings of a subtitle file, inspected on demand (never blocks the flow). */
+const doubtful = ({ confidence }: DetectedEncoding): boolean =>
+  confidence === 'low' || confidence === 'medium'
+
+const troubled = ({ totals }: SubtitleInspection['diagnostics']): boolean =>
+  totals.error + totals.warn > 0
+
+/**
+ * What is wrong with a subtitle file (doubtful encoding, parser errors and warnings), inspected on
+ * demand and never blocking the flow. Nothing for a clean file: its facts are in `FileCheck`.
+ */
+export function FileWarnings({ path }: { path: string }): React.JSX.Element | null {
+  const { t } = useTranslation()
+  const data = useInspectSubtitle(path).data
+  if (!data) return null
+  const { encoding, diagnostics } = data
+  if (!doubtful(encoding) && !troubled(diagnostics)) return null
+  return (
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-2" aria-label={t('fileCheck.heading')}>
+      {doubtful(encoding) ? <EncodingIndicator encoding={encoding} /> : null}
+      {troubled(diagnostics) ? <DiagnosticsList diagnostics={diagnostics} /> : null}
+    </section>
+  )
+}
+
+/** The rest of the file check, for the review details: whatever `FileWarnings` does not show. */
 export function FileCheck({ path }: { path: string }): React.JSX.Element | null {
   const { t } = useTranslation()
   const query = useInspectSubtitle(path)
@@ -150,13 +183,12 @@ export function FileCheck({ path }: { path: string }): React.JSX.Element | null 
         {t('fileCheck.failed', { message: errorMessage(query.error) })}
       </p>
     )
+  const { encoding, diagnostics } = query.data
+  if (doubtful(encoding) && troubled(diagnostics)) return null
   return (
-    <section
-      className="grid gap-3 rounded-lg border bg-background/40 p-3"
-      aria-label={t('fileCheck.heading')}
-    >
-      <EncodingIndicator encoding={query.data.encoding} />
-      <DiagnosticsList diagnostics={query.data.diagnostics} />
-    </section>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+      {doubtful(encoding) ? null : <EncodingIndicator encoding={encoding} />}
+      {troubled(diagnostics) ? null : <DiagnosticsList diagnostics={diagnostics} />}
+    </div>
   )
 }

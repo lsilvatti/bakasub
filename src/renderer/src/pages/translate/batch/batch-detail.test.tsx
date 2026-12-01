@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '@renderer/i18n'
 import type { Batch, Job, PreflightEstimate } from '@shared/ipc-contract'
@@ -13,9 +14,11 @@ vi.mock('@renderer/data/batches', () => ({
   useBatch: () => ({ data: state.batch }),
   useBatchAction: () => ({ mutate: vi.fn(), isPending: false })
 }))
+const setMemory = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }))
 vi.mock('@renderer/data/jobs', async (original) => ({
   ...(await original<typeof import('@renderer/data/jobs')>()),
-  useJobs: () => ({ data: state.jobs })
+  useJobs: () => ({ data: state.jobs }),
+  useSetBatchMemory: () => setMemory
 }))
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>
@@ -68,7 +71,11 @@ const job = (
   finishedAt: null
 })
 
-const show = (jobs: Job[], name: string | null = 'anime'): void => {
+const show = (
+  jobs: Job[],
+  name: string | null = 'anime',
+  cost: { low: number; high: number } | null = { low: 0.1, high: 1234.5 }
+): void => {
   state.batch = {
     id: 'b1',
     name,
@@ -81,7 +88,7 @@ const show = (jobs: Job[], name: string | null = 'anime'): void => {
     preflight: {
       awaiting: jobs.length,
       toTranslate: 0,
-      cost: { low: 0.1, high: 1234.5 },
+      cost,
       approximate: false
     }
   }
@@ -125,6 +132,57 @@ describe('batch cost review', () => {
     ).toBeTruthy()
   })
 
+  it('totals the cost and the lines once, above the files', () => {
+    show([
+      job('ep1', { total: 10, toTranslate: 6, cached: 3, copies: 1, chunks: 1 }),
+      job('ep2', { total: 5, toTranslate: 2, cached: 3, chunks: 1 })
+    ])
+    expect(screen.getByText('US$ 0.100 – 1,234.50')).toBeTruthy()
+    expect(screen.getByText('8 lines go to the AI · 6 from the cache · 1 repeat')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Translate all' })).toBeTruthy()
+    // Nothing is translating yet: no progress to show, and each file appears once.
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.getAllByTitle('/anime/ep1.srt')).toHaveLength(1)
+  })
+
+  it('everything cached: no cost, and the button creates the subtitles', () => {
+    show([job('ep1', { total: 10, cached: 10 }), job('ep2', { total: 4, cached: 4 })])
+    expect(
+      screen.getByText('All 14 lines are already translated. Nothing goes to the AI, at no cost.')
+    ).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Create subtitles' })).toBeTruthy()
+    expect(screen.queryByText(/US\$/)).toBeNull()
+  })
+
+  it('a free model and a variable price are named instead of a total', () => {
+    const free = job('ep1', { total: 1, toTranslate: 1, chunks: 1 })
+    free.result!.preflight!.model.pricing = { prompt: 0, completion: 0 }
+    show([free], 'anime', { low: 0, high: 0 })
+    expect(screen.getAllByText('Free').length).toBeGreaterThan(0)
+    cleanup()
+    const dynamic = job('ep1', { total: 1, toTranslate: 1, chunks: 1 })
+    dynamic.result!.preflight!.cost = null
+    dynamic.result!.preflight!.model.pricing = null
+    show([dynamic], 'anime', null)
+    expect(screen.getAllByText('Variable price').length).toBeGreaterThan(0)
+  })
+
+  it('translates every file again without the cache', async () => {
+    show([
+      job('ep1', { total: 10, cached: 10 }),
+      job('ep2', { total: 4, toTranslate: 4, chunks: 1 })
+    ])
+    await userEvent.click(screen.getByRole('button', { name: 'Translate again without the cache' }))
+    expect(setMemory.mutate.mock.calls[0][0]).toEqual({ ids: ['ep1', 'ep2'], memory: 'skip' })
+  })
+
+  it('offers to use the cache again when it was ignored', async () => {
+    setMemory.mutate.mockClear()
+    show([job('ep1', { total: 4, toTranslate: 4, chunks: 1 }, 'skip')])
+    await userEvent.click(screen.getByRole('button', { name: 'Use the cache' }))
+    expect(setMemory.mutate.mock.calls[0][0]).toEqual({ ids: ['ep1'], memory: 'use' })
+  })
+
   it('says why a file sends nothing, and when the cache was ignored', () => {
     show([
       job('cached', { total: 10, cached: 10 }),
@@ -153,7 +211,7 @@ describe('batch cost review', () => {
     await i18n.changeLanguage('pt-BR')
     show([job('ep1', { total: 1, toTranslate: 1, chunks: 1 })])
     expect(screen.getByText('US$ 0,040 – 0,060')).toBeTruthy()
-    expect(screen.getByText(/US\$ 0,100 – 1\.234,50/)).toBeTruthy()
+    expect(screen.getByText('US$ 0,100 – 1.234,50')).toBeTruthy()
   })
 })
 
@@ -186,9 +244,7 @@ describe('batch run', () => {
     expect(dimmed(/Review cost/)).toBe(false)
     expect(dimmed(/Output/)).toBe(false)
     expect(dimmed(/Translation/)).toBe(true)
-    expect(bar()).toBe('0')
-    expect(screen.getByText('0%')).toBeTruthy()
-    expect(screen.getByText('0 of 1 done')).toBeTruthy()
+    expect(screen.queryByRole('progressbar')).toBeNull()
   })
 
   it('cancelled before the confirmation: says cancelled, with nothing completed', async () => {

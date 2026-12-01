@@ -278,6 +278,15 @@ describe('external subtitle', () => {
     expect(req).not.toHaveProperty('options.includeSourceSubtitle')
   })
 
+  it('sends the sync risk of a downloaded subtitle', () => {
+    const syncRisk = { frameRates: { subtitle: 25, video: 23.976 } }
+    const s = run(video, {
+      type: 'subtitle',
+      subtitle: { ...external, origin: 'opensubtitles', syncRisk }
+    })
+    expect(buildJobRequest(s)).toMatchObject({ subtitle: { path: '/subs/ep01.srt', syncRisk } })
+  })
+
   it('"also add the original" is sent only when an MKV is written', () => {
     const s = run(
       video,

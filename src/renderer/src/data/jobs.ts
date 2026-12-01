@@ -81,9 +81,14 @@ export function useJobAction(): UseMutationResult<
   })
 }
 
+/** The job goes back to the queue to be re-estimated: the old estimate is dropped. */
+const putReestimated = (qc: QueryClient, job: Job): void => {
+  putJob(qc, job)
+  qc.removeQueries({ queryKey: qk.jobs.preflight(job.id) })
+}
+
 /**
- * Preflight review: switch "Ignore the cache". The job goes back to the queue to be
- * re-estimated and stops again for confirmation; the old estimate is dropped.
+ * Cost review: use or ignore the cache. The job is re-estimated and stops again for confirmation.
  */
 export function useSetJobMemory(): UseMutationResult<
   Job,
@@ -93,10 +98,32 @@ export function useSetJobMemory(): UseMutationResult<
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, memory }) => unwrap(window.api.jobs.setMemory(id, memory)),
-    onSuccess: (job) => {
-      putJob(qc, job)
-      qc.removeQueries({ queryKey: qk.jobs.preflight(job.id) })
-    }
+    onSuccess: (job) => putReestimated(qc, job)
+  })
+}
+
+/** The same choice for every file of a batch under review. */
+export function useSetBatchMemory(): UseMutationResult<
+  Job[],
+  Error,
+  { ids: readonly string[]; memory: JobMemoryMode }
+> {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ ids, memory }) =>
+      Promise.all(ids.map((id) => unwrap(window.api.jobs.setMemory(id, memory)))),
+    onSuccess: (jobs) => jobs.forEach((job) => putReestimated(qc, job)),
+    // One file may fail after others changed: read the list again.
+    onError: () => qc.invalidateQueries({ queryKey: qk.jobs.all })
+  })
+}
+
+/** Cost review: translate with another model. Re-estimates like `useSetJobMemory`. */
+export function useSetJobModel(): UseMutationResult<Job, Error, { id: string; model: string }> {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, model }) => unwrap(window.api.jobs.setModel(id, model)),
+    onSuccess: (job) => putReestimated(qc, job)
   })
 }
 

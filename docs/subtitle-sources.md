@@ -119,7 +119,7 @@ The local file name is built from the id. The remote file name never reaches the
 
 ## Known limits
 
-BakaSub does not adjust timing. A result without a hash match may be out of sync with the video, and the UI warns about it (see [Sync warnings](#sync-warnings)). The warnings live only in the search dialog: a subtitle from disk, the track summary, the cost review and batch mode show none.
+BakaSub does not adjust timing. A result without a hash match may be out of sync with the video, and the UI warns about it (see [Sync warnings](#sync-warnings)). The warnings are in the search dialog and, for the download the user picked, in the cost review: `syncRisk` travels in `jobs:create` (`subtitle.syncRisk`, frozen in the spec, absent for a hash match) and the review shows the same text. A subtitle from disk, the track summary and batch mode show none.
 
 Batch mode does not use external sources.
 

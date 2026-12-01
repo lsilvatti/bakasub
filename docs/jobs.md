@@ -103,7 +103,7 @@ queued → running(step) → [awaiting-confirmation] → completed | completed-w
 The renderer never gets the spec; `toDto` derives small summaries from it:
 
 - `Job.media` (`media-summary.ts`): title, artwork and episode of the frozen TMDB context.
-- `Job.translation` (`translation-summary.ts`, `translate`/`pipeline` only): `model` (OpenRouter id), `preset` (`{ id, name }` as named at creation), `targetLang`, `sourceLang`, read from the `PresetSnapshot` and languages the spec froze in `resolveJobSpec`. Every field is optional and type-checked: a spec persisted without one (or with a malformed one) just omits it and the UI says "not recorded". No migration is needed.
+- `Job.translation` (`translation-summary.ts`, `translate`/`pipeline` only): `model` (OpenRouter id), `preset` (`{ id, name }` as named at creation), `targetLang`, `sourceLang`, read from the `PresetSnapshot` and languages the spec froze in `resolveJobSpec`; without a frozen `sourceLang` the language of the extracted track (`artifacts.extract`, the one the translation uses) fills it. `syncRisk` is the one frozen with an external subtitle (`subtitle.syncRisk` of `jobs:create`). Every field is optional and type-checked: a spec persisted without one (or with a malformed one) just omits it and the UI says "not recorded". No migration is needed.
 - `Job.memory` (`jobMemoryMode`).
 
 ## Retry, cancel, remove

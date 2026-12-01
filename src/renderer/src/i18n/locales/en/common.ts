@@ -353,13 +353,10 @@ export const common = {
       run: 'Translation'
     },
     review: {
-      heading: 'Review the cost before translating',
-      body: 'Nothing goes to the AI until you confirm.',
       noEstimate: 'Estimate not available',
       nothing: 'All cached',
       empty: 'Nothing to send',
       dynamic: 'Variable price',
-      approx: 'approximate token count',
       quota: "The free model's daily quota may not be enough for every file.",
       pending_one:
         '{{count, number}} file still being prepared. It shows up here when its estimate is ready.',
@@ -509,11 +506,8 @@ export const common = {
     detail: {
       progress_one: '{{done, number}} of {{count, number}} done',
       progress_other: '{{done, number}} of {{count, number}} done',
-      awaiting_one: '{{count, number}} file is waiting for your confirmation.',
-      awaiting_other: '{{count, number}} files are waiting for your confirmation.',
-      cost: 'Estimated total: US$ {{low}} – {{high}}',
-      costUnknown: 'Some files use a variable-price model, so the total is unknown.',
       confirmAll: 'Translate all',
+      generateAll: 'Create subtitles',
       cancelAll: 'Cancel all',
       openQueue: 'Open in the queue',
       another: 'Translate other files',
@@ -725,8 +719,6 @@ export const common = {
     }
   },
   preflight: {
-    heading: 'Review before translating',
-    lines: 'Lines',
     parts_one: '{{count, number}} request',
     parts_other: '{{count, number}} requests',
     tokens: 'Tokens',
@@ -735,12 +727,27 @@ export const common = {
     cost: 'Estimated cost',
     costRange: 'US$ {{low}} – {{high}}',
     free: 'Free',
-    dynamic: 'Variable price. Only tokens are estimated.',
+    variable: 'Variable price',
+    variableHint: 'Only the tokens are estimated.',
     approximate: 'Approximate. This model counts tokens differently.',
     model: 'Model {{model}}, prices from {{date}}',
-    nothing: 'Everything is already cached, so nothing goes to the AI.',
+    zero_one: 'The only line is already translated. Nothing goes to the AI, at no cost.',
+    zero_other:
+      'All {{count, number}} lines are already translated. Nothing goes to the AI, at no cost.',
+    zeroEmpty: 'This file has no lines to translate. No cost.',
+    toAi_one: '{{count, number}} line goes to the AI',
+    toAi_other: '{{count, number}} lines go to the AI',
+    recalculating: 'Recalculating the cost…',
+    skipCache: 'Translate again without the cache',
+    useCache: 'Use the cache',
     cacheSkipped: 'Cache ignored',
-    nothingToTranslate: 'This file has no lines to translate.',
+    details: 'Details',
+    generate: 'Create subtitle',
+    adjust: 'Back to adjust',
+    manageModels: 'Manage models',
+    autoSource: 'Auto',
+    syncRisk:
+      'This subtitle was not recognized as made for this file and may be out of sync. BakaSub does not adjust timing.',
     quotaShort_one:
       'Needs ~{{count, number}} free request and {{remaining, number}} are left today. If the limit runs out, what was translated is saved.',
     quotaShort_other:
@@ -876,7 +883,8 @@ export const common = {
   },
   coverage: {
     heading: 'Not translated',
-    keptHeading: 'Lines kept as is',
+    kept_one: '{{count, number}} line kept in the original',
+    kept_other: '{{count, number}} lines kept in the original',
     showSkipped: 'Show lines with nothing to translate',
     hideSkipped: 'Hide them',
     line: 'Line {{line}}',

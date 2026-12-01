@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { JobManager } from '../../jobs/job-manager'
-import { JobCreateRequestSchema, jobMemoryModeSchema } from '../../jobs/job-spec'
+import { JobCreateRequestSchema, jobMemoryModeSchema, modelIdSchema } from '../../jobs/job-spec'
 import { createHandler } from '../create-handler'
 
 const byId = z.object({ id: z.string().min(1).max(64) })
@@ -20,6 +20,10 @@ export function registerJobHandlers(deps: { jobs: JobManager }): void {
   createHandler('jobs:set-memory', {
     input: byId.extend({ memory: jobMemoryModeSchema }),
     handle: ({ id, memory }) => deps.jobs.setMemory(id, memory)
+  })
+  createHandler('jobs:set-model', {
+    input: byId.extend({ model: modelIdSchema }),
+    handle: ({ id, model }) => deps.jobs.setModel(id, model)
   })
   createHandler('jobs:confirm', { input: byId, handle: ({ id }) => deps.jobs.confirm(id) })
   createHandler('jobs:dismiss-consistency', {

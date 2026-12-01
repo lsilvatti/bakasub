@@ -126,6 +126,8 @@ function setup(
   confirm: ReturnType<typeof vi.fn>
   setMemory: ReturnType<typeof vi.fn>
   retry: ReturnType<typeof vi.fn>
+  cancel: ReturnType<typeof vi.fn>
+  remove: ReturnType<typeof vi.fn>
   subtitleSearch: ReturnType<typeof vi.fn>
   subtitleDownload: ReturnType<typeof vi.fn>
   update: (over: Partial<Job>) => void
@@ -152,6 +154,11 @@ function setup(
     current = { ...current, status: 'queued', progress: { step: 'preflight' } }
     return { ok: true as const, data: current }
   })
+  const cancel = vi.fn(async () => {
+    current = { ...current, status: 'cancelled' }
+    return { ok: true as const, data: current }
+  })
+  const remove = vi.fn(() => ok({ removed: true as const }))
   const subtitleSearch = vi.fn((req: SubtitleSearchRequest) =>
     ok({
       query: req.query ?? 'Show',
@@ -193,6 +200,8 @@ function setup(
       confirm,
       setMemory,
       retry,
+      cancel,
+      remove,
       get: () => ok(current),
       preflight: () => ok({ estimate: preflightEstimate, coverage })
     },
@@ -278,6 +287,8 @@ function setup(
     confirm,
     setMemory,
     retry,
+    cancel,
+    remove,
     subtitleSearch,
     subtitleDownload,
     update: (over) => {
@@ -334,10 +345,9 @@ describe('Translate a file', () => {
       confirmBeforeTranslate: true
     })
 
-    expect(await screen.findByText('Sent to the AI')).toBeTruthy()
-    expect(screen.getByText('280')).toBeTruthy()
+    expect(await screen.findByText('280 lines go to the AI · 20 from the cache')).toBeTruthy()
     expect(screen.getByText('US$ 0.036 – 0.041')).toBeTruthy()
-    expect(screen.getByText('Lines kept as is')).toBeTruthy()
+    expect(screen.getByText('1 line kept in the original')).toBeTruthy()
     expect(screen.getByText(/Karaoke line/)).toBeTruthy()
 
     await userEvent.click(screen.getByRole('button', { name: 'Translate' }))
@@ -361,6 +371,28 @@ describe('Translate a file', () => {
     expect(screen.getByText(/Paused after a rate limit · \d s/)).toBeTruthy()
   })
 
+  it('goes back from the cost review to the wizard with the choices kept', async () => {
+    const { create, cancel, remove } = setup('/subs/ep01.en.srt')
+    await openSingle()
+    await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
+    await next()
+    await userEvent.type(
+      await screen.findByLabelText('Notes for the translator (optional)'),
+      'Elf mage'
+    )
+    await next()
+    await userEvent.click(await screen.findByRole('button', { name: 'Estimate cost' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Back to adjust' }))
+
+    expect(await screen.findByRole('heading', { name: 'Where to save' })).toBeTruthy()
+    expect(cancel).toHaveBeenCalledWith('j1')
+    expect(remove).toHaveBeenCalledWith('j1')
+    await userEvent.click(screen.getByRole('button', { name: 'Estimate cost' }))
+    expect(create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ source: '/subs/ep01.en.srt', notes: 'Elf mage' })
+    )
+  })
+
   it('ignore the cache: wizard, preflight review (re-estimate) and retry', async () => {
     const { fake, create, setMemory, retry, update } = setup('/subs/ep01.en.srt')
     await openSingle()
@@ -376,12 +408,10 @@ describe('Translate a file', () => {
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ memory: 'skip' }))
 
     // Review: the estimate says the cache is ignored; switching back re-estimates.
-    expect(await screen.findByText('Cache ignored')).toBeTruthy()
-    expect(screen.getByText('Without cache')).toBeTruthy()
-    const review = screen.getByRole('checkbox', { name: 'Ignore the cache' })
-    expect(review.getAttribute('aria-checked')).toBe('true')
-    await userEvent.click(review)
+    await userEvent.click(await screen.findByRole('button', { name: 'Use the cache' }))
     expect(setMemory).toHaveBeenCalledWith('j1', 'use')
+    expect(await screen.findByText('Recalculating the cost…')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Translate' })).toHaveProperty('disabled', true)
 
     // Failed: the retry starts from the job's choice and can switch it.
     update({ status: 'failed', memory: 'skip', error: { code: 'LLM_UNAVAILABLE', message: 'x' } })

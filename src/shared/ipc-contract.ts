@@ -483,6 +483,14 @@ export interface SubtitleCleanupReport {
   changedCues: number
 }
 
+/**
+ * A downloaded subtitle that was not recognized as made for the video (no hash match), so it may
+ * be out of sync. `frameRates` only when both are known and differ.
+ */
+export interface SubtitleSyncRisk {
+  frameRates?: { subtitle: number; video: number }
+}
+
 /** Pedido do renderer. Caminhos vêm do diálogo/drag & drop e são revalidados no Main. */
 export type JobCreateRequest =
   | {
@@ -532,7 +540,7 @@ export type JobCreateRequest =
       source: string
       /** Exactly one of `trackId` and `subtitle` (a subtitle from outside the video). */
       trackId?: number
-      subtitle?: { path: string; language?: string }
+      subtitle?: { path: string; language?: string; syncRisk?: SubtitleSyncRisk }
       /** Padrão: `translation.defaultPresetId`. */
       presetId?: string
       /** Id OpenRouter. Padrão: `translation.defaultModel`. */
@@ -732,8 +740,13 @@ export interface JobTranslationSummary {
   /** Preset as it was named when the job was created. */
   preset?: { id: string; name: string }
   targetLang?: string
-  /** Absent = detected from the file/track when the job ran (or left to the model). */
+  /**
+   * The language of the source: frozen in the spec, else the one of the extracted track. Absent =
+   * unknown (left to the model).
+   */
   sourceLang?: string
+  /** The external subtitle may be out of sync with the video (see `SubtitleSyncRisk`). */
+  syncRisk?: SubtitleSyncRisk
 }
 
 export interface Job {
@@ -1266,6 +1279,11 @@ export interface IpcInvokeContract {
    * para de novo para confirmação, mesmo abaixo do limite de confirmação automática).
    */
   'jobs:set-memory': { req: { id: string; memory: JobMemoryMode }; res: Job }
+  /**
+   * Troca o modelo de um job em `awaiting-confirmation` (o preset congelado não muda no resto):
+   * refaz só o preflight, como `jobs:set-memory`.
+   */
+  'jobs:set-model': { req: { id: string; model: string }; res: Job }
   /** Esconde as sugestões de consistência de termos deste job (job terminal; não toca no preset). */
   'jobs:dismiss-consistency': { req: { id: string }; res: Job }
   /**
@@ -1373,6 +1391,7 @@ export const INVOKE_CHANNELS = [
   'jobs:cancel',
   'jobs:retry',
   'jobs:set-memory',
+  'jobs:set-model',
   'jobs:remove',
   'jobs:clear-completed',
   'dialog:open-folder',
@@ -1490,6 +1509,7 @@ export interface BakaSubApi {
     clearCompleted(): Promise<IpcResult<{ removed: string[] }>>
     confirm(id: string): Promise<IpcResult<Job>>
     setMemory(id: string, memory: JobMemoryMode): Promise<IpcResult<Job>>
+    setModel(id: string, model: string): Promise<IpcResult<Job>>
     dismissConsistency(id: string): Promise<IpcResult<Job>>
     preflight(
       id: string

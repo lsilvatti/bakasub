@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { FileText, Globe, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import type { SubtitleSyncRisk } from '@shared/ipc-contract'
 import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
 import { pickFile } from '@renderer/data/media'
@@ -15,6 +16,8 @@ export interface ExternalSubtitleValue {
   name: string
   origin: 'file' | 'opensubtitles'
   language?: string
+  /** A download not recognized as made for this video. */
+  syncRisk?: SubtitleSyncRisk
 }
 
 const baseName = (path: string): string => path.split(/[\\/]/).pop() ?? path

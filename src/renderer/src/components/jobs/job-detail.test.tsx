@@ -1,20 +1,45 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@renderer/i18n'
-import type { Job, JobStatus } from '@shared/ipc-contract'
+import type { Job, JobStatus, PreflightEstimate } from '@shared/ipc-contract'
 import { JobDetail } from './job-detail'
 
-const state = vi.hoisted(() => ({ job: undefined as Job | undefined }))
+const state = vi.hoisted(() => ({
+  job: undefined as Job | undefined,
+  estimate: undefined as PreflightEstimate | undefined
+}))
+type Callbacks = { onSuccess?: () => void }
 const idle = { mutate: vi.fn(), isPending: false }
+const action = {
+  mutate: vi.fn((_v: unknown, o?: Callbacks) => o?.onSuccess?.()),
+  isPending: false
+}
+const remove = {
+  mutate: vi.fn((_v: unknown, o?: Callbacks) => o?.onSuccess?.()),
+  isPending: false
+}
+const setModel = { mutate: vi.fn(), isPending: false }
 
 vi.mock('@renderer/data/jobs', async (importActual) => ({
   ...(await importActual<typeof import('@renderer/data/jobs')>()),
   useJob: () => ({ data: state.job, isError: false }),
-  usePreflight: () => ({ data: undefined }),
-  useJobAction: () => idle,
-  useRemoveJob: () => idle,
-  useSetJobMemory: () => idle
+  usePreflight: () => ({
+    data: state.estimate
+      ? { estimate: state.estimate, coverage: undefined, prompt: undefined }
+      : undefined,
+    isError: false
+  }),
+  useJobAction: () => action,
+  useRemoveJob: () => remove,
+  useSetJobMemory: () => idle,
+  useSetJobModel: () => setModel
+}))
+vi.mock('@renderer/data/settings', () => ({
+  useSettings: () => ({
+    data: { 'models.favorites': ['google/gemini-2.5-flash', 'acme/other'] }
+  })
 }))
 vi.mock('@renderer/data/models', () => ({
   useModels: () => ({
@@ -31,7 +56,9 @@ vi.mock('@tanstack/react-router', () => ({
 // The state-specific panels are tested on their own; here only the setup block matters.
 vi.mock('./job-progress', () => ({ JobProgress: () => null }))
 vi.mock('./job-result', () => ({ JobResult: () => null }))
-vi.mock('./preflight-review', () => ({ PreflightReview: () => null }))
+vi.mock('./preflight-review', () => ({
+  PreflightReview: ({ choices }: { choices?: React.ReactNode }) => <>{choices}</>
+}))
 vi.mock('./prompt-summary', () => ({ PromptSummary: () => null }))
 
 const job = (status: JobStatus, over: Partial<Job> = {}): Job => ({
@@ -59,14 +86,24 @@ const job = (status: JobStatus, over: Partial<Job> = {}): Job => ({
   ...over
 })
 
+const estimate = (toTranslate: number): PreflightEstimate => ({
+  model: { id: 'google/gemini-2.5-flash', pricing: null, catalogFetchedAt: null },
+  approximate: false,
+  lines: { total: 10, cached: 10 - toTranslate, toTranslate, copies: 0, chunks: 1 },
+  tokens: { input: { low: 1, high: 2 }, output: { low: 1, high: 2 } },
+  cost: null,
+  decision: 'needs-confirmation'
+})
+
 beforeEach(() => {
   state.job = undefined
+  state.estimate = undefined
+  vi.clearAllMocks()
 })
 afterEach(cleanup)
 
 describe('JobDetail translation setup', () => {
   const statuses: JobStatus[] = [
-    'awaiting-confirmation',
     'queued',
     'running',
     'completed',
@@ -170,5 +207,95 @@ describe('JobDetail retry memory option', () => {
     state.job = job('completed')
     render(<JobDetail id="j1" />)
     expect(option()).toBeNull()
+  })
+})
+
+describe('JobDetail cost review', () => {
+  const media = {
+    title: 'Frieren',
+    kind: 'series' as const,
+    episode: { season: 1, episode: 5, title: 'Phantoms' }
+  }
+  const review = (toTranslate = 4, over: Partial<Job> = {}): void => {
+    state.job = job('awaiting-confirmation', { media, ...over })
+    state.estimate = estimate(toTranslate)
+  }
+
+  it('titles the episode, with the file name below and nothing about the queue state', () => {
+    review()
+    render(<JobDetail id="j1" />)
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Frieren · S01E05')
+    expect(screen.getByTitle('Frieren - 05.mkv').textContent).toBe('Frieren - 05.mkv')
+    expect(document.body.textContent).not.toMatch(
+      /Waiting for your confirmation|Added on|Video translation/
+    )
+  })
+
+  it('titles a file without a recognized title with its name, once', () => {
+    review(4, { media: undefined })
+    render(<JobDetail id="j1" />)
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Frieren - 05.mkv')
+    expect(screen.getAllByTitle('Frieren - 05.mkv')).toHaveLength(1)
+  })
+
+  it('puts model, preset and language codes in one line', () => {
+    review()
+    render(<JobDetail id="j1" />)
+    const line = screen.getByLabelText('Translation setup')
+    expect(within(line).getByRole('combobox', { name: 'Model' }).textContent).toBe(
+      'Google: Gemini 2.5 Flash'
+    )
+    expect(line.textContent).toContain('Frieren (custom)')
+    expect(line.textContent).toContain('JA → PT-BR')
+    expect(within(line).getByText('Manage models')).toBeTruthy()
+  })
+
+  it('says the source is automatic when it is unknown', () => {
+    review(4, { translation: { model: 'acme/other', targetLang: 'pt-BR' } })
+    render(<JobDetail id="j1" />)
+    expect(screen.getByLabelText('Translation setup').textContent).toContain('Auto → PT-BR')
+  })
+
+  it('offers Translate when something goes to the AI, with a neutral Cancel', async () => {
+    review()
+    render(<JobDetail id="j1" />)
+    expect(screen.queryByRole('button', { name: 'Cancel job' })).toBeNull()
+    expect(screen.queryByText('Show logs')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Back to adjust' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Translate' }))
+    expect(action.mutate.mock.calls[0][0]).toMatchObject({ action: 'confirm' })
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(action.mutate.mock.calls[1][0]).toMatchObject({ action: 'cancel' })
+  })
+
+  it('offers to create the subtitle when nothing goes to the AI', () => {
+    review(0)
+    render(<JobDetail id="j1" />)
+    expect(screen.getByRole('button', { name: 'Create subtitle' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Translate' })).toBeNull()
+  })
+
+  it('links to the queue only from the wizard', () => {
+    review()
+    render(<JobDetail id="j1" showQueueLink />)
+    expect(screen.getByText('Open in Queue')).toBeTruthy()
+  })
+
+  it('going back to adjust cancels and removes the job, then returns its choices', async () => {
+    review(4, { memory: 'skip' })
+    const onAdjust = vi.fn()
+    render(<JobDetail id="j1" onAdjust={onAdjust} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Back to adjust' }))
+    expect(action.mutate.mock.calls[0][0]).toMatchObject({ id: 'j1', action: 'cancel' })
+    expect(remove.mutate.mock.calls[0][0]).toBe('j1')
+    expect(onAdjust).toHaveBeenCalledWith(expect.objectContaining({ memory: 'skip' }))
+  })
+
+  it('confirm waits for the estimate, but cancel does not', () => {
+    review()
+    state.estimate = undefined
+    render(<JobDetail id="j1" />)
+    expect(screen.getByRole('button', { name: 'Translate' })).toHaveProperty('disabled', true)
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveProperty('disabled', false)
   })
 })

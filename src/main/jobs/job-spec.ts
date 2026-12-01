@@ -10,6 +10,7 @@ import type {
   OutputMode,
   Preset,
   SubtitleCleanupOptions,
+  SubtitleSyncRisk,
   SubtitleTextFormat
 } from '../../shared/ipc-contract'
 import { formatFromPath } from './steps/subtitle-io'
@@ -109,6 +110,7 @@ export interface ExternalSubtitleSpec {
   readonly size: number
   readonly format: SubtitleTextFormat
   readonly includeInMux: boolean
+  readonly syncRisk?: SubtitleSyncRisk
 }
 
 export type JobSpec =
@@ -171,6 +173,11 @@ export const jobMemoryModeSchema = z.enum(['use', 'skip']) satisfies z.ZodType<J
 
 const path = z.string().min(1).max(4096)
 const lang = z.string().min(1).max(64)
+export const modelIdSchema = z.string().trim().min(1).max(200)
+const frameRate = z.number().positive().max(1000)
+const syncRisk = z.object({
+  frameRates: z.object({ subtitle: frameRate, video: frameRate }).optional()
+}) satisfies z.ZodType<SubtitleSyncRisk>
 const trackId = z.number().int().min(0).max(10_000)
 const episodeNumber = z.number().int().min(0).max(9999)
 const mediaRequest = z.object({
@@ -200,7 +207,7 @@ export const JobCreateRequestSchema = z.discriminatedUnion('kind', [
     kind: z.literal('translate'),
     source: path,
     presetId: z.string().min(1).max(64).optional(),
-    model: z.string().trim().min(1).max(200).optional(),
+    model: modelIdSchema.optional(),
     notes: z.string().max(MAX_USER_NOTES).optional(),
     media: mediaRequest.optional(),
     targetLang: lang.optional(),
@@ -232,9 +239,11 @@ export const JobCreateRequestSchema = z.discriminatedUnion('kind', [
     kind: z.literal('pipeline'),
     source: path,
     trackId: trackId.optional(),
-    subtitle: z.object({ path, language: lang.optional() }).optional(),
+    subtitle: z
+      .object({ path, language: lang.optional(), syncRisk: syncRisk.optional() })
+      .optional(),
     presetId: z.string().min(1).max(64).optional(),
-    model: z.string().trim().min(1).max(200).optional(),
+    model: modelIdSchema.optional(),
     notes: z.string().max(MAX_USER_NOTES).optional(),
     media: mediaRequest.optional(),
     targetLang: lang.optional(),
@@ -406,7 +415,8 @@ async function pipelineOrigin(
         path: f.path,
         size: f.size,
         format: formatFromPath(f.path),
-        includeInMux: mode !== 'subtitle' && (req.options?.includeSourceSubtitle ?? false)
+        includeInMux: mode !== 'subtitle' && (req.options?.includeSourceSubtitle ?? false),
+        ...(req.subtitle.syncRisk ? { syncRisk: req.subtitle.syncRisk } : {})
       }
     },
     sourceLang: optionalLang(req.subtitle.language) ?? langFromFilename(f.path)

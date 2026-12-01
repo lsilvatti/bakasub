@@ -1,13 +1,29 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, type RenderResult } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '@renderer/i18n'
-import type { CoverageEntry, CoverageReport, PreflightEstimate } from '@shared/ipc-contract'
+import type {
+  CoverageEntry,
+  CoverageReport,
+  PreflightEstimate,
+  PromptSummary,
+  SubtitleInspection
+} from '@shared/ipc-contract'
+import { subtitleInspection } from '@renderer/test/fixtures'
 import { PreflightReview } from './preflight-review'
+
+const file = vi.hoisted(() => ({ inspection: undefined as SubtitleInspection | undefined }))
+vi.mock('@renderer/data/media', () => ({
+  useInspectSubtitle: () => ({ data: file.inspection, isPending: false, isError: false })
+}))
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ children }: { children: React.ReactNode }) => <a href="#">{children}</a>
+}))
 
 afterEach(async () => {
   cleanup()
+  file.inspection = undefined
   await i18n.changeLanguage('en')
 })
 
@@ -60,102 +76,236 @@ const coverage = (over: Partial<CoverageReport> = {}): CoverageReport => ({
   ...over
 })
 
-describe('PreflightReview', () => {
-  it('counts the lines once', () => {
-    render(<PreflightReview estimate={estimate()} coverage={coverage()} />)
-    expect(screen.getByText('Sent to the AI')).toBeTruthy()
-    expect(screen.getAllByText('308')).toHaveLength(1)
-    expect(screen.getAllByText('412')).toHaveLength(1)
-    expect(document.body.textContent).not.toMatch(/to translate\b.*\d|go to the AI|389 of/)
+const show = (props: Partial<React.ComponentProps<typeof PreflightReview>> = {}): RenderResult =>
+  render(<PreflightReview estimate={estimate()} coverage={coverage()} {...props} />)
+
+const openDetails = (): Promise<void> =>
+  userEvent.click(screen.getByRole('button', { name: 'Details' }))
+
+const page = (): string => document.body.textContent ?? ''
+
+const cached = estimate({ cached: 389, toTranslate: 0, copies: 0, chunks: 0 })
+
+const prompt = (unavailable?: string): PromptSummary => ({
+  system: 'You translate subtitles.',
+  systemTokens: 120,
+  glossaryEntries: 0,
+  style: true,
+  media: {
+    tmdb: false,
+    episode: false,
+    notes: false,
+    ...(unavailable ? { unavailable } : {})
+  }
+})
+
+describe('PreflightReview with a cost', () => {
+  it('shows the cost and one line of the funnel, with the rest collapsed', async () => {
+    show({ logsJobId: 'j1' })
+    expect(screen.getByText('US$ 0.040 – 0.060')).toBeTruthy()
+    expect(screen.getByText('308 lines go to the AI · 58 from the cache · 23 repeats')).toBeTruthy()
+    const toggle = screen.getByRole('button', { name: 'Details' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(page()).not.toMatch(/41,800|11 requests|google\/gemini|Show logs/)
+
+    await openDetails()
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText(/41,800/)).toBeTruthy()
+    expect(screen.getByText(/11 requests/)).toBeTruthy()
+    expect(screen.getByText(/google\/gemini-2.5-flash/)).toBeTruthy()
+    // The whole funnel, adding up to the lines in the file.
+    expect(screen.getByText('Lines in the file').parentElement?.textContent).toBe(
+      'Lines in the file412'
+    )
+    expect(screen.getByRole('link', { name: 'Show logs' })).toBeTruthy()
   })
 
-  it('shows tokens and cost in the app language, not the system one', async () => {
-    const { unmount } = render(<PreflightReview estimate={estimate()} coverage={coverage()} />)
-    expect(screen.getByText('US$ 0.040 – 0.060')).toBeTruthy()
-    expect(screen.getByText(/41,800/)).toBeTruthy()
-    unmount()
+  it('formats money and tokens in the app language, not the system one', async () => {
     await i18n.changeLanguage('pt-BR')
-    render(<PreflightReview estimate={estimate()} coverage={coverage()} />)
+    show()
     expect(screen.getByText('US$ 0,040 – 0,060')).toBeTruthy()
+    expect(screen.getByText('308 falas vão para a IA · 58 do cache · 23 repetidas')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Detalhes' }))
     expect(screen.getByText(/41\.800/)).toBeTruthy()
   })
 
-  it('nothing to send because everything is cached', () => {
-    render(
-      <PreflightReview
-        estimate={estimate({ cached: 389, toTranslate: 0, copies: 0, chunks: 0 })}
-        coverage={coverage()}
-      />
-    )
-    expect(screen.getByText(/already cached/)).toBeTruthy()
-    expect(screen.getByText('From the cache')).toBeTruthy()
-    expect(screen.queryByText('Sent to the AI')).toBeNull()
-    expect(screen.queryByText('Estimated cost')).toBeNull()
+  it('a free model costs nothing', () => {
+    show({
+      estimate: estimate(
+        {},
+        {
+          model: { id: 'a/b:free', pricing: { prompt: 0, completion: 0 }, catalogFetchedAt: null },
+          cost: { low: 0, high: 0 }
+        }
+      )
+    })
+    expect(screen.getByText('Free')).toBeTruthy()
+    expect(page()).not.toContain('US$')
   })
 
-  it('nothing to send because the file has no text, without blaming the cache', () => {
-    render(
-      <PreflightReview
-        estimate={estimate({
-          total: 0,
-          cached: 0,
-          toTranslate: 0,
-          copies: 0,
-          chunks: 0,
-          skipped: 22,
-          untranslated: 0
-        })}
-        coverage={coverage({
-          totals: { cues: 22, blocks: 0, translatable: 0, skipped: 22, untranslated: 0 },
-          entries: []
-        })}
-      />
-    )
-    expect(screen.getByText(/no lines to translate/)).toBeTruthy()
-    expect(screen.queryByText(/translation cache/)).toBeNull()
+  it('a variable price says so instead of showing a number', () => {
+    show({
+      estimate: estimate(
+        {},
+        { model: { id: 'a/auto', pricing: null, catalogFetchedAt: null }, cost: null }
+      )
+    })
+    expect(screen.getByText('Variable price')).toBeTruthy()
+    expect(screen.getByText('Only the tokens are estimated.')).toBeTruthy()
   })
 
-  it('cache ignored', () => {
-    render(
-      <PreflightReview
-        estimate={estimate({ cached: 0, toTranslate: 366 }, { memory: 'skip' })}
-        coverage={coverage()}
-      />
-    )
-    expect(screen.getByText('Cache ignored')).toBeTruthy()
-    expect(screen.queryByText('From the cache')).toBeNull()
+  it.each([
+    [false, /Needs ~11 free requests/],
+    [null, /could not be checked/]
+  ])('a free quota that is short or unknown shows without opening anything', (enough, text) => {
+    show({
+      estimate: estimate(
+        {},
+        {
+          freeQuota: {
+            limit: 50,
+            used: 45,
+            remaining: enough === null ? null : 5,
+            requests: 11,
+            enough
+          } as never
+        }
+      )
+    })
+    expect(screen.getByText(text)).toBeTruthy()
   })
 
-  it('truncated coverage: counts stay complete and the list says what it left out', async () => {
-    render(
-      <PreflightReview
-        estimate={estimate({ total: 389, skipped: 900, untranslated: 1 })}
-        coverage={coverage({
-          totals: { cues: 1290, blocks: 0, translatable: 389, skipped: 900, untranslated: 1 },
-          entries: [entry('untranslated', 1), entry('skipped', 2)],
-          truncated: true
-        })}
-      />
-    )
-    expect(screen.getByText('1,290')).toBeTruthy()
-    expect(screen.getByText('900')).toBeTruthy()
-    // Every line kept as is is listed: nothing is missing yet.
-    expect(screen.queryByText(/are listed/)).toBeNull()
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Show lines with nothing to translate' })
-    )
-    expect(screen.getByText('Showing 2 of 901.')).toBeTruthy()
+  it('a quota that is enough stays in the details', async () => {
+    show({
+      estimate: estimate(
+        {},
+        { freeQuota: { limit: 50, used: 1, remaining: 49, requests: 11, enough: true } as never }
+      )
+    })
+    expect(page()).not.toContain('49 of 50')
+    await openDetails()
+    expect(screen.getByText(/49 of 50 free requests left today/)).toBeTruthy()
+  })
+
+  it('warns that the TMDB details will not be sent, outside the details', () => {
+    show({ prompt: prompt('TMDB_UNAVAILABLE') })
+    expect(screen.getByRole('alert').textContent).toContain('TMDB details could not be fetched')
+    expect(page()).not.toContain('What the AI receives')
+  })
+
+  it('shows what the AI receives only in the details', async () => {
+    show({ prompt: prompt() })
+    expect(screen.queryByText('What the AI receives')).toBeNull()
+    await openDetails()
+    expect(screen.getByText('What the AI receives')).toBeTruthy()
+  })
+
+  it('while re-estimating, the old cost is not shown', () => {
+    show({ recalculating: true })
+    expect(screen.getByText('Recalculating the cost…')).toBeTruthy()
+    expect(page()).not.toContain('US$')
+    expect(page()).not.toContain('go to the AI')
   })
 })
 
-describe('PreflightReview of a cleaned subtitle', () => {
-  it('counts what the cleanup removed and changed', () => {
-    render(
-      <PreflightReview
-        estimate={estimate({}, { cleanup: { removedCues: 5, changedCues: 9 } })}
-        coverage={coverage()}
-      />
+describe('PreflightReview cache choice', () => {
+  it('offers to translate again when something comes from the cache', async () => {
+    const onMemory = vi.fn()
+    show({ onMemory })
+    await userEvent.click(screen.getByRole('button', { name: 'Translate again without the cache' }))
+    expect(onMemory).toHaveBeenCalledWith('skip')
+  })
+
+  it('says what ignoring the cache does and offers to use it again', async () => {
+    const onMemory = vi.fn()
+    show({
+      onMemory,
+      estimate: estimate({ cached: 0, toTranslate: 366 }, { memory: 'skip' })
+    })
+    expect(screen.getByText(/new translations replace the cached ones/)).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Use the cache' }))
+    expect(onMemory).toHaveBeenCalledWith('use')
+  })
+
+  it('has nothing to offer when the cache holds none of the lines', () => {
+    show({ onMemory: vi.fn(), estimate: estimate({ cached: 0 }) })
+    expect(screen.queryByRole('button', { name: /cache/ })).toBeNull()
+  })
+})
+
+describe('PreflightReview at no cost', () => {
+  it('everything cached: one sentence, no funnel and no details', () => {
+    show({ estimate: cached, onMemory: vi.fn(), prompt: prompt('TMDB_UNAVAILABLE') })
+    expect(
+      screen.getByText('All 389 lines are already translated. Nothing goes to the AI, at no cost.')
+    ).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Details' })).toBeNull()
+    expect(page()).not.toMatch(/Estimated cost|go to the AI|What the AI receives|google\//)
+    // Nothing goes to the AI, so missing TMDB details change nothing.
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Translate again without the cache' })).toBeTruthy()
+  })
+
+  it('a file with no text says so, without blaming the cache', () => {
+    show({
+      estimate: estimate({
+        total: 0,
+        cached: 0,
+        toTranslate: 0,
+        copies: 0,
+        chunks: 0,
+        skipped: 22,
+        untranslated: 0
+      }),
+      coverage: coverage({
+        totals: { cues: 22, blocks: 0, translatable: 0, skipped: 22, untranslated: 0 },
+        entries: []
+      }),
+      onMemory: vi.fn()
+    })
+    expect(screen.getByText('This file has no lines to translate. No cost.')).toBeTruthy()
+    expect(page()).not.toMatch(/cache/i)
+  })
+})
+
+describe('PreflightReview lines left out', () => {
+  it('lists the lines kept in the original with line, timecode, reason and text', () => {
+    const kept = {
+      ...entry('untranslated', 42),
+      location: { line: 42, endLine: 42, startMs: 61000 }
+    }
+    show({ coverage: coverage({ entries: [kept, entry('skipped', 2)] }) })
+    expect(screen.getByText('1 line kept in the original')).toBeTruthy()
+    const item = screen.getByText('line 42').closest('li')!
+    expect(item.textContent).toContain('Line 42')
+    expect(item.textContent).toContain('00:01:01')
+    expect(item.textContent).toContain('Karaoke')
+    expect(screen.queryByText('line 2')).toBeNull()
+  })
+
+  it('shows the lines with nothing to translate on request, in the details', async () => {
+    show({
+      estimate: estimate({ total: 389, skipped: 900, untranslated: 1 }),
+      coverage: coverage({
+        totals: { cues: 1290, blocks: 0, translatable: 389, skipped: 900, untranslated: 1 },
+        entries: [entry('untranslated', 1), entry('skipped', 2)],
+        truncated: true
+      })
+    })
+    // Every line kept as is is listed: nothing is missing yet.
+    expect(screen.queryByText(/Showing/)).toBeNull()
+    await openDetails()
+    expect(screen.getByText('1,290')).toBeTruthy()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Show lines with nothing to translate' })
     )
+    expect(screen.getByText('line 2')).toBeTruthy()
+    expect(screen.getByText('Showing 1 of 900.')).toBeTruthy()
+  })
+
+  it('counts what the cleanup removed and changed', async () => {
+    show({ estimate: estimate({}, { cleanup: { removedCues: 5, changedCues: 9 } }) })
+    await openDetails()
     // 389 translatable + 22 + 1 left after the cleanup, plus the 5 it removed.
     expect(screen.getByText('Lines in the file').parentElement?.textContent).toBe(
       'Lines in the file417'
@@ -164,5 +314,35 @@ describe('PreflightReview of a cleaned subtitle', () => {
       'Removed by cleanup5'
     )
     expect(screen.getByText('9 lines changed by cleanup')).toBeTruthy()
+  })
+})
+
+describe('PreflightReview of the source file', () => {
+  it('warns that a downloaded subtitle may be out of sync', () => {
+    show({ syncRisk: {} })
+    expect(screen.getByRole('status').textContent).toContain('may be out of sync')
+  })
+
+  it('names both frame rates when they differ, also at no cost', () => {
+    show({ estimate: cached, syncRisk: { frameRates: { subtitle: 25, video: 23.976 } } })
+    expect(screen.getByRole('status').textContent).toContain(
+      'subtitle at 25 fps, video at 23.976 fps'
+    )
+  })
+
+  it('a doubtful encoding shows without opening the details', () => {
+    file.inspection = subtitleInspection({
+      encoding: { name: 'windows-1252', confidence: 'low', score: 0.31, bom: false, eol: 'crlf' }
+    })
+    show({ inspectPath: '/a.srt' })
+    expect(screen.getByRole('alert').textContent).toContain('Uncertain encoding')
+  })
+
+  it('a clean file keeps its encoding in the details', async () => {
+    file.inspection = subtitleInspection()
+    show({ inspectPath: '/a.srt' })
+    expect(screen.queryByText('UTF-8')).toBeNull()
+    await openDetails()
+    expect(screen.getByText('UTF-8')).toBeTruthy()
   })
 })

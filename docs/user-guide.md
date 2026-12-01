@@ -71,12 +71,17 @@ ASS and SSA subtitles are not cleaned, so their positioning stays intact: the op
 
 ## Cost review and confirmation
 
-Before anything is billed, each translation stops at **awaiting confirmation** and shows:
+Before anything is billed, each translation stops at **awaiting confirmation**. The screen has one thing that matters, the cost, and one primary action:
 
-- one **line count** that adds up: lines in the file, removed by cleanup, nothing to translate, kept as is, from the cache, repeats (identical lines, translated once) and sent to the AI; parts with no lines are not shown. The lines the [cleanup](#subtitle-cleanup) changed are counted apart. Then the number of requests and tokens;
-- an estimated **cost range** (for a model with a variable price only tokens are shown), the model and the date of the price catalog; a note when the model counts tokens differently (the estimate is approximate);
-- a **coverage report**: which lines will _not_ be translated and why (lines with no letters such as `♪♪`, ASS drawings, karaoke lines, unreadable blocks, text that looks like an internal marker). Untranslated lines are kept as they are, never silently dropped;
-- for subtitle files, the detected **encoding** and its confidence, and syntax problems found in the file (and which were fixed automatically on export).
+- **With a cost**: the estimated **cost range** (or "Free", or "Variable price" when only tokens can be estimated) in large type, then one line with the lines that go to the AI, from the cache and repeated. **Translate** confirms; **Cancel** drops the job.
+- **At no cost** (every line already in the cache, or no lines to translate): one sentence says so, and the button is **Create subtitle**.
+- **Choices on one line**: model, preset and languages (`EN → PT-BR`; the source is the language of the track, or "Auto" when unknown). The model can be changed here, from your favorites: the estimate is redone. **Manage models** opens the Models page.
+- **Cache**: "Translate again without the cache" re-estimates with every line going to the AI, and the new translations replace the saved ones; the new cost is shown before you confirm. "Use the cache" goes back. This is the only place the option lives. In a batch it applies to every file.
+- **Warnings, only when there is something to say**: free quota short or unknown; TMDB details that could not be fetched; a subtitle from OpenSubtitles that may be out of sync (no "Made for this file" mark, or a different frame rate); a doubtful encoding or syntax problems in the subtitle file; the **lines kept in the original**, with line, timecode, reason and text. Untranslated lines are kept as they are, never silently dropped.
+- **Details**, collapsed: the full **line count** that adds up (lines in the file, removed by cleanup, nothing to translate, kept as is, from the cache, repeats, sent to the AI), requests and tokens, the model and the date of the price catalog, a note when the model counts tokens differently (the estimate is approximate), what the AI receives, the encoding of the subtitle file, the lines with nothing to translate (` ♪♪`, ASS drawings…) and the logs.
+- **Back to adjust**, when you came from the wizard: drops the job, which had sent nothing, and returns to the wizard with your choices.
+
+A batch has the same screen: the total cost and **Translate all** first, then the files.
 
 You can set a threshold in Settings → General to continue without asking when the maximum estimated cost is below a value. Jobs awaiting confirmation survive restarts.
 

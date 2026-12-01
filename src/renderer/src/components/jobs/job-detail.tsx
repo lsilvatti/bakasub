@@ -16,6 +16,7 @@ import {
   usePreflight,
   useRemoveJob,
   useSetJobMemory,
+  useSetJobModel,
   type JobAction
 } from '@renderer/data/jobs'
 import { errorMessage } from '@renderer/i18n/error-message'
@@ -23,8 +24,8 @@ import { episodeCode } from '@renderer/lib/episode'
 import { JobProgress } from './job-progress'
 import { JobResult } from './job-result'
 import { JobSetup } from './job-setup'
+import { JobReview } from './job-review'
 import { MemoryOption } from './memory-option'
-import { PreflightReview } from './preflight-review'
 import { PromptSummary } from './prompt-summary'
 
 /** The "do it again" label of the wizard that created the job. */
@@ -45,13 +46,14 @@ const when = (iso: string, lang: string): string => {
 }
 
 /**
- * One job, whatever its state: preflight review (confirm/cancel), live progress, or the result.
+ * One job, whatever its state: cost review (`JobReview`), live progress, or the result.
  * Used by the wizard (after creating) and by the queue inspector.
  */
 export function JobDetail({
   id,
   onAnother,
   onRemoved,
+  onAdjust,
   showQueueLink = false,
   inspectPath
 }: {
@@ -59,6 +61,8 @@ export function JobDetail({
   /** Wizard: "Translate/Extract/Mux another…" once the job is over (label follows `job.kind`). */
   onAnother?: () => void
   onRemoved?: () => void
+  /** Wizard: the user left the cost review to change the choices; the job no longer exists. */
+  onAdjust?: (job: Job) => void
   showQueueLink?: boolean
   /** Wizard: the subtitle file behind the job, for the encoding and parser check. */
   inspectPath?: string
@@ -74,6 +78,9 @@ export function JobDetail({
   const action = useJobAction()
   const remove = useRemoveJob()
   const setMemory = useSetJobMemory()
+  const setModel = useSetJobModel()
+  // The review on screen while a change replaces its job or its estimate, so it does not blink.
+  const [held, setHeld] = useState<{ review: typeof preflight.data; leaving: boolean } | null>(null)
   const [retryChoice, setRetryMemory] = useState<JobMemoryMode | null>(null)
   const act = (a: JobAction, memory?: JobMemoryMode): void =>
     action.mutate(
@@ -85,8 +92,27 @@ export function JobDetail({
         onError: (err) => toast.error(errorMessage(err))
       }
     )
-  const changeMemory = (memory: JobMemoryMode): void =>
-    setMemory.mutate({ id, memory }, { onError: (err) => toast.error(errorMessage(err)) })
+  const fail = (err: Error): void => {
+    setHeld(null)
+    toast.error(errorMessage(err))
+  }
+  const holdReview = (leaving = false): void => setHeld({ review: preflight.data, leaving })
+  const changeMemory = (memory: JobMemoryMode): void => {
+    holdReview()
+    setMemory.mutate({ id, memory }, { onError: fail })
+  }
+  const changeModel = (model: string): void => {
+    holdReview()
+    setModel.mutate({ id, model }, { onError: fail })
+  }
+  const holding =
+    held !== null &&
+    (held.leaving ||
+      setMemory.isPending ||
+      setModel.isPending ||
+      active ||
+      (waiting && !preflight.data))
+  if (held && !holding) setHeld(null)
 
   if (!job && query.isError) {
     const leave = onRemoved ?? onAnother
@@ -104,10 +130,46 @@ export function JobDetail({
     )
   }
   if (!job) return <p className="text-sm text-muted-foreground">{t('translate.starting')}</p>
-  const busy = action.isPending || remove.isPending || setMemory.isPending
+  const busy = action.isPending || remove.isPending
   // Retry: starts from the job's original choice; the user may switch it before retrying.
   const retryable = translates && RETRYABLE_STATUSES.has(job.status) && !retryReturnsToReview(job)
   const retryMemory = retryChoice ?? job.memory ?? 'use'
+
+  if (waiting || holding) {
+    const adjust = onAdjust
+    return (
+      <JobReview
+        job={job}
+        review={(holding ? held.review : preflight.data) ?? undefined}
+        error={preflight.isError ? errorMessage(preflight.error) : undefined}
+        recalculating={holding && !held.leaving}
+        busy={busy || !!held?.leaving}
+        inspectPath={inspectPath}
+        showQueueLink={showQueueLink}
+        onConfirm={() => act('confirm')}
+        onCancel={() => {
+          setHeld(null)
+          act('cancel')
+        }}
+        onAdjust={
+          adjust &&
+          (() => {
+            // Nothing was sent to the AI: the job is dropped, not kept as cancelled.
+            holdReview(true)
+            action.mutate(
+              { id, action: 'cancel' },
+              {
+                onSuccess: () => remove.mutate(id, { onSuccess: () => adjust(job), onError: fail }),
+                onError: fail
+              }
+            )
+          })
+        }
+        onMemory={changeMemory}
+        onModel={changeModel}
+      />
+    )
+  }
 
   return (
     <div className="grid gap-4">
@@ -144,21 +206,7 @@ export function JobDetail({
         ) : null}
       </header>
 
-      {waiting ? (
-        preflight.data ? (
-          <>
-            <PreflightReview
-              estimate={preflight.data.estimate}
-              coverage={preflight.data.coverage}
-              inspectPath={inspectPath}
-              prompt={preflight.data.prompt ?? null}
-            />
-            <MemoryOption value={job.memory ?? 'use'} onChange={changeMemory} disabled={busy} />
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">{t('translate.starting')}</p>
-        )
-      ) : active ? (
+      {active ? (
         <JobProgress job={job} />
       ) : (
         <>
@@ -176,7 +224,6 @@ export function JobDetail({
       <JobActions
         job={job}
         busy={busy}
-        canConfirm={!!preflight.data}
         // Untouched = omitted: the Main keeps the job's original choice.
         onAct={(a) => act(a, a === 'retry' ? (retryChoice ?? undefined) : undefined)}
         onRemove={() =>
@@ -195,7 +242,6 @@ export function JobDetail({
 function JobActions({
   job,
   busy,
-  canConfirm,
   onAct,
   onRemove,
   onAnother,
@@ -203,14 +249,12 @@ function JobActions({
 }: {
   job: Job
   busy: boolean
-  canConfirm: boolean
   onAct: (a: JobAction) => void
   onRemove: () => void
   onAnother?: () => void
   showQueueLink: boolean
 }): React.JSX.Element {
   const { t } = useTranslation()
-  const waiting = job.status === 'awaiting-confirmation'
   const active = ACTIVE_STATUSES.has(job.status)
   return (
     <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
@@ -226,7 +270,7 @@ function JobActions({
           </Link>
         </Button>
       ) : null}
-      {waiting || active ? (
+      {active ? (
         <Tooltip content={t('jobs.cancelHint')}>
           <Button variant="destructive" disabled={busy} onClick={() => onAct('cancel')}>
             {t('jobs.cancel')}
@@ -241,11 +285,6 @@ function JobActions({
       {RETRYABLE_STATUSES.has(job.status) ? (
         <Button disabled={busy} onClick={() => onAct('retry')}>
           {t('jobs.retry')}
-        </Button>
-      ) : null}
-      {waiting ? (
-        <Button variant="default" disabled={busy || !canConfirm} onClick={() => onAct('confirm')}>
-          {t('jobs.confirm')}
         </Button>
       ) : null}
       {onAnother && isTerminal(job.status) ? (

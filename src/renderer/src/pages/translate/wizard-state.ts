@@ -232,7 +232,8 @@ export function buildJobRequest(
       ...common,
       subtitle: {
         path: s.subtitle.path,
-        ...(s.subtitle.language ? { language: s.subtitle.language } : {})
+        ...(s.subtitle.language ? { language: s.subtitle.language } : {}),
+        ...(s.subtitle.syncRisk ? { syncRisk: s.subtitle.syncRisk } : {})
       },
       options: {
         ...options,

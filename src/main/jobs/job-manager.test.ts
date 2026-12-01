@@ -474,6 +474,58 @@ describe('JobManager', () => {
     })
   })
 
+  describe('revisão: setModel', () => {
+    const estimate: PreflightEstimate = {
+      model: { id: 'a/b', pricing: null, catalogFetchedAt: null },
+      approximate: true,
+      lines: { total: 1, cached: 0, toTranslate: 1, copies: 0, chunks: 1 },
+      tokens: { input: { low: 1, high: 2 }, output: { low: 1, high: 2 } },
+      cost: null,
+      decision: 'needs-confirmation'
+    }
+    const awaitReview = async (): Promise<void> => {
+      await manager.create(req())
+      await tick()
+      await pending[0].hooks.onArtifacts({
+        preflight: { estimate, coverage: { byReason: {} } as never }
+      })
+      pending[0].resolve({
+        status: 'awaiting-confirmation',
+        result: { outputs: [], warnings: [], preflight: estimate }
+      })
+      await until(async () => (await manager.get('job-1')).status === 'awaiting-confirmation')
+    }
+
+    it('troca o modelo congelado, refaz só o preflight e força nova confirmação', async () => {
+      await awaitReview()
+      const before = (await manager.get('job-1')).translation!
+      // Mesmo modelo: nada muda.
+      expect((await manager.setModel('job-1', before.model!)).status).toBe('awaiting-confirmation')
+
+      const j = await manager.setModel('job-1', 'acme/other')
+      expect(j).toMatchObject({
+        status: 'queued',
+        result: null,
+        translation: { model: 'acme/other', preset: before.preset }
+      })
+      await until(() => pending.length === 2)
+      expect(pending[1].input.spec).toMatchObject({ preset: { model: 'acme/other' } })
+      expect(pending[1].input.artifacts).toEqual({ reestimate: true })
+      await expect(manager.setModel('job-1', 'a/b')).rejects.toMatchObject({
+        code: 'JOB_INVALID_STATE'
+      })
+    })
+
+    it('num job que não traduz: JOB_INVALID_STATE fora da revisão', async () => {
+      writeFileSync(join(root, 'a.mkv'), 'x')
+      await manager.create({ kind: 'extract', source: join(root, 'a.mkv'), trackIds: [1] })
+      await tick()
+      await expect(manager.setModel('job-1', 'a/b')).rejects.toMatchObject({
+        code: 'JOB_INVALID_STATE'
+      })
+    })
+  })
+
   it('dismissConsistency grava a flag no resultado de um job terminal com relatório', async () => {
     const consistency = {
       analyzedCues: 1,

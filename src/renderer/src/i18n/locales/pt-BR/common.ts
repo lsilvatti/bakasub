@@ -356,13 +356,10 @@ export const common: LocaleShape<typeof en> = {
       run: 'Tradução'
     },
     review: {
-      heading: 'Revise o custo antes de traduzir',
-      body: 'Nada vai para a IA antes da sua confirmação.',
       noEstimate: 'Estimativa indisponível',
       nothing: 'Tudo em cache',
       empty: 'Nada a enviar',
       dynamic: 'Preço variável',
-      approx: 'aproximado (contagem de tokens estimada)',
       quota: 'A cota diária do modelo grátis pode não bastar para todos os arquivos.',
       pending_one:
         '{{count, number}} arquivo ainda em preparação. Ele aparece aqui quando a estimativa ficar pronta.',
@@ -512,12 +509,8 @@ export const common: LocaleShape<typeof en> = {
     detail: {
       progress_one: '{{done, number}} de {{count, number}} concluído',
       progress_other: '{{done, number}} de {{count, number}} concluídos',
-      awaiting_one: '{{count, number}} arquivo aguarda sua confirmação.',
-      awaiting_other: '{{count, number}} arquivos aguardam sua confirmação.',
-      cost: 'Total estimado: US$ {{low}} – {{high}}',
-      costUnknown:
-        'Alguns arquivos usam um modelo de preço variável, então o total é desconhecido.',
       confirmAll: 'Traduzir todos',
+      generateAll: 'Gerar legendas',
       cancelAll: 'Cancelar todos',
       openQueue: 'Abrir na fila',
       another: 'Traduzir outros arquivos',
@@ -729,8 +722,6 @@ export const common: LocaleShape<typeof en> = {
     }
   },
   preflight: {
-    heading: 'Revise antes de traduzir',
-    lines: 'Falas',
     parts_one: '{{count, number}} requisição',
     parts_other: '{{count, number}} requisições',
     tokens: 'Tokens',
@@ -739,12 +730,26 @@ export const common: LocaleShape<typeof en> = {
     cost: 'Custo estimado',
     costRange: 'US$ {{low}} – {{high}}',
     free: 'Grátis',
-    dynamic: 'Preço variável. Só os tokens são estimados.',
+    variable: 'Preço variável',
+    variableHint: 'Só os tokens são estimados.',
     approximate: 'Aproximado, porque este modelo conta tokens de outro jeito.',
     model: 'Modelo {{model}}, preços de {{date}}',
-    nothing: 'Tudo já está no cache, e nada vai para a IA.',
+    zero_one: 'A única fala já está traduzida. Nada vai para a IA, custo zero.',
+    zero_other: 'As {{count, number}} falas já estão traduzidas. Nada vai para a IA, custo zero.',
+    zeroEmpty: 'Este arquivo não tem falas para traduzir. Custo zero.',
+    toAi_one: '{{count, number}} fala vai para a IA',
+    toAi_other: '{{count, number}} falas vão para a IA',
+    recalculating: 'Recalculando o custo…',
+    skipCache: 'Traduzir de novo sem usar o cache',
+    useCache: 'Usar o cache',
     cacheSkipped: 'Cache ignorado',
-    nothingToTranslate: 'Este arquivo não tem falas para traduzir.',
+    details: 'Detalhes',
+    generate: 'Gerar legenda',
+    adjust: 'Voltar e ajustar',
+    manageModels: 'Gerenciar modelos',
+    autoSource: 'Auto',
+    syncRisk:
+      'Esta legenda não foi reconhecida como feita para este arquivo e pode ficar fora de sincronia. O BakaSub não ajusta o tempo.',
     quotaShort_one:
       'Precisa de ~{{count, number}} requisição grátis e restam {{remaining, number}} hoje. Se o limite acabar, o que foi traduzido fica salvo.',
     quotaShort_other:
@@ -880,7 +885,8 @@ export const common: LocaleShape<typeof en> = {
   },
   coverage: {
     heading: 'Não traduzido',
-    keptHeading: 'Falas mantidas',
+    kept_one: '{{count, number}} fala mantida no original',
+    kept_other: '{{count, number}} falas mantidas no original',
     showSkipped: 'Mostrar falas sem texto',
     hideSkipped: 'Esconder',
     line: 'Linha {{line}}',

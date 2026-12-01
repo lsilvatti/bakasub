@@ -76,7 +76,7 @@ function toDto(r: JobRow): Job {
   const spec = r.spec as { source?: string }
   const media = mediaSummary(r.spec)
   const memory = jobMemoryMode(r.spec)
-  const translation = translationSummary(r.spec)
+  const translation = translationSummary(r.spec, r.artifacts)
   return {
     id: r.id,
     kind: r.kind,
@@ -250,16 +250,32 @@ export class JobManager {
     return this.get(id)
   }
 
-  /**
-   * Revisão do preflight: troca o `memory` de um job em `awaiting-confirmation` e refaz só a
-   * estimativa. O job volta à fila e para de novo para confirmação (`reestimate`).
-   */
+  /** Revisão do preflight: troca o `memory` de um job em `awaiting-confirmation`. */
   async setMemory(id: string, memory: JobMemoryMode): Promise<Job> {
+    const row = await this.reviewRow(id)
+    return this.reestimate(id, this.memoryChange(row, memory))
+  }
+
+  /** Revisão do preflight: troca o modelo congelado de um job em `awaiting-confirmation`. */
+  async setModel(id: string, model: string): Promise<Job> {
+    const row = await this.reviewRow(id)
+    return this.reestimate(id, this.modelChange(row, model))
+  }
+
+  private async reviewRow(id: string): Promise<JobRow> {
     const row = await this.row(id)
     if (row.status !== 'awaiting-confirmation' || this.running.has(id))
       throw new AppError('JOB_INVALID_STATE', `Job ${id} is ${row.status}`)
-    const change = this.memoryChange(row, memory)
+    return row
+  }
+
+  /**
+   * Refaz só a estimativa com o novo spec: o job volta à fila e para de novo para confirmação
+   * (`reestimate`). `null` = nada mudou.
+   */
+  private async reestimate(id: string, change: { spec: JobSpec } | null): Promise<Job> {
     if (!change) return this.get(id)
+    const row = await this.row(id)
     const artifacts = withoutSteps(row.artifacts, ['preflight', 'translate'])
     artifacts.reestimate = true
     await this.deps.repo.update(id, {
@@ -271,6 +287,15 @@ export class JobManager {
     })
     this.pump()
     return this.get(id)
+  }
+
+  /** Novo spec quando o modelo muda; `null` sem mudança. Só jobs que traduzem. */
+  private modelChange(row: JobRow, model: string): { spec: JobSpec } | null {
+    const spec = row.spec as JobSpec
+    if (spec.kind !== 'translate' && spec.kind !== 'pipeline')
+      throw new AppError('INVALID_INPUT', `Job ${row.id} (${row.kind}) does not translate`)
+    if (spec.preset.model === model) return null
+    return { spec: { ...spec, preset: { ...spec.preset, model } } }
   }
 
   /** Novo spec quando `memory` muda; `null` sem mudança. Só jobs que traduzem. */

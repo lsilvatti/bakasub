@@ -114,6 +114,7 @@ const api: BakaSubApi = {
     clearCompleted: () => invoke('jobs:clear-completed'),
     confirm: (id) => invoke('jobs:confirm', { id }),
     setMemory: (id, memory) => invoke('jobs:set-memory', { id, memory }),
+    setModel: (id, model) => invoke('jobs:set-model', { id, model }),
     dismissConsistency: (id) => invoke('jobs:dismiss-consistency', { id }),
     preflight: (id) => invoke('jobs:preflight', { id })
   },

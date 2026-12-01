@@ -358,10 +358,10 @@ describe('Translate several files', () => {
       confirmBeforeTranslate: true
     })
 
-    expect(await screen.findByText(/^3 files are waiting for your confirmation\./)).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Translate all' })).toBeTruthy()
     opened(screen.getByRole('region', { name: 'Review cost' }))
-    expect(screen.getByRole('heading', { name: 'Review the cost before translating' })).toBeTruthy()
-    // Each file's estimate, then the total.
+    // The total, then each file's estimate.
+    expect(screen.getByText('900 lines go to the AI')).toBeTruthy()
     expect(screen.getAllByText('US$ 0.030 – 0.040')).toHaveLength(3)
     expect(
       screen.getAllByText('300 lines in the file · 300 sent to the AI · 3 requests')
@@ -369,7 +369,7 @@ describe('Translate several files', () => {
     expect(screen.getByRole('button', { name: /Review cost/ }).getAttribute('aria-current')).toBe(
       'step'
     )
-    expect(screen.getByText('Estimated total: US$ 0.100 – 0.120')).toBeTruthy()
+    expect(screen.getByText('US$ 0.100 – 0.120')).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Translate all' }))
     expect(confirm).toHaveBeenCalledWith('b1')
   })
