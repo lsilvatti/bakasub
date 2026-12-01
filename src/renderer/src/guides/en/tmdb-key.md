@@ -1,6 +1,6 @@
 # Getting a TMDB key
 
-BakaSub uses [The Movie Database (TMDB)](https://www.themoviedb.org/) to recognize what you are translating and give the AI the title, genres and synopsis (and the episode synopsis for series). It is **optional**: without a key, translation works the same, just without this context.
+BakaSub uses [The Movie Database (TMDB)](https://www.themoviedb.org/) to recognize what you are translating. The AI gets the title, genres and synopsis and, for series, the episode synopsis. It is **optional**. Without a key, translation works the same, just without this context.
 
 The key is free for personal, non-commercial use and takes a couple of minutes.
 
@@ -14,14 +14,14 @@ The key is free for personal, non-commercial use and takes a couple of minutes.
    - Application URL: `https://github.com/lsilvatti/bakasub`
    - Summary: `Personal desktop app that translates subtitles; uses TMDB for titles and synopses.`
 5. On the same API page, copy the **API Read Access Token** (a long text starting with `eyJ`). The shorter **API Key** (32 letters and numbers) also works.
-6. In BakaSub, paste it into **Settings → TMDB key**. BakaSub checks it with TMDB before saving.
+6. In BakaSub, paste it into **Settings → Keys → TMDB**. BakaSub checks it with TMDB before saving.
 
-TMDB may rename buttons or pages over time; the API settings page is always under your account settings.
+TMDB may rename buttons or pages over time. The API page is always in your account settings.
 
 ## Privacy
 
 - The key is stored encrypted on your computer (in your system's keychain when available) and never leaves it except in requests to TMDB.
-- Only the **title and year** from the file name are sent to TMDB when searching. Your subtitles are never sent to TMDB.
+- A search sends TMDB the **title** taken from the file name, or the one you type. For series, BakaSub also sends the **season and episode** to load the episode synopsis. Your subtitles are never sent to TMDB.
 - Images are downloaded by BakaSub and kept in a local cache (at most 200 MB).
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.

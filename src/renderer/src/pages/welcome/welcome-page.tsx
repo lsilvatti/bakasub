@@ -77,6 +77,10 @@ export function WelcomePage(): React.JSX.Element {
   const last = index === STEPS.length - 1
   const allRequired = STEPS.every((st) => !st.required || isDone(st.id, key, settings, toolsReady))
 
+  // One filled button per screen: while the step still waits for its own action (save a key,
+  // install the tools), that button is the primary one and the footer stays secondary.
+  const waitsForOwnAction = !done && ['key', 'tmdb', 'tools'].includes(step.id)
+
   const next = (): void => {
     if (last) {
       // Releases the session's auto update check, held while the wizard is open. Best effort.
@@ -170,7 +174,7 @@ export function WelcomePage(): React.JSX.Element {
               </Button>
             ) : null}
             <Button
-              variant="default"
+              variant={waitsForOwnAction ? 'outline' : 'default'}
               disabled={(step.required && !done) || (last && !allRequired)}
               onClick={next}
             >

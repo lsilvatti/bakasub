@@ -87,7 +87,7 @@ describe('PreflightReview', () => {
         coverage={coverage()}
       />
     )
-    expect(screen.getByText(/already in the translation cache/)).toBeTruthy()
+    expect(screen.getByText(/already cached/)).toBeTruthy()
     expect(screen.getByText('From the cache')).toBeTruthy()
     expect(screen.queryByText('Sent to the AI')).toBeNull()
     expect(screen.queryByText('Estimated cost')).toBeNull()
@@ -144,6 +144,25 @@ describe('PreflightReview', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Show lines with nothing to translate' })
     )
-    expect(screen.getByText('Only 2 of 901 are listed.')).toBeTruthy()
+    expect(screen.getByText('Showing 2 of 901.')).toBeTruthy()
+  })
+})
+
+describe('PreflightReview of a cleaned subtitle', () => {
+  it('counts what the cleanup removed and changed', () => {
+    render(
+      <PreflightReview
+        estimate={estimate({}, { cleanup: { removedCues: 5, changedCues: 9 } })}
+        coverage={coverage()}
+      />
+    )
+    // 389 translatable + 22 + 1 left after the cleanup, plus the 5 it removed.
+    expect(screen.getByText('Lines in the file').parentElement?.textContent).toBe(
+      'Lines in the file417'
+    )
+    expect(screen.getByText('Removed by cleanup').parentElement?.textContent).toBe(
+      'Removed by cleanup5'
+    )
+    expect(screen.getByText('9 lines changed by cleanup')).toBeTruthy()
   })
 })

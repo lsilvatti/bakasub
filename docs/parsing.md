@@ -11,7 +11,7 @@ cue   ──► toTranslationUnit ──► payload (text + markers) + skeleton
 LLM   ──► applyTranslation(cue, unit, translated, lexInline) ──► new Cue | Issue[]
 doc   ──► srtFormat.serialize (exact)  |  srtFormat.serializeRepaired (safe fixes)
 doc   ──► analyzeCoverage ──► what will NOT be translated, where and why
-doc   ──► cleanDocument ──► optional removal of style tags and emoji (SRT/VTT)
+doc   ──► cleanDocument ──► optional removal of hearing-impaired content, style tags and emoji (SRT/VTT)
 ```
 
 ```ts
@@ -141,12 +141,12 @@ One module for both dialects: `doc.format` is `'ssa'` when `ScriptType: v4.00` (
 
 ## Cleanup before translation (`cleanup/`)
 
-`cleanDocument(doc, options)` is a pure function over the AST that returns `{ doc, report: { removedCues, changedCues } }`. Design and rules: [`superpowers/specs/2026-11-30-subtitle-cleanup-design.md`](./superpowers/specs/2026-11-30-subtitle-cleanup-design.md). No job calls it yet.
+`cleanDocument(doc, options)` is a pure function over the AST that returns `{ doc, report: { removedCues, changedCues } }`. Design and rules: [`superpowers/specs/2026-11-30-subtitle-cleanup-design.md`](./superpowers/specs/2026-11-30-subtitle-cleanup-design.md). `translate` and `pipeline` jobs call it when their spec has `cleanup` ([`jobs.md`](./jobs.md#subtitle-cleanup-cleanup)).
 
 ```ts
 const { doc: clean, report } = cleanDocument(doc, {
-  hearingImpaired: false, // no rule yet: turning it on changes nothing
-  keepLyrics: false, // only meaningful together with hearingImpaired
+  hearingImpaired: true,
+  keepLyrics: true, // only meaningful together with hearingImpaired
   removeTags: true,
   removeEmoji: true
 })
@@ -159,13 +159,28 @@ Only `srt` and `vtt` are processed. ASS/SSA, all options off, or nothing to clea
 | `removeTags`  | removes `i b u s font c v lang` and style overrides; keeps `\an`, `\a` and `\pos`, rewriting mixed blocks (`{\an8\i1}` → `{\an8}`)                                               | removes `c i b u v lang ruby rt`, inner timestamps and the content of `<rt>` (an `<rt>` without `</rt>` or `</ruby>` only loses the tag); cue settings, `STYLE` blocks and `Cue.actor` stay |
 | `removeEmoji` | removes grapheme clusters shown as emoji: `Emoji_Presentation` (flags, joined sequences, skin tones), keycaps, pictographs followed by U+FE0F. `♪ ♫ ♥ © ® ™` stay without U+FE0F | same, applied to the decoded text (`&#x1F600;` is removed too)                                                                                                                              |
 
+Rules run in this order: tags, hearing-impaired, emoji.
+
+### Hearing-impaired (`rules/hearing-impaired/`)
+
+Same behaviour for SRT and WebVTT. It reads the cue as plain text (text nodes plus `\n` per line break), so a stretch can cross lines and tags; only text is cut, never a tag or a line break. Steps:
+
+1. **Delimiters** (`delimiters.ts`): `[]`, `()`, `{}` without a backslash inside, `（）`, `［］` and `【】`, delimiters included, nested pairs too, even when they hold notes. An opener without its closer (or the reverse) stays. Parentheses of an emoticon standing on its own (`:(`, `;)`, `:-(`) do not count. A `[…]` or `(…)` at the start of a line (after a dialogue dash or other removed stretches) also takes a following colon (`[Man]: Hi` → `Hi`); any other colon stays.
+2. **Lyrics** (`lyrics.ts`), only with `keepLyrics` off. Consecutive `♪`/`♫` (`♪♪`, `♪ ♪`) count as one mark. With two or more marks on a line, the text between each pair goes (and whatever follows an unpaired one). A line with a single mark goes whole; when one line opens with a mark and a later one ends with a mark, the lines between them go too.
+3. **Speaker labels** (`labels.ts`): at the start of a line, optionally after a dialogue dash, an uppercase name with at least two letters (digits, spaces and `. , ' ’ # & -` allowed) followed by a colon and then a space or the end of the line. Lines with a note are skipped. A label stays when the name is `PS`, `OBS`, `NOTE`, `NOTA`, `WARNING`, `AVISO` or `ATENÇÃO` (dots and spaces ignored), or when what follows the colon (the rest of the line or, for a label alone on its line, the next line) is entirely uppercase (`I TOLD HIM: NO`). The whole rule is skipped when most cues with letters are entirely uppercase (`uppercase.ts`), measured on the text left by the other rules, so descriptions about to be removed do not count.
+4. **Dialogue** (`dialogue.ts`): a person's turn starts at a dash (`--` and `-5` do not count) and includes the following lines without one. A turn that lost content and has no letter or digit (nor a kept note) goes whole; a dash left alone on a line goes; if only one person remains after a removal, their line loses the dash.
+
+When exactly one label was removed from lines that stay in the cue, the cue belongs to one person (a single turn with speech, and no spoken line before the labelled one), and `speakerOf(cue.actor)` finds no speaker, the label becomes `Cue.actor`, which reaches the prompt and the context hash. It exists only in memory: no serializer writes it.
+
+### Changed lines and removed cues
+
 **Changed lines** (physical lines where a rule removed something): adjacent text is merged, empty tag pairs are dropped, runs of spaces/tabs collapse (across tags) and line ends are trimmed. A line left without visible text is dropped and its remaining tags (`{\an8}`, one half of a pair) move to the next line, or to the previous one at the end of the cue. Other lines and cues are not touched.
 
-**Removed cues**: a changed cue leaves the document when it has no visible text, or when a content rule (emoji) took something and no letter or digit is left. Tag removal alone keeps `<i>...</i>` as `...`. Remaining cues keep `id`, `line`, `endLine` and timecodes, so references still point to the source file (`id` may have gaps; `repairSrt` numbers the output by position). The text before a removed cue, including the WebVTT header and `NOTE`/`STYLE`/`REGION` blocks, is handed to the next item (or to `trailing`), always followed by a blank line. If every cue is removed the document has none: the caller decides what to do.
+**Removed cues**: a changed cue leaves the document when it has no visible text, or when a content rule (hearing-impaired, emoji) took something and no letter or digit is left, unless it keeps a note while `hearingImpaired` and `keepLyrics` are on. Tag removal alone keeps `<i>...</i>` as `...`. Remaining cues keep `id`, `line`, `endLine` and timecodes, so references still point to the source file (`id` may have gaps; `repairSrt` numbers the output by position). The text before a removed cue, including the WebVTT header and `NOTE`/`STYLE`/`REGION` blocks, is handed to the next item (or to `trailing`), always followed by a blank line. If every cue is removed the document has none: the caller decides what to do.
 
 **Idempotence.** Rules run until nothing changes, because removing a tag can join text into a new tag or emoji. Changed WebVTT text loses `raw` and is escaped on output. SRT has no escaping, so a line that would become a timing line gets `->` instead of `-->`. Guarantee (property tests): the output of `serializeRepaired` parses again with the timecodes of the kept cues, and cleaning it again changes nothing. The exact `serialize` gives the same guarantee only when the source cues are separated by blank lines.
 
-**Adding a rule**: implement `CleanupRule` (`cleanup/types.ts`). `apply` returns the same array when there is nothing to do, never removes line breaks, and sets `removesContent` when it takes away more than formatting.
+**Adding a rule**: implement `CleanupRule` (`cleanup/types.ts`). `apply` returns the same array when there is nothing to do, never removes line breaks, and sets `removesContent` when it takes away more than formatting. `spares` names the text that keeps a cue with no letter or digit, and `findings` collects what the rule learned about the cue.
 
 ## Segmentation for the LLM (`core/segmentation/`)
 

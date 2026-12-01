@@ -11,6 +11,7 @@ import type {
   MediaIdentification,
   PreflightEstimate,
   Preset,
+  PublicSettings,
   SubtitleSearchRequest,
   SubtitleTrackInfo
 } from '@shared/ipc-contract'
@@ -117,7 +118,8 @@ const animeMedia = {
 function setup(
   path: string,
   tracks?: SubtitleTrackInfo[],
-  media?: typeof animeMedia
+  media?: typeof animeMedia,
+  saved: Partial<PublicSettings> = {}
 ): {
   fake: FakeApi
   create: ReturnType<typeof vi.fn>
@@ -127,6 +129,7 @@ function setup(
   subtitleSearch: ReturnType<typeof vi.fn>
   subtitleDownload: ReturnType<typeof vi.fn>
   update: (over: Partial<Job>) => void
+  saveSettings: ReturnType<typeof vi.fn>
 } {
   let current = job({})
   let preflightEstimate = estimate
@@ -177,6 +180,12 @@ function setup(
       remaining: 4
     })
   )
+  const settings: PublicSettings = {
+    ...onboardedSettings,
+    'translation.targetLangs': ['pt-BR', 'es'],
+    ...saved
+  }
+  const saveSettings = vi.fn((patch: Partial<PublicSettings>) => ok({ ...settings, ...patch }))
   const fake = installFakeApi({
     jobs: {
       list: () => ok([]),
@@ -201,7 +210,8 @@ function setup(
     settings: {
       apiKeyStatus: () => ok({ present: true, protection: 'os' as const }),
       openSubtitlesStatus: () => ok({ keyPresent: true, username: null }),
-      get: () => ok({ ...onboardedSettings, 'translation.targetLangs': ['pt-BR', 'es'] })
+      get: () => ok(settings),
+      update: saveSettings
     },
     presets: {
       list: () =>
@@ -272,7 +282,8 @@ function setup(
     subtitleDownload,
     update: (over) => {
       current = { ...current, ...over }
-    }
+    },
+    saveSettings
   }
 }
 
@@ -350,24 +361,24 @@ describe('Translate a file', () => {
     expect(screen.getByText(/Paused after a rate limit · \d s/)).toBeTruthy()
   })
 
-  it('ignore saved translations: wizard, preflight review (re-estimate) and retry', async () => {
+  it('ignore the cache: wizard, preflight review (re-estimate) and retry', async () => {
     const { fake, create, setMemory, retry, update } = setup('/subs/ep01.en.srt')
     await openSingle()
     await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
     await next()
     await next()
-    const option = await screen.findByRole('checkbox', { name: 'Ignore saved translations' })
+    const option = await screen.findByRole('checkbox', { name: 'Ignore the cache' })
     expect((option as HTMLButtonElement).getAttribute('aria-checked')).toBe('false')
     expect(screen.getByText(/reused at no cost/)).toBeTruthy()
     await userEvent.click(option)
-    expect(screen.getByText(/new translations replace the saved ones/)).toBeTruthy()
+    expect(screen.getByText(/new translations replace the cached ones/)).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Estimate cost' }))
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ memory: 'skip' }))
 
     // Review: the estimate says the cache is ignored; switching back re-estimates.
     expect(await screen.findByText('Cache ignored')).toBeTruthy()
-    expect(screen.getByText('Saved translations ignored')).toBeTruthy()
-    const review = screen.getByRole('checkbox', { name: 'Ignore saved translations' })
+    expect(screen.getByText('Without cache')).toBeTruthy()
+    const review = screen.getByRole('checkbox', { name: 'Ignore the cache' })
     expect(review.getAttribute('aria-checked')).toBe('true')
     await userEvent.click(review)
     expect(setMemory).toHaveBeenCalledWith('j1', 'use')
@@ -376,7 +387,7 @@ describe('Translate a file', () => {
     update({ status: 'failed', memory: 'skip', error: { code: 'LLM_UNAVAILABLE', message: 'x' } })
     fake.emit('jobs:progress', { id: 'j1', status: 'failed', progress: { step: 'translate' } })
     await screen.findByRole('button', { name: 'Retry' })
-    const again = screen.getByRole('checkbox', { name: 'Ignore saved translations' })
+    const again = screen.getByRole('checkbox', { name: 'Ignore the cache' })
     expect(again.getAttribute('aria-checked')).toBe('true')
     await userEvent.click(again)
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
@@ -400,7 +411,7 @@ describe('Translate a file', () => {
     expect(screen.queryByText('Make the translated subtitle the default track')).toBeNull()
     expect(within(preview).queryByText('ep01.pt-BR.mkv')).toBeNull()
     expect(within(preview).getByText(/ep01\.pt-BR\.(ass|srt)/)).toBeTruthy()
-    expect(screen.getByText(/same name as the video/)).toBeTruthy()
+    expect(screen.getByText(/shares the video’s name/)).toBeTruthy()
     await userEvent.click(
       screen.getByRole('checkbox', { name: /Replace files that already exist/ })
     )
@@ -423,7 +434,7 @@ describe('Translate a file', () => {
     expect((radios[0] as HTMLButtonElement).disabled).toBe(true)
     expect(within(radios[0]).getByText('Image subtitles are not supported')).toBeTruthy()
     expect(radios[1].getAttribute('aria-checked')).toBe('true')
-    expect(screen.getByText(/2 fonts attached/)).toBeTruthy()
+    expect(screen.getByText(/2 attached fonts/)).toBeTruthy()
     await next()
     await next()
     await userEvent.click(await screen.findByText('Make the translated subtitle the default track'))
@@ -465,7 +476,7 @@ describe('Translate a file', () => {
     await next()
     await userEvent.click(await screen.findByRole('button', { name: 'Estimate cost' }))
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText(/Brazilian Portuguese subtitle track \(Fansub\)/)).toBeTruthy()
+    expect(within(dialog).getByText(/Brazilian Portuguese track \(Fansub\)/)).toBeTruthy()
     expect(create).not.toHaveBeenCalled()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Translate anyway' }))
     expect(create).toHaveBeenCalled()
@@ -602,6 +613,81 @@ describe('Translate a file', () => {
   })
 })
 
+describe('subtitle cleanup', () => {
+  const box = (name: string): HTMLButtonElement =>
+    screen.getByRole<HTMLButtonElement>('checkbox', { name })
+
+  /** A subtitle file has no track step. */
+  const subtitleToOutput = async (): Promise<void> => {
+    await openSingle()
+    await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
+    await next()
+    await next()
+    await screen.findByRole('group', { name: 'Subtitle cleanup' })
+  }
+
+  it('is off at first; the choice goes with the job and is remembered', async () => {
+    const { create, saveSettings } = setup('/s/ep01.en.srt')
+    await subtitleToOutput()
+    expect(box('Remove emoji').getAttribute('aria-checked')).toBe('false')
+    expect(box('Keep song lyrics').disabled).toBe(true)
+    await userEvent.click(box('Remove hearing-impaired text'))
+    await userEvent.click(box('Remove emoji'))
+    await userEvent.click(screen.getByRole('button', { name: 'Estimate cost' }))
+    const chosen = {
+      hearingImpaired: true,
+      keepLyrics: true,
+      removeTags: false,
+      removeEmoji: true
+    }
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ cleanup: chosen }))
+    await waitFor(() =>
+      expect(saveSettings).toHaveBeenCalledWith({ 'translation.cleanup': chosen })
+    )
+  })
+
+  it('starts from the remembered choice', async () => {
+    const remembered = {
+      hearingImpaired: false,
+      keepLyrics: true,
+      removeTags: true,
+      removeEmoji: false
+    }
+    const { create, saveSettings } = setup('/s/ep01.en.vtt', undefined, undefined, {
+      'translation.cleanup': remembered
+    })
+    await subtitleToOutput()
+    await waitFor(() => expect(box('Remove style tags').getAttribute('aria-checked')).toBe('true'))
+    await userEvent.click(screen.getByRole('button', { name: 'Estimate cost' }))
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ cleanup: remembered }))
+    expect(saveSettings).not.toHaveBeenCalled()
+  })
+
+  it('ASS input: disabled with the reason, nothing sent, the remembered choice kept', async () => {
+    const { create, saveSettings } = setup('/v/ep01.mkv', undefined, undefined, {
+      'translation.cleanup': {
+        hearingImpaired: true,
+        keepLyrics: true,
+        removeTags: true,
+        removeEmoji: true
+      }
+    })
+    await openSingle()
+    await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
+    await next()
+    await screen.findByRole('radiogroup')
+    await next()
+    await next()
+    await screen.findByRole('group', { name: 'Subtitle cleanup' })
+    expect(screen.getByText(/Not available for ASS and SSA subtitles/)).toBeTruthy()
+    expect(box('Remove emoji').disabled).toBe(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Estimate cost' }))
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(create.mock.calls[0][0]).not.toHaveProperty('cleanup')
+    expect(saveSettings).not.toHaveBeenCalled()
+  })
+})
+
 describe('a video with no subtitle to translate', () => {
   const pgsOnly: SubtitleTrackInfo[] = [
     {
@@ -618,7 +704,7 @@ describe('a video with no subtitle to translate', () => {
     await openSingle()
     await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
     await next()
-    await screen.findByText('This video has no subtitle track that can be translated.')
+    await screen.findByText('This video has no translatable subtitle tracks.')
   }
 
   it('cannot continue until a subtitle is brought in; a file from disk is enough', async () => {

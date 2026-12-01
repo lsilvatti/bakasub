@@ -253,6 +253,40 @@ describe('BatchService.create', () => {
     expect(await jobs.list()).toEqual([])
   })
 
+  it('cleanup applies to every translating job and is kept in the batch options', async () => {
+    const cleanup = {
+      hearingImpaired: true,
+      keepLyrics: true,
+      removeTags: true,
+      removeEmoji: false
+    }
+    const b = await svc.create({
+      kind: 'pipeline',
+      root: null,
+      items: ['ep1.mkv', 'ep2.mkv'].map((f) => ({ path: join(root, 'show', f), trackIds: [2] })),
+      presetId: 'p-test',
+      cleanup
+    })
+    expect((await new BatchRepository(t.db).get(b.id))?.options).toMatchObject({ cleanup })
+    await until(() => runs.length === 1)
+    expect(runs[0].spec).toMatchObject({ cleanup })
+    runs[0].resolve({ status: 'completed', result: { outputs: [], warnings: [] } })
+    await until(() => runs.length === 2)
+    expect(runs[1].spec).toMatchObject({ cleanup })
+  })
+
+  it('an invalid cleanup refuses the whole batch', async () => {
+    await expect(
+      svc.create({
+        kind: 'translate',
+        root: null,
+        items: [{ path: join(root, 'show', 'ep1.en.srt') }],
+        cleanup: { removeTags: true } as never
+      })
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    expect(await jobs.list()).toEqual([])
+  })
+
   it('sem presetId usa o preset padrão das configurações', async () => {
     await svc.create({
       kind: 'translate',

@@ -74,7 +74,7 @@ describe('UpdateDialog', () => {
     expect(dialog.textContent).toContain('Version 1.0.4 → 1.1.0')
     expect(dialog.textContent).toContain('Published on')
     expect(dialog.textContent).toContain('90 MB')
-    const notes = screen.getByRole('region', { name: 'Release notes' })
+    const notes = screen.getByRole('region', { name: 'What’s new' })
     expect(notes.textContent).toContain('Faster merge')
     expect(notes.querySelector('script')).toBeNull()
   })
@@ -89,7 +89,7 @@ describe('UpdateDialog', () => {
     const dialog = await screen.findByRole('dialog', { name: dialogTitle })
     expect(dialog.textContent).not.toContain('Published on')
     expect(dialog.textContent).not.toContain('Download size')
-    expect(screen.queryByRole('region', { name: 'Release notes' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'What’s new' })).toBeNull()
   })
 
   it.each<AppUpdateStatus>([

@@ -66,7 +66,7 @@ describe('SimpleBatchRun state', () => {
     state.jobs = [job('a', 'cancelled'), job('b', 'cancelled')]
     render(<SimpleBatchRun id="b1" ns="extractBatch" onAnother={() => undefined} />)
     expect(screen.getByText('Batch cancelled.')).toBeTruthy()
-    expect(screen.getByText('0 of 2 completed')).toBeTruthy()
+    expect(screen.getByText('0 of 2 done')).toBeTruthy()
     expect(screen.getByText('2 cancelled')).toBeTruthy()
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('0')
   })
@@ -74,7 +74,7 @@ describe('SimpleBatchRun state', () => {
   it('counts failed and cancelled files apart', () => {
     state.jobs = [job('a', 'failed'), job('b', 'cancelled')]
     render(<SimpleBatchRun id="b1" ns="muxBatch" onAnother={() => undefined} />)
-    expect(screen.getByText('Batch finished.')).toBeTruthy()
+    expect(screen.getByText('Batch done.')).toBeTruthy()
     expect(screen.getByText('1 failed')).toBeTruthy()
     expect(screen.getByText('1 cancelled')).toBeTruthy()
   })

@@ -4,7 +4,7 @@ import type { JobMemoryMode } from '@shared/ipc-contract'
 import { Checkbox } from '@renderer/components/ui/checkbox'
 
 /**
- * "Ignore saved translations": the job sends every line to the AI and its new translations
+ * "Ignore the cache": the job sends every line to the AI and its new translations
  * replace the saved ones (the cache is corrected, not just bypassed). Off by default.
  */
 export function MemoryOption({

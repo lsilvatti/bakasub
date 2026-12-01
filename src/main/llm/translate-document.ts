@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto'
-import type { JobMemoryMode, TimelineRange, TranslationTimeline } from '../../shared/ipc-contract'
+import type {
+  JobMemoryMode,
+  JobWarning,
+  TimelineRange,
+  TranslationTimeline
+} from '../../shared/ipc-contract'
 import { AppError } from '../errors'
 import type { HashedUnit } from '../memory/context-hash'
 import { JobMemoryService } from '../memory/job-memory.service'
@@ -120,7 +125,7 @@ export interface TranslateResult<F> {
    * Avisos informativos (não mudam `status`): ex. o modo de saída rebaixado após um 404
    * "No endpoints found". Quem chama decide como mostrar.
    */
-  readonly notices?: readonly string[]
+  readonly notices?: readonly JobWarning[]
 }
 
 /** Cancelado pelo chamador. O que já foi traduzido está no Job Memory; `usage` traz o custo. */
@@ -456,11 +461,12 @@ export async function translateDocument<F>(
     },
     copies: copyUnits.length,
     status: failed.length > 0 ? 'completed-with-warnings' : 'completed',
-    notices: outputMode.downgrades.map(
-      (d) =>
-        `output mode downgraded for ${model.id}: ${d.from} -> ${d.to} ` +
-        `(no OpenRouter endpoint accepted the stricter mode)`
-    )
+    notices: outputMode.downgrades.map((d) => ({
+      code: 'output-mode',
+      model: model.id,
+      from: d.from,
+      to: d.to
+    }))
   }
 }
 

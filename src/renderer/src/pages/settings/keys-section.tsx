@@ -33,6 +33,7 @@ export function KeysSection(): React.JSX.Element {
         <p className="text-xs text-muted-foreground">{t('settings.keys.openrouterHint')}</p>
         <KeyForm
           label={t('welcome.key.label')}
+          primary
           placeholder="sk-or-v1-…"
           present={!!or.data?.present}
           noKeyring={noKeyring}

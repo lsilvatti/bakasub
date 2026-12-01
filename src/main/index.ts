@@ -22,7 +22,7 @@ import { scheduleAutoCheck } from './services/app-updater'
 import { isOnboarded } from '../shared/onboarding'
 import { createAppUpdater } from './services/create-app-updater'
 import { NativeConsentGate } from './services/sidecar-consent'
-import { consentLanguage } from './services/sidecar-consent-text'
+import { consentLanguage, type ConsentLanguage } from './services/sidecar-consent-text'
 import { path7za } from '7zip-bin'
 import { AppInfoService } from './services/app-info.service'
 import { bootFailureMessage } from './services/boot-failure'
@@ -81,15 +81,17 @@ if (!app.requestSingleInstanceLock()) {
       })
       protocol.handle('bakasub-media', artworkProtocolHandler(mediaContext.artwork))
 
+      // Language of the text the Main shows itself. `jobModule` is created below; every caller
+      // only runs later (a user action or a job event).
+      const appLanguage = async (): Promise<ConsentLanguage> =>
+        consentLanguage(await jobModule.settings.get('ui.language'), app.getLocale())
+
       const sidecarModule = createSidecarModule({
         binDir: paths.bin(),
         cacheDir: paths.cache(),
         // 7za precisa estar fora do asar (ver asarUnpack).
         sevenZipPath: path7za.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1'),
-        // `jobModule` is created below; the dialog only opens later, on a user action.
-        consent: new NativeConsentGate(async () =>
-          consentLanguage(await jobModule.settings.get('ui.language'), app.getLocale())
-        ),
+        consent: new NativeConsentGate(appLanguage),
         emitProgress: (p) => emitToRenderers('sidecars:progress', p),
         log: logger.sidecar
       })
@@ -124,8 +126,7 @@ if (!app.requestSingleInstanceLock()) {
         notify: (req) => notifications.notify(req),
         getJob: (id) => jobModule.jobs.get(id),
         getBatch: (id) => jobModule.batches.get(id),
-        language: async () =>
-          consentLanguage(await jobModule.settings.get('ui.language'), app.getLocale()),
+        language: appLanguage,
         log: logger.app
       })
       const notifications = createNotificationService({
@@ -173,7 +174,8 @@ if (!app.requestSingleInstanceLock()) {
         validateApiKey: jobModule.validateApiKey,
         tmdb: mediaContext.tmdb,
         mediaContext: mediaContext.service,
-        subtitleSources
+        subtitleSources,
+        language: appLanguage
       })
       openMainWindow()
 
@@ -186,6 +188,8 @@ if (!app.requestSingleInstanceLock()) {
       logger.app.error('startup failed', err)
       const m = bootFailureMessage(err, {
         packaged: app.isPackaged,
+        // The database may be what failed: the system locale, not the saved setting.
+        lang: consentLanguage(null, app.getLocale()),
         dbPath: paths.database(),
         logPath: logFile()
       })

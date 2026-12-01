@@ -14,6 +14,8 @@ export const NO_CLEANUP: CleanupOptions = {
 }
 export const TAGS: CleanupOptions = { ...NO_CLEANUP, removeTags: true }
 export const EMOJI: CleanupOptions = { ...NO_CLEANUP, removeEmoji: true }
+export const HI: CleanupOptions = { ...NO_CLEANUP, hearingImpaired: true }
+export const HI_KEEP_LYRICS: CleanupOptions = { ...HI, keepLyrics: true }
 
 export const cuesOf = <F>(doc: SubtitleDocument<F>): Cue<F>[] =>
   doc.items.filter((i): i is Cue<F> => i.kind === 'cue')

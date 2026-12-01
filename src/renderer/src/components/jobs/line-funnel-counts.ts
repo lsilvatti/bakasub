@@ -1,13 +1,15 @@
-import type { JobResult, PreflightEstimate } from '@shared/ipc-contract'
+import type { JobResult, PreflightEstimate, SubtitleCleanupReport } from '@shared/ipc-contract'
 
 /** Where the lines of a file go, in the order the screens show them. */
-export type LineStage = 'skipped' | 'untranslated' | 'cached' | 'copies' | 'toAi'
+export type LineStage = 'removed' | 'skipped' | 'untranslated' | 'cached' | 'copies' | 'toAi'
 
 export interface LineFunnel {
   /** Lines in the file; `null` when the job did not record the ones left out. */
   file: number | null
   /** Only the stages with at least one line; with `file` known, they add up to it. */
   parts: readonly { stage: LineStage; count: number }[]
+  /** Lines the cleanup rewrote (they are also in a part); absent when none. */
+  changed?: number
 }
 
 type Counts = Pick<
@@ -15,9 +17,13 @@ type Counts = Pick<
   'cached' | 'copies' | 'toTranslate' | 'skipped' | 'untranslated'
 >
 
-/** The single line count of a translation (confirmation, batch review). */
-export function lineFunnel(c: Counts): LineFunnel {
+/**
+ * The single line count of a translation (confirmation, batch review). `c` counts the cleaned
+ * subtitle, so the lines the cleanup removed come first and complete the lines in the file.
+ */
+export function lineFunnel(c: Counts, cleanup?: SubtitleCleanupReport): LineFunnel {
   const all: readonly [LineStage, number | undefined][] = [
+    ['removed', cleanup?.removedCues],
     ['skipped', c.skipped],
     ['untranslated', c.untranslated],
     ['cached', c.cached],
@@ -27,7 +33,8 @@ export function lineFunnel(c: Counts): LineFunnel {
   const known = c.skipped !== undefined && c.untranslated !== undefined
   return {
     file: known ? all.reduce((n, [, count]) => n + (count ?? 0), 0) : null,
-    parts: all.flatMap(([stage, count]) => (count ? [{ stage, count }] : []))
+    parts: all.flatMap(([stage, count]) => (count ? [{ stage, count }] : [])),
+    ...(cleanup?.changedCues ? { changed: cleanup.changedCues } : {})
   }
 }
 
@@ -38,10 +45,13 @@ export function lineFunnel(c: Counts): LineFunnel {
 export function resultFunnel(result: JobResult): LineFunnel | null {
   const { cache, preflight } = result
   if (!preflight || cache?.copies === undefined) return null
-  return lineFunnel({
-    ...preflight.lines,
-    cached: cache.hits,
-    copies: cache.copies,
-    toTranslate: cache.misses - cache.copies
-  })
+  return lineFunnel(
+    {
+      ...preflight.lines,
+      cached: cache.hits,
+      copies: cache.copies,
+      toTranslate: cache.misses - cache.copies
+    },
+    result.cleanup ?? preflight.cleanup
+  )
 }

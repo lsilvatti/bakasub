@@ -138,6 +138,17 @@ describe('batch cost review', () => {
     ).toBeTruthy()
   })
 
+  it('counts what the cleanup removed and changed in each file', () => {
+    const cleaned = job('ep1', { total: 10, toTranslate: 10, chunks: 1 })
+    cleaned.result!.preflight!.cleanup = { removedCues: 2, changedCues: 1 }
+    show([cleaned])
+    expect(
+      screen.getByText(
+        '12 lines in the file · 2 removed by cleanup · 10 sent to the AI · 1 line changed by cleanup · 1 request'
+      )
+    ).toBeTruthy()
+  })
+
   it('shows money in the app language', async () => {
     await i18n.changeLanguage('pt-BR')
     show([job('ep1', { total: 1, toTranslate: 1, chunks: 1 })])
@@ -177,7 +188,7 @@ describe('batch run', () => {
     expect(dimmed(/Translation/)).toBe(true)
     expect(bar()).toBe('0')
     expect(screen.getByText('0%')).toBeTruthy()
-    expect(screen.getByText('0 of 1 completed')).toBeTruthy()
+    expect(screen.getByText('0 of 1 done')).toBeTruthy()
   })
 
   it('cancelled before the confirmation: says cancelled, with nothing completed', async () => {
@@ -198,8 +209,8 @@ describe('batch run', () => {
       { ...job('ep1', {}), status: 'completed', step: null },
       { ...job('ep2', {}), status: 'cancelled' }
     ])
-    expect(screen.getByText('Batch finished.')).toBeTruthy()
-    expect(screen.getByText('1 of 2 completed')).toBeTruthy()
+    expect(screen.getByText('Batch done.')).toBeTruthy()
+    expect(screen.getByText('1 of 2 done')).toBeTruthy()
     expect(screen.getByText('1 cancelled')).toBeTruthy()
     expect(bar()).toBe('50')
     expect(checked(/Review cost/)).toBe(true)

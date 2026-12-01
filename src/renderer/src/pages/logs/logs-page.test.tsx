@@ -176,7 +176,7 @@ describe('Logs', () => {
 
   it('a job without log lines says so (not "loading", not "no match")', async () => {
     setup(`/logs?job=${JOB_ID}`, { jobTail: [] })
-    expect(await screen.findByText(/This job has no log lines left/)).toBeTruthy()
+    expect(await screen.findByText(/No log lines for this job/)).toBeTruthy()
     expect(screen.queryByText('Reading the log…')).toBeNull()
     expect(screen.queryByText('No log lines match the filters.')).toBeNull()
   })

@@ -128,7 +128,7 @@ export function ExtractPage({
               </span>
             ) : null}
             <Button
-              variant="default"
+              variant={source ? 'default' : 'outline'}
               disabled={!source || tracks.length === 0 || create.isPending}
               onClick={start}
             >

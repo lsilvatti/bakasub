@@ -166,7 +166,7 @@ export function BatchDetail({
         <Button asChild>
           <Link to="/queue">{t('batch.detail.openQueue')}</Link>
         </Button>
-        <Button variant="default" onClick={onAnother}>
+        <Button variant={awaiting.length ? 'outline' : 'default'} onClick={onAnother}>
           {t('batch.detail.another')}
         </Button>
       </div>
@@ -223,7 +223,7 @@ function CostReview({
               <span className="col-span-2 text-xs text-muted-foreground">
                 {e ? (
                   <LineFunnelInline
-                    funnel={lineFunnel(e.lines)}
+                    funnel={lineFunnel(e.lines, e.cleanup)}
                     extra={[
                       ...(e.lines.chunks ? [t('preflight.parts', { count: e.lines.chunks })] : []),
                       ...(e.memory === 'skip' ? [t('preflight.cacheSkipped')] : [])

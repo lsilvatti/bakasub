@@ -411,6 +411,29 @@ describe('JobManager', () => {
       expect(pending[2].input.artifacts).toEqual({ probe: { tracks: [] } })
     })
 
+    it('retry reuses the frozen cleanup, also when the memory choice changes', async () => {
+      const cleanup = {
+        hearingImpaired: true,
+        keepLyrics: true,
+        removeTags: false,
+        removeEmoji: false
+      }
+      await manager.create({ ...req(), cleanup } as JobCreateRequest)
+      await tick()
+      for (const [attempt, memory] of [undefined, 'skip' as const].entries()) {
+        pending[attempt].reject(
+          new StepFailure('translate', new AppError('LLM_UNAVAILABLE', 'x'), {
+            outputs: [],
+            warnings: []
+          })
+        )
+        await tick()
+        await manager.retry('job-1', memory)
+        await tick()
+        expect(pending[attempt + 1].input.spec).toMatchObject({ cleanup })
+      }
+    })
+
     it('retry com memory num job que não traduz: INVALID_INPUT', async () => {
       writeFileSync(join(root, 'a.mkv'), 'x')
       await manager.create({ kind: 'extract', source: join(root, 'a.mkv'), trackIds: [1] })

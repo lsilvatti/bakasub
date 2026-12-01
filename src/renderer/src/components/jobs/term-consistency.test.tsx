@@ -248,7 +248,7 @@ describe('TermConsistency', () => {
     )
     const add = screen.getByRole('button', { name: 'Add 0 terms to the glossary' })
     expect((add as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText('No rendering chosen.')).toBeTruthy()
+    expect(screen.getByText('No translation chosen.')).toBeTruthy()
   })
 
   it('dismiss hides the section for the job without touching the preset', async () => {
@@ -285,7 +285,7 @@ describe('TermConsistency', () => {
   it('built-in preset: suggests a new preset named after the media, same type and style', async () => {
     const create = vi.fn()
     renderWith([builtin, mine], report('builtin:movie'), { create }, 'The Lord of the Rings')
-    expect(await screen.findByText(/is a built-in preset and cannot be edited/)).toBeTruthy()
+    expect(await screen.findByText(/is built-in and cannot be edited/)).toBeTruthy()
     const name = screen.getByRole('textbox', { name: 'New preset name' }) as HTMLInputElement
     expect(name.value).toBe('The Lord of the Rings')
     expect(screen.getByText(/Media type “Movie”/)).toBeTruthy()

@@ -289,3 +289,33 @@ describe('external subtitle', () => {
     expect(buildJobRequest(subtitleOnly)).not.toHaveProperty('options.includeSourceSubtitle')
   })
 })
+
+describe('subtitle cleanup', () => {
+  const off = { hearingImpaired: false, keepLyrics: true, removeTags: false, removeEmoji: false }
+  const state = run({ type: 'file', path: '/a/ep01.en.srt' })
+
+  it('is not sent with every cleanup off ("keep song lyrics" alone cleans nothing)', () => {
+    expect(buildJobRequest(state, null, 'mux', off)).not.toHaveProperty('cleanup')
+    expect(buildJobRequest(state)).not.toHaveProperty('cleanup')
+  })
+
+  it('goes with subtitle and video requests when any cleanup is on', () => {
+    const on = { ...off, removeEmoji: true }
+    expect(buildJobRequest(state, null, 'mux', on)).toMatchObject({
+      kind: 'translate',
+      cleanup: on
+    })
+    const video = run({ type: 'file', path: '/a/ep01.mkv' }, { type: 'track', trackId: 2 })
+    expect(buildJobRequest(video, null, 'mux', on)).toMatchObject({
+      kind: 'pipeline',
+      cleanup: on
+    })
+  })
+
+  it('the choice made in the wizard is kept until the wizard resets', () => {
+    expect(initialWizard.cleanup).toBeNull()
+    const cleanup = { ...off, removeTags: true }
+    const chosen = wizardReducer(state, { type: 'set', patch: { cleanup } })
+    expect(wizardReducer(chosen, { type: 'file', path: '/a/ep02.en.srt' }).cleanup).toEqual(cleanup)
+  })
+})

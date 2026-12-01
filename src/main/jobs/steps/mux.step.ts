@@ -66,7 +66,7 @@ export const muxStep: Step = async (ctx) => {
       { signal: ctx.signal, onProgress: (f) => ctx.progress({ stepFraction: f }) }
     )
     await rename(partial, final)
-    warnings.forEach((w) => ctx.warn(w))
+    warnings.forEach((message) => ctx.warn({ code: 'tool', message }))
     ctx.artifacts.mux = { output: final, warnings }
   } catch (err) {
     await unlink(partial).catch(() => undefined)

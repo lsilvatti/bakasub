@@ -153,7 +153,7 @@ describe('Mux several files', () => {
       kind: 'mux',
       source: { type: 'folder', path: '/anime', recursive: true }
     })
-    expect(screen.getByText(/The folder has more than 2,000 files/)).toBeTruthy()
+    expect(screen.getByText(/More than 2,000 files/)).toBeTruthy()
     expect(screen.getByText('1 file was refused:')).toBeTruthy()
     expect(screen.getByText('1 subtitle needs a video')).toBeTruthy()
     expect(screen.getByText('1 video without subtitles')).toBeTruthy()
@@ -161,7 +161,7 @@ describe('Mux several files', () => {
 
     expect(await screen.findByRole('heading', { name: 'Check the pairing' })).toBeTruthy()
     // The unpaired subtitle blocks until it has a video.
-    expect(screen.getByText('Solve 1 subtitle to continue.')).toBeTruthy()
+    expect(screen.getByText('Resolve 1 subtitle to continue.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Continue' }).hasAttribute('disabled')).toBe(true)
     await pick('Video for Show - 03.srt', 'NCOP.mkv')
     expect(screen.getByRole('button', { name: 'Continue' }).hasAttribute('disabled')).toBe(false)
@@ -210,8 +210,10 @@ describe('Mux several files', () => {
     expect(await screen.findByText('Muxing…')).toBeTruthy()
     expect(screen.getByText('1 waiting')).toBeTruthy()
     expect(screen.getByText('1 failed')).toBeTruthy()
-    expect(screen.getByText('This subtitle file could not be read.')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Confirm all' })).toBeNull()
+    expect(
+      screen.getByText('This subtitle file could not be read. Choose another file.')
+    ).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Translate all' })).toBeNull()
     expect(screen.getByRole('link', { name: /Show - 01\.mkv/ }).getAttribute('href')).toContain(
       'job=j0'
     )
@@ -241,7 +243,7 @@ describe('Mux several files', () => {
     await next()
     await userEvent.click(await screen.findByRole('button', { name: 'Create 2 videos' }))
     const alert = await screen.findByRole('alert')
-    expect(within(alert).getByText('The batch was not created: fix Show - 02.mkv.')).toBeTruthy()
+    expect(within(alert).getByText('The batch was not created. Fix Show - 02.mkv.')).toBeTruthy()
     await userEvent.click(within(alert).getByRole('button', { name: 'Go to the pairing' }))
     expect(await screen.findByRole('heading', { name: 'Check the pairing' })).toBeTruthy()
   })

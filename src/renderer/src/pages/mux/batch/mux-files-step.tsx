@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { BatchMuxPlan, BatchSource } from '@shared/ipc-contract'
-import { SourcePicker } from '@renderer/components/files/source-picker'
+import { RejectedFiles, SourcePicker } from '@renderer/components/files/source-picker'
 import { errorMessage } from '@renderer/i18n/error-message'
 import type { MuxView } from './mux-batch-state'
 
@@ -38,18 +38,7 @@ export function MuxFilesStep({
       {plan?.truncated ? (
         <p className="text-sm text-warning">{t('batch.files.truncated')}</p>
       ) : null}
-      {plan?.rejected.length ? (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-1 text-sm text-warning">
-          <p>{t('batch.files.rejected', { count: plan.rejected.length })}</p>
-          <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5 text-xs">
-            {plan.rejected.map((r) => (
-              <li key={r.path} className="break-all">
-                {r.path} ({r.reason})
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <RejectedFiles rejected={plan?.rejected ?? []} />
       {plan && view && (plan.items.length || plan.unmatchedVideos.length) ? (
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm" role="status">
           <span className="text-success">{t('muxBatch.status.paired', { count: paired })}</span>

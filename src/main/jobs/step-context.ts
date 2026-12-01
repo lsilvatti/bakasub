@@ -1,4 +1,4 @@
-import type { JobMemoryMode, JobProgress, JobResult } from '../../shared/ipc-contract'
+import type { JobMemoryMode, JobProgress, JobResult, JobWarning } from '../../shared/ipc-contract'
 import type { TranslateProgress, TranslateResult } from '../llm/translate-document'
 import type { MkvToolnix } from '../media/mkvtoolnix-service'
 import type { InlineLexer, SubtitleDocument } from '../parsers'
@@ -49,7 +49,7 @@ export interface StepContext {
   readonly signal: AbortSignal
   readonly deps: StepDeps
   progress(p: Omit<JobProgress, 'step'>): void
-  warn(message: string): void
+  warn(warning: JobWarning): void
   /** Uso do LLM mesmo quando a etapa termina por cancelamento. */
   recordUsage(usage: NonNullable<JobResult['usage']>): void
 }

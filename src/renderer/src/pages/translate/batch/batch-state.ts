@@ -5,8 +5,15 @@ import type {
   BatchPlan,
   BatchSource,
   JobMemoryMode,
-  OutputMode
+  OutputMode,
+  SubtitleCleanupOptions
 } from '@shared/ipc-contract'
+import {
+  activeCleanup,
+  cleanupSupport,
+  formatOfPath,
+  type CleanupSupport
+} from '@renderer/lib/cleanup'
 import { NOTES_MAX } from '../wizard-state'
 import {
   BLOCKING,
@@ -45,8 +52,10 @@ export interface BatchOptions extends WorkSettings {
   overwrite: boolean
   mux: { setDefault: boolean; keepOriginalSubtitles: boolean }
   confirmBeforeTranslate: boolean
-  /** `skip` = "Ignore saved translations" for every job of the batch. */
+  /** `skip` = "Ignore the cache" for every job of the batch. */
   memory: JobMemoryMode
+  /** `null` = the last choice remembered in Settings. One choice for every job of the batch. */
+  cleanup: SubtitleCleanupOptions | null
 }
 
 export interface BatchWizardState {
@@ -79,7 +88,8 @@ export const initialBatchWizard: BatchWizardState = {
     overwrite: false,
     mux: { setDefault: true, keepOriginalSubtitles: true },
     confirmBeforeTranslate: true,
-    memory: 'use'
+    memory: 'use',
+    cleanup: null
   },
   draw: 0
 }
@@ -208,6 +218,18 @@ export function batchCanGo(
   return t <= s.furthest + 1 && steps.slice(0, t).every(valid)
 }
 
+/** Whether the cleanup reaches the included files: by track format (videos) or extension. */
+export const batchCleanupSupport = (kind: BatchKind, rows: readonly BatchRow[]): CleanupSupport =>
+  cleanupSupport(
+    rows
+      .filter((r) => r.include)
+      .map((r) =>
+        kind === 'pipeline'
+          ? r.item.tracks?.find((t) => t.id === r.trackId)?.format
+          : formatOfPath(r.item.path)
+      )
+  )
+
 const trimmed = (notes: string): string | undefined => notes.trim() || undefined
 
 /**
@@ -221,8 +243,10 @@ export function buildBatchRequest(
   g: Grouping,
   o: BatchOptions,
   suggestions: PresetSuggestions = {},
-  defaultMode: OutputMode = 'mux'
+  defaultMode: OutputMode = 'mux',
+  defaultCleanup?: SubtitleCleanupOptions
 ): BatchCreateRequest {
+  const cleanup = activeCleanup(o.cleanup ?? defaultCleanup, batchCleanupSupport(plan.kind, rows))
   const included = rows.filter((r) => r.include)
   const used = g.works.filter((w) => included.some((r) => g.of[r.item.path] === w.id))
   const index = new Map(used.map((w, i) => [w.id, i]))
@@ -262,7 +286,8 @@ export function buildBatchRequest(
     ...(o.outputDir ? { outputDir: o.outputDir } : {}),
     ...writeOptions(plan.kind, o, defaultMode),
     confirmBeforeTranslate: o.confirmBeforeTranslate,
-    ...(o.memory === 'skip' ? { memory: 'skip' as const } : {})
+    ...(o.memory === 'skip' ? { memory: 'skip' as const } : {}),
+    ...(cleanup ? { cleanup } : {})
   }
 }
 

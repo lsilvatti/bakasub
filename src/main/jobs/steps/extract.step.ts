@@ -31,7 +31,7 @@ export const extractStep: Step = async (ctx) => {
     tracks.map((t) => ({ trackId: t.id, output: t.output })),
     { signal: ctx.signal, onProgress: (f) => ctx.progress({ stepFraction: f }) }
   )
-  warnings.forEach((w) => ctx.warn(w))
+  warnings.forEach((message) => ctx.warn({ code: 'tool', message }))
   const files: NonNullable<typeof ctx.artifacts.extract>['files'] = []
   for (const t of tracks) {
     const a = await fileArtifact(t.output).catch(() => {

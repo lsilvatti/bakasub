@@ -38,14 +38,29 @@ describe('PromptSummary', () => {
             tmdb: false,
             episode: false,
             notes: false,
-            unavailable: 'TMDB lookup failed (offline)'
+            unavailable: 'NETWORK'
           }
         }}
       />
     )
-    expect(screen.getByRole('alert').textContent).toContain('TMDB lookup failed (offline)')
+    expect(screen.getByRole('alert').textContent).toBe(
+      'The TMDB details could not be fetched and will not be sent. Could not reach the server. Check your internet connection and try again.'
+    )
     expect(screen.getByText('No media context')).toBeTruthy()
     expect(screen.getByText('No glossary')).toBeTruthy()
+  })
+
+  it('keeps the reason of a job saved before reasons were codes', () => {
+    const legacy = 'TMDB lookup failed (offline)'
+    render(
+      <PromptSummary
+        prompt={{
+          ...base,
+          media: { tmdb: false, episode: false, notes: false, unavailable: legacy }
+        }}
+      />
+    )
+    expect(screen.getByRole('alert').textContent).toContain(legacy)
   })
 
   it('says so for jobs created before the prompt was recorded', () => {

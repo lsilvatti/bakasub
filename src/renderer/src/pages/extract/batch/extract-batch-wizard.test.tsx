@@ -151,7 +151,7 @@ describe('Extract several files', () => {
       source: { type: 'folder', path: '/anime', recursive: true }
     })
     // Plan warnings and the skipped file with its reason.
-    expect(screen.getByText(/The folder has more than 2,000 files/)).toBeTruthy()
+    expect(screen.getByText(/More than 2,000 files/)).toBeTruthy()
     expect(screen.getByText('1 file was refused:')).toBeTruthy()
     expect(screen.getAllByText('1 left out')).toHaveLength(2)
     await next()
@@ -182,7 +182,7 @@ describe('Extract several files', () => {
     expect(await screen.findByText('Extracting…')).toBeTruthy()
     expect(screen.getByText('1 extracting')).toBeTruthy()
     expect(screen.getByText('1 waiting')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Confirm all' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Translate all' })).toBeNull()
     const link = screen.getByRole('link', { name: /Show - 01\.mkv/ })
     expect(link.getAttribute('href')).toContain('job=j0')
     await userEvent.click(screen.getByRole('button', { name: 'Cancel all' }))
@@ -213,7 +213,7 @@ describe('Extract several files', () => {
     await next()
     await userEvent.click(await screen.findByRole('button', { name: 'Extract 2 files' }))
     const alert = await screen.findByRole('alert')
-    expect(within(alert).getByText('The batch was not created: fix Show - 02.mkv.')).toBeTruthy()
+    expect(within(alert).getByText('The batch was not created. Fix Show - 02.mkv.')).toBeTruthy()
     expect(within(alert).getByText('file not found')).toBeTruthy()
     await userEvent.click(within(alert).getByRole('button', { name: 'Go to the tracks' }))
     expect(await screen.findByRole('heading', { name: 'Choose the tracks to save' })).toBeTruthy()

@@ -32,8 +32,7 @@ export function OutputStep({
   onMode,
   onMux,
   onOverwrite,
-  onIncludeOriginal,
-  summary
+  onIncludeOriginal
 }: {
   video: boolean
   outputDir: string | null
@@ -47,8 +46,6 @@ export function OutputStep({
   onMux: (patch: Partial<MuxChoice>) => void
   onOverwrite: (v: boolean) => void
   onIncludeOriginal?: (v: boolean) => void
-  /** Replaces the closing note (the batch has its own). */
-  summary?: React.ReactNode
 }): React.JSX.Element {
   const { t } = useTranslation()
   const writesVideo = video && mode !== 'subtitle'
@@ -107,7 +104,6 @@ export function OutputStep({
       ) : null}
       {preview ? <NamePreview {...preview} /> : null}
       <OverwriteOption value={overwrite} onChange={onOverwrite} />
-      {summary ?? <p className="text-xs text-muted-foreground">{t('translate.output.summary')}</p>}
     </div>
   )
 }

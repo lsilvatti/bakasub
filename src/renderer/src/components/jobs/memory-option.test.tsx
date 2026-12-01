@@ -7,7 +7,7 @@ import { MemoryOption } from './memory-option'
 
 afterEach(cleanup)
 
-const box = (): HTMLElement => screen.getByRole('checkbox', { name: 'Ignore saved translations' })
+const box = (): HTMLElement => screen.getByRole('checkbox', { name: 'Ignore the cache' })
 
 describe('MemoryOption', () => {
   it("off ('use'): unchecked, explains the reuse; checking asks for 'skip'", async () => {
@@ -24,7 +24,7 @@ describe('MemoryOption', () => {
     const onChange = vi.fn()
     render(<MemoryOption value="skip" onChange={onChange} />)
     expect(box().getAttribute('aria-checked')).toBe('true')
-    expect(screen.getByText(/new translations replace the saved ones/)).toBeTruthy()
+    expect(screen.getByText(/new translations replace the cached ones/)).toBeTruthy()
     await userEvent.click(box())
     expect(onChange).toHaveBeenCalledWith('use')
   })

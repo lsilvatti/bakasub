@@ -9,6 +9,7 @@ import type {
   MediaType,
   OutputMode,
   Preset,
+  SubtitleCleanupOptions,
   SubtitleTextFormat
 } from '../../shared/ipc-contract'
 import { formatFromPath } from './steps/subtitle-io'
@@ -24,6 +25,7 @@ import {
   validateInputFile,
   validateOutputDir
 } from '../media/path-guard'
+import { cleanupSchema } from './cleanup-schema'
 
 /**
  * Preset congelado no job, já RESOLVIDO (modelo e idioma decididos na criação): editar o preset
@@ -56,20 +58,14 @@ async function resolveMedia(
   source: MediaLookupSource | undefined
 ): Promise<{ media?: MediaContextLookup; mediaUnavailable?: string }> {
   if (!req) return {}
-  if (!source) return { mediaUnavailable: 'media context service is not available' }
+  if (!source) return { mediaUnavailable: 'INTERNAL' }
   try {
     return { media: await source.lookup(req.ref, { season: req.season, episode: req.episode }) }
   } catch (err) {
     source.onError?.(err)
-    return { mediaUnavailable: lookupFailure(err) }
+    // The code only: the detail goes to the log (`onError`).
+    return { mediaUnavailable: err instanceof AppError ? err.code : 'INTERNAL' }
   }
-}
-
-const MAX_REASON = 300
-function lookupFailure(err: unknown): string {
-  const code = err instanceof AppError ? `${err.code}: ` : ''
-  const msg = err instanceof Error ? err.message : String(err)
-  return `TMDB lookup failed (${code}${msg})`.slice(0, MAX_REASON)
 }
 
 /** Presets + padrões das configurações (`translation.*`). */
@@ -133,11 +129,13 @@ export type JobSpec =
         readonly notes?: string
         /** Detalhes do TMDB congelados na criação (retry usa os mesmos, mesmo offline). */
         readonly media?: MediaContextLookup
-        /** O usuário pediu o contexto do TMDB e ele não pôde ser obtido: o motivo (o job avisa). */
+        /** O usuário pediu o contexto do TMDB e ele não pôde ser obtido: o `ErrorCode` (o job avisa). */
         readonly mediaUnavailable?: string
         readonly confirmBeforeTranslate: boolean
         /** Ausente em jobs antigos = `use`. Use `jobMemoryMode`. */
         readonly memory?: JobMemoryMode
+        /** Ausente = sem limpeza (jobs antigos inclusive). */
+        readonly cleanup?: SubtitleCleanupOptions
       })
   | (Base &
       MuxSpecOptions & { readonly kind: 'mux'; readonly subtitles: readonly MuxSubtitleSpec[] })
@@ -159,6 +157,7 @@ export type JobSpec =
         readonly mediaUnavailable?: string
         readonly confirmBeforeTranslate: boolean
         readonly memory?: JobMemoryMode
+        readonly cleanup?: SubtitleCleanupOptions
       })
 
 /** `memory` efetivo de um spec persistido (`undefined` = não traduz). */
@@ -209,7 +208,8 @@ export const JobCreateRequestSchema = z.discriminatedUnion('kind', [
     outputDir: path.optional(),
     options: z.object({ overwrite: z.boolean().optional() }).optional(),
     confirmBeforeTranslate: z.boolean().optional(),
-    memory: jobMemoryModeSchema.optional()
+    memory: jobMemoryModeSchema.optional(),
+    cleanup: cleanupSchema.optional()
   }),
   z.object({
     kind: z.literal('mux'),
@@ -251,7 +251,8 @@ export const JobCreateRequestSchema = z.discriminatedUnion('kind', [
       })
       .optional(),
     confirmBeforeTranslate: z.boolean().optional(),
-    memory: jobMemoryModeSchema.optional()
+    memory: jobMemoryModeSchema.optional(),
+    cleanup: cleanupSchema.optional()
   })
 ]) satisfies z.ZodType<JobCreateRequest>
 
@@ -337,7 +338,8 @@ export async function resolveJobSpec(
         ...withLang(optionalLang(req.sourceLang) ?? langFromFilename(src.path)),
         ...overwrite(req.options?.overwrite),
         confirmBeforeTranslate: req.confirmBeforeTranslate ?? true,
-        memory: req.memory ?? 'use'
+        memory: req.memory ?? 'use',
+        ...withCleanup(req.cleanup)
       }
     }
     case 'mux': {
@@ -382,7 +384,8 @@ export async function resolveJobSpec(
         outputMode: req.options?.outputMode ?? (req.options?.alsoWriteSubtitle ? 'both' : 'mux'),
         ...overwrite(req.options?.overwrite),
         confirmBeforeTranslate: req.confirmBeforeTranslate ?? true,
-        memory: req.memory ?? 'use'
+        memory: req.memory ?? 'use',
+        ...withCleanup(req.cleanup)
       }
     }
   }
@@ -409,6 +412,12 @@ async function pipelineOrigin(
     sourceLang: optionalLang(req.subtitle.language) ?? langFromFilename(f.path)
   }
 }
+
+/** Com tudo desligado (`keepLyrics` sozinho não limpa nada) o spec fica sem o campo. */
+const withCleanup = (
+  c: SubtitleCleanupOptions | undefined
+): { cleanup?: SubtitleCleanupOptions } =>
+  c && (c.hearingImpaired || c.removeTags || c.removeEmoji) ? { cleanup: c } : {}
 
 const overwrite = (v: boolean | undefined): { overwrite?: true } => (v ? { overwrite: true } : {})
 

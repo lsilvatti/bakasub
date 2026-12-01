@@ -249,7 +249,7 @@ export function MuxBatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): 
                 </Button>
               ) : (
                 <Button
-                  variant="default"
+                  variant={step === 'files' && !valid(step) ? 'outline' : 'default'}
                   disabled={!valid(step)}
                   onClick={() => go(steps[index + 1])}
                 >

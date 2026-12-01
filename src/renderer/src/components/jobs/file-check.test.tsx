@@ -22,7 +22,7 @@ describe('EncodingIndicator', () => {
       />
     )
     expect(screen.getByText('Low confidence')).toBeTruthy()
-    expect(screen.getByRole('alert').textContent).toContain('not sure')
+    expect(screen.getByRole('alert').textContent).toContain('Uncertain encoding')
     expect(screen.getByRole('alert').textContent).toContain('0.31')
   })
 })
@@ -45,11 +45,11 @@ describe('DiagnosticsList', () => {
 
   it('is collapsed by default and lists severity, line and message once opened', () => {
     render(<DiagnosticsList diagnostics={diagnostics} />)
-    expect(screen.queryByText('A cue overlaps the next one')).toBeNull()
-    const toggle = screen.getByRole('button', { name: /Parser warnings/ })
+    expect(screen.queryByText('A line overlaps the next one')).toBeNull()
+    const toggle = screen.getByRole('button', { name: /File warnings/ })
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(toggle)
-    expect(screen.getByText('A cue overlaps the next one')).toBeTruthy()
+    expect(screen.getByText('A line overlaps the next one')).toBeTruthy()
     expect(screen.getByText(/Line 12 · col 1/)).toBeTruthy()
     expect(screen.getByText('Warning')).toBeTruthy()
     // A code this UI does not know yet still renders.
@@ -62,6 +62,6 @@ describe('DiagnosticsList', () => {
         diagnostics={{ items: [], totals: { info: 0, warn: 0, error: 0 }, truncated: false }}
       />
     )
-    expect(screen.getByText('No parser warnings.')).toBeTruthy()
+    expect(screen.getByText('No file warnings.')).toBeTruthy()
   })
 })

@@ -24,6 +24,7 @@ export const PUBLIC_SETTING_KEYS = [
   'ui.language',
   'output.mode',
   'output.extractNaming',
+  'translation.cleanup',
   'llm.rateLimit.freeRpm',
   'llm.rateLimit.paidRpm',
   'llm.rateLimit.freeTier',

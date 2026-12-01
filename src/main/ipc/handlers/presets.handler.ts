@@ -5,10 +5,14 @@ import { AppError } from '../../errors'
 import { MAX_PRESET_FILE_BYTES } from '../../presets/preset-file'
 import type { PresetService } from '../../presets/preset.service'
 import { PresetInputSchema } from '../../presets/preset.schema'
+import { dialogText } from '../../services/dialog-texts'
+import type { ConsentLanguage } from '../../services/sidecar-consent-text'
 import { createHandler } from '../create-handler'
 
 const id = z.string().min(1).max(64)
-const JSON_FILTER = [{ name: 'BakaSub presets', extensions: ['json'] }]
+const jsonFilter = (lang: ConsentLanguage): { name: string; extensions: string[] }[] => [
+  { name: dialogText(lang).presetFiles, extensions: ['json'] }
+]
 
 /** Nome sugerido no diálogo de salvar (sem caracteres inválidos em Windows/Linux). */
 function suggestedName(names: string[]): string {
@@ -17,7 +21,10 @@ function suggestedName(names: string[]): string {
   return `${base.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').slice(0, 80)}.json`
 }
 
-export function registerPresetHandlers(deps: { presets: PresetService }): void {
+export function registerPresetHandlers(deps: {
+  presets: PresetService
+  language: () => Promise<ConsentLanguage>
+}): void {
   createHandler('presets:list', { handle: () => deps.presets.list() })
   createHandler('presets:create', {
     input: PresetInputSchema,
@@ -47,7 +54,7 @@ export function registerPresetHandlers(deps: { presets: PresetService }): void {
       const win = BrowserWindow.fromWebContents(event.sender)
       const options = {
         defaultPath: suggestedName(file.presets.map((p) => p.name)),
-        filters: JSON_FILTER
+        filters: jsonFilter(await deps.language())
       }
       const res = win
         ? await dialog.showSaveDialog(win, options)
@@ -62,7 +69,10 @@ export function registerPresetHandlers(deps: { presets: PresetService }): void {
     input: z.object({ onConflict: z.enum(['rename', 'skip']).optional() }),
     handle: async ({ onConflict }, event) => {
       const win = BrowserWindow.fromWebContents(event.sender)
-      const options = { properties: ['openFile' as const], filters: JSON_FILTER }
+      const options = {
+        properties: ['openFile' as const],
+        filters: jsonFilter(await deps.language())
+      }
       const res = win
         ? await dialog.showOpenDialog(win, options)
         : await dialog.showOpenDialog(options)

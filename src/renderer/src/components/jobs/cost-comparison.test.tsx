@@ -97,7 +97,7 @@ describe('CostComparison', () => {
     )
     expect(screen.getByText('Not estimated')).toBeTruthy()
     expect(screen.getByText('US$ 0.040')).toBeTruthy()
-    expect(screen.getByText(/variable price/)).toBeTruthy()
+    expect(screen.getByText(/variable price/i)).toBeTruthy()
     expect(screen.queryByText(/estimated range|the estimate by/)).toBeNull()
   })
 
@@ -122,7 +122,7 @@ describe('CostComparison', () => {
     )
     expect(screen.getByText('Free')).toBeTruthy()
     expect(screen.getByText('US$ 0.00')).toBeTruthy()
-    expect(screen.getByText('Free model: nothing was billed.')).toBeTruthy()
+    expect(screen.getByText('Free model. Nothing was billed.')).toBeTruthy()
     expect(screen.queryByText('Within the estimated range')).toBeNull()
   })
 

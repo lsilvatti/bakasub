@@ -17,6 +17,7 @@ import type {
 } from '../../shared/ipc-contract'
 import type { BatchRepository, BatchRow } from '../database/repositories/batch.repository'
 import { AppError } from '../errors'
+import { cleanupSchema } from '../jobs/cleanup-schema'
 import type { JobManager } from '../jobs/job-manager'
 import {
   jobMemoryModeSchema,
@@ -131,7 +132,8 @@ export const BatchCreateRequestSchema = z
       })
       .optional(),
     confirmBeforeTranslate: z.boolean().optional(),
-    memory: jobMemoryModeSchema.optional()
+    memory: jobMemoryModeSchema.optional(),
+    cleanup: cleanupSchema.optional()
   })
   .superRefine((req, ctx) => {
     if (req.groups && (req.kind === 'extract' || req.kind === 'mux'))
@@ -240,7 +242,8 @@ export class BatchService {
           outputDir: outRoot,
           options: req.options,
           confirmBeforeTranslate: req.confirmBeforeTranslate,
-          ...(req.memory ? { memory: req.memory } : {})
+          ...(req.memory ? { memory: req.memory } : {}),
+          ...(req.cleanup ? { cleanup: req.cleanup } : {})
         }
       },
       specs.map((spec) => ({ id: randomUUID(), kind: spec.kind, spec, status: 'queued' as const }))
@@ -354,7 +357,8 @@ export class BatchService {
           }
         : {}),
       confirmBeforeTranslate: req.confirmBeforeTranslate,
-      ...(req.memory ? { memory: req.memory } : {})
+      ...(req.memory ? { memory: req.memory } : {}),
+      ...(req.cleanup ? { cleanup: req.cleanup } : {})
     }
   }
 

@@ -11,6 +11,8 @@ import {
   validateInputFile,
   validateOutputDir
 } from '../../media/path-guard'
+import { dialogText } from '../../services/dialog-texts'
+import type { ConsentLanguage } from '../../services/sidecar-consent-text'
 import { createHandler } from '../create-handler'
 
 const EXTENSIONS: Readonly<Record<OpenDialogKind, readonly string[]>> = {
@@ -19,21 +21,18 @@ const EXTENSIONS: Readonly<Record<OpenDialogKind, readonly string[]>> = {
   any: [...MEDIA_EXTENSIONS, ...SUBTITLE_EXTENSIONS]
 }
 
-const FILTERS: Readonly<Record<OpenDialogKind, OpenDialogOptions['filters']>> = {
-  media: [{ name: 'Matroska', extensions: ['mkv'] }],
-  subtitle: [{ name: 'Subtitles', extensions: SUBTITLE_EXTENSIONS.map((e) => e.slice(1)) }],
-  any: [
-    {
-      name: 'Video and subtitles',
-      extensions: [...MEDIA_EXTENSIONS, ...SUBTITLE_EXTENSIONS].map((e) => e.slice(1))
-    }
-  ]
+function filters(kind: OpenDialogKind, lang: ConsentLanguage): OpenDialogOptions['filters'] {
+  const t = dialogText(lang)
+  // "Matroska" is the format's name in every language.
+  const names = { media: 'Matroska', subtitle: t.subtitleFiles, any: t.videoAndSubtitleFiles }
+  return [{ name: names[kind], extensions: EXTENSIONS[kind].map((e) => e.slice(1)) }]
 }
 
 export function registerMediaHandlers(deps: {
   mkv: Pick<MkvToolnix, 'probe'>
   models: ModelCatalog
   freeQuota: Pick<FreeQuota, 'status'>
+  language: () => Promise<ConsentLanguage>
 }): void {
   createHandler('media:probe', {
     input: z.object({ path: z.string().min(1).max(4096) }),
@@ -67,7 +66,7 @@ export function registerMediaHandlers(deps: {
       const win = BrowserWindow.fromWebContents(event.sender)
       const options: OpenDialogOptions = {
         properties: ['openFile', ...(multiple ? (['multiSelections'] as const) : [])],
-        filters: FILTERS[kind]
+        filters: filters(kind, await deps.language())
       }
       const res = win
         ? await dialog.showOpenDialog(win, options)

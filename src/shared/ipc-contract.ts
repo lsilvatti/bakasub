@@ -165,6 +165,8 @@ export interface PublicSettings {
   'output.mode': OutputMode
   /** Última nomeação escolhida ao extrair legendas. */
   'output.extractNaming': ExtractNaming
+  /** Última limpeza escolhida ao traduzir; a UI começa por ela. */
+  'translation.cleanup': SubtitleCleanupOptions
   /** Avançado (Settings → Advanced). Ver docs/rate-limits.md. */
   'llm.rateLimit.freeRpm': number
   'llm.rateLimit.paidRpm': number | null
@@ -440,6 +442,25 @@ export interface WriteOptions {
  */
 export type JobMemoryMode = 'use' | 'skip'
 
+/**
+ * Limpeza opcional da legenda antes da tradução (SRT e WebVTT; ASS/SSA ficam intactos). Congelada
+ * no spec; o retry reusa. Ausente = sem limpeza. Espelho de `CleanupOptions` do parser.
+ */
+export interface SubtitleCleanupOptions {
+  /** Trechos para surdos. */
+  hearingImpaired: boolean
+  /** Só tem efeito junto de `hearingImpaired`. */
+  keepLyrics: boolean
+  removeTags: boolean
+  removeEmoji: boolean
+}
+
+/** O que a limpeza fez no arquivo: falas que saíram e falas que ficaram com o texto alterado. */
+export interface SubtitleCleanupReport {
+  removedCues: number
+  changedCues: number
+}
+
 /** Pedido do renderer. Caminhos vêm do diálogo/drag & drop e são revalidados no Main. */
 export type JobCreateRequest =
   | {
@@ -475,6 +496,7 @@ export type JobCreateRequest =
       confirmBeforeTranslate?: boolean
       /** Padrão `use`. Congelado no spec; o retry herda (ou troca, ver `jobs:retry`). */
       memory?: JobMemoryMode
+      cleanup?: SubtitleCleanupOptions
     }
   | {
       kind: 'mux'
@@ -516,6 +538,7 @@ export type JobCreateRequest =
       confirmBeforeTranslate?: boolean
       /** Padrão `use`. Congelado no spec; o retry herda (ou troca, ver `jobs:retry`). */
       memory?: JobMemoryMode
+      cleanup?: SubtitleCleanupOptions
     }
 
 /** `[from, to)` em posições da linha do tempo dos traduzíveis (`timeIndex`). */
@@ -617,11 +640,27 @@ export interface TermConsistencyReport {
   preset: { id: string; name: string }
 }
 
+/**
+ * Something a job went through that did not stop it. The Main records the facts and the
+ * interface words them in the app language.
+ */
+export type JobWarning =
+  | { code: 'free-quota'; requests: number; remaining: number }
+  /** TMDB context was asked for and could not be fetched (the reason is in `PromptSummary`). */
+  | { code: 'media-not-sent'; notesSent: boolean }
+  /** Problems the subtitle writer repaired (parser diagnostic codes). */
+  | { code: 'auto-fixed'; fixes: string[] }
+  /** No endpoint accepted the stricter answer format, so a simpler one was used. */
+  | { code: 'output-mode'; model: string; from: string; to: string }
+  /** The external tool's own words (mkvtoolnix), in its language. */
+  | { code: 'tool'; message: string }
+
 export interface JobResult {
   outputs: string[]
   /** Legenda gravada (`translate`/`pipeline` com saída `subtitle`/`both`); também está em `outputs`. */
   subtitle?: string
-  warnings: string[]
+  /** A plain string is the sentence a job saved before warnings had codes. */
+  warnings: (JobWarning | string)[]
   usage?: {
     requests: number
     promptTokens: number
@@ -641,6 +680,8 @@ export interface JobResult {
   consistency?: TermConsistencyReport
   /** O usuário dispensou as sugestões de `consistency` neste job (`jobs:dismiss-consistency`). */
   consistencyDismissed?: boolean
+  /** O que a limpeza fez na legenda traduzida (só jobs com `cleanup`). */
+  cleanup?: SubtitleCleanupReport
   /** Estimativa do preflight (a cobertura completa vem de `jobs:preflight`). */
   preflight?: PreflightEstimate
 }
@@ -872,6 +913,8 @@ export interface BatchCreateRequest {
   confirmBeforeTranslate?: boolean
   /** `translate`/`pipeline`: vale para todos os jobs do batch. Padrão `use`. */
   memory?: JobMemoryMode
+  /** `translate`/`pipeline`: vale para todos os jobs do batch. */
+  cleanup?: SubtitleCleanupOptions
 }
 
 export interface Batch {
@@ -1019,6 +1062,11 @@ export interface PreflightEstimate {
   }
   /** O job ignora as traduções salvas: `cached` é 0 e o custo é cheio. Ausente em jobs antigos. */
   memory?: JobMemoryMode
+  /**
+   * Só jobs com `cleanup`. `lines` já conta a legenda limpa: as falas do arquivo são as de
+   * `lines` mais `removedCues`.
+   */
+  cleanup?: SubtitleCleanupReport
   tokens: { input: Range; output: Range }
   /** USD; `null` quando o preço é dinâmico. */
   cost: Range | null
@@ -1048,7 +1096,10 @@ export interface PromptSummary {
     tmdb: boolean
     episode: boolean
     notes: boolean
-    /** O usuário pediu o contexto do TMDB, mas ele não pôde ser obtido: o motivo. */
+    /**
+     * O usuário pediu o contexto do TMDB, mas ele não pôde ser obtido: o `ErrorCode` do motivo
+     * (jobs antigos guardam a frase pronta).
+     */
     unavailable?: string
   }
 }

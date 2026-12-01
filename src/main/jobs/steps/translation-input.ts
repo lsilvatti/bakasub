@@ -1,8 +1,14 @@
-import type { JobMemoryMode, PromptSummary } from '../../../shared/ipc-contract'
+import { basename } from 'node:path'
+import type {
+  JobMemoryMode,
+  PromptSummary,
+  SubtitleCleanupOptions,
+  SubtitleCleanupReport
+} from '../../../shared/ipc-contract'
 import { AppError } from '../../errors'
 import { buildMediaContext } from '../../media-context/media-block'
 import { mediaScope } from '../../memory/memory-key'
-import type { SubtitleDocument, SubtitleFormat } from '../../parsers'
+import { cleanDocument, type SubtitleDocument, type SubtitleFormat } from '../../parsers'
 import type { PresetSnapshot } from '../job-spec'
 import type { StepContext } from '../step-context'
 import { formatFromPath, readSubtitle, type TextFormatId } from './subtitle-io'
@@ -22,12 +28,16 @@ export interface TranslationInput {
   readonly memory: JobMemoryMode
   readonly targetLang: string
   readonly sourceLang?: string
+  /** O que a limpeza do job fez em `doc`; ausente = job sem limpeza. */
+  readonly cleanup?: SubtitleCleanupReport
+  /** Correções do reparo que só a limpeza provoca (a renumeração do SRT): não viram aviso. */
+  readonly cleanupFixes?: ReadonlySet<string>
 }
 
 /**
- * O documento a traduzir: o arquivo de origem (`translate`) ou a faixa extraída (`pipeline`).
- * Compartilhado por `preflight` e `translate`, para a estimativa valer exatamente para o que
- * será enviado.
+ * O documento a traduzir: o arquivo de origem (`translate`) ou a faixa extraída (`pipeline`), já
+ * com a limpeza do job, feita só em memória. Compartilhado por `preflight` e `translate`, para a
+ * estimativa valer exatamente para o que será enviado.
  */
 export async function translationInput(ctx: StepContext): Promise<TranslationInput> {
   const { spec } = ctx
@@ -49,9 +59,10 @@ export async function translationInput(ctx: StepContext): Promise<TranslationInp
     formatId = f.format
     sourceLang ??= f.language
   }
-  const { doc, format } = await readSubtitle(path, formatId)
+  const read = await readSubtitle(path, formatId)
+  const { format } = read
   return {
-    doc,
+    ...applyCleanup(read.doc, format, spec.cleanup, path),
     format,
     formatId,
     preset: spec.preset,
@@ -70,3 +81,29 @@ export async function translationInput(ctx: StepContext): Promise<TranslationInp
 }
 
 const withMedia = (media: string | undefined): { media?: string } => (media ? { media } : {})
+
+/** Falha antes de qualquer estimativa, envio ou gravação quando a limpeza não deixaria fala. */
+function applyCleanup(
+  doc: SubtitleDocument<unknown>,
+  format: SubtitleFormat<unknown>,
+  options: SubtitleCleanupOptions | undefined,
+  path: string
+): Pick<TranslationInput, 'doc' | 'cleanup' | 'cleanupFixes'> {
+  if (!options) return { doc }
+  const { doc: cleaned, report } = cleanDocument(doc, options)
+  if (report.removedCues > 0 && !cleaned.items.some((i) => i.kind === 'cue'))
+    throw new AppError('CLEANUP_REMOVED_ALL', `${basename(path)}: cleanup would remove every line`)
+  return { doc: cleaned, cleanup: report, cleanupFixes: fixesAddedBy(doc, cleaned, format) }
+}
+
+function fixesAddedBy(
+  before: SubtitleDocument<unknown>,
+  after: SubtitleDocument<unknown>,
+  format: SubtitleFormat<unknown>
+): ReadonlySet<string> {
+  if (after === before) return new Set()
+  const codes = (doc: SubtitleDocument<unknown>): string[] =>
+    format.serializeRepaired(doc).applied.map((a) => a.code)
+  const own = new Set(codes(before))
+  return new Set(codes(after).filter((c) => !own.has(c)))
+}

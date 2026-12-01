@@ -7,18 +7,18 @@ How to use BakaSub day to day. For installation see the [README](../README.md); 
 - **Job**: one unit of work (extract, translate, mux, or the full pipeline for a video). Jobs run in the background and live in the **Queue**.
 - **Batch**: many files at once. It creates one job per file.
 - **Preset**: the _style_ of a translation (media type, temperature, style instructions, glossary). The model and the target language are chosen per job.
-- **Sidecars**: ffmpeg and mkvtoolnix, the external tools that read and write MKV files. They are downloaded on demand.
-- **Job Memory**: a local cache of translated lines.
+- **Video tools**: mkvtoolnix and ffmpeg, external programs downloaded on demand. mkvtoolnix reads and writes MKV files.
+- **Translation cache**: translated lines, saved on your computer.
 
 ## First run
 
-The onboarding saves each step as you go:
+The first-run setup saves each step as you go:
 
 1. **OpenRouter key** (required). Create one at [openrouter.ai/keys](https://openrouter.ai/keys) and add credits, or use free models. The key is checked before it is saved and stored encrypted with your OS keyring when there is one; if there is none, the app warns you that it is stored without OS protection. The key can be replaced but not removed, because the app needs it.
 2. **Models** (required). Pick favorites and one default from the OpenRouter catalog. Each model shows its price per 1M tokens and badges: free, reliable JSON, moderated.
 3. **Languages** (required). Choose your target languages and a default.
 4. **Video tools** (optional, but needed for any MKV). The app asks for explicit consent before downloading ffmpeg and mkvtoolnix.
-5. **TMDB key** (optional). Enables movie/series details (synopsis, episode, artwork) to improve translations.
+5. **TMDB key** (optional). Enables movie and series details (synopsis, episode, artwork) to improve translations.
 
 Everything can be changed later in Settings, Models and Languages.
 
@@ -35,8 +35,9 @@ Steps:
 1. **File**, and for a video the **track**. Image-based tracks (PGS, VobSub, DVB) and unsupported formats are listed but disabled, with the reason. A track is preselected from your preferred source languages (Settings → General). If the video has **no subtitle that can be translated**, bring one in right there: choose a subtitle file you already have, or **search OpenSubtitles** (see below). The same two options are available, as "Use another subtitle", when the video does have tracks.
 2. **Preset and context**. The preset can be suggested from the movie/series the app identifies from the file name (TMDB). Pick the model and target language (defaults are prefilled) and optionally write **notes** for the AI: synopsis, characters, tone (up to 4,000 characters).
 3. **Output**. The folder (default: next to the source) and, for a video, what to write: the MKV with the new subtitle, the subtitle file only (for players that load external subtitles by name), or both. For an MKV you can set the new track as default and keep or drop the original subtitles; when the source was a subtitle from outside the video, you can also add that original subtitle to the MKV. A preview shows the final file names; by default existing files are kept and a ` (2)` suffix is added, unless you choose to replace them.
+   The same step has the optional [subtitle cleanup](#subtitle-cleanup).
 4. **Review cost** (see below), then confirm.
-5. **Progress and result**: live progress, cost so far, and at the end the output files, final cost, warnings and any untranslated lines.
+5. **Progress and result**: live progress, cost so far, and at the end the output files, line count, final cost, warnings and any untranslated lines.
 
 Your wizard state survives switching pages. Closing the app does not lose jobs: they are saved, and ones that were running are marked **interrupted** so you can retry them.
 
@@ -52,14 +53,27 @@ Several files or a folder (below) do not search OpenSubtitles: videos without a 
 
 ### Several files or a folder
 
-Pick a folder (optionally including subfolders) or several files. The app scans them, picks tracks automatically from your preferred languages and groups files into **works** (series or movie), each with its own TMDB context, preset and settings. You review the plan, exclude files, change tracks, then create the batch. Creating a batch is all-or-nothing: if one item is invalid you are pointed to the file to fix or drop. Folder structure is mirrored in the output folder.
+Pick a folder (optionally including subfolders) or several files. The app scans them, picks tracks automatically from your preferred languages and groups files into **titles** (movie or series), each with its own TMDB context, preset and settings. You review the plan, exclude files, change tracks, then create the batch. Creating a batch is all-or-nothing: if one item is invalid you are pointed to the file to fix or drop. Folder structure is mirrored in the output folder. The [subtitle cleanup](#subtitle-cleanup) is one choice for the whole batch.
+
+## Subtitle cleanup
+
+Optional changes made to the subtitle before it is translated, for SRT and WebVTT only (subtitle files or video tracks). Choose them under **Subtitle cleanup** in the Output step. All are off the first time; your last choice is remembered.
+
+- **Remove hearing-impaired text**: everything in brackets or parentheses, **even when it is spoken**, and speaker labels in capitals at the start of a line (`JOHN:`). Capitals without brackets or a colon (`DOOR SLAMS`) stay.
+  - **Keep song lyrics** (on by default) keeps text marked with `♪` or `♫`. Turn it off to remove lyrics too.
+- **Remove style tags**: italics, bold, colors, fonts and the like. Position tags and WebVTT cue settings stay.
+- **Remove emoji**: `♪ ♫ ♥ © ® ™` stay.
+
+A line left without text is removed from the output. The source file is never changed, and an original subtitle you add to the MKV goes in as it is. The cost estimate is made on the cleaned subtitle, and the line count shows how many lines the cleanup removed and changed. If it would remove every line, the job fails before anything is sent: create it again with fewer options.
+
+ASS and SSA subtitles are not cleaned, so their positioning stays intact: the options are disabled when there is nothing else to translate, and a mixed batch leaves those files unchanged.
 
 ## Cost review and confirmation
 
 Before anything is billed, each translation stops at **awaiting confirmation** and shows:
 
-- one **line count** that adds up: lines in the file, nothing to translate, kept as is, from the cache, repeats (identical lines, translated once) and sent to the AI; parts with no lines are not shown. Then the number of requests and tokens;
-- an estimated **cost range** (for a model with dynamic pricing only tokens are shown), the model and the date of the price catalog; a note when the model uses a different tokenizer (the estimate is approximate);
+- one **line count** that adds up: lines in the file, removed by cleanup, nothing to translate, kept as is, from the cache, repeats (identical lines, translated once) and sent to the AI; parts with no lines are not shown. The lines the [cleanup](#subtitle-cleanup) changed are counted apart. Then the number of requests and tokens;
+- an estimated **cost range** (for a model with a variable price only tokens are shown), the model and the date of the price catalog; a note when the model counts tokens differently (the estimate is approximate);
 - a **coverage report**: which lines will _not_ be translated and why (lines with no letters such as `♪♪`, ASS drawings, karaoke lines, unreadable blocks, text that looks like an internal marker). Untranslated lines are kept as they are, never silently dropped;
 - for subtitle files, the detected **encoding** and its confidence, and syntax problems found in the file (and which were fixed automatically on export).
 
@@ -77,7 +91,7 @@ Pick a video and one or more subtitle files. For each subtitle set the language 
 
 ## Queue
 
-Every job appears in the Queue with tabs **All / Active / Needs you / Done**. "Needs you" means awaiting confirmation, failed or interrupted; "Done" means completed, with or without warnings, so a cancelled job is listed under All only. Select a job to see its progress timeline, cost, outputs, warnings and untranslated lines. Available actions depend on the state: confirm, cancel, retry (resumes from the step that failed), remove. Errors come with an action when possible (for example, no credits opens the OpenRouter credits page, missing tools offers to install them). The status bar shows running and queued counts, the session cost and a countdown when the app waits on rate limits.
+Every job appears in the Queue with tabs **All / Active / Needs you / Done**. "Needs you" means awaiting confirmation, failed or interrupted; "Done" holds jobs that ended successfully, with or without warnings, so a cancelled job is listed under All only. Select a job to see its progress timeline, cost, outputs, warnings and untranslated lines. Available actions depend on the state: confirm, cancel, retry (resumes from the step that failed), remove. Errors come with an action when possible (for example, no credits opens the OpenRouter credits page, missing tools offers to install them). The status bar shows running and queued counts, the session cost and a countdown when the app waits on rate limits.
 
 ## Presets and glossary
 
@@ -91,9 +105,9 @@ A preset in use by a queued or running job cannot be deleted.
 
 ## Settings
 
-- **General**: app language (system, English, Português do Brasil), default preset, jobs at the same time, auto-confirm threshold, preferred source languages, detailed logs, system notifications. Notifications appear only while BakaSub is in the background (never while its window is in front): a file finished, failed or waits for cost confirmation; a batch finished or waits for confirmation (one notification per batch); a new version is available. Each category can be turned off, or all of them at once. Clicking a notification brings the window back on that job, batch or the About panel.
+- **General**: app language (system, English, Português do Brasil), default preset, jobs at the same time, auto-confirm threshold, preferred source languages, detailed logs, system notifications. Notifications appear only while BakaSub is in the background (never while its window is in front): a file is done, failed or waits for cost confirmation; a batch is done or waits for confirmation (one notification per batch); a new version is available. Each category can be turned off, or all of them at once. Clicking a notification brings the window back on that job, batch or the About panel.
 - **Keys**: OpenRouter, TMDB and OpenSubtitles (API key, plus an optional account sign-in for a bigger daily download limit). The OpenSubtitles API key and password are stored encrypted with your OS keyring when there is one; if there is none, once the API key is saved the app warns you that both are stored without OS protection. Signing in still works.
-- **Translation cache**: size on disk, number of lines, last used date. You can prune entries not used for a number of days or clear everything. This is disabled while a job is running.
+- **Translation cache**: size on disk, number of lines, last used date. You can remove lines not used for a number of days, or remove everything. This is disabled while a job is running.
 - **Video tools**: install or re-check ffmpeg and mkvtoolnix.
 - **Advanced**: parallelism and rate-limit tuning, with the recommended range shown; values outside it warn but do not block. "Restore defaults" resets only these.
 - **About**: version, platform, data folder, update panel (check, download, restart; every step is an explicit click).
@@ -105,15 +119,15 @@ Translated lines are saved locally, so reprocessing a file (or another file with
 
 ## Privacy: what leaves your computer
 
-- **OpenRouter** receives the subtitle text to translate (with neighboring lines as context), your notes, the preset instructions and glossary, and TMDB synopsis if you chose to include it. Timestamps and formatting tags are not sent. The provider's own policy applies; some models are moderated and may refuse certain lines (they stay untranslated and are reported).
-- **TMDB** (only if you add a key) receives the title parsed from the file name.
+- **OpenRouter** receives the subtitle text to translate (with neighboring lines as context), your notes, the preset instructions and glossary, and TMDB synopsis if you chose to include it. Timestamps and formatting tags are not sent. Text removed by the [subtitle cleanup](#subtitle-cleanup) is not sent either, except that the name in a removed speaker label may still go along as who says the line. The provider's own policy applies; some models are moderated and may refuse certain lines (they stay untranslated and are reported).
+- **TMDB** (only if you add a key) receives the title parsed from the file name, or the one you type in the search. For series it also receives the season and episode numbers, to load the episode synopsis.
 - **OpenSubtitles** (only if you add a key, and only when you open its search) receives the title, season and episode parsed from the file name, a fingerprint of the video file (its size and a checksum of its first and last 64 KiB), and, if you signed in, your account credentials. The video itself is never uploaded.
-- **GitHub** is contacted to read the sidecar manifest and to check for app updates. The tools themselves are downloaded from their publishers' sites listed in the manifest (mkvtoolnix.download, ffmpeg.martin-riedl.de, gyan.dev), and verified against the SHA-256 in the manifest.
+- **GitHub** is contacted to read the download list of the video tools and to check for app updates. The tools themselves are downloaded from their publishers' sites in that list (mkvtoolnix.download, ffmpeg.martin-riedl.de, gyan.dev), and verified against the SHA-256 in it.
 - There is no telemetry. Logs stay on your machine; the exported log file hides your API key and replaces your home folder with `~`.
 
 ## Where files are stored
 
-Settings, cache, logs and downloaded tools live in your user data folder (Linux: `~/.config/bakasub`, Windows: `%APPDATA%\bakasub`). Uninstalling or updating the app does not delete it. Settings → About shows the exact path. Development builds use a separate `bakasub-dev` folder (see [`development.md`](./development.md#dev-data-folder)). Output files go where you chose in the Output step.
+Settings, cache, logs and downloaded tools live in your user data folder (Linux: `~/.config/bakasub`, Windows: `%APPDATA%\bakasub`). Uninstalling or updating the app does not delete it. Settings → About shows the exact path. Development versions use a separate `bakasub-dev` folder (see [`development.md`](./development.md#dev-data-folder)). Output files go where you chose in the Output step.
 
 ## Troubleshooting
 

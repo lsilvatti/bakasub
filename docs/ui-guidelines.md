@@ -23,6 +23,36 @@ Rules for every screen, component, style and user-facing string in the app (`src
 - Errors say what happened and what to do next, without apologising. Empty states say what to do.
 - Claims about cost, privacy or what leaves the computer match the [user guide](./user-guide.md#privacy-what-leaves-your-computer) exactly. Change the guide first.
 
+### Glossary
+
+One term per concept in the app, guides, notifications, site and READMEs. Technical docs, code and key names are not bound by it.
+
+| Concept                        | English                     | Portuguese (Brazil)                 | Do not use                           |
+| ------------------------------ | --------------------------- | ----------------------------------- | ------------------------------------ |
+| One unit of work               | job                         | tarefa                              | "job" in Portuguese                  |
+| Credential                     | key, API key                | chave, chave de API                 | "key" in Portuguese                  |
+| Reusable translation style     | preset                      | preset                              |                                      |
+| Adding subtitles to a video    | mux (explain: embed)        | mux, "fazer mux" (explain: embutir) | re-mux, remuxar                      |
+| One subtitle entry             | line                        | fala                                | cue; "linha" means a file or log row |
+| Piece of a file sent to the AI | part                        | parte                               | chunk, stretch, trecho               |
+| Call to OpenRouter             | request                     | requisição                          |                                      |
+| No charge                      | free                        | grátis                              | gratuito                             |
+| Saved translations             | translation cache, cache    | cache de tradução, cache            | saved translations, Job Memory       |
+| Step before paying             | cost review, estimated cost | revisão de custo, custo estimado    | preflight                            |
+| mkvtoolnix and ffmpeg          | video tools                 | ferramentas de vídeo                | sidecars, components, external tools |
+| Recognized movie or series     | title                       | obra                                | work                                 |
+| Episodic show                  | series                      | série                               | show                                 |
+| Preferred model                | favorite, add to favorites  | favorito, adicionar aos favoritos   | star, estrela                        |
+| Translation chosen for a term  | translation                 | tradução                            | rendering, forma                     |
+| Credentials tab                | Settings → Keys             | Configurações → Chaves              |                                      |
+| First run                      | setup                       | configuração inicial                | onboarding                           |
+| Published app package          | version                     | versão                              | build, "release" in Portuguese       |
+| Subtitle file text format      | encoding, file warnings     | codificação, avisos do arquivo      | parser; "encoding" in Portuguese     |
+| Rough token count              | approximate token count     | contagem de tokens aproximada       | tokenizer                            |
+| Ended successfully             | done                        | concluído, concluída                | finished, completed                  |
+
+"Batch / lote", "queue / fila", "track / faixa", "glossary / glossário" and "Retry / Tentar de novo" stay as they are. "Finished" is used only where it also covers cancelled jobs ("Remove finished"). Standard English phrases such as "release page" are avoided: say "download page" and "what’s new".
+
 ### Help text
 
 - A field with a help icon (`HelpTip`, the `help` prop of `Field` and `SettingRow`) shows no fixed text saying the same.

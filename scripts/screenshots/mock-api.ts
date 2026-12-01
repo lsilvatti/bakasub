@@ -84,6 +84,12 @@ const settings: PublicSettings = {
   'ui.language': 'en',
   'output.mode': 'mux',
   'output.extractNaming': 'player',
+  'translation.cleanup': {
+    hearingImpaired: false,
+    keepLyrics: true,
+    removeTags: false,
+    removeEmoji: false
+  },
   'llm.rateLimit.freeRpm': 20,
   'llm.rateLimit.paidRpm': null,
   'llm.rateLimit.freeTier': 'auto',
@@ -182,6 +188,12 @@ const baseJob = (over: Partial<Job> & Pick<Job, 'id' | 'status' | 'source'>): Jo
   batchId: null,
   step: null,
   progress: { step: null },
+  translation: {
+    model: 'google/gemini-2.5-flash',
+    preset: { id: customPreset.id, name: customPreset.name },
+    sourceLang: 'en',
+    targetLang: 'pt-BR'
+  },
   result: null,
   error: null,
   attempt: 1,

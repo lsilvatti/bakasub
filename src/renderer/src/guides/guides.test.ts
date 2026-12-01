@@ -31,7 +31,7 @@ describe('guides', () => {
     expect(resolveGuideLang('en-US')).toBe('en')
     expect(resolveGuideLang('ja')).toBe('en')
     expect(resolveGuideLang(undefined)).toBe('en')
-    expect(getGuide('tmdb-key', 'pt-BR').markdown).toContain('Como conseguir uma key do TMDB')
+    expect(getGuide('tmdb-key', 'pt-BR').markdown).toContain('Como conseguir uma chave do TMDB')
     expect(getGuide('tmdb-key', 'en').markdown).toContain('Getting a TMDB key')
   })
 

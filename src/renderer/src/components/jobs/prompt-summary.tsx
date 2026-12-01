@@ -2,6 +2,7 @@ import { AlertTriangle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { PromptSummary as Summary } from '@shared/ipc-contract'
 import { Badge } from '@renderer/components/ui/badge'
+import { reasonText } from '@renderer/i18n/error-message'
 import { formatInt } from '@renderer/lib/format'
 
 /**
@@ -29,7 +30,7 @@ export function PromptSummary({
           className="flex gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning"
         >
           <AlertTriangle className="size-4 shrink-0" />
-          {t('promptSummary.unavailable', { reason: m.unavailable })}
+          {t('promptSummary.unavailable', { reason: reasonText(m.unavailable) })}
         </p>
       ) : null}
       <ul className="flex flex-wrap gap-1.5" aria-label={t('promptSummary.blocks')}>

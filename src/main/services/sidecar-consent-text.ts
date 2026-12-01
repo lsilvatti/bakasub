@@ -3,15 +3,15 @@ export type ConsentLanguage = 'en' | 'pt-BR'
 
 const TEXT = {
   en: {
-    title: 'Required components',
-    message: 'BakaSub needs to download external tools. Continue?',
+    title: 'Video tools',
+    message: 'BakaSub needs to download the video tools. Continue?',
     checksum: 'Each file has its SHA-256 checked before it is installed in:',
     install: 'Download and install',
     cancel: 'Cancel'
   },
   'pt-BR': {
-    title: 'Componentes necessários',
-    message: 'O BakaSub precisa baixar ferramentas externas. Deseja continuar?',
+    title: 'Ferramentas de vídeo',
+    message: 'O BakaSub precisa baixar as ferramentas de vídeo. Deseja continuar?',
     checksum: 'Os arquivos têm o SHA-256 verificado antes de serem instalados em:',
     install: 'Baixar e instalar',
     cancel: 'Cancelar'

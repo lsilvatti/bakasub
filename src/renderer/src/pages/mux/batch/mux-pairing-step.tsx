@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { X, OctagonAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { BatchMuxPlanSubtitle } from '@shared/ipc-contract'
 import { Badge } from '@renderer/components/ui/badge'
@@ -262,6 +262,7 @@ function SubRow({
       className={`grid gap-2 rounded-md border bg-background/40 p-2.5 ${failed ? 'border-destructive/60' : ''}`}
     >
       <div className="flex items-center gap-2">
+        {failed ? <OctagonAlert className="size-4 shrink-0 text-destructive" aria-hidden /> : null}
         <span className="min-w-0 flex-1 break-all text-sm font-medium" title={s.file.path}>
           {s.file.relPath}
         </span>

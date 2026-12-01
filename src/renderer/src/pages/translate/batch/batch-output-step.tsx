@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { MemoryOption } from '@renderer/components/jobs/memory-option'
+import { CleanupOptions } from '@renderer/components/output/cleanup-options'
 import { Checkbox } from '@renderer/components/ui/checkbox'
 import { useOutputPrefs } from '@renderer/data/output-prefs'
 import { useSettings } from '@renderer/data/settings'
@@ -8,7 +9,7 @@ import { episodeCode } from '@renderer/lib/episode'
 import { OutputStep } from '../output-step'
 import type { BatchCtx } from './batch-ctx'
 import { Issues, KindBadge } from './batch-parts'
-import { defaultSettings } from './batch-state'
+import { batchCleanupSupport, defaultSettings } from './batch-state'
 import { effectiveSettings, rowsOf, workPreset } from './works'
 import { useSettingsLabels } from './use-settings-labels'
 
@@ -51,13 +52,6 @@ export function BatchOutputStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
         onMode={(outputMode) => ctx.setOptions({ outputMode })}
         onOverwrite={(overwrite) => ctx.setOptions({ overwrite })}
         onMux={(patch) => ctx.setOptions({ mux: { ...o.mux, ...patch } })}
-        summary={
-          ctx.plan.root && o.outputDir ? (
-            <p className="text-xs text-muted-foreground">
-              {t('batch.output.mirror', { root: ctx.plan.root })}
-            </p>
-          ) : null
-        }
       />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
         <label className="flex items-center gap-2.5 text-sm">
@@ -72,6 +66,11 @@ export function BatchOutputStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
         ) : null}
       </div>
       <MemoryOption value={o.memory} onChange={(memory) => ctx.setOptions({ memory })} />
+      <CleanupOptions
+        value={o.cleanup ?? prefs.cleanup}
+        support={batchCleanupSupport(ctx.plan.kind, ctx.rows)}
+        onChange={(cleanup) => ctx.setOptions({ cleanup })}
+      />
 
       <section
         aria-labelledby="batch-review"

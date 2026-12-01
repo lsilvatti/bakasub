@@ -15,17 +15,17 @@ function normalizeSeparator(s: string, eol: Eol): { value: string; stripped: boo
 
 function trimLineEnds(nodes: readonly Node[]): { nodes: Node[]; changed: boolean } {
   let changed = false
-  const out = nodes.map((n, k): Node => {
-    if (n.type !== 'text') return n
+  const out = nodes.flatMap((n, k): Node[] => {
+    if (n.type !== 'text') return [n]
     const atLineEnd = k === nodes.length - 1 || nodes[k + 1].type === 'br'
-    if (!atLineEnd) return n
+    if (!atLineEnd) return [n]
     const trimmed = n.value.replace(/[ \t]+$/, '')
-    if (trimmed === n.value) return n
+    if (trimmed === n.value) return [n]
     changed = true
-    return trimmed === '' ? n : { type: 'text', value: trimmed }
+    // Texto composto só de espaços no fim da linha desaparece por inteiro.
+    return trimmed === '' ? [] : [{ type: 'text', value: trimmed }]
   })
-  // Texto composto só de espaços no fim da linha desaparece por inteiro.
-  return { nodes: out.filter((n) => !(n.type === 'text' && /^[ \t]*$/.test(n.value))), changed }
+  return { nodes: out, changed }
 }
 
 /**

@@ -126,8 +126,10 @@ describe('Queue', () => {
   it('?job= opens the inspector; a daily-limit failure explains when it resets and can retry', async () => {
     const { retry } = setup('/queue?job=daily')
     expect(await screen.findByRole('heading', { name: 'daily.mkv' })).toBeTruthy()
-    expect(screen.getByText(/Daily limit for free models reached/)).toBeTruthy()
-    expect(screen.getByText(/Free models reset at .* \(00:00 UTC\)/)).toBeTruthy()
+    expect(screen.getByText(/reached the daily limit for free models/)).toBeTruthy()
+    expect(screen.getByText(/It resets at .* \(00:00 UTC\)/)).toBeTruthy()
+    // Said once: the message says what happened, the hint says when.
+    expect(screen.getAllByText(/00:00 UTC/)).toHaveLength(1)
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(retry).toHaveBeenCalledWith('daily')
   })
@@ -141,10 +143,10 @@ describe('Queue', () => {
     expect(await screen.findByText('Select a job to see its details.')).toBeTruthy()
   })
 
-  it('"Clear finished" drops completed jobs and closes the inspector if it showed one', async () => {
+  it('"Remove finished" drops completed jobs and closes the inspector if it showed one', async () => {
     const { clearCompleted } = setup('/queue?job=done')
     expect(await screen.findByText('/out/done.pt-BR.mkv')).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: 'Clear finished' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Remove finished' }))
     expect(clearCompleted).toHaveBeenCalledOnce()
     expect(await screen.findByText('Select a job to see its details.')).toBeTruthy()
     const list = screen.getByRole('list', { name: 'Jobs' })
@@ -154,7 +156,7 @@ describe('Queue', () => {
 
   it('interrupted jobs invite a retry', async () => {
     setup('/queue?job=cut')
-    expect(await screen.findByText(/BakaSub closed while this job ran/)).toBeTruthy()
+    expect(await screen.findByText(/Retrying resumes from the step that stopped/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
   })
 
