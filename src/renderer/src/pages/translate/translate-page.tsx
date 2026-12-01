@@ -26,6 +26,7 @@ import { outputFolder, translateOutputNames } from '@renderer/lib/output-names'
 import { usePageReducer, usePageState } from '@renderer/lib/page-state'
 import { presetLabel } from '@renderer/lib/preset-labels'
 import { suggestPreset } from '@renderer/lib/preset-suggestion'
+import { useStepFocus } from '@renderer/lib/use-step-focus'
 import { MemoryOption } from '@renderer/components/jobs/memory-option'
 import { OutputStep } from './output-step'
 import { PresetStep } from './preset-step'
@@ -112,6 +113,7 @@ export function TranslatePage({
   const steps = stepsFor(state.file?.kind)
   const index = steps.indexOf(state.step)
   const last = index === steps.length - 1
+  const stepTitle = useStepFocus<HTMLHeadingElement>(jobId ? 'job' : state.step)
   const ready = canContinue(state, defaults)
   const reachable = (s: WizardStep): boolean => canGo(state, s, defaults)
   const go = (s: WizardStep): void => dispatch({ type: 'go', step: s, defaults })
@@ -156,7 +158,12 @@ export function TranslatePage({
         <h1 className="text-xl font-semibold tracking-tight">{t('pages.translate.title')}</h1>
 
         {jobId ? (
-          <section className="mx-auto w-full max-w-3xl rounded-xl border bg-card/92 p-5">
+          <section
+            ref={stepTitle}
+            tabIndex={-1}
+            aria-label={created?.source}
+            className="mx-auto w-full max-w-3xl rounded-xl border bg-card/92 p-5"
+          >
             <JobDetail
               id={jobId}
               showQueueLink
@@ -197,7 +204,12 @@ export function TranslatePage({
                   className="grid gap-4 rounded-xl border bg-card/92 p-5"
                   aria-labelledby="translate-step"
                 >
-                  <h2 id="translate-step" className="text-base font-semibold">
+                  <h2
+                    ref={stepTitle}
+                    tabIndex={-1}
+                    id="translate-step"
+                    className="text-base font-semibold"
+                  >
                     {t(`translate.${state.step}.heading`)}
                   </h2>
                   {state.step === 'file' ? (

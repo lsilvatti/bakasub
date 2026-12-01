@@ -475,8 +475,8 @@ export const common = {
     start_other: 'Translate {{count, number}} files',
     starting: 'Creating…',
     detail: {
-      progress_one: '{{done, number}} of {{count, number}} finished',
-      progress_other: '{{done, number}} of {{count, number}} finished',
+      progress_one: '{{done, number}} of {{count, number}} completed',
+      progress_other: '{{done, number}} of {{count, number}} completed',
       awaiting_one: '{{count, number}} file is waiting for your confirmation.',
       awaiting_other: '{{count, number}} files are waiting for your confirmation.',
       cost: 'Estimated total: US$ {{low}} – {{high}}',
@@ -490,7 +490,8 @@ export const common = {
         review: 'Preparing the files and estimating the cost…',
         awaiting: 'Waiting for you to confirm the cost.',
         run: 'Translating…',
-        done: 'Batch finished.'
+        done: 'Batch finished.',
+        cancelled: 'Batch cancelled.'
       },
       count: {
         estimating_one: '{{count, number}} being prepared',
@@ -499,8 +500,10 @@ export const common = {
         awaiting_other: '{{count, number}} waiting for you',
         translating_one: '{{count, number}} translating',
         translating_other: '{{count, number}} translating',
-        failed_one: '{{count, number}} failed or cancelled',
-        failed_other: '{{count, number}} failed or cancelled'
+        failed_one: '{{count, number}} failed',
+        failed_other: '{{count, number}} failed',
+        cancelled_one: '{{count, number}} cancelled',
+        cancelled_other: '{{count, number}} cancelled'
       }
     }
   },
@@ -1264,8 +1267,8 @@ export const common = {
     run: {
       running: 'Extracting…',
       done: 'Batch finished.',
-      progress_one: '{{done, number}} of {{count, number}} finished',
-      progress_other: '{{done, number}} of {{count, number}} finished',
+      progress_one: '{{done, number}} of {{count, number}} completed',
+      progress_other: '{{done, number}} of {{count, number}} completed',
       another: 'Extract other files',
       count: {
         queued_one: '{{count, number}} waiting',
@@ -1274,8 +1277,10 @@ export const common = {
         running_other: '{{count, number}} extracting',
         done_one: '{{count, number}} done',
         done_other: '{{count, number}} done',
-        failed_one: '{{count, number}} failed or cancelled',
-        failed_other: '{{count, number}} failed or cancelled'
+        failed_one: '{{count, number}} failed',
+        failed_other: '{{count, number}} failed',
+        cancelled_one: '{{count, number}} cancelled',
+        cancelled_other: '{{count, number}} cancelled'
       }
     }
   },
@@ -1347,8 +1352,8 @@ export const common = {
     run: {
       running: 'Muxing…',
       done: 'Batch finished.',
-      progress_one: '{{done, number}} of {{count, number}} finished',
-      progress_other: '{{done, number}} of {{count, number}} finished',
+      progress_one: '{{done, number}} of {{count, number}} completed',
+      progress_other: '{{done, number}} of {{count, number}} completed',
       another: 'Mux other videos',
       count: {
         queued_one: '{{count, number}} waiting',
@@ -1357,8 +1362,10 @@ export const common = {
         running_other: '{{count, number}} muxing',
         done_one: '{{count, number}} done',
         done_other: '{{count, number}} done',
-        failed_one: '{{count, number}} failed or cancelled',
-        failed_other: '{{count, number}} failed or cancelled'
+        failed_one: '{{count, number}} failed',
+        failed_other: '{{count, number}} failed',
+        cancelled_one: '{{count, number}} cancelled',
+        cancelled_other: '{{count, number}} cancelled'
       }
     }
   },

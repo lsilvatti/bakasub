@@ -10,7 +10,7 @@ import { StatusPill } from '@renderer/components/jobs/status-pill'
 import { Button } from '@renderer/components/ui/button'
 import { Progress } from '@renderer/components/ui/tabs'
 import { useBatch, useBatchAction } from '@renderer/data/batches'
-import { isTerminal, useJobs } from '@renderer/data/jobs'
+import { useJobs } from '@renderer/data/jobs'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { batchTitle } from '@renderer/lib/batch-title'
 import { formatUsd } from '@renderer/lib/format'
@@ -19,6 +19,8 @@ import {
   batchCounts,
   batchFraction,
   batchPhase,
+  batchRunStep,
+  finishedCount,
   jobFraction,
   type BatchPhase
 } from './batch-progress'
@@ -36,28 +38,36 @@ type RunStep = BatchStep | 'review' | 'run'
 export function BatchRun({
   id,
   steps,
-  onAnother
+  onAnother,
+  sectionRef
 }: {
   id: string
   steps: readonly BatchStep[]
   onAnother: () => void
+  /** The card, focused when the wizard moves here. */
+  sectionRef?: React.Ref<HTMLElement>
 }): React.JSX.Element {
   const { t } = useTranslation()
   const jobs = (useJobs().data ?? []).filter((j) => j.batchId === id)
   const phase = batchPhase(jobs)
   const all: RunStep[] = [...steps, 'review', 'run']
-  const current: RunStep = phase === 'review' ? 'review' : 'run'
+  const current: RunStep = batchRunStep(jobs)
   return (
     <>
       <StepBar
         steps={all}
         current={current}
         label={(s) => t(`batch.steps.${s}`)}
-        done={(s) => s !== current || phase === 'done'}
+        done={(s) => all.indexOf(s) < all.indexOf(current)}
         reachable={() => false}
         onGo={() => undefined}
       />
-      <section className="mx-auto grid grid-cols-[minmax(0,1fr)] w-full max-w-3xl min-w-0 rounded-xl border bg-card/92 p-5">
+      <section
+        ref={sectionRef}
+        tabIndex={-1}
+        aria-label={t(`batch.steps.${current}`)}
+        className="mx-auto grid grid-cols-[minmax(0,1fr)] w-full max-w-3xl min-w-0 rounded-xl border bg-card/92 p-5"
+      >
         <BatchDetail id={id} jobs={jobs} phase={phase} onAnother={onAnother} />
       </section>
     </>
@@ -86,7 +96,7 @@ export function BatchDetail({
   const total = batch.total || jobs.length
   const c = batchCounts(jobs)
   const fraction = batchFraction(jobs)
-  const finished = jobs.filter((j) => isTerminal(j.status)).length
+  const finished = finishedCount(jobs)
   const awaiting = jobs.filter((j) => j.status === 'awaiting-confirmation')
 
   return (
@@ -106,7 +116,7 @@ export function BatchDetail({
         </div>
         <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span>{t('batch.detail.progress', { done: finished, count: total })}</span>
-          {(['estimating', 'awaiting', 'translating', 'failed'] as const).map((k) =>
+          {(['estimating', 'awaiting', 'translating', 'failed', 'cancelled'] as const).map((k) =>
             c[k] ? (
               <span key={k} className={k === 'failed' ? 'text-destructive' : undefined}>
                 {t(`batch.detail.count.${k}`, { count: c[k] })}
@@ -299,7 +309,8 @@ function FileRow({ job: j }: { job: Job }): React.JSX.Element {
           <StatusPill status={j.status} />
         )}
       </span>
-      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+      {/* An empty line would push the file name off the middle of its row. */}
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground empty:hidden">
         {j.media ? <span className="max-w-full truncate text-violet">{j.media.title}</span> : null}
         {running ? (
           <span>{j.step ? t(`jobs.step.${j.step}`) : t('jobs.status.running')}</span>

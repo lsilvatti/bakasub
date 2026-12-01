@@ -9,6 +9,7 @@ import { useCreateBatch, useMuxPlan } from '@renderer/data/batches'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { IpcCallError } from '@renderer/lib/ipc'
 import { usePageReducer, usePageState } from '@renderer/lib/page-state'
+import { useStepFocus } from '@renderer/lib/use-step-focus'
 import { StepBar } from '../../translate/step-bar'
 import {
   MUX_BATCH_STEPS,
@@ -47,6 +48,7 @@ export function MuxBatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): 
   const step = state.step
   const index = steps.indexOf(step)
   const last = index === steps.length - 1
+  const stepTitle = useStepFocus<HTMLHeadingElement>(batchId ? 'job' : step)
   const valid = (s: MuxBatchStep): boolean => muxStepValid(s, view)
   const go = (s: MuxBatchStep): void => dispatch({ type: 'go', step: s })
   const included = view?.rows.filter((r) => r.include) ?? []
@@ -87,7 +89,12 @@ export function MuxBatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): 
       </div>
 
       {batchId ? (
-        <section className="grid grid-cols-[minmax(0,1fr)] min-w-0 rounded-xl border bg-card/92 p-5">
+        <section
+          ref={stepTitle}
+          tabIndex={-1}
+          aria-label={t('muxBatch.title')}
+          className="grid grid-cols-[minmax(0,1fr)] min-w-0 rounded-xl border bg-card/92 p-5"
+        >
           <SimpleBatchRun
             id={batchId}
             ns="muxBatch"
@@ -112,7 +119,7 @@ export function MuxBatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): 
             className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-4 rounded-xl border bg-card/92 p-5"
             aria-labelledby="mb-step"
           >
-            <h2 id="mb-step" className="text-base font-semibold">
+            <h2 ref={stepTitle} tabIndex={-1} id="mb-step" className="text-base font-semibold">
               {t(`muxBatch.${step}.heading`)}
             </h2>
             {step === 'files' ? (

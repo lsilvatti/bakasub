@@ -178,7 +178,7 @@ describe('extract counts', () => {
         job('failed'),
         job('cancelled')
       ])
-    ).toEqual({ queued: 1, running: 1, done: 2, failed: 2 })
+    ).toEqual({ queued: 1, running: 1, done: 2, failed: 1, cancelled: 1 })
   })
 })
 

@@ -496,7 +496,8 @@ export const common: LocaleShape<typeof en> = {
         review: 'Preparando os arquivos e estimando o custo…',
         awaiting: 'Aguardando você confirmar o custo.',
         run: 'Traduzindo…',
-        done: 'Lote concluído.'
+        done: 'Lote concluído.',
+        cancelled: 'Lote cancelado.'
       },
       count: {
         estimating_one: '{{count, number}} em preparação',
@@ -505,8 +506,10 @@ export const common: LocaleShape<typeof en> = {
         awaiting_other: '{{count, number}} aguardando você',
         translating_one: '{{count, number}} traduzindo',
         translating_other: '{{count, number}} traduzindo',
-        failed_one: '{{count, number}} com falha ou cancelado',
-        failed_other: '{{count, number}} com falha ou cancelados'
+        failed_one: '{{count, number}} com falha',
+        failed_other: '{{count, number}} com falha',
+        cancelled_one: '{{count, number}} cancelado',
+        cancelled_other: '{{count, number}} cancelados'
       }
     }
   },
@@ -1288,8 +1291,10 @@ export const common: LocaleShape<typeof en> = {
         running_other: '{{count, number}} extraindo',
         done_one: '{{count, number}} concluído',
         done_other: '{{count, number}} concluídos',
-        failed_one: '{{count, number}} com falha ou cancelado',
-        failed_other: '{{count, number}} com falha ou cancelados'
+        failed_one: '{{count, number}} com falha',
+        failed_other: '{{count, number}} com falha',
+        cancelled_one: '{{count, number}} cancelado',
+        cancelled_other: '{{count, number}} cancelados'
       }
     }
   },
@@ -1372,8 +1377,10 @@ export const common: LocaleShape<typeof en> = {
         running_other: '{{count, number}} em mux',
         done_one: '{{count, number}} concluído',
         done_other: '{{count, number}} concluídos',
-        failed_one: '{{count, number}} falhou ou foi cancelado',
-        failed_other: '{{count, number}} falharam ou foram cancelados'
+        failed_one: '{{count, number}} falhou',
+        failed_other: '{{count, number}} falharam',
+        cancelled_one: '{{count, number}} cancelado',
+        cancelled_other: '{{count, number}} cancelados'
       }
     }
   },

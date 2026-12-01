@@ -273,9 +273,20 @@ describe('Translate several files', () => {
     expect(screen.queryByText(/This folder has videos and subtitle files/)).toBeNull()
     // Only the first step's rows: no tracks, works or defaults not seen yet.
     expect(summaryRows()).toEqual(['Source', 'Files'])
+    const main = screen.getByRole('main')
+    /** The step opened at the top, with focus on `title`. */
+    const opened = (title: HTMLElement): void => {
+      expect(main.scrollTop).toBe(0)
+      expect(document.activeElement).toBe(title)
+    }
+    main.scrollTop = 500
     await next()
 
-    expect(await screen.findByRole('heading', { name: 'Check the subtitle tracks' })).toBeTruthy()
+    opened(await screen.findByRole('heading', { name: 'Check the subtitle tracks' }))
+    main.scrollTop = 500
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    opened(screen.getByRole('heading', { name: 'Choose the files' }))
+    await next()
     expect(summaryRows()).toEqual(['Source', 'Files', 'Tracks'])
     expect(screen.getByText('1 left out')).toBeTruthy()
     await next()
@@ -320,6 +331,7 @@ describe('Translate several files', () => {
       'Write',
       'Output'
     ])
+    main.scrollTop = 500
     await userEvent.click(screen.getByRole('button', { name: 'Translate 3 files' }))
     expect(create).toHaveBeenCalledWith({
       kind: 'pipeline',
@@ -347,6 +359,7 @@ describe('Translate several files', () => {
     })
 
     expect(await screen.findByText(/^3 files are waiting for your confirmation\./)).toBeTruthy()
+    opened(screen.getByRole('region', { name: 'Review cost' }))
     expect(screen.getByRole('heading', { name: 'Review the cost before translating' })).toBeTruthy()
     // Each file's estimate, then the total.
     expect(screen.getAllByText('US$ 0.030 – 0.040')).toHaveLength(3)

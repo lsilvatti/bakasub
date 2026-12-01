@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient } from '@tanstack/react-query'
 import { createMemoryHistory } from '@tanstack/react-router'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type {
@@ -556,6 +556,31 @@ describe('Translate a file', () => {
     await next()
     await userEvent.click(await screen.findByRole('button', { name: 'Estimate cost' }))
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ presetId: 'builtin:anime' }))
+  })
+
+  it('each step opens at the top with focus on its title, forward, back and into the job', async () => {
+    setup('/subs/ep01.en.srt')
+    await openSingle()
+    await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
+    await screen.findAllByText('ep01.en.srt')
+    const main = screen.getByRole('main')
+    const opened = async (title: () => HTMLElement): Promise<void> => {
+      await waitFor(() => expect(document.activeElement).toBe(title()))
+      expect(main.scrollTop).toBe(0)
+      main.scrollTop = 500
+    }
+    const heading = (name: string) => (): HTMLElement => screen.getByRole('heading', { name })
+    main.scrollTop = 500
+    await next()
+    await opened(heading('How to translate'))
+    await next()
+    await opened(heading('Where to save'))
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    await opened(heading('How to translate'))
+    await next()
+    await opened(heading('Where to save'))
+    await userEvent.click(screen.getByRole('button', { name: 'Estimate cost' }))
+    await opened(() => screen.getByRole('region', { name: 'ep01.en.srt' }))
   })
 
   it('keeps the wizard where it was after visiting another page', async () => {

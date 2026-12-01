@@ -48,7 +48,7 @@ export function PreflightReview({
         </p>
       ) : null}
       <dl className="grid gap-3 sm:grid-cols-3">
-        <div className="grid content-start gap-1 rounded-lg border bg-background/40 p-3">
+        <div className="grid content-start gap-1.5 rounded-lg border bg-background/40 p-3">
           <dt className="text-xs text-muted-foreground">{t('preflight.lines')}</dt>
           <dd>
             <LineFunnelList funnel={funnel} cacheSkipped={e.memory === 'skip'} />
@@ -56,7 +56,7 @@ export function PreflightReview({
         </div>
         {nothing ? null : (
           <>
-            <div className="grid gap-0.5 rounded-lg border bg-background/40 p-3">
+            <div className="grid content-start gap-1.5 rounded-lg border bg-background/40 p-3">
               <dt className="text-xs text-muted-foreground">{t('preflight.tokens')}</dt>
               <dd className="text-sm">
                 {t('preflight.tokensIn', {
@@ -74,7 +74,7 @@ export function PreflightReview({
                 {t('preflight.parts', { count: e.lines.chunks })}
               </dd>
             </div>
-            <div className="grid gap-0.5 rounded-lg border border-primary/40 bg-primary-soft/40 p-3">
+            <div className="grid content-start gap-1.5 rounded-lg border border-primary/40 bg-primary-soft/40 p-3">
               <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Coins className="size-3.5" />
                 {t('preflight.cost')}

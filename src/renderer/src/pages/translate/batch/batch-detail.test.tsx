@@ -3,12 +3,19 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '@renderer/i18n'
 import type { Batch, Job, PreflightEstimate } from '@shared/ipc-contract'
-import { BatchDetail } from './batch-detail'
+import { BatchDetail, BatchRun } from './batch-detail'
 
-const state = vi.hoisted(() => ({ batch: undefined as Batch | undefined }))
+const state = vi.hoisted(() => ({
+  batch: undefined as Batch | undefined,
+  jobs: [] as Job[]
+}))
 vi.mock('@renderer/data/batches', () => ({
   useBatch: () => ({ data: state.batch }),
   useBatchAction: () => ({ mutate: vi.fn(), isPending: false })
+}))
+vi.mock('@renderer/data/jobs', async (original) => ({
+  ...(await original<typeof import('@renderer/data/jobs')>()),
+  useJobs: () => ({ data: state.jobs })
 }))
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>
@@ -136,5 +143,65 @@ describe('batch cost review', () => {
     show([job('ep1', { total: 1, toTranslate: 1, chunks: 1 })])
     expect(screen.getByText('US$ 0,040 – 0,060')).toBeTruthy()
     expect(screen.getByText(/US\$ 0,100 – 1\.234,50/)).toBeTruthy()
+  })
+})
+
+describe('batch run', () => {
+  const run = (jobs: Job[]): void => {
+    state.jobs = jobs
+    state.batch = {
+      id: 'b1',
+      name: null,
+      kind: 'translate',
+      root: null,
+      createdAt: '',
+      total: jobs.length,
+      counts: {},
+      state: jobs.every((j) => j.status === 'cancelled') ? 'finished' : 'active'
+    }
+    render(<BatchRun id="b1" steps={['files', 'output']} onAnother={() => undefined} />)
+  }
+  const step = (name: RegExp): HTMLElement => screen.getByRole('button', { name })
+  /** A done step shows a check in place of its number. */
+  const checked = (name: RegExp): boolean => !!step(name).querySelector('svg')
+  const dimmed = (name: RegExp): boolean => step(name).className.includes('opacity-40')
+  const bar = (): string | null => screen.getByRole('progressbar').getAttribute('aria-valuenow')
+
+  it('at the cost review: only earlier steps are done and the review is highlighted', () => {
+    run([job('ep1', {})])
+    expect(checked(/Output/)).toBe(true)
+    expect(checked(/Translation/)).toBe(false)
+    expect(step(/Review cost/).getAttribute('aria-current')).toBe('step')
+    expect(dimmed(/Review cost/)).toBe(false)
+    expect(dimmed(/Output/)).toBe(false)
+    expect(dimmed(/Translation/)).toBe(true)
+    expect(bar()).toBe('0')
+    expect(screen.getByText('0%')).toBeTruthy()
+    expect(screen.getByText('0 of 1 completed')).toBeTruthy()
+  })
+
+  it('cancelled before the confirmation: says cancelled, with nothing completed', async () => {
+    await i18n.changeLanguage('pt-BR')
+    run([{ ...job('ep1', {}), status: 'cancelled' }])
+    expect(screen.getByText('Lote cancelado.')).toBeTruthy()
+    expect(screen.queryByText('Lote concluído.')).toBeNull()
+    expect(screen.getByText('0 de 1 concluído')).toBeTruthy()
+    expect(screen.getByText('1 cancelado')).toBeTruthy()
+    expect(bar()).toBe('0')
+    expect(checked(/Revisar custo/)).toBe(false)
+    expect(checked(/Tradução/)).toBe(false)
+    expect(step(/Revisar custo/).getAttribute('aria-current')).toBe('step')
+  })
+
+  it('partly cancelled: ends as finished, counting only the completed files', () => {
+    run([
+      { ...job('ep1', {}), status: 'completed', step: null },
+      { ...job('ep2', {}), status: 'cancelled' }
+    ])
+    expect(screen.getByText('Batch finished.')).toBeTruthy()
+    expect(screen.getByText('1 of 2 completed')).toBeTruthy()
+    expect(screen.getByText('1 cancelled')).toBeTruthy()
+    expect(bar()).toBe('50')
+    expect(checked(/Review cost/)).toBe(true)
   })
 })
