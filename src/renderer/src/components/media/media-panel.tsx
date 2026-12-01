@@ -10,6 +10,7 @@ import { useIdentify, useMediaLookup } from '@renderer/data/media'
 import { useSetTmdbKey } from '@renderer/data/settings'
 import { episodeCode } from '@renderer/lib/episode'
 import { cn } from '@renderer/lib/utils'
+import { ClampedText } from './clamped-text'
 import { EpisodeFields } from './episode-fields'
 import type { MediaChoice } from './media-choice'
 import { TitleSearch } from './title-search'
@@ -27,7 +28,7 @@ export function MediaPanel({
   value: MediaChoice
   onChange: (patch: Partial<MediaChoice>) => void
 }): React.JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const identify = useIdentify(fileName)
   const id = identify.data
   const release = id?.release
@@ -133,9 +134,7 @@ export function MediaPanel({
                   ))}
                 </ul>
               ) : null}
-              {details.synopsis ? (
-                <p className="max-w-prose text-sm leading-relaxed">{details.synopsis}</p>
-              ) : null}
+              {details.synopsis ? <ClampedText>{details.synopsis}</ClampedText> : null}
               {details.kind === 'movie' && fileEpisode ? (
                 <p className="rounded-md bg-warning/10 px-3 py-2 text-sm text-warning">
                   {t('media.movieWithEpisode', { code: fileEpisode })}
@@ -167,7 +166,11 @@ export function MediaPanel({
           </label>
         ) : null}
         {details ? <HelpTip>{t('help.include')}</HelpTip> : null}
-        <span className="ml-auto text-[11px] text-muted-foreground">{t('media.attribution')}</span>
+        <span className="ml-auto text-[11px] text-muted-foreground">
+          {details && !i18n.language.startsWith('en')
+            ? `${t('media.inEnglish')} · ${t('media.attribution')}`
+            : t('media.attribution')}
+        </span>
       </div>
     </section>
   )

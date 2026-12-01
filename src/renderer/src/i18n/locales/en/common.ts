@@ -983,7 +983,10 @@ export const common = {
     noEpisode: 'TMDB has no episode {{code}} for this title.',
     noEpisodeSynopsis: 'No synopsis for {{code}} on TMDB.',
     include: 'Include these details in the translation context',
-    attribution: 'Metadata and images from TMDB'
+    attribution: 'Metadata and images from TMDB',
+    inEnglish: 'Details in English, as the AI receives them',
+    showMore: 'Show more',
+    showLess: 'Show less'
   },
   settings: {
     range: 'Use a value from {{min, number}} to {{max, number}}.',

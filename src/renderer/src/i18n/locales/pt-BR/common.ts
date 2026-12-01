@@ -986,7 +986,10 @@ export const common: LocaleShape<typeof en> = {
     noEpisode: 'O TMDB não tem o episódio {{code}} deste título.',
     noEpisodeSynopsis: 'Sem sinopse para {{code}} no TMDB.',
     include: 'Incluir estes detalhes no contexto da tradução',
-    attribution: 'Metadados e imagens do TMDB'
+    attribution: 'Metadados e imagens do TMDB',
+    inEnglish: 'Detalhes em inglês, como a IA os recebe',
+    showMore: 'Ver mais',
+    showLess: 'Ver menos'
   },
   settings: {
     range: 'Use um valor de {{min, number}} a {{max, number}}.',
