@@ -820,10 +820,17 @@ export interface ModelSummary {
   responseFormat: boolean
   /** Família do tokenizer (GPT, Claude…): só GPT tem contagem local exata. */
   tokenizer?: string
+  /**
+   * Custo estimado em US$ de um episódio de referência (40 min, 800 falas), pelo estimador do
+   * app com o preço do catálogo. `null` com preço dinâmico.
+   */
+  episodeCost: number | null
 }
 
 export interface ModelList {
   models: ModelSummary[]
+  /** Ids recomendados para legendas presentes no catálogo, na ordem curada. */
+  recommended: string[]
   fetchedAt: string
   offline: boolean
 }

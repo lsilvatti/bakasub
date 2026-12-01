@@ -261,6 +261,7 @@ function setup(
         ok({
           fetchedAt: '',
           offline: false,
+          recommended: [],
           models: [
             {
               id: 'a/b',
@@ -270,7 +271,8 @@ function setup(
               isModerated: false,
               pricing: null,
               structuredOutputs: true,
-              responseFormat: true
+              responseFormat: true,
+              episodeCost: null
             }
           ]
         })

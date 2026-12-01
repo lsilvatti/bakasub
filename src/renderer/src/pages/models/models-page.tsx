@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { GuideDialog } from '@renderer/components/common/guide-dialog'
 import { ModelPicker } from '@renderer/components/pickers/model-picker'
 import { Button } from '@renderer/components/ui/button'
-import { useFreeQuota, useModels, useRefreshModels } from '@renderer/data/models'
+import { isFreeModel, useFreeQuota, useModels, useRefreshModels } from '@renderer/data/models'
 import { useListWithDefault } from '@renderer/data/preferences'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { toggleItem } from '@renderer/lib/favorites'
@@ -19,7 +19,13 @@ export function ModelsPage(): React.JSX.Element {
   )
   const catalog = useModels().data
   const refresh = useRefreshModels()
-  const quota = useFreeQuota().data
+  // The free-request quota only matters to someone who uses a free model (a favorite or the default).
+  const usesFree =
+    catalog?.models.some(
+      (m) =>
+        isFreeModel(m) && (favorites.value.list.includes(m.id) || favorites.value.default === m.id)
+    ) ?? false
+  const quota = useFreeQuota(usesFree).data
   // Favorites the catalog no longer lists: the picker cannot show them, so they are listed here.
   const known = new Set(catalog?.models.map((m) => m.id))
   const missing = catalog ? favorites.value.list.filter((id) => !known.has(id)) : []
@@ -51,7 +57,7 @@ export function ModelsPage(): React.JSX.Element {
             {t('modelsPage.updated', { date: formatDate(catalog.fetchedAt, i18n.language) })}
           </span>
         ) : null}
-        {quota && quota.remaining !== null ? (
+        {usesFree && quota && quota.remaining !== null ? (
           <span>{t('modelsPage.quota', { remaining: quota.remaining, limit: quota.limit })}</span>
         ) : null}
       </p>

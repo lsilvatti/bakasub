@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDecimal, formatInt, formatUsd, parseDecimal } from './format'
+import { formatDecimal, formatEpisodeCost, formatInt, formatUsd, parseDecimal } from './format'
 
 describe('formatUsd', () => {
   it('keeps enough digits for small values', () => {
@@ -51,5 +51,17 @@ describe('parseDecimal', () => {
   it('refuses anything else instead of guessing', () => {
     for (const bad of ['', ' ', ',', 'abc', '1.234,5', '1,2,3', '1e3', 'Infinity', '0x10', '1 000'])
       expect(parseDecimal(bad), bad).toBeNaN()
+  })
+})
+
+describe('formatEpisodeCost', () => {
+  it('formats money in the app language', () => {
+    expect(formatEpisodeCost(0.0194, 'en')).toEqual({ value: '$0.02', under: false })
+    expect(formatEpisodeCost(0.0194, 'pt-BR')).toEqual({ value: 'US$\u00a00,02', under: false })
+    expect(formatEpisodeCost(1.5, 'pt-BR').value).toBe('US$\u00a01,50')
+  })
+
+  it('under a cent it says so instead of showing zero', () => {
+    expect(formatEpisodeCost(0.004, 'en')).toEqual({ value: '$0.01', under: true })
   })
 })

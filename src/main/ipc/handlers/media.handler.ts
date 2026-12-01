@@ -3,6 +3,8 @@ import { BrowserWindow, dialog, type OpenDialogOptions } from 'electron'
 import { z } from 'zod'
 import type { ModelList, OpenDialogKind } from '../../../shared/ipc-contract'
 import type { ModelCatalog } from '../../llm/model-catalog'
+import { recommendedIds } from '../../llm/recommended-models'
+import { episodeCost } from '../../preflight/episode-cost'
 import type { MkvToolnix } from '../../media/mkvtoolnix-service'
 import {
   MAX_SUBTITLE_BYTES,
@@ -49,7 +51,8 @@ export function registerMediaHandlers(deps: {
     handle: async ({ force }): Promise<ModelList> => {
       const snap = await deps.models.get({ force })
       return {
-        models: [...snap.models],
+        models: snap.models.map((m) => ({ ...m, episodeCost: episodeCost(m) })),
+        recommended: recommendedIds(snap.models.map((m) => m.id)),
         fetchedAt: new Date(snap.fetchedAt).toISOString(),
         offline: snap.offline
       }

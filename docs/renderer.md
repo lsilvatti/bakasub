@@ -49,7 +49,7 @@ Route `/welcome`, outside the shell (no sidebar). The shell layout route (`id: '
 
 Steps, saved as they go (no "submit at the end"): OpenRouter key (`KeyForm`, checked by the Main in `GET /key` before saving: `LLM_AUTH` / `NETWORK`), models (`ModelPicker`), languages (`LanguagePicker`), video tools (sidecar install, optional; the step is left out when mkvmerge and mkvextract come from the system), TMDB key (optional). The TMDB step shows as done once its key is saved (`useTmdbKeyStatus`); optional steps never count towards `isOnboarded`. OpenSubtitles is not part of onboarding: its search dialog asks for the key on first use, and Settings > Keys holds the key and the account. The page opens at the first required step that is not done; later required steps unlock in order. "Start translating" goes to `/translate`.
 
-Reusable pieces built here: `KeyForm` (write-only secret: saved / replace / remove, no-keyring warning, guide link), `GuideDialog` (guide in a dialog with back navigation between guides), `ModelPicker` (catalog search, favorites first, price per 1M tokens, free / reliable JSON / moderated badges, default), `LanguagePicker` (curated BCP-47 list in `lib/languages.ts`, names from `Intl.DisplayNames` in the UI language), `useListWithDefault` (favorites + default as one optimistic value; the same rule as `PreferencesService`, in `lib/favorites.ts`, so a patch never conflicts).
+Reusable pieces built here: `KeyForm` (write-only secret: saved / replace / remove, no-keyring warning, guide link), `GuideDialog` (guide in a dialog with back navigation between guides), `ModelPicker` ("Recommended for subtitles" by default, "See all models" for the catalog with collapsed filters, search, favorites first, cost per 40-min episode with the price per 1M tokens in a tooltip, free / moderated badges, default), `LanguagePicker` (curated BCP-47 list in `lib/languages.ts`, names from `Intl.DisplayNames` in the UI language), `useListWithDefault` (favorites + default as one optimistic value; the same rule as `PreferencesService`, in `lib/favorites.ts`, so a patch never conflicts).
 
 Tests: `test/setup-dom.ts` adds the jsdom gaps cmdk/Radix need (`ResizeObserver`, `scrollIntoView`, pointer capture); `test/fixtures.ts` has the settings of an onboarded user.
 
@@ -135,7 +135,7 @@ Status bar: running/queued/awaiting counts and average progress, the lane cooldo
 
 ## Models and Languages
 
-Thin pages over the onboarding pickers (`ModelPicker`, `LanguagePicker`, `useListWithDefault`). Models adds "Refresh list" (`models:list { force: true }`, bypassing the Main's 24 h cache), the catalog date, the free-model requests left today, and a warning listing favorites that are no longer in the OpenRouter catalog (the picker cannot show them) with a "Remove" each; removing the default promotes the next favorite.
+Thin pages over the onboarding pickers (`ModelPicker`, `LanguagePicker`, `useListWithDefault`). Models adds "Refresh list" (`models:list { force: true }`, bypassing the Main's 24 h cache), the catalog date, the free-model requests left today (only when a favorite or the default is a free model), and a warning listing favorites that are no longer in the OpenRouter catalog (the picker cannot show them) with a "Remove" each; removing the default promotes the next favorite.
 
 ## Presets
 

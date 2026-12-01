@@ -4,6 +4,13 @@ export function formatUsd(v: number, lang: string): string {
   return formatDecimal(v, lang, { digits })
 }
 
+/** Cost per episode as money in the app language ("US$ 0,02"); under a cent it says so. */
+export function formatEpisodeCost(v: number, lang: string): { value: string; under: boolean } {
+  const money = (n: number): string =>
+    new Intl.NumberFormat(lang, { style: 'currency', currency: 'USD' }).format(n)
+  return v < 0.01 ? { value: money(0.01), under: true } : { value: money(v), under: false }
+}
+
 /**
  * Number in the app language (not the system's). Without `digits`, keeps the ones the value has.
  * `grouping: false` for editable fields, where a thousands separator would read as a decimal one.

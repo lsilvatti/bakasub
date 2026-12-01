@@ -221,6 +221,7 @@ function setup(tracksPlan: BatchPlan = plan): {
         ok({
           fetchedAt: '',
           offline: false,
+          recommended: [],
           models: [
             {
               id: 'a/b',
@@ -230,7 +231,8 @@ function setup(tracksPlan: BatchPlan = plan): {
               isModerated: false,
               pricing: null,
               structuredOutputs: true,
-              responseFormat: true
+              responseFormat: true,
+              episodeCost: null
             }
           ]
         })

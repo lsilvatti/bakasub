@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Star, WifiOff } from 'lucide-react'
+import { ChevronDown, ChevronRight, Star, WifiOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { ModelSummary } from '@shared/ipc-contract'
+import { REFERENCE_EPISODE } from '@shared/reference-episode'
 import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
 import { Checkbox } from '@renderer/components/ui/checkbox'
@@ -29,11 +30,12 @@ import {
   toggleItem,
   type ListWithDefault
 } from '@renderer/lib/favorites'
-import { formatDecimal } from '@renderer/lib/format'
+import { formatDecimal, formatEpisodeCost } from '@renderer/lib/format'
 import {
   defaultModelListOptions,
   families,
   filterAndSortModels,
+  recommendedModels,
   PRICE_STOPS,
   type ModelListOptions,
   type ModelSort
@@ -45,7 +47,8 @@ const FLAGS = ['freeOnly', 'jsonOnly', 'hideModerated', 'favoritesOnly'] as cons
 const ALL = '*'
 
 /**
- * OpenRouter catalog with search, favorites (star) and the default model. Controlled: the parent
+ * Subtitle models: the curated "recommended" list by default, the whole OpenRouter catalog (with
+ * collapsed filters) on request. Search, favorites (star) and the default model. Controlled: the parent
  * persists `{ list, default }` (favorites + `translation.defaultModel`).
  */
 export function ModelPicker({
@@ -60,11 +63,20 @@ export function ModelPicker({
   const { t } = useTranslation()
   const models = useModels()
   const [opts, setOpts] = useState<ModelListOptions>(defaultModelListOptions)
+  const [showAll, setShowAll] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const set = (patch: Partial<ModelListOptions>): void => setOpts((o) => ({ ...o, ...patch }))
   const all = useMemo(() => models.data?.models ?? [], [models.data])
   const familyList = useMemo(() => families(all), [all])
   // Favorites first (in the chosen order), so starred models stay at hand.
+  const recommended = useMemo(
+    () => recommendedModels(all, models.data?.recommended ?? [], value.list),
+    [all, models.data, value.list]
+  )
   const rows = useMemo(() => filterAndSortModels(all, opts, value.list), [all, opts, value.list])
+  // Nothing recommended in the catalog (offline cache, renamed ids): show the catalog instead.
+  const catalogView = showAll || recommended.length === 0
+  const shownRows = catalogView ? rows : recommended
 
   if (models.isPending)
     return <p className="text-sm text-muted-foreground">{t('models.loading')}</p>
@@ -77,49 +89,79 @@ export function ModelPicker({
 
   return (
     <div className="grid gap-2">
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <Select value={opts.sort} onValueChange={(v) => set({ sort: v as ModelSort })}>
-          <SelectTrigger className="h-8 w-48 text-xs" aria-label={t('models.sort.label')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {SORTS.map((x) => (
-              <SelectItem key={x} value={x}>
-                {t(`models.sort.${x}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={opts.family ?? ALL}
-          onValueChange={(v) => set({ family: v === ALL ? null : v })}
-        >
-          <SelectTrigger className="h-8 w-48 text-xs" aria-label={t('models.family')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>{t('models.allFamilies')}</SelectItem>
-            {familyList.map((f) => (
-              <SelectItem key={f} value={f}>
-                {f}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {FLAGS.map((flag) => (
-          <label
-            key={flag}
-            className={cn(
-              'inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border px-2.5',
-              opts[flag] ? 'border-primary/60 bg-primary-soft/40' : 'bg-background/40'
-            )}
-          >
-            <Checkbox checked={opts[flag]} onCheckedChange={(v) => set({ [flag]: v === true })} />
-            {t(`models.filter.${flag}`)}
-          </label>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <h3 className="text-sm font-medium">
+          {catalogView ? t('models.allTitle') : t('models.recommendedTitle')}
+        </h3>
+        <div className="flex items-center gap-1">
+          {catalogView ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((v) => !v)}
+            >
+              {filtersOpen ? <ChevronDown /> : <ChevronRight />}
+              {t('models.filters')}
+            </Button>
+          ) : null}
+          {recommended.length > 0 ? (
+            <Button size="sm" variant="ghost" onClick={() => setShowAll((v) => !v)}>
+              {catalogView ? t('models.showRecommended') : t('models.showAll')}
+            </Button>
+          ) : null}
+        </div>
       </div>
-      <PriceRange stops={PRICE_STOPS} opts={opts} onChange={set} />
+      {catalogView && filtersOpen ? (
+        <>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <Select value={opts.sort} onValueChange={(v) => set({ sort: v as ModelSort })}>
+              <SelectTrigger className="h-8 w-48 text-xs" aria-label={t('models.sort.label')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SORTS.map((x) => (
+                  <SelectItem key={x} value={x}>
+                    {t(`models.sort.${x}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              value={opts.family ?? ALL}
+              onValueChange={(v) => set({ family: v === ALL ? null : v })}
+            >
+              <SelectTrigger className="h-8 w-48 text-xs" aria-label={t('models.family')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>{t('models.allFamilies')}</SelectItem>
+                {familyList.map((f) => (
+                  <SelectItem key={f} value={f}>
+                    {f}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {FLAGS.map((flag) => (
+              <label
+                key={flag}
+                className={cn(
+                  'inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border px-2.5',
+                  opts[flag] ? 'border-primary/60 bg-primary-soft/40' : 'bg-background/40'
+                )}
+              >
+                <Checkbox
+                  checked={opts[flag]}
+                  onCheckedChange={(v) => set({ [flag]: v === true })}
+                />
+                {t(`models.filter.${flag}`)}
+              </label>
+            ))}
+          </div>
+          <PriceRange stops={PRICE_STOPS} opts={opts} onChange={set} />
+        </>
+      ) : null}
       {models.data.offline ? (
         <p className="flex items-center gap-2 text-xs text-warning">
           <WifiOff className="size-3.5" />
@@ -130,7 +172,7 @@ export function ModelPicker({
         <CommandInput placeholder={t('models.search')} />
         <CommandList className="max-h-[min(24rem,50vh)]">
           <CommandEmpty>{t('models.empty')}</CommandEmpty>
-          {rows.map((m) => (
+          {shownRows.map((m) => (
             <ModelRow
               key={m.id}
               model={m}
@@ -144,7 +186,9 @@ export function ModelPicker({
         </CommandList>
       </Command>
       <p className="justify-self-end text-xs text-muted-foreground tabular-nums">
-        {t('models.shown', { shown: rows.length, total: all.length })} ·{' '}
+        {catalogView ? (
+          <>{t('models.shown', { shown: rows.length, total: all.length })} · </>
+        ) : null}
         {t('models.favoritesCount', { count: value.list.length })}
       </p>
     </div>
@@ -166,7 +210,7 @@ function ModelRow({
   onToggle: () => void
   onDefault: () => void
 }): React.JSX.Element {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const free = isFreeModel(m)
   return (
     // Nothing is truncated: names, ids and prices wrap (a cut price or provider is misleading).
@@ -187,13 +231,6 @@ function ModelRow({
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="font-medium break-words">{m.name}</span>
           {free ? <Badge tone="success">{t('models.free')}</Badge> : null}
-          {m.structuredOutputs ? (
-            <Tooltip content={t('models.structuredHint')}>
-              <span tabIndex={-1}>
-                <Badge tone="violet">{t('models.structured')}</Badge>
-              </span>
-            </Tooltip>
-          ) : null}
           {m.isModerated ? (
             <Tooltip content={t('models.moderatedHint')}>
               <span tabIndex={-1}>
@@ -204,19 +241,7 @@ function ModelRow({
         </span>
         <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
           <span className="break-all">{m.id}</span>
-          <span>
-            {free
-              ? t('models.free')
-              : m.pricing
-                ? t('models.perMillion', {
-                    input: pricePerMillion(m.pricing.prompt, i18n.language),
-                    output: pricePerMillion(m.pricing.completion, i18n.language)
-                  })
-                : t('models.dynamicPrice')}
-          </span>
-          {m.contextLength ? (
-            <span>{t('models.context', { k: Math.round(m.contextLength / 1000) })}</span>
-          ) : null}
+          <EpisodeCost model={m} free={free} />
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-1">
@@ -284,5 +309,37 @@ function PriceRange({
         }
       />
     </div>
+  )
+}
+
+/**
+ * "≈ US$ 0,02 per 40-min episode" instead of a price per 1M tokens, which says little about what a
+ * subtitle file costs. The per-token price stays in the tooltip.
+ */
+function EpisodeCost({
+  model: m,
+  free
+}: {
+  model: ModelSummary
+  free: boolean
+}): React.JSX.Element {
+  const { t, i18n } = useTranslation()
+  if (free) return <span>{t('models.free')}</span>
+  if (!m.pricing || m.episodeCost === null) return <span>{t('models.dynamicPrice')}</span>
+  const { value, under } = formatEpisodeCost(m.episodeCost, i18n.language)
+  return (
+    <Tooltip
+      content={t('models.perMillion', {
+        input: pricePerMillion(m.pricing.prompt, i18n.language),
+        output: pricePerMillion(m.pricing.completion, i18n.language)
+      })}
+    >
+      <span tabIndex={-1} className="tabular-nums">
+        {t(under ? 'models.perEpisodeUnder' : 'models.perEpisode', {
+          cost: value,
+          minutes: REFERENCE_EPISODE.minutes
+        })}
+      </span>
+    </Tooltip>
   )
 }
