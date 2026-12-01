@@ -134,6 +134,8 @@ export type JobSpec =
         /** O usuário pediu o contexto do TMDB e ele não pôde ser obtido: o `ErrorCode` (o job avisa). */
         readonly mediaUnavailable?: string
         readonly confirmBeforeTranslate: boolean
+        /** Job de um lote: o limite de `preflight.autoConfirmBelowUsd` vale para o total, não para ele. */
+        readonly deferConfirmToBatch?: boolean
         /** Ausente em jobs antigos = `use`. Use `jobMemoryMode`. */
         readonly memory?: JobMemoryMode
         /** Ausente = sem limpeza (jobs antigos inclusive). */
@@ -158,6 +160,7 @@ export type JobSpec =
         readonly media?: MediaContextLookup
         readonly mediaUnavailable?: string
         readonly confirmBeforeTranslate: boolean
+        readonly deferConfirmToBatch?: boolean
         readonly memory?: JobMemoryMode
         readonly cleanup?: SubtitleCleanupOptions
       })
@@ -215,6 +218,7 @@ export const JobCreateRequestSchema = z.discriminatedUnion('kind', [
     outputDir: path.optional(),
     options: z.object({ overwrite: z.boolean().optional() }).optional(),
     confirmBeforeTranslate: z.boolean().optional(),
+    deferConfirmToBatch: z.boolean().optional(),
     memory: jobMemoryModeSchema.optional(),
     cleanup: cleanupSchema.optional()
   }),
@@ -260,6 +264,7 @@ export const JobCreateRequestSchema = z.discriminatedUnion('kind', [
       })
       .optional(),
     confirmBeforeTranslate: z.boolean().optional(),
+    deferConfirmToBatch: z.boolean().optional(),
     memory: jobMemoryModeSchema.optional(),
     cleanup: cleanupSchema.optional()
   })
@@ -347,6 +352,7 @@ export async function resolveJobSpec(
         ...withLang(optionalLang(req.sourceLang) ?? langFromFilename(src.path)),
         ...overwrite(req.options?.overwrite),
         confirmBeforeTranslate: req.confirmBeforeTranslate ?? true,
+        ...(req.deferConfirmToBatch ? { deferConfirmToBatch: true } : {}),
         memory: req.memory ?? 'use',
         ...withCleanup(req.cleanup)
       }
@@ -393,6 +399,7 @@ export async function resolveJobSpec(
         outputMode: req.options?.outputMode ?? (req.options?.alsoWriteSubtitle ? 'both' : 'mux'),
         ...overwrite(req.options?.overwrite),
         confirmBeforeTranslate: req.confirmBeforeTranslate ?? true,
+        ...(req.deferConfirmToBatch ? { deferConfirmToBatch: true } : {}),
         memory: req.memory ?? 'use',
         ...withCleanup(req.cleanup)
       }

@@ -120,6 +120,7 @@ export function createJobModule(o: JobModuleOptions): {
 
   // `presets` precisa de `jobs` (preset em uso) e vice-versa (cópia do preset): referência tardia.
   let jobsRef: JobManager | null = null
+  let batchesRef: BatchService | null = null
   const presets = new PresetService(new PresetRepository(o.db), {
     isInUse: (id) => jobsRef?.isPresetInUse(id) ?? false
   })
@@ -154,7 +155,13 @@ export function createJobModule(o: JobModuleOptions): {
     ...(media ? { media } : {}),
     workRoot: o.workRoot,
     concurrency: () => settings.get('jobs.concurrency'),
-    emit: o.emit,
+    emit: (event) => {
+      o.emit(event)
+      if (event.status === 'awaiting-confirmation')
+        void batchesRef
+          ?.settleTotal(event.id)
+          .catch((err: unknown) => o.log.jobs.error('batch total', err))
+    },
     log: o.log.jobs
   })
   jobsRef = jobs
@@ -164,8 +171,10 @@ export function createJobModule(o: JobModuleOptions): {
     mkv,
     presets: presetSource,
     ...(media ? { media } : {}),
-    preferredSourceLangs: () => settings.get('tracks.preferredSourceLangs')
+    preferredSourceLangs: () => settings.get('tracks.preferredSourceLangs'),
+    autoConfirmBelowUsd: () => settings.get('preflight.autoConfirmBelowUsd')
   })
+  batchesRef = batches
   const preferences = new PreferencesService({
     settings,
     presetExists: (id) =>

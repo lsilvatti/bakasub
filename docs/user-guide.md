@@ -53,7 +53,7 @@ Several files or a folder (below) do not search OpenSubtitles: videos without a 
 
 ### Several files or a folder
 
-Pick a folder (optionally including subfolders) or several files. The app scans them, picks tracks automatically from your preferred languages and groups files into **titles** (movie or series), each with its own TMDB context, preset and settings. You review the plan, exclude files, change tracks, then create the batch. Creating a batch is all-or-nothing: if one item is invalid you are pointed to the file to fix or drop. Folder structure is mirrored in the output folder. The [subtitle cleanup](#subtitle-cleanup) is one choice for the whole batch.
+Pick a folder (optionally including subfolders) or several files. The app scans them, picks tracks automatically from your preferred languages and groups files into **titles** (movie or series), each with its own TMDB context, preset and settings. When all the files are one title, the **Files** step says so ("1 title recognized: …", with **Change** to pick another) and the **Titles** step is skipped; **Preset and context** is then the same form as for a single file. You review the plan, exclude files, change tracks, then create the batch. Creating a batch is all-or-nothing: if one item is invalid you are pointed to the file to fix or drop. Folder structure is mirrored in the output folder. The [subtitle cleanup](#subtitle-cleanup) is one choice for the whole batch.
 
 ## Subtitle cleanup
 
@@ -80,9 +80,9 @@ Before anything is billed, each translation stops at **awaiting confirmation**. 
 - **Details**, collapsed: the full **line count** that adds up (lines in the file, removed by cleanup, nothing to translate, kept as is, from the cache, repeats, sent to the AI), requests and tokens, the model and the date of the price catalog, a note when the model counts tokens differently (the estimate is approximate), what the AI receives, the encoding of the subtitle file, the lines with nothing to translate (` ♪♪`, ASS drawings…) and the logs.
 - **Back to adjust**, when you came from the wizard: drops the job, which had sent nothing, and returns to the wizard with your choices.
 
-A batch has the same screen: the total cost and **Translate all** first, then the files.
+A batch has the same screen, once for the whole batch: the total cost and **Translate all** first, then the files. A season is confirmed once, on the total.
 
-By default only a translation that costs nothing continues without asking. You can raise the threshold in Settings → General (US$ 0 by default) to continue without asking when the maximum estimated cost is below a value; anyone who had set a value keeps it. Jobs awaiting confirmation survive restarts.
+By default only a translation that costs nothing continues without asking. You can raise the threshold in Settings → General (US$ 0 by default) to continue without asking when the maximum estimated cost is below a value (for a batch, the total of all its files); anyone who had set a value keeps it. Jobs awaiting confirmation survive restarts.
 
 **Cancelling** stops the job immediately, but some providers keep generating (and billing) a request already in flight, so the final cost can include interrupted generations.
 

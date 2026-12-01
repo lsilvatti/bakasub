@@ -38,7 +38,7 @@ import { FilesStep } from './files-step'
 import { SettingsStep } from './settings-step'
 import { TracksStep } from './tracks-step'
 import { WorksStep } from './works-step'
-import { rowsOf, type PresetSuggestions } from './works'
+import { rowsOf, singleWork, type PresetSuggestions } from './works'
 
 const FLAVORS: readonly BatchFlavor[] = ['pipeline', 'translate']
 
@@ -46,8 +46,9 @@ const FLAVORS: readonly BatchFlavor[] = ['pipeline', 'translate']
 const newDraw = (): number => Math.random()
 
 /**
- * "Translate several files": files → tracks (videos) → works → preset & context (per work) →
- * output → batch (progress, total cost). Same look as the single-file wizard.
+ * "Translate several files": files → tracks (videos) → titles (skipped for a single recognized
+ * title) → preset & context → output, then the batch screen (total cost, progress). Same look as
+ * the single-file wizard.
  */
 export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): React.JSX.Element {
   const { t } = useTranslation()
@@ -87,6 +88,7 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
     [seeded, state.edits]
   )
   const grouping = groupingOf(state, rows ?? [])
+  const single = rows ? singleWork(grouping, rows) : null
   const problems = rows ? rowProblems(grouping, rows) : []
   const presets = usePresets().data ?? []
   const details = useMediaDetailsMany(grouping.works.map((w) => w.ref))
@@ -104,6 +106,7 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
           flavor,
           rows,
           grouping,
+          single,
           regrouped: state.grouping !== null,
           problems,
           suggestions,
@@ -114,7 +117,8 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
         }
       : null
 
-  const steps = batchSteps(flavor)
+  // A single recognized title skips the Titles step, unless the user is already on it.
+  const steps = batchSteps(flavor, !!single && state.step !== 'works')
   const step = steps.includes(state.step) ? state.step : 'files'
   const index = steps.indexOf(step)
   const last = index === steps.length - 1
@@ -128,7 +132,7 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
   // Like the single-file wizard: artwork only once the works are known (from Works on), and
   // only of works whose media context goes to the AI.
   const backdropRefs =
-    ctx && index >= steps.indexOf('works')
+    ctx && (step === 'works' || step === 'preset' || step === 'output')
       ? grouping.works.flatMap((w) =>
           w.ref &&
           w.includeMedia &&
@@ -179,7 +183,6 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
         {batchId ? (
           <BatchRun
             id={batchId}
-            steps={steps}
             sectionRef={stepTitle}
             onAnother={() => {
               setBatchId(null)
@@ -207,7 +210,9 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
                   id="batch-step"
                   className="text-base font-semibold"
                 >
-                  {t(`batch.${step}.heading`)}
+                  {step === 'preset' && single
+                    ? t('translate.preset.heading')
+                    : t(`batch.${step}.heading`)}
                 </h2>
                 {step === 'files' ? (
                   <FilesStep

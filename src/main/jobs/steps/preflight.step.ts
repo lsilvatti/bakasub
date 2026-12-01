@@ -23,10 +23,10 @@ export const preflightStep: Step = async (ctx) => {
     },
     ctx.signal
   )
-  const confirm =
-    ctx.spec.kind === 'translate' || ctx.spec.kind === 'pipeline'
-      ? ctx.spec.confirmBeforeTranslate
-      : false
+  const translating = ctx.spec.kind === 'translate' || ctx.spec.kind === 'pipeline'
+  const confirm = translating ? ctx.spec.confirmBeforeTranslate : false
+  // Arquivo de um lote: o limite vale para o total, que o lote decide quando todos estiverem prontos.
+  const deferred = translating && ctx.spec.deferConfirmToBatch === true
   const threshold = await ctx.deps.preflight.autoConfirmBelowUsd()
   // Limite 0 (padrão): só custo zero segue sozinho.
   const cheap =
@@ -46,7 +46,7 @@ export const preflightStep: Step = async (ctx) => {
       ...(input.cleanup ? { cleanup: input.cleanup } : {}),
       decision:
         // Tudo em cache também para: a revisão mostra a cobertura e que nada vai ao LLM.
-        !confirm || (cheap && !shortQuota && !reviewing)
+        !confirm || (cheap && !deferred && !shortQuota && !reviewing)
           ? 'auto-confirmed'
           : preconfirmed && !shortQuota
             ? 'confirmed'

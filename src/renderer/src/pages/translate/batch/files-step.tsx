@@ -4,7 +4,7 @@ import { Button } from '@renderer/components/ui/button'
 import { PlanNotices, SourcePicker } from '@renderer/components/files/source-picker'
 import { errorMessage } from '@renderer/i18n/error-message'
 import type { BatchCtx } from './batch-ctx'
-import { StatusLine } from './batch-parts'
+import { SingleWorkLine, StatusLine } from './batch-parts'
 import type { BatchFlavor } from './batch-state'
 
 /** Folder (with the subfolders toggle) or several files, from the dialogs or drag & drop. */
@@ -72,6 +72,7 @@ export function FilesStep({
         <p className="text-sm text-muted-foreground">{t('batch.files.identifying')}</p>
       ) : null}
       {ctx ? <StatusLine ctx={ctx} /> : null}
+      {ctx?.single ? <SingleWorkLine ctx={ctx} work={ctx.single} /> : null}
     </>
   )
 }

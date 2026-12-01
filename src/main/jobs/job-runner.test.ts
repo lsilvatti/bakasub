@@ -572,6 +572,24 @@ describe('JobRunner', () => {
     expect(translator.translate).toHaveBeenCalled()
   })
 
+  it('arquivo de um lote: o limite vale para o total, então para e espera o lote', async () => {
+    threshold = 0.05
+    const r = await runner().run(
+      {
+        spec: pipeline({
+          confirmBeforeTranslate: true,
+          deferConfirmToBatch: true
+        } as Partial<JobSpec>),
+        artifacts: {},
+        workDir
+      },
+      hooks()
+    )
+    expect(r.status).toBe('awaiting-confirmation')
+    expect(r.result.preflight?.decision).toBe('needs-confirmation')
+    expect(translator.translate).not.toHaveBeenCalled()
+  })
+
   it('limite 0 (padrão): só custo zero segue sozinho', async () => {
     const run = (cost: { low: number; high: number }): ReturnType<JobRunner['run']> => {
       const r = new JobRunner({

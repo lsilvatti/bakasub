@@ -39,10 +39,12 @@ export type BatchFlavor = Extract<BatchKind, 'pipeline' | 'translate'>
 
 export type BatchStep = 'files' | 'tracks' | 'works' | 'preset' | 'output'
 
-export const batchSteps = (flavor: BatchFlavor | null): BatchStep[] =>
-  flavor === 'translate'
-    ? ['files', 'works', 'preset', 'output']
-    : ['files', 'tracks', 'works', 'preset', 'output']
+/** `skipWorks`: a single recognized title needs no Titles step (see `singleWork`). */
+export const batchSteps = (flavor: BatchFlavor | null, skipWorks = false): BatchStep[] =>
+  (flavor === 'translate'
+    ? (['files', 'works', 'preset', 'output'] as const)
+    : (['files', 'tracks', 'works', 'preset', 'output'] as const)
+  ).filter((s) => !(skipWorks && s === 'works'))
 
 export interface BatchOptions extends WorkSettings {
   /** `null` = next to each file (with a folder and an output dir: the structure is mirrored). */
@@ -51,7 +53,6 @@ export interface BatchOptions extends WorkSettings {
   outputMode: OutputMode | null
   overwrite: boolean
   mux: { setDefault: boolean; keepOriginalSubtitles: boolean }
-  confirmBeforeTranslate: boolean
   /** `skip` = "Ignore the cache" for every job of the batch. */
   memory: JobMemoryMode
   /** `null` = the last choice remembered in Settings. One choice for every job of the batch. */
@@ -87,7 +88,6 @@ export const initialBatchWizard: BatchWizardState = {
     outputMode: null,
     overwrite: false,
     mux: { setDefault: true, keepOriginalSubtitles: true },
-    confirmBeforeTranslate: true,
     memory: 'use',
     cleanup: null
   },
@@ -285,7 +285,6 @@ export function buildBatchRequest(
     ...(notes ? { notes } : {}),
     ...(o.outputDir ? { outputDir: o.outputDir } : {}),
     ...writeOptions(plan.kind, o, defaultMode),
-    confirmBeforeTranslate: o.confirmBeforeTranslate,
     ...(o.memory === 'skip' ? { memory: 'skip' as const } : {}),
     ...(cleanup ? { cleanup } : {})
   }

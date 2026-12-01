@@ -12,36 +12,26 @@ import { errorMessage } from '@renderer/i18n/error-message'
 import { batchTitle } from '@renderer/lib/batch-title'
 import { formatUsd } from '@renderer/lib/format'
 import { cn } from '@renderer/lib/utils'
-import { StepBar } from '../step-bar'
 import { BatchCostReview } from './batch-cost-review'
 import {
   batchCounts,
   batchFraction,
   batchPhase,
-  batchRunStep,
   finishedCount,
   jobFraction,
   type BatchPhase
 } from './batch-progress'
-import type { BatchStep } from './batch-state'
 
 const baseName = (p: string): string => p.split(/[\\/]/).pop() ?? p
 const pct = (f: number): number => Math.round(f * 100)
 
-type RunStep = BatchStep | 'review' | 'run'
-
-/**
- * After "Start": the wizard's step bar goes on with "Review cost" and "Translation" (driven by
- * the jobs), and the card shows the batch.
- */
+/** After "Start": the batch screen. Its cost review and progress are driven by the jobs. */
 export function BatchRun({
   id,
-  steps,
   onAnother,
   sectionRef
 }: {
   id: string
-  steps: readonly BatchStep[]
   onAnother: () => void
   /** The card, focused when the wizard moves here. */
   sectionRef?: React.Ref<HTMLElement>
@@ -49,27 +39,15 @@ export function BatchRun({
   const { t } = useTranslation()
   const jobs = (useJobs().data ?? []).filter((j) => j.batchId === id)
   const phase = batchPhase(jobs)
-  const all: RunStep[] = [...steps, 'review', 'run']
-  const current: RunStep = batchRunStep(jobs)
   return (
-    <>
-      <StepBar
-        steps={all}
-        current={current}
-        label={(s) => t(`batch.steps.${s}`)}
-        done={(s) => all.indexOf(s) < all.indexOf(current)}
-        reachable={() => false}
-        onGo={() => undefined}
-      />
-      <section
-        ref={sectionRef}
-        tabIndex={-1}
-        aria-label={t(`batch.steps.${current}`)}
-        className="mx-auto grid grid-cols-[minmax(0,1fr)] w-full max-w-3xl min-w-0 rounded-xl border bg-card/92 p-5"
-      >
-        <BatchDetail id={id} jobs={jobs} phase={phase} onAnother={onAnother} />
-      </section>
-    </>
+    <section
+      ref={sectionRef}
+      tabIndex={-1}
+      aria-label={t('batch.detail.label')}
+      className="mx-auto grid grid-cols-[minmax(0,1fr)] w-full max-w-3xl min-w-0 rounded-xl border bg-card/92 p-5"
+    >
+      <BatchDetail id={id} jobs={jobs} phase={phase} onAnother={onAnother} />
+    </section>
   )
 }
 

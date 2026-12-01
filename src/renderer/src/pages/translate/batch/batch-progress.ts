@@ -84,19 +84,6 @@ export function batchPhase(jobs: readonly Job[]): BatchPhase {
   return jobs.some(estimating) ? 'review' : 'run'
 }
 
-const reachedTranslation = (j: Job): boolean =>
-  succeeded(j) || !!j.progress.translation || !PRE_TRANSLATION.has(j.step)
-
-/**
- * The current step of the step bar after "Start". A batch that ended stays where it stopped:
- * on the cost review when no file got as far as the translation.
- */
-export function batchRunStep(jobs: readonly Job[]): 'review' | 'run' {
-  const phase = batchPhase(jobs)
-  if (phase === 'review' || phase === 'run') return phase
-  return jobs.some(reachedTranslation) ? 'run' : 'review'
-}
-
 export interface BatchCounts {
   estimating: number
   awaiting: number

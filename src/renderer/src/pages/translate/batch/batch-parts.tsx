@@ -12,11 +12,13 @@ import {
   SelectTrigger,
   SelectValue
 } from '@renderer/components/ui/select'
+import { TitleSearch } from '@renderer/components/media/title-search'
+import { useMediaLookup } from '@renderer/data/media'
 import { hasMp4WithoutText, skipProblem } from '@renderer/lib/skip-problem'
 import { cn } from '@renderer/lib/utils'
 import { editRow, useTrackText, type BatchCtx } from './batch-ctx'
 import type { RowProblem } from './batch-rows'
-import { workOf, type Work } from './works'
+import { workOf, retitle, type Work } from './works'
 
 export function TrackSelect({
   tracks,
@@ -112,10 +114,12 @@ export function StatusLine({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
           {t('batch.status.out', { count: out })}
         </span>
       ) : null}
-      <span className="flex items-center gap-1.5 text-violet">
-        <Sparkles className="size-4" />
-        {t('batch.status.works', { count: ctx.grouping.works.length })}
-      </span>
+      {ctx.single ? null : (
+        <span className="flex items-center gap-1.5 text-violet">
+          <Sparkles className="size-4" />
+          {t('batch.status.works', { count: ctx.grouping.works.length })}
+        </span>
+      )}
     </p>
   )
 }
@@ -273,5 +277,37 @@ export function Collapsible({
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t p-3">{children}</div>
       ) : null}
     </article>
+  )
+}
+
+/** "1 title recognized: X · Change": the whole batch is one title; Change searches TMDB. */
+export function SingleWorkLine({ ctx, work: w }: { ctx: BatchCtx; work: Work }): React.JSX.Element {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const g = ctx.grouping
+  const details = useMediaLookup(w.ref, null).data?.details
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+      <p className="flex flex-wrap items-center gap-x-2 text-sm">
+        <span className="flex items-center gap-1.5 text-violet">
+          <Sparkles className="size-4" />
+          {t('batch.files.oneWork')}
+        </span>
+        <span className="min-w-0 font-medium break-words">{w.name}</span>
+        <Button variant="link" size="inline" onClick={() => setOpen(!open)}>
+          {t('batch.files.change')}
+        </Button>
+      </p>
+      {open ? (
+        <TitleSearch
+          value={details?.title ?? w.name}
+          selectedId={w.ref?.id ?? null}
+          onPick={(res) => {
+            ctx.setGrouping(retitle(g, w, res, details?.title ?? w.name))
+            setOpen(false)
+          }}
+        />
+      ) : null}
+    </div>
   )
 }

@@ -15,7 +15,7 @@ import { useMediaLookup } from '@renderer/data/media'
 import { cn } from '@renderer/lib/utils'
 import type { BatchCtx } from './batch-ctx'
 import { EpisodeFields, Issues, KindBadge, LeftOut } from './batch-parts'
-import { mergeWork, moveFile, patchWork, rowsOf, type Work } from './works'
+import { mergeWork, moveFile, patchWork, retitle, rowsOf, type Work } from './works'
 
 /**
  * Automatic grouping by the work recognized in each file name; editable by hand. The
@@ -26,12 +26,14 @@ export function WorksStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
   return (
     <>
       <p className="-mt-2 text-sm text-muted-foreground">{t('batch.works.body')}</p>
-      <div>
-        <Button size="sm" disabled={!ctx.regrouped} onClick={() => ctx.setGrouping(null)}>
-          <RotateCcw />
-          {t('batch.works.regroup')}
-        </Button>
-      </div>
+      {ctx.regrouped ? (
+        <div>
+          <Button size="sm" onClick={() => ctx.setGrouping(null)}>
+            <RotateCcw />
+            {t('batch.works.regroup')}
+          </Button>
+        </div>
+      ) : null}
       <Issues ctx={ctx} only="works" />
       {ctx.grouping.works.map((w) => (
         <WorkCard key={w.id} ctx={ctx} work={w} />
@@ -88,15 +90,7 @@ function WorkCard({ ctx, work: w }: { ctx: BatchCtx; work: Work }): React.JSX.El
         <TitleSearch
           value={details?.title ?? w.name}
           selectedId={w.ref?.id ?? null}
-          onPick={(res) =>
-            ctx.setGrouping(
-              patchWork(g, w.id, {
-                ref: { provider: 'tmdb', id: res.id, kind: res.kind },
-                // Keep a name the user typed; follow the match otherwise.
-                name: w.name === (details?.title ?? w.name) ? res.title : w.name
-              })
-            )
-          }
+          onPick={(res) => ctx.setGrouping(retitle(g, w, res, details?.title ?? w.name))}
         />
         {details ? (
           <p className="line-clamp-2 text-xs text-muted-foreground">

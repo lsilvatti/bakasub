@@ -64,7 +64,7 @@ The recommended bands live in `CONCURRENCY_RECOMMENDED` (`shared/ipc-contract.ts
 
 `status()` → `FreeQuotaStatus { tier, source, limit, used, remaining }`. `auto`: from `GET /key` (cached 30 s; invalidated when the API key or the tier setting changes); without an answer (no key, offline) the tier is `unknown` and the limit is assumed to be 50. An override fixes the limit and still uses `used` from `/key` when available.
 
-The preflight adds `freeQuota { …status, requests, enough }` for free models, where `requests = ceil(chunks × 1.25)` (repairs and rounds). `enough: false` never blocks: it forces `needs-confirmation` (a free job costs US$ 0 and would otherwise auto-confirm) and adds a job warning. With `confirmBeforeTranslate: false` (batch) only the warning remains.
+The preflight adds `freeQuota { …status, requests, enough }` for free models, where `requests = ceil(chunks × 1.25)` (repairs and rounds). `enough: false` never blocks: it forces `needs-confirmation` (a free job costs US$ 0 and would otherwise auto-confirm) and adds a job warning. With `confirmBeforeTranslate: false` only the warning remains. In a batch, a short quota also keeps the whole batch waiting for the user (see [`preflight.md`](./preflight.md#batches)).
 
 ## Visible waits
 

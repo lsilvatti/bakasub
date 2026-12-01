@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { Checkbox } from '@renderer/components/ui/checkbox'
 import { useOutputPrefs } from '@renderer/data/output-prefs'
 import { useSettings } from '@renderer/data/settings'
 import { outputFolder, translateOutputNames } from '@renderer/lib/output-names'
@@ -11,7 +10,7 @@ import { defaultSettings } from './batch-state'
 import { effectiveSettings, rowsOf, workPreset } from './works'
 import { useSettingsLabels } from './use-settings-labels'
 
-/** Output folder and mux options (shared by the batch), the cost confirmation, then a review. */
+/** Output folder and mux options (shared by the batch), then a review. */
 export function BatchOutputStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
   const { t } = useTranslation()
   const label = useSettingsLabels()
@@ -51,19 +50,6 @@ export function BatchOutputStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
         onOverwrite={(overwrite) => ctx.setOptions({ overwrite })}
         onMux={(patch) => ctx.setOptions({ mux: { ...o.mux, ...patch } })}
       />
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
-        <label className="flex items-center gap-2.5 text-sm">
-          <Checkbox
-            checked={o.confirmBeforeTranslate}
-            onCheckedChange={(v) => ctx.setOptions({ confirmBeforeTranslate: v === true })}
-          />
-          {t('batch.output.confirm')}
-        </label>
-        {!o.confirmBeforeTranslate ? (
-          <p className="pl-6.5 text-xs text-muted-foreground">{t('batch.output.confirmOff')}</p>
-        ) : null}
-      </div>
-
       <section
         aria-labelledby="batch-review"
         className="grid grid-cols-[minmax(0,1fr)] gap-2 border-t pt-4"

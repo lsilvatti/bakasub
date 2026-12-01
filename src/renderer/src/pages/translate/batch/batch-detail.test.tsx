@@ -228,22 +228,15 @@ describe('batch run', () => {
       counts: {},
       state: jobs.every((j) => j.status === 'cancelled') ? 'finished' : 'active'
     }
-    render(<BatchRun id="b1" steps={['files', 'output']} onAnother={() => undefined} />)
+    render(<BatchRun id="b1" onAnother={() => undefined} />)
   }
-  const step = (name: RegExp): HTMLElement => screen.getByRole('button', { name })
-  /** A done step shows a check in place of its number. */
-  const checked = (name: RegExp): boolean => !!step(name).querySelector('svg')
-  const dimmed = (name: RegExp): boolean => step(name).className.includes('opacity-40')
   const bar = (): string | null => screen.getByRole('progressbar').getAttribute('aria-valuenow')
 
-  it('at the cost review: only earlier steps are done and the review is highlighted', () => {
+  it('is the batch screen: no step bar, only the cost review and the progress', () => {
     run([job('ep1', {})])
-    expect(checked(/Output/)).toBe(true)
-    expect(checked(/Translation/)).toBe(false)
-    expect(step(/Review cost/).getAttribute('aria-current')).toBe('step')
-    expect(dimmed(/Review cost/)).toBe(false)
-    expect(dimmed(/Output/)).toBe(false)
-    expect(dimmed(/Translation/)).toBe(true)
+    expect(screen.queryByRole('list', { name: 'Steps' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Review cost/ })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Batch' })).toBeTruthy()
     expect(screen.queryByRole('progressbar')).toBeNull()
   })
 
@@ -255,9 +248,6 @@ describe('batch run', () => {
     expect(screen.getByText('0 de 1 concluído')).toBeTruthy()
     expect(screen.getByText('1 cancelado')).toBeTruthy()
     expect(bar()).toBe('0')
-    expect(checked(/Revisar custo/)).toBe(false)
-    expect(checked(/Tradução/)).toBe(false)
-    expect(step(/Revisar custo/).getAttribute('aria-current')).toBe('step')
   })
 
   it('partly cancelled: ends as finished, counting only the completed files', () => {
@@ -269,6 +259,5 @@ describe('batch run', () => {
     expect(screen.getByText('1 of 2 done')).toBeTruthy()
     expect(screen.getByText('1 cancelled')).toBeTruthy()
     expect(bar()).toBe('50')
-    expect(checked(/Review cost/)).toBe(true)
   })
 })

@@ -64,6 +64,10 @@ A job with nothing to send (all lines in the cache, or none to translate) still 
 
 **Retry.** `jobs:retry` with another `memory` drops the `preflight` and `translate` artifacts (new estimate, asks again like any new estimate). Without a change, the `preflight` artifact is kept only when the `translate` artifact is complete (file still matching): the job failed after translating, so the stored estimate and the stored usage describe the same attempt. Otherwise (`reestimateUnfinished` in `job-manager.ts`) the preflight is dropped too: the lines translated before the failure are already in the Job Memory and the actual cost of the new attempt counts only the rest, so the old (full) estimate would not be comparable. When the old estimate had been accepted (`confirmed` / `auto-confirmed`), `artifacts.preconfirmed = true` makes the new one end in `confirmed` without stopping again, unless the free quota is short; a job cancelled during the review (`needs-confirmation`) asks again. The marker is consumed by the step.
 
+## Batches
+
+Jobs of a batch (`deferConfirmToBatch` in the spec, set by `BatchService` unless `confirmBeforeTranslate` is `false`) never auto-confirm on their own: each one stops at `needs-confirmation`. When a job pauses, `BatchService.settleTotal` checks whether every file of the batch is waiting. If so, it sums the estimates and applies `preflight.autoConfirmBelowUsd` to the **total** (below the limit, or zero): the batch then goes on by itself; otherwise the user confirms once on the total (`batches:confirm`). It decides once per batch (a new estimate asked in the review is not auto-confirmed), and a short free quota or a missing estimate always leaves the confirmation to the user.
+
 ## Results
 
 - `job.result.preflight`: `PreflightEstimate` (model and price, `approximate`, lines total/cached/to translate/copies/chunks/skipped/untranslated, `memory`, `cleanup`, input/output token ranges, cost range, decision). Small enough for `jobs:list`.

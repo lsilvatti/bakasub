@@ -365,9 +365,7 @@ export const common = {
       tracks: 'Tracks',
       works: 'Titles',
       preset: 'Preset & context',
-      output: 'Output',
-      review: 'Review cost',
-      run: 'Translation'
+      output: 'Output'
     },
     review: {
       noEstimate: 'Estimate not available',
@@ -393,6 +391,8 @@ export const common = {
       fromFiles_other: '{{count, number}} files',
       reading: 'Reading the files…',
       identifying: 'Recognizing the titles on TMDB…',
+      oneWork: '1 title recognized:',
+      change: 'Change',
       none: 'No video (.mkv, .mp4) or subtitle file was found.',
       truncated: 'More than 2,000 files. Only the first ones are listed.',
       reason: {
@@ -455,7 +455,7 @@ export const common = {
     },
     works: {
       heading: 'Check the titles',
-      body: 'Files are grouped by the title recognized in their names. Each title has its own synopsis, preset and notes. If a group is wrong, move files, or merge and split titles.',
+      body: 'Files are grouped by the title recognized in their names; move files or merge titles if a group is wrong.',
       regroup: 'Group automatically again',
       name: 'Name',
       manual: 'Manual',
@@ -490,9 +490,6 @@ export const common = {
     output: {
       heading: 'Where to save',
       mirror: 'The subfolders of {{root}} are recreated inside the output folder.',
-      confirm: 'Show the total cost and wait for my confirmation before translating',
-      confirmOff:
-        'Each file starts as soon as its cost is estimated, within the confirmation limit in Settings.',
       review: 'Review'
     },
     summary: {
@@ -521,6 +518,7 @@ export const common = {
     start_other: 'Translate {{count, number}} files',
     starting: 'Creating…',
     detail: {
+      label: 'Batch',
       progress_one: '{{done, number}} of {{count, number}} done',
       progress_other: '{{done, number}} of {{count, number}} done',
       confirmAll: 'Translate all',

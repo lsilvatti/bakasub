@@ -369,9 +369,7 @@ export const common: LocaleShape<typeof en> = {
       tracks: 'Faixas',
       works: 'Obras',
       preset: 'Preset e contexto',
-      output: 'Saída',
-      review: 'Revisar custo',
-      run: 'Tradução'
+      output: 'Saída'
     },
     review: {
       noEstimate: 'Estimativa indisponível',
@@ -396,6 +394,8 @@ export const common: LocaleShape<typeof en> = {
       fromFiles_one: '{{count, number}} arquivo',
       fromFiles_other: '{{count, number}} arquivos',
       reading: 'Lendo os arquivos…',
+      oneWork: '1 obra reconhecida:',
+      change: 'Trocar',
       identifying: 'Reconhecendo as obras no TMDB…',
       none: 'Nenhum vídeo (.mkv, .mp4) ou legenda foi encontrado.',
       truncated: 'Há mais de 2.000 arquivos, e só os primeiros foram listados.',
@@ -459,7 +459,7 @@ export const common: LocaleShape<typeof en> = {
     },
     works: {
       heading: 'Confira as obras',
-      body: 'Os arquivos foram agrupados pela obra reconhecida no nome. Cada obra tem sinopse, preset e notas próprios. Se algo ficou errado, mova arquivos, junte ou separe obras.',
+      body: 'Os arquivos são agrupados pela obra reconhecida no nome; mova arquivos ou junte obras se um grupo estiver errado.',
       regroup: 'Reagrupar automaticamente',
       name: 'Nome da obra',
       manual: 'Manual',
@@ -494,9 +494,6 @@ export const common: LocaleShape<typeof en> = {
     output: {
       heading: 'Onde salvar',
       mirror: 'As subpastas de {{root}} são recriadas dentro da pasta de saída.',
-      confirm: 'Mostrar o custo total e esperar minha confirmação antes de traduzir',
-      confirmOff:
-        'Cada arquivo começa assim que o custo é estimado, respeitando o limite de confirmação das Configurações.',
       review: 'Revisão'
     },
     summary: {
@@ -525,6 +522,7 @@ export const common: LocaleShape<typeof en> = {
     start_other: 'Traduzir {{count, number}} arquivos',
     starting: 'Criando…',
     detail: {
+      label: 'Lote',
       progress_one: '{{done, number}} de {{count, number}} concluído',
       progress_other: '{{done, number}} de {{count, number}} concluídos',
       confirmAll: 'Traduzir todos',

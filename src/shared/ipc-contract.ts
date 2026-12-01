@@ -524,6 +524,8 @@ export type JobCreateRequest =
       /** Para em `awaiting-confirmation` com a estimativa de custo. Padrão `true`. */
       options?: WriteOptions
       confirmBeforeTranslate?: boolean
+      /** Só o Main (lotes) usa: a decisão do custo fica com o total do lote. */
+      deferConfirmToBatch?: boolean
       /** Padrão `use`. Congelado no spec; o retry herda (ou troca, ver `jobs:retry`). */
       memory?: JobMemoryMode
       cleanup?: SubtitleCleanupOptions
@@ -566,6 +568,8 @@ export type JobCreateRequest =
         }
       /** Para em `awaiting-confirmation` com a estimativa de custo. Padrão `true`. */
       confirmBeforeTranslate?: boolean
+      /** Só o Main (lotes) usa: a decisão do custo fica com o total do lote. */
+      deferConfirmToBatch?: boolean
       /** Padrão `use`. Congelado no spec; o retry herda (ou troca, ver `jobs:retry`). */
       memory?: JobMemoryMode
       cleanup?: SubtitleCleanupOptions

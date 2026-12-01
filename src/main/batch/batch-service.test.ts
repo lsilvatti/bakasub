@@ -354,6 +354,101 @@ describe('BatchService: estado agregado, cancel e remove', () => {
     expect(c.preflight).toBeUndefined()
   })
 
+  describe('limite aplicado ao total', () => {
+    const est = (high: number, extra: object = {}): NonNullable<JobResult['preflight']> => ({
+      model: { id: 'a/b', pricing: { prompt: 0, completion: 0 }, catalogFetchedAt: null },
+      approximate: false,
+      lines: { total: 10, cached: 2, toTranslate: 8, copies: 0, chunks: 1 },
+      tokens: { input: { low: 1, high: 2 }, output: { low: 1, high: 2 } },
+      cost: { low: high / 2, high },
+      decision: 'needs-confirmation' as const,
+      ...extra
+    })
+    const withLimit = (limit: number): BatchService =>
+      new BatchService({
+        batches: new BatchRepository(t.db),
+        jobs,
+        mkv: { probe: probe as unknown as BatchServiceDeps['mkv']['probe'] },
+        presets: testPresetSource([TEST_PRESET]),
+        preferredSourceLangs: async () => ['en'],
+        autoConfirmBelowUsd: () => limit,
+        newId: () => 'batch-l'
+      })
+    const create = (s: BatchService): ReturnType<BatchService['create']> =>
+      s.create({
+        kind: 'pipeline',
+        root: null,
+        items: ['ep1.mkv', 'ep2.mkv'].map((f) => ({ path: join(root, 'show', f), trackIds: [3] })),
+        presetId: 'p-test'
+      })
+    const pause = async (n: number, e: NonNullable<JobResult['preflight']>): Promise<void> => {
+      await until(() => runs.length >= n)
+      const r = runs[n - 1]
+      await r.hooks.onArtifacts({ preflight: { estimate: e, coverage: {} as never } })
+      r.resolve({
+        status: 'awaiting-confirmation',
+        result: { outputs: [], warnings: [], preflight: e }
+      })
+    }
+
+    it('os jobs do lote deixam a decisão do custo para o total', async () => {
+      await create(withLimit(1))
+      await until(() => runs.length === 1)
+      expect(runs[0].spec).toMatchObject({
+        confirmBeforeTranslate: true,
+        deferConfirmToBatch: true
+      })
+    })
+
+    it('total abaixo do limite: o lote segue sozinho, só depois de todos estimados', async () => {
+      const s = withLimit(1)
+      const b = await create(s)
+      await pause(1, est(0.3))
+      await until(async () => (await svc.get(b.id)).counts['awaiting-confirmation'] === 1)
+      await s.settleTotal((await svc.jobs(b.id))[0].id)
+      // O 2º arquivo ainda não tem estimativa: nada é confirmado.
+      expect((await svc.get(b.id)).counts['awaiting-confirmation']).toBe(1)
+      await pause(2, est(0.3))
+      await until(async () => (await svc.get(b.id)).counts['awaiting-confirmation'] === 2)
+      await s.settleTotal((await svc.jobs(b.id))[1].id)
+      expect((await svc.get(b.id)).counts.queued).toBe(2)
+    })
+
+    it('cada arquivo abaixo do limite, mas o total acima: espera o usuário', async () => {
+      const s = withLimit(0.5)
+      const b = await create(s)
+      await pause(1, est(0.3))
+      await pause(2, est(0.3))
+      await until(async () => (await svc.get(b.id)).counts['awaiting-confirmation'] === 2)
+      await s.settleTotal((await svc.jobs(b.id))[1].id)
+      expect((await svc.get(b.id)).counts['awaiting-confirmation']).toBe(2)
+      // Uma nova estimativa pedida depois não é confirmada sozinha.
+      await s.settleTotal((await svc.jobs(b.id))[0].id)
+      expect((await svc.get(b.id)).counts['awaiting-confirmation']).toBe(2)
+    })
+
+    it('custo zero segue sozinho com o limite padrão (0)', async () => {
+      const s = withLimit(0)
+      const b = await create(s)
+      await pause(1, est(0))
+      await pause(2, est(0))
+      await until(async () => (await svc.get(b.id)).counts['awaiting-confirmation'] === 2)
+      await s.settleTotal((await svc.jobs(b.id))[1].id)
+      expect((await svc.get(b.id)).counts.queued).toBe(2)
+    })
+
+    it('cota free curta: o usuário confirma mesmo com custo zero', async () => {
+      const s = withLimit(1)
+      const b = await create(s)
+      const short = { freeQuota: { used: 0, limit: 50, requests: 80, remaining: 5, enough: false } }
+      await pause(1, est(0, short as never))
+      await pause(2, est(0))
+      await until(async () => (await svc.get(b.id)).counts['awaiting-confirmation'] === 2)
+      await s.settleTotal((await svc.jobs(b.id))[1].id)
+      expect((await svc.get(b.id)).counts['awaiting-confirmation']).toBe(2)
+    })
+  })
+
   it('confirmBeforeTranslate repassado aos jobs', async () => {
     await svc.create({
       kind: 'pipeline',
