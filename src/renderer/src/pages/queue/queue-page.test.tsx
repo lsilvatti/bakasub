@@ -57,7 +57,8 @@ const JOBS: Job[] = [
       }
     }
   }),
-  job('cut', 'interrupted')
+  job('cut', 'interrupted'),
+  job('ask', 'awaiting-confirmation')
 ]
 
 function setup(path: string): {
@@ -108,19 +109,65 @@ function setup(path: string): {
 afterEach(cleanup)
 
 describe('Queue', () => {
-  it('lists jobs with live state and filters them; "Needs you" counts failures', async () => {
+  it('lists jobs as table rows with live state and filters them; "Needs you" counts failures', async () => {
     setup('/queue')
-    const list = await screen.findByRole('list', { name: 'Jobs' })
-    expect(within(list).getAllByRole('button')).toHaveLength(4)
-    expect(within(list).getByText(/Paused after a rate limit/)).toBeTruthy()
+    const table = await screen.findByRole('table', { name: 'Jobs' })
+    const rows = (): HTMLElement[] =>
+      within(screen.getByRole('table', { name: 'Jobs' }))
+        .getAllByRole('row')
+        .slice(1)
+    expect(rows()).toHaveLength(5)
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent)
+    ).toEqual(['Episode', 'Status', 'Lines', 'Cost', 'Time'])
+    expect(within(table).getByText(/Paused after a rate limit/)).toBeTruthy()
     const tab = screen.getByRole('tab', { name: /Needs you/ })
-    expect(tab.textContent).toContain('2')
+    expect(tab.textContent).toContain('3')
     await userEvent.click(tab)
-    expect(within(screen.getByRole('list', { name: 'Jobs' })).getAllByRole('button')).toHaveLength(
-      2
-    )
+    expect(rows()).toHaveLength(3)
     await userEvent.click(screen.getByRole('tab', { name: /^Active/ }))
-    expect(within(screen.getByRole('list', { name: 'Jobs' })).getByText('run.mkv')).toBeTruthy()
+    expect(within(screen.getByRole('table', { name: 'Jobs' })).getByText('run.mkv')).toBeTruthy()
+  })
+
+  it('fills the columns: progress and cost of a running job, "—" for what is unknown', async () => {
+    setup('/queue')
+    const table = await screen.findByRole('table', { name: 'Jobs' })
+    const row = (name: string): HTMLElement =>
+      within(table)
+        .getAllByRole('row')
+        .find((r) => within(r).queryByText(name))!
+    const run = within(row('run.mkv')).getAllByRole('cell')
+    expect(run[2].textContent).toBe('10/100')
+    expect(run[3].textContent).toBe('US$ 0.010')
+    expect(within(row('run.mkv')).getByRole('progressbar')).toBeTruthy()
+    // Nothing reported for the failed job: no zero, a dash.
+    const failed = within(row('daily.mkv')).getAllByRole('cell')
+    expect(failed.slice(2).map((c) => c.textContent)).toEqual(['—', '—', '—'])
+    const done = within(row('done.mkv')).getAllByRole('cell')
+    expect(done[3].textContent).toBe('US$ 0.040')
+  })
+
+  it('a job awaiting confirmation offers "See cost" in its row; the detail is a side panel', async () => {
+    setup('/queue')
+    const table = await screen.findByRole('table', { name: 'Jobs' })
+    await userEvent.click(within(table).getByRole('button', { name: 'See cost' }))
+    await screen.findByRole('heading', { name: 'ask.mkv' })
+    // The table stays in view.
+    expect(screen.getByRole('table', { name: 'Jobs' })).toBeTruthy()
+    expect(screen.getByRole('complementary', { name: 'Job details' })).toBeTruthy()
+  })
+
+  it('arrow keys move between rows and Enter opens the job', async () => {
+    setup('/queue')
+    const table = await screen.findByRole('table', { name: 'Jobs' })
+    const first = within(table).getByRole('button', { name: /run\.mkv/ })
+    first.focus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(document.activeElement).toBe(within(table).getByRole('button', { name: /daily\.mkv/ }))
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByRole('heading', { name: 'daily.mkv' })).toBeTruthy()
   })
 
   it('?job= opens the inspector; a daily-limit failure explains when it resets and can retry', async () => {
@@ -149,9 +196,9 @@ describe('Queue', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove finished' }))
     expect(clearCompleted).toHaveBeenCalledOnce()
     expect(await screen.findByText('Select a job to see its details.')).toBeTruthy()
-    const list = screen.getByRole('list', { name: 'Jobs' })
-    expect(within(list).queryByText('done.mkv')).toBeNull()
-    expect(within(list).getAllByRole('button')).toHaveLength(3)
+    const table = screen.getByRole('table', { name: 'Jobs' })
+    expect(within(table).queryByText('done.mkv')).toBeNull()
+    expect(within(table).getAllByRole('row')).toHaveLength(5)
   })
 
   it('interrupted jobs invite a retry', async () => {

@@ -688,7 +688,10 @@ export const common = {
       cancelled: 'Cancelled',
       interrupted: 'Interrupted'
     },
-    list: 'Jobs'
+    list: 'Jobs',
+    detail: 'Job details',
+    viewCost: 'See cost',
+    columns: { episode: 'Episode', status: 'Status', lines: 'Lines', cost: 'Cost', time: 'Time' }
   },
   lineCount: {
     list: {

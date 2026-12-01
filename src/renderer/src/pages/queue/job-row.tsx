@@ -1,0 +1,131 @@
+import { memo, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { Job } from '@shared/ipc-contract'
+import { MiddleTruncate } from '@renderer/components/common/middle-truncate'
+import { WaitLabel } from '@renderer/components/common/wait-label'
+import { StatusPill } from '@renderer/components/jobs/status-pill'
+import { Button } from '@renderer/components/ui/button'
+import { Progress } from '@renderer/components/ui/tabs'
+import { episodeCode } from '@renderer/lib/episode'
+import { baseName, formatInt, formatUsd } from '@renderer/lib/format'
+import { cn } from '@renderer/lib/utils'
+import { costOf, elapsedMs, formatElapsed, fractionOf, linesOf, UNKNOWN } from './queue-cells'
+
+/** Re-reads the clock every second, only while `active` (a running job's time keeps moving). */
+function useNow(active: boolean): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!active) return
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [active])
+  return now
+}
+
+function TimeCell({ job }: { job: Job }): React.JSX.Element {
+  const now = useNow(job.status === 'running')
+  const ms = elapsedMs(job, now)
+  return <>{ms === null ? UNKNOWN : formatElapsed(ms)}</>
+}
+
+/** Attribute the table's arrow-key navigation looks for. */
+export const ROW_BUTTON = 'data-queue-row'
+
+/**
+ * One job as a table row. Memoised on the job object: a progress event replaces only the job it
+ * belongs to, so the other rows do not render again.
+ */
+export const JobRow = memo(function JobRow({
+  job,
+  selected,
+  onSelect
+}: {
+  job: Job
+  selected: boolean
+  onSelect: (id: string) => void
+}): React.JSX.Element {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language
+  const lines = linesOf(job)
+  const cost = costOf(job)
+  const running = job.status === 'running'
+  const fraction = running ? fractionOf(job) : undefined
+  const media = job.media
+  const headline = media
+    ? `${media.title}${media.episode ? ` · ${episodeCode(media.episode.season, media.episode.episode)}` : ''}`
+    : t(`jobs.kind.${job.kind}`)
+
+  return (
+    <tr
+      aria-selected={selected}
+      onClick={() => onSelect(job.id)}
+      className={cn(
+        'h-12 cursor-pointer border-b align-middle',
+        selected ? 'bg-primary-soft/50' : 'hover:bg-accent/60'
+      )}
+    >
+      <td className="min-w-0 px-3 py-1">
+        <button
+          type="button"
+          {...{ [ROW_BUTTON]: '' }}
+          aria-current={selected ? 'true' : undefined}
+          onClick={(e) => {
+            e.stopPropagation()
+            onSelect(job.id)
+          }}
+          className="grid w-full min-w-0 rounded-sm text-left"
+        >
+          <span className={cn('truncate text-xs', media ? 'text-violet' : 'text-muted-foreground')}>
+            {headline}
+          </span>
+          <MiddleTruncate
+            text={baseName(job.source)}
+            title={job.source}
+            className="data text-[11px] text-muted-foreground"
+          />
+        </button>
+      </td>
+      <td className="px-2 py-1">
+        <div className="grid min-w-0 gap-1">
+          <div className="flex min-w-0 items-center gap-2">
+            <StatusPill status={job.status} />
+            {running && job.progress.waiting ? (
+              <WaitLabel waiting={job.progress.waiting} className="flex-1" />
+            ) : null}
+            {job.status === 'awaiting-confirmation' ? (
+              <Button
+                size="sm"
+                className="h-6 px-2"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onSelect(job.id)
+                }}
+              >
+                {t('queue.viewCost')}
+              </Button>
+            ) : null}
+          </div>
+          {running ? <Progress className="h-1" value={fraction} /> : null}
+        </div>
+      </td>
+      <td className="data hidden px-2 py-1 text-right text-xs @2xl:table-cell">
+        {lines.total === undefined ? (
+          UNKNOWN
+        ) : lines.done === undefined ? (
+          formatInt(lines.total, lang)
+        ) : (
+          <>
+            <span>{formatInt(lines.done, lang)}</span>
+            <span className="text-muted-foreground">/{formatInt(lines.total, lang)}</span>
+          </>
+        )}
+      </td>
+      <td className="data px-2 py-1 text-right text-xs">
+        {cost === undefined ? UNKNOWN : `US$ ${formatUsd(cost, lang)}`}
+      </td>
+      <td className="data hidden px-3 py-1 text-right text-xs @2xl:table-cell">
+        <TimeCell job={job} />
+      </td>
+    </tr>
+  )
+})

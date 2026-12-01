@@ -693,7 +693,10 @@ export const common: LocaleShape<typeof en> = {
       cancelled: 'Cancelada',
       interrupted: 'Interrompida'
     },
-    list: 'Tarefas'
+    list: 'Tarefas',
+    detail: 'Detalhes da tarefa',
+    viewCost: 'Ver custo',
+    columns: { episode: 'Episódio', status: 'Status', lines: 'Falas', cost: 'Custo', time: 'Tempo' }
   },
   lineCount: {
     list: {
