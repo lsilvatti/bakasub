@@ -7,7 +7,7 @@ How to use BakaSub day to day. For installation see the [README](../README.md); 
 - **Job**: one unit of work (extract, translate, mux, or the full pipeline for a video). Jobs run in the background and live in the **Queue**.
 - **Batch**: many files at once. It creates one job per file.
 - **Preset**: the _style_ of a translation (media type, temperature, style instructions, glossary). The model and the target language are chosen per job.
-- **Video tools**: mkvtoolnix and ffmpeg, external programs downloaded on demand. mkvtoolnix reads and writes MKV files.
+- **Video tools**: mkvtoolnix and ffmpeg, external programs. BakaSub uses the ones installed on your system or downloads its own. mkvtoolnix reads and writes MKV files.
 - **Translation cache**: translated lines, saved on your computer.
 
 ## First run
@@ -17,7 +17,7 @@ The first-run setup saves each step as you go:
 1. **OpenRouter key** (required). Create one at [openrouter.ai/keys](https://openrouter.ai/keys) and add credits, or use free models. The key is checked before it is saved and stored encrypted with your OS keyring when there is one; if there is none, the app warns you that it is stored without OS protection. The key can be replaced but not removed, because the app needs it.
 2. **Models** (required). Pick favorites and one default from the OpenRouter catalog. Each model shows its price per 1M tokens and badges: free, reliable JSON, moderated.
 3. **Languages** (required). Choose your target languages and a default.
-4. **Video tools** (optional, but needed for any MKV). The app asks for explicit consent before downloading ffmpeg and mkvtoolnix.
+4. **Video tools** (optional, but needed for any MKV). The app asks for explicit consent before downloading mkvtoolnix. This step is skipped when mkvmerge and mkvextract are [already installed](#video-tools) on your system.
 5. **TMDB key** (optional). Enables movie and series details (synopsis, episode, artwork) to improve translations.
 
 Everything can be changed later in Settings, Models and Languages.
@@ -109,10 +109,24 @@ A preset in use by a queued or running job cannot be deleted.
 - **General**: app language (system, English, Português do Brasil), default preset, jobs at the same time, auto-confirm threshold, preferred source languages, detailed logs, system notifications. Notifications appear only while BakaSub is in the background (never while its window is in front): a file is done, failed or waits for cost confirmation; a batch is done or waits for confirmation (one notification per batch); a new version is available. Each category can be turned off, or all of them at once. Clicking a notification brings the window back on that job, batch or the About panel.
 - **Keys**: OpenRouter, TMDB and OpenSubtitles (API key, plus an optional account sign-in for a bigger daily download limit). The OpenSubtitles API key and password are stored encrypted with your OS keyring when there is one; if there is none, once the API key is saved the app warns you that both are stored without OS protection. Signing in still works.
 - **Translation cache**: size on disk, number of lines, last used date. You can remove lines not used for a number of days, or remove everything. This is disabled while a job is running.
-- **Video tools**: install or re-check ffmpeg and mkvtoolnix.
+- **Video tools**: where each tool comes from (from your system, with its path, or downloaded by BakaSub), its version, installing what is missing, and checking again. See [Video tools](#video-tools).
 - **Advanced**: parallelism and rate-limit tuning, with the recommended range shown; values outside it warn but do not block. "Restore defaults" resets only these.
 - **About**: version, platform, data folder, update panel (check, download, restart; every step is an explicit click).
   When a new version is found at startup, a dialog shows the version, date, size and release notes; "See details and update" opens this panel, "Later" hides it until the next start.
+
+## Video tools
+
+BakaSub looks for `mkvmerge`, `mkvextract` and `ffmpeg` in your `PATH` every time it starts. On Windows it also looks for the first two in `Program Files\MKVToolNix`, where the MKVToolNix installer puts them. For each one it uses, in this order:
+
+1. the copy installed on your system, if it runs and is recent enough: mkvtoolnix 103.0 or later, ffmpeg 9.0.2 or later;
+2. the copy BakaSub downloaded before;
+3. nothing, until you choose **Install tools** and confirm the download.
+
+ffmpeg is optional: BakaSub works without it and does not offer to download it. Only mkvmerge and mkvextract are needed for videos.
+
+If a tool BakaSub was using disappears, stops running or goes back to an old version, and there is no downloaded copy, a notice at the top of the window says which one and what happened, with the button to download it.
+
+If you installed them in another folder, add it to your `PATH` so BakaSub can find them.
 
 ## The translation cache
 
@@ -123,7 +137,7 @@ Translated lines are saved locally, so reprocessing a file (or another file with
 - **OpenRouter** receives the subtitle text to translate (with neighboring lines as context), your notes, the preset instructions and glossary, and TMDB synopsis if you chose to include it. Timestamps and formatting tags are not sent. Text removed by the [subtitle cleanup](#subtitle-cleanup) is not sent either, except that the name in a removed speaker label may still go along as who says the line. The provider's own policy applies; some models are moderated and may refuse certain lines (they stay untranslated and are reported).
 - **TMDB** (only if you add a key) receives the title parsed from the file name, or the one you type in the search. For series it also receives the season and episode numbers, to load the episode synopsis.
 - **OpenSubtitles** (only if you add a key, and only when you open its search) receives the title, season and episode parsed from the file name, a fingerprint of the video file (its size and a checksum of its first and last 64 KiB), and, if you signed in, your account credentials. The video itself is never uploaded.
-- **GitHub** is contacted to read the download list of the video tools and to check for app updates. The tools themselves are downloaded from their publishers' sites in that list (mkvtoolnix.download, ffmpeg.martin-riedl.de, gyan.dev), and verified against the SHA-256 in it.
+- **GitHub** is contacted to read the download list of the video tools and to check for app updates. The tools are downloaded only if you confirm, from their publishers' sites in that list (mkvtoolnix.download, ffmpeg.martin-riedl.de, gyan.dev), and verified against the SHA-256 in it. Tools installed on your system are run as they are, with no checksum: BakaSub only checks their version.
 - There is no telemetry. Logs stay on your machine; the exported log file hides your API key and replaces your home folder with `~`.
 
 ## Where files are stored
@@ -132,16 +146,16 @@ Settings, cache, logs and downloaded tools live in your user data folder (Linux:
 
 ## Troubleshooting
 
-| Symptom                                   | What to do                                                                                                                        |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| "Video tools missing" / `SIDECAR_MISSING` | Install ffmpeg and mkvtoolnix in Settings → Video tools.                                                                          |
-| Invalid key / no credits                  | Check the key in Settings → Keys; add credits at OpenRouter.                                                                      |
-| Daily limit reached on a free model       | Free models have a daily quota (resets 00:00 UTC). Use another model or wait.                                                     |
-| Many lines untranslated                   | Try a model with reliable JSON output; the lines already translated stay in the cache, so retrying only pays for what is missing. |
-| Wrong characters (`Ã©`, `?`)              | The file encoding was probably misdetected. Re-save it as UTF-8 and try again.                                                    |
-| Job is "interrupted"                      | The app closed while it ran. Open the job and retry; it resumes from the step that stopped.                                       |
-| Linux: `chrome-sandbox` error             | Only for the unpacked build. Use the AppImage, or run with `--no-sandbox`.                                                        |
-| Windows: SmartScreen warning              | The installer is not code-signed. Choose "More info" → "Run anyway" after checking `SHA256SUMS.txt`.                              |
-| Auto-update does nothing on Linux         | Updates only work when running the AppImage.                                                                                      |
+| Symptom                             | What to do                                                                                                                        |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| "Tools missing" / `SIDECAR_MISSING` | Choose **Install tools** in Settings → Video tools, or install mkvtoolnix 103.0 or later on your system and check again.          |
+| Invalid key / no credits            | Check the key in Settings → Keys; add credits at OpenRouter.                                                                      |
+| Daily limit reached on a free model | Free models have a daily quota (resets 00:00 UTC). Use another model or wait.                                                     |
+| Many lines untranslated             | Try a model with reliable JSON output; the lines already translated stay in the cache, so retrying only pays for what is missing. |
+| Wrong characters (`Ã©`, `?`)        | The file encoding was probably misdetected. Re-save it as UTF-8 and try again.                                                    |
+| Job is "interrupted"                | The app closed while it ran. Open the job and retry; it resumes from the step that stopped.                                       |
+| Linux: `chrome-sandbox` error       | Only for the unpacked build. Use the AppImage, or run with `--no-sandbox`.                                                        |
+| Windows: SmartScreen warning        | The installer is not code-signed. Choose "More info" → "Run anyway" after checking `SHA256SUMS.txt`.                              |
+| Auto-update does nothing on Linux   | Updates only work when running the AppImage.                                                                                      |
 
 Still stuck? See [`reporting-issues.md`](./reporting-issues.md).

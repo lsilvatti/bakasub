@@ -41,7 +41,7 @@ You can check a download against `SHA256SUMS.txt` from the same release.
 You need an **OpenRouter API key**: create one at [openrouter.ai/keys](https://openrouter.ai/keys). Some models are free (with a daily limit); others are paid per use.
 
 1. Open BakaSub. The first-run guide asks for your OpenRouter key, a favorite and default model, and your target languages.
-2. Let it download **mkvtoolnix and ffmpeg** when asked (it only downloads with your consent). mkvtoolnix is what reads and writes `.mkv`. Subtitle files alone do not need them.
+2. BakaSub uses the **mkvtoolnix** on your system (103.0 or later). Without it, let the app download it when asked (it only downloads with your consent). mkvtoolnix is what reads and writes `.mkv`. Subtitle files alone do not need it.
 3. Optionally add a free [TMDB](https://www.themoviedb.org/settings/api) key to enrich translations with synopses.
 4. Go to **Translate**, drop a video or a subtitle file, pick a preset, review the cost and confirm.
 
@@ -74,4 +74,4 @@ Found a bug or have an idea? [Open an issue](https://github.com/lsilvatti/bakasu
 
 ## License
 
-BakaSub is free software under the [GNU GPL v3](./LICENSE). ffmpeg and mkvtoolnix are separate programs, downloaded by you and run as external processes; they keep their own licenses. Movie and series data comes from TMDB (attribution is shown in the app); this product uses the TMDB API but is not endorsed or certified by TMDB.
+BakaSub is free software under the [GNU GPL v3](./LICENSE). ffmpeg and mkvtoolnix are separate programs, installed or downloaded by you and run as external processes; they keep their own licenses. Movie and series data comes from TMDB (attribution is shown in the app); this product uses the TMDB API but is not endorsed or certified by TMDB.

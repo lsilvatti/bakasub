@@ -100,11 +100,11 @@ So a dev build and the installed app can run at the same time without sharing th
 
 ## Sidecars in short
 
-ffmpeg and mkvtoolnix are **not bundled**. The app reads [`manifests/sidecar.json`](../manifests/sidecar.json) from this repository (via `raw.githubusercontent.com`): URL, SHA-256, archive type and binary path per `tool × platform × arch`.
+ffmpeg and mkvtoolnix are **not bundled**. A recent enough copy installed on the system (`PATH`) is used first; ffmpeg is optional. For downloads the app reads [`manifests/sidecar.json`](../manifests/sidecar.json) from this repository (via `raw.githubusercontent.com`): URL, SHA-256, archive type and binary path per `tool × platform × arch`.
 
 - Never downloads automatically: `sidecars:install` requires a native dialog in the Main Process (default button: Cancel), which a compromised renderer cannot approve.
 - Streaming download with on-the-fly SHA-256, HTTP Range resume and exponential-backoff retry; a hash mismatch discards the file.
-- Every binary is executed (`--version`) before being recorded in `bin/installed.json`.
+- Every binary is executed (`--version`) before being recorded in `bin/installed.json`; system binaries are probed at every launch.
 - All external CLI execution goes through `ProcessRunner` (timeout, SIGTERM→SIGKILL, stderr captured to the log, tracked for shutdown).
 
 ```ts

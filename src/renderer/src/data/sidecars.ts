@@ -1,22 +1,52 @@
 import { useEffect, useState } from 'react'
 import {
+  useIsMutating,
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
   type UseMutationResult,
   type UseQueryResult
 } from '@tanstack/react-query'
-import type { SidecarInstallResult, SidecarProgress, SidecarReport } from '@shared/ipc-contract'
+import type {
+  SidecarInstallResult,
+  SidecarProgress,
+  SidecarReport,
+  SidecarToolStatus
+} from '@shared/ipc-contract'
 import { unwrap } from '@renderer/lib/ipc'
 import { qk } from './query-keys'
 
 export const useSidecarReport = (): UseQueryResult<SidecarReport> =>
   useQuery({ queryKey: qk.sidecars.report(), queryFn: () => unwrap(window.api.sidecars.check()) })
 
+/** What the download action fetches: required tools without a current copy. */
+export const installableTools = (tools: readonly SidecarToolStatus[]): string[] =>
+  tools
+    .filter((t) => t.required && t.state !== 'ok' && t.state !== 'unsupported')
+    .map((t) => t.name)
+
+/** The Main says a tool stopped being available: the cached report is stale. */
+export function useSidecarEvents(qc: QueryClient): void {
+  useEffect(
+    () =>
+      window.api.events.on('sidecars:changed', () => {
+        void qc.invalidateQueries({ queryKey: qk.sidecars.report() })
+      }),
+    [qc]
+  )
+}
+
+const INSTALL_KEY = ['sidecars', 'install'] as const
+
+/** True while any screen has an installation going: the Main runs one at a time. */
+export const useInstallingSidecars = (): boolean => useIsMutating({ mutationKey: INSTALL_KEY }) > 0
+
 /** The consent dialog is native (Main); this only sends the request. */
 export function useInstallSidecars(): UseMutationResult<SidecarInstallResult, Error, string[]> {
   const qc = useQueryClient()
   return useMutation({
+    mutationKey: INSTALL_KEY,
     mutationFn: (tools: string[]) => unwrap(window.api.sidecars.install(tools)),
     onSettled: () => qc.invalidateQueries({ queryKey: qk.sidecars.report() })
   })

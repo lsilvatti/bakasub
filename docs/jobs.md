@@ -68,7 +68,7 @@ Steps (`steps/*.step.ts`) are shared by every kind (`plan.ts`):
 
 ## mkvtoolnix (`media/mkvtoolnix*.ts`)
 
-- Binaries come from the verified sidecars (`SidecarManager.resolve`, `SIDECAR_MISSING` if not installed) and run through `ProcessRunner` (abort → SIGTERM → SIGKILL after 3 s; **no timeout**, big files take long).
+- Binaries come from `SidecarManager.resolve` (system copy or verified download, `SIDECAR_MISSING` if neither) and run through `ProcessRunner` (abort → SIGTERM → SIGKILL after 3 s; **no timeout**, big files take long).
 - `--gui-mode`: `#GUI#progress NN%` → step progress, `#GUI#warning` → job warnings, `#GUI#error` → error message. `ProcessRunner` gained `onStdoutLine` for this.
 - Exit codes: `0` ok, **`1` = finished with warnings (success → `completed-with-warnings`)**, `2` error (`MEDIA_TOOL_FAILED`).
 - Not yet validated against the real binaries (no mkvtoolnix on the dev machine at the time): the `mkvmerge -J` fields read (`codec_id`, `language`, `language_ietf`, `track_name`, `default_track`, `forced_track`, `num_index_entries`) and the `--gui-mode` position for `mkvextract` must be checked once the sidecars are installed.

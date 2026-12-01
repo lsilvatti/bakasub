@@ -1,3 +1,5 @@
+import type { SidecarSource } from '../../shared/ipc-contract'
+
 export interface Log {
   info(...args: unknown[]): void
   warn(...args: unknown[]): void
@@ -43,6 +45,7 @@ export interface ConsentGate {
 
 export interface ResolvedSidecar {
   name: string
+  source: SidecarSource
   version: string
   path: string
   /** Variáveis extras para spawn (ex.: LD_LIBRARY_PATH em AppImage extraído). */

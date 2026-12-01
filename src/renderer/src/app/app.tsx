@@ -3,6 +3,7 @@ import { RouterProvider } from '@tanstack/react-router'
 import { I18nextProvider } from 'react-i18next'
 import { useAppUpdateEvents } from '@renderer/data/app'
 import { useJobEvents } from '@renderer/data/jobs'
+import { useSidecarEvents } from '@renderer/data/sidecars'
 import { i18n } from '@renderer/i18n'
 import { useLanguageSync } from '@renderer/i18n/use-language-sync'
 import { ErrorBoundary } from '@renderer/components/common/error-boundary'
@@ -21,6 +22,7 @@ function EventBridge({
   router: AppRouter
 }): null {
   useJobEvents(queryClient)
+  useSidecarEvents(queryClient)
   useNavigationEvents(router)
   useAppUpdateEvents(queryClient)
   useLanguageSync()

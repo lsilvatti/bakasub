@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { chmod, mkdir, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { AppError } from '../errors'
-import { buildRuntimeEnv, probeArgs, resolveInside } from './binary-path'
+import { buildRuntimeEnv, resolveInside } from './binary-path'
+import { probeArgs } from './tool-catalog'
 import { downloadVerified } from './downloader'
 import {
   bestEffortRm,
@@ -58,7 +59,8 @@ export class SidecarInstaller {
       total: number | null = null
     ): void => emit({ archive: label, phase, received, total })
 
-    const reused = await this.hasAllBinaries(final, unit)
+    const reused =
+      (await this.hasAllBinaries(final, unit)) && (await this.stillRuns(final, unit, signal))
     if (!reused) {
       await mkdir(dirs.archives, { recursive: true })
       await mkdir(dirs.downloads, { recursive: true })
@@ -88,12 +90,14 @@ export class SidecarInstaller {
       }
     }
 
-    progress('probing')
-    try {
-      await this.probeAll(final, unit, signal)
-    } catch (err) {
-      if (!reused) await bestEffortRm(this.fs, final, this.d.log)
-      throw err
+    if (!reused) {
+      progress('probing')
+      try {
+        await this.probeAll(final, unit, signal)
+      } catch (err) {
+        await bestEffortRm(this.fs, final, this.d.log)
+        throw err
+      }
     }
 
     const installedAt = new Date().toISOString()
@@ -216,6 +220,19 @@ export class SidecarInstaller {
       this.d.log.warn('sidecar prune falhou; mantendo árvore completa', err)
       await bestEffortRm(this.fs, prunedDir, this.d.log)
       return null
+    }
+  }
+
+  /** An extracted copy that stopped running is thrown away, so it gets downloaded again. */
+  private async stillRuns(root: string, unit: InstallUnit, signal: AbortSignal): Promise<boolean> {
+    try {
+      await this.probeAll(root, unit, signal)
+      return true
+    } catch (err) {
+      if (err instanceof AppError && err.code === 'CANCELLED') throw err
+      this.d.log.warn(`sidecar install: cópia em ${root} não roda; baixando de novo`, err)
+      await bestEffortRm(this.fs, root, this.d.log)
+      return false
     }
   }
 

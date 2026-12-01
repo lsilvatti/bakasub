@@ -403,10 +403,13 @@ const api: BakaSubApi = {
         ready: true,
         tools: ['ffmpeg', 'mkvextract', 'mkvmerge'].map((name) => ({
           name,
-          requiredVersion: name === 'ffmpeg' ? '7.1' : '92.0',
-          installedVersion: name === 'ffmpeg' ? '7.1' : '92.0',
+          required: name !== 'ffmpeg',
+          requiredVersion: name === 'ffmpeg' ? '9.0.2' : '103.0',
+          installedVersion: name === 'ffmpeg' ? '9.0.2' : '103.0',
+          source: 'downloaded' as const,
           state: 'ok' as const,
-          path: `~/.config/bakasub/bin/${name}`
+          path: `~/.config/bakasub/bin/${name}`,
+          lost: null
         }))
       }),
     install: () => ok({ outcome: 'declined' }),

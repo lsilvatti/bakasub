@@ -93,6 +93,7 @@ if (!app.requestSingleInstanceLock()) {
         sevenZipPath: path7za.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1'),
         consent: new NativeConsentGate(appLanguage),
         emitProgress: (p) => emitToRenderers('sidecars:progress', p),
+        emitChanged: () => emitToRenderers('sidecars:changed', null),
         log: logger.sidecar
       })
       // Remove `.partial-*` e artefatos órfãos de instalações anteriores (best-effort, não bloqueia o boot).
@@ -178,6 +179,10 @@ if (!app.requestSingleInstanceLock()) {
         language: appLanguage
       })
       openMainWindow()
+      // A cada boot: origem, caminho e versão de cada ferramenta vão para o log (sem segurar a janela).
+      void sidecarModule.manager
+        .check()
+        .catch((err) => logger.sidecar.warn('checagem das ferramentas no boot falhou', err))
 
       app.on('activate', () => {
         if (BrowserWindow.getAllWindows().length === 0) openMainWindow()

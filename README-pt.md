@@ -41,7 +41,7 @@ Você pode conferir o download com o `SHA256SUMS.txt` da mesma versão.
 Você precisa de uma **chave de API do OpenRouter**: crie uma em [openrouter.ai/keys](https://openrouter.ai/keys). Alguns modelos são grátis (com limite diário); os outros são cobrados por uso.
 
 1. Abra o BakaSub. A configuração inicial pede sua chave do OpenRouter, um modelo favorito e padrão, e os idiomas de destino.
-2. Deixe-o baixar o **mkvtoolnix e o ffmpeg** quando pedir (só baixa com o seu consentimento). É o mkvtoolnix que lê e grava `.mkv`. Arquivos de legenda sozinhos não precisam deles.
+2. O BakaSub usa o **mkvtoolnix** do seu sistema (103.0 ou mais novo). Sem ele, deixe o app baixar quando pedir (só baixa com o seu consentimento). É o mkvtoolnix que lê e grava `.mkv`. Arquivos de legenda sozinhos não precisam dele.
 3. Opcionalmente, adicione uma chave grátis do [TMDB](https://www.themoviedb.org/settings/api) para enriquecer as traduções com sinopses.
 4. Vá em **Traduzir**, solte um vídeo ou uma legenda, escolha um preset, revise o custo e confirme.
 
@@ -76,4 +76,4 @@ Achou um bug ou tem uma ideia? [Abra uma issue](https://github.com/lsilvatti/bak
 
 ## Licença
 
-O BakaSub é software livre sob a [GNU GPL v3](./LICENSE). ffmpeg e mkvtoolnix são programas separados, baixados por você e executados como processos externos; mantêm suas próprias licenças. Os dados de filmes e séries vêm do TMDB (atribuição exibida no app); este produto usa a API do TMDB, mas não é endossado nem certificado por ele.
+O BakaSub é software livre sob a [GNU GPL v3](./LICENSE). ffmpeg e mkvtoolnix são programas separados, instalados ou baixados por você e executados como processos externos; mantêm suas próprias licenças. Os dados de filmes e séries vêm do TMDB (atribuição exibida no app); este produto usa a API do TMDB, mas não é endossado nem certificado por ele.

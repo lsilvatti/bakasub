@@ -168,8 +168,12 @@ export const common: LocaleShape<typeof en> = {
     },
     tools: {
       heading: 'Ferramentas de vídeo',
-      body: 'O BakaSub baixa o mkvtoolnix e o ffmpeg só se você confirmar. O mkvtoolnix extrai e embute legendas em vídeos .mkv. Arquivos de legenda funcionam sem eles.',
-      ready: 'Todas as ferramentas estão instaladas.',
+      body: 'O mkvtoolnix extrai e embute legendas em vídeos .mkv. O BakaSub usa o do seu sistema ou, se você confirmar, baixa um. O ffmpeg é opcional. Arquivos de legenda funcionam sem eles.',
+      ready: 'As ferramentas de vídeo necessárias estão prontas.',
+      source: {
+        system: 'Do sistema',
+        downloaded: 'Baixada pelo BakaSub'
+      },
       install: 'Instalar ferramentas',
       installing: 'Instalando…',
       declined: 'Instalação cancelada. Você pode instalar depois em Configurações.',
@@ -184,7 +188,8 @@ export const common: LocaleShape<typeof en> = {
         ok: 'Instalada',
         missing: 'Não instalada',
         outdated: 'Atualização disponível',
-        unsupported: 'Indisponível para este sistema'
+        unsupported: 'Indisponível para este sistema',
+        optional: 'Opcional'
       }
     },
     tmdb: {
@@ -192,6 +197,14 @@ export const common: LocaleShape<typeof en> = {
       body: 'Com uma chave grátis do TMDB, o BakaSub reconhece a obra e envia a sinopse à IA, o que melhora nomes e tom.',
       label: 'Chave do TMDB',
       attribution: 'Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.'
+    }
+  },
+  videoTools: {
+    lost: {
+      'not-found': '{{name}} não foi encontrado em {{path}}.',
+      'not-running': '{{name}} em {{path}} não executa mais.',
+      'too-old':
+        '{{name}} em {{path}} está na versão {{version}}. O BakaSub precisa da {{minimum}} ou mais nova.'
     }
   },
   translate: {
@@ -650,6 +663,7 @@ export const common: LocaleShape<typeof en> = {
       credits: 'Adicionar créditos no OpenRouter',
       privacy: 'Abrir as configurações de privacidade do OpenRouter',
       sidecar: 'Instalar ferramentas',
+      toolsNotice: 'O aviso no topo diz o que aconteceu.',
       interrupted: 'Tentar de novo retoma da etapa em que parou.'
     }
   },
@@ -1022,7 +1036,7 @@ export const common: LocaleShape<typeof en> = {
       done_other: '{{count, number}} falas removidas.'
     },
     tools: {
-      body: 'O mkvtoolnix lê as faixas de legenda dos vídeos e embute as traduções.',
+      body: 'O mkvtoolnix lê as faixas de legenda dos vídeos e embute as traduções. O BakaSub usa o do seu sistema quando a versão é recente. O ffmpeg é opcional.',
       check: 'Verificar de novo',
       required: 'precisa da {{version}}'
     },

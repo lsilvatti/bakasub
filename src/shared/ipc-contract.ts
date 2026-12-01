@@ -77,13 +77,35 @@ export interface AppUpdateInfo {
 
 export type SidecarState = 'ok' | 'missing' | 'outdated' | 'unsupported'
 
+/** Where a video tool comes from: installed by the user, or downloaded into `userData/bin`. */
+export type SidecarSource = 'system' | 'downloaded'
+
+export type SidecarLossReason = 'not-found' | 'not-running' | 'too-old'
+
+/** A required tool the app used before and cannot use now, with no other valid copy. */
+export interface SidecarLoss {
+  reason: SidecarLossReason
+  /** The copy used before. */
+  source: SidecarSource
+  path: string
+  /** `too-old` only: what that copy reports now, and the oldest accepted. */
+  foundVersion: string | null
+  minimumVersion: string | null
+}
+
 export interface SidecarToolStatus {
   name: string
+  /** false: nunca bloqueia `ready`, não é oferecida para download nem gera aviso. */
+  required: boolean
+  /** Versão fixada para a cópia baixada (manifesto). */
   requiredVersion: string
   installedVersion: string | null
+  /** Origem da cópia em uso; `null` quando não há nenhuma. */
+  source: SidecarSource | null
   state: SidecarState
   /** Caminho absoluto do executável quando instalado e íntegro. */
   path: string | null
+  lost: SidecarLoss | null
 }
 
 export interface SidecarReport {
@@ -92,7 +114,7 @@ export interface SidecarReport {
   offline: boolean
   installDir: string
   tools: SidecarToolStatus[]
-  /** true quando todas as ferramentas estão `ok`. */
+  /** true quando todas as ferramentas obrigatórias estão `ok`. */
   ready: boolean
 }
 
@@ -1271,6 +1293,8 @@ export type NavigationTarget =
 /** Canais push (main -> renderer). Payload tipado por canal. */
 export interface IpcEventContract {
   'sidecars:progress': SidecarProgress
+  /** Uma ferramenta deixou de estar disponível: o relatório em cache está velho. */
+  'sidecars:changed': null
   /** Cada transição do updater; `downloading` com throttle de 250 ms. */
   'app:update-state': AppUpdateStatus
   /** Throttle de 250 ms por job; transições de estado saem na hora. */
@@ -1359,6 +1383,7 @@ export const INVOKE_CHANNELS = [
 ] as const satisfies readonly InvokeChannel[]
 export const EVENT_CHANNELS = [
   'sidecars:progress',
+  'sidecars:changed',
   'app:update-state',
   'jobs:progress',
   'logs:entry',

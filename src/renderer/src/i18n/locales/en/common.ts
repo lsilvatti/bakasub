@@ -165,8 +165,12 @@ export const common = {
     },
     tools: {
       heading: 'Video tools',
-      body: 'BakaSub downloads mkvtoolnix and ffmpeg only if you confirm. mkvtoolnix extracts and embeds subtitles in .mkv videos. Subtitle files work without them.',
-      ready: 'All tools are installed.',
+      body: 'mkvtoolnix extracts and embeds subtitles in .mkv videos. BakaSub uses the one on your system, or downloads it only if you confirm. ffmpeg is optional. Subtitle files work without them.',
+      ready: 'The tools BakaSub needs for videos are ready.',
+      source: {
+        system: 'From your system',
+        downloaded: 'Downloaded by BakaSub'
+      },
       install: 'Install tools',
       installing: 'Installing…',
       declined: 'Installation cancelled. You can install the tools later in Settings.',
@@ -181,7 +185,8 @@ export const common = {
         ok: 'Installed',
         missing: 'Not installed',
         outdated: 'Update available',
-        unsupported: 'Not available for this system'
+        unsupported: 'Not available for this system',
+        optional: 'Optional'
       }
     },
     tmdb: {
@@ -189,6 +194,13 @@ export const common = {
       body: 'With a free TMDB key, BakaSub recognizes the title and sends its synopsis to the AI, which improves names and tone.',
       label: 'TMDB key',
       attribution: 'This product uses the TMDB API but is not endorsed or certified by TMDB.'
+    }
+  },
+  videoTools: {
+    lost: {
+      'not-found': '{{name}} was not found at {{path}}.',
+      'not-running': '{{name}} at {{path}} no longer runs.',
+      'too-old': '{{name}} at {{path}} is version {{version}}. BakaSub needs {{minimum}} or later.'
     }
   },
   translate: {
@@ -648,6 +660,7 @@ export const common = {
       credits: 'Add credits on OpenRouter',
       privacy: 'Open OpenRouter privacy settings',
       sidecar: 'Install tools',
+      toolsNotice: 'The notice at the top says what happened.',
       interrupted: 'Retrying resumes from the step that stopped.'
     }
   },
@@ -1019,7 +1032,7 @@ export const common = {
       done_other: 'Removed {{count, number}} lines.'
     },
     tools: {
-      body: 'mkvtoolnix reads subtitle tracks from videos and embeds the translations.',
+      body: 'mkvtoolnix reads subtitle tracks from videos and embeds the translations. BakaSub uses your system’s copy when it is recent enough. ffmpeg is optional.',
       check: 'Check again',
       required: 'needs {{version}}'
     },
