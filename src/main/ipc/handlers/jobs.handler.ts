@@ -1,5 +1,7 @@
+import { shell } from 'electron'
 import { z } from 'zod'
 import type { JobManager } from '../../jobs/job-manager'
+import { revealOutputs } from '../../jobs/reveal-outputs'
 import { JobCreateRequestSchema, jobMemoryModeSchema, modelIdSchema } from '../../jobs/job-spec'
 import { createHandler } from '../create-handler'
 
@@ -29,6 +31,13 @@ export function registerJobHandlers(deps: { jobs: JobManager }): void {
   createHandler('jobs:dismiss-consistency', {
     input: byId,
     handle: ({ id }) => deps.jobs.dismissConsistency(id)
+  })
+  createHandler('jobs:reveal', {
+    input: byId,
+    handle: async ({ id }) =>
+      revealOutputs((await deps.jobs.get(id)).result?.outputs ?? [], {
+        show: (p) => shell.showItemInFolder(p)
+      })
   })
   createHandler('jobs:preflight', {
     input: byId,

@@ -21,6 +21,7 @@ const remove = {
   isPending: false
 }
 const setModel = { mutate: vi.fn(), isPending: false }
+const reveal = { mutate: vi.fn(), isPending: false }
 
 vi.mock('@renderer/data/jobs', async (importActual) => ({
   ...(await importActual<typeof import('@renderer/data/jobs')>()),
@@ -34,7 +35,8 @@ vi.mock('@renderer/data/jobs', async (importActual) => ({
   useJobAction: () => action,
   useRemoveJob: () => remove,
   useSetJobMemory: () => idle,
-  useSetJobModel: () => setModel
+  useSetJobModel: () => setModel,
+  useRevealJob: () => reveal
 }))
 vi.mock('@renderer/data/settings', () => ({
   useSettings: () => ({
@@ -297,5 +299,26 @@ describe('JobDetail cost review', () => {
     render(<JobDetail id="j1" />)
     expect(screen.getByRole('button', { name: 'Translate' })).toHaveProperty('disabled', true)
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveProperty('disabled', false)
+  })
+})
+
+describe('JobDetail reveal in folder', () => {
+  const done = (outputs: string[]): Job => job('completed', { result: { outputs, warnings: [] } })
+
+  it('shows "Show in folder" on a finished job with outputs and reveals it by id', async () => {
+    state.job = done(['/out/Frieren - 05.pt-BR.mkv', '/out/Frieren - 05.pt-BR.srt'])
+    render(<JobDetail id="j1" onAnother={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Show in folder' }))
+    expect(reveal.mutate.mock.calls[0][0]).toBe('j1')
+  })
+
+  it('is absent without outputs or while the job runs', () => {
+    state.job = job('failed')
+    const { unmount } = render(<JobDetail id="j1" />)
+    expect(screen.queryByRole('button', { name: 'Show in folder' })).toBeNull()
+    unmount()
+    state.job = job('running', { result: { outputs: ['/x.mkv'], warnings: [] } })
+    render(<JobDetail id="j1" />)
+    expect(screen.queryByRole('button', { name: 'Show in folder' })).toBeNull()
   })
 })

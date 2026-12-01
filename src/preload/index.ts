@@ -116,6 +116,7 @@ const api: BakaSubApi = {
     setMemory: (id, memory) => invoke('jobs:set-memory', { id, memory }),
     setModel: (id, model) => invoke('jobs:set-model', { id, model }),
     dismissConsistency: (id) => invoke('jobs:dismiss-consistency', { id }),
+    reveal: (id) => invoke('jobs:reveal', { id }),
     preflight: (id) => invoke('jobs:preflight', { id })
   },
   subtitles: {

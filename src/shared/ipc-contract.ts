@@ -1298,6 +1298,11 @@ export interface IpcInvokeContract {
   /** Esconde as sugestões de consistência de termos deste job (job terminal; não toca no preset). */
   'jobs:dismiss-consistency': { req: { id: string }; res: Job }
   /**
+   * Mostra no gerenciador de arquivos as saídas que o job registrou (um arquivo por pasta). O
+   * caminho nunca vem do renderer. `missing`: saídas que não existem mais (apagadas ou movidas).
+   */
+  'jobs:reveal': { req: { id: string }; res: { revealed: string[]; missing: string[] } }
+  /**
    * Inspeciona uma legenda (.srt/.ass/.ssa/.vtt) sem custo de LLM e sem criar job: diagnósticos
    * do parser, cobertura e encoding detectado. Caminho revalidado no Main.
    */
@@ -1416,6 +1421,7 @@ export const INVOKE_CHANNELS = [
   'batches:confirm',
   'jobs:confirm',
   'jobs:dismiss-consistency',
+  'jobs:reveal',
   'jobs:preflight',
   'files:inspect'
 ] as const satisfies readonly InvokeChannel[]
@@ -1522,6 +1528,7 @@ export interface BakaSubApi {
     setMemory(id: string, memory: JobMemoryMode): Promise<IpcResult<Job>>
     setModel(id: string, model: string): Promise<IpcResult<Job>>
     dismissConsistency(id: string): Promise<IpcResult<Job>>
+    reveal(id: string): Promise<IpcResult<{ revealed: string[]; missing: string[] }>>
     preflight(
       id: string
     ): Promise<IpcResult<{ estimate: PreflightEstimate; coverage: CoverageReport } | null>>

@@ -185,6 +185,15 @@ export function jobCounts(jobs: readonly Job[] | undefined): {
 }
 
 /** Terminal jobs only (the Main refuses the rest with `JOB_INVALID_STATE`). */
+/** Shows the job's saved files in the file manager; `missing` lists the ones gone from disk. */
+export function useRevealJob(): UseMutationResult<
+  { revealed: string[]; missing: string[] },
+  Error,
+  string
+> {
+  return useMutation({ mutationFn: (id) => unwrap(window.api.jobs.reveal(id)) })
+}
+
 export function useRemoveJob(): UseMutationResult<{ removed: true }, Error, string> {
   const qc = useQueryClient()
   return useMutation({

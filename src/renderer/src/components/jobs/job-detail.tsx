@@ -15,6 +15,7 @@ import {
   useJobAction,
   usePreflight,
   useRemoveJob,
+  useRevealJob,
   useSetJobMemory,
   useSetJobModel,
   type JobAction
@@ -256,6 +257,15 @@ function JobActions({
 }): React.JSX.Element {
   const { t } = useTranslation()
   const active = ACTIVE_STATUSES.has(job.status)
+  const reveal = useRevealJob()
+  const showFolder = (): void =>
+    reveal.mutate(job.id, {
+      onSuccess: ({ missing }) => {
+        if (missing.length)
+          toast.error(t('jobs.revealMissing', { count: missing.length, paths: missing.join(', ') }))
+      },
+      onError: (err) => toast.error(errorMessage(err))
+    })
   return (
     <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
       <Button variant="ghost" asChild className={showQueueLink ? '' : 'mr-auto'}>
@@ -276,6 +286,11 @@ function JobActions({
             {t('jobs.cancel')}
           </Button>
         </Tooltip>
+      ) : null}
+      {isTerminal(job.status) && job.result?.outputs.length ? (
+        <Button variant="outline" disabled={reveal.isPending} onClick={showFolder}>
+          {t('jobs.reveal')}
+        </Button>
       ) : null}
       {isTerminal(job.status) && !onAnother ? (
         <Button variant="ghost" disabled={busy} onClick={onRemove}>
