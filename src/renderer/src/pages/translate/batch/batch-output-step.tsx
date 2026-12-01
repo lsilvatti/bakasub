@@ -1,6 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { MemoryOption } from '@renderer/components/jobs/memory-option'
-import { CleanupOptions } from '@renderer/components/output/cleanup-options'
 import { Checkbox } from '@renderer/components/ui/checkbox'
 import { useOutputPrefs } from '@renderer/data/output-prefs'
 import { useSettings } from '@renderer/data/settings'
@@ -9,7 +7,7 @@ import { episodeCode } from '@renderer/lib/episode'
 import { OutputStep } from '../output-step'
 import type { BatchCtx } from './batch-ctx'
 import { Issues, KindBadge } from './batch-parts'
-import { batchCleanupSupport, defaultSettings } from './batch-state'
+import { defaultSettings } from './batch-state'
 import { effectiveSettings, rowsOf, workPreset } from './works'
 import { useSettingsLabels } from './use-settings-labels'
 
@@ -65,12 +63,6 @@ export function BatchOutputStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
           <p className="pl-6.5 text-xs text-muted-foreground">{t('batch.output.confirmOff')}</p>
         ) : null}
       </div>
-      <MemoryOption value={o.memory} onChange={(memory) => ctx.setOptions({ memory })} />
-      <CleanupOptions
-        value={o.cleanup ?? prefs.cleanup}
-        support={batchCleanupSupport(ctx.plan.kind, ctx.rows)}
-        onChange={(cleanup) => ctx.setOptions({ cleanup })}
-      />
 
       <section
         aria-labelledby="batch-review"

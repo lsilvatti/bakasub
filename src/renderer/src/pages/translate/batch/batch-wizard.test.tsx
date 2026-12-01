@@ -374,7 +374,7 @@ describe('Translate several files', () => {
     expect(confirm).toHaveBeenCalledWith('b1')
   })
 
-  const toOutput = async (): Promise<void> => {
+  const toStep = async (last: string): Promise<void> => {
     await userEvent.click(await screen.findByRole('button', { name: 'Select several files' }))
     await userEvent.click(screen.getByRole('button', { name: 'Choose a folder' }))
     await screen.findByText('3 ready')
@@ -386,8 +386,11 @@ describe('Translate several files', () => {
     ]) {
       await next()
       await screen.findByRole('heading', { name: heading })
+      if (heading === last) break
     }
   }
+
+  const toSettings = (): Promise<void> => toStep('How to translate each title')
 
   const srtMovie: BatchPlan = {
     ...plan,
@@ -398,23 +401,28 @@ describe('Translate several files', () => {
     )
   }
 
-  it('ASS tracks only: the cleanup is disabled and says why', async () => {
+  it('ASS tracks only: the cleanup line says it is unavailable and sends nothing', async () => {
     const { create } = setup()
-    await toOutput()
-    expect(screen.getByRole('group', { name: 'Subtitle cleanup' })).toBeTruthy()
-    expect(screen.getByText(/Not available for ASS and SSA subtitles/)).toBeTruthy()
-    expect(screen.getByRole<HTMLButtonElement>('checkbox', { name: 'Remove emoji' }).disabled).toBe(
-      true
-    )
+    await toSettings()
+    expect(screen.getByText(/Cleanup: not available for ASS and SSA subtitles/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Change' })).toBeNull()
+    await next()
+    await screen.findByRole('heading', { name: 'Where to save' })
+    expect(screen.queryByRole('group', { name: 'Subtitle cleanup' })).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: 'Ignore the cache' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Translate 3 files' }))
     expect(create.mock.calls[0][0]).not.toHaveProperty('cleanup')
   })
 
   it('mixed batch: says ASS files stay as they are and sends one choice for all', async () => {
     const { create } = setup(srtMovie)
-    await toOutput()
+    await toSettings()
+    await userEvent.click(screen.getByRole('button', { name: 'Change' }))
     expect(screen.getByText('ASS and SSA files are not changed.')).toBeTruthy()
     await userEvent.click(screen.getByRole('checkbox', { name: 'Remove style tags' }))
+    expect(screen.getByText('Cleanup: remove style tags')).toBeTruthy()
+    await next()
+    await screen.findByRole('heading', { name: 'Where to save' })
     await userEvent.click(screen.getByRole('button', { name: 'Translate 3 files' }))
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({

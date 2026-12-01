@@ -53,7 +53,7 @@ Steps (`steps/*.step.ts`) are shared by every kind (`plan.ts`):
 
 ### Subtitle cleanup (`cleanup`)
 
-`translate` and `pipeline` requests (`jobs:create`) and batches (`batches:create`, one choice for every job) accept `cleanup?: { hearingImpaired, keepLyrics, removeTags, removeEmoji }`, all four booleans (Zod; anything else → `INVALID_INPUT`). The rules are in [`parsing.md`](./parsing.md#cleanup-before-translation-cleanup). The translation wizards send it from their output step (see [`renderer.md`](./renderer.md)).
+`translate` and `pipeline` requests (`jobs:create`) and batches (`batches:create`, one choice for every job) accept `cleanup?: { hearingImpaired, keepLyrics, removeTags, removeEmoji }`, all four booleans (Zod; anything else → `INVALID_INPUT`). The rules are in [`parsing.md`](./parsing.md#cleanup-before-translation-cleanup). The translation wizards send it from the cleanup line of their preset step (see [`renderer.md`](./renderer.md)).
 
 - **Frozen at creation** in the spec, so retries (with or without a `memory` change) and `jobs:set-memory` reuse it. A batch also keeps it in its `options` JSON. With `hearingImpaired`, `removeTags` and `removeEmoji` all off (`keepLyrics` alone does nothing) the spec has no `cleanup`. No `cleanup`, including every job persisted before it, changes nothing. `extract` and `mux` ignore it.
 - **Where it runs**: `translationInput` applies `cleanDocument` in memory after parsing, so `preflight` and `translate` get the same cues. Only SRT and WebVTT change; ASS/SSA pass through and report zeros. The source file is never written, and a `pipeline` that embeds the original external subtitle muxes that file as it is.

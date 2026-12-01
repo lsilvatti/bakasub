@@ -423,23 +423,22 @@ describe('Translate a file', () => {
     )
   })
 
-  it('ignore the cache: wizard, preflight review (re-estimate) and retry', async () => {
+  it('ignore the cache: preflight review (re-estimate) and retry, not the wizard', async () => {
     const { fake, create, setMemory, retry, update } = setup('/subs/ep01.en.srt')
     await openSingle()
     await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
     await next()
     await next()
-    const option = await screen.findByRole('checkbox', { name: 'Ignore the cache' })
-    expect((option as HTMLButtonElement).getAttribute('aria-checked')).toBe('false')
-    expect(screen.getByText(/reused at no cost/)).toBeTruthy()
-    await userEvent.click(option)
-    expect(screen.getByText(/new translations replace the cached ones/)).toBeTruthy()
+    // The wizard has no cache option: its home is the cost review.
+    expect(screen.queryByRole('checkbox', { name: 'Ignore the cache' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Estimate cost' }))
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({ memory: 'skip' }))
+    expect(create).toHaveBeenCalledWith(expect.not.objectContaining({ memory: 'skip' }))
 
-    // Review: the estimate says the cache is ignored; switching back re-estimates.
-    await userEvent.click(await screen.findByRole('button', { name: 'Use the cache' }))
-    expect(setMemory).toHaveBeenCalledWith('j1', 'use')
+    // Review: ignoring the cache re-estimates; switching back does too.
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Translate again without the cache' })
+    )
+    expect(setMemory).toHaveBeenCalledWith('j1', 'skip')
     expect(await screen.findByText('Recalculating the cost…')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Translate' })).toHaveProperty('disabled', true)
 
@@ -464,6 +463,17 @@ describe('Translate a file', () => {
     // Default: the MKV, with its mux options.
     const preview = await screen.findByRole('region', { name: 'Files that will be written' })
     expect(within(preview).getByText('ep01.pt-BR.mkv')).toBeTruthy()
+    // The mux options wait under "More options", with a line that sums them up.
+    expect(screen.queryByText('Keep the original subtitles in the video')).toBeNull()
+    expect(
+      screen.getByText('translated subtitle is the default · keeps the original subtitles')
+    ).toBeTruthy()
+    // "Will be saved as" comes right after the output mode, before the folder.
+    expect(
+      preview.compareDocumentPosition(screen.getByText('Output folder')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: /More options/ }))
     expect(screen.getByText('Keep the original subtitles in the video')).toBeTruthy()
     await userEvent.click(screen.getByRole('radio', { name: /Subtitle only/ }))
     expect(screen.queryByText('Keep the original subtitles in the video')).toBeNull()
@@ -471,6 +481,7 @@ describe('Translate a file', () => {
     expect(within(preview).queryByText('ep01.pt-BR.mkv')).toBeNull()
     expect(within(preview).getByText(/ep01\.pt-BR\.(ass|srt)/)).toBeTruthy()
     expect(screen.getByText(/shares the video’s name/)).toBeTruthy()
+    expect(screen.queryByText(/Ignore the cache/)).toBeNull()
     await userEvent.click(
       screen.getByRole('checkbox', { name: /Replace files that already exist/ })
     )
@@ -496,7 +507,8 @@ describe('Translate a file', () => {
     expect(screen.queryByText(/attached fonts/)).toBeNull()
     await next()
     await next()
-    await userEvent.click(await screen.findByText('Make the translated subtitle the default track'))
+    await userEvent.click(await screen.findByRole('button', { name: /More options/ }))
+    await userEvent.click(screen.getByText('Make the translated subtitle the default track'))
     await userEvent.click(screen.getByRole('button', { name: 'Estimate cost' }))
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -730,22 +742,33 @@ describe('subtitle cleanup', () => {
   const box = (name: string): HTMLButtonElement =>
     screen.getByRole<HTMLButtonElement>('checkbox', { name })
 
-  /** A subtitle file has no track step. */
-  const subtitleToOutput = async (): Promise<void> => {
+  /** A subtitle file has no track step: the cleanup line is on "How to translate". */
+  const subtitleToPreset = async (): Promise<void> => {
     await openSingle()
     await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
     await next()
-    await next()
+    await screen.findByRole('heading', { name: 'How to translate' })
+  }
+  const change = async (): Promise<void> => {
+    await userEvent.click(screen.getByRole('button', { name: 'Change' }))
     await screen.findByRole('group', { name: 'Subtitle cleanup' })
   }
 
   it('is off at first; the choice goes with the job and is remembered', async () => {
     const { create, saveSettings } = setup('/s/ep01.en.srt')
-    await subtitleToOutput()
+    await subtitleToPreset()
+    expect(screen.getByText('Cleanup: none')).toBeTruthy()
+    await change()
     expect(box('Remove emoji').getAttribute('aria-checked')).toBe('false')
     expect(box('Keep song lyrics').disabled).toBe(true)
     await userEvent.click(box('Remove hearing-impaired text'))
     await userEvent.click(box('Remove emoji'))
+    expect(
+      screen.getByText('Cleanup: remove hearing-impaired text, keep lyrics, remove emoji')
+    ).toBeTruthy()
+    await next()
+    // The wizard's output step has no cleanup and no cache option.
+    expect(screen.queryByRole('group', { name: 'Subtitle cleanup' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Estimate cost' }))
     const chosen = {
       hearingImpaired: true,
@@ -769,8 +792,11 @@ describe('subtitle cleanup', () => {
     const { create, saveSettings } = setup('/s/ep01.en.vtt', undefined, undefined, {
       'translation.cleanup': remembered
     })
-    await subtitleToOutput()
-    await waitFor(() => expect(box('Remove style tags').getAttribute('aria-checked')).toBe('true'))
+    await subtitleToPreset()
+    await screen.findByText('Cleanup: remove style tags')
+    await change()
+    expect(box('Remove style tags').getAttribute('aria-checked')).toBe('true')
+    await next()
     await userEvent.click(screen.getByRole('button', { name: 'Estimate cost' }))
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ cleanup: remembered }))
     expect(saveSettings).not.toHaveBeenCalled()
@@ -789,10 +815,9 @@ describe('subtitle cleanup', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
     await next()
     await screen.findByRole('heading', { name: 'How to translate' })
+    expect(screen.getByText(/Cleanup: not available for ASS and SSA subtitles/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Change' })).toBeNull()
     await next()
-    await screen.findByRole('group', { name: 'Subtitle cleanup' })
-    expect(screen.getByText(/Not available for ASS and SSA subtitles/)).toBeTruthy()
-    expect(box('Remove emoji').disabled).toBe(true)
     await userEvent.click(screen.getByRole('button', { name: 'Estimate cost' }))
     expect(create).toHaveBeenCalledTimes(1)
     expect(create.mock.calls[0][0]).not.toHaveProperty('cleanup')
@@ -859,8 +884,9 @@ describe('a video with no subtitle to translate', () => {
 
     await next()
     await next()
+    await userEvent.click(await screen.findByRole('button', { name: /More options/ }))
     await userEvent.click(
-      await screen.findByRole('checkbox', { name: 'Also add the original subtitle to the video' })
+      screen.getByRole('checkbox', { name: 'Also add the original subtitle to the video' })
     )
     await userEvent.click(screen.getByRole('button', { name: 'Estimate cost' }))
     expect(create).toHaveBeenCalledWith({

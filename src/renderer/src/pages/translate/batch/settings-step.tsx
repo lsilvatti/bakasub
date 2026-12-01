@@ -1,12 +1,14 @@
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
+import { CleanupLine } from '@renderer/components/output/cleanup-line'
 import { Checkbox } from '@renderer/components/ui/checkbox'
+import { useOutputPrefs } from '@renderer/data/output-prefs'
 import { PresetPicker, PresetStep } from '../preset-step'
 import { suggestionHint } from '../suggestion-hint'
 import type { BatchCtx } from './batch-ctx'
 import { Collapsible, KindBadge } from './batch-parts'
-import { defaultSettings } from './batch-state'
+import { batchCleanupSupport, defaultSettings } from './batch-state'
 import { useSettingsLabels } from './use-settings-labels'
 import {
   effectiveSettings,
@@ -24,6 +26,7 @@ import {
  */
 export function SettingsStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
   const { t } = useTranslation()
+  const prefs = useOutputPrefs()
   return (
     <>
       <p className="-mt-2 text-sm text-muted-foreground">{t('batch.preset.body')}</p>
@@ -34,6 +37,11 @@ export function SettingsStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
       >
         <PresetStep value={ctx.options} onChange={ctx.setOptions} withPreset={false} />
       </Collapsible>
+      <CleanupLine
+        value={ctx.options.cleanup ?? prefs.cleanup}
+        support={batchCleanupSupport(ctx.plan.kind, ctx.rows)}
+        onChange={(cleanup) => ctx.setOptions({ cleanup })}
+      />
       {ctx.grouping.works.map((w) =>
         rowsOf(ctx.grouping, ctx.rows, w.id).some((i) => ctx.rows[i].include) ? (
           <WorkSettingsCard key={w.id} ctx={ctx} work={w} />

@@ -33,9 +33,8 @@ Drop a file or pick one. A subtitle file (`.srt`, `.ass`, `.ssa`, `.vtt`) is tra
 Steps:
 
 1. **File**, and for a video the **track**. Image-based tracks (PGS, VobSub, DVB) and unsupported formats are listed but disabled, with the reason. When the video has a single track that can be translated, it is chosen for you and the step is skipped: the summary shows it (for example "English · ASS · Change") and **Change** opens the step again. With two or more, the step opens with one preselected from your preferred source languages (Settings → General). If the video has **no subtitle that can be translated**, bring one in right there: choose a subtitle file you already have, or **search OpenSubtitles** (see below). The same two options are available, as "Use another subtitle", when the video does have tracks.
-2. **Preset and context**. The preset can be suggested from the movie/series the app identifies from the file name (TMDB). Pick the model and target language (defaults are prefilled) and optionally write **notes** for the AI: synopsis, characters, tone (up to 4,000 characters).
-3. **Output**. The folder (default: next to the source) and, for a video, what to write: the MKV with the new subtitle, the subtitle file only (for players that load external subtitles by name), or both. For an MKV you can set the new track as default and keep or drop the original subtitles; when the source was a subtitle from outside the video, you can also add that original subtitle to the MKV. A preview shows the final file names; by default existing files are kept and a ` (2)` suffix is added, unless you choose to replace them.
-   The same step has the optional [subtitle cleanup](#subtitle-cleanup).
+2. **Preset and context**. The preset can be suggested from the movie/series the app identifies from the file name (TMDB). Pick the model and target language (defaults are prefilled) and optionally write **notes** for the AI: synopsis, characters, tone (up to 4,000 characters). A line below shows the [subtitle cleanup](#subtitle-cleanup) in use ("Cleanup: remove hearing-impaired text · Change"); **Change** opens its options.
+3. **Output**. For a video, what to write: the MKV with the new subtitle, the subtitle file only (players load it by itself when it shares the video's name and folder), or both. Then a preview of the final file names, and the folder (default: next to the source). **More options**, collapsed, with a line that sums up their values: for an MKV, set the new track as default and keep or drop the original subtitles; when the source was a subtitle from outside the video, also add that original subtitle to the MKV; and replace existing files (by default they are kept and a ` (2)` suffix is added).
 4. **Review cost** (see below), then confirm.
 5. **Progress and result**: live progress, cost so far, and at the end the output files, line count, final cost, warnings and any untranslated lines.
 
@@ -58,7 +57,7 @@ Pick a folder (optionally including subfolders) or several files. The app scans 
 
 ## Subtitle cleanup
 
-Optional changes made to the subtitle before it is translated, for SRT and WebVTT only (subtitle files or video tracks). Choose them under **Subtitle cleanup** in the Output step. All are off the first time; your last choice is remembered.
+Optional changes made to the subtitle before it is translated, for SRT and WebVTT only (subtitle files or video tracks). Choose them with **Change** on the cleanup line of the **Preset and context** step (in a batch, the same line on its preset step, one choice for the whole batch). The choice is saved in Settings as the default for every translation, and all are off the first time. The cleanup is applied before the cost estimate.
 
 - **Remove hearing-impaired text**: everything in brackets or parentheses, **even when it is spoken**, and speaker labels in capitals at the start of a line (`JOHN:`). Capitals without brackets or a colon (`DOOR SLAMS`) stay.
   - **Keep song lyrics** (on by default) keeps text marked with `♪` or `♫`. Turn it off to remove lyrics too.

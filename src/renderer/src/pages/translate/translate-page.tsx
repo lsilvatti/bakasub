@@ -29,8 +29,7 @@ import { usePageReducer, usePageState } from '@renderer/lib/page-state'
 import { presetLabel } from '@renderer/lib/preset-labels'
 import { suggestPreset } from '@renderer/lib/preset-suggestion'
 import { useStepFocus } from '@renderer/lib/use-step-focus'
-import { MemoryOption } from '@renderer/components/jobs/memory-option'
-import { CleanupOptions } from '@renderer/components/output/cleanup-options'
+import { CleanupLine } from '@renderer/components/output/cleanup-line'
 import { cleanupSupport } from '@renderer/lib/cleanup'
 import { OutputStep } from './output-step'
 import { PresetStep } from './preset-step'
@@ -311,6 +310,13 @@ export function TranslatePage({
                       })}
                     />
                   ) : null}
+                  {state.step === 'preset' ? (
+                    <CleanupLine
+                      value={cleanup}
+                      support={cleanable}
+                      onChange={(c) => dispatch({ type: 'set', patch: { cleanup: c } })}
+                    />
+                  ) : null}
                   {state.step === 'output' ? (
                     <OutputStep
                       video={isVideo}
@@ -329,20 +335,6 @@ export function TranslatePage({
                       onOverwrite={(overwrite) => dispatch({ type: 'set', patch: { overwrite } })}
                     />
                   ) : null}
-                  {state.step === 'output' ? (
-                    <MemoryOption
-                      value={state.memory}
-                      onChange={(memory) => dispatch({ type: 'set', patch: { memory } })}
-                    />
-                  ) : null}
-                  {state.step === 'output' ? (
-                    <CleanupOptions
-                      value={cleanup}
-                      support={cleanable}
-                      onChange={(c) => dispatch({ type: 'set', patch: { cleanup: c } })}
-                    />
-                  ) : null}
-
                   {state.step === 'track' || state.step === 'output' || needsFfmpeg ? (
                     <Mp4Notice extracts={mp4Extracts} keepsOriginals={mp4KeepsOriginals} />
                   ) : null}

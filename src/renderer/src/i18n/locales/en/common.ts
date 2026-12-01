@@ -306,12 +306,18 @@ export const common = {
         muxHint: 'A new MKV with the translated track. The original is not touched.',
         subtitle: 'Subtitle only (for players)',
         subtitleHint:
-          'Just the subtitle file, next to the video. Faster, with no extra disk space.',
+          'Just the subtitle file, next to the video, with no extra disk space. If it shares the video’s name and folder, players load it on their own (e.g. Episode.mkv and Episode.pt-BR.ass).',
         both: 'Both',
         bothHint: 'The new MKV and the separate subtitle file.'
       },
-      playersNote:
-        'Players load a subtitle on their own if it shares the video’s name and folder (e.g. Episode.mkv and Episode.pt-BR.ass).',
+      more: 'More options',
+      sum: {
+        setDefault: 'translated subtitle is the default',
+        keepOriginal: 'keeps the original subtitles',
+        includeOriginal: 'adds the original subtitle',
+        overwrite: 'replaces existing files',
+        none: 'None selected'
+      },
       previewLabel: 'Files that will be written',
       preview_one: 'Will be saved as',
       preview_other: 'Will be saved as',
@@ -323,7 +329,19 @@ export const common = {
   },
   cleanup: {
     title: 'Subtitle cleanup',
-    intro: 'Applied before the cost estimate. The source file is not changed.',
+    intro:
+      'Saved as the default. Applied before the cost estimate; the source file is not changed.',
+    line: 'Cleanup: {{value}}',
+    lineUnsupported: 'Cleanup: not available for ASS and SSA subtitles',
+    change: 'Change',
+    close: 'Done',
+    short: {
+      none: 'none',
+      hearingImpaired: 'remove hearing-impaired text',
+      hearingImpairedLyrics: 'remove hearing-impaired text, keep lyrics',
+      removeTags: 'remove style tags',
+      removeEmoji: 'remove emoji'
+    },
     unsupported: 'Not available for ASS and SSA subtitles, to keep their positioning intact.',
     mixed: 'ASS and SSA files are not changed.',
     hearingImpaired: 'Remove hearing-impaired text',

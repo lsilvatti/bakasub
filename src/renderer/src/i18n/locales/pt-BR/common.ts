@@ -309,12 +309,19 @@ export const common: LocaleShape<typeof en> = {
         mux: 'MKV com a legenda embutida',
         muxHint: 'Novo MKV com a faixa traduzida. O original não muda.',
         subtitle: 'Só a legenda (para players)',
-        subtitleHint: 'Fica ao lado do vídeo, é mais rápido e não ocupa espaço extra.',
+        subtitleHint:
+          'Fica ao lado do vídeo, sem ocupar espaço extra. Com o mesmo nome e na mesma pasta do vídeo, o player carrega sozinho (ex.: Episodio.mkv e Episodio.pt-BR.ass).',
         both: 'Ambos',
         bothHint: 'O novo MKV e o arquivo de legenda separado.'
       },
-      playersNote:
-        'Com o nome do vídeo e na mesma pasta, a legenda carrega sozinha no player (ex.: Episodio.mkv e Episodio.pt-BR.ass).',
+      more: 'Mais opções',
+      sum: {
+        setDefault: 'legenda traduzida como padrão',
+        keepOriginal: 'mantém as legendas originais',
+        includeOriginal: 'inclui a legenda original',
+        overwrite: 'substitui arquivos existentes',
+        none: 'Nenhuma ativa'
+      },
       previewLabel: 'Arquivos que serão gravados',
       preview_one: 'Será salvo como',
       preview_other: 'Serão salvos como',
@@ -326,7 +333,19 @@ export const common: LocaleShape<typeof en> = {
   },
   cleanup: {
     title: 'Limpeza da legenda',
-    intro: 'Aplicada antes da estimativa de custo. O arquivo de origem não muda.',
+    intro:
+      'Salva como padrão. Aplicada antes da estimativa de custo; o arquivo de origem não muda.',
+    line: 'Limpeza: {{value}}',
+    lineUnsupported: 'Limpeza: indisponível para legendas ASS e SSA',
+    change: 'Alterar',
+    close: 'Pronto',
+    short: {
+      none: 'nenhuma',
+      hearingImpaired: 'remover trechos para surdos',
+      hearingImpairedLyrics: 'remover trechos para surdos, manter letras',
+      removeTags: 'remover tags de estilo',
+      removeEmoji: 'remover emojis'
+    },
     unsupported: 'Indisponível para legendas ASS e SSA, para preservar o posicionamento.',
     mixed: 'Arquivos ASS e SSA não são alterados.',
     hearingImpaired: 'Remover trechos para surdos',
