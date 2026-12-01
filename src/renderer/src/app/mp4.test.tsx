@@ -237,9 +237,8 @@ describe('Translate an MP4', () => {
     setup('/translate')
     await browse()
     await next()
-    expect(await screen.findByText(EXTRACTION)).toBeTruthy()
-    await waitFor(() => expect(button('Continue').disabled).toBe(false))
-    await next()
+    // One text track: the track step is skipped.
+    await screen.findByRole('heading', { name: 'How to translate' })
     await waitFor(() => expect(button('Continue').disabled).toBe(false))
     await next()
     expect(await screen.findByText(ORIGINALS)).toBeTruthy()

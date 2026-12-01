@@ -53,7 +53,7 @@ let translator: { translate: Mock }
 let ffmpeg: { ensureAvailable: Mock; extractSubtitles: Mock }
 
 beforeEach(() => {
-  threshold = null
+  threshold = 0
   freeQuota = undefined
   preflightRuns = 0
   root = realpathSync.native(mkdtempSync(join(tmpdir(), 'bakasub-runner-')))
@@ -109,7 +109,7 @@ const ESTIMATE = {
   tokens: { input: { low: 100, high: 115 }, output: { low: 20, high: 23 } },
   cost: { low: 0.01, high: 0.02 }
 }
-let threshold: number | null
+let threshold: number
 let freeQuota: PreflightEstimate['freeQuota']
 let preflightRuns: number
 const runner = (): JobRunner =>
@@ -401,7 +401,7 @@ describe('JobRunner', () => {
       translator: translator as unknown as SubtitleTranslator,
       preflight: {
         run: async () => ({ estimate: ESTIMATE, coverage: { totals: {} } as never }),
-        autoConfirmBelowUsd: async () => null
+        autoConfirmBelowUsd: async () => 0
       },
       log: { info }
     }).run({ spec, artifacts: {}, workDir }, hooks())
@@ -572,6 +572,30 @@ describe('JobRunner', () => {
     expect(translator.translate).toHaveBeenCalled()
   })
 
+  it('limite 0 (padrão): só custo zero segue sozinho', async () => {
+    const run = (cost: { low: number; high: number }): ReturnType<JobRunner['run']> => {
+      const r = new JobRunner({
+        mkv: mkv as unknown as StepDeps['mkv'],
+        ffmpeg: ffmpeg as unknown as StepDeps['ffmpeg'],
+        translator: translator as unknown as SubtitleTranslator,
+        preflight: {
+          run: async () => ({ estimate: { ...ESTIMATE, cost }, coverage: { totals: {} } as never }),
+          autoConfirmBelowUsd: async () => 0
+        }
+      })
+      return r.run(
+        {
+          spec: pipeline({ confirmBeforeTranslate: true } as Partial<JobSpec>),
+          artifacts: {},
+          workDir
+        },
+        hooks()
+      )
+    }
+    expect((await run({ low: 0, high: 0 })).result.preflight?.decision).toBe('auto-confirmed')
+    expect((await run({ low: 0.001, high: 0.002 })).status).toBe('awaiting-confirmation')
+  })
+
   it('reestimativa pedida pela revisão: pede confirmação mesmo abaixo do limite', async () => {
     threshold = 0.05
     const h = hooks()
@@ -624,7 +648,7 @@ describe('JobRunner', () => {
           calls.push(input.memory)
           return { estimate: ESTIMATE, coverage: { totals: {} } as never }
         },
-        autoConfirmBelowUsd: async () => null
+        autoConfirmBelowUsd: async () => 0
       }
     })
     await r.run(

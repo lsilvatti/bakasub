@@ -222,6 +222,7 @@ export const common: LocaleShape<typeof en> = {
       mediaOff: 'Não incluída',
       output: 'Saída',
       empty: 'Escolha um arquivo para começar.',
+      change: 'Trocar',
       edit: 'Editar {{step}}'
     },
     existing: {
@@ -257,8 +258,6 @@ export const common: LocaleShape<typeof en> = {
       forced: 'Forçada',
       imageBased: 'Legendas em imagem não são aceitas',
       noParser: 'Formato não aceito',
-      fonts_one: '{{count, number}} fonte anexada, mantida para legendas .ass.',
-      fonts_other: '{{count, number}} fontes anexadas, mantidas para legendas .ass.',
       unknownLang: 'Idioma desconhecido'
     },
     external: {
@@ -988,8 +987,7 @@ export const common: LocaleShape<typeof en> = {
       defaultPresetHint: 'Selecionado ao começar uma tradução.',
       concurrency: 'Tarefas ao mesmo tempo',
       autoConfirm: 'Traduzir sem perguntar abaixo de',
-      autoConfirmHint: 'Custo estimado. Deixe vazio para sempre perguntar.',
-      always: 'Sempre perguntar',
+      autoConfirmHint: 'Custo estimado. Com 0, só pula a pergunta quando a tradução é grátis.',
       sourceLangs: 'Idiomas de origem preferidos',
       verbose: 'Logs detalhados',
       verboseHint: 'Útil para relatar um problema.',

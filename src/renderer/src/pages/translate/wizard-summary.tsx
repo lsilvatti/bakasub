@@ -52,7 +52,9 @@ export function WizardSummary({
             ]
               .filter(Boolean)
               .join(' · ')
-          : null
+          : null,
+      // The step was skipped: the way back to it stays in sight.
+      ...(state.trackAuto ? { action: t('translate.summary.change') } : {})
     },
     {
       step: 'preset',

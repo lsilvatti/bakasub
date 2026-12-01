@@ -2,7 +2,8 @@ import type {
   JobCreateRequest,
   JobMemoryMode,
   OutputMode,
-  SubtitleCleanupOptions
+  SubtitleCleanupOptions,
+  SubtitleTrackInfo
 } from '@shared/ipc-contract'
 import { noMedia, type MediaChoice } from '@renderer/components/media/media-choice'
 import type { ExternalSubtitleValue } from '@renderer/components/media/external-subtitle'
@@ -40,6 +41,8 @@ export interface WizardState {
   furthest: number
   /** Something changed that made the later steps need another look. */
   notice: 'file-changed' | null
+  /** The track step was skipped: the video has a single translatable track, chosen for the user. */
+  trackAuto: boolean
 }
 
 export const initialWizard: WizardState = {
@@ -60,7 +63,8 @@ export const initialWizard: WizardState = {
   cleanup: null,
   media: noMedia,
   furthest: 0,
-  notice: null
+  notice: null,
+  trackAuto: false
 }
 
 /** A subtitle file has no track to pick and nothing to mux. */
@@ -95,8 +99,11 @@ export type WizardAction =
   | { type: 'media'; patch: Partial<MediaChoice> }
   /** Jump from the step bar: any reached step whose previous steps are all valid. */
   | { type: 'go'; step: WizardStep; defaults?: Defaults }
-  /** `defaults`: model/language from Settings, used when the user kept them. */
-  | { type: 'next'; defaults?: Defaults }
+  /**
+   * `defaults`: model/language from Settings, used when the user kept them. `autoTrackId`: from the
+   * file step of a video, the only translatable track: it is chosen and the track step skipped.
+   */
+  | { type: 'next'; defaults?: Defaults; autoTrackId?: number | null }
   | { type: 'back' }
   | { type: 'reset' }
 
@@ -119,13 +126,19 @@ export function wizardReducer(s: WizardState, a: WizardAction): WizardState {
         subtitle: null,
         media: noMedia,
         furthest: 0,
-        notice: s.file ? 'file-changed' : null
+        notice: s.file ? 'file-changed' : null,
+        trackAuto: false
       }
     }
     case 'track':
       return { ...s, trackId: a.trackId, subtitle: null }
     case 'subtitle':
-      return { ...s, subtitle: a.subtitle, trackId: a.subtitle ? null : s.trackId }
+      return {
+        ...s,
+        subtitle: a.subtitle,
+        trackId: a.subtitle ? null : s.trackId,
+        trackAuto: a.subtitle ? false : s.trackAuto
+      }
     case 'set':
       return { ...s, ...a.patch }
     case 'mux':
@@ -133,12 +146,29 @@ export function wizardReducer(s: WizardState, a: WizardAction): WizardState {
     case 'media':
       return { ...s, media: { ...s.media, ...a.patch } }
     case 'go':
-      return canGo(s, a.step, a.defaults) ? { ...s, step: a.step } : s
+      // Going to the track step by hand ("Change" in the summary) is picking the track.
+      return canGo(s, a.step, a.defaults)
+        ? { ...s, step: a.step, trackAuto: a.step === 'track' ? false : s.trackAuto }
+        : s
     case 'next': {
       if (!canContinue(s, a.defaults) || i >= steps.length - 1) return s
+      if (s.step === 'file' && s.file?.kind === 'video' && !s.subtitle && a.autoTrackId != null) {
+        // The track step has nothing to decide: choose the track and open the next step.
+        const to = steps.indexOf('preset')
+        return {
+          ...s,
+          trackId: a.autoTrackId,
+          trackAuto: true,
+          step: 'preset',
+          furthest: Math.max(s.furthest, to),
+          notice: null
+        }
+      }
       return { ...s, step: steps[i + 1], furthest: Math.max(s.furthest, i + 1), notice: null }
     }
     case 'back':
+      // A skipped track step is not a place to go back to.
+      if (s.step === 'preset' && s.trackAuto) return { ...s, step: 'file' }
       return i > 0 ? { ...s, step: steps[i - 1] } : s
     case 'reset':
       return initialWizard
@@ -257,3 +287,9 @@ function mediaRequest(
 }
 
 export { pickTrack } from '@renderer/lib/tracks'
+
+/** The only translatable track of a video, when the track step has nothing to decide. */
+export function soleTrack(tracks: readonly SubtitleTrackInfo[]): number | null {
+  const ok = tracks.filter((t) => t.format !== null)
+  return ok.length === 1 ? ok[0].id : null
+}

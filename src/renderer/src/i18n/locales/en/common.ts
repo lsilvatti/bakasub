@@ -218,6 +218,7 @@ export const common = {
       mediaOff: 'Not included',
       output: 'Output',
       empty: 'Choose a file to get started.',
+      change: 'Change',
       edit: 'Edit {{step}}'
     },
     existing: {
@@ -253,8 +254,6 @@ export const common = {
       forced: 'Forced',
       imageBased: 'Image subtitles are not supported',
       noParser: 'Format not supported',
-      fonts_one: '{{count, number}} attached font, kept for .ass subtitles.',
-      fonts_other: '{{count, number}} attached fonts, kept for .ass subtitles.',
       unknownLang: 'Unknown language'
     },
     external: {
@@ -986,8 +985,7 @@ export const common = {
       defaultPresetHint: 'Selected when you start a translation.',
       concurrency: 'Jobs at the same time',
       autoConfirm: 'Translate without asking below',
-      autoConfirmHint: 'Estimated cost. Leave it empty to always ask.',
-      always: 'Always ask',
+      autoConfirmHint: 'Estimated cost. 0 skips the question only when the translation is free.',
       sourceLangs: 'Preferred source languages',
       verbose: 'Detailed logs',
       verboseHint: 'Useful when reporting a problem.',

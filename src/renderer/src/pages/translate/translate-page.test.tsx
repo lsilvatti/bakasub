@@ -20,6 +20,36 @@ import { createAppRouter } from '@renderer/app/router'
 import { installFakeApi, ok, type FakeApi } from '@renderer/test/fake-api'
 import { onboardedSettings } from '@renderer/test/fixtures'
 
+/** The default tracks plus a second translatable one: the track step has a choice to make. */
+const twoTracks: SubtitleTrackInfo[] = [
+  {
+    id: 1,
+    codecId: 'S_HDMV/PGS',
+    format: null,
+    unsupported: 'image-based',
+    language: 'en',
+    default: true,
+    forced: false
+  },
+  {
+    id: 2,
+    codecId: 'S_TEXT/ASS',
+    format: 'ass',
+    language: 'en',
+    default: false,
+    forced: false,
+    eventCount: 310
+  },
+  {
+    id: 3,
+    codecId: 'S_TEXT/UTF8',
+    format: 'srt',
+    language: 'es',
+    default: false,
+    forced: false
+  }
+]
+
 const preset: Preset = {
   id: 'builtin:series',
   builtin: true,
@@ -429,8 +459,7 @@ describe('Translate a file', () => {
     await openSingle()
     await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
     await next()
-    await screen.findByRole('radiogroup')
-    await next()
+    await screen.findByRole('heading', { name: 'How to translate' })
     await next()
     // Default: the MKV, with its mux options.
     const preview = await screen.findByRole('region', { name: 'Files that will be written' })
@@ -455,7 +484,7 @@ describe('Translate a file', () => {
   })
 
   it('video: track step preselects a translatable track; image tracks are disabled', async () => {
-    const { create } = setup('/v/ep01.mkv')
+    const { create } = setup('/v/ep01.mkv', twoTracks)
     await openSingle()
     await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
     await next()
@@ -464,7 +493,7 @@ describe('Translate a file', () => {
     expect((radios[0] as HTMLButtonElement).disabled).toBe(true)
     expect(within(radios[0]).getByText('Image subtitles are not supported')).toBeTruthy()
     expect(radios[1].getAttribute('aria-checked')).toBe('true')
-    expect(screen.getByText(/2 attached fonts/)).toBeTruthy()
+    expect(screen.queryByText(/attached fonts/)).toBeNull()
     await next()
     await next()
     await userEvent.click(await screen.findByText('Make the translated subtitle the default track'))
@@ -545,7 +574,7 @@ describe('Translate a file', () => {
   })
 
   it('video: the track row comes with the track step, the media row with a TMDB work', async () => {
-    setup('/v/Show - 01.mkv', undefined, animeMedia)
+    setup('/v/Show - 01.mkv', twoTracks, animeMedia)
     await openSingle()
     expect(summaryRows()).toEqual([])
     await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
@@ -564,6 +593,60 @@ describe('Translate a file', () => {
 
     await screen.findByRole('heading', { name: 'Where to save' })
     expect(summaryRows()).toEqual(['File', 'Track', 'Preset', 'Model', 'Into', 'Media', 'Output'])
+  })
+
+  it('a video with one translatable track skips the track step; "Change" brings it back', async () => {
+    const { create } = setup('/v/ep01.mkv')
+    await openSingle()
+    await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
+    await screen.findAllByText('ep01.mkv')
+    await next()
+
+    // Straight to the preset step, focus on its title, the track already in the summary.
+    const preset = await screen.findByRole('heading', { name: 'How to translate' })
+    await waitFor(() => expect(document.activeElement).toBe(preset))
+    expect(screen.queryByRole('radiogroup')).toBeNull()
+    expect(summaryRows()).toEqual(['File', 'Track', 'Preset', 'Model', 'Into'])
+    const row = within(summary()).getByRole('button', { name: /^Track:/ })
+    expect(row.textContent).toContain('English · ASS')
+    expect(within(row).getByText('Change')).toBeTruthy()
+
+    // Back skips the skipped step too.
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(await screen.findByRole('heading', { name: 'Choose what to translate' })).toBeTruthy()
+    await next()
+    await screen.findByRole('heading', { name: 'How to translate' })
+
+    // "Change": the track step opens with focus on its title; the way on is the usual one.
+    await userEvent.click(within(summary()).getByRole('button', { name: /^Track:/ }))
+    const track = await screen.findByRole('heading', { name: 'Pick the subtitle track' })
+    await waitFor(() => expect(document.activeElement).toBe(track))
+    expect(within(await screen.findByRole('radiogroup')).getAllByRole('radio')).toHaveLength(2)
+    expect(within(summary()).queryByText('Change')).toBeNull()
+    await next()
+    const again = await screen.findByRole('heading', { name: 'How to translate' })
+    await waitFor(() => expect(document.activeElement).toBe(again))
+    await next()
+    await userEvent.click(await screen.findByRole('button', { name: 'Estimate cost' }))
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ kind: 'pipeline', trackId: 2 }))
+  })
+
+  it('the track step opens with two or more translatable tracks', async () => {
+    setup('/v/ep01.mkv', twoTracks)
+    await openSingle()
+    await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
+    await next()
+    expect(await screen.findByRole('radiogroup')).toBeTruthy()
+    expect(summaryRows()).toEqual(['File', 'Track'])
+    expect(within(summary()).queryByText('Change')).toBeNull()
+  })
+
+  it('the track step opens when no track can be translated', async () => {
+    setup('/v/ep02.mkv', [twoTracks[0]])
+    await openSingle()
+    await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
+    await next()
+    expect(await screen.findByText('This video has no translatable subtitle tracks.')).toBeTruthy()
   })
 
   it('reached steps can be revisited from the step bar without Continue', async () => {
@@ -705,8 +788,7 @@ describe('subtitle cleanup', () => {
     await openSingle()
     await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
     await next()
-    await screen.findByRole('radiogroup')
-    await next()
+    await screen.findByRole('heading', { name: 'How to translate' })
     await next()
     await screen.findByRole('group', { name: 'Subtitle cleanup' })
     expect(screen.getByText(/Not available for ASS and SSA subtitles/)).toBeTruthy()
@@ -796,7 +878,7 @@ describe('a video with no subtitle to translate', () => {
   })
 
   it('a video with tracks still offers another subtitle, and picking one drops the track', async () => {
-    setup('/videos/Show.S01E01.mkv')
+    setup('/videos/Show.S01E01.mkv', twoTracks)
     await openSingle()
     await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
     await next()

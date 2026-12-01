@@ -34,7 +34,7 @@ describe('PreferencesService', () => {
       'translation.targetLangs': [],
       'models.favorites': [],
       'jobs.concurrency': 2,
-      'preflight.autoConfirmBelowUsd': null,
+      'preflight.autoConfirmBelowUsd': 0,
       'tracks.preferredSourceLangs': ['en'],
       'logs.level': 'info',
       'updates.autoCheck': true,

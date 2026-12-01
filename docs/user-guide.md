@@ -32,7 +32,7 @@ Drop a file or pick one. A subtitle file (`.srt`, `.ass`, `.ssa`, `.vtt`) is tra
 
 Steps:
 
-1. **File**, and for a video the **track**. Image-based tracks (PGS, VobSub, DVB) and unsupported formats are listed but disabled, with the reason. A track is preselected from your preferred source languages (Settings → General). If the video has **no subtitle that can be translated**, bring one in right there: choose a subtitle file you already have, or **search OpenSubtitles** (see below). The same two options are available, as "Use another subtitle", when the video does have tracks.
+1. **File**, and for a video the **track**. Image-based tracks (PGS, VobSub, DVB) and unsupported formats are listed but disabled, with the reason. When the video has a single track that can be translated, it is chosen for you and the step is skipped: the summary shows it (for example "English · ASS · Change") and **Change** opens the step again. With two or more, the step opens with one preselected from your preferred source languages (Settings → General). If the video has **no subtitle that can be translated**, bring one in right there: choose a subtitle file you already have, or **search OpenSubtitles** (see below). The same two options are available, as "Use another subtitle", when the video does have tracks.
 2. **Preset and context**. The preset can be suggested from the movie/series the app identifies from the file name (TMDB). Pick the model and target language (defaults are prefilled) and optionally write **notes** for the AI: synopsis, characters, tone (up to 4,000 characters).
 3. **Output**. The folder (default: next to the source) and, for a video, what to write: the MKV with the new subtitle, the subtitle file only (for players that load external subtitles by name), or both. For an MKV you can set the new track as default and keep or drop the original subtitles; when the source was a subtitle from outside the video, you can also add that original subtitle to the MKV. A preview shows the final file names; by default existing files are kept and a ` (2)` suffix is added, unless you choose to replace them.
    The same step has the optional [subtitle cleanup](#subtitle-cleanup).
@@ -83,7 +83,7 @@ Before anything is billed, each translation stops at **awaiting confirmation**. 
 
 A batch has the same screen: the total cost and **Translate all** first, then the files.
 
-You can set a threshold in Settings → General to continue without asking when the maximum estimated cost is below a value. Jobs awaiting confirmation survive restarts.
+By default only a translation that costs nothing continues without asking. You can raise the threshold in Settings → General (US$ 0 by default) to continue without asking when the maximum estimated cost is below a value; anyone who had set a value keeps it. Jobs awaiting confirmation survive restarts.
 
 **Cancelling** stops the job immediately, but some providers keep generating (and billing) a request already in flight, so the final cost can include interrupted generations.
 

@@ -28,7 +28,9 @@ export const preflightStep: Step = async (ctx) => {
       ? ctx.spec.confirmBeforeTranslate
       : false
   const threshold = await ctx.deps.preflight.autoConfirmBelowUsd()
-  const cheap = threshold !== null && estimate.cost !== null && estimate.cost.high < threshold
+  // Limite 0 (padrão): só custo zero segue sozinho.
+  const cheap =
+    estimate.cost !== null && (estimate.cost.high < threshold || estimate.cost.high === 0)
   // Cota free insuficiente: custo zero não pode confirmar sozinho (o usuário precisa ver o aviso).
   const shortQuota = estimate.freeQuota?.enough === false
   if (shortQuota)

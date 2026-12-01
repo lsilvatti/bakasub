@@ -3,6 +3,8 @@ export interface SummaryRow<S extends string> {
   label: string
   /** `null` = not decided yet: the row is left out (never a placeholder). */
   value: string | null
+  /** A short link-like word after the value, for a choice made for the user. */
+  action?: string
   warn?: string
   detail?: string
 }

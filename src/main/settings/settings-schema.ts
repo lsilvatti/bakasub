@@ -69,11 +69,13 @@ export const SETTINGS_SCHEMA = {
   'notifications.update': { schema: z.boolean(), default: true },
   /** Jobs executados ao mesmo tempo. */
   'jobs.concurrency': { schema: z.number().int().min(1).max(4), default: 2 },
-  /** Preflight: o job segue sozinho se o custo máximo estimado (USD) ficar abaixo disto. `null` = sempre perguntar. */
-  'preflight.autoConfirmBelowUsd': {
-    schema: z.number().min(0).max(1000).nullable(),
-    default: null
-  },
+  /**
+   * Preflight: o job segue sozinho se o custo máximo estimado (USD) ficar abaixo disto. `0` (padrão)
+   * = só quando o custo é zero. Sem opção "sempre perguntar": `null` apaga a linha (ver
+   * `SettingsRepository.set`) e voltaria ao padrão, e `0` já pergunta para qualquer custo. Quem
+   * nunca gravou o valor recebe o padrão; quem gravou um valor positivo mantém o seu.
+   */
+  'preflight.autoConfirmBelowUsd': { schema: z.number().min(0).max(1000), default: 0 },
   /**
    * Avançado: limites e retry das chamadas ao OpenRouter (ver docs/rate-limits.md). Lidos a cada
    * requisição, então valem para jobs em andamento. `freeRpm` 20 = limite do OpenRouter.

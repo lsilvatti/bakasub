@@ -5,6 +5,7 @@ import {
   canContinue,
   initialWizard,
   pickTrack,
+  soleTrack,
   stepsFor,
   wizardReducer,
   type WizardAction,
@@ -326,5 +327,45 @@ describe('subtitle cleanup', () => {
     const cleanup = { ...off, removeTags: true }
     const chosen = wizardReducer(state, { type: 'set', patch: { cleanup } })
     expect(wizardReducer(chosen, { type: 'file', path: '/a/ep02.en.srt' }).cleanup).toEqual(cleanup)
+  })
+  describe('the only translatable track', () => {
+    const video = (...a: WizardAction[]): WizardState =>
+      run({ type: 'file', path: '/a/ep01.mkv' }, ...a)
+
+    it('soleTrack: exactly one translatable track, else null', () => {
+      expect(soleTrack([track(1, { format: null }), track(2)])).toBe(2)
+      expect(soleTrack([track(1), track(2)])).toBeNull()
+      expect(soleTrack([track(1, { format: null })])).toBeNull()
+      expect(soleTrack([])).toBeNull()
+    })
+
+    it('Continue picks it and opens the preset step; the track step counts as reached', () => {
+      const s = wizardReducer(video(), { type: 'next', autoTrackId: 2 })
+      expect(s).toMatchObject({ step: 'preset', trackId: 2, trackAuto: true, furthest: 2 })
+    })
+
+    it('without a sole track, or with an external subtitle, the track step opens', () => {
+      expect(wizardReducer(video(), { type: 'next', autoTrackId: null }).step).toBe('track')
+      const subtitle = { path: '/s/x.srt', name: 'x.srt', origin: 'file' as const }
+      const s = video({ type: 'subtitle', subtitle })
+      expect(wizardReducer(s, { type: 'next', autoTrackId: 2 }).step).toBe('track')
+    })
+
+    it('Back from the preset step returns to the file; the step bar and "Change" open the track', () => {
+      const skipped = wizardReducer(video(), { type: 'next', autoTrackId: 2 })
+      expect(wizardReducer(skipped, { type: 'back' }).step).toBe('file')
+      const changing = wizardReducer(skipped, { type: 'go', step: 'track' })
+      expect(changing).toMatchObject({ step: 'track', trackId: 2, trackAuto: false })
+      const next = wizardReducer(changing, { type: 'next' })
+      expect(next.step).toBe('preset')
+      expect(wizardReducer(next, { type: 'back' }).step).toBe('track')
+    })
+
+    it('a new file or an external subtitle ends the automatic choice', () => {
+      const skipped = wizardReducer(video(), { type: 'next', autoTrackId: 2 })
+      expect(wizardReducer(skipped, { type: 'file', path: '/a/ep02.mkv' }).trackAuto).toBe(false)
+      const subtitle = { path: '/s/x.srt', name: 'x.srt', origin: 'file' as const }
+      expect(wizardReducer(skipped, { type: 'subtitle', subtitle }).trackAuto).toBe(false)
+    })
   })
 })

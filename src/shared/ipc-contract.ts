@@ -168,7 +168,7 @@ export interface PublicSettings {
   'translation.targetLangs': string[]
   'models.favorites': string[]
   'jobs.concurrency': number
-  'preflight.autoConfirmBelowUsd': number | null
+  'preflight.autoConfirmBelowUsd': number
   'tracks.preferredSourceLangs': string[]
   'logs.level': 'info' | 'debug'
   /** Checagem silenciosa de atualização ~30 s após o boot. Nunca baixa nem instala sozinha. */

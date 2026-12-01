@@ -63,8 +63,16 @@ export function SummaryList<S extends string>({
                   )}
                 >
                   <span className="text-[11px] text-muted-foreground">{r.label}</span>
-                  <span className="truncate text-sm" title={r.value}>
-                    {r.value}
+                  <span className="flex items-baseline gap-1.5 text-sm">
+                    <span className="truncate" title={r.value}>
+                      {r.value}
+                    </span>
+                    {r.action ? (
+                      <>
+                        <span aria-hidden>·</span>
+                        <span className="shrink-0 text-primary underline">{r.action}</span>
+                      </>
+                    ) : null}
                   </span>
                   {r.detail ? (
                     <span className="truncate text-xs text-muted-foreground" title={r.detail}>

@@ -48,11 +48,11 @@ One funnel, with the same names on every screen (`components/jobs/line-funnel-co
 
 ## Decision
 
-| Condition                                                                      | Decision             |
-| ------------------------------------------------------------------------------ | -------------------- |
-| `confirmBeforeTranslate: false` (job option, default `true`)                   | `auto-confirmed`     |
-| setting `preflight.autoConfirmBelowUsd` set and `cost.high` below it (per job) | `auto-confirmed`     |
-| otherwise                                                                      | `needs-confirmation` |
+| Condition                                                                | Decision             |
+| ------------------------------------------------------------------------ | -------------------- |
+| `confirmBeforeTranslate: false` (job option, default `true`)             | `auto-confirmed`     |
+| `cost.high` below `preflight.autoConfirmBelowUsd`, or zero (default `0`) | `auto-confirmed`     |
+| otherwise                                                                | `needs-confirmation` |
 
 A job with nothing to send (all lines in the cache, or none to translate) still stops for review (unless the threshold applies): the screen says nothing will be sent to the AI, why, and shows the line count.
 

@@ -211,7 +211,7 @@ async function run(spec: JobSpec): Promise<RunOutcome & { workDir: string }> {
         preflightRun(input)
         return preflighter.run(input, signal)
       },
-      autoConfirmBelowUsd: async () => null
+      autoConfirmBelowUsd: async () => 0
     }
   })
   const hooks: RunHooks = {

@@ -43,6 +43,7 @@ import {
   canGo,
   initialWizard,
   stepsFor,
+  soleTrack,
   stepValid,
   wizardReducer,
   type WizardStep
@@ -85,7 +86,8 @@ export function TranslatePage({
 
   // Cached queries: the same keys the steps already use.
   const video = state.file?.kind === 'video' ? state.file.path : null
-  const probe = useProbe(video).data
+  const probeQuery = useProbe(video)
+  const probe = probeQuery.data
   const track = probe?.subtitles.find((tr) => tr.id === state.trackId)
   const noUsableTrack = !!probe && !probe.subtitles.some((tr) => tr.format !== null)
   const lookup = useMediaLookup(state.media.ref, null).data
@@ -118,7 +120,12 @@ export function TranslatePage({
   const index = steps.indexOf(state.step)
   const last = index === steps.length - 1
   const stepTitle = useStepFocus<HTMLHeadingElement>(jobId ? 'job' : state.step)
-  const ready = canContinue(state, defaults)
+  // One translatable track: nothing to decide, so Continue skips the track step.
+  const autoTrackId =
+    state.step === 'file' && probe && !state.subtitle ? soleTrack(probe.subtitles) : null
+  // The probe decides whether the track step opens: wait for it (a failed probe goes to the step).
+  const probing = state.step === 'file' && probeQuery.isPending && video !== null
+  const ready = canContinue(state, defaults) && !probing
   const reachable = (s: WizardStep): boolean => canGo(state, s, defaults)
   const go = (s: WizardStep): void => dispatch({ type: 'go', step: s, defaults })
 
@@ -363,7 +370,7 @@ export function TranslatePage({
                         // Without a file, "browse" in the drop area is the primary action.
                         variant={state.file ? 'default' : 'outline'}
                         disabled={!ready || needsFfmpeg}
-                        onClick={() => dispatch({ type: 'next', defaults })}
+                        onClick={() => dispatch({ type: 'next', defaults, autoTrackId })}
                       >
                         {t('translate.next')}
                       </Button>

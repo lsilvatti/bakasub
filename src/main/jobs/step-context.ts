@@ -30,7 +30,7 @@ export interface SubtitleTranslator {
 export interface PreflightDeps {
   run(input: PreflightInput, signal?: AbortSignal): Promise<PreflightOutput>
   /** Setting `preflight.autoConfirmBelowUsd`. */
-  autoConfirmBelowUsd(): Promise<number | null>
+  autoConfirmBelowUsd(): Promise<number>
 }
 
 export interface StepDeps {
