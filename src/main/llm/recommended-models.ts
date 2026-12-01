@@ -4,7 +4,10 @@
  * Base: ranking do ai-subtitle-translator (rodada de 15/09/2026). Ele traduz para húngaro (sem
  * gênero gramatical), em lotes de 100 falas e sem contexto: não mede concordância de gênero e
  * não serve para o custo (o custo vem do estimador do app, ver `preflight/episode-cost.ts`).
- * A validação própria de inglês para português (#158) pode mudar esta lista.
+ * Validação própria de inglês para português (#158, 01/12/2026, Peaky Blinders S01E01): os três
+ * ficaram sem defeito e acertaram 20/20 falas de concordância de gênero. `inception/mercury-2.5` e
+ * `meta/muse-spark-1.3-contributor` saíram: o primeiro não existe no OpenRouter e o segundo não
+ * chega ao catálogo recebido com a chave.
  *
  * Só entram os ids presentes no catálogo do OpenRouter naquele momento (`recommendedIds`).
  *
@@ -17,11 +20,7 @@
  */
 export const RECOMMENDED_MODEL_IDS: readonly string[] = [
   // O mais barato.
-  'inception/mercury-2.5',
-  // Barato e confiável.
   'deepseek/deepseek-v4-flash',
-  // Equilibrado.
-  'meta/muse-spark-1.3-contributor',
   // Rápido. Entra no lugar do Gemini 2.5 Flash Lite.
   'google/gemini-3.1-flash-lite',
   // Melhor leitura.
