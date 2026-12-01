@@ -84,6 +84,11 @@ describe('serializeRepaired: correções automáticas', () => {
     expect(repair(`1\n${T1}\n<i>a  b</i> \n`).text).toBe(`1\n${T1}\n<i>a  b</i>\n`)
   })
 
+  it('o espaço entre tags no meio da linha fica', () => {
+    const src = `1\n${T1}\n<i>Oi</i> <b>você</b>\n{\\an8} <i>tchau</i>\n`
+    expect(repair(src)).toEqual({ text: src, applied: [] })
+  })
+
   it('linhas em branco no início do arquivo são removidas', () => {
     expect(repair(`\n\n1\n${T1}\nA\n`).text).toBe(`1\n${T1}\nA\n`)
   })
@@ -147,6 +152,7 @@ describe('serializeRepaired: propriedades', () => {
     '- Oi',
     '{\\an8}x',
     '<i>t</i>',
+    '<i>a</i> <b>b</b>',
     '',
     '   ',
     'texto solto',
