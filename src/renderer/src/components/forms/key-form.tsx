@@ -20,7 +20,8 @@ export function KeyForm({
   onRemove,
   saving,
   error,
-  guide
+  guide,
+  primary = false
 }: {
   label: string
   present: boolean
@@ -32,6 +33,8 @@ export function KeyForm({
   saving: boolean
   error: unknown
   guide?: React.ReactNode
+  /** Filled save button: only when saving this key is the screen's primary action. */
+  primary?: boolean
 }): React.JSX.Element {
   const { t } = useTranslation()
   const [value, setValue] = useState('')
@@ -82,7 +85,11 @@ export function KeyForm({
             />
           </Field>
           <div className="flex items-center gap-2">
-            <Button type="submit" variant="default" disabled={saving || !value.trim()}>
+            <Button
+              type="submit"
+              variant={primary ? 'default' : 'outline'}
+              disabled={saving || !value.trim()}
+            >
               <KeyRound />
               {saving ? t('keyForm.checking') : t('keyForm.save')}
             </Button>

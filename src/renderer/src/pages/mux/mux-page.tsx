@@ -189,7 +189,7 @@ export function MuxPage({ onSwitchMode }: { onSwitchMode?: () => void } = {}): R
             </Button>
           ) : null}
           <Button
-            variant="default"
+            variant={source ? 'default' : 'outline'}
             disabled={!muxReady(source, rows) || create.isPending}
             onClick={start}
           >

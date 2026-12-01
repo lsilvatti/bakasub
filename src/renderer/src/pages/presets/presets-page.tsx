@@ -79,7 +79,7 @@ export function PresetsPage(): React.JSX.Element {
 
       <div className="grid gap-5 md:grid-cols-[16rem_1fr]">
         <aside className="grid content-start gap-4">
-          <Button variant="default" onClick={() => setSelected(NEW)}>
+          <Button onClick={() => setSelected(NEW)}>
             <Plus />
             {t('presets.new')}
           </Button>

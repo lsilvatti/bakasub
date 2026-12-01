@@ -166,7 +166,7 @@ export function BatchDetail({
         <Button asChild>
           <Link to="/queue">{t('batch.detail.openQueue')}</Link>
         </Button>
-        <Button variant="default" onClick={onAnother}>
+        <Button variant={awaiting.length ? 'outline' : 'default'} onClick={onAnother}>
           {t('batch.detail.another')}
         </Button>
       </div>

@@ -76,7 +76,7 @@ export function SourcePicker({
               : t('batch.files.drop')}
         </p>
         <div className="flex flex-wrap justify-center gap-2">
-          <Button variant="default" onClick={folder}>
+          <Button variant={source ? 'outline' : 'default'} onClick={folder}>
             <FolderOpen />
             {t('batch.files.folder')}
           </Button>
@@ -99,24 +99,51 @@ export function SourcePicker({
   )
 }
 
+/** Reasons the Main's path validator gives (`media/path-guard.ts`). */
+const REJECT_REASONS = [
+  'relative',
+  'not-found',
+  'not-a-file',
+  'not-a-directory',
+  'extension',
+  'unreadable',
+  'not-writable',
+  'too-large'
+] as const
+
+/** Files a plan refused, each with why. A reason this list does not know is never shown raw. */
+export function RejectedFiles({
+  rejected
+}: {
+  rejected: BatchPlan['rejected']
+}): React.JSX.Element | null {
+  const { t } = useTranslation()
+  if (!rejected.length) return null
+  const why = (reason: string): string => {
+    const known = REJECT_REASONS.find((r) => r === reason)
+    return t(`batch.files.reason.${known ?? 'unknown'}`)
+  }
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-1 text-sm text-warning">
+      <p>{t('batch.files.rejected', { count: rejected.length })}</p>
+      <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5 text-xs">
+        {rejected.map((r) => (
+          <li key={r.path} className="break-all">
+            {r.path} ({why(r.reason)})
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 /** The plan's warnings: folder over the limit, files the validator refused. */
 export function PlanNotices({ plan }: { plan: BatchPlan }): React.JSX.Element {
   const { t } = useTranslation()
   return (
     <>
       {plan.truncated ? <p className="text-sm text-warning">{t('batch.files.truncated')}</p> : null}
-      {plan.rejected.length ? (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-1 text-sm text-warning">
-          <p>{t('batch.files.rejected', { count: plan.rejected.length })}</p>
-          <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5 text-xs">
-            {plan.rejected.map((r) => (
-              <li key={r.path} className="break-all">
-                {r.path} ({r.reason})
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <RejectedFiles rejected={plan.rejected} />
     </>
   )
 }

@@ -328,7 +328,8 @@ export function TranslatePage({
                       </Button>
                     ) : (
                       <Button
-                        variant="default"
+                        // Without a file, "browse" in the drop area is the primary action.
+                        variant={state.file ? 'default' : 'outline'}
                         disabled={!ready}
                         onClick={() => dispatch({ type: 'next', defaults })}
                       >

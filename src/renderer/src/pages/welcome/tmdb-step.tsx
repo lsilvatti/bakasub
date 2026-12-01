@@ -12,6 +12,7 @@ export function TmdbStep(): React.JSX.Element {
       <KeyForm
         label={t('welcome.tmdb.label')}
         present={!!status.data?.present}
+        primary={!status.data?.present}
         saving={save.isPending}
         error={save.error}
         onSave={(key) => save.mutateAsync(key)}

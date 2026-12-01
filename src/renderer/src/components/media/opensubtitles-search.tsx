@@ -222,7 +222,7 @@ function SearchBody({
           {langs.length === 0 ? (
             <span className="text-xs text-muted-foreground">{t('opensubtitles.anyLanguage')}</span>
           ) : null}
-          <Button type="submit" variant="default" className="ml-auto" disabled={search.isFetching}>
+          <Button type="submit" className="ml-auto" disabled={search.isFetching}>
             <Search />
             {search.isFetching ? t('opensubtitles.searching') : t('opensubtitles.search')}
           </Button>

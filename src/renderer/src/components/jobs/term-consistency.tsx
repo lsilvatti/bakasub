@@ -202,7 +202,6 @@ export function TermConsistency({
           <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
-              variant="default"
               disabled={!pins.length || !newName.trim() || save.isPending}
               onClick={() => createFrom(preset)}
             >
@@ -223,7 +222,6 @@ export function TermConsistency({
             {dismissButton}
             <Button
               size="sm"
-              variant="default"
               disabled={!pins.length || save.isPending}
               onClick={() => addToPreset(preset)}
             >
