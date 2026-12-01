@@ -64,10 +64,10 @@ export function PromptSummary({
       </ul>
       <details className="text-xs text-muted-foreground">
         <summary className="cursor-pointer">{t('promptSummary.show')}</summary>
-        <p className="mt-1">
+        <p className="data mt-1">
           {t('promptSummary.tokens', { value: formatInt(prompt.systemTokens, i18n.language) })}
         </p>
-        <pre className="mt-1 max-h-72 overflow-auto rounded-md border bg-background/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-words text-foreground/90">
+        <pre className="mt-1 max-h-72 overflow-auto rounded-md border bg-background/40 p-2 data text-[11px] whitespace-pre-wrap break-words text-foreground/90">
           {prompt.system}
         </pre>
       </details>

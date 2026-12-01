@@ -67,13 +67,9 @@ function LineList({
           {entries.map((e, i) => (
             <li key={i} className="grid grid-cols-[minmax(0,1fr)] gap-0.5 py-1.5 text-xs">
               <span className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
-                <span className="font-mono tabular-nums">
-                  {t('coverage.line', { line: e.location.line })}
-                </span>
+                <span className="data">{t('coverage.line', { line: e.location.line })}</span>
                 {e.location.startMs !== undefined ? (
-                  <span className="font-mono tabular-nums">
-                    {formatTimecode(e.location.startMs)}
-                  </span>
+                  <span className="data">{formatTimecode(e.location.startMs)}</span>
                 ) : null}
                 <span className={cn(e.severity === 'warn' && 'text-warning')}>
                   {t(`coverage.reason.${e.reason}`)}

@@ -1,6 +1,6 @@
 import { useState, type DragEvent } from 'react'
 import { Files, FolderOpen } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import type { BatchPlan, BatchSource, OpenDialogKind } from '@shared/ipc-contract'
 import { Button } from '@renderer/components/ui/button'
 import { Checkbox } from '@renderer/components/ui/checkbox'
@@ -67,13 +67,19 @@ export function SourcePicker({
         )}
       >
         <p className={cn('text-sm break-all', !source && 'text-muted-foreground')}>
-          {source?.type === 'folder'
-            ? t(source.recursive ? 'batch.files.fromFolderRecursive' : 'batch.files.fromFolder', {
-                path: source.path
-              })
-            : source
-              ? t('batch.files.fromFiles', { count: source.paths.length })
-              : t('batch.files.drop')}
+          {source?.type === 'folder' ? (
+            <Trans
+              i18nKey={
+                source.recursive ? 'batch.files.fromFolderRecursive' : 'batch.files.fromFolder'
+              }
+              values={{ path: source.path }}
+              components={{ path: <span className="data text-xs" /> }}
+            />
+          ) : source ? (
+            t('batch.files.fromFiles', { count: source.paths.length })
+          ) : (
+            t('batch.files.drop')
+          )}
         </p>
         <div className="flex flex-wrap justify-center gap-2">
           <Button variant={source ? 'outline' : 'default'} onClick={folder}>
@@ -128,7 +134,7 @@ export function RejectedFiles({
       <p>{t('batch.files.rejected', { count: rejected.length })}</p>
       <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5 text-xs">
         {rejected.map((r) => (
-          <li key={r.path} className="break-all">
+          <li key={r.path} className="data break-all">
             {r.path} ({why(r.reason)})
           </li>
         ))}

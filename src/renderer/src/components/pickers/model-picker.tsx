@@ -296,7 +296,7 @@ function PriceRange({
     <div className="grid gap-1.5 rounded-md border bg-background/40 px-3 py-2">
       <div className="flex items-baseline justify-between text-xs">
         <span className="text-muted-foreground">{t('models.price.label')}</span>
-        <span className="tabular-nums">
+        <span className="data">
           {fmt(stops[lo])} – {hi === last ? `${fmt(stops[last])}+` : fmt(stops[hi])}
         </span>
       </div>
@@ -334,7 +334,7 @@ function EpisodeCost({
         output: pricePerMillion(m.pricing.completion, i18n.language)
       })}
     >
-      <span tabIndex={-1} className="tabular-nums">
+      <span tabIndex={-1} className="data">
         {t(under ? 'models.perEpisodeUnder' : 'models.perEpisode', {
           cost: value,
           minutes: REFERENCE_EPISODE.minutes

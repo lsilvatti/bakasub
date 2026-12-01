@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { MiddleTruncate } from '@renderer/components/common/middle-truncate'
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -126,7 +127,7 @@ export function BatchDetail({
                 className="h-2 flex-1"
                 aria-label={t('batch.detail.progress', { done: finished, count: total })}
               />
-              <span className="text-sm font-medium tabular-nums">{pct(fraction)}%</span>
+              <span className="data text-sm font-medium">{pct(fraction)}%</span>
             </div>
             <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
               <span>{t('batch.detail.progress', { done: finished, count: total })}</span>
@@ -210,11 +211,13 @@ function FileRow({ job: j }: { job: Job }): React.JSX.Element {
       className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-1.5 px-3 py-2.5 text-sm hover:bg-accent/60"
     >
       <span className="flex min-w-0 items-center gap-2">
-        <span className="min-w-0 flex-1 truncate" title={j.source}>
-          {baseName(j.source)}
-        </span>
+        <MiddleTruncate
+          text={baseName(j.source)}
+          title={j.source}
+          className="data flex-1 text-xs"
+        />
         {running ? (
-          <span className="shrink-0 text-xs text-primary tabular-nums">{pct(f)}%</span>
+          <span className="shrink-0 text-xs data text-primary">{pct(f)}%</span>
         ) : (
           <StatusPill status={j.status} />
         )}
@@ -226,7 +229,7 @@ function FileRow({ job: j }: { job: Job }): React.JSX.Element {
           <span>{j.step ? t(`jobs.step.${j.step}`) : t('jobs.status.running')}</span>
         ) : null}
         {running && j.progress.translation ? (
-          <span>
+          <span className="data">
             {t('jobs.lines', {
               done: j.progress.translation.done,
               count: j.progress.translation.total
@@ -234,7 +237,7 @@ function FileRow({ job: j }: { job: Job }): React.JSX.Element {
           </span>
         ) : null}
         {cost ? (
-          <span>
+          <span className="data">
             {t(j.result?.usage ? 'jobs.finalCost' : 'jobs.cost', {
               value: formatUsd(cost, i18n.language)
             })}

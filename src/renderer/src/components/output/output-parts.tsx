@@ -92,7 +92,7 @@ export function NamePreview({
         {names.map((n) => (
           <li key={n} className="flex min-w-0 items-center gap-2 text-sm">
             <FileText className="size-4 shrink-0 text-muted-foreground" />
-            <code className="min-w-0 break-all font-mono">{n}</code>
+            <code className="min-w-0 break-all data">{n}</code>
           </li>
         ))}
       </ul>

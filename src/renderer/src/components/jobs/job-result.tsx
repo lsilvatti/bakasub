@@ -54,7 +54,7 @@ export function JobResult({
         <div className="grid gap-1">
           <span className="text-xs text-muted-foreground">{t('jobs.outputs')}</span>
           {r.outputs.map((o) => (
-            <span key={o} className="flex items-center gap-2 text-sm break-all">
+            <span key={o} className="data flex items-center gap-2 text-sm break-all">
               <FileCheck2 className="size-4 shrink-0 text-success" />
               <span className="min-w-0">
                 {o === r.subtitle ? (
@@ -71,18 +71,18 @@ export function JobResult({
       {r?.preflight ? (
         <CostComparison estimate={r.preflight} usage={r.usage} status={job.status} />
       ) : r?.usage ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="data text-sm text-muted-foreground">
           {t('jobs.costCompare.line', { actual: `US$ ${formatUsd(r.usage.cost, i18n.language)}` })}
           {r.usage.costIncomplete ? ` · ${t('jobs.costIncomplete')}` : ''}
         </p>
       ) : null}
       {funnel ? (
-        <p className="text-xs text-muted-foreground">
+        <p className="data text-xs text-muted-foreground">
           <LineFunnelInline funnel={funnel} />
         </p>
       ) : null}
       {r?.lineRetry ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="data text-sm text-muted-foreground">
           {[
             t('jobs.lineRetry', { count: r.lineRetry.lines, translated: r.lineRetry.translated }),
             ...(r.lineRetry.usage?.requests
@@ -143,14 +143,16 @@ export function FailedLines({ lines }: { lines: readonly FailedLine[] }): React.
             className="grid min-w-0 gap-0.5 rounded px-2 py-1.5 text-xs odd:bg-muted/40"
           >
             <span className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
-              {l.location ? <span>{t('coverage.line', { line: l.location.line })}</span> : null}
+              {l.location ? (
+                <span className="data">{t('coverage.line', { line: l.location.line })}</span>
+              ) : null}
               {l.location?.startMs !== undefined ? (
-                <span>{formatTimecode(l.location.startMs)}</span>
+                <span className="data">{formatTimecode(l.location.startMs)}</span>
               ) : null}
               <span className="text-warning">{t(`coverage.reason.${l.reason}`)}</span>
             </span>
             {l.excerpt ? (
-              <code className="font-mono break-words whitespace-pre-wrap text-foreground/90">
+              <code className="data break-words whitespace-pre-wrap text-foreground/90">
                 {l.excerpt}
               </code>
             ) : (

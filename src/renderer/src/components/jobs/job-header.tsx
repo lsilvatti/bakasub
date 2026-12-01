@@ -31,7 +31,7 @@ export function JobHeader({ job }: { job: Job }): React.JSX.Element {
               : `${m.title}${m.year ? ` (${m.year})` : ''}`}
           </span>
         ) : (
-          <MiddleTruncate text={job.source} className="font-mono text-sm" />
+          <MiddleTruncate text={job.source} className="data text-sm" />
         )}
       </h2>
       <p className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">

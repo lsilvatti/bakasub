@@ -92,7 +92,9 @@ export function StatusBar(): React.JSX.Element {
       )}
       {cooldown ? <Cooldown until={cooldown} /> : null}
       {cost > 0 ? (
-        <span>{t('status.sessionCost', { value: formatUsd(cost, i18n.language) })}</span>
+        <span className="data">
+          {t('status.sessionCost', { value: formatUsd(cost, i18n.language) })}
+        </span>
       ) : null}
       <Link
         to="/settings"

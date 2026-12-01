@@ -69,7 +69,7 @@ export function ChoicesLine({
           : t('jobs.setup.notRecorded')}
       </span>
       {separator}
-      <span className="font-mono">
+      <span className="data">
         {setup.sourceLang ? (
           code(setup.sourceLang)
         ) : (

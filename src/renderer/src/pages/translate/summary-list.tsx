@@ -64,7 +64,7 @@ export function SummaryList<S extends string>({
                 >
                   <span className="text-[11px] text-muted-foreground">{r.label}</span>
                   <span className="flex items-baseline gap-1.5 text-sm">
-                    <span className="truncate" title={r.value}>
+                    <span className={cn('truncate', r.mono && 'data text-xs')} title={r.value}>
                       {r.value}
                     </span>
                     {r.action ? (
@@ -75,7 +75,10 @@ export function SummaryList<S extends string>({
                     ) : null}
                   </span>
                   {r.detail ? (
-                    <span className="truncate text-xs text-muted-foreground" title={r.detail}>
+                    <span
+                      className={cn('truncate text-xs text-muted-foreground', r.mono && 'data')}
+                      title={r.detail}
+                    >
                       {r.detail}
                     </span>
                   ) : null}

@@ -58,7 +58,7 @@ export function ExtractFilesStep({
           <ul className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-1.5">
             {skipped.map((r) => (
               <li key={r.item.path} className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="min-w-0 flex-1 break-all">{r.item.relPath}</span>
+                <span className="data min-w-0 flex-1 break-all">{r.item.relPath}</span>
                 <span className="text-muted-foreground" title={r.item.error}>
                   {t(`batch.problem.${skipProblem(r.item)}`)}
                 </span>

@@ -4,6 +4,7 @@ import { BrushCleaning, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { Job } from '@shared/ipc-contract'
+import { MiddleTruncate } from '@renderer/components/common/middle-truncate'
 import { WaitLabel } from '@renderer/components/common/wait-label'
 import { ResizableAside } from '@renderer/components/common/resizable-aside'
 import { JobDetail } from '@renderer/components/jobs/job-detail'
@@ -20,7 +21,7 @@ import {
 } from '@renderer/data/jobs'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { episodeCode } from '@renderer/lib/episode'
-import { formatUsd } from '@renderer/lib/format'
+import { baseName, formatUsd } from '@renderer/lib/format'
 import { cn } from '@renderer/lib/utils'
 import { StatusPill } from '@renderer/components/jobs/status-pill'
 
@@ -93,7 +94,9 @@ export function QueuePage(): React.JSX.Element {
                 >
                   {t(`queue.filters.${f}`)}
                   {count > 0 && f !== 'all' ? (
-                    <span className={cn('ml-1', f === 'attention' && 'text-warning')}>{count}</span>
+                    <span className={cn('data ml-1', f === 'attention' && 'text-warning')}>
+                      {count}
+                    </span>
                   ) : null}
                 </button>
               )
@@ -116,9 +119,11 @@ export function QueuePage(): React.JSX.Element {
                   )}
                 >
                   <span className="flex min-w-0 items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium" title={j.source}>
-                      {j.source}
-                    </span>
+                    <MiddleTruncate
+                      text={baseName(j.source)}
+                      title={j.source}
+                      className="data flex-1 text-xs font-medium"
+                    />
                     <StatusPill status={j.status} />
                   </span>
                   {j.media ? (
@@ -144,9 +149,9 @@ export function QueuePage(): React.JSX.Element {
                   ) : (
                     <span className="text-[11px] text-muted-foreground">
                       {t(`jobs.kind.${j.kind}`)}
-                      {costOf(j) !== undefined
-                        ? ` · US$ ${formatUsd(costOf(j)!, i18n.language)}`
-                        : ''}
+                      {costOf(j) !== undefined ? (
+                        <span className="data">{` · US$ ${formatUsd(costOf(j)!, i18n.language)}`}</span>
+                      ) : null}
                     </span>
                   )}
                 </button>

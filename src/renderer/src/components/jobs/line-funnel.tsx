@@ -32,9 +32,7 @@ export function LineFunnelList({
                 <span className="font-normal"> {t('lineCount.list.copiesHint')}</span>
               ) : null}
             </span>
-            <span className="font-mono tabular-nums">
-              {count === null ? '—' : formatInt(count, i18n.language)}
-            </span>
+            <span className="data">{count === null ? '—' : formatInt(count, i18n.language)}</span>
           </li>
         ))}
       </ul>
@@ -66,9 +64,5 @@ export function LineFunnelInline({
       : t('lineCount.inline.file', { count: funnel.file })
   const parts = funnel.parts.map(({ stage, count }) => t(`lineCount.inline.${stage}`, { count }))
   const changed = funnel.changed ? [t('lineCount.inline.changed', { count: funnel.changed })] : []
-  return (
-    <span className="font-mono tabular-nums">
-      {[file, ...parts, ...changed, ...extra].join(' · ')}
-    </span>
-  )
+  return <span className="data">{[file, ...parts, ...changed, ...extra].join(' · ')}</span>
 }

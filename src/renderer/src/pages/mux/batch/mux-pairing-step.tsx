@@ -67,7 +67,7 @@ export function MuxPairingStep({
                 key={s.path}
                 className="grid gap-1.5 sm:grid-cols-[minmax(0,1fr)_16rem_auto] sm:items-center"
               >
-                <span className="min-w-0 break-all text-xs" title={s.path}>
+                <span className="data min-w-0 break-all text-xs" title={s.path}>
                   {s.relPath}
                 </span>
                 <VideoSelect
@@ -124,7 +124,7 @@ export function MuxPairingStep({
                     className="grid gap-1.5 text-xs sm:grid-cols-[minmax(0,1fr)_16rem] sm:items-center"
                   >
                     <span className="min-w-0 break-all">
-                      {r.video.relPath}{' '}
+                      <span className="data">{r.video.relPath}</span>{' '}
                       <span className="text-muted-foreground">
                         ({t('muxBatch.pairing.noSubtitle')})
                       </span>
@@ -144,7 +144,7 @@ export function MuxPairingStep({
               <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
                 {leftOut.map((r) => (
                   <li key={r.video.path} className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="min-w-0 flex-1 break-all">{r.video.relPath}</span>
+                    <span className="data min-w-0 flex-1 break-all">{r.video.relPath}</span>
                     <Button
                       size="sm"
                       variant="ghost"
@@ -162,7 +162,7 @@ export function MuxPairingStep({
               <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
                 {view.ignored.map((s) => (
                   <li key={s.path} className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="min-w-0 flex-1 break-all">{s.relPath}</span>
+                    <span className="data min-w-0 flex-1 break-all">{s.relPath}</span>
                     <Button
                       size="sm"
                       variant="ghost"
@@ -199,7 +199,7 @@ function VideoCard({
   const full = r.subs.length >= MAX_SUBS_PER_VIDEO
   return (
     <Collapsible
-      title={<span className="break-all">{r.video.relPath}</span>}
+      title={<span className="data break-all">{r.video.relPath}</span>}
       badge={rowOverLimit(r) ? <Badge tone="warning">{t('muxBatch.pairing.max')}</Badge> : null}
       summary={t('muxBatch.pairing.count', { count: r.subs.length })}
       defaultOpen={defaultOpen}
@@ -263,7 +263,7 @@ function SubRow({
     >
       <div className="flex items-center gap-2">
         {failed ? <OctagonAlert className="size-4 shrink-0 text-destructive" aria-hidden /> : null}
-        <span className="min-w-0 flex-1 break-all text-sm font-medium" title={s.file.path}>
+        <span className="data min-w-0 flex-1 break-all text-sm font-medium" title={s.file.path}>
           {s.file.relPath}
         </span>
         {s.matchedBy === 'episode' ? (
@@ -358,7 +358,7 @@ function VideoSelect({
             value={r.video.path}
             disabled={r.video.path !== value && r.subs.length >= MAX_SUBS_PER_VIDEO}
           >
-            {r.video.relPath}
+            <span className="data">{r.video.relPath}</span>
           </SelectItem>
         ))}
       </SelectContent>
@@ -386,7 +386,7 @@ function SubSelect({
       <SelectContent>
         {subs.map((s) => (
           <SelectItem key={s.path} value={s.path}>
-            {s.relPath}
+            <span className="data">{s.relPath}</span>
           </SelectItem>
         ))}
       </SelectContent>

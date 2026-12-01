@@ -63,3 +63,8 @@ export function formatBytes(bytes: number, lang: string): string {
   const n = new Intl.NumberFormat(lang, { maximumFractionDigits: i === 0 ? 0 : 1 }).format(v)
   return `${n} ${units[i]}`
 }
+
+/** Last segment of a file path, for either separator. */
+export function baseName(path: string): string {
+  return path.split(/[\\/]/).pop() ?? path
+}

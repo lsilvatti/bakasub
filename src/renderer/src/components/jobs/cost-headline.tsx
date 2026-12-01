@@ -16,7 +16,7 @@ export function CostHeadline({
   return (
     <div className="grid gap-0.5">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn('text-3xl font-semibold', amount && 'font-mono tabular-nums')}>{value}</p>
+      <p className={cn('text-3xl font-semibold', amount && 'data')}>{value}</p>
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   )

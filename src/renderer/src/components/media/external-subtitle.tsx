@@ -60,7 +60,7 @@ export function ExternalSubtitle({
           ) : (
             <Globe className="size-4 shrink-0" />
           )}
-          <span className="min-w-0 flex-1 truncate font-medium" title={value.name}>
+          <span className="data min-w-0 flex-1 truncate font-medium" title={value.name}>
             {value.name}
           </span>
           {value.language ? <Badge>{languageName(value.language, i18n.language)}</Badge> : null}

@@ -36,13 +36,13 @@ export function JobProgress({ job, now }: { job: Job; now?: number }): React.JSX
               : t('jobs.status.running')}
         </span>
         {tr ? (
-          <span className="text-muted-foreground">
+          <span className="data text-muted-foreground">
             {t('jobs.lines', { done: tr.done, count: tr.total })}
             {eta ? ` · ${t(eta.key, eta)}` : ''}
           </span>
         ) : null}
         {p.cost ? (
-          <span className="ml-auto text-xs text-muted-foreground">
+          <span className="data ml-auto text-xs text-muted-foreground">
             {t('jobs.cost', { value: formatUsd(p.cost, i18n.language) })}
           </span>
         ) : null}

@@ -56,7 +56,7 @@ export function CostComparison({
     <div className="grid gap-1">
       <p
         className={cn(
-          'text-sm text-muted-foreground',
+          'data text-sm text-muted-foreground',
           v.kind === 'above' && 'font-medium text-warning',
           v.kind === 'below' && 'font-medium text-success'
         )}

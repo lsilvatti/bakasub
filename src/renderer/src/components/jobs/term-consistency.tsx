@@ -251,7 +251,7 @@ function IgnoredTerms({ terms }: { terms: readonly TermVariation[] }): React.JSX
             <span className="text-muted-foreground">
               {t('termConsistency.glossaryIgnored', { target: term.glossaryTarget })}
             </span>
-            <span className="min-w-0 truncate font-mono text-muted-foreground">
+            <span className="min-w-0 truncate data text-muted-foreground">
               {term.variants.map((v) => `${v.text} ×${v.cues}`).join(', ')}
             </span>
           </li>
@@ -301,7 +301,7 @@ function TermRow({
                 aria-label={t('termConsistency.choose', { term: term.term, target: v.text })}
                 onClick={() => onChoose(v.text)}
                 className={cn(
-                  'flex shrink-0 items-center gap-1.5 rounded border px-2 py-0.5 font-mono',
+                  'flex shrink-0 items-center gap-1.5 rounded border px-2 py-0.5 data',
                   selected
                     ? 'border-primary bg-primary-soft text-primary'
                     : 'border-transparent text-foreground hover:bg-muted'
@@ -319,7 +319,7 @@ function TermRow({
               {v.kept ? <Badge>{t('termConsistency.kept')}</Badge> : null}
               {ex ? (
                 <span
-                  className="min-w-0 flex-1 truncate text-muted-foreground"
+                  className="data min-w-0 flex-1 truncate text-muted-foreground"
                   title={`${ex.source}\n→ ${ex.translation}`}
                 >
                   {formatTimecode(ex.startMs)} · {ex.translation}

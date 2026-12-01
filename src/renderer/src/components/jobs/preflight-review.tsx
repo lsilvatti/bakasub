@@ -71,9 +71,7 @@ export function PreflightReview({
       ) : (
         <>
           <Cost kind={kind} estimate={e} />
-          <p className="font-mono text-sm text-muted-foreground tabular-nums">
-            {aiFunnelLine(e.lines, t)}
-          </p>
+          <p className="data text-sm text-muted-foreground">{aiFunnelLine(e.lines, t)}</p>
         </>
       )}
 
@@ -116,7 +114,7 @@ export function PreflightReview({
             cacheSkipped={e.memory === 'skip'}
           />
           <div className="grid gap-1 text-xs text-muted-foreground">
-            <p className="font-mono tabular-nums">
+            <p className="data">
               {[
                 `${t('preflight.tokens')}: ${t('preflight.tokensIn', {
                   low: formatInt(e.tokens.input.low, i18n.language),
