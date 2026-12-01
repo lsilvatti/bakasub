@@ -48,7 +48,9 @@ export function useTranslations(locale: Locale = defaultLocale) {
 
 /** Fills `{name}` placeholders of a translated string. */
 export function format(template: string, vars: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (match, name: string) => (name in vars ? String(vars[name]) : match))
+  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+    name in vars ? String(vars[name]) : match
+  )
 }
 
 export type { TranslationKey }
