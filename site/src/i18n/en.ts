@@ -22,7 +22,8 @@ export const en = {
   'download.windows': 'Download for Windows (.exe)',
   'download.linux': 'Download for Linux (.AppImage)',
   'download.others': 'Other versions',
-  'download.mobile': 'BakaSub is a desktop app for Windows and Linux: open this page on your computer to download it.',
+  'download.mobile':
+    'BakaSub is a desktop app for Windows and Linux: open this page on your computer to download it.',
   'download.version': 'Version {version}',
   'hero.source': 'View source',
   'hero.platforms': 'Windows x64 · Linux x64 · Free and open source',
@@ -39,11 +40,13 @@ export const en = {
   'screenshots.wizard.caption': 'Translation wizard',
   'screenshots.wizard.alt': 'The translation wizard picking a subtitle track from an .mkv file.',
   'screenshots.cost.caption': 'Cost estimate',
-  'screenshots.cost.alt': 'Preflight screen with token count, cache hit rate and the estimated cost.',
+  'screenshots.cost.alt':
+    'Preflight screen with token count, cache hit rate and the estimated cost.',
   'screenshots.queue.caption': 'Job queue',
   'screenshots.queue.alt': 'The job queue with translations running, waiting and finished.',
   'screenshots.tmdb.caption': 'TMDB context',
-  'screenshots.tmdb.alt': 'Media context fetched from TMDB, with the backdrop and synopsis of the episode.',
+  'screenshots.tmdb.alt':
+    'Media context fetched from TMDB, with the backdrop and synopsis of the episode.',
   'screenshots.presets.caption': 'Presets & glossary',
   'screenshots.presets.alt': 'A translation preset with its glossary rules.',
   'footer.license': 'Free and open source software, licensed under',
@@ -76,13 +79,15 @@ export const en = {
   'features.tags.body':
     'Only the text goes to the model: timestamps, styles and tags come back exactly where they were.',
   'features.privacy.title': 'No account, no telemetry',
-  'features.privacy.body': 'Your key, cache and logs stay on your machine. The video is never uploaded.',
+  'features.privacy.body':
+    'Your key, cache and logs stay on your machine. The video is never uploaded.',
   'pipeline.kicker': 'How it works',
   'pipeline.title': 'Three steps, one job',
   'pipeline.lead':
     'Use each step on its own or run them all in one go. A subtitle file alone goes straight to translation.',
   'pipeline.extract.title': 'Extract',
-  'pipeline.extract.body': 'Pick a text subtitle track from the .mkv and pull it out with mkvtoolnix.',
+  'pipeline.extract.body':
+    'Pick a text subtitle track from the .mkv and pull it out with mkvtoolnix.',
   'pipeline.translate.title': 'Translate',
   'pipeline.translate.body':
     'The text lines go to the OpenRouter model you chose, with neighboring lines as context. Lines already in the cache are not sent again.',
@@ -95,7 +100,8 @@ export const en = {
   'privacy.lead':
     'BakaSub is a desktop app, not a service. There is nothing to sign up for and nothing reports back to the author.',
   'privacy.account.title': 'No account',
-  'privacy.account.body': 'Install it and bring your own OpenRouter key. You pay OpenRouter directly for what you translate.',
+  'privacy.account.body':
+    'Install it and bring your own OpenRouter key. You pay OpenRouter directly for what you translate.',
   'privacy.telemetry.title': 'No telemetry',
   'privacy.telemetry.body':
     'Logs stay on your machine. The exported log file hides your API key and replaces your home folder with ~.',
@@ -105,11 +111,12 @@ export const en = {
   'privacy.sentTitle': 'What does leave your computer',
   'privacy.sent.openrouter':
     'OpenRouter receives the subtitle text to translate with neighboring lines as context, your notes, the preset instructions and glossary, and the TMDB synopsis if you include it. Timestamps and tags are not sent.',
-  'privacy.sent.tmdb': 'TMDB receives the title parsed from the file name, only if you add a TMDB key.',
+  'privacy.sent.tmdb':
+    'TMDB receives the title parsed from the file name, only if you add a TMDB key.',
   'privacy.sent.opensubtitles':
     'OpenSubtitles, only if you add its key and open its search, receives the title, season and episode parsed from the file name, a fingerprint of the video (its size and a checksum of its first and last 64 KiB) and, if you signed in, your account credentials.',
   'privacy.sent.github':
-    'GitHub is contacted to check for app updates and to read the manifest of the mkvtoolnix and ffmpeg downloads. The tools come from their publishers\' sites and are checked against the SHA-256 in that manifest.',
+    "GitHub is contacted to check for app updates and to read the manifest of the mkvtoolnix and ffmpeg downloads. The tools come from their publishers' sites and are checked against the SHA-256 in that manifest.",
   'privacy.guideLink': 'Read the full privacy notes in the user guide'
 } as const
 

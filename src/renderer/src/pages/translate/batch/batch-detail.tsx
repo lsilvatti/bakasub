@@ -4,18 +4,23 @@ import { AlertTriangle, Coins } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { Batch, Job } from '@shared/ipc-contract'
+import { LineFunnelInline } from '@renderer/components/jobs/line-funnel'
+import { lineFunnel } from '@renderer/components/jobs/line-funnel-counts'
 import { StatusPill } from '@renderer/components/jobs/status-pill'
 import { Button } from '@renderer/components/ui/button'
 import { Progress } from '@renderer/components/ui/tabs'
 import { useBatch, useBatchAction } from '@renderer/data/batches'
-import { isTerminal, useJobs } from '@renderer/data/jobs'
+import { useJobs } from '@renderer/data/jobs'
 import { errorMessage } from '@renderer/i18n/error-message'
-import { formatInt, formatUsd } from '@renderer/lib/format'
+import { batchTitle } from '@renderer/lib/batch-title'
+import { formatUsd } from '@renderer/lib/format'
 import { StepBar } from '../step-bar'
 import {
   batchCounts,
   batchFraction,
   batchPhase,
+  batchRunStep,
+  finishedCount,
   jobFraction,
   type BatchPhase
 } from './batch-progress'
@@ -33,28 +38,36 @@ type RunStep = BatchStep | 'review' | 'run'
 export function BatchRun({
   id,
   steps,
-  onAnother
+  onAnother,
+  sectionRef
 }: {
   id: string
   steps: readonly BatchStep[]
   onAnother: () => void
+  /** The card, focused when the wizard moves here. */
+  sectionRef?: React.Ref<HTMLElement>
 }): React.JSX.Element {
   const { t } = useTranslation()
   const jobs = (useJobs().data ?? []).filter((j) => j.batchId === id)
   const phase = batchPhase(jobs)
   const all: RunStep[] = [...steps, 'review', 'run']
-  const current: RunStep = phase === 'review' ? 'review' : 'run'
+  const current: RunStep = batchRunStep(jobs)
   return (
     <>
       <StepBar
         steps={all}
         current={current}
         label={(s) => t(`batch.steps.${s}`)}
-        done={(s) => s !== current || phase === 'done'}
+        done={(s) => all.indexOf(s) < all.indexOf(current)}
         reachable={() => false}
         onGo={() => undefined}
       />
-      <section className="mx-auto grid grid-cols-[minmax(0,1fr)] w-full max-w-3xl min-w-0 rounded-xl border bg-card/92 p-5">
+      <section
+        ref={sectionRef}
+        tabIndex={-1}
+        aria-label={t(`batch.steps.${current}`)}
+        className="mx-auto grid grid-cols-[minmax(0,1fr)] w-full max-w-3xl min-w-0 rounded-xl border bg-card/92 p-5"
+      >
         <BatchDetail id={id} jobs={jobs} phase={phase} onAnother={onAnother} />
       </section>
     </>
@@ -83,13 +96,13 @@ export function BatchDetail({
   const total = batch.total || jobs.length
   const c = batchCounts(jobs)
   const fraction = batchFraction(jobs)
-  const finished = jobs.filter((j) => isTerminal(j.status)).length
+  const finished = finishedCount(jobs)
   const awaiting = jobs.filter((j) => j.status === 'awaiting-confirmation')
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-5">
       <header className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-2">
-        <h2 className="text-base font-semibold break-all">{batch.name}</h2>
+        <h2 className="text-base font-semibold break-all">{batchTitle(batch, t)}</h2>
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {t(`batch.detail.phase.${awaiting.length ? 'awaiting' : phase}`)}
         </p>
@@ -97,13 +110,13 @@ export function BatchDetail({
           <Progress
             value={fraction}
             className="h-2 flex-1"
-            aria-label={t('batch.detail.progress', { done: finished, total })}
+            aria-label={t('batch.detail.progress', { done: finished, count: total })}
           />
           <span className="text-sm font-medium tabular-nums">{pct(fraction)}%</span>
         </div>
         <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span>{t('batch.detail.progress', { done: finished, total })}</span>
-          {(['estimating', 'awaiting', 'translating', 'failed'] as const).map((k) =>
+          <span>{t('batch.detail.progress', { done: finished, count: total })}</span>
+          {(['estimating', 'awaiting', 'translating', 'failed', 'cancelled'] as const).map((k) =>
             c[k] ? (
               <span key={k} className={k === 'failed' ? 'text-destructive' : undefined}>
                 {t(`batch.detail.count.${k}`, { count: c[k] })}
@@ -205,23 +218,20 @@ function CostReview({
                 {baseName(j.source)}
               </span>
               <span className="text-right font-medium tabular-nums">
-                {e ? costLabel(e, t) : '—'}
+                {e ? costLabel(e, t, i18n.language) : '—'}
               </span>
               <span className="col-span-2 text-xs text-muted-foreground">
-                {e
-                  ? [
-                      t('batch.review.lines', {
-                        count: e.lines.toTranslate,
-                        n: formatInt(e.lines.toTranslate, i18n.language)
-                      }),
-                      e.lines.cached > 0
-                        ? t('preflight.cachedLines', { count: e.lines.cached })
-                        : null,
-                      t('preflight.parts', { count: e.lines.chunks })
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')
-                  : t('batch.review.noEstimate')}
+                {e ? (
+                  <LineFunnelInline
+                    funnel={lineFunnel(e.lines)}
+                    extra={[
+                      ...(e.lines.chunks ? [t('preflight.parts', { count: e.lines.chunks })] : []),
+                      ...(e.memory === 'skip' ? [t('preflight.cacheSkipped')] : [])
+                    ]}
+                  />
+                ) : (
+                  t('batch.review.noEstimate')
+                )}
               </span>
             </li>
           )
@@ -232,8 +242,8 @@ function CostReview({
         <p className="text-sm">
           {pf?.cost
             ? t('batch.detail.cost', {
-                low: formatUsd(pf.cost.low),
-                high: formatUsd(pf.cost.high)
+                low: formatUsd(pf.cost.low, i18n.language),
+                high: formatUsd(pf.cost.high, i18n.language)
               })
             : t('batch.detail.costUnknown')}
           {pf?.approximate ? (
@@ -259,18 +269,26 @@ function CostReview({
   )
 }
 
-function costLabel(e: NonNullable<NonNullable<Job['result']>['preflight']>, t: TFunction): string {
+function costLabel(
+  e: NonNullable<NonNullable<Job['result']>['preflight']>,
+  t: TFunction,
+  lang: string
+): string {
   const free = e.model.pricing?.prompt === 0 && e.model.pricing.completion === 0
-  if (e.lines.toTranslate === 0) return t('batch.review.nothing')
+  if (e.lines.toTranslate === 0)
+    return t(e.lines.cached > 0 ? 'batch.review.nothing' : 'batch.review.empty')
   if (free) return t('preflight.free')
   return e.cost
-    ? t('preflight.costRange', { low: formatUsd(e.cost.low), high: formatUsd(e.cost.high) })
+    ? t('preflight.costRange', {
+        low: formatUsd(e.cost.low, lang),
+        high: formatUsd(e.cost.high, lang)
+      })
     : t('batch.review.dynamic')
 }
 
 /** One file: name, work, and either its live step + progress or its final state. */
 function FileRow({ job: j }: { job: Job }): React.JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const running = j.status === 'running'
   const f = jobFraction(j)
   const failed = j.result?.failedLines?.length ?? 0
@@ -291,7 +309,8 @@ function FileRow({ job: j }: { job: Job }): React.JSX.Element {
           <StatusPill status={j.status} />
         )}
       </span>
-      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+      {/* An empty line would push the file name off the middle of its row. */}
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground empty:hidden">
         {j.media ? <span className="max-w-full truncate text-violet">{j.media.title}</span> : null}
         {running ? (
           <span>{j.step ? t(`jobs.step.${j.step}`) : t('jobs.status.running')}</span>
@@ -300,13 +319,15 @@ function FileRow({ job: j }: { job: Job }): React.JSX.Element {
           <span>
             {t('jobs.lines', {
               done: j.progress.translation.done,
-              total: j.progress.translation.total
+              count: j.progress.translation.total
             })}
           </span>
         ) : null}
         {cost ? (
           <span>
-            {t(j.result?.usage ? 'jobs.finalCost' : 'jobs.cost', { value: formatUsd(cost) })}
+            {t(j.result?.usage ? 'jobs.finalCost' : 'jobs.cost', {
+              value: formatUsd(cost, i18n.language)
+            })}
           </span>
         ) : null}
         {failed ? (

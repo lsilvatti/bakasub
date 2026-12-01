@@ -27,13 +27,21 @@ const developmentOrder = [
   'site.md'
 ]
 
+interface SidebarGroup {
+  label: string
+  items: { slug: string }[]
+}
+
 /** Starlight sidebar: two groups built from the files on disk, so a new doc can never be orphaned. */
-export function docsSidebar() {
+export function docsSidebar(): SidebarGroup[] {
   const files = listDocFiles()
   const missing = [...guideFiles, ...developmentOrder].filter((name) => !files.includes(name))
-  if (missing.length > 0) throw new Error(`[docs] sidebar lists files missing from docs/: ${missing.join(', ')}`)
-  const rest = files.filter((name) => !guideFiles.includes(name) && !developmentOrder.includes(name))
-  const item = (name: string) => ({ slug: docIdFor(name) })
+  if (missing.length > 0)
+    throw new Error(`[docs] sidebar lists files missing from docs/: ${missing.join(', ')}`)
+  const rest = files.filter(
+    (name) => !guideFiles.includes(name) && !developmentOrder.includes(name)
+  )
+  const item = (name: string): { slug: string } => ({ slug: docIdFor(name) })
   return [
     { label: 'Guide', items: guideFiles.map(item) },
     { label: 'Development', items: [...developmentOrder, ...rest].map(item) }

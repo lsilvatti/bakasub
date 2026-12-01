@@ -37,7 +37,12 @@ interface GitHubRelease {
   assets: GitHubAsset[]
 }
 
-const fallback: ReleaseInfo = { version: null, windows: links.releases, linux: links.releases, resolved: false }
+const fallback: ReleaseInfo = {
+  version: null,
+  windows: links.releases,
+  linux: links.releases,
+  resolved: false
+}
 
 async function fetchLatest(): Promise<ReleaseInfo> {
   try {
@@ -54,7 +59,8 @@ async function fetchLatest(): Promise<ReleaseInfo> {
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     const release = (await res.json()) as GitHubRelease
     // `/releases/latest` already skips drafts and prereleases; checked again in case that ever changes.
-    if (release.draft || release.prerelease) throw new Error('latest release is a draft or prerelease')
+    if (release.draft || release.prerelease)
+      throw new Error('latest release is a draft or prerelease')
 
     const windows = release.assets.find((a) => /-setup\.exe$/i.test(a.name))
     const linux = release.assets.find((a) => /\.AppImage$/i.test(a.name))
@@ -67,7 +73,9 @@ async function fetchLatest(): Promise<ReleaseInfo> {
       resolved: true
     }
   } catch (error) {
-    console.warn(`[release] could not resolve the latest release, linking to /releases: ${String(error)}`)
+    console.warn(
+      `[release] could not resolve the latest release, linking to /releases: ${String(error)}`
+    )
     return fallback
   }
 }

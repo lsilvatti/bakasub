@@ -90,7 +90,7 @@ export interface TranslateDeps {
 
 export interface TranslateProgress {
   readonly phase: 'lookup' | 'translating'
-  /** Linhas a traduzir já resolvidas (traduzidas ou falhas). */
+  /** Linhas já resolvidas (do cache, traduzidas ou falhas); termina igual a `total`. */
   readonly done: number
   /** Total de linhas traduzíveis do documento. */
   readonly total: number
@@ -217,7 +217,7 @@ export async function translateDocument<F>(
     if (idx !== undefined) failedIdx.add(idx)
     done++
   }
-  let done = 0
+  let done = lookup.hits.size
   let completed = 0
   let phase: TranslateProgress['phase'] = 'lookup'
 

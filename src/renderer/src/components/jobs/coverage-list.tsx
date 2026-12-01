@@ -1,13 +1,13 @@
 import { useState } from 'react'
-import { AlertTriangle, Info } from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { CoverageReport } from '@shared/ipc-contract'
 import { Button } from '@renderer/components/ui/button'
 import { formatTimecode as time } from '@renderer/lib/format'
 
 /**
- * What will not go to the AI: `untranslated` lines are listed (the user should look at them);
- * `skipped` ones (nothing to translate) are only counted, with an opt-in list.
+ * Which lines will not go to the AI: `untranslated` ones are listed (the user should look at
+ * them); `skipped` ones (nothing to translate) only on request. The counts are in the line funnel.
  */
 export function CoverageList({ report }: { report: CoverageReport }): React.JSX.Element | null {
   const { t } = useTranslation()
@@ -15,6 +15,7 @@ export function CoverageList({ report }: { report: CoverageReport }): React.JSX.
   const { untranslated, skipped } = report.totals
   if (untranslated === 0 && skipped === 0) return null
   const entries = report.entries.filter((e) => showSkipped || e.status === 'untranslated')
+  const wanted = untranslated + (showSkipped ? skipped : 0)
 
   return (
     <section className="grid gap-2" aria-label={t('coverage.heading')}>
@@ -22,13 +23,7 @@ export function CoverageList({ report }: { report: CoverageReport }): React.JSX.
         {untranslated > 0 ? (
           <span className="flex items-center gap-1.5 text-warning">
             <AlertTriangle className="size-4" />
-            {t('coverage.summaryUntranslated', { count: untranslated })}
-          </span>
-        ) : null}
-        {skipped > 0 ? (
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <Info className="size-4" />
-            {t('coverage.summarySkipped', { count: skipped })}
+            {t('coverage.keptHeading')}
           </span>
         ) : null}
         {skipped > 0 ? (
@@ -52,17 +47,19 @@ export function CoverageList({ report }: { report: CoverageReport }): React.JSX.
                 <span className={e.severity === 'warn' ? 'text-warning' : ''}>
                   {t(`coverage.reason.${e.reason}`)}
                 </span>
-                <span className="ml-auto">
-                  {e.outcome === 'omitted' ? t('coverage.omitted') : t('coverage.kept')}
-                </span>
+                {e.outcome === 'omitted' ? (
+                  <span className="ml-auto">{t('coverage.omitted')}</span>
+                ) : null}
               </span>
               <code className="truncate font-mono text-foreground/90">{e.excerpt}</code>
             </li>
           ))}
         </ul>
       ) : null}
-      {report.truncated ? (
-        <p className="text-xs text-muted-foreground">{t('coverage.truncated')}</p>
+      {report.truncated && entries.length < wanted ? (
+        <p className="text-xs text-muted-foreground">
+          {t('coverage.truncated', { shown: entries.length, total: wanted })}
+        </p>
       ) : null}
     </section>
   )

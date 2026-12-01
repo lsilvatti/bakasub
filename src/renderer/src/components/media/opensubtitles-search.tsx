@@ -3,6 +3,7 @@ import { Download, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { SubtitleSearchRequest, SubtitleSearchResult } from '@shared/ipc-contract'
+import { parseReleaseName } from '@shared/release-name'
 import { GuideDialog } from '@renderer/components/common/guide-dialog'
 import { KeyForm } from '@renderer/components/forms/key-form'
 import { Badge } from '@renderer/components/ui/badge'
@@ -121,26 +122,33 @@ function SearchBody({
   const [languages, setLanguages] = useState<string[] | null>(null)
   const langs = languages ?? known
   const [request, setRequest] = useState<SubtitleSearchRequest | null>(null)
-  const search = useSubtitleSearch(request ?? { videoPath, languages: known })
+  const current = request ?? { videoPath, languages: known }
+  const search = useSubtitleSearch(current)
   const download = useSubtitleDownload()
 
+  // Until the search answers (or if it fails), the form shows what the file name says.
+  const fromName = parseReleaseName(videoPath)
+  const searched = search.data ?? { ...fromName, query: fromName.title }
   const shown = {
-    query: query ?? search.data?.query ?? '',
-    season: season ?? (search.data?.season !== undefined ? String(search.data.season) : ''),
-    episode: episode ?? (search.data?.episode !== undefined ? String(search.data.episode) : '')
+    query: query ?? searched.query,
+    season: season ?? String(searched.season ?? ''),
+    episode: episode ?? String(searched.episode ?? '')
   }
 
   const submit = (e: FormEvent): void => {
     e.preventDefault()
     const s = toNumber(shown.season)
     const ep = toNumber(shown.episode)
-    setRequest({
+    const next: SubtitleSearchRequest = {
       videoPath,
       ...(shown.query.trim() ? { query: shown.query.trim() } : {}),
       languages: langs,
       ...(s !== undefined ? { season: s } : {}),
       ...(ep !== undefined ? { episode: ep } : {})
-    })
+    }
+    // An identical request keeps its query key, so a failed one is only retried when asked.
+    if (search.isError && JSON.stringify(next) === JSON.stringify(current)) void search.refetch()
+    else setRequest(next)
   }
 
   const toggle = (tag: string): void =>

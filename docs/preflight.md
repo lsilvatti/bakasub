@@ -20,6 +20,26 @@ It simulates the real requests with the **same production code**: Job Memory loo
 - **Tokenizer** (`token-counter.ts`): `js-tiktoken` `o200k_base` (pure JS, lazily loaded). Exact only for models whose `architecture.tokenizer` is `GPT`; for every other family the result is `approximate: true` and the range widens to `low × 0.8 … base × 1.15 × 1.2`.
 - **Cost**: tokens × `pricing` from the model catalog (USD per token, refreshed when older than 24 h). `pricing: null` (dynamic price) → `cost: null`; auto-confirm never applies then. The estimate records the price used and the catalog date.
 
+## Line count
+
+One funnel, with the same names on every screen (`components/jobs/line-funnel-counts.ts`):
+
+| Part                 | Field (`estimate.lines`) | en / pt-BR                           |
+| -------------------- | ------------------------ | ------------------------------------ |
+| lines in the file    | sum of the parts         | Lines in the file / Falas no arquivo |
+| nothing to translate | `skipped`                | Nothing to translate / Sem texto     |
+| kept as is           | `untranslated`           | Kept as is / Mantidas                |
+| from the cache       | `cached`                 | From the cache / Do cache            |
+| repeats              | `copies`                 | Repeats / Repetidas                  |
+| sent to the AI       | `toTranslate`            | Sent to the AI / Para a IA           |
+
+- `total = cached + toTranslate + copies` is the number of translatable lines and equals `CoverageReport.totals.translatable`: the estimator and `analyzeCoverage` ask the same `classify` about the same document, and blocks the parser could not read are never translatable (checked with real SRT and ASS files, with and without broken blocks). So the lines in the file are `skipped + untranslated + total = cues + unreadable blocks`.
+- The `Preflighter` copies `totals.skipped` and `totals.untranslated` into the estimate, so the batch review and the result add up without the coverage report. Estimates saved before these fields show the lines in the file as "—"; the single review fills them from the stored coverage.
+- Zero parts are not shown. The review lists the funnel (`LineFunnelList`) once; batch rows and the result write it in one line (`LineFunnelInline`). The coverage list shows which lines are left out, without counting them again; when `entries` was cut at 500 it says how many of the requested lines are listed.
+- Nothing to send (`toTranslate: 0`) says why: everything came from the cache, or the file has no line to translate.
+- The result uses what the job really did: `result.cache.hits` and `result.cache.copies` (`misses` includes the copies) replace the estimated parts, so it can differ from the review when the cache changed in between. No funnel for jobs that did not finish translating or did not record `copies`.
+- Progress counts translatable lines: `done` starts at the cache hits and ends at `total`.
+
 ## Decision
 
 | Condition                                                                      | Decision             |
@@ -28,7 +48,7 @@ It simulates the real requests with the **same production code**: Job Memory loo
 | setting `preflight.autoConfirmBelowUsd` set and `cost.high` below it (per job) | `auto-confirmed`     |
 | otherwise                                                                      | `needs-confirmation` |
 
-A job whose lines are all in the cache still stops for review (unless the threshold applies): the screen says nothing will be sent to the AI and shows the coverage.
+A job with nothing to send (all lines in the cache, or none to translate) still stops for review (unless the threshold applies): the screen says nothing will be sent to the AI, why, and shows the line count.
 
 **Ignore saved translations.** The job's `memory` (`spec.memory`, see [`job-memory.md`](./job-memory.md)) goes into `Preflighter.run`. With `skip`, the lookup returns no hits, so the estimate has `lines.cached: 0` and the full cost (same numbers as a cold cache), and `estimate.memory: 'skip'` makes the review say "cache ignored". Estimates of older jobs have no `memory`.
 
@@ -40,7 +60,7 @@ A job whose lines are all in the cache still stops for review (unless the thresh
 
 ## Results
 
-- `job.result.preflight`: `PreflightEstimate` (model and price, `approximate`, lines total/cached/to translate/chunks, `memory`, input/output token ranges, cost range, decision). Small enough for `jobs:list`.
+- `job.result.preflight`: `PreflightEstimate` (model and price, `approximate`, lines total/cached/to translate/copies/chunks/skipped/untranslated, `memory`, input/output token ranges, cost range, decision). Small enough for `jobs:list`.
 - **Estimated vs actual** (`CostComparison`, `components/jobs/cost-comparison.tsx`, in `JobResult`): `result.preflight.cost` next to `result.usage.cost`, both persisted in `jobs.result`, so the comparison survives restarts and is the same from the wizard or the queue. A retry nulls `result` and (see above) re-estimates, so the new comparison never mixes two attempts. The verdict (`costVerdict`, `cost-verdict.ts`) uses the whole range: `within` (bounds included, 1e-6 tolerance), `below` / `above` with the % from the nearest bound (none when that bound is 0). No verdict for a free model (`free`), dynamic pricing (`unavailable`, `cost: null`), a failed/cancelled/interrupted job (`unfinished`: actual cost up to where it stopped) or `costIncomplete` with the known part still within range (`partial`: shown as "at least"; a known part already above `high` is still `above`). When the estimate counted cached lines it says so (`lines.cached`), or that the cache was ignored (`memory: 'skip'`).
 - `jobs:preflight(id)`: the estimate plus the full `CoverageReport` (what will not be translated, where and why; capped at 500 entries) and `prompt: PromptSummary`.
 - `PromptSummary` (`src/main/jobs/steps/prompt-summary.ts`): the exact system prompt the `translate` step will send (same `buildSystemPrompt` and inputs, so it is deterministic), its o200k token count, and which blocks went in: glossary entries, preset style, TMDB details, episode synopsis, user notes, plus `media.unavailable` when the user chose TMDB context that could not be fetched. Stored in `artifacts.preflight.prompt`; absent on jobs created before it existed. The job detail shows it both in the review and after the job ends.

@@ -42,7 +42,7 @@ Your wizard state survives switching pages. Closing the app does not lose jobs: 
 
 #### Searching OpenSubtitles
 
-The search needs your own free OpenSubtitles API key (Settings → Keys; the in-app guide shows how to get one, and the search dialog asks for it the first time). It starts on its own from the file: a fingerprint of the video plus the title, season and episode read from the file name. You can change the title, numbers and languages and search again.
+The search needs your own free OpenSubtitles API key (Settings → Keys; the in-app guide shows how to get one, and the search dialog asks for it the first time). It starts on its own from the file: a fingerprint of the video plus the title, season and episode read from the file name. Those fields are filled in as soon as the dialog opens. You can change the title, numbers and languages and search again.
 
 - **Made for this file** marks subtitles made for this exact video file: their timing matches. Other results match by title and may be out of sync; BakaSub does not adjust timing.
 - **Machine translated** results are a poor source to translate from.
@@ -58,9 +58,9 @@ Pick a folder (optionally including subfolders) or several files. The app scans 
 
 Before anything is billed, each translation stops at **awaiting confirmation** and shows:
 
-- lines in total, from cache, and to translate; number of requests and tokens;
+- one **line count** that adds up: lines in the file, nothing to translate, kept as is, from the cache, repeats (identical lines, translated once) and sent to the AI; parts with no lines are not shown. Then the number of requests and tokens;
 - an estimated **cost range** (for a model with dynamic pricing only tokens are shown), the model and the date of the price catalog; a note when the model uses a different tokenizer (the estimate is approximate);
-- a **coverage report**: what will _not_ be translated and why (lines with no letters such as `♪♪`, ASS drawings, karaoke lines, unreadable blocks, text that looks like an internal marker). Untranslated lines are kept as they are, never silently dropped;
+- a **coverage report**: which lines will _not_ be translated and why (lines with no letters such as `♪♪`, ASS drawings, karaoke lines, unreadable blocks, text that looks like an internal marker). Untranslated lines are kept as they are, never silently dropped;
 - for subtitle files, the detected **encoding** and its confidence, and syntax problems found in the file (and which were fixed automatically on export).
 
 You can set a threshold in Settings → General to continue without asking when the maximum estimated cost is below a value. Jobs awaiting confirmation survive restarts.

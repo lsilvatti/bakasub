@@ -16,20 +16,30 @@ function setup(root: HTMLElement): void {
   let active = 0
 
   const render = (): void => {
-    dots.forEach((dot, i) => (i === active ? dot.setAttribute('aria-current', 'true') : dot.removeAttribute('aria-current')))
+    dots.forEach((dot, i) =>
+      i === active ? dot.setAttribute('aria-current', 'true') : dot.removeAttribute('aria-current')
+    )
     prev.disabled = active === 0
     next.disabled = active === slides.length - 1
   }
   const goTo = (index: number): void => {
     const target = slides[Math.max(0, Math.min(slides.length - 1, index))]
-    track.scrollTo({ left: target.offsetLeft, behavior: reducedMotion.matches ? 'instant' : 'smooth' })
+    track.scrollTo({
+      left: target.offsetLeft,
+      behavior: reducedMotion.matches ? 'instant' : 'smooth'
+    })
   }
 
   prev.addEventListener('click', () => goTo(active - 1))
   next.addEventListener('click', () => goTo(active + 1))
   dots.forEach((dot, i) => dot.addEventListener('click', () => goTo(i)))
   root.addEventListener('keydown', (event) => {
-    const moves: Record<string, number> = { ArrowLeft: active - 1, ArrowRight: active + 1, Home: 0, End: slides.length - 1 }
+    const moves: Record<string, number> = {
+      ArrowLeft: active - 1,
+      ArrowRight: active + 1,
+      Home: 0,
+      End: slides.length - 1
+    }
     if (!(event.key in moves) || event.altKey || event.ctrlKey || event.metaKey) return
     event.preventDefault()
     goTo(moves[event.key])
@@ -37,7 +47,8 @@ function setup(root: HTMLElement): void {
 
   const observer = new IntersectionObserver(
     (entries) => {
-      for (const entry of entries) if (entry.isIntersecting) active = slides.indexOf(entry.target as HTMLElement)
+      for (const entry of entries)
+        if (entry.isIntersecting) active = slides.indexOf(entry.target as HTMLElement)
       render()
     },
     { root: track, threshold: 0.6 }

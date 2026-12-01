@@ -7,7 +7,6 @@
  * Writes 1600x1000 PNGs (16:10, the carousel frame) to `site/public/screenshots/`. Each scene
  * starts from a fresh page, so they are independent and can be run alone with `--only`.
  */
-/* eslint-disable @typescript-eslint/explicit-function-return-type -- plain JS: no type syntax */
 import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

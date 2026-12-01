@@ -180,6 +180,14 @@ describe('download', () => {
     await expect(gone.service.download(5)).rejects.toMatchObject({ code: 'NETWORK' })
     expect(existsSync(gone.cacheDir)).toBe(false)
   })
+
+  it('a 5xx on the download link is the service being down', async () => {
+    const down = setup({ status: 503 })
+    await expect(down.service.download(5)).rejects.toMatchObject({
+      code: 'OPENSUBTITLES_UNAVAILABLE'
+    })
+    expect(existsSync(down.cacheDir)).toBe(false)
+  })
 })
 
 describe('download redirects', () => {

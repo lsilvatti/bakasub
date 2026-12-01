@@ -45,7 +45,7 @@ describe('TranslationTimeline', () => {
 
   it('legenda só com o que aparece; lanes contadas quando há mais de uma', () => {
     render(<TranslationTimeline timeline={base} done={66} />)
-    for (const label of ['Translated', 'From cache', 'In progress', 'Not translated'])
+    for (const label of ['Translated', 'From the cache', 'In progress', 'Not translated'])
       expect(screen.getByText(label)).toBeTruthy()
     expect(screen.getByText('2 in parallel')).toBeTruthy()
     cleanup()
@@ -56,7 +56,7 @@ describe('TranslationTimeline', () => {
         done={65}
       />
     )
-    expect(screen.queryByText('From cache')).toBeNull()
+    expect(screen.queryByText('From the cache')).toBeNull()
     expect(screen.queryByText('Not translated')).toBeNull()
     expect(screen.queryByText(/in parallel/)).toBeNull()
   })

@@ -4,6 +4,8 @@ import type { FailedLine, Job } from '@shared/ipc-contract'
 import { formatTimecode, formatUsd } from '@renderer/lib/format'
 import { CostComparison } from './cost-comparison'
 import { JobError } from './job-error'
+import { LineFunnelInline } from './line-funnel'
+import { resultFunnel } from './line-funnel-counts'
 import { TermConsistency } from './term-consistency'
 
 /**
@@ -11,8 +13,9 @@ import { TermConsistency } from './term-consistency'
  * lines and warnings, or the error.
  */
 export function JobResult({ job }: { job: Job }): React.JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const r = job.result
+  const funnel = r ? resultFunnel(r) : null
   const failed =
     job.status === 'failed' || job.status === 'cancelled' || job.status === 'interrupted'
   const Icon = failed
@@ -51,11 +54,16 @@ export function JobResult({ job }: { job: Job }): React.JSX.Element {
           ))}
         </div>
       ) : null}
+      {funnel ? (
+        <p className="text-xs text-muted-foreground">
+          <LineFunnelInline funnel={funnel} />
+        </p>
+      ) : null}
       {r?.preflight ? (
         <CostComparison estimate={r.preflight} usage={r.usage} status={job.status} />
       ) : r?.usage ? (
         <p className="text-xs text-muted-foreground">
-          {t('jobs.finalCost', { value: formatUsd(r.usage.cost) })}
+          {t('jobs.finalCost', { value: formatUsd(r.usage.cost, i18n.language) })}
           {r.usage.costIncomplete ? ` · ${t('jobs.costIncomplete')}` : ''}
         </p>
       ) : null}

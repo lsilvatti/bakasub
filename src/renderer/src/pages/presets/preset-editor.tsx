@@ -5,11 +5,13 @@ import { toast } from 'sonner'
 import type { Preset } from '@shared/ipc-contract'
 import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
+import { DecimalInput } from '@renderer/components/ui/decimal-input'
 import { Dialog, DialogClose, DialogContent, DialogFooter } from '@renderer/components/ui/dialog'
 import { Field } from '@renderer/components/ui/field'
 import { Input, Textarea } from '@renderer/components/ui/input'
 import { useDeletePreset, useDuplicatePreset, useSavePreset } from '@renderer/data/presets'
 import { errorMessage } from '@renderer/i18n/error-message'
+import { formatDecimal, parseDecimal } from '@renderer/lib/format'
 import { copyName, mediaTypeLabel, presetLabel } from '@renderer/lib/preset-labels'
 import { GlossaryEditor } from './glossary-editor'
 import {
@@ -41,14 +43,22 @@ export function PresetEditor({
   onSaved: (p: Preset) => void
   onDeleted: () => void
 }): React.JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const label = preset ? presetLabel(preset, t) : ''
   // Built-ins are shown in the app language (read-only anyway).
   const initial = preset
     ? preset.builtin
-      ? { ...draftOf(preset), name: label, mediaType: mediaTypeLabel(preset.mediaType, t) }
-      : draftOf(preset)
-    : { ...emptyDraft, mediaType: t('mediaTypes.series') }
+      ? {
+          ...draftOf(preset, i18n.language),
+          name: label,
+          mediaType: mediaTypeLabel(preset.mediaType, t)
+        }
+      : draftOf(preset, i18n.language)
+    : {
+        ...emptyDraft,
+        temperature: formatDecimal(parseDecimal(emptyDraft.temperature), i18n.language),
+        mediaType: t('mediaTypes.series')
+      }
   const [draft, setDraft] = useState<PresetDraft>(initial)
   const [touched, setTouched] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -156,14 +166,13 @@ export function PresetEditor({
           error={show('temperature')}
           help={t('help.temperature')}
         >
-          <Input
-            type="number"
+          <DecimalInput
             min={0}
             max={2}
             step={0.05}
             value={draft.temperature}
             readOnly={readOnly}
-            onChange={(e) => set({ temperature: e.target.value })}
+            onValueChange={(temperature) => set({ temperature })}
           />
         </Field>
       </div>
@@ -177,7 +186,7 @@ export function PresetEditor({
         label={t('presets.field.prompt')}
         help={t('help.prompt')}
         hint={t('presets.field.promptHint', {
-          count: draft.prompt.length,
+          used: draft.prompt.length,
           max: PRESET_LIMITS.prompt
         })}
         error={show('prompt')}

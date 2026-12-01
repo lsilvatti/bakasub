@@ -9,6 +9,7 @@ import { suggestPreset } from '@renderer/lib/preset-suggestion'
 import { useSettings } from '@renderer/data/settings'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { usePageReducer, usePageState } from '@renderer/lib/page-state'
+import { useStepFocus } from '@renderer/lib/use-step-focus'
 import { StepBar } from '../step-bar'
 import { BatchBackdrop } from './batch-backdrop'
 import { BatchRun } from './batch-detail'
@@ -113,6 +114,7 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
   const step = steps.includes(state.step) ? state.step : 'files'
   const index = steps.indexOf(step)
   const last = index === steps.length - 1
+  const stepTitle = useStepFocus<HTMLHeadingElement>(batchId ? 'job' : step)
   const valid = (s: BatchStep): boolean =>
     batchStepValid(s, { rows, grouping, options: state.options, defaults })
   const reachable = (s: BatchStep): boolean => batchCanGo({ ...state, step }, steps, s, valid)
@@ -163,6 +165,7 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
           <BatchRun
             id={batchId}
             steps={steps}
+            sectionRef={stepTitle}
             onAnother={() => {
               setBatchId(null)
               dispatch({ type: 'reset' })
@@ -183,7 +186,12 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
                 className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-4 rounded-xl border bg-card/92 p-5"
                 aria-labelledby="batch-step"
               >
-                <h2 id="batch-step" className="text-base font-semibold">
+                <h2
+                  ref={stepTitle}
+                  tabIndex={-1}
+                  id="batch-step"
+                  className="text-base font-semibold"
+                >
                   {t(`batch.${step}.heading`)}
                 </h2>
                 {step === 'files' ? (

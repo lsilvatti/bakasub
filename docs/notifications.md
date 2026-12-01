@@ -19,7 +19,7 @@ Wiring lives in `src/main/index.ts`: the job module's `emit` forwards each event
 - **Settings**: `notifications.enabled` (general) and one switch per category, `notifications.job`, `notifications.batch`, `notifications.update`. A category only applies with the general switch on. All default to `true`. Read on every notification, so a change applies immediately.
 - **Single jobs** (`batchId === null`): one notification per transition into `completed`, `completed-with-warnings`, `failed` or `awaiting-confirmation`. `jobs:progress` repeats the status on every progress tick, so the notifier keeps the last status per job and ignores repeats. A retry (`queued`/`running`) re-arms it.
 - **Batches**: jobs that belong to a batch never notify on their own. After each transition of one of its jobs the notifier reads the batch (`BatchService.get`):
-  - `state: 'finished'` → one "Batch finished" (or "with failures" when `failed + interrupted > 0`) with `ok of total` in the body. A batch whose jobs were all cancelled is not notified (the user did it).
+  - `state: 'finished'` → one "Batch finished" (or "with failures" when `failed + interrupted > 0`) with `ok of total` in the body. An unnamed batch (`name: null`) is called "N files" in the app language. A batch whose jobs were all cancelled is not notified (the user did it).
   - not finished, no `queued`/`running` job and at least one `awaiting-confirmation` → one "Confirm the batch cost".
   - A job of the batch going back to `queued`/`running` (retry, confirmation) re-arms both.
   - Handling is serialized (a promise chain), so two jobs finishing together see the batch once.

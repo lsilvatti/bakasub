@@ -148,7 +148,7 @@ describe('Settings', () => {
   it('advanced: quota, seconds stored as ms, restore defaults', async () => {
     const { update, reset } = setup()
     await tab('Advanced')
-    expect(await screen.findByText('12 of 1000 requests used')).toBeTruthy()
+    expect(await screen.findByText('12 of 1,000 requests used')).toBeTruthy()
     const base = screen.getByLabelText('First wait between attempts')
     await userEvent.clear(base)
     await userEvent.type(base, '2')

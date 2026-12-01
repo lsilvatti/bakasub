@@ -68,7 +68,7 @@ export const translateStep: Step = async (ctx) => {
     file: { ...(await fileArtifact(out)), format: id },
     failedLines: describeFailures(doc, result.failed),
     usage: result.usage,
-    cache: result.cache,
+    cache: { ...result.cache, copies: result.copies },
     consistency
   }
 }

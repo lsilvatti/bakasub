@@ -51,6 +51,7 @@ const codes = {
   OPENSUBTITLES_KEY_MISSING: 'Add an OpenSubtitles API key in Settings to search for subtitles.',
   OPENSUBTITLES_QUOTA:
     'The OpenSubtitles download limit for today was reached. Try again tomorrow, or sign in to your account in Settings for a bigger limit.',
+  OPENSUBTITLES_UNAVAILABLE: 'OpenSubtitles is down right now. Try again later.',
   URL_NOT_ALLOWED: 'This link cannot be opened from BakaSub.',
   UPDATE_UNSUPPORTED: 'Updates are only installed on an AppImage or the Windows installer.',
   UPDATE_NOT_READY: 'No update is ready to install.',

@@ -15,7 +15,9 @@ export function extractTitle(markdown: string): string | undefined {
  */
 export function extractDescription(markdown: string, maxLength = 200): string | undefined {
   const blocks = markdown.split(/\n\s*\n/).map((block) => block.trim())
-  const paragraph = blocks.find((block) => block !== '' && !/^(#|```|[-*+] |\d+\. |\||>|<)/.test(block))
+  const paragraph = blocks.find(
+    (block) => block !== '' && !/^(#|```|[-*+] |\d+\. |\||>|<)/.test(block)
+  )
   if (!paragraph) return undefined
   const text = paragraph
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
@@ -43,7 +45,9 @@ export function repoDocsLoader(): Loader {
       inner.load({
         ...context,
         // Generic in TData upstream; the glob loader only passes frontmatter objects, hence the cast.
-        parseData: async <TData extends Record<string, unknown>>(props: Parameters<typeof context.parseData<TData>>[0]) => {
+        parseData: async <TData extends Record<string, unknown>>(
+          props: Parameters<typeof context.parseData<TData>>[0]
+        ) => {
           const filePath = props.filePath
           const markdown = filePath ? await readFile(filePath, 'utf8') : ''
           const data: Record<string, unknown> = {

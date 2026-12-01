@@ -99,6 +99,26 @@ describe('ActivityNotifier: single jobs', () => {
 })
 
 describe('ActivityNotifier: batches', () => {
+  it('a batch of loose files is named in the app language, singular for 1', async () => {
+    let batch: BatchView = {
+      id: 'b1',
+      name: null,
+      total: 1,
+      counts: { 'awaiting-confirmation': 1 },
+      state: 'active'
+    }
+    const { notifier, sent } = setup({ jobs: { a: 'b1' }, batch: () => batch, lang: 'pt-BR' })
+    notifier.onJobEvent(ev('a', 'awaiting-confirmation'))
+    await notifier.idle()
+    batch = { ...batch, counts: { completed: 1 }, state: 'finished' }
+    notifier.onJobEvent(ev('a', 'completed'))
+    await notifier.idle()
+    expect(sent.map((s) => s.body)).toEqual([
+      '1 arquivo: 1 arquivo aguarda você',
+      '1 arquivo: 1 de 1 concluído'
+    ])
+  })
+
   it('one aggregated notification when the batch finishes, none per file', async () => {
     let batch: BatchView = {
       id: 'b1',

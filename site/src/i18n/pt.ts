@@ -23,7 +23,8 @@ export const pt = {
   'download.windows': 'Baixar para Windows (.exe)',
   'download.linux': 'Baixar para Linux (.AppImage)',
   'download.others': 'Outras versões',
-  'download.mobile': 'O BakaSub é um app desktop para Windows e Linux: abra esta página no computador para baixá-lo.',
+  'download.mobile':
+    'O BakaSub é um app desktop para Windows e Linux: abra esta página no computador para baixá-lo.',
   'download.version': 'Versão {version}',
   'hero.source': 'Ver código-fonte',
   'hero.platforms': 'Windows x64 · Linux x64 · Software livre e de código aberto',
@@ -37,13 +38,16 @@ export const pt = {
   'carousel.goTo': 'Mostrar captura {index}',
   'carousel.placeholder': 'Captura de tela em breve.',
   'screenshots.wizard.caption': 'Assistente de tradução',
-  'screenshots.wizard.alt': 'O assistente de tradução escolhendo uma faixa de legenda de um arquivo .mkv.',
+  'screenshots.wizard.alt':
+    'O assistente de tradução escolhendo uma faixa de legenda de um arquivo .mkv.',
   'screenshots.cost.caption': 'Estimativa de custo',
-  'screenshots.cost.alt': 'Tela de preflight com a contagem de tokens, a taxa de acerto do cache e o custo estimado.',
+  'screenshots.cost.alt':
+    'Tela de preflight com a contagem de tokens, a taxa de acerto do cache e o custo estimado.',
   'screenshots.queue.caption': 'Fila de jobs',
   'screenshots.queue.alt': 'A fila de jobs com traduções em andamento, aguardando e concluídas.',
   'screenshots.tmdb.caption': 'Contexto do TMDB',
-  'screenshots.tmdb.alt': 'Contexto de mídia buscado no TMDB, com o backdrop e a sinopse do episódio.',
+  'screenshots.tmdb.alt':
+    'Contexto de mídia buscado no TMDB, com o backdrop e a sinopse do episódio.',
   'screenshots.presets.caption': 'Presets e glossário',
   'screenshots.presets.alt': 'Um preset de tradução com as regras do glossário.',
   'footer.license': 'Software livre e de código aberto, sob a licença',
@@ -76,13 +80,15 @@ export const pt = {
   'features.tags.body':
     'Só o texto vai ao modelo: timestamps, estilos e tags voltam exatamente onde estavam.',
   'features.privacy.title': 'Sem conta, sem telemetria',
-  'features.privacy.body': 'Sua chave, o cache e os logs ficam na sua máquina. O vídeo nunca é enviado.',
+  'features.privacy.body':
+    'Sua chave, o cache e os logs ficam na sua máquina. O vídeo nunca é enviado.',
   'pipeline.kicker': 'Como funciona',
   'pipeline.title': 'Três etapas, um job',
   'pipeline.lead':
     'Use cada etapa separada ou rode tudo de uma vez. Um arquivo de legenda sozinho vai direto para a tradução.',
   'pipeline.extract.title': 'Extrair',
-  'pipeline.extract.body': 'Escolha uma faixa de legenda em texto do .mkv e extraia com o mkvtoolnix.',
+  'pipeline.extract.body':
+    'Escolha uma faixa de legenda em texto do .mkv e extraia com o mkvtoolnix.',
   'pipeline.translate.title': 'Traduzir',
   'pipeline.translate.body':
     'As linhas de texto vão para o modelo do OpenRouter que você escolheu, com as linhas vizinhas como contexto. Linhas que já estão no cache não são enviadas de novo.',
@@ -106,7 +112,8 @@ export const pt = {
   'privacy.sentTitle': 'O que sai do seu computador',
   'privacy.sent.openrouter':
     'O OpenRouter recebe o texto das legendas a traduzir com as falas vizinhas como contexto, suas notas, as instruções do preset e o glossário, e a sinopse do TMDB se você incluí-la. Timestamps e tags não são enviados.',
-  'privacy.sent.tmdb': 'O TMDB recebe o título extraído do nome do arquivo, só se você adicionar uma chave do TMDB.',
+  'privacy.sent.tmdb':
+    'O TMDB recebe o título extraído do nome do arquivo, só se você adicionar uma chave do TMDB.',
   'privacy.sent.opensubtitles':
     'O OpenSubtitles, só se você adicionar a chave dele e abrir a busca, recebe o título, a temporada e o episódio extraídos do nome do arquivo, uma impressão digital do vídeo (o tamanho e um checksum dos primeiros e últimos 64 KiB) e, se você entrou na conta, suas credenciais.',
   'privacy.sent.github':

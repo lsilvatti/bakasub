@@ -30,9 +30,9 @@ const external = /^([a-z][a-z\d+.-]*:|\/\/|#|\/)/i
  * Absolute URLs, root paths and `#anchors` are left alone. Heading ids follow github-slugger on
  * both sides, so in-page anchors keep working.
  */
-export function remarkRepoDocs({ base }: Options) {
+export function remarkRepoDocs({ base }: Options): (tree: Node, file: File) => void {
   const docsBase = `${base.replace(/\/+$/, '')}/`
-  const pageUrl = (fileName: string) => `${docsBase}${docIdFor(fileName)}/`
+  const pageUrl = (fileName: string): string => `${docsBase}${docIdFor(fileName)}/`
 
   const rewrite = (url: string, fromDir: string): string => {
     if (external.test(url)) return url
@@ -49,15 +49,20 @@ export function remarkRepoDocs({ base }: Options) {
     const fromDir = dirname(filePath)
 
     const first = tree.children?.findIndex((node) => node.type !== 'yaml' && node.type !== 'toml')
-    if (first !== undefined && first >= 0 && tree.children?.[first]?.type === 'heading' && tree.children[first].depth === 1) {
+    if (
+      first !== undefined &&
+      first >= 0 &&
+      tree.children?.[first]?.type === 'heading' &&
+      tree.children[first].depth === 1
+    ) {
       tree.children.splice(first, 1)
     }
 
-    const visit = (node: Node) => {
-      if ((node.type === 'link' || node.type === 'definition') && node.url) node.url = rewrite(node.url, fromDir)
+    const visit = (node: Node): void => {
+      if ((node.type === 'link' || node.type === 'definition') && node.url)
+        node.url = rewrite(node.url, fromDir)
       node.children?.forEach(visit)
     }
     visit(tree)
   }
 }
-

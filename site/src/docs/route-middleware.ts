@@ -10,7 +10,13 @@ export const onRequest = defineRouteMiddleware((context) => {
   const { head } = context.locals.starlightRoute
   for (const { tag, attrs } of head) {
     // Starlight emits `rel="shortcut icon"` pointing at `/favicon.svg`.
-    if (tag === 'link' && attrs && String(attrs.rel ?? '').split(/\s+/).includes('icon')) {
+    if (
+      tag === 'link' &&
+      attrs &&
+      String(attrs.rel ?? '')
+        .split(/\s+/)
+        .includes('icon')
+    ) {
       attrs.rel = 'icon'
       attrs.href = iconUrl
       attrs.type = 'image/svg+xml'

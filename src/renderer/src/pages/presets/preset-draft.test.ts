@@ -12,6 +12,30 @@ describe('preset draft', () => {
     })
   })
 
+  it('the temperature is written in the app language and read with a comma or a dot', () => {
+    const preset = {
+      id: 'c1',
+      builtin: false,
+      name: 'X',
+      mediaType: 'series',
+      temperature: 0.4,
+      prompt: '',
+      glossary: [],
+      copiedFrom: null,
+      createdAt: null
+    }
+    expect(draftOf(preset, 'pt-BR').temperature).toBe('0,4')
+    expect(draftOf(preset, 'en').temperature).toBe('0.4')
+    for (const temperature of ['0,7', '0.7']) {
+      const draft = { ...emptyDraft, name: 'X', temperature }
+      expect(validateDraft(draft)).toEqual({})
+      expect(toInput(draft).temperature).toBe(0.7)
+    }
+    expect(validateDraft({ ...emptyDraft, name: 'X', temperature: '2,5' })).toEqual({
+      temperature: 'range'
+    })
+  })
+
   it('glossary rows need a source and a target or a rule', () => {
     const e = validateDraft({
       ...emptyDraft,
@@ -27,17 +51,20 @@ describe('preset draft', () => {
 
   it('round-trips a preset and trims, dropping empty optional fields', () => {
     const input = toInput({
-      ...draftOf({
-        id: 'c1',
-        builtin: false,
-        name: ' Anime ',
-        mediaType: 'anime',
-        temperature: 0.3,
-        prompt: 'Keep it casual. ',
-        glossary: [{ source: 'Himmel', target: 'Himmel' }],
-        copiedFrom: null,
-        createdAt: null
-      })
+      ...draftOf(
+        {
+          id: 'c1',
+          builtin: false,
+          name: ' Anime ',
+          mediaType: 'anime',
+          temperature: 0.3,
+          prompt: 'Keep it casual. ',
+          glossary: [{ source: 'Himmel', target: 'Himmel' }],
+          copiedFrom: null,
+          createdAt: null
+        },
+        'en'
+      )
     })
     expect(input).toEqual({
       name: 'Anime',
@@ -49,7 +76,7 @@ describe('preset draft', () => {
     expect(
       isValid(
         validateDraft(
-          draftOf({ ...input, id: 'x', builtin: false, copiedFrom: null, createdAt: null })
+          draftOf({ ...input, id: 'x', builtin: false, copiedFrom: null, createdAt: null }, 'pt-BR')
         )
       )
     ).toBe(true)

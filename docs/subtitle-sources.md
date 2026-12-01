@@ -73,9 +73,9 @@ Every request sends `User-Agent: BakaSub v<version>`, which the API requires. It
 `subtitles:search` takes the video path, the languages, and optionally `query`, `season` and `episode`. It sends two requests in parallel:
 
 1. One by movie hash, which is the file size plus a 64-bit sum of the first and last 64 KiB. A result the API confirms for that hash was made for this exact release, so its timing matches.
-2. One by title. It uses the user's query when there is one. Otherwise it uses the title, season and episode parsed from the file name (`media-context/release-name.ts`).
+2. One by title. It uses the user's query when there is one. Otherwise it uses the title, season and episode parsed from the file name (`src/shared/release-name.ts`).
 
-The service merges the results by file id. A result counts as a hash match ("Made for this file") only when its `moviehash_match` is `true`; coming from the hash search is not enough, and an item with the field `false` or absent gets neither the badge nor the ranking boost. In the live API (2026-11-30) every item of a hash search with hits had `true`, title searches omit the field, and no `false` item was observed. The service orders the results by hash match, then human over machine translation, then trusted uploader, then download count. The response includes what was searched, so the form can show it and the user can refine it.
+The service merges the results by file id. A result counts as a hash match ("Made for this file") only when its `moviehash_match` is `true`; coming from the hash search is not enough, and an item with the field `false` or absent gets neither the badge nor the ranking boost. In the live API (2026-11-30) every item of a hash search with hits had `true`, title searches omit the field, and no `false` item was observed. The service orders the results by hash match, then human over machine translation, then trusted uploader, then download count. The response includes what was searched, so the form can show it and the user can refine it. The form does not depend on that response: the renderer runs the same parser on the video path, so title, season and episode are filled while the search is running and stay there if it fails. Pressing Search again with unchanged fields retries a failed search.
 
 Query parameters are sent lower-cased and sorted, because the API redirects otherwise. Searching spends no download quota. A file smaller than 64 KiB has no hash and is searched by title only.
 
@@ -92,13 +92,14 @@ The local file name is built from the id. The remote file name never reaches the
 
 ### Errors
 
-| Code                        | When                                                                                                                                                           |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `OPENSUBTITLES_KEY_MISSING` | The vault has no API key. No request is made.                                                                                                                  |
-| `OPENSUBTITLES_AUTH`        | 401 or 403, after one re-login. Also 400 on `/login`, for a wrong user name or password.                                                                       |
-| `OPENSUBTITLES_QUOTA`       | 406 on `/download`. The daily download quota is used up.                                                                                                       |
-| `NETWORK`                   | Unreachable, 429 or 5xx, an unexpected response shape, a download link or redirect on another domain, a redirect without `Location`, or more than 3 redirects. |
-| `INVALID_SUBTITLE`          | The downloaded file is empty, too large or does not parse.                                                                                                     |
+| Code                        | When                                                                                                                                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OPENSUBTITLES_KEY_MISSING` | The vault has no API key. No request is made.                                                                                                                                         |
+| `OPENSUBTITLES_AUTH`        | 401 or 403, after one re-login. Also 400 on `/login`, for a wrong user name or password.                                                                                              |
+| `OPENSUBTITLES_QUOTA`       | 406 on `/download`. The daily download quota is used up.                                                                                                                              |
+| `OPENSUBTITLES_UNAVAILABLE` | 5xx from the API (`/login` included) or from the download link. The service is down.                                                                                                  |
+| `NETWORK`                   | No response, 429 or any other unhandled status, an unexpected response shape, a download link or redirect on another domain, a redirect without `Location`, or more than 3 redirects. |
+| `INVALID_SUBTITLE`          | The downloaded file is empty, too large or does not parse.                                                                                                                            |
 
 ## Known limits
 

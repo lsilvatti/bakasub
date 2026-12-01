@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import '@renderer/i18n'
 import { subtitleInspection } from '@renderer/test/fixtures'
-import { CoverageSummary, DiagnosticsList, EncodingIndicator } from './file-check'
+import { DiagnosticsList, EncodingIndicator } from './file-check'
 
 afterEach(cleanup)
 
@@ -63,22 +63,5 @@ describe('DiagnosticsList', () => {
       />
     )
     expect(screen.getByText('No parser warnings.')).toBeTruthy()
-  })
-})
-
-describe('CoverageSummary', () => {
-  it('shows translatable, skipped and untranslated lines', () => {
-    const { totals } = subtitleInspection().coverage
-    render(
-      <CoverageSummary
-        report={{
-          ...subtitleInspection().coverage,
-          totals: { ...totals, translatable: 90, skipped: 8, untranslated: 2 }
-        }}
-      />
-    )
-    expect(screen.getByText('90 of 100 lines go to the AI')).toBeTruthy()
-    expect(screen.getByText('Nothing to translate: 8')).toBeTruthy()
-    expect(screen.getByText('Will stay as is: 2')).toBeTruthy()
   })
 })

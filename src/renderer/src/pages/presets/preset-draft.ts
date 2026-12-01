@@ -1,4 +1,5 @@
 import type { GlossaryEntry, Preset, PresetInput } from '@shared/ipc-contract'
+import { formatDecimal, parseDecimal } from '@renderer/lib/format'
 
 /** Same limits as the Main's `PresetInputSchema` (it validates again). */
 export const PRESET_LIMITS = {
@@ -14,7 +15,10 @@ export const PRESET_LIMITS = {
 /** Suggested media types; the field is free text. */
 export const MEDIA_TYPE_SUGGESTIONS = ['movie', 'series', 'anime', 'documentary'] as const
 
-/** Editable form: text everywhere (the temperature too), converted on save. */
+/**
+ * Editable form: text everywhere (the temperature too, as typed in the app language), converted
+ * on save.
+ */
 export interface PresetDraft {
   name: string
   mediaType: string
@@ -31,10 +35,10 @@ export const emptyDraft: PresetDraft = {
   glossary: []
 }
 
-export const draftOf = (p: Preset): PresetDraft => ({
+export const draftOf = (p: Preset, lang: string): PresetDraft => ({
   name: p.name,
   mediaType: p.mediaType,
-  temperature: String(p.temperature),
+  temperature: formatDecimal(p.temperature, lang),
   prompt: p.prompt,
   glossary: p.glossary.map((g) => ({
     source: g.source,
@@ -61,9 +65,8 @@ export function validateDraft(d: PresetDraft): DraftErrors {
   const type = d.mediaType.trim()
   if (!type) e.mediaType = 'required'
   else if (type.length > PRESET_LIMITS.mediaType) e.mediaType = 'tooLong'
-  const temp = Number(d.temperature)
-  if (d.temperature.trim() === '' || !Number.isFinite(temp) || temp < 0 || temp > 2)
-    e.temperature = 'range'
+  const temp = parseDecimal(d.temperature)
+  if (Number.isNaN(temp) || temp < 0 || temp > 2) e.temperature = 'range'
   if (d.prompt.trim().length > PRESET_LIMITS.prompt) e.prompt = 'tooLong'
   if (d.glossary.length > PRESET_LIMITS.glossary) e.glossaryCount = true
   d.glossary.forEach((g, i) => {
@@ -87,7 +90,7 @@ export function toInput(d: PresetDraft): PresetInput {
   return {
     name: d.name.trim(),
     mediaType: d.mediaType.trim(),
-    temperature: Number(d.temperature),
+    temperature: parseDecimal(d.temperature),
     prompt: d.prompt.trim(),
     glossary: d.glossary.map((g): GlossaryEntry => {
       const target = g.target.trim()

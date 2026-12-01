@@ -4,6 +4,7 @@ import { createMemoryHistory } from '@tanstack/react-router'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import '@renderer/i18n'
 import type { Preset, PresetInput } from '@shared/ipc-contract'
 import { App } from '@renderer/app/app'
 import { createAppRouter } from '@renderer/app/router'
@@ -22,7 +23,7 @@ const series: Preset = {
   createdAt: null
 }
 
-function setup(): {
+function setup(uiLanguage: 'en' | 'pt-BR' = 'en'): {
   create: ReturnType<typeof vi.fn>
   duplicate: ReturnType<typeof vi.fn>
   remove: ReturnType<typeof vi.fn>
@@ -79,7 +80,7 @@ function setup(): {
     },
     settings: {
       apiKeyStatus: () => ok({ present: true, protection: 'os' as const }),
-      get: () => ok(onboardedSettings)
+      get: () => ok({ ...onboardedSettings, 'ui.language': uiLanguage })
     },
     presets: {
       list: async () => ok(presets),
@@ -132,6 +133,18 @@ describe('Presets', () => {
       prompt: '',
       glossary: [{ source: 'Frieren', rule: 'keep the name' }]
     })
+  })
+
+  it('temperature: shown and typed in the app language', async () => {
+    const { create } = setup('pt-BR')
+    await userEvent.click(await screen.findByRole('button', { name: 'Novo preset' }))
+    const field = screen.getByLabelText('Temperatura') as HTMLInputElement
+    expect(field.value).toBe('0,45')
+    await userEvent.clear(field)
+    await userEvent.type(field, '0.7')
+    await userEvent.type(screen.getByLabelText('Nome'), 'Anime')
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar preset' }))
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ temperature: 0.7 }))
   })
 
   it('recommends English prompts on editable presets without blocking a non-English one', async () => {

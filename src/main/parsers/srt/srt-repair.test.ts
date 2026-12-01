@@ -118,6 +118,16 @@ describe('serializeRepaired: blocos não parseados', () => {
     ])
   })
 
+  it('numera pela posição na saída, mesmo com IDs salteados (falas removidas)', () => {
+    const doc = parseSrt(
+      '1\n00:00:01,000 --> 00:00:02,000\nA\n\n2\n00:00:03,000 --> 00:00:04,000\nB\n\n3\n00:00:05,000 --> 00:00:06,000\nC\n'
+    )
+    const gapped = { ...doc, items: [doc.items[0], doc.items[2]] }
+    expect(srtFormat.serializeRepaired(gapped).text).toBe(
+      '1\n00:00:01,000 --> 00:00:02,000\nA\n\n2\n00:00:05,000 --> 00:00:06,000\nC\n'
+    )
+  })
+
   it('drop do primeiro item não deixa linhas em branco no início', () => {
     expect(repair(`lixo\n\n1\n${T1}\nA\n`, { unparsed: 'drop' }).text).toBe(`1\n${T1}\nA\n`)
   })

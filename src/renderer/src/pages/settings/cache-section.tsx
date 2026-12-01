@@ -14,7 +14,7 @@ import {
 import { ACTIVE_STATUSES, useJobs } from '@renderer/data/jobs'
 import { useMemoryStats, usePruneMemory } from '@renderer/data/memory'
 import { errorMessage } from '@renderer/i18n/error-message'
-import { formatDate, formatInt } from '@renderer/lib/format'
+import { formatDate } from '@renderer/lib/format'
 
 const SCOPES: readonly MemoryPruneScope[] = [1, 3, 7, 30, 'all']
 
@@ -44,10 +44,7 @@ export function CacheSection(): React.JSX.Element {
             <div className="grid gap-0.5">
               <p className="text-lg font-semibold">{size(stats.bytes, i18n.language)}</p>
               <p className="text-xs text-muted-foreground">
-                {t('settings.cache.entries', {
-                  count: stats.rows,
-                  n: formatInt(stats.rows, i18n.language)
-                })}
+                {t('settings.cache.entries', { count: stats.rows })}
                 {stats.oldestUsedAt
                   ? ` · ${t('settings.cache.oldest', { date: formatDate(stats.oldestUsedAt, i18n.language) })}`
                   : ''}

@@ -94,7 +94,14 @@ export class Preflighter {
         ? await this.deps.freeQuota.status(signal)
         : null
     const requests = Math.ceil(estimate.lines.chunks * REQUEST_MARGIN)
-    const withMemory = { ...estimate, memory }
+    const coverage = analyzeCoverage(input.doc)
+    // A estimativa leva a conta inteira das falas: lote e resultado não têm a cobertura.
+    const { skipped, untranslated } = coverage.totals
+    const withMemory = {
+      ...estimate,
+      lines: { ...estimate.lines, skipped, untranslated },
+      memory
+    }
     return {
       estimate: quota
         ? {
@@ -106,7 +113,7 @@ export class Preflighter {
             }
           }
         : withMemory,
-      coverage: analyzeCoverage(input.doc)
+      coverage
     }
   }
 }

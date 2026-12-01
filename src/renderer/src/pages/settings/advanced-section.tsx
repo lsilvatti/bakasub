@@ -244,7 +244,12 @@ function ParallelSettings(): React.JSX.Element {
       {starved ? (
         <p role="status" className="flex items-start gap-1.5 text-xs text-warning">
           <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
-          {t('settings.advanced.starved', { jobs, perJob, wanted, limit: paid })}
+          {t('settings.advanced.starved', {
+            count: jobs,
+            requestText: t('settings.advanced.requestCount', { count: perJob }),
+            wanted,
+            limit: paid
+          })}
         </p>
       ) : null}
     </section>

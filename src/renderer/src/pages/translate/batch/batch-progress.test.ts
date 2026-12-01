@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { Job } from '@shared/ipc-contract'
-import { batchCounts, batchFraction, batchPhase, jobFraction } from './batch-progress'
+import {
+  batchCounts,
+  batchFraction,
+  batchPhase,
+  batchRunStep,
+  finishedCount,
+  jobFraction
+} from './batch-progress'
 
 const job = (patch: Partial<Job>): Job => ({
   id: 'j',
@@ -27,50 +34,108 @@ const translating = (done: number): Job =>
     progress: { step: 'translate', translation: { done, total: 100, cached: 0 } }
   })
 
+const running = (kind: Job['kind'], step: Job['step'], stepFraction?: number): Job =>
+  job({ kind, status: 'running', step, progress: { step, stepFraction } })
+const awaiting = job({ status: 'awaiting-confirmation', step: 'preflight' })
+const completed = job({ status: 'completed' })
+const cancelled = job({ status: 'cancelled', step: 'preflight' })
+
 describe('jobFraction', () => {
-  it('moves through the steps and inside the translation', () => {
-    const extracting = job({
-      status: 'running',
-      step: 'extract',
-      progress: { step: 'extract', stepFraction: 0.5 }
-    })
-    const awaiting = job({ status: 'awaiting-confirmation', step: 'preflight' })
+  it('moves from the translation to the finished file', () => {
     const values = [
-      jobFraction(job({})),
-      jobFraction(extracting),
-      jobFraction(awaiting),
       jobFraction(translating(10)),
       jobFraction(translating(90)),
-      jobFraction(job({ status: 'completed' }))
+      jobFraction(running('pipeline', 'mux', 0.5)),
+      jobFraction(completed)
     ]
-    expect(values[0]).toBe(0)
-    expect(values[5]).toBe(1)
+    expect(values[0]).toBeGreaterThan(0)
+    expect(values.at(-1)).toBe(1)
     for (let i = 1; i < values.length; i++) expect(values[i]).toBeGreaterThan(values[i - 1])
+    expect(jobFraction(job({ status: 'completed-with-warnings' }))).toBe(1)
+  })
+
+  it('does not count the preparation of a translation, nor the wait for confirmation', () => {
+    for (const j of [
+      job({}),
+      running('pipeline', 'extract', 0.5),
+      running('translate', 'preflight'),
+      awaiting
+    ])
+      expect(jobFraction(j)).toBe(0)
+  })
+
+  it('counts the extraction when it is the job itself', () => {
+    expect(jobFraction(running('extract', 'extract', 0.5))).toBeGreaterThan(0)
+  })
+
+  it('does not count a file that ended without a result', () => {
+    for (const status of ['failed', 'cancelled', 'interrupted'] as const)
+      expect(jobFraction(job({ status }))).toBe(0)
   })
 
   it('averages the batch', () => {
-    expect(batchFraction([job({}), job({ status: 'completed' })])).toBe(0.5)
+    expect(batchFraction([awaiting])).toBe(0)
+    expect(batchFraction([cancelled])).toBe(0)
+    expect(batchFraction([cancelled, completed])).toBe(0.5)
     expect(batchFraction([])).toBe(0)
+  })
+
+  it('counts as finished only the files with a result', () => {
+    expect(
+      finishedCount([
+        completed,
+        job({ status: 'completed-with-warnings' }),
+        cancelled,
+        job({ status: 'failed' }),
+        awaiting
+      ])
+    ).toBe(2)
   })
 })
 
 describe('batchPhase', () => {
   it('review while estimating or awaiting, then run, then done', () => {
-    expect(batchPhase([job({}), job({ status: 'running', step: 'extract' })])).toBe('review')
-    expect(batchPhase([translating(5), job({ status: 'awaiting-confirmation' })])).toBe('review')
+    expect(batchPhase([job({}), running('pipeline', 'extract')])).toBe('review')
+    expect(batchPhase([translating(5), awaiting])).toBe('review')
     expect(batchPhase([translating(5), job({})])).toBe('run')
-    expect(batchPhase([job({ status: 'completed' }), job({ status: 'failed' })])).toBe('done')
+    expect(batchPhase([completed, job({ status: 'failed' })])).toBe('done')
+  })
+
+  it('is cancelled only when every file was cancelled', () => {
+    expect(batchPhase([cancelled, cancelled])).toBe('cancelled')
+    expect(batchPhase([cancelled, completed])).toBe('done')
+    expect(batchPhase([cancelled, awaiting])).toBe('review')
+  })
+
+  it('is still preparing while the jobs of a new batch have not arrived', () => {
+    expect(batchPhase([])).toBe('review')
   })
 
   it('counts each state', () => {
     expect(
       batchCounts([
         job({}),
-        job({ status: 'awaiting-confirmation' }),
+        awaiting,
         translating(1),
         job({ status: 'completed-with-warnings' }),
-        job({ status: 'cancelled' })
+        job({ status: 'failed' }),
+        job({ status: 'interrupted' }),
+        cancelled
       ])
-    ).toEqual({ estimating: 1, awaiting: 1, translating: 1, done: 1, failed: 1 })
+    ).toEqual({ estimating: 1, awaiting: 1, translating: 1, done: 1, failed: 2, cancelled: 1 })
+  })
+})
+
+describe('batchRunStep', () => {
+  it('stays on the cost review until a translation starts', () => {
+    expect(batchRunStep([awaiting])).toBe('review')
+    expect(batchRunStep([translating(5)])).toBe('run')
+    expect(batchRunStep([completed])).toBe('run')
+  })
+
+  it('a batch that ended shows where it stopped', () => {
+    expect(batchRunStep([cancelled])).toBe('review')
+    expect(batchRunStep([job({ status: 'failed', step: 'extract' })])).toBe('review')
+    expect(batchRunStep([job({ status: 'cancelled', step: 'translate' })])).toBe('run')
   })
 })

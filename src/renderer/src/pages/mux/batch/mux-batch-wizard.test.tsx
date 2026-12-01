@@ -209,7 +209,7 @@ describe('Mux several files', () => {
     // No cost step: straight to progress; the failed job shows its reason.
     expect(await screen.findByText('Muxing…')).toBeTruthy()
     expect(screen.getByText('1 waiting')).toBeTruthy()
-    expect(screen.getByText('1 failed or cancelled')).toBeTruthy()
+    expect(screen.getByText('1 failed')).toBeTruthy()
     expect(screen.getByText('This subtitle file could not be read.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Confirm all' })).toBeNull()
     expect(screen.getByRole('link', { name: /Show - 01\.mkv/ }).getAttribute('href')).toContain(

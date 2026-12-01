@@ -76,7 +76,7 @@ export function ExtractTracksStep({
               badge={blocked ? <Badge tone="warning">{t('batch.problem.no-track')}</Badge> : null}
               summary={t('extractBatch.tracks.count', {
                 selected: r.trackIds.length,
-                total: textTracks(r.item).length
+                count: textTracks(r.item).length
               })}
               defaultOpen={blocked || r.item.path === failedPath}
             >

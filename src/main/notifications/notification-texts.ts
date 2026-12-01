@@ -20,6 +20,8 @@ export interface BatchSummary {
 
 interface Texts {
   job: Record<JobNotifyStatus, string>
+  /** Batch sem nome gravado (arquivos avulsos). */
+  unnamedBatch: (total: number) => string
   batchDone: string
   batchFailed: string
   batchBody: (s: BatchSummary) => string
@@ -29,6 +31,10 @@ interface Texts {
   updateBody: (version: string) => string
 }
 
+/** Counts with the separators of the app language, not the system's. */
+const count = (n: number, lang: NotificationLanguage): string =>
+  new Intl.NumberFormat(lang).format(n)
+
 const TEXT: Record<NotificationLanguage, Texts> = {
   en: {
     job: {
@@ -37,12 +43,15 @@ const TEXT: Record<NotificationLanguage, Texts> = {
       failed: 'Job failed',
       'awaiting-confirmation': 'Confirm the cost to translate'
     },
+    unnamedBatch: (n) => `${count(n, 'en')} ${n === 1 ? 'file' : 'files'}`,
     batchDone: 'Batch finished',
     batchFailed: 'Batch finished with failures',
     batchBody: (s) =>
-      `${s.name}: ${s.ok} of ${s.total} done` + (s.failed ? `, ${s.failed} failed` : ''),
+      `${s.name}: ${count(s.ok, 'en')} of ${count(s.total, 'en')} done` +
+      (s.failed ? `, ${count(s.failed, 'en')} failed` : ''),
     batchConfirm: 'Confirm the batch cost',
-    batchConfirmBody: (name, n) => `${name}: ${n} ${n === 1 ? 'file waits' : 'files wait'} for you`,
+    batchConfirmBody: (name, n) =>
+      `${name}: ${count(n, 'en')} ${n === 1 ? 'file waits' : 'files wait'} for you`,
     updateTitle: 'Update available',
     updateBody: (v) => `BakaSub ${v} is available. Open Settings → About to update.`
   },
@@ -53,13 +62,15 @@ const TEXT: Record<NotificationLanguage, Texts> = {
       failed: 'O job falhou',
       'awaiting-confirmation': 'Confirme o custo para traduzir'
     },
+    unnamedBatch: (n) => `${count(n, 'pt-BR')} ${n === 1 ? 'arquivo' : 'arquivos'}`,
     batchDone: 'Lote concluído',
     batchFailed: 'Lote concluído com falhas',
     batchBody: (s) =>
-      `${s.name}: ${s.ok} de ${s.total} concluídos` + (s.failed ? `, ${s.failed} com falha` : ''),
+      `${s.name}: ${count(s.ok, 'pt-BR')} de ${count(s.total, 'pt-BR')} ${s.total === 1 ? 'concluído' : 'concluídos'}` +
+      (s.failed ? `, ${count(s.failed, 'pt-BR')} com falha` : ''),
     batchConfirm: 'Confirme o custo do lote',
     batchConfirmBody: (name, n) =>
-      `${name}: ${n} ${n === 1 ? 'arquivo aguarda' : 'arquivos aguardam'} você`,
+      `${name}: ${count(n, 'pt-BR')} ${n === 1 ? 'arquivo aguarda' : 'arquivos aguardam'} você`,
     updateTitle: 'Atualização disponível',
     updateBody: (v) => `O BakaSub ${v} está disponível. Abra Configurações → Sobre para atualizar.`
   }

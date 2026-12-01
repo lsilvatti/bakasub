@@ -188,6 +188,19 @@ describe('JobRunner', () => {
     expect(h.saved.at(-1)?.translate?.file.sha256).toMatch(/^[0-9a-f]{64}$/)
   })
 
+  it('resultado: o cache registra quantas falas foram preenchidas por repetição', async () => {
+    translator.translate.mockImplementationOnce(async (input: { doc: unknown }) => ({
+      doc: input.doc,
+      failed: [],
+      usage,
+      cache: { hits: 4, misses: 5 },
+      copies: 2,
+      status: 'completed'
+    }))
+    const r = await runner().run({ spec: pipeline(), artifacts: {}, workDir }, hooks())
+    expect(r.result.cache).toEqual({ hits: 4, misses: 5, copies: 2 })
+  })
+
   it('pipeline com alsoWriteSubtitle grava a legenda solta também', async () => {
     const r = await runner().run(
       { spec: pipeline({ alsoWriteSubtitle: true } as Partial<JobSpec>), artifacts: {}, workDir },

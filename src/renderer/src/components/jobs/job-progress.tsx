@@ -10,7 +10,7 @@ import { TranslationTimeline } from './translation-timeline'
  * translation the bar is a map of the episode (see `TranslationTimeline`).
  */
 export function JobProgress({ job }: { job: Job }): React.JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const p = job.progress
   const tr = p.translation
   const fraction = tr && tr.total > 0 ? tr.done / tr.total : p.stepFraction
@@ -26,7 +26,7 @@ export function JobProgress({ job }: { job: Job }): React.JSX.Element {
         </span>
         {tr ? (
           <span className="text-muted-foreground">
-            {t('jobs.lines', { done: tr.done, total: tr.total })}
+            {t('jobs.lines', { done: tr.done, count: tr.total })}
             {tr.chunk ? ` · ${t('jobs.chunk', tr.chunk)}` : ''}
             {tr.chunk && tr.chunk.inFlight > 1
               ? ` · ${t('jobs.inFlight', { count: tr.chunk.inFlight })}`
@@ -35,7 +35,7 @@ export function JobProgress({ job }: { job: Job }): React.JSX.Element {
         ) : null}
         {p.cost ? (
           <span className="ml-auto text-xs text-muted-foreground">
-            {t('jobs.cost', { value: formatUsd(p.cost) })}
+            {t('jobs.cost', { value: formatUsd(p.cost, i18n.language) })}
           </span>
         ) : null}
       </div>

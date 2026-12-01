@@ -42,7 +42,7 @@ function Dot({ tone }: { tone: 'ok' | 'bad' | 'idle' }): React.JSX.Element {
 }
 
 export function StatusBar(): React.JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const jobs = useJobs().data
   const counts = jobCounts(jobs)
   const running = jobs?.filter((j) => j.status === 'running') ?? []
@@ -91,7 +91,9 @@ export function StatusBar(): React.JSX.Element {
         </div>
       )}
       {cooldown ? <Cooldown until={cooldown} /> : null}
-      {cost > 0 ? <span>{t('status.sessionCost', { value: formatUsd(cost) })}</span> : null}
+      {cost > 0 ? (
+        <span>{t('status.sessionCost', { value: formatUsd(cost, i18n.language) })}</span>
+      ) : null}
       <Link
         to="/settings"
         search={{ tab: 'tools' }}

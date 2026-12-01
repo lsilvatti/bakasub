@@ -7,7 +7,9 @@ import type {
 } from '@shared/ipc-contract'
 import { formatDate, formatInt, formatUsd } from '@renderer/lib/format'
 import { CoverageList } from './coverage-list'
-import { CoverageSummary, FileCheck } from './file-check'
+import { FileCheck } from './file-check'
+import { LineFunnelList } from './line-funnel'
+import { lineFunnel } from './line-funnel-counts'
 import { PromptSummary } from './prompt-summary'
 
 /** The numbers the user confirms: lines, requests, tokens, cost, free quota and coverage. */
@@ -29,69 +31,71 @@ export function PreflightReview({
   const free =
     e.model.pricing !== null && e.model.pricing.prompt === 0 && e.model.pricing.completion === 0
   const q = e.freeQuota
+  const nothing = e.lines.toTranslate === 0
+  // Estimativas antigas não trazem as falas deixadas de fora; a cobertura do mesmo job traz.
+  const funnel = lineFunnel({
+    skipped: coverage.totals.skipped,
+    untranslated: coverage.totals.untranslated,
+    ...e.lines
+  })
 
   return (
     <div className="grid gap-4">
-      {e.lines.toTranslate === 0 ? (
+      {nothing ? (
         <p className="flex items-center gap-2 text-sm text-success">
           <Info className="size-4" />
-          {t('preflight.nothing')}
+          {t(e.lines.cached > 0 ? 'preflight.nothing' : 'preflight.nothingToTranslate')}
         </p>
-      ) : (
-        <dl className="grid gap-3 sm:grid-cols-3">
-          <div className="grid gap-0.5 rounded-lg border bg-background/40 p-3">
-            <dt className="text-xs text-muted-foreground">{t('preflight.lines')}</dt>
-            <dd className="text-lg font-semibold">
-              {t('preflight.toTranslate', { count: e.lines.toTranslate })}
-            </dd>
-            <dd className="text-xs text-muted-foreground">
-              {t('preflight.total', { count: e.lines.total })}
-              {e.lines.cached > 0
-                ? ` · ${t('preflight.cachedLines', { count: e.lines.cached })}`
-                : ''}
-              {e.lines.copies > 0 ? ` · ${t('preflight.copies', { count: e.lines.copies })}` : ''}
-              {e.memory === 'skip' ? ` · ${t('preflight.cacheSkipped')}` : ''}
-            </dd>
-          </div>
-          <div className="grid gap-0.5 rounded-lg border bg-background/40 p-3">
-            <dt className="text-xs text-muted-foreground">{t('preflight.tokens')}</dt>
-            <dd className="text-sm">
-              {t('preflight.tokensIn', {
-                low: n(e.tokens.input.low),
-                high: n(e.tokens.input.high)
-              })}
-            </dd>
-            <dd className="text-sm">
-              {t('preflight.tokensOut', {
-                low: n(e.tokens.output.low),
-                high: n(e.tokens.output.high)
-              })}
-            </dd>
-            <dd className="text-xs text-muted-foreground">
-              {t('preflight.parts', { count: e.lines.chunks })}
-            </dd>
-          </div>
-          <div className="grid gap-0.5 rounded-lg border border-primary/40 bg-primary-soft/40 p-3">
-            <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Coins className="size-3.5" />
-              {t('preflight.cost')}
-            </dt>
-            <dd className="text-lg font-semibold text-primary">
-              {free
-                ? t('preflight.free')
-                : e.cost
-                  ? t('preflight.costRange', {
-                      low: formatUsd(e.cost.low),
-                      high: formatUsd(e.cost.high)
-                    })
-                  : '—'}
-            </dd>
-            {!e.cost && !free ? (
-              <dd className="text-xs text-muted-foreground">{t('preflight.dynamic')}</dd>
-            ) : null}
-          </div>
-        </dl>
-      )}
+      ) : null}
+      <dl className="grid gap-3 sm:grid-cols-3">
+        <div className="grid content-start gap-1.5 rounded-lg border bg-background/40 p-3">
+          <dt className="text-xs text-muted-foreground">{t('preflight.lines')}</dt>
+          <dd>
+            <LineFunnelList funnel={funnel} cacheSkipped={e.memory === 'skip'} />
+          </dd>
+        </div>
+        {nothing ? null : (
+          <>
+            <div className="grid content-start gap-1.5 rounded-lg border bg-background/40 p-3">
+              <dt className="text-xs text-muted-foreground">{t('preflight.tokens')}</dt>
+              <dd className="text-sm">
+                {t('preflight.tokensIn', {
+                  low: n(e.tokens.input.low),
+                  high: n(e.tokens.input.high)
+                })}
+              </dd>
+              <dd className="text-sm">
+                {t('preflight.tokensOut', {
+                  low: n(e.tokens.output.low),
+                  high: n(e.tokens.output.high)
+                })}
+              </dd>
+              <dd className="text-xs text-muted-foreground">
+                {t('preflight.parts', { count: e.lines.chunks })}
+              </dd>
+            </div>
+            <div className="grid content-start gap-1.5 rounded-lg border border-primary/40 bg-primary-soft/40 p-3">
+              <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Coins className="size-3.5" />
+                {t('preflight.cost')}
+              </dt>
+              <dd className="text-lg font-semibold text-primary">
+                {free
+                  ? t('preflight.free')
+                  : e.cost
+                    ? t('preflight.costRange', {
+                        low: formatUsd(e.cost.low, i18n.language),
+                        high: formatUsd(e.cost.high, i18n.language)
+                      })
+                    : '—'}
+              </dd>
+              {!e.cost && !free ? (
+                <dd className="text-xs text-muted-foreground">{t('preflight.dynamic')}</dd>
+              ) : null}
+            </div>
+          </>
+        )}
+      </dl>
 
       {q ? (
         q.enough === false ? (
@@ -100,7 +104,7 @@ export function PreflightReview({
             className="flex gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning"
           >
             <AlertTriangle className="size-4 shrink-0" />
-            {t('preflight.quotaShort', { requests: q.requests, remaining: q.remaining })}
+            {t('preflight.quotaShort', { count: q.requests, remaining: q.remaining })}
           </p>
         ) : q.enough === null ? (
           <p className="text-xs text-muted-foreground">{t('preflight.quotaUnknown')}</p>
@@ -113,7 +117,6 @@ export function PreflightReview({
 
       {prompt !== undefined ? <PromptSummary prompt={prompt} /> : null}
       {inspectPath ? <FileCheck path={inspectPath} /> : null}
-      <CoverageSummary report={coverage} />
       <CoverageList report={coverage} />
 
       <p className="text-xs text-muted-foreground">

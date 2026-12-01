@@ -148,26 +148,24 @@ const presets: Preset[] = [
   customPreset
 ]
 
-const timeline = (
-  total: number,
-  done: number
-): NonNullable<Job['progress']['translation']>['timeline'] => ({
-  total,
+/** Two lanes mid-way: the cached lines plus the translated ranges add up to `done` (238). */
+const timeline: NonNullable<Job['progress']['translation']>['timeline'] = {
+  total: 402,
   cached: [[0, 64]],
   translated: [
-    [64, done],
-    [Math.round(total * 0.5), Math.round(total * 0.5) + done - 120]
+    [64, 160],
+    [201, 279]
   ],
   failed: [],
   active: [
-    [done, done + 24],
-    [Math.round(total * 0.5) + done - 120, Math.round(total * 0.5) + done - 96]
+    [160, 184],
+    [279, 303]
   ],
   lanes: [
-    [0, Math.round(total * 0.5)],
-    [Math.round(total * 0.5), total]
+    [0, 201],
+    [201, 402]
   ]
-})
+}
 
 const usage = (cost: number, requests: number): NonNullable<Job['result']>['usage'] => ({
   requests,
@@ -208,7 +206,7 @@ const jobs: Job[] = [
         total: 402,
         cached: 64,
         chunk: { completed: 7, count: 12, inFlight: 2 },
-        timeline: timeline(402, 238)
+        timeline
       },
       cost: 0.0142
     }
@@ -295,11 +293,37 @@ const estimate: PreflightEstimate = {
     catalogFetchedAt: ago(12)
   },
   approximate: true,
-  lines: { total: 412, cached: 58, toTranslate: 331, copies: 23, chunks: 11 },
+  // 412 lines in the file = 22 nothing to translate + 1 kept as is + 58 cached + 23 repeats + 308.
+  lines: {
+    total: 389,
+    cached: 58,
+    toTranslate: 308,
+    copies: 23,
+    chunks: 11,
+    skipped: 22,
+    untranslated: 1
+  },
   tokens: { input: { low: 41_800, high: 62_700 }, output: { low: 10_900, high: 16_400 } },
   cost: { low: 0.0398, high: 0.0598 },
   decision: 'needs-confirmation'
 }
+
+/** The lines with nothing to translate, behind "Show lines with nothing to translate". */
+const skippedEntries: CoverageReport['entries'] = Array.from({ length: 22 }, (_, i) => {
+  const drawing = i < 14
+  const line = 40 + i * 3
+  return {
+    ref: { kind: 'cue', cueId: line },
+    status: 'skipped',
+    severity: 'info',
+    reason: drawing ? 'SKIPPED_DRAWING' : 'SKIPPED_NO_LETTERS',
+    params: {},
+    location: { line, endLine: line, startMs: 90_000 + i * 21_000, endMs: 92_000 + i * 21_000 },
+    excerpt: drawing ? '{\\p1}m 0 0 l 120 0 120 40 0 40{\\p0}' : '♪♪',
+    outcome: 'kept-original',
+    actions: []
+  }
+})
 
 const coverage: CoverageReport = {
   totals: { cues: 412, blocks: 0, translatable: 389, skipped: 22, untranslated: 1 },
@@ -315,7 +339,8 @@ const coverage: CoverageReport = {
       excerpt: '{\\k32}Ho{\\k28}shi{\\k40}a{\\k35}ka{\\k30}ri',
       outcome: 'kept-original',
       actions: []
-    }
+    },
+    ...skippedEntries
   ],
   truncated: false
 }
