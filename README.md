@@ -4,7 +4,7 @@
 
 🇬🇧 **English** · 🇧🇷 [Português](./README-pt.md)
 
-**Extract, translate with AI and mux the subtitles of your `.mkv` videos**, from a desktop app, on your own machine.
+**Extract, translate with AI and mux the subtitles of your `.mkv` and `.mp4` videos**, from a desktop app, on your own machine.
 
 Windows x64 and Linux x64 · [GPL-3.0](./LICENSE) · [Website](https://bakasub.silvatti.com.br/)
 
@@ -15,7 +15,7 @@ Windows x64 and Linux x64 · [GPL-3.0](./LICENSE) · [Website](https://bakasub.s
 ## What it does
 
 - **Translates** `.srt`, `.ass`, `.ssa` and `.vtt` with any model from [OpenRouter](https://openrouter.ai). Only the text goes to the model: timestamps, styles and tags come back exactly where they were.
-- **Handles the whole MKV workflow**: extract a subtitle track, translate it, and mux it back into the video (or just save the subtitle file). Use each step on its own or run them all in one go.
+- **Handles the whole video workflow**: extract a subtitle track, translate it, and mux it into the video (or just save the subtitle file). Use each step on its own or run them all in one go. MP4 works as a source; the video written is always MKV, and [some subtitle formatting is lost](./docs/user-guide.md#mp4-videos).
 - **Cleans SRT and WebVTT before translating** (optional): removes hearing-impaired text, style tags and emoji, so they stay out of the result.
 - **Shows the cost before you pay**: a token count and a price estimate from live OpenRouter pricing, plus a list of what will _not_ be translated.
 - **Remembers what it translated**: a local cache makes reprocessing a file nearly free.
@@ -41,7 +41,7 @@ You can check a download against `SHA256SUMS.txt` from the same release.
 You need an **OpenRouter API key**: create one at [openrouter.ai/keys](https://openrouter.ai/keys). Some models are free (with a daily limit); others are paid per use.
 
 1. Open BakaSub. The first-run guide asks for your OpenRouter key, a favorite and default model, and your target languages.
-2. BakaSub uses the **mkvtoolnix** on your system (103.0 or later). Without it, let the app download it when asked (it only downloads with your consent). mkvtoolnix is what reads and writes `.mkv`. Subtitle files alone do not need it.
+2. BakaSub uses the **mkvtoolnix** on your system (103.0 or later). Without it, let the app download it when asked (it only downloads with your consent). mkvtoolnix is what reads videos and writes `.mkv`. Extracting subtitles from MP4 also takes **ffmpeg**, offered the same way. Subtitle files alone need neither.
 3. Optionally add a free [TMDB](https://www.themoviedb.org/settings/api) key to enrich translations with synopses.
 4. Go to **Translate**, drop a video or a subtitle file, pick a preset, review the cost and confirm.
 

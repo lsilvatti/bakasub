@@ -168,7 +168,7 @@ export const common: LocaleShape<typeof en> = {
     },
     tools: {
       heading: 'Ferramentas de vídeo',
-      body: 'O mkvtoolnix extrai e embute legendas em vídeos .mkv. O BakaSub usa o do seu sistema ou, se você confirmar, baixa um. O ffmpeg é opcional. Arquivos de legenda funcionam sem eles.',
+      body: 'O mkvtoolnix lê vídeos e embute legendas neles. O BakaSub usa o do seu sistema ou, se você confirmar, baixa um. O ffmpeg só é necessário para extrair legendas de MP4. Arquivos de legenda funcionam sem eles.',
       ready: 'As ferramentas de vídeo necessárias estão prontas.',
       source: {
         system: 'Do sistema',
@@ -238,11 +238,11 @@ export const common: LocaleShape<typeof en> = {
     another: 'Traduzir outro arquivo',
     file: {
       heading: 'Escolha o que traduzir',
-      body: 'Um vídeo (.mkv) ou um arquivo de legenda (.srt, .ass, .ssa, .vtt).',
+      body: 'Um vídeo (.mkv, .mp4) ou um arquivo de legenda (.srt, .ass, .ssa, .vtt).',
       drop: 'Solte um arquivo aqui',
       or: 'ou',
       browse: 'Procurar arquivos',
-      unsupported: 'Tipo de arquivo não aceito. Use .mkv, .srt, .ass, .ssa ou .vtt.',
+      unsupported: 'Tipo de arquivo não aceito. Use .mkv, .mp4, .srt, .ass, .ssa ou .vtt.',
       video: 'Vídeo',
       subtitle: 'Arquivo de legenda',
       change: 'Escolher outro arquivo'
@@ -371,7 +371,7 @@ export const common: LocaleShape<typeof en> = {
     },
     files: {
       heading: 'Escolha os arquivos',
-      body: 'Uma pasta ou vários arquivos, com vídeos (.mkv) ou legendas (.srt, .ass, .ssa, .vtt).',
+      body: 'Uma pasta ou vários arquivos, com vídeos (.mkv, .mp4) ou legendas (.srt, .ass, .ssa, .vtt).',
       drop: 'Arraste os arquivos para cá ou escolha uma pasta',
       folder: 'Escolher pasta',
       files: 'Escolher arquivos',
@@ -382,7 +382,7 @@ export const common: LocaleShape<typeof en> = {
       fromFiles_other: '{{count, number}} arquivos',
       reading: 'Lendo os arquivos…',
       identifying: 'Reconhecendo as obras no TMDB…',
-      none: 'Nenhum vídeo (.mkv) ou legenda foi encontrado.',
+      none: 'Nenhum vídeo (.mkv, .mp4) ou legenda foi encontrado.',
       truncated: 'Há mais de 2.000 arquivos, e só os primeiros foram listados.',
       reason: {
         relative: 'caminho inválido',
@@ -416,6 +416,7 @@ export const common: LocaleShape<typeof en> = {
     problem: {
       'no-subtitle-track': 'Sem legendas',
       'no-supported-track': 'Só legendas em imagem (PGS, VobSub)',
+      'mp4-no-text': 'MP4 sem legenda de texto',
       'probe-failed': 'Não foi possível ler o arquivo',
       'no-track': 'Escolha uma faixa',
       'odd-track': 'Faixa diferente das outras da obra',
@@ -1036,7 +1037,7 @@ export const common: LocaleShape<typeof en> = {
       done_other: '{{count, number}} falas removidas.'
     },
     tools: {
-      body: 'O mkvtoolnix lê as faixas de legenda dos vídeos e embute as traduções. O BakaSub usa o do seu sistema quando a versão é recente. O ffmpeg é opcional.',
+      body: 'O mkvtoolnix lê as faixas de legenda dos vídeos e embute as traduções. O BakaSub usa o do seu sistema quando a versão é recente. O ffmpeg só é necessário para extrair legendas de MP4.',
       check: 'Verificar de novo',
       required: 'precisa da {{version}}'
     },
@@ -1260,8 +1261,26 @@ export const common: LocaleShape<typeof en> = {
       done: 'Concluir'
     }
   },
+  mp4: {
+    extracted:
+      'Legendas de MP4 são salvas em SRT. Itálico e negrito ficam. Posição, cores e outros estilos podem se perder.',
+    originals:
+      'As legendas que já estão no MP4 entram no MKV sem itálico, negrito e outros estilos.',
+    ffmpegNeeded: 'Para extrair legendas de MP4 é preciso o ffmpeg, que não foi encontrado.',
+    ffmpegManual:
+      'Para extrair legendas de MP4 é preciso o ffmpeg. Instale a versão {{version}} ou mais recente no seu sistema.',
+    ffmpegDownload: 'Baixar o ffmpeg',
+    ffmpegDeclined: 'Download cancelado. Nada foi instalado.',
+    noTextTitle: 'Este MP4 não tem faixa de legenda de texto.',
+    noTextExtract:
+      'Não dá para extrair legenda gravada na imagem ou em formato de imagem. Para traduzir este vídeo, abra Traduzir e use um arquivo de legenda ou o OpenSubtitles.',
+    noTextTranslate:
+      'Não dá para extrair legenda gravada na imagem ou em formato de imagem. Use um arquivo de legenda seu ou busque um no OpenSubtitles.',
+    noTextBatch:
+      'Não dá para extrair legenda gravada na imagem ou em formato de imagem. Traduza esses vídeos um por vez, com um arquivo de legenda ou do OpenSubtitles.'
+  },
   files: {
-    videoOnly: 'Escolha um arquivo de vídeo (.mkv).'
+    videoOnly: 'Escolha um arquivo de vídeo (.mkv, .mp4).'
   },
   extractPage: {
     body: 'Salve faixas de legenda de um vídeo como arquivos separados, sem traduzir.',
@@ -1288,8 +1307,8 @@ export const common: LocaleShape<typeof en> = {
     steps: { files: 'Arquivos', tracks: 'Faixas', output: 'Saída' },
     files: {
       heading: 'Escolha os vídeos',
-      body: 'Uma pasta ou vários vídeos (.mkv).',
-      none: 'Nenhum vídeo (.mkv) foi encontrado.'
+      body: 'Uma pasta ou vários vídeos (.mkv, .mp4).',
+      none: 'Nenhum vídeo (.mkv, .mp4) foi encontrado.'
     },
     tracks: {
       heading: 'Escolha as faixas a salvar',
@@ -1337,8 +1356,8 @@ export const common: LocaleShape<typeof en> = {
     steps: { files: 'Arquivos', pairing: 'Pareamento', output: 'Saída' },
     files: {
       heading: 'Escolha os vídeos e as legendas',
-      body: 'Uma pasta ou vários arquivos, com vídeos (.mkv) e legendas (.srt, .ass, .ssa, .vtt). O pareamento usa o nome ou a temporada e o episódio.',
-      none: 'Nenhum vídeo (.mkv) encontrado.'
+      body: 'Uma pasta ou vários arquivos, com vídeos (.mkv, .mp4) e legendas (.srt, .ass, .ssa, .vtt). O pareamento usa o nome ou a temporada e o episódio.',
+      none: 'Nenhum vídeo (.mkv, .mp4) encontrado.'
     },
     status: {
       paired_one: '{{count, number}} vídeo com legendas',

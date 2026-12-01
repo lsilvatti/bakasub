@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next'
 import type { Job } from '@shared/ipc-contract'
+import { FfmpegMissing } from '@renderer/components/sidecars/ffmpeg-missing'
 import { Button } from '@renderer/components/ui/button'
 import {
   installableTools,
   useInstallingSidecars,
   useInstallSidecars,
+  useMissingFfmpeg,
   useSidecarReport
 } from '@renderer/data/sidecars'
 import { errorMessage } from '@renderer/i18n/error-message'
@@ -17,6 +19,7 @@ export function JobError({ job }: { job: Job }): React.JSX.Element | null {
   const report = useSidecarReport()
   const install = useInstallSidecars()
   const installing = useInstallingSidecars()
+  const ffmpeg = useMissingFfmpeg()
   if (job.status === 'interrupted')
     return <p className="text-sm text-muted-foreground">{t('jobs.hint.interrupted')}</p>
   if (!job.error || job.status !== 'failed') return null
@@ -35,6 +38,7 @@ export function JobError({ job }: { job: Job }): React.JSX.Element | null {
       {code === 'SIDECAR_MISSING' && noticeShown ? (
         <p className="text-xs text-muted-foreground">{t('jobs.hint.toolsNotice')}</p>
       ) : null}
+      {code === 'FFMPEG_MISSING' && ffmpeg ? <FfmpegMissing tool={ffmpeg} /> : null}
       {code === 'LLM_DAILY_LIMIT' ? (
         <p className="text-xs text-muted-foreground">
           {t('jobs.hint.dailyLimit', {

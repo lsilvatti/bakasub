@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@renderer/components/ui/select'
+import { hasMp4WithoutText, skipProblem } from '@renderer/lib/skip-problem'
 import { cn } from '@renderer/lib/utils'
 import { editRow, useTrackText, type BatchCtx } from './batch-ctx'
 import type { RowProblem } from './batch-rows'
@@ -195,37 +196,42 @@ export function LeftOut({ ctx }: { ctx: BatchCtx }): React.JSX.Element | null {
   const list = ctx.rows.flatMap((r, i) => (r.include ? [] : [i]))
   if (!list.length) return null
   return (
-    <details className="rounded-lg border bg-background/30 p-3 text-sm">
-      <summary className="cursor-pointer text-muted-foreground">
-        {t('batch.issues.out', { count: list.length })}
-      </summary>
-      <ul className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-1.5">
-        {list.map((i) => {
-          const r = ctx.rows[i]
-          return (
-            <li key={r.item.path} className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="min-w-0 flex-1 break-all">{r.item.relPath}</span>
-              <span className="text-muted-foreground" title={r.item.error}>
-                {r.item.skipped
-                  ? t(`batch.problem.${r.item.skipped}`)
-                  : r.previousOutput
-                    ? t('batch.issues.previousOutput')
-                    : t('batch.issues.byYou')}
-              </span>
-              {!r.item.skipped ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => editRow(ctx, i, { include: true })}
-                >
-                  {t('batch.issues.include')}
-                </Button>
-              ) : null}
-            </li>
-          )
-        })}
-      </ul>
-    </details>
+    <>
+      {hasMp4WithoutText(list.map((i) => ctx.rows[i].item)) ? (
+        <p className="text-sm text-warning">{t('mp4.noTextBatch')}</p>
+      ) : null}
+      <details className="rounded-lg border bg-background/30 p-3 text-sm">
+        <summary className="cursor-pointer text-muted-foreground">
+          {t('batch.issues.out', { count: list.length })}
+        </summary>
+        <ul className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-1.5">
+          {list.map((i) => {
+            const r = ctx.rows[i]
+            return (
+              <li key={r.item.path} className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="min-w-0 flex-1 break-all">{r.item.relPath}</span>
+                <span className="text-muted-foreground" title={r.item.error}>
+                  {r.item.skipped
+                    ? t(`batch.problem.${skipProblem(r.item)}`)
+                    : r.previousOutput
+                      ? t('batch.issues.previousOutput')
+                      : t('batch.issues.byYou')}
+                </span>
+                {!r.item.skipped ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => editRow(ctx, i, { include: true })}
+                  >
+                    {t('batch.issues.include')}
+                  </Button>
+                ) : null}
+              </li>
+            )
+          })}
+        </ul>
+      </details>
+    </>
   )
 }
 

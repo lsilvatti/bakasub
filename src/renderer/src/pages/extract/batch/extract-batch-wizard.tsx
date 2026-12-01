@@ -2,15 +2,18 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { OutputFolder } from '@renderer/components/files/output-folder'
+import { Mp4Notice } from '@renderer/components/media/mp4-notice'
 import { ExtractNamingChoice } from '@renderer/components/output/extract-naming'
 import { Button } from '@renderer/components/ui/button'
 import { useOutputPrefs } from '@renderer/data/output-prefs'
 import { useCreateBatch, useExtractPlan } from '@renderer/data/batches'
+import { useNeedsFfmpeg } from '@renderer/data/sidecars'
 import { extractedNames, outputFolder } from '@renderer/lib/output-names'
 import { IpcCallError } from '@renderer/lib/ipc'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { usePageReducer, usePageState } from '@renderer/lib/page-state'
 import { useStepFocus } from '@renderer/lib/use-step-focus'
+import { isMp4 } from '@shared/file-types'
 import { StepBar } from '../../translate/step-bar'
 import { SimpleBatchRun } from '@renderer/components/jobs/simple-batch-run'
 import {
@@ -59,6 +62,8 @@ export function ExtractBatchWizard({
   const valid = (s: ExtractBatchStep): boolean => extractStepValid(s, rows)
   const go = (s: ExtractBatchStep): void => dispatch({ type: 'go', step: s })
   const included = rows?.filter((r) => r.include).length ?? 0
+  const mp4Extracts = !!rows?.some((r) => r.include && isMp4(r.item.path))
+  const needsFfmpeg = useNeedsFfmpeg(mp4Extracts) && step !== 'files'
   // Preview: the first included file with the tracks chosen for it.
   const first = rows?.find((r) => r.include)
   const sample = first
@@ -211,6 +216,8 @@ export function ExtractBatchWizard({
               </div>
             ) : null}
 
+            {step !== 'files' ? <Mp4Notice extracts={mp4Extracts} /> : null}
+
             <div className="flex items-center justify-end gap-2 border-t pt-4">
               <Button
                 variant="ghost"
@@ -222,7 +229,7 @@ export function ExtractBatchWizard({
               {last ? (
                 <Button
                   variant="default"
-                  disabled={create.isPending || !steps.every(valid)}
+                  disabled={create.isPending || needsFfmpeg || !steps.every(valid)}
                   onClick={start}
                 >
                   {create.isPending
@@ -232,7 +239,7 @@ export function ExtractBatchWizard({
               ) : (
                 <Button
                   variant={step === 'files' && !valid(step) ? 'outline' : 'default'}
-                  disabled={!valid(step)}
+                  disabled={!valid(step) || needsFfmpeg}
                   onClick={() => go(steps[index + 1])}
                 >
                   {t('translate.next')}

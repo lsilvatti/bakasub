@@ -7,7 +7,7 @@ How to use BakaSub day to day. For installation see the [README](../README.md); 
 - **Job**: one unit of work (extract, translate, mux, or the full pipeline for a video). Jobs run in the background and live in the **Queue**.
 - **Batch**: many files at once. It creates one job per file.
 - **Preset**: the _style_ of a translation (media type, temperature, style instructions, glossary). The model and the target language are chosen per job.
-- **Video tools**: mkvtoolnix and ffmpeg, external programs. BakaSub uses the ones installed on your system or downloads its own. mkvtoolnix reads and writes MKV files.
+- **Video tools**: mkvtoolnix and ffmpeg, external programs. BakaSub uses the ones installed on your system or downloads its own. mkvtoolnix reads MKV and [MP4](#mp4-videos) files and writes MKV files; ffmpeg extracts subtitles from MP4.
 - **Translation cache**: translated lines, saved on your computer.
 
 ## First run
@@ -17,7 +17,7 @@ The first-run setup saves each step as you go:
 1. **OpenRouter key** (required). Create one at [openrouter.ai/keys](https://openrouter.ai/keys) and add credits, or use free models. The key is checked before it is saved and stored encrypted with your OS keyring when there is one; if there is none, the app warns you that it is stored without OS protection. The key can be replaced but not removed, because the app needs it.
 2. **Models** (required). Pick favorites and one default from the OpenRouter catalog. Each model shows its price per 1M tokens and badges: free, reliable JSON, moderated.
 3. **Languages** (required). Choose your target languages and a default.
-4. **Video tools** (optional, but needed for any MKV). The app asks for explicit consent before downloading mkvtoolnix. This step is skipped when mkvmerge and mkvextract are [already installed](#video-tools) on your system.
+4. **Video tools** (optional, but needed for any video). The app asks for explicit consent before downloading mkvtoolnix. This step is skipped when mkvmerge and mkvextract are [already installed](#video-tools) on your system.
 5. **TMDB key** (optional). Enables movie and series details (synopsis, episode, artwork) to improve translations.
 
 Everything can be changed later in Settings, Models and Languages.
@@ -28,7 +28,7 @@ Everything can be changed later in Settings, Models and Languages.
 
 ### One file
 
-Drop a file or pick one. A subtitle file (`.srt`, `.ass`, `.ssa`, `.vtt`) is translated directly. A video (`.mkv`) goes through the full pipeline: pick the source track, translate, and write the result.
+Drop a file or pick one. A subtitle file (`.srt`, `.ass`, `.ssa`, `.vtt`) is translated directly. A video (`.mkv`, [`.mp4`](#mp4-videos)) goes through the full pipeline: pick the source track, translate, and write the result.
 
 Steps:
 
@@ -88,7 +88,19 @@ Pick a video and one or more subtitle tracks, then an output folder. Files are n
 
 ## Mux
 
-Pick a video and one or more subtitle files. For each subtitle set the language (guessed from the file name suffix, e.g. `ep01.pt-BR.ass`; `und` is allowed), the track name, and which one is default (at most one). Options: set the new subtitle as default, and keep the original subtitles. The batch mode pairs MKVs with subtitle files by base name or by season/episode and lets you move, drop or reassign pairs.
+Pick a video and one or more subtitle files. For each subtitle set the language (guessed from the file name suffix, e.g. `ep01.pt-BR.ass`; `und` is allowed), the track name, and which one is default (at most one). Options: set the new subtitle as default, and keep the original subtitles. The batch mode pairs videos with subtitle files by base name or by season/episode and lets you move, drop or reassign pairs.
+
+## MP4 videos
+
+MP4 works as a source in Translate, Extract and Mux, with one file or several. BakaSub never writes MP4: every video it creates is an MKV, and the source file is not changed.
+
+- **Extracting needs ffmpeg.** If it is not available, the screen offers to download it (with your consent) before you can start. Muxing, and translating with a subtitle from outside the video, do not need it.
+- **Extracted subtitles are SRT.** Italics and bold stay. Position, colors and other styling can be lost.
+- **Subtitles already inside the MP4 lose formatting in the new MKV.** They are kept without italics, bold or other styling. Turn off keeping the original subtitles to leave them out. TTML tracks are not listed and do not go into the MKV.
+- **Only text subtitles can be extracted.** If the subtitles are burned into the picture, stored as images, or there are none, use a subtitle file of your own or [search OpenSubtitles](#searching-opensubtitles) in Translate.
+- **No frame rate warning.** The frame rate of an MP4 is not read, so OpenSubtitles results are not compared against it.
+
+The screens warn about the formatting before you start, and the result of the job repeats it.
 
 ## Queue
 
@@ -122,7 +134,7 @@ BakaSub looks for `mkvmerge`, `mkvextract` and `ffmpeg` in your `PATH` every tim
 2. the copy BakaSub downloaded before;
 3. nothing, until you choose **Install tools** and confirm the download.
 
-ffmpeg is optional: BakaSub works without it and does not offer to download it. Only mkvmerge and mkvextract are needed for videos.
+ffmpeg is optional: only extracting subtitles from [MP4](#mp4-videos) needs it, and the app offers to download it there, when you have none. MKV videos only need mkvmerge and mkvextract.
 
 If a tool BakaSub was using disappears, stops running or goes back to an old version, and there is no downloaded copy, a notice at the top of the window says which one and what happened, with the button to download it.
 
@@ -149,6 +161,7 @@ Settings, cache, logs and downloaded tools live in your user data folder (Linux:
 | Symptom                             | What to do                                                                                                                        |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | "Tools missing" / `SIDECAR_MISSING` | Choose **Install tools** in Settings → Video tools, or install mkvtoolnix 103.0 or later on your system and check again.          |
+| `FFMPEG_MISSING`                    | The video is an MP4: choose **Download ffmpeg** in the job, or install ffmpeg 9.0.2 or later on your system, then retry.          |
 | Invalid key / no credits            | Check the key in Settings → Keys; add credits at OpenRouter.                                                                      |
 | Daily limit reached on a free model | Free models have a daily quota (resets 00:00 UTC). Use another model or wait.                                                     |
 | Many lines untranslated             | Try a model with reliable JSON output; the lines already translated stay in the cache, so retrying only pays for what is missing. |

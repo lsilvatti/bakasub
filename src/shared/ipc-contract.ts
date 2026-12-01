@@ -674,6 +674,10 @@ export type JobWarning =
   | { code: 'auto-fixed'; fixes: string[] }
   /** No endpoint accepted the stricter answer format, so a simpler one was used. */
   | { code: 'output-mode'; model: string; from: string; to: string }
+  /** Subtitle extracted from an MP4: SRT keeps italics and bold, other formatting is lost. */
+  | { code: 'mp4-extracted' }
+  /** The MP4's own subtitles were kept in the MKV, converted without italics and bold. */
+  | { code: 'mp4-originals' }
   /** The external tool's own words (mkvtoolnix), in its language. */
   | { code: 'tool'; message: string }
 
@@ -769,6 +773,8 @@ export interface SubtitleTrackInfo {
   /** `null` = não traduzível/extraível nesta versão (ver `unsupported`). */
   format: SubtitleTextFormat | null
   unsupported?: 'image-based' | 'no-parser'
+  /** MP4 only: the track ID inside the file. */
+  streamId?: number
   language?: string
   name?: string
   default: boolean
@@ -777,6 +783,8 @@ export interface SubtitleTrackInfo {
 }
 
 export interface MediaProbe {
+  /** The source is an MP4: extracting its subtitles takes ffmpeg. */
+  mp4?: true
   subtitles: SubtitleTrackInfo[]
   attachments: number
   /** Frames per second of the first video track; absent when the file does not say. */

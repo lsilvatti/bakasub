@@ -165,7 +165,7 @@ export const common = {
     },
     tools: {
       heading: 'Video tools',
-      body: 'mkvtoolnix extracts and embeds subtitles in .mkv videos. BakaSub uses the one on your system, or downloads it only if you confirm. ffmpeg is optional. Subtitle files work without them.',
+      body: 'mkvtoolnix reads videos and embeds subtitles in them. BakaSub uses the one on your system, or downloads it only if you confirm. ffmpeg is only needed to extract subtitles from MP4. Subtitle files work without them.',
       ready: 'The tools BakaSub needs for videos are ready.',
       source: {
         system: 'From your system',
@@ -234,11 +234,11 @@ export const common = {
     another: 'Translate another file',
     file: {
       heading: 'Choose what to translate',
-      body: 'A video (.mkv) or a subtitle file (.srt, .ass, .ssa, .vtt).',
+      body: 'A video (.mkv, .mp4) or a subtitle file (.srt, .ass, .ssa, .vtt).',
       drop: 'Drop a file here',
       or: 'or',
       browse: 'Browse files',
-      unsupported: 'Unsupported file type. Use .mkv, .srt, .ass, .ssa or .vtt.',
+      unsupported: 'Unsupported file type. Use .mkv, .mp4, .srt, .ass, .ssa or .vtt.',
       video: 'Video',
       subtitle: 'Subtitle file',
       change: 'Choose another file'
@@ -368,7 +368,7 @@ export const common = {
     },
     files: {
       heading: 'Choose the files',
-      body: 'A folder or several files, with videos (.mkv) or subtitle files (.srt, .ass, .ssa, .vtt).',
+      body: 'A folder or several files, with videos (.mkv, .mp4) or subtitle files (.srt, .ass, .ssa, .vtt).',
       drop: 'Drop files here, or choose a folder',
       folder: 'Choose a folder',
       files: 'Choose files',
@@ -379,7 +379,7 @@ export const common = {
       fromFiles_other: '{{count, number}} files',
       reading: 'Reading the files…',
       identifying: 'Recognizing the titles on TMDB…',
-      none: 'No video (.mkv) or subtitle file was found.',
+      none: 'No video (.mkv, .mp4) or subtitle file was found.',
       truncated: 'More than 2,000 files. Only the first ones are listed.',
       reason: {
         relative: 'invalid path',
@@ -413,6 +413,7 @@ export const common = {
     problem: {
       'no-subtitle-track': 'No subtitles',
       'no-supported-track': 'Only image subtitles (PGS, VobSub)',
+      'mp4-no-text': 'MP4 without a text subtitle',
       'probe-failed': 'The file could not be read',
       'no-track': 'Pick a track',
       'odd-track': 'Different track from the rest of the title',
@@ -1032,7 +1033,7 @@ export const common = {
       done_other: 'Removed {{count, number}} lines.'
     },
     tools: {
-      body: 'mkvtoolnix reads subtitle tracks from videos and embeds the translations. BakaSub uses your system’s copy when it is recent enough. ffmpeg is optional.',
+      body: 'mkvtoolnix reads subtitle tracks from videos and embeds the translations. BakaSub uses your system’s copy when it is recent enough. ffmpeg is only needed to extract subtitles from MP4.',
       check: 'Check again',
       required: 'needs {{version}}'
     },
@@ -1253,8 +1254,26 @@ export const common = {
       done: 'Done'
     }
   },
+  mp4: {
+    extracted:
+      'MP4 subtitles are saved as SRT. Italics and bold stay. Position, colors and other styling can be lost.',
+    originals:
+      'Subtitles already inside the MP4 go into the MKV without italics, bold or other styling.',
+    ffmpegNeeded: 'Extracting subtitles from MP4 takes ffmpeg, which was not found.',
+    ffmpegManual:
+      'Extracting subtitles from MP4 takes ffmpeg. Install version {{version}} or later on your system.',
+    ffmpegDownload: 'Download ffmpeg',
+    ffmpegDeclined: 'Download cancelled. Nothing was installed.',
+    noTextTitle: 'This MP4 has no text subtitle track.',
+    noTextExtract:
+      'Subtitles burned into the picture or stored as images cannot be extracted. To translate this video, open Translate and use a subtitle file or OpenSubtitles.',
+    noTextTranslate:
+      'Subtitles burned into the picture or stored as images cannot be extracted. Use a subtitle file of your own, or search OpenSubtitles for one.',
+    noTextBatch:
+      'Subtitles burned into the picture or stored as images cannot be extracted. Translate those one at a time, with a subtitle file or one from OpenSubtitles.'
+  },
   files: {
-    videoOnly: 'Choose a video file (.mkv).'
+    videoOnly: 'Choose a video file (.mkv, .mp4).'
   },
   extractPage: {
     body: 'Save subtitle tracks from a video as separate files, without translating.',
@@ -1281,8 +1300,8 @@ export const common = {
     steps: { files: 'Files', tracks: 'Tracks', output: 'Output' },
     files: {
       heading: 'Choose the videos',
-      body: 'A folder or several videos (.mkv).',
-      none: 'No video (.mkv) was found.'
+      body: 'A folder or several videos (.mkv, .mp4).',
+      none: 'No video (.mkv, .mp4) was found.'
     },
     tracks: {
       heading: 'Choose the tracks to save',
@@ -1330,8 +1349,8 @@ export const common = {
     steps: { files: 'Files', pairing: 'Pairing', output: 'Output' },
     files: {
       heading: 'Choose the videos and subtitles',
-      body: 'A folder or several files, with videos (.mkv) and subtitles (.srt, .ass, .ssa, .vtt). They are paired by name, or by season and episode.',
-      none: 'No video (.mkv) was found.'
+      body: 'A folder or several files, with videos (.mkv, .mp4) and subtitles (.srt, .ass, .ssa, .vtt). They are paired by name, or by season and episode.',
+      none: 'No video (.mkv, .mp4) was found.'
     },
     status: {
       paired_one: '{{count, number}} video with subtitles',

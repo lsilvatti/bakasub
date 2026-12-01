@@ -1,6 +1,6 @@
 import { AlertTriangle, CheckCircle2, FileCheck2, XCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { FailedLine, Job } from '@shared/ipc-contract'
+import type { FailedLine, Job, JobWarning } from '@shared/ipc-contract'
 import { formatTimecode, formatUsd } from '@renderer/lib/format'
 import { jobWarningText } from '@renderer/lib/job-warnings'
 import { CostComparison } from './cost-comparison'
@@ -17,6 +17,9 @@ export function JobResult({ job }: { job: Job }): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const r = job.result
   const funnel = r ? resultFunnel(r) : null
+  // What the output lost stays in sight; the other warnings stay folded.
+  const losses = r?.warnings.filter(isFormattingLoss) ?? []
+  const warnings = r?.warnings.filter((w) => !isFormattingLoss(w)) ?? []
   const failed =
     job.status === 'failed' || job.status === 'cancelled' || job.status === 'interrupted'
   const Icon = failed
@@ -68,15 +71,21 @@ export function JobResult({ job }: { job: Job }): React.JSX.Element {
           {r.usage.costIncomplete ? ` · ${t('jobs.costIncomplete')}` : ''}
         </p>
       ) : null}
+      {losses.map((w) => (
+        <p key={jobWarningText(w, t)} className="flex gap-1.5 text-sm text-warning">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          {jobWarningText(w, t)}
+        </p>
+      ))}
       {r?.failedLines?.length ? <FailedLines lines={r.failedLines} /> : null}
       {r?.consistency?.terms.length && !r.consistencyDismissed ? (
         <TermConsistency jobId={job.id} report={r.consistency} mediaTitle={job.media?.title} />
       ) : null}
-      {r?.warnings.length ? (
+      {warnings.length ? (
         <details className="text-xs text-muted-foreground">
           <summary className="cursor-pointer">{t('jobs.warnings')}</summary>
           <ul className="mt-1 grid list-disc gap-0.5 pl-5">
-            {[...new Set(r.warnings.map((w) => jobWarningText(w, t)))].map((text) => (
+            {[...new Set(warnings.map((w) => jobWarningText(w, t)))].map((text) => (
               <li key={text}>{text}</li>
             ))}
           </ul>
@@ -85,6 +94,9 @@ export function JobResult({ job }: { job: Job }): React.JSX.Element {
     </div>
   )
 }
+
+const isFormattingLoss = (w: JobWarning | string): boolean =>
+  typeof w !== 'string' && (w.code === 'mp4-extracted' || w.code === 'mp4-originals')
 
 /** Lines left in the original language: where they are, why, and the original text. */
 export function FailedLines({ lines }: { lines: readonly FailedLine[] }): React.JSX.Element {

@@ -1,6 +1,6 @@
 # External subtitle sources
 
-Some MKVs have no subtitle track that can be translated: they have none, or only image-based ones. For those, the single-file Translate wizard accepts a subtitle from outside the video, either a file from disk or a download from [OpenSubtitles](https://www.opensubtitles.com/). The same option appears under the track list when the video does have tracks.
+Some videos have no subtitle track that can be translated: they have none, or only image-based ones. For those, the single-file Translate wizard accepts a subtitle from outside the video, either a file from disk or a download from [OpenSubtitles](https://www.opensubtitles.com/). The same option appears under the track list when the video does have tracks.
 
 Batch mode does not use external subtitles. Items without a usable track are still skipped (`no-subtitle-track` / `no-supported-track`).
 
@@ -9,7 +9,7 @@ Batch mode does not use external subtitles. Items without a usable track are sti
 OpenSubtitles never runs inside a job. The wizard searches and downloads, and the download ends as a local file. The job receives a path to a subtitle file and nothing else.
 
 ```
-Track step ─┬─ track of the MKV ────────────► pipeline { trackId }
+Track step ─┬─ track of the video ──────────► pipeline { trackId }
             ├─ file from disk ──────────────► pipeline { subtitle: { path } }
             └─ OpenSubtitles: search → download → userData/cache/opensubtitles/<fileId>.srt
                                               └► pipeline { subtitle: { path, language } }
@@ -91,7 +91,7 @@ The search dialog says that timing may be off before a download spends quota. Th
 
 A hash match never gets the frame rate warning: it was made for this very file, and its listed rate does not outweigh that. No result gets a per-row "unconfirmed" label.
 
-The video's frame rate is `MediaProbe.fps`: `1e9 / default_duration` (nanoseconds per frame) of the first video track in `mkvmerge -J`. It is absent when that property is missing or not a positive number. The result's frame rate is the API's `fps`, where `0` means unknown. The service drops it. The rule is `frameRatesDiffer` (`src/renderer/src/lib/frame-rate.ts`); with no frame rate on either side there is no frame rate warning. The dialog reads the probe through the same cached query as the track step.
+The video's frame rate is `MediaProbe.fps`: `1e9 / default_duration` (nanoseconds per frame) of the first video track in `mkvmerge -J`. It is absent when that property is missing or not a positive number, which is always the case for MP4. The result's frame rate is the API's `fps`, where `0` means unknown. The service drops it. The rule is `frameRatesDiffer` (`src/renderer/src/lib/frame-rate.ts`); with no frame rate on either side there is no frame rate warning. The dialog reads the probe through the same cached query as the track step.
 
 Equal frame rates prove nothing: another cut or opening also shifts the timing. The hash match is the only reliable signal, so no text promises sync because the rates agree. In the live API (2026-11-30) `fps` was filled in most results (65 of 84 hash results), but not for every title (0 of 50 for one anime).
 

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { BatchPlan, BatchSource } from '@shared/ipc-contract'
 import { PlanNotices, SourcePicker } from '@renderer/components/files/source-picker'
 import { errorMessage } from '@renderer/i18n/error-message'
+import { hasMp4WithoutText, skipProblem } from '@renderer/lib/skip-problem'
 import type { ExtractRow } from './extract-batch-state'
 
 /** Folder (with subfolders) or several videos; shows what the plan found and what it skipped. */
@@ -46,6 +47,9 @@ export function ExtractFilesStep({
           ) : null}
         </p>
       ) : null}
+      {hasMp4WithoutText(skipped.map((r) => r.item)) ? (
+        <p className="text-sm text-warning">{t('mp4.noTextBatch')}</p>
+      ) : null}
       {skipped.length ? (
         <details className="rounded-lg border bg-background/30 p-3 text-sm">
           <summary className="cursor-pointer text-muted-foreground">
@@ -56,7 +60,7 @@ export function ExtractFilesStep({
               <li key={r.item.path} className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="min-w-0 flex-1 break-all">{r.item.relPath}</span>
                 <span className="text-muted-foreground" title={r.item.error}>
-                  {t(`batch.problem.${r.item.skipped!}`)}
+                  {t(`batch.problem.${skipProblem(r.item)}`)}
                 </span>
               </li>
             ))}

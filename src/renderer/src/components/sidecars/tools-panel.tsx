@@ -3,15 +3,14 @@ import { useTranslation } from 'react-i18next'
 import type { SidecarState, SidecarToolStatus } from '@shared/ipc-contract'
 import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
-import { Progress } from '@renderer/components/ui/tabs'
 import {
   installableTools,
   useInstallingSidecars,
   useInstallSidecars,
-  useSidecarProgress,
   useSidecarReport
 } from '@renderer/data/sidecars'
 import { errorMessage } from '@renderer/i18n/error-message'
+import { InstallProgress } from './install-progress'
 
 const badgeTone = (tool: SidecarToolStatus): 'success' | 'warning' | 'muted' => {
   if (tool.state === 'unsupported' || (!tool.required && !tool.source)) return 'muted'
@@ -30,7 +29,6 @@ export function ToolsPanel(): React.JSX.Element {
   const report = useSidecarReport()
   const install = useInstallSidecars()
   const installing = useInstallingSidecars()
-  const progress = Object.values(useSidecarProgress())
   const tools = report.data?.tools ?? []
   const missing = installableTools(tools)
 
@@ -84,19 +82,7 @@ export function ToolsPanel(): React.JSX.Element {
             <Download />
             {installing ? t('welcome.tools.installing') : t('welcome.tools.install')}
           </Button>
-          {install.isPending
-            ? progress.map((p) => (
-                <div key={p.archive} className="grid gap-1 text-xs text-muted-foreground">
-                  <span>
-                    {p.archive} · {t(`welcome.tools.phase.${p.phase}`)}
-                  </span>
-                  {/* "done" is full even when the last byte count never matched the total. */}
-                  <Progress
-                    value={p.phase === 'done' ? 1 : p.total ? p.received / p.total : undefined}
-                  />
-                </div>
-              ))
-            : null}
+          <InstallProgress active={install.isPending} />
           {install.data?.outcome === 'declined' || install.data?.outcome === 'cancelled' ? (
             <p className="text-xs text-muted-foreground">{t('welcome.tools.declined')}</p>
           ) : null}

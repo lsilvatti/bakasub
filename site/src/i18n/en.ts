@@ -3,9 +3,9 @@
  * `Dictionary` is derived from this object so a missing key is a type error.
  */
 export const en = {
-  'meta.title': 'BakaSub: AI subtitle translator for MKV',
+  'meta.title': 'BakaSub: AI subtitle translator for MKV and MP4',
   'meta.description':
-    'Extract, translate with AI and mux the subtitles of your .mkv videos, from a desktop app, on your own machine.',
+    'Extract, translate with AI and mux the subtitles of your .mkv and .mp4 videos, from a desktop app, on your own machine.',
   'nav.home': 'BakaSub home',
   'nav.docs': 'Docs',
   'nav.docsLabel': 'Docs',
@@ -15,7 +15,7 @@ export const en = {
   'nav.language': 'Language',
   'hero.kicker': 'AI subtitle translator',
   'hero.titleStrong': 'Extract, translate with AI and mux',
-  'hero.titleRest': 'the subtitles of your .mkv videos.',
+  'hero.titleRest': 'the subtitles of your .mkv and .mp4 videos.',
   'hero.lead':
     'A desktop app that runs on your own machine with your OpenRouter key. The video is never uploaded, but the subtitle text goes to OpenRouter.',
   'download.windows': 'Download for Windows (.exe)',
@@ -55,7 +55,7 @@ export const en = {
   'features.kicker': 'What it does',
   'features.title': 'Built around the subtitle file, not just the text',
   'features.lead':
-    'Translates .srt, .ass, .ssa and .vtt with any model from OpenRouter, and handles the MKV around them.',
+    'Translates .srt, .ass, .ssa and .vtt with any model from OpenRouter, and handles the video around them.',
   'features.cost.title': 'Shows the cost before you pay',
   'features.cost.body':
     'A token count and a price estimate from live OpenRouter pricing, plus a list of what will not be translated.',
@@ -85,13 +85,13 @@ export const en = {
     'Use each step on its own or run them all in one go. A subtitle file alone goes straight to translation.',
   'pipeline.extract.title': 'Extract',
   'pipeline.extract.body':
-    'Pick a text subtitle track from the .mkv and pull it out with mkvtoolnix.',
+    'Pick a text subtitle track from an .mkv or .mp4 video and save it. MP4 subtitles lose some formatting.',
   'pipeline.translate.title': 'Translate',
   'pipeline.translate.body':
     'The lines go to the OpenRouter model you chose, with neighboring lines as context. Lines already in the cache are not sent again.',
   'pipeline.remux.title': 'Mux',
   'pipeline.remux.body':
-    'Embed the translated track in the video, keeping the other tracks and the attached fonts. Or just save the subtitle file.',
+    'Embed the translated track in a new MKV, keeping the other tracks and the attached fonts. Or just save the subtitle file.',
   'pipeline.stepLabel': 'Step',
   'privacy.kicker': 'Privacy',
   'privacy.title': 'Your machine, your key, your files',

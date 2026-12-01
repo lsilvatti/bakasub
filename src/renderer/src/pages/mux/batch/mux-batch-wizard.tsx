@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { OutputFolder } from '@renderer/components/files/output-folder'
+import { Mp4Notice } from '@renderer/components/media/mp4-notice'
 import { SimpleBatchRun } from '@renderer/components/jobs/simple-batch-run'
 import { Button } from '@renderer/components/ui/button'
 import { Checkbox } from '@renderer/components/ui/checkbox'
@@ -10,6 +11,7 @@ import { errorMessage } from '@renderer/i18n/error-message'
 import { IpcCallError } from '@renderer/lib/ipc'
 import { usePageReducer, usePageState } from '@renderer/lib/page-state'
 import { useStepFocus } from '@renderer/lib/use-step-focus'
+import { isMp4 } from '@shared/file-types'
 import { StepBar } from '../../translate/step-bar'
 import {
   MUX_BATCH_STEPS,
@@ -172,6 +174,12 @@ export function MuxBatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): 
                     />
                     {t('muxPage.keepOriginal')}
                   </label>
+                  <Mp4Notice
+                    keepsOriginals={
+                      state.options.keepOriginalSubtitles &&
+                      included.some((r) => isMp4(r.video.path))
+                    }
+                  />
                 </div>
                 {plan?.root && state.outputDir ? (
                   <p className="text-xs text-muted-foreground">

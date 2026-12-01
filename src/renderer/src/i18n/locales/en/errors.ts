@@ -12,6 +12,7 @@ const codes = {
   UNSUPPORTED_PLATFORM: 'This tool is not available for your system.',
   SIDECAR_BUSY: 'The video tools are already being installed. Wait for them to finish.',
   SIDECAR_MISSING: 'mkvtoolnix is not installed. Install it to work with video files.',
+  FFMPEG_MISSING: 'ffmpeg was not found. It is needed to extract subtitles from MP4.',
   UNKNOWN_TOOL: 'Unknown tool. Details are in the logs.',
   CANCELLED: 'Cancelled.',
   MEMORY_BUSY: 'The translation cache is busy. Try again when the running jobs finish.',

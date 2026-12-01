@@ -26,6 +26,17 @@ export const installableTools = (tools: readonly SidecarToolStatus[]): string[] 
     .filter((t) => t.required && t.state !== 'ok' && t.state !== 'unsupported')
     .map((t) => t.name)
 
+/** ffmpeg's report line while there is no usable copy; `null` otherwise (or still checking). */
+export function useMissingFfmpeg(): SidecarToolStatus | null {
+  const tool = useSidecarReport().data?.tools.find((t) => t.name === 'ffmpeg')
+  return tool && !tool.source ? tool : null
+}
+
+/** True when subtitles have to come out of an MP4 and there is no ffmpeg to do it. */
+export function useNeedsFfmpeg(extracts: boolean): boolean {
+  return useMissingFfmpeg() !== null && extracts
+}
+
 /** The Main says a tool stopped being available: the cached report is stale. */
 export function useSidecarEvents(qc: QueryClient): void {
   useEffect(

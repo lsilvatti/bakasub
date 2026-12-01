@@ -40,7 +40,7 @@ describe('wizard', () => {
   })
 
   it('unsupported files are ignored; a new file resets the track', () => {
-    expect(run({ type: 'file', path: '/a/x.mp4' }).file).toBeNull()
+    expect(run({ type: 'file', path: '/a/x.avi' }).file).toBeNull()
     const s = run(
       { type: 'file', path: '/a/1.mkv' },
       { type: 'track', trackId: 2 },

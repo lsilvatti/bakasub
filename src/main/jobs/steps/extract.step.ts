@@ -6,7 +6,10 @@ import type { Step } from '../step-context'
 
 const EXTRACT_FREE_BYTES = 100 * 1024 * 1024
 
-/** Uma única passada de `mkvextract` para todas as faixas, dentro do diretório de trabalho. */
+/**
+ * Uma única passada para todas as faixas, dentro do diretório de trabalho: `mkvextract` num
+ * Matroska, ffmpeg num MP4.
+ */
 export const extractStep: Step = async (ctx) => {
   const { spec } = ctx
   const ids =
@@ -22,20 +25,30 @@ export const extractStep: Step = async (ctx) => {
       id,
       format: t.format,
       language: t.language,
+      streamId: t.streamId,
       output: join(ctx.workDir, `track-${id}.${t.format}`)
     }
   })
   await ensureFreeSpace(ctx.workDir, EXTRACT_FREE_BYTES)
-  const { warnings } = await ctx.deps.mkv.extract(
-    spec.source,
-    tracks.map((t) => ({ trackId: t.id, output: t.output })),
-    { signal: ctx.signal, onProgress: (f) => ctx.progress({ stepFraction: f }) }
-  )
-  warnings.forEach((message) => ctx.warn({ code: 'tool', message }))
+  const tool = ctx.artifacts.probe?.mp4 ? 'ffmpeg' : 'mkvextract'
+  if (tool === 'ffmpeg') {
+    await ctx.deps.ffmpeg.extractSubtitles(
+      spec.source,
+      tracks.map((t) => ({ streamId: t.streamId!, output: t.output })),
+      { signal: ctx.signal }
+    )
+  } else {
+    const { warnings } = await ctx.deps.mkv.extract(
+      spec.source,
+      tracks.map((t) => ({ trackId: t.id, output: t.output })),
+      { signal: ctx.signal, onProgress: (f) => ctx.progress({ stepFraction: f }) }
+    )
+    warnings.forEach((message) => ctx.warn({ code: 'tool', message }))
+  }
   const files: NonNullable<typeof ctx.artifacts.extract>['files'] = []
   for (const t of tracks) {
     const a = await fileArtifact(t.output).catch(() => {
-      throw new AppError('MEDIA_TOOL_FAILED', `mkvextract did not produce track ${t.id}`)
+      throw new AppError('MEDIA_TOOL_FAILED', `${tool} did not produce track ${t.id}`)
     })
     files.push({
       ...a,

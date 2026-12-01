@@ -16,12 +16,12 @@ During the translate step `progress.translation` carries `done/total/cached`, `c
 
 ## Kinds
 
-| `kind`      | Input                                           | Steps                                                     | Output                                                                                                                                                                                                            |
-| ----------- | ----------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `extract`   | MKV + track ids                                 | probe → extract → write                                   | `<base>.<lang\|und>.<ext>` (`naming: 'player'`, default with one track; same language twice → `<base>.<lang>.<n>.<ext>`) or `<base>.<trackId>.<lang\|und>.<ext>` (`naming: 'track'`, default with several tracks) |
-| `translate` | `.srt` / `.ass` / `.ssa` / `.vtt`               | translate → write                                         | `<base>.<targetLang>.<ext>`                                                                                                                                                                                       |
-| `mux`       | MKV + 1..32 subtitles (language, name, default) | probe → validate → mux                                    | `<base>.<lang>.mkv`                                                                                                                                                                                               |
-| `pipeline`  | MKV + track id, or MKV + external subtitle      | probe → extract → preflight → translate → [write] → [mux] | by `outputMode` (see below): `<base>.<targetLang>.mkv`, `<base>.<targetLang>.<ext>`, or both                                                                                                                      |
+| `kind`      | Input                                             | Steps                                                     | Output                                                                                                                                                                                                            |
+| ----------- | ------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `extract`   | video + track ids                                 | probe → extract → write                                   | `<base>.<lang\|und>.<ext>` (`naming: 'player'`, default with one track; same language twice → `<base>.<lang>.<n>.<ext>`) or `<base>.<trackId>.<lang\|und>.<ext>` (`naming: 'track'`, default with several tracks) |
+| `translate` | `.srt` / `.ass` / `.ssa` / `.vtt`                 | translate → write                                         | `<base>.<targetLang>.<ext>`                                                                                                                                                                                       |
+| `mux`       | video + 1..32 subtitles (language, name, default) | probe → validate → mux                                    | `<base>.<lang>.mkv`                                                                                                                                                                                               |
+| `pipeline`  | video + track id, or video + external subtitle    | probe → extract → preflight → translate → [write] → [mux] | by `outputMode` (see below): `<base>.<targetLang>.mkv`, `<base>.<targetLang>.<ext>`, or both                                                                                                                      |
 
 A `pipeline` whose source is an **external subtitle** (a file from disk or an OpenSubtitles download, for a video with no usable track) has no `extract` step and can also embed that subtitle (`options.includeSourceSubtitle`). See [`subtitle-sources.md`](./subtitle-sources.md).
 
@@ -39,10 +39,12 @@ A `pipeline` whose source is an **external subtitle** (a file from disk or an Op
 - **Name collisions** (`extract`, `translate`, `pipeline` subtitle): ` (2)`, ` (3)`… by default; `options.overwrite: true` replaces the existing file (atomic rename), except when the target is the job's own source file. The remuxed `.mkv` always gets a unique name.
 - `extract` naming: `options.naming` (`player` | `track`); default `player` with a single track, `track` with several (batch: `options.extractNaming`, applied per item). Specs persisted without `naming` behave as `track`.
 
+A video is `.mkv` or `.mp4` (`MEDIA_EXTENSIONS`). Every video written is `.mkv`; see [MP4 sources](#mp4-sources).
+
 Steps (`steps/*.step.ts`) are shared by every kind (`plan.ts`):
 
 - **probe**: `mkvmerge -J` → subtitle tracks (`media/mkv-probe.ts`). Supported: `S_TEXT/UTF8`, `S_TEXT/ASCII`, `S_TEXT/ASS`, `S_TEXT/SSA`, `S_TEXT/WEBVTT`. PGS/VobSub/DVB (`image-based`, would need OCR, out of scope) and other text codecs without a parser (`no-parser`, e.g. USF) are listed but rejected. Track language: `language_ietf`, else ISO 639-2 → BCP-47 table (`media/languages.ts`); `und` = unknown.
-- **extract**: one `mkvextract` pass for all requested tracks into the work dir.
+- **extract**: one pass for all requested tracks into the work dir: `mkvextract` on Matroska, ffmpeg on MP4.
 - **preflight**: token/cost estimate and coverage; may stop the job in `awaiting-confirmation` (see [`preflight.md`](./preflight.md)).
 - **translate**: decode → parse → [cleanup](#subtitle-cleanup-cleanup) when asked → `translateDocument` (see [`llm.md`](./llm.md)) → `serializeRepaired` → UTF-8 (BOM if the source had one). `sourceLang`: job option, else filename suffix (`ep01.en.srt`), else the track language.
 - **validate** (mux): each subtitle must parse; nothing is repaired. Failure → `INVALID_SUBTITLE` before touching the MKV.
@@ -73,6 +75,15 @@ Steps (`steps/*.step.ts`) are shared by every kind (`plan.ts`):
 - Exit codes: `0` ok, **`1` = finished with warnings (success → `completed-with-warnings`)**, `2` error (`MEDIA_TOOL_FAILED`).
 - Not yet validated against the real binaries (no mkvtoolnix on the dev machine at the time): the `mkvmerge -J` fields read (`codec_id`, `language`, `language_ietf`, `track_name`, `default_track`, `forced_track`, `num_index_entries`) and the `--gui-mode` position for `mkvextract` must be checked once the sidecars are installed.
 
+## MP4 sources
+
+The container decides, not the file name: `mkvmerge -J` reporting `MP4/QuickTime` sets `MediaProbe.mp4`.
+
+- **Probe.** MP4 tracks carry no `codec_id`; `Timed Text` (tx3g / `mov_text`) with a track ID (`properties.number`) becomes `format: 'srt'` with `streamId`. `VobSub` is `image-based`, anything else `no-parser`. `mkvmerge` does not report default/forced flags, an event count or the video frame rate for MP4, and does not list TTML tracks.
+- **ffmpeg** (`media/ffmpeg*.ts`) only extracts: `-copyts -f mov -i <source> -map 0:i:<streamId> -c:s srt …`, every track in one run. `-map 0:i:` selects by MP4 track ID, so no stream order is assumed. Each output is then stripped of the `<font face size>` ffmpeg writes from the track's default style (`stripDefaultFont`); colors stay. `-copyts` keeps the source timeline, which `mkvmerge` also keeps; without it ffmpeg subtracts the file's start time and the subtitle drifts. `-f mov` stops the file from being read as another format. No progress is reported; abort → SIGTERM → SIGKILL.
+- **Availability.** The probe step of a job that will extract from an MP4 checks ffmpeg first and fails with `FFMPEG_MISSING` before any work. `mux` and pipelines with an external subtitle never need it. The screens block the start and offer the download earlier.
+- **Losses** (`mp4-notices.ts`): `mp4-extracted` when a track was extracted (SRT keeps italics, bold and underline; position and color are lost) and `mp4-originals` when the MP4's text tracks went into the MKV (`mkvmerge` converts them to SRT without formatting). Both are derived from the persisted artifacts, so they survive a confirmation or a retry that skips the finished steps.
+
 ## States
 
 ```
@@ -81,7 +92,7 @@ queued → running(step) → [awaiting-confirmation] → completed | completed-w
 ```
 
 - `awaiting-confirmation`: the preflight is waiting for the user ([`preflight.md`](./preflight.md)); not running, the slot is free, survives restarts; `jobs:confirm` re-queues it, `jobs:cancel` discards it.
-- **Warnings** (`JobResult.warnings`, `JobWarning`): the Main records a code and its data (`free-quota`, `media-not-sent`, `auto-fixed`, `output-mode`, `tool`) and the renderer words them (`lib/job-warnings.ts`), dropping repeats. `tool` carries mkvtoolnix's own message, shown in the tool's language. Jobs saved earlier hold plain sentences, which are shown as they are; `spec.mediaUnavailable` follows the same rule (error code now, sentence before).
+- **Warnings** (`JobResult.warnings`, `JobWarning`): the Main records a code and its data (`free-quota`, `media-not-sent`, `auto-fixed`, `output-mode`, `mp4-extracted`, `mp4-originals`, `tool`) and the renderer words them (`lib/job-warnings.ts`), dropping repeats. `tool` carries mkvtoolnix's own message, shown in the tool's language. Jobs saved earlier hold plain sentences, which are shown as they are; `spec.mediaUnavailable` follows the same rule (error code now, sentence before).
 - `completed-with-warnings`: translation left lines untranslated (`result.failedLines`: `cueId`, `reason`, and the source `excerpt` + `location` (line, start/end ms) built with `analyzeCoverage`, so the UI lists which lines stayed in the original language) or mkvtoolnix reported warnings (`result.warnings`). The term consistency report (`result.consistency`, see [`llm.md`](./llm.md#term-consistency-pass-qualityterm-consistencyts)) is informational and never changes the status; `jobs:dismiss-consistency` only sets `result.consistencyDismissed` on a terminal job that has one.
 - `failed`: `error = { code, message }` (`AppError` code, or `INTERNAL` for bugs) and `step` = where it stopped. The work dir is kept.
 - `cancelled` (user) deletes the work dir; `interrupted` (shutdown or crash) keeps it. On boot, `running` rows become `interrupted`.
@@ -111,7 +122,7 @@ The renderer never gets the spec; `toDto` derives small summaries from it:
 
 ## Paths and security
 
-Paths only come from the native dialogs (`dialog:open-files`, `dialog:choose-output-dir`) or drag & drop (`window.api.files.pathFor(file)` = `webUtils.getPathForFile`). Main revalidates every path in `jobs:create` / `media:probe` (`media/path-guard.ts`): absolute, resolved symlinks, regular file, extension allowlist (`.mkv` / `.srt .ass .ssa`) checked on both the given and the real path, readable, subtitles ≤ 50 MB; output dirs must be writable directories. Errors: `INVALID_PATH` with a stable reason (`relative`, `not-found`, `not-a-file`, `extension`, `too-large`, `not-writable`…).
+Paths only come from the native dialogs (`dialog:open-files`, `dialog:choose-output-dir`) or drag & drop (`window.api.files.pathFor(file)` = `webUtils.getPathForFile`). Main revalidates every path in `jobs:create` / `media:probe` (`media/path-guard.ts`): absolute, resolved symlinks, regular file, extension allowlist (`.mkv .mp4` / `.srt .ass .ssa .vtt`) checked on both the given and the real path, readable, subtitles ≤ 50 MB; output dirs must be writable directories. Errors: `INVALID_PATH` with a stable reason (`relative`, `not-found`, `not-a-file`, `extension`, `too-large`, `not-writable`…).
 
 ## Batch mode (`src/main/batch/`)
 
@@ -119,7 +130,7 @@ A batch groups independent jobs created together; it executes nothing itself. Ki
 
 ```
 dialog:open-folder | dialog:open-files (multiple) | drag & drop
-  └─ batches:plan   scan (folder or files) → probe MKVs (4 in parallel) → automatic selection
+  └─ batches:plan   scan (folder or files) → probe videos (4 in parallel) → automatic selection
   └─ UI shows the plan; the user adjusts tracks / drops files
   └─ batches:create resolve + validate EVERY item, then one transaction: batch + all jobs (queued)
 ```
@@ -132,7 +143,7 @@ dialog:open-folder | dialog:open-files (multiple) | drag & drop
 - **Cleanup**: the batch-level `cleanup` goes to every `translate` / `pipeline` job (see [subtitle cleanup](#subtitle-cleanup-cleanup)); works have no override.
 - **Create** (`batch-service.ts`): all items are resolved (`resolveJobSpec`, 4 in parallel) before anything is written; one bad item rejects the whole batch (`INVALID_INPUT`, message `item N: …`, always the first failing item in plan order). `translate`/`pipeline` take batch defaults `presetId`, `model`, `targetLang`, `notes` (each falls back to Settings: `translation.defaultPresetId` / `defaultModel` / `defaultTargetLang`; missing → `MODEL_NOT_SET` / `TARGET_LANG_NOT_SET`).
 - **Works** (`groups`): the unit of context of a translate batch. `groups[]` (`BatchGroup`: `name?`, `media?` TMDB ref, `presetId?`, `model?`, `targetLang?`, `notes?`) and `items[].group` (index), with `items[].season`/`episode` for series. A group's settings replace the batch defaults for its files (notes too: an empty string means no notes); `media` comes only from the group, so files without a group, or in a group without `media`, carry no media context. The TMDB lookup goes through the same `MediaLookupSource` as single jobs (a lookup failure is logged and the job runs without it). Unknown group index or `groups` on an `extract` batch → `INVALID_INPUT`. The groups are kept in the batch's `options` JSON.
-- **Mux batches** (`kind: 'mux'`, `mux-pairing.ts`): `batches:plan` scans MKVs **and** subtitles (`.srt .ass .ssa .vtt`) from a folder or loose files, without probing, and returns `BatchMuxPlan`: `items[]` = `{ video, subtitles[] }` (1..32, natural order, each with `language` and `matchedBy`), `unmatchedVideos`, `unmatchedSubtitles`, `rejected`, `truncated`. Pairing is deterministic (no edit-distance guessing):
+- **Mux batches** (`kind: 'mux'`, `mux-pairing.ts`): `batches:plan` scans videos **and** subtitles (`.srt .ass .ssa .vtt`) from a folder or loose files, without probing, and returns `BatchMuxPlan`: `items[]` = `{ video, subtitles[] }` (1..32, natural order, each with `language` and `matchedBy`), `unmatchedVideos`, `unmatchedSubtitles`, `rejected`, `truncated`. Pairing is deterministic (no edit-distance guessing):
   1. Same folder and same base name, case-insensitive, ignoring language/flag suffixes on the subtitle (`X.mkv` ↔ `X.pt-BR.srt`, `X.en.forced.ass`, `X.srt`). A `Subs/` or `Subtitles/` folder next to the video counts as the video's folder.
   2. Otherwise, same folder and same season/episode taken from the file names with the shared release-name parser (`src/shared/release-name.ts`) (`S01E05`, `1x05`, or absolute anime numbering `Show - 28`).
   3. More than one candidate video (two files with the same base name or the same episode) is **ambiguous**: never resolved here, the subtitle goes to `unmatchedSubtitles` for the UI to place. A subtitle beyond the 32nd of a video also lands there.

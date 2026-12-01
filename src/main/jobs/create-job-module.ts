@@ -12,6 +12,7 @@ import { OpenRouterClient, type KeyInfo } from '../llm/openrouter-client'
 import { validateOpenRouterKey } from '../llm/validate-key'
 import { RateLimiter } from '../llm/rate-limiter'
 import { translateDocument, type RetrySettings } from '../llm/translate-document'
+import { Ffmpeg } from '../media/ffmpeg-service'
 import { MkvToolnix, type CommandRunner, type ToolResolver } from '../media/mkvtoolnix-service'
 import type { JobMemoryService } from '../memory/job-memory.service'
 import { PresetService } from '../presets/preset.service'
@@ -50,8 +51,8 @@ export interface JobModuleOptions {
 }
 
 /**
- * Composition root da camada de jobs (sem `electron`): LLM, catálogo, perfis, mkvtoolnix e
- * fila. O `main/index.ts` só passa infraestrutura (banco, cofre, sidecars, IPC).
+ * Composition root da camada de jobs (sem `electron`): LLM, catálogo, perfis, mkvtoolnix,
+ * ffmpeg e fila. O `main/index.ts` só passa infraestrutura (banco, cofre, sidecars, IPC).
  */
 export function createJobModule(o: JobModuleOptions): {
   jobs: JobManager
@@ -141,6 +142,7 @@ export function createJobModule(o: JobModuleOptions): {
     repo: new JobRepository(o.db),
     runner: new JobRunner({
       mkv,
+      ffmpeg: new Ffmpeg(o.runner, o.tools),
       translator,
       preflight: {
         run: (input, signal) => preflighter.run(input, signal),

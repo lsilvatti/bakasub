@@ -46,7 +46,16 @@ export function TrackPicker({
     )
   const tracks = probe.data.subtitles
   if (!tracks.some((tr) => tr.format !== null))
-    return <p className="text-sm text-warning">{t('translate.track.none')}</p>
+    return probe.data.mp4 ? (
+      <div className="grid gap-1 text-sm">
+        <p className="font-medium text-warning">{t('mp4.noTextTitle')}</p>
+        <p className="text-muted-foreground">
+          {t(mode === 'multi' ? 'mp4.noTextExtract' : 'mp4.noTextTranslate')}
+        </p>
+      </div>
+    ) : (
+      <p className="text-sm text-warning">{t('translate.track.none')}</p>
+    )
 
   const toggle = (id: number): void =>
     onChange(

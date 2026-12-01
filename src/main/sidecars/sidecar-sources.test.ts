@@ -353,6 +353,20 @@ describe.each(platforms)('SidecarManager com ferramentas do sistema (%s)', (plat
     expect(tool(report, 'mkvextract').source).toBe('downloaded')
   })
 
+  it('o ffmpeg, opcional, baixa sozinho quando pedido, com consentimento (legendas de MP4)', async () => {
+    await system('mkvmerge')
+    await system('mkvextract')
+    const manager = boot()
+    await expect(manager.resolve('ffmpeg')).rejects.toMatchObject({ code: 'SIDECAR_MISSING' })
+    expect(await manager.install(['ffmpeg'])).toEqual({
+      outcome: 'installed',
+      tools: ['ffmpeg']
+    })
+    expect(confirmDownload).toHaveBeenCalledTimes(1)
+    expect(installUnit.mock.calls[0][0].tools.map((t) => t.name)).toEqual(['ffmpeg'])
+    await expect(manager.resolve('ffmpeg')).resolves.toMatchObject({ source: 'downloaded' })
+  })
+
   it('cópia baixada em versão diferente do manifesto continua outdated', async () => {
     await download('mkvmerge', 'ok', '100.0')
     const manager = boot()

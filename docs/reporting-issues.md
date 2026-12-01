@@ -15,7 +15,7 @@ Include:
 - **Version and platform**: Settings → About (for example `1.0.0`, Windows 11 or Arch Linux, installer or AppImage).
 - **What you did**: the exact steps, starting from the screen you were on (Translate → one file → ...).
 - **What you expected** and **what happened**, with the error message shown by the app. Screenshots help.
-- **The input**, when it is a parsing or muxing problem: file type, subtitle format (`.srt`, `.ass`, `.ssa`, `.vtt`), encoding if you know it, and track list of the MKV. If you can share a **small sample** (a few lines of the subtitle, with no copyrighted full episode), attach it.
+- **The input**, when it is a parsing or muxing problem: file type, subtitle format (`.srt`, `.ass`, `.ssa`, `.vtt`), encoding if you know it, and track list of the video. If you can share a **small sample** (a few lines of the subtitle, with no copyrighted full episode), attach it.
 - **The model and preset** used, for translation problems (quality, untranslated lines, refusals).
 - **The logs** (see below).
 

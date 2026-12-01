@@ -23,8 +23,7 @@ const EXTENSIONS: Readonly<Record<OpenDialogKind, readonly string[]>> = {
 
 function filters(kind: OpenDialogKind, lang: ConsentLanguage): OpenDialogOptions['filters'] {
   const t = dialogText(lang)
-  // "Matroska" is the format's name in every language.
-  const names = { media: 'Matroska', subtitle: t.subtitleFiles, any: t.videoAndSubtitleFiles }
+  const names = { media: t.videoFiles, subtitle: t.subtitleFiles, any: t.videoAndSubtitleFiles }
   return [{ name: names[kind], extensions: EXTENSIONS[kind].map((e) => e.slice(1)) }]
 }
 

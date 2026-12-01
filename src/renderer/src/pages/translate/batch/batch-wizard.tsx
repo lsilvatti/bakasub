@@ -1,15 +1,18 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { Mp4Notice } from '@renderer/components/media/mp4-notice'
 import { Button } from '@renderer/components/ui/button'
 import { useBatchPlans, useCreateBatch, useIdentifyAll } from '@renderer/data/batches'
 import { useMediaDetailsMany } from '@renderer/data/media'
 import { usePresets } from '@renderer/data/presets'
 import { suggestPreset } from '@renderer/lib/preset-suggestion'
 import { useSettings } from '@renderer/data/settings'
+import { useNeedsFfmpeg } from '@renderer/data/sidecars'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { usePageReducer, usePageState } from '@renderer/lib/page-state'
 import { useStepFocus } from '@renderer/lib/use-step-focus'
+import { isMp4 } from '@shared/file-types'
 import { StepBar } from '../step-bar'
 import { BatchBackdrop } from './batch-backdrop'
 import { BatchRun } from './batch-detail'
@@ -159,6 +162,13 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
     })
   }
   const included = rows?.filter((r) => r.include).length ?? 0
+  const mp4Extracts = flavor === 'pipeline' && !!rows?.some((r) => r.include && isMp4(r.item.path))
+  const mp4KeepsOriginals =
+    mp4Extracts &&
+    step === 'output' &&
+    (state.options.outputMode ?? prefs.mode) !== 'subtitle' &&
+    state.options.mux.keepOriginalSubtitles
+  const needsFfmpeg = useNeedsFfmpeg(mp4Extracts) && step !== 'files'
 
   return (
     <div className="relative min-h-full">
@@ -215,6 +225,10 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
                 {ctx && step === 'preset' ? <SettingsStep ctx={ctx} /> : null}
                 {ctx && step === 'output' ? <BatchOutputStep ctx={ctx} /> : null}
 
+                {step === 'tracks' || step === 'output' || needsFfmpeg ? (
+                  <Mp4Notice extracts={mp4Extracts} keepsOriginals={mp4KeepsOriginals} />
+                ) : null}
+
                 <div className="flex items-center justify-end gap-2 border-t pt-4">
                   <Button
                     variant="ghost"
@@ -226,7 +240,7 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
                   {last ? (
                     <Button
                       variant="default"
-                      disabled={create.isPending || !steps.every(valid)}
+                      disabled={create.isPending || needsFfmpeg || !steps.every(valid)}
                       onClick={start}
                     >
                       {create.isPending
@@ -236,7 +250,7 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
                   ) : (
                     <Button
                       variant={step === 'files' && !valid(step) ? 'outline' : 'default'}
-                      disabled={!valid(step)}
+                      disabled={!valid(step) || needsFfmpeg}
                       onClick={() => go(steps[index + 1])}
                     >
                       {t('translate.next')}

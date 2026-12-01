@@ -202,3 +202,53 @@ describe('buildExtractArgs', () => {
     ).toEqual(['--gui-mode', '/v/ep.mkv', 'tracks', '2:/w/2.ass', '3:/w/3.srt'])
   })
 })
+
+/** `mkvmerge -J` 103.0 on an MP4 written by ffmpeg 9: no `codec_id`; `number` is the MP4 track ID. */
+const IDENTIFY_MP4 = {
+  container: { recognized: true, supported: true, type: 'MP4/QuickTime' },
+  tracks: [
+    { id: 0, type: 'video', codec: 'MPEG-4p2', properties: { language: 'und', number: 1 } },
+    { id: 1, type: 'audio', codec: 'AAC', properties: { language: 'und', number: 2 } },
+    { id: 2, type: 'subtitles', codec: 'Timed Text', properties: { language: 'eng', number: 3 } },
+    {
+      id: 3,
+      type: 'subtitles',
+      codec: 'Timed Text',
+      properties: { language: 'por', number: 4, track_name: 'Brasil' }
+    },
+    { id: 4, type: 'subtitles', codec: 'VobSub', properties: { language: 'und', number: 6 } },
+    { id: 5, type: 'subtitles', codec: 'Something else', properties: { number: 7 } },
+    { id: 6, type: 'subtitles', codec: 'Timed Text', properties: { language: 'eng' } }
+  ]
+}
+
+describe('parseIdentify (MP4)', () => {
+  const info = parseIdentify(IDENTIFY_MP4)
+
+  it('marks the file as MP4; Timed Text becomes SRT and keeps the MP4 track ID', () => {
+    expect(info.mp4).toBe(true)
+    expect(info.subtitles[0]).toEqual({
+      id: 2,
+      codecId: 'Timed Text',
+      format: 'srt',
+      streamId: 3,
+      language: 'en',
+      default: false,
+      forced: false
+    })
+    expect(info.subtitles[1]).toMatchObject({ id: 3, format: 'srt', streamId: 4, name: 'Brasil' })
+  })
+
+  it('picture subtitles and unknown codecs are listed as unsupported', () => {
+    expect(info.subtitles[2]).toMatchObject({ format: null, unsupported: 'image-based' })
+    expect(info.subtitles[3]).toMatchObject({ format: null, unsupported: 'no-parser' })
+  })
+
+  it('a Timed Text track without a track ID cannot be extracted', () => {
+    expect(info.subtitles[4]).toMatchObject({ format: null, unsupported: 'no-parser' })
+  })
+
+  it('a Matroska file is not marked as MP4', () => {
+    expect(parseIdentify(IDENTIFY).mp4).toBeUndefined()
+  })
+})

@@ -1,6 +1,7 @@
 import type { JobProgress, JobResult, JobStep, JobWarning } from '../../shared/ipc-contract'
 import { isStepComplete, type Artifacts } from './artifacts'
 import type { JobSpec } from './job-spec'
+import { mp4Notices } from './mp4-notices'
 import { planFor, STEPS } from './plan'
 import type { StepDeps } from './step-context'
 
@@ -51,7 +52,8 @@ export class JobRunner {
 
     const warnings: JobWarning[] = []
     let usage: JobResult['usage'] = artifacts.translate?.usage
-    const partial = (): JobResult => this.result(artifacts, warnings, usage)
+    const partial = (): JobResult =>
+      this.result(artifacts, [...mp4Notices(input.spec, artifacts), ...warnings], usage)
 
     for (const step of plan.slice(start)) {
       // Preflight pediu confirmação: encerra aqui (libera o slot); `jobs:confirm` retoma.
