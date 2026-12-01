@@ -69,6 +69,7 @@ export function JobReview({
           estimate={review.estimate}
           coverage={review.coverage}
           prompt={review.prompt ?? null}
+          sample={review.sample}
           inspectPath={inspectPath}
           syncRisk={job.translation?.syncRisk}
           choices={

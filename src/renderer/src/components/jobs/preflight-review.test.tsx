@@ -7,6 +7,7 @@ import type {
   CoverageEntry,
   CoverageReport,
   PreflightEstimate,
+  PreflightSampleLine,
   PromptSummary,
   SubtitleInspection
 } from '@shared/ipc-contract'
@@ -344,5 +345,73 @@ describe('PreflightReview of the source file', () => {
     expect(screen.queryByText('UTF-8')).toBeNull()
     await openDetails()
     expect(screen.getByText('UTF-8')).toBeTruthy()
+  })
+})
+
+describe('PreflightReview sample lines', () => {
+  const sample: PreflightSampleLine[] = [
+    {
+      cueId: 6,
+      line: 21,
+      startMs: 75_000,
+      parts: [
+        { kind: 'tag', text: '{\\an8}' },
+        { kind: 'text', text: 'You came back.' }
+      ]
+    },
+    {
+      cueId: 90,
+      line: 358,
+      startMs: 3_725_000,
+      parts: [
+        { kind: 'text', text: '<b>not html</b>' },
+        { kind: 'break', text: '⏎' },
+        { kind: 'text', text: 'Two lines.' }
+      ]
+    }
+  ]
+
+  it('lists the lines with line number, timecode and the original text', () => {
+    show({ sample })
+    expect(screen.getByText('Lines from your file that go to the AI')).toBeTruthy()
+    expect(screen.getByText('21')).toBeTruthy()
+    expect(screen.getByText('00:01:15')).toBeTruthy()
+    expect(screen.getByText('358')).toBeTruthy()
+    expect(screen.getByText('01:02:05')).toBeTruthy()
+    expect(screen.getByText('{\\an8}').className).toContain('text-primary')
+    expect(screen.getByText('You came back.').className).not.toContain('text-primary')
+  })
+
+  it('renders the text as text, never as HTML', () => {
+    const { container } = show({ sample })
+    expect(screen.getByText('<b>not html</b>')).toBeTruthy()
+    expect(container.querySelector('b')).toBeNull()
+  })
+
+  it('shows fewer than three lines as they are', () => {
+    show({ sample: sample.slice(0, 1) })
+    expect(
+      screen.getAllByRole('listitem').filter((li) => li.textContent?.includes('You came'))
+    ).toHaveLength(1)
+  })
+
+  it('opens jobs recorded before the field existed, without the block', () => {
+    show({ sample: undefined })
+    expect(page()).not.toMatch(/Lines from your file/)
+  })
+
+  it('hides the block when nothing goes to the AI', () => {
+    show({ estimate: cached, sample: [] })
+    expect(page()).not.toMatch(/Lines from your file/)
+  })
+
+  it('hides the block at zero cost, even with lines recorded', () => {
+    show({ estimate: cached, sample })
+    expect(page()).not.toMatch(/Lines from your file/)
+  })
+
+  it('is replaced by the recalculating notice while a new estimate is on its way', () => {
+    show({ sample, recalculating: true })
+    expect(page()).not.toMatch(/Lines from your file/)
   })
 })

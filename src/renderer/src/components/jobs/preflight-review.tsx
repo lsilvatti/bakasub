@@ -4,6 +4,7 @@ import type {
   CoverageReport,
   JobMemoryMode,
   PreflightEstimate,
+  PreflightSampleLine,
   PromptSummary as Prompt,
   SubtitleSyncRisk
 } from '@shared/ipc-contract'
@@ -17,6 +18,7 @@ import { LineFunnelList } from './line-funnel'
 import { lineFunnel } from './line-funnel-counts'
 import { MediaUnavailable, PromptSummary } from './prompt-summary'
 import { ReviewDetails } from './review-details'
+import { SampleLines } from './sample-lines'
 import { Warning } from './warning'
 
 /**
@@ -27,6 +29,7 @@ export function PreflightReview({
   estimate: e,
   coverage,
   prompt,
+  sample,
   inspectPath,
   syncRisk,
   choices,
@@ -39,6 +42,8 @@ export function PreflightReview({
   coverage: CoverageReport
   /** What goes into the system prompt; `null` for jobs created before it was recorded. */
   prompt?: Prompt | null
+  /** A few real lines that go to the AI; absent for jobs created before it was recorded. */
+  sample?: readonly PreflightSampleLine[]
   /** Subtitle file to check for encoding and parser warnings (not available for videos). */
   inspectPath?: string
   /** The source subtitle may be out of sync with the video. */
@@ -84,6 +89,8 @@ export function PreflightReview({
           disabled={disabled}
         />
       ) : null}
+
+      {free || recalculating ? null : <SampleLines sample={sample} />}
 
       {syncRisk ? <SyncWarning risk={syncRisk} /> : null}
       {!free && prompt?.media.unavailable ? (

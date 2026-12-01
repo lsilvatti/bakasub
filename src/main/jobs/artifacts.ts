@@ -34,6 +34,8 @@ export interface Artifacts {
     coverage: import('../parsers').CoverageReport
     /** System Prompt e blocos enviados (ausente em jobs anteriores a este campo). */
     prompt?: import('../../shared/ipc-contract').PromptSummary
+    /** Falas de amostra da confirmação de custo (ausente em jobs anteriores a este campo). */
+    sample?: import('../../shared/ipc-contract').PreflightSampleLine[]
   }
   /**
    * Preflight refeito a pedido da revisão (`jobs:set-memory`): a nova estimativa sempre para

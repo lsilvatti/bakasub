@@ -10,7 +10,7 @@ export const preflightStep: Step = async (ctx) => {
   const input = await translationInput(ctx)
   const reviewing = ctx.artifacts.reestimate === true
   const preconfirmed = ctx.artifacts.preconfirmed === true
-  const { estimate, coverage } = await ctx.deps.preflight.run(
+  const { estimate, coverage, sample } = await ctx.deps.preflight.run(
     {
       doc: input.doc,
       format: input.format,
@@ -57,7 +57,8 @@ export const preflightStep: Step = async (ctx) => {
             : 'needs-confirmation'
     },
     coverage,
-    prompt: summarizePrompt(input)
+    prompt: summarizePrompt(input),
+    sample
   }
   delete ctx.artifacts.reestimate
   delete ctx.artifacts.preconfirmed

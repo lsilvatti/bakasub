@@ -750,6 +750,7 @@ export const common: LocaleShape<typeof en> = {
     lineRetry_other:
       'Só estas {{count, number}} falas vão para a IA. O resto do arquivo fica como está.',
     recalculating: 'Recalculando o custo…',
+    sample: 'Falas do seu arquivo que vão para a IA',
     skipCache: 'Traduzir de novo sem usar o cache',
     useCache: 'Usar o cache',
     cacheSkipped: 'Cache ignorado',

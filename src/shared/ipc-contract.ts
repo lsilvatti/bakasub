@@ -1049,7 +1049,24 @@ export interface CoverageReport {
   truncated: boolean
 }
 
+/** Pedaço de uma fala da prévia: texto, tag de formatação (`{\an8}`, `<i>`) ou quebra de linha. */
+export interface PreflightSamplePart {
+  kind: 'text' | 'tag' | 'break'
+  /** Controles visíveis; o conjunto de todos os pedaços tem no máximo 120 caracteres. */
+  text: string
+}
+
+/** Uma das 3 a 4 falas reais, entre as que vão à IA, mostradas na confirmação de custo. */
+export interface PreflightSampleLine {
+  cueId: number
+  /** Linha (1-based) onde a fala começa no arquivo. */
+  line: number
+  startMs: number
+  parts: readonly PreflightSamplePart[]
+}
+
 /** Severidade de um diagnóstico do parser. */
+
 export type DiagnosticSeverity = 'info' | 'warn' | 'error'
 
 /** Espelho serializável do `Diagnostic` do parser (o Main checa a compatibilidade no tipo). */
@@ -1332,7 +1349,13 @@ export interface IpcInvokeContract {
   /** Estimativa + cobertura completa (o que não será traduzido, onde e por quê). */
   'jobs:preflight': {
     req: { id: string }
-    res: { estimate: PreflightEstimate; coverage: CoverageReport; prompt?: PromptSummary } | null
+    res: {
+      estimate: PreflightEstimate
+      coverage: CoverageReport
+      prompt?: PromptSummary
+      /** Ausente em jobs anteriores a este campo e quando nada vai à IA. */
+      sample?: PreflightSampleLine[]
+    } | null
   }
   /** Pasta de entrada de um batch (legível). `null` se cancelado. */
   'dialog:open-folder': { req: void; res: { path: string | null } }
@@ -1553,9 +1576,14 @@ export interface BakaSubApi {
     setModel(id: string, model: string): Promise<IpcResult<Job>>
     dismissConsistency(id: string): Promise<IpcResult<Job>>
     reveal(id: string): Promise<IpcResult<{ revealed: string[]; missing: string[] }>>
-    preflight(
-      id: string
-    ): Promise<IpcResult<{ estimate: PreflightEstimate; coverage: CoverageReport } | null>>
+    preflight(id: string): Promise<
+      IpcResult<{
+        estimate: PreflightEstimate
+        coverage: CoverageReport
+        prompt?: PromptSummary
+        sample?: PreflightSampleLine[]
+      } | null>
+    >
   }
   subtitles: {
     search(request: SubtitleSearchRequest): Promise<IpcResult<SubtitleSearchResponse>>

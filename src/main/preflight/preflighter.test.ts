@@ -203,6 +203,21 @@ describe('Preflighter e translateDocument: mesma chave do Job Memory', () => {
     expect((await memory.stats()).rows).toBe(2)
   })
 
+  it('falas em cache não entram na amostra; sem cache, voltam', async () => {
+    const run = (memoryMode?: 'skip'): ReturnType<Preflighter['run']> =>
+      pf().run({
+        doc,
+        format: srtFormat,
+        preset,
+        targetLang: 'pt-BR',
+        ...(memoryMode ? { memory: memoryMode } : {})
+      })
+    expect((await run()).sample).toHaveLength(1)
+    await translate()
+    expect((await run()).sample).toEqual([])
+    expect((await run('skip')).sample).toHaveLength(1)
+  })
+
   it("memory 'skip': 0 hits e o mesmo custo cheio de um cache vazio", async () => {
     const run = (memoryMode?: 'use' | 'skip'): ReturnType<Preflighter['run']> =>
       pf().run({
@@ -225,5 +240,36 @@ describe('Preflighter e translateDocument: mesma chave do Job Memory', () => {
     expect(skipped.tokens).toEqual(cold.tokens)
     expect(skipped.cost).toEqual(cold.cost)
     expect(skipped.cost!.high).toBeGreaterThan(0)
+  })
+})
+
+describe('Preflighter: amostra de falas', () => {
+  const run = (d: typeof doc, scope?: { cueIds: Set<number> }): ReturnType<Preflighter['run']> =>
+    pf().run({
+      doc: d,
+      format: srtFormat,
+      preset: { model: 'a/b', glossary: [], temperature: 0.3, prompt: '' },
+      targetLang: 'pt-BR',
+      ...(scope ? { scope: { cueIds: scope.cueIds, pinned: new Map() } } : {})
+    })
+
+  it('mostra só as falas que vão à IA (sem as sem texto)', async () => {
+    const r = await run(doc)
+    expect(r.sample).toEqual([
+      {
+        cueId: 1,
+        line: 1,
+        startMs: 1000,
+        parts: [{ kind: 'text', text: 'Hello there my friend.' }]
+      }
+    ])
+  })
+
+  it('tradução parcial: só as falas do escopo', async () => {
+    const two = srtFormat.parse(
+      '1\n00:00:01,000 --> 00:00:02,000\nHello there my friend.\n\n2\n00:00:03,000 --> 00:00:04,000\nWhere are you going now?\n'
+    )
+    const r = await run(two, { cueIds: new Set([2]) })
+    expect(r.sample?.map((l) => l.cueId)).toEqual([2])
   })
 })

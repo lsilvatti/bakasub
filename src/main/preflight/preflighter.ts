@@ -1,4 +1,9 @@
-import type { FreeQuotaStatus, JobMemoryMode, PreflightEstimate } from '../../shared/ipc-contract'
+import type {
+  FreeQuotaStatus,
+  JobMemoryMode,
+  PreflightEstimate,
+  PreflightSampleLine
+} from '../../shared/ipc-contract'
 import { AppError } from '../errors'
 import type { CatalogSnapshot, ModelInfo } from '../llm/model-catalog'
 import { parseGlossary } from '../llm/prompt-builder'
@@ -12,6 +17,7 @@ import {
   type SubtitleDocument
 } from '../parsers'
 import { estimatePreflight } from './estimate'
+import { pickSample } from './sample'
 
 export interface PreflightInput {
   readonly doc: SubtitleDocument<unknown>
@@ -39,6 +45,8 @@ const REQUEST_MARGIN = 1.25
 export interface PreflightOutput {
   readonly estimate: Omit<PreflightEstimate, 'decision'>
   readonly coverage: CoverageReport
+  /** 3 a 4 falas entre as que vão à IA; vazio quando nada vai. */
+  readonly sample?: PreflightSampleLine[]
 }
 
 /** Liga catálogo (preço e capacidades), Job Memory em `peek` e o estimador. Sem rede de LLM. */
@@ -120,7 +128,12 @@ export class Preflighter {
             }
           }
         : withMemory,
-      coverage
+      coverage,
+      // As falas enviadas à IA: os representantes sem cache (já restritos ao escopo, se houver).
+      sample: pickSample(
+        input.doc,
+        lookup.misses.map((m) => m.cueId)
+      )
     }
   }
 }
