@@ -21,6 +21,8 @@ export interface SubtitleTrack {
 export interface MkvInfo {
   readonly subtitles: readonly SubtitleTrack[]
   readonly attachments: number
+  /** Quadros por segundo da primeira faixa de vídeo; ausente se o container não informa. */
+  readonly fps?: number
 }
 
 const CODECS: Readonly<Record<string, SubtitleFormatId>> = {
@@ -47,7 +49,8 @@ const Identify = z.looseObject({
             track_name: z.string().optional(),
             default_track: z.boolean().optional(),
             forced_track: z.boolean().optional(),
-            num_index_entries: z.number().optional()
+            num_index_entries: z.number().optional(),
+            default_duration: z.unknown().optional()
           })
           .optional()
       })
@@ -56,7 +59,17 @@ const Identify = z.looseObject({
   attachments: z.array(z.unknown()).optional()
 })
 
-/** `mkvmerge -J` -> faixas de legenda. Lança para JSON fora da forma ou container não reconhecido. */
+/** `default_duration` é a duração de um quadro em nanossegundos. */
+function toFps(defaultDuration: unknown): number | undefined {
+  return typeof defaultDuration === 'number' && defaultDuration > 0
+    ? 1e9 / defaultDuration
+    : undefined
+}
+
+/**
+ * `mkvmerge -J` -> faixas de legenda e fps do vídeo.
+ * Lança para JSON fora da forma ou container não reconhecido.
+ */
 export function parseIdentify(json: unknown): MkvInfo {
   const id = Identify.parse(json)
   if (id.container?.recognized === false) throw new Error('Container not recognized')
@@ -81,5 +94,7 @@ export function parseIdentify(json: unknown): MkvInfo {
         ...(p.num_index_entries !== undefined ? { eventCount: p.num_index_entries } : {})
       } as SubtitleTrack
     })
-  return { subtitles, attachments: id.attachments?.length ?? 0 }
+  const video = id.tracks.find((t) => t.type === 'video')
+  const fps = toFps(video?.properties?.default_duration)
+  return { subtitles, attachments: id.attachments?.length ?? 0, ...(fps ? { fps } : {}) }
 }

@@ -908,6 +908,9 @@ export const common: LocaleShape<typeof en> = {
     use: 'Usar',
     useNamed: 'Usar {{name}}',
     downloading: 'Baixando…',
+    syncUnconfirmed:
+      'Sincronia não confirmada: nenhuma destas legendas foi reconhecida como feita para este arquivo. O BakaSub não ajusta o tempo.',
+    fpsMismatch: 'Pode ficar fora de sincronia: legenda a {{subtitle}} fps, vídeo a {{video}} fps.',
     syncNote:
       'Legendas sem a marca “Feita para este arquivo” podem estar fora de sincronia. O BakaSub não ajusta o tempo.',
     quotaNote:

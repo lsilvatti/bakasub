@@ -45,7 +45,8 @@ Your wizard state survives switching pages. Closing the app does not lose jobs: 
 
 The search needs your own free OpenSubtitles API key (Settings → Keys; the in-app guide shows how to get one, and the search dialog asks for it the first time). It starts on its own from the file: a fingerprint of the video plus the title, season and episode read from the file name. Those fields are filled in as soon as the dialog opens. You can change the title, numbers and languages and search again.
 
-- **Made for this file** marks subtitles made for this exact video file: their timing matches. Other results match by title and may be out of sync; BakaSub does not adjust timing.
+- **Made for this file** marks subtitles made for this exact video file: their timing matches. Other results match by title and may be out of sync; BakaSub does not adjust timing. A note above the list says so. When no result has the mark, it warns that sync is not confirmed.
+- A result without the mark whose frame rate differs from your video’s shows both values (fps), since it may be out of sync. Matching rates do not guarantee sync: another cut or opening also shifts the timing. Some results and videos do not state a frame rate, so no warning is not a confirmation. You can still download any result.
 - **Machine translated** results are a poor source to translate from.
 - Downloads are limited per day by OpenSubtitles (searching is not). Signing in to your OpenSubtitles account in Settings → Keys raises the limit. A subtitle already downloaded is kept and costs nothing to pick again.
 

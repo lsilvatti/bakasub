@@ -905,6 +905,9 @@ export const common = {
     use: 'Use',
     useNamed: 'Use {{name}}',
     downloading: 'Downloading…',
+    syncUnconfirmed:
+      'Sync is not confirmed: none of these subtitles was recognized as made for this file. BakaSub does not adjust timing.',
+    fpsMismatch: 'May be out of sync: subtitle at {{subtitle}} fps, video at {{video}} fps.',
     syncNote:
       'Subtitles without the “Made for this file” mark may be out of sync. BakaSub does not adjust timing.',
     quotaNote:

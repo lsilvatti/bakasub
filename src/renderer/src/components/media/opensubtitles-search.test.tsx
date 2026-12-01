@@ -1,10 +1,15 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { IpcResult, SubtitleSearchRequest, SubtitleSearchResponse } from '@shared/ipc-contract'
+import type {
+  IpcResult,
+  SubtitleSearchRequest,
+  SubtitleSearchResponse,
+  SubtitleSearchResult
+} from '@shared/ipc-contract'
 import type { ErrorCode } from '@shared/error-codes'
 import { i18n } from '@renderer/i18n'
 import { installFakeApi, ok } from '@renderer/test/fake-api'
@@ -12,20 +17,28 @@ import { OpenSubtitlesSearch } from './opensubtitles-search'
 
 const VIDEO = '/videos/Sons of Anarchy (2008) - S01E01 - Pilot [Bluray-1080p].mkv'
 
+const download = vi.fn(() =>
+  ok({ path: '/cache/1.srt', name: '1.srt', format: 'srt' as const, cached: false })
+)
+
 const failure = (code: ErrorCode): Promise<IpcResult<SubtitleSearchResponse>> =>
   Promise.resolve({ ok: false, error: { code, message: 'for the logs only' } })
 
 function setup(
   answer: (req: SubtitleSearchRequest) => Promise<IpcResult<SubtitleSearchResponse>>,
-  videoPath = VIDEO
+  videoPath = VIDEO,
+  videoFps?: number
 ): ReturnType<typeof vi.fn> {
   const search = vi.fn(answer)
   installFakeApi({
+    media: {
+      probe: () => ok({ subtitles: [], attachments: 0, ...(videoFps ? { fps: videoFps } : {}) })
+    },
     settings: {
       get: () => new Promise(() => undefined),
       openSubtitlesStatus: () => ok({ keyPresent: true, username: null })
     },
-    subtitles: { search }
+    subtitles: { search, download }
   })
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -42,12 +55,38 @@ function setup(
   return search
 }
 
+const result = (
+  fileId: number,
+  patch: Partial<SubtitleSearchResult> = {}
+): SubtitleSearchResult => ({
+  fileId,
+  release: `Release ${fileId}`,
+  language: 'en',
+  downloads: 10,
+  hashMatch: false,
+  hearingImpaired: false,
+  machineTranslated: false,
+  trusted: false,
+  ...patch
+})
+
+const found =
+  (...results: SubtitleSearchResult[]) =>
+  (): Promise<IpcResult<SubtitleSearchResponse>> =>
+    ok({ query: 'Sons of Anarchy', season: 1, episode: 1, results })
+
+const row = async (release: string): Promise<HTMLElement> =>
+  (await screen.findByText(release)).closest('li')!
+
 const field = async (label: string): Promise<HTMLInputElement> =>
   (await screen.findByLabelText(label)) as HTMLInputElement
 const values = async (): Promise<string[]> =>
   Promise.all(['Title', 'Season', 'Episode'].map(async (l) => (await field(l)).value))
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  download.mockClear()
+})
 
 describe('OpenSubtitles search form', () => {
   it('is filled from the file name before the search answers', async () => {
@@ -91,5 +130,76 @@ describe('OpenSubtitles search form', () => {
     await screen.findByRole('alert')
     await userEvent.click(button())
     await waitFor(() => expect(search).toHaveBeenCalledTimes(3))
+  })
+})
+
+describe('OpenSubtitles sync warnings', () => {
+  const NOT_CONFIRMED = /Sync is not confirmed/
+  const FPS = / fps, video at /
+
+  it('shows both rates on a result that differs, before its button, without blocking it', async () => {
+    setup(found(result(1, { fps: 25 })), VIDEO, 24000 / 1001)
+    const item = within(await row('Release 1'))
+    const warning = await item.findByText(FPS)
+    expect(warning.textContent).toBe('May be out of sync: subtitle at 25 fps, video at 23.976 fps.')
+
+    const button = item.getByRole('button', { name: 'Use Release 1' })
+    expect(warning.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(button.getAttribute('aria-describedby')).toBe(warning.id)
+    expect((button as HTMLButtonElement).disabled).toBe(false)
+    await userEvent.click(button)
+    await waitFor(() => expect(download).toHaveBeenCalledWith(1))
+  })
+
+  it('warns only the results that differ', async () => {
+    setup(found(result(1, { fps: 25 }), result(2, { fps: 23.98 }), result(3)), VIDEO, 24000 / 1001)
+    await within(await row('Release 1')).findByText(FPS)
+    expect(within(await row('Release 2')).queryByText(FPS)).toBeNull()
+    expect(within(await row('Release 3')).queryByText(FPS)).toBeNull()
+  })
+
+  it('says nothing about the frame rate when the video has none', async () => {
+    setup(found(result(1, { fps: 25 })))
+    await row('Release 1')
+    await waitFor(() => expect(screen.queryByText(FPS)).toBeNull())
+  })
+
+  it('warns once, above the list, when no result is a hash match', async () => {
+    setup(found(result(1, { fps: 23.976 }), result(2)), VIDEO, 24000 / 1001)
+    const notice = await screen.findByText(NOT_CONFIRMED)
+    expect(screen.getAllByText(/out of sync|not confirmed/i)).toHaveLength(1)
+    expect(notice.closest('li')).toBeNull()
+    const list = screen.getByRole('list')
+    expect(notice.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('puts the note about unmarked results above the list when some are a hash match', async () => {
+    setup(found(result(1, { hashMatch: true }), result(2)))
+    await row('Release 1')
+    expect(screen.queryByText(NOT_CONFIRMED)).toBeNull()
+    const note = screen.getByText(/without the “Made for this file” mark/)
+    const list = screen.getByRole('list')
+    expect(note.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getAllByText(/out of sync/i)).toHaveLength(1)
+  })
+
+  it('does not question the frame rate of a hash match', async () => {
+    setup(
+      found(result(1, { hashMatch: true, fps: 25 }), result(2, { fps: 25 })),
+      VIDEO,
+      24000 / 1001
+    )
+    await within(await row('Release 2')).findByText(FPS)
+    const matched = within(await row('Release 1'))
+    expect(matched.queryByText(FPS)).toBeNull()
+    expect(
+      matched.getByRole('button', { name: 'Use Release 1' }).getAttribute('aria-describedby')
+    ).toBeNull()
+  })
+
+  it('says nothing about sync when there is no result', async () => {
+    setup(found())
+    await screen.findByText(/No subtitles found/)
+    expect(screen.queryByText(/out of sync|not confirmed/i)).toBeNull()
   })
 })

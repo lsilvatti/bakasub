@@ -757,6 +757,8 @@ export interface SubtitleTrackInfo {
 export interface MediaProbe {
   subtitles: SubtitleTrackInfo[]
   attachments: number
+  /** Frames per second of the first video track; absent when the file does not say. */
+  fps?: number
 }
 
 export interface ModelSummary {

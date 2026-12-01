@@ -99,6 +99,32 @@ describe('parseIdentify', () => {
   })
 })
 
+describe('parseIdentify: fps do vídeo', () => {
+  const video = (default_duration?: unknown, id = 0): object => ({
+    id,
+    type: 'video',
+    properties: { codec_id: 'V_MPEG4/ISO/AVC', default_duration }
+  })
+  const fps = (...tracks: object[]): number | undefined => parseIdentify({ tracks }).fps
+
+  it('vem do default_duration (ns por quadro)', () => {
+    expect(fps(video(41708333))).toBeCloseTo(23.976, 3)
+    expect(fps(video(40000000))).toBe(25)
+  })
+  it('vale a primeira faixa de vídeo, mesmo sem duração', () => {
+    expect(fps(video(40000000), video(41708333, 1))).toBe(25)
+    expect(fps(video(undefined), video(41708333, 1))).toBeUndefined()
+  })
+  it.each([undefined, 0, -1, '41708333', null])('sem fps com default_duration %s', (v) => {
+    expect(parseIdentify({ tracks: [video(v)] })).not.toHaveProperty('fps')
+  })
+  it('sem faixa de vídeo, sem fps', () => {
+    expect(
+      fps({ id: 0, type: 'audio', properties: { default_duration: 21333333 } })
+    ).toBeUndefined()
+  })
+})
+
 describe('parseGuiLine', () => {
   it('progresso, aviso, erro; o resto é null', () => {
     expect(parseGuiLine('#GUI#progress 42%')).toEqual({ type: 'progress', percent: 42 })
