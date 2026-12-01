@@ -12,7 +12,8 @@ import type {
   Job,
   JobCreateRequest,
   JobMemoryMode,
-  JobProgressEvent
+  JobProgressEvent,
+  StartPreview
 } from '@shared/ipc-contract'
 import { IpcCallError, unwrap } from '@renderer/lib/ipc'
 import { qk } from './query-keys'
@@ -41,6 +42,31 @@ export const usePreflight = (
     queryFn: () => unwrap(window.api.jobs.preflight(id)),
     enabled
   })
+
+/**
+ * What this request would do if started now (`jobs:start-preview`). `needsReview: null` while
+ * unknown: still checking, an embedded video track, or a failed check. Output choices do not change
+ * the answer, so they stay out of the key.
+ */
+export function useStartPreview(request: JobCreateRequest | null): StartPreview {
+  const keyed = request ? withoutOutput(request) : null
+  const q = useQuery({
+    queryKey: qk.jobs.startPreview(keyed),
+    queryFn: () => unwrap(window.api.jobs.startPreview(request!)),
+    enabled: request !== null,
+    retry: false
+  })
+  return q.data ?? { needsReview: null }
+}
+
+function withoutOutput(request: JobCreateRequest): Partial<JobCreateRequest> {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { outputDir, options, ...rest } = request as JobCreateRequest & {
+    outputDir?: unknown
+    options?: unknown
+  }
+  return rest
+}
 
 export function useCreateJob(): UseMutationResult<Job, Error, JobCreateRequest> {
   const qc = useQueryClient()
@@ -100,6 +126,21 @@ export function useRetryLines(): UseMutationResult<Job, Error, { id: string; mod
   return useMutation({
     mutationFn: ({ id, model }) => unwrap(window.api.jobs.retryLines(id, model)),
     onSuccess: (job) => putReestimated(qc, job)
+  })
+}
+
+/**
+ * A finished job translated again without the cache: a new job (same choices) that replaces the
+ * old outputs in place. It lands in the list like `useCreateJob`.
+ */
+export function useRetranslate(): UseMutationResult<Job, Error, string> {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id) => unwrap(window.api.jobs.retranslate(id)),
+    onSuccess: (job) => {
+      qc.setQueryData(qk.jobs.detail(job.id), job)
+      qc.setQueryData<Job[]>(qk.jobs.list(), (list) => (list ? [job, ...list] : list))
+    }
   })
 }
 

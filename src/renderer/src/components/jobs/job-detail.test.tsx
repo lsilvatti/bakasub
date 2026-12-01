@@ -37,7 +37,8 @@ vi.mock('@renderer/data/jobs', async (importActual) => ({
   useSetJobMemory: () => idle,
   useSetJobModel: () => setModel,
   useRevealJob: () => reveal,
-  useRetryLines: () => idle
+  useRetryLines: () => idle,
+  useRetranslate: () => idle
 }))
 vi.mock('@renderer/data/settings', () => ({
   useSettings: () => ({

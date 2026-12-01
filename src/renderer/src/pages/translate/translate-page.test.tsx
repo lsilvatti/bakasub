@@ -13,6 +13,7 @@ import type {
   Preset,
   PublicSettings,
   SubtitleSearchRequest,
+  StartPreview,
   SubtitleTrackInfo
 } from '@shared/ipc-contract'
 import { App } from '@renderer/app/app'
@@ -162,6 +163,8 @@ function setup(
   subtitleDownload: ReturnType<typeof vi.fn>
   update: (over: Partial<Job>) => void
   saveSettings: ReturnType<typeof vi.fn>
+  startPreview: ReturnType<typeof vi.fn>
+  retranslate: ReturnType<typeof vi.fn>
 } {
   let current = job({})
   let preflightEstimate = estimate
@@ -184,11 +187,16 @@ function setup(
     current = { ...current, status: 'queued', progress: { step: 'preflight' } }
     return { ok: true as const, data: current }
   })
+  const retranslate = vi.fn(async () => {
+    current = job({ id: 'j2', memory: 'skip' })
+    return { ok: true as const, data: current }
+  })
   const cancel = vi.fn(async () => {
     current = { ...current, status: 'cancelled' }
     return { ok: true as const, data: current }
   })
   const remove = vi.fn(() => ok({ removed: true as const }))
+  const startPreview = vi.fn(() => ok<StartPreview>({ needsReview: true }))
   const subtitleSearch = vi.fn((req: SubtitleSearchRequest) =>
     ok({
       query: req.query ?? 'Show',
@@ -227,6 +235,8 @@ function setup(
     jobs: {
       list: () => ok([]),
       create,
+      startPreview,
+      retranslate,
       confirm,
       setMemory,
       retry,
@@ -326,7 +336,9 @@ function setup(
     update: (over) => {
       current = { ...current, ...over }
     },
-    saveSettings
+    saveSettings,
+    startPreview,
+    retranslate
   }
 }
 
@@ -401,6 +413,67 @@ describe('Translate a file', () => {
     })
     expect(await screen.findByText(/120 of 280 lines/)).toBeTruthy()
     expect(screen.getByText(/Paused after a rate limit · \d s/)).toBeTruthy()
+  })
+
+  it('says Create subtitle when everything is in the cache, as the review would', async () => {
+    const { create, startPreview } = setup('/subs/ep01.en.srt')
+    startPreview.mockImplementation(() => ok({ needsReview: false, toTranslate: 0 }))
+    await openSingle()
+    await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
+    await next()
+    await next()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Create subtitle' }))
+    expect(screen.queryByRole('button', { name: 'Estimate cost' })).toBeNull()
+    // The preview gets the same request the job is created with.
+    expect(startPreview).toHaveBeenCalledWith(create.mock.calls[0][0])
+  })
+
+  it('says Translate when the cost is below the auto-confirm limit', async () => {
+    const { startPreview } = setup('/subs/ep01.en.srt')
+    startPreview.mockImplementation(() => ok({ needsReview: false, toTranslate: 40 }))
+    await openSingle()
+    await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
+    await next()
+    await next()
+
+    expect(await screen.findByRole('button', { name: 'Translate' })).toBeTruthy()
+  })
+
+  it('after a result from the cache, translates again without it and follows the new job', async () => {
+    const { fake, retranslate, update } = setup('/subs/ep01.en.srt')
+    await openSingle()
+    await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
+    await next()
+    await next()
+    await userEvent.click(screen.getByRole('button', { name: 'Estimate cost' }))
+    await screen.findByRole('button', { name: 'Back to adjust' })
+
+    update({
+      status: 'completed',
+      result: { outputs: [], warnings: [], cache: { hits: 280, misses: 0, copies: 0 } }
+    })
+    fake.emit('jobs:progress', { id: 'j1', status: 'completed', progress: { step: 'write' } })
+    // The cost review has a button with the same words: wait for the result.
+    await screen.findByRole('button', { name: 'Translate another file' })
+    await userEvent.click(screen.getByRole('button', { name: 'Translate again without the cache' }))
+
+    expect(retranslate).toHaveBeenCalledWith('j1')
+    // The wizard now follows the new job: its cost review.
+    expect(await screen.findByRole('button', { name: 'Back to adjust' })).toBeTruthy()
+  })
+
+  it('keeps Estimate cost while the answer is unknown', async () => {
+    const { startPreview } = setup('/subs/ep01.en.srt')
+    startPreview.mockImplementation(() => ok({ needsReview: null }))
+    await openSingle()
+    await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
+    await next()
+    await next()
+
+    expect(await screen.findByRole('button', { name: 'Estimate cost' })).toBeTruthy()
+    await waitFor(() => expect(startPreview).toHaveBeenCalled())
+    expect(screen.getByRole('button', { name: 'Estimate cost' })).toBeTruthy()
   })
 
   it('goes back from the cost review to the wizard with the choices kept', async () => {

@@ -176,7 +176,16 @@ export function QueuePage(): React.JSX.Element {
                   {t('actions.close')}
                 </Button>
               </div>
-              <JobDetail key={current.id} id={current.id} onRemoved={() => select(undefined)} />
+              <JobDetail
+                key={current.id}
+                id={current.id}
+                onRemoved={() => select(undefined)}
+                onRetranslated={(next) => {
+                  // The new job is queued: a status filter could hide it.
+                  setFilter('all')
+                  select(next.id)
+                }}
+              />
             </div>
           </div>
         </aside>

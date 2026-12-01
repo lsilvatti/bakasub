@@ -1205,6 +1205,14 @@ export type IpcError = { code: string; message: string }
 export type IpcResult<T> = { ok: true; data: T } | { ok: false; error: IpcError }
 
 /** Canais request/response (ipcRenderer.invoke <-> ipcMain.handle). */
+/** O que um pedido faria se criado agora (`jobs:start-preview`). */
+export interface StartPreview {
+  /** Pararia na revisão de custo; `null` = só dá para saber depois. */
+  readonly needsReview: boolean | null
+  /** Falas que iriam à IA (`0` = tudo em cache: a ação se chama "Gerar legenda", como na revisão). */
+  readonly toTranslate?: number
+}
+
 export interface IpcInvokeContract {
   'app:get-info': { req: void; res: AppInfo }
   /** Nunca rejeita por falha de rede: devolve `offline: true`. Sem download nem instalação. */
@@ -1304,6 +1312,11 @@ export interface IpcInvokeContract {
   'dialog:choose-output-dir': { req: void; res: { path: string | null } }
   /** Responde já com o job enfileirado; a execução é assíncrona (`jobs:progress`). */
   'jobs:create': { req: JobCreateRequest; res: Job }
+  /**
+   * Se o pedido, criado agora, pararia na revisão de custo. Sem criar job nem chamar o LLM: lê a
+   * origem e a Job Memory. `null` quando só dá para saber depois (faixa embutida de vídeo) ou falhou.
+   */
+  'jobs:start-preview': { req: JobCreateRequest; res: StartPreview }
   'jobs:list': { req: void; res: Job[] }
   'jobs:get': { req: { id: string }; res: Job }
   'jobs:cancel': { req: { id: string }; res: Job }
@@ -1319,6 +1332,11 @@ export interface IpcInvokeContract {
    * Sem a tradução guardada (mais de 7 dias) → `JOB_INVALID_STATE`.
    */
   'jobs:retry-lines': { req: { id: string; model?: string }; res: Job }
+  /**
+   * Job concluído: um job novo com as mesmas escolhas que ignora o cache e substitui no lugar as
+   * saídas do anterior. Passa pela revisão de custo como qualquer job.
+   */
+  'jobs:retranslate': { req: { id: string }; res: Job }
   'jobs:remove': { req: { id: string }; res: { removed: true } }
   /** Remove todos os concluídos/cancelados (falhas e interrompidos ficam). */
   'jobs:clear-completed': { req: void; res: { removed: string[] } }
@@ -1447,11 +1465,13 @@ export const INVOKE_CHANNELS = [
   'dialog:open-files',
   'dialog:choose-output-dir',
   'jobs:create',
+  'jobs:start-preview',
   'jobs:list',
   'jobs:get',
   'jobs:cancel',
   'jobs:retry',
   'jobs:retry-lines',
+  'jobs:retranslate',
   'jobs:set-memory',
   'jobs:set-model',
   'jobs:remove',
@@ -1564,11 +1584,13 @@ export interface BakaSubApi {
   }
   jobs: {
     create(request: JobCreateRequest): Promise<IpcResult<Job>>
+    startPreview(request: JobCreateRequest): Promise<IpcResult<StartPreview>>
     list(): Promise<IpcResult<Job[]>>
     get(id: string): Promise<IpcResult<Job>>
     cancel(id: string): Promise<IpcResult<Job>>
     retry(id: string, memory?: JobMemoryMode): Promise<IpcResult<Job>>
     retryLines(id: string, model?: string): Promise<IpcResult<Job>>
+    retranslate(id: string): Promise<IpcResult<Job>>
     remove(id: string): Promise<IpcResult<{ removed: true }>>
     clearCompleted(): Promise<IpcResult<{ removed: string[] }>>
     confirm(id: string): Promise<IpcResult<Job>>

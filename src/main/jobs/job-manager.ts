@@ -1,6 +1,6 @@
 import { runWithJob } from '../logging/job-context'
 import { randomUUID } from 'node:crypto'
-import { mkdir, readdir, rename, rm } from 'node:fs/promises'
+import { access, mkdir, readdir, rename, rm } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type {
   Job,
@@ -38,6 +38,7 @@ const TERMINAL: ReadonlySet<JobStatus> = new Set([
 /** "Concluídos" da fila: terminais que não pedem ação (falhas/interrompidos ficam). */
 const FINISHED: readonly JobStatus[] = ['completed', 'completed-with-warnings', 'cancelled']
 const RETRYABLE: ReadonlySet<JobStatus> = new Set(['failed', 'cancelled', 'interrupted'])
+const COMPLETED: ReadonlySet<JobStatus> = new Set(['completed', 'completed-with-warnings'])
 const PROGRESS_THROTTLE_MS = 250
 const WORKDIR_RETENTION_MS = 7 * 86_400_000
 
@@ -258,6 +259,36 @@ export class JobManager {
     })
     this.pump()
     return this.get(id)
+  }
+
+  /**
+   * Traduz de novo, sem o cache, o arquivo de um job concluído: um job novo com o spec congelado
+   * (preset, modelo, contexto do TMDB, saída) e `memory: 'skip'`, que substitui no lugar as saídas
+   * que ainda existem (`artifacts.replace`). Paga o arquivo inteiro, então passa pela decisão do
+   * preflight como qualquer job; fora do lote, já que o lote acabou.
+   */
+  async retranslate(id: string): Promise<Job> {
+    if (this.disposed) throw new AppError('CANCELLED', 'Shutting down')
+    const row = await this.row(id)
+    if (!COMPLETED.has(row.status) || this.running.has(id))
+      throw new AppError('JOB_INVALID_STATE', `Job ${id} is ${row.status}`)
+    const spec = row.spec as JobSpec
+    if (spec.kind !== 'translate' && spec.kind !== 'pipeline')
+      throw new AppError('INVALID_INPUT', `Job ${id} (${row.kind}) does not translate`)
+    const artifacts = (row.artifacts ?? {}) as Artifacts
+    const replace = {
+      ...((await exists(row.result?.subtitle)) ? { subtitle: row.result!.subtitle! } : {}),
+      ...((await exists(artifacts.mux?.output)) ? { mkv: artifacts.mux!.output } : {})
+    }
+    const next = await this.deps.repo.insert({
+      id: this.newId(),
+      kind: spec.kind,
+      spec: { ...spec, memory: 'skip', deferConfirmToBatch: false } as JobSpec,
+      status: 'queued',
+      ...(Object.keys(replace).length ? { artifacts: { replace } } : {})
+    })
+    this.pump()
+    return toDto(next)
   }
 
   /**
@@ -641,3 +672,11 @@ export class JobManager {
     }
   }
 }
+
+const exists = (path: string | undefined): Promise<boolean> =>
+  path
+    ? access(path).then(
+        () => true,
+        () => false
+      )
+    : Promise.resolve(false)

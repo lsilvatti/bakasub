@@ -17,12 +17,21 @@ import { TermConsistency } from './term-consistency'
 export function JobResult({
   job,
   onRetryLines,
-  retryingLines = false
+  retryingLines = false,
+  onRetranslate,
+  retranslating = false
 }: {
   job: Job
   /** Sends only the lines that stayed in the original language back to the AI. */
   onRetryLines?: () => void
   retryingLines?: boolean
+  /**
+   * Wizard: translates the file again ignoring the cache. Offered when cached lines were reused,
+   * since only the result shows whether they were good, and a fully cached job skips the review
+   * that holds the cache choice.
+   */
+  onRetranslate?: () => void
+  retranslating?: boolean
 }): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const r = job.result
@@ -32,6 +41,8 @@ export function JobResult({
   const warnings = r?.warnings.filter((w) => !isFormattingLoss(w)) ?? []
   const failed =
     job.status === 'failed' || job.status === 'cancelled' || job.status === 'interrupted'
+  const reusedCache =
+    !failed && job.memory !== 'skip' && (r?.cache?.hits ?? 0) > 0 && !r?.cache?.skipped
   const Icon = failed
     ? XCircle
     : job.status === 'completed-with-warnings'
@@ -80,6 +91,13 @@ export function JobResult({
         <p className="data text-xs text-muted-foreground">
           <LineFunnelInline funnel={funnel} />
         </p>
+      ) : null}
+      {onRetranslate && reusedCache ? (
+        <div>
+          <Button variant="outline" size="sm" disabled={retranslating} onClick={onRetranslate}>
+            {t('preflight.skipCache')}
+          </Button>
+        </div>
       ) : null}
       {r?.lineRetry ? (
         <p className="data text-sm text-muted-foreground">

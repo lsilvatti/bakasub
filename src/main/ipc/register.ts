@@ -3,6 +3,7 @@ import type { ConsentLanguage } from '../services/sidecar-consent-text'
 import type { AppUpdater, AutoCheckHandle } from '../services/app-updater'
 import type { BatchService } from '../batch/batch-service'
 import type { JobManager } from '../jobs/job-manager'
+import type { StartPreviewService } from '../preflight/start-preview'
 import type { FreeQuota } from '../llm/free-quota'
 import type { ModelCatalog } from '../llm/model-catalog'
 import type { MkvToolnix } from '../media/mkvtoolnix-service'
@@ -36,6 +37,7 @@ export interface IpcDependencies {
   preferences: PreferencesService
   presets: PresetService
   jobs: JobManager
+  startPreview: StartPreviewService
   mkv: MkvToolnix
   models: ModelCatalog
   batches: BatchService

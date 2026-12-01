@@ -21,10 +21,11 @@ import type { MediaContextService } from '../media-context/media-context.service
 import { PreferencesService } from '../settings/preferences.service'
 import { SettingsService } from '../settings/settings.service'
 import type { JobProgressEvent } from '../../shared/ipc-contract'
+import { StartPreviewService } from '../preflight/start-preview'
 import { JobManager } from './job-manager'
 import { JobRunner } from './job-runner'
-import type { MediaLookupSource } from './job-spec'
-import { Preflighter } from '../preflight/preflighter'
+import { resolveJobSpec, type MediaLookupSource } from './job-spec'
+import { Preflighter, type PreflightInput } from '../preflight/preflighter'
 import type { SubtitleTranslator } from './step-context'
 
 export interface JobModuleOptions {
@@ -56,6 +57,7 @@ export interface JobModuleOptions {
  */
 export function createJobModule(o: JobModuleOptions): {
   jobs: JobManager
+  startPreview: StartPreviewService
   presets: PresetService
   mkv: MkvToolnix
   models: ModelCatalog
@@ -140,16 +142,22 @@ export function createJobModule(o: JobModuleOptions): {
           o.log.jobs.warn('media context lookup failed; the job continues without it', err)
       }
     : undefined
+  const preflightDeps = {
+    run: (input: PreflightInput, signal?: AbortSignal) => preflighter.run(input, signal),
+    autoConfirmBelowUsd: () => settings.get('preflight.autoConfirmBelowUsd')
+  }
+  const startPreview = new StartPreviewService({
+    resolve: (request) => resolveJobSpec(request, presetSource, media),
+    preflight: preflightDeps,
+    log: o.log.jobs
+  })
   const jobs = new JobManager({
     repo: new JobRepository(o.db),
     runner: new JobRunner({
       mkv,
       ffmpeg: new Ffmpeg(o.runner, o.tools),
       translator,
-      preflight: {
-        run: (input, signal) => preflighter.run(input, signal),
-        autoConfirmBelowUsd: () => settings.get('preflight.autoConfirmBelowUsd')
-      },
+      preflight: preflightDeps,
       log: o.log.jobs
     }),
     presets: presetSource,
@@ -192,5 +200,16 @@ export function createJobModule(o: JobModuleOptions): {
   })
   const validateApiKey = (key: string): Promise<KeyInfo> =>
     validateOpenRouterKey((signal, k) => client.keyInfo(signal, k), key)
-  return { jobs, presets, mkv, models, settings, preferences, batches, freeQuota, validateApiKey }
+  return {
+    jobs,
+    startPreview,
+    presets,
+    mkv,
+    models,
+    settings,
+    preferences,
+    batches,
+    freeQuota,
+    validateApiKey
+  }
 }

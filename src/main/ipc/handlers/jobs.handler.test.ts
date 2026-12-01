@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { StartPreviewService } from '../../preflight/start-preview'
 import type { JobManager } from '../../jobs/job-manager'
 
 type Opts = {
@@ -20,7 +21,10 @@ describe('job handlers: memory mode', () => {
   beforeEach(() => {
     registered.clear()
     for (const f of Object.values(jobs)) f.mockReset()
-    registerJobHandlers({ jobs: jobs as unknown as JobManager })
+    registerJobHandlers({
+      jobs: jobs as unknown as JobManager,
+      startPreview: {} as unknown as StartPreviewService
+    })
   })
 
   it('jobs:create accepts memory on translate/pipeline and rejects unknown values', () => {

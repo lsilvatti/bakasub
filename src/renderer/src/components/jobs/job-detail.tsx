@@ -14,6 +14,7 @@ import {
   useJobAction,
   usePreflight,
   useRemoveJob,
+  useRetranslate,
   useRetryLines,
   useRevealJob,
   useSetJobMemory,
@@ -47,7 +48,8 @@ export function JobDetail({
   onRemoved,
   onAdjust,
   showQueueLink = false,
-  inspectPath
+  inspectPath,
+  onRetranslated
 }: {
   id: string
   /** Wizard: "Translate/Extract/Mux another…" once the job is over (label follows `job.kind`). */
@@ -58,6 +60,8 @@ export function JobDetail({
   showQueueLink?: boolean
   /** Wizard: the subtitle file behind the job, for the encoding and parser check. */
   inspectPath?: string
+  /** "Translate again without the cache" made a new job: show it instead of this one. */
+  onRetranslated?: (job: Job) => void
 }): React.JSX.Element {
   const { t } = useTranslation()
   const query = useJob(id)
@@ -72,6 +76,7 @@ export function JobDetail({
   const setMemory = useSetJobMemory()
   const setModel = useSetJobModel()
   const retryLines = useRetryLines()
+  const retranslate = useRetranslate()
   // The review on screen while a change replaces its job or its estimate, so it does not blink.
   const [held, setHeld] = useState<{ review: typeof preflight.data; leaving: boolean } | null>(null)
   const [retryChoice, setRetryMemory] = useState<JobMemoryMode | null>(null)
@@ -123,7 +128,7 @@ export function JobDetail({
     )
   }
   if (!job) return <p className="text-sm text-muted-foreground">{t('translate.starting')}</p>
-  const busy = action.isPending || remove.isPending || retryLines.isPending
+  const busy = action.isPending || remove.isPending || retryLines.isPending || retranslate.isPending
   // Retry: starts from the job's original choice; the user may switch it before retrying.
   const retryable = translates && RETRYABLE_STATUSES.has(job.status) && !retryReturnsToReview(job)
   const retryMemory = retryChoice ?? job.memory ?? 'use'
@@ -183,6 +188,16 @@ export function JobDetail({
                   retryLines.mutate({ id }, { onError: (err) => toast.error(errorMessage(err)) })
               : undefined
           }
+          onRetranslate={
+            translates
+              ? () =>
+                  retranslate.mutate(id, {
+                    onSuccess: (next) => onRetranslated?.(next),
+                    onError: (err) => toast.error(errorMessage(err))
+                  })
+              : undefined
+          }
+          retranslating={busy}
         />
       )}
 

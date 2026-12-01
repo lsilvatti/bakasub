@@ -1,3 +1,4 @@
+import { preflightDecision } from '../../preflight/decision'
 import type { Step } from '../step-context'
 import { summarizePrompt } from './prompt-summary'
 import { translationInput } from './translation-input'
@@ -24,18 +25,15 @@ export const preflightStep: Step = async (ctx) => {
     },
     ctx.signal
   )
-  const translating = ctx.spec.kind === 'translate' || ctx.spec.kind === 'pipeline'
-  // Nova tentativa de algumas falas: o custo sempre aparece antes (ver `jobs:retry-lines`).
-  const confirm = translating ? ctx.spec.confirmBeforeTranslate || !!input.retry : false
-  // Arquivo de um lote: o limite vale para o total, que o lote decide quando todos estiverem prontos.
-  const deferred = translating && ctx.spec.deferConfirmToBatch === true
-  const threshold = await ctx.deps.preflight.autoConfirmBelowUsd()
-  // Limite 0 (padrão): só custo zero segue sozinho.
-  const cheap =
-    estimate.cost !== null && (estimate.cost.high < threshold || estimate.cost.high === 0)
-  // Cota free insuficiente: custo zero não pode confirmar sozinho (o usuário precisa ver o aviso).
-  const shortQuota = estimate.freeQuota?.enough === false
-  if (shortQuota)
+  const decision = preflightDecision({
+    spec: ctx.spec,
+    estimate,
+    threshold: await ctx.deps.preflight.autoConfirmBelowUsd(),
+    retry: !!input.retry,
+    reviewing,
+    preconfirmed
+  })
+  if (estimate.freeQuota?.enough === false)
     ctx.warn({
       code: 'free-quota',
       requests: estimate.freeQuota!.requests,
@@ -48,13 +46,7 @@ export const preflightStep: Step = async (ctx) => {
       // Nova tentativa: a conta é só das falas enviadas; a limpeza é da tradução do arquivo.
       ...(input.cleanup && !input.retry ? { cleanup: input.cleanup } : {}),
       ...(input.retry ? { lineRetry: true as const } : {}),
-      decision:
-        // Tudo em cache também para: a revisão mostra a cobertura e que nada vai ao LLM.
-        !confirm || (cheap && !deferred && !shortQuota && !reviewing)
-          ? 'auto-confirmed'
-          : preconfirmed && !shortQuota
-            ? 'confirmed'
-            : 'needs-confirmation'
+      decision
     },
     coverage,
     prompt: summarizePrompt(input),

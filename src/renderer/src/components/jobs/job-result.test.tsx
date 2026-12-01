@@ -87,6 +87,55 @@ describe('JobResult of a cleaned subtitle', () => {
   })
 })
 
+describe('JobResult: translate again without the cache', () => {
+  const finished = (over: Partial<Job>, cache: { hits: number; misses: number }): Job => ({
+    id: 'j3',
+    kind: 'translate',
+    batchId: null,
+    status: 'completed',
+    step: 'write',
+    source: '/a/ep01.en.srt',
+    progress: { step: 'write' },
+    result: { outputs: [], warnings: [], cache: { ...cache, copies: 0 } },
+    error: null,
+    attempt: 1,
+    createdAt: '',
+    updatedAt: '',
+    startedAt: null,
+    finishedAt: null,
+    ...over
+  })
+  const show = (job: Job, onRetranslate = vi.fn()): ReturnType<typeof vi.fn> => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <JobResult job={job} onRetranslate={onRetranslate} />
+      </QueryClientProvider>
+    )
+    return onRetranslate
+  }
+  const button = (): HTMLElement | null =>
+    screen.queryByRole('button', { name: 'Translate again without the cache' })
+
+  it('is offered when cached lines were reused, and asks for it', async () => {
+    const onRetranslate = show(finished({}, { hits: 280, misses: 0 }))
+    await userEvent.click(button()!)
+    expect(onRetranslate).toHaveBeenCalledOnce()
+  })
+
+  it('is not offered when nothing came from the cache, or the cache was already ignored', () => {
+    show(finished({}, { hits: 0, misses: 280 }))
+    expect(button()).toBeNull()
+    cleanup()
+    show(finished({ memory: 'skip' }, { hits: 280, misses: 0 }))
+    expect(button()).toBeNull()
+  })
+
+  it('is not offered for a job that failed', () => {
+    show(finished({ status: 'failed' }, { hits: 280, misses: 0 }))
+    expect(button()).toBeNull()
+  })
+})
+
 describe('JobResult warnings', () => {
   const warned = (warnings: NonNullable<Job['result']>['warnings']): Job => ({
     id: 'j2',

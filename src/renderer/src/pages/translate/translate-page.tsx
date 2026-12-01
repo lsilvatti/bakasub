@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { FileDrop } from '@renderer/components/files/file-drop'
 import { JobDetail } from '@renderer/components/jobs/job-detail'
 import { Backdrop } from '@renderer/components/media/backdrop'
+import type { JobCreateRequest } from '@shared/ipc-contract'
 import type { MediaChoice } from '@renderer/components/media/media-choice'
 import {
   ExternalSubtitle,
@@ -15,7 +16,7 @@ import { Mp4Notice } from '@renderer/components/media/mp4-notice'
 import { TrackPicker } from '@renderer/components/media/track-picker'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter } from '@renderer/components/ui/dialog'
-import { useCreateJob, useJob } from '@renderer/data/jobs'
+import { useCreateJob, useJob, useStartPreview } from '@renderer/data/jobs'
 import { useMediaLookup, useProbe } from '@renderer/data/media'
 import { usePresets } from '@renderer/data/presets'
 import { useOutputPrefs } from '@renderer/data/output-prefs'
@@ -160,23 +161,32 @@ export function TranslatePage({
   const cleanup = state.cleanup ?? prefs.cleanup
   const cleanable = cleanupSupport([subtitleExt])
 
+  const canClean = cleanable !== 'none'
+  const request = (): JobCreateRequest =>
+    buildJobRequest(state, suggestion?.presetId, prefs.mode, canClean ? cleanup : undefined)
+  // On the last step, ask whether the job will stop at the cost review. When it will not, the button
+  // names what happens, as the review would: nothing to the AI → "Create subtitle", else "Translate".
+  const startPreview = useStartPreview(last && !needsFfmpeg ? previewRequest(request) : null)
+  const startLabel =
+    startPreview.needsReview !== false
+      ? t('translate.start')
+      : startPreview.toTranslate === 0
+        ? t('preflight.generate')
+        : t('translate.startNow')
+
   const createJob = (): void => {
-    const canClean = cleanable !== 'none'
-    create.mutate(
-      buildJobRequest(state, suggestion?.presetId, prefs.mode, canClean ? cleanup : undefined),
-      {
-        onSuccess: (job) => {
-          // One call: two settings updates in a row would answer with stale snapshots.
-          prefs.remember({
-            ...(isVideo ? { mode: outputMode } : {}),
-            ...(canClean ? { cleanup } : {})
-          })
-          setConfirmExisting(false)
-          setJobId(job.id)
-        },
-        onError: (err) => toast.error(errorMessage(err))
-      }
-    )
+    create.mutate(request(), {
+      onSuccess: (job) => {
+        // One call: two settings updates in a row would answer with stale snapshots.
+        prefs.remember({
+          ...(isVideo ? { mode: outputMode } : {}),
+          ...(canClean ? { cleanup } : {})
+        })
+        setConfirmExisting(false)
+        setJobId(job.id)
+      },
+      onError: (err) => toast.error(errorMessage(err))
+    })
   }
   // Already has a subtitle in the target language: ask first (never silently).
   const start = (): void => (existing ? setConfirmExisting(true) : createJob())
@@ -214,6 +224,7 @@ export function TranslatePage({
                 setJobId(null)
                 dispatch({ type: 'reset' })
               }}
+              onRetranslated={(next) => setJobId(next.id)}
             />
           </section>
         ) : (
@@ -355,7 +366,7 @@ export function TranslatePage({
                         disabled={needsFfmpeg || create.isPending}
                         onClick={start}
                       >
-                        {create.isPending ? t('translate.starting') : t('translate.start')}
+                        {create.isPending ? t('translate.starting') : startLabel}
                       </Button>
                     ) : (
                       <Button
@@ -412,4 +423,17 @@ export function TranslatePage({
       </Dialog>
     </div>
   )
+}
+
+/**
+ * The request to preview, or `null` when the answer only exists after the job starts: an embedded
+ * video track is extracted inside the job, so its lines are unknown here.
+ */
+function previewRequest(build: () => JobCreateRequest): JobCreateRequest | null {
+  try {
+    const req = build()
+    return req.kind === 'pipeline' && !req.subtitle ? null : req
+  } catch {
+    return null
+  }
 }

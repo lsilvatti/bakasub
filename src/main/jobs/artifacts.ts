@@ -67,6 +67,16 @@ export interface Artifacts {
       mkv?: string
     }
   }
+  /**
+   * Nova tradução sem o cache de um job concluído (`jobs:retranslate`): as saídas dele, que este job
+   * substitui no lugar (troca atômica no fim; cancelar ou falhar não as toca).
+   */
+  replace?: {
+    /** Legenda publicada pelo job anterior. */
+    subtitle?: string
+    /** MKV gerado pelo job anterior. */
+    mkv?: string
+  }
   validate?: { ok: true }
   write?: { outputs: string[] }
   mux?: { output: string; warnings: string[] }

@@ -526,6 +526,41 @@ describe('JobManager', () => {
     })
   })
 
+  describe('retranslate (sem o cache)', () => {
+    it('cria um job novo com o spec congelado, memory skip, fora do lote, substituindo as saídas que existem', async () => {
+      const published = join(root, 'a.pt-BR.srt')
+      writeFileSync(published, 'old')
+      await manager.create({ ...req(), deferConfirmToBatch: true } as JobCreateRequest)
+      await until(() => pending.length === 1)
+      pending[0].resolve({
+        status: 'completed',
+        result: { outputs: [published], warnings: [], subtitle: published }
+      })
+      await until(async () => (await manager.get('job-1')).status === 'completed')
+      // O MKV de antes foi apagado: não entra no `replace`.
+      await repo.update('job-1', {
+        artifacts: { mux: { output: join(root, 'gone.mkv'), warnings: [] } }
+      })
+
+      const next = await manager.retranslate('job-1')
+      expect(next).toMatchObject({ id: 'job-2', status: 'queued', memory: 'skip' })
+      const row = (await repo.get('job-2'))!
+      expect(row.spec).toMatchObject({ memory: 'skip', deferConfirmToBatch: false })
+      expect(row.artifacts).toEqual({ replace: { subtitle: published } })
+      // O job de antes fica como estava.
+      expect((await manager.get('job-1')).status).toBe('completed')
+    })
+
+    it('só para job concluído que traduz', async () => {
+      await manager.create(req())
+      await until(() => pending.length === 1)
+      await expect(manager.retranslate('job-1')).rejects.toMatchObject({
+        code: 'JOB_INVALID_STATE'
+      })
+      done(pending[0], 'completed')
+    })
+  })
+
   it('dismissConsistency grava a flag no resultado de um job terminal com relatório', async () => {
     const consistency = {
       analyzedCues: 1,

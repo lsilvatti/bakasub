@@ -46,7 +46,9 @@ export interface TranslationInput {
  * com a limpeza do job, feita só em memória. Compartilhado por `preflight` e `translate`, para a
  * estimativa valer exatamente para o que será enviado.
  */
-export async function translationInput(ctx: StepContext): Promise<TranslationInput> {
+export async function translationInput(
+  ctx: Pick<StepContext, 'spec' | 'artifacts'>
+): Promise<TranslationInput> {
   const { spec } = ctx
   if (spec.kind !== 'translate' && spec.kind !== 'pipeline')
     throw new AppError('INVALID_INPUT', `translation step in a ${spec.kind} job`)

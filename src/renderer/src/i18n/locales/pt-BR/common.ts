@@ -239,6 +239,7 @@ export const common: LocaleShape<typeof en> = {
     next: 'Continuar',
     back: 'Voltar',
     start: 'Estimar custo',
+    startNow: 'Traduzir',
     starting: 'Preparando…',
     another: 'Traduzir outro arquivo',
     file: {

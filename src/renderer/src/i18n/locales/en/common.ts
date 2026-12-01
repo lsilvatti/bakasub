@@ -235,6 +235,7 @@ export const common = {
     next: 'Continue',
     back: 'Back',
     start: 'Estimate cost',
+    startNow: 'Translate',
     starting: 'Preparing…',
     another: 'Translate another file',
     file: {

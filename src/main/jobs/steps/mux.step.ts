@@ -52,8 +52,12 @@ export const muxStep: Step = async (ctx) => {
     subtitleBytes = spec.subtitles.reduce((n, s) => n + s.size, 0)
   } else throw new AppError('INVALID_INPUT', `mux step in a ${spec.kind} job`)
 
-  // Nova tentativa de falas: o MKV gerado antes é substituído no lugar (rename atômico no fim).
-  const previous = spec.kind === 'pipeline' ? ctx.artifacts.patch?.previous.mkv : undefined
+  // Nova tentativa de falas ou nova tradução sem o cache: o MKV gerado antes é substituído no lugar
+  // (rename atômico no fim).
+  const previous =
+    spec.kind === 'pipeline'
+      ? (ctx.artifacts.patch?.previous.mkv ?? ctx.artifacts.replace?.mkv)
+      : undefined
   const final =
     previous && previous !== spec.source
       ? previous

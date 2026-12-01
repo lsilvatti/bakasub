@@ -168,6 +168,7 @@ if (!app.requestSingleInstanceLock()) {
         preferences: jobModule.preferences,
         presets: jobModule.presets,
         jobs: jobModule.jobs,
+        startPreview: jobModule.startPreview,
         mkv: jobModule.mkv,
         models: jobModule.models,
         batches: jobModule.batches,
