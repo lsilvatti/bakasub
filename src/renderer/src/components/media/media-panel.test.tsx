@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { MediaDetails, MediaIdentification, MediaRef } from '@shared/ipc-contract'
+import type { BakaSubApi, MediaDetails, MediaIdentification, MediaRef } from '@shared/ipc-contract'
 import { i18n } from '@renderer/i18n'
 import { installFakeApi, ok } from '@renderer/test/fake-api'
 import { noMedia, type MediaChoice } from './media-choice'
@@ -33,7 +33,10 @@ const identified = (over: Partial<MediaIdentification> = {}): MediaIdentificatio
   ...over
 })
 
-function setup(id: MediaIdentification): {
+function setup(
+  id: MediaIdentification | (() => MediaIdentification),
+  settings: Partial<BakaSubApi['settings']> = {}
+): {
   lookup: ReturnType<typeof vi.fn>
   value: () => MediaChoice
 } {
@@ -48,8 +51,9 @@ function setup(id: MediaIdentification): {
     }
   }))
   installFakeApi({
+    settings,
     media: {
-      identify: () => ok(id),
+      identify: () => ok(typeof id === 'function' ? id() : id),
       lookup,
       search: () =>
         ok([
@@ -138,5 +142,20 @@ describe('MediaPanel', () => {
     expect(await screen.findByText(/With a free TMDB key/)).toBeTruthy()
     await act(() => userEvent.click(screen.getByRole('button', { name: 'Add TMDB key' })))
     expect(screen.getByLabelText('TMDB key')).toBeTruthy()
+  })
+
+  it('a key saved while the panel is open brings the work in without reopening', async () => {
+    let saved = false
+    setup(() => (saved ? identified() : identified({ status: 'no-key', match: null })), {
+      setTmdbKey: () => {
+        saved = true
+        return ok({ present: true })
+      }
+    })
+    const add = await screen.findByRole('button', { name: 'Add TMDB key' })
+    await act(() => userEvent.click(add))
+    await userEvent.type(screen.getByLabelText('TMDB key'), 'abc')
+    await userEvent.click(screen.getByRole('button', { name: 'Check and save' }))
+    expect(await screen.findByText('An elf mage outlives her party.')).toBeTruthy()
   })
 })

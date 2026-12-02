@@ -9,6 +9,7 @@ Rules for every screen, component, style and user-facing string in the app (`src
 - **The palette stays as it is:** pink and violet, the pink → violet brand gradient and purple-tinted dark surfaces. It is a deliberate choice; new screens use it.
 - Values live in `src/shared/brand/tokens.css` ([brand tokens](./brand-tokens.md)). Components use tokens, never literal colours.
 - Success, warning and destructive colours carry status only.
+- **Two icon exceptions:** the cache icon in Settings > Cache is violet, and the saved-key check (OpenRouter, TMDB and OpenSubtitles keys) is green. Both sit next to text that says the same thing.
 - New colour pairs meet WCAG AA. Existing brand pairs stay.
 
 ## Writing
@@ -27,29 +28,30 @@ Rules for every screen, component, style and user-facing string in the app (`src
 
 One term per concept in the app, guides, notifications, site and READMEs. Technical docs, code and key names are not bound by it.
 
-| Concept                        | English                     | Portuguese (Brazil)                 | Do not use                           |
-| ------------------------------ | --------------------------- | ----------------------------------- | ------------------------------------ |
-| One unit of work               | job                         | tarefa                              | "job" in Portuguese                  |
-| Credential                     | key, API key                | chave, chave de API                 | "key" in Portuguese                  |
-| Reusable translation style     | preset                      | preset                              |                                      |
-| Adding subtitles to a video    | mux (explain: embed)        | mux, "fazer mux" (explain: embutir) | re-mux, remuxar                      |
-| One subtitle entry             | line                        | fala                                | cue; "linha" means a file or log row |
-| Piece of a file sent to the AI | part                        | parte                               | chunk, stretch, trecho               |
-| Call to OpenRouter             | request                     | requisição                          |                                      |
-| No charge                      | free                        | grátis                              | gratuito                             |
-| Saved translations             | translation cache, cache    | cache de tradução, cache            | saved translations, Job Memory       |
-| Step before paying             | cost review, estimated cost | revisão de custo, custo estimado    | preflight                            |
-| mkvtoolnix and ffmpeg          | video tools                 | ferramentas de vídeo                | sidecars, components, external tools |
-| Recognized movie or series     | title                       | obra                                | work                                 |
-| Episodic show                  | series                      | série                               | show                                 |
-| Preferred model                | favorite, add to favorites  | favorito, adicionar aos favoritos   | star, estrela                        |
-| Translation chosen for a term  | translation                 | tradução                            | rendering, forma                     |
-| Credentials tab                | Settings → Keys             | Configurações → Chaves              |                                      |
-| First run                      | setup                       | configuração inicial                | onboarding                           |
-| Published app package          | version                     | versão                              | build, "release" in Portuguese       |
-| Subtitle file text format      | encoding, file warnings     | codificação, avisos do arquivo      | parser; "encoding" in Portuguese     |
-| Rough token count              | approximate token count     | contagem de tokens aproximada       | tokenizer                            |
-| Ended successfully             | done                        | concluído, concluída                | finished, completed                  |
+| Concept                        | English                               | Portuguese (Brazil)                     | Do not use                                                    |
+| ------------------------------ | ------------------------------------- | --------------------------------------- | ------------------------------------------------------------- |
+| One unit of work               | job                                   | tarefa                                  | "job" in Portuguese                                           |
+| Credential                     | key, API key                          | chave, chave de API                     | "key" in Portuguese                                           |
+| Reusable translation style     | preset                                | preset                                  |                                                               |
+| Adding subtitles to a video    | mux (explain: embed)                  | mux, "fazer mux" (explain: embutir)     | re-mux, remuxar                                               |
+| One subtitle entry             | line                                  | fala                                    | cue; "linha" means a file or log row                          |
+| Piece of a file sent to the AI | part                                  | parte                                   | chunk, stretch, trecho                                        |
+| Call to OpenRouter             | request                               | requisição                              |                                                               |
+| No charge                      | free                                  | grátis                                  | gratuito                                                      |
+| Saved translations             | translation cache, cache              | cache de tradução, cache                | saved translations, Job Memory                                |
+| Step before paying             | cost review, estimated cost           | revisão de custo, custo estimado        | preflight                                                     |
+| mkvtoolnix and ffmpeg          | video tools                           | ferramentas de vídeo                    | sidecars, components, external tools                          |
+| Recognized movie or series     | title                                 | obra                                    | work                                                          |
+| Episodic show                  | series                                | série                                   | show                                                          |
+| Preferred model                | favorite, add to favorites            | favorito, adicionar aos favoritos       | star, estrela                                                 |
+| Translation chosen for a term  | translation                           | tradução                                | rendering, forma                                              |
+| Credentials tab                | Settings → Keys                       | Configurações → Chaves                  |                                                               |
+| First run                      | setup                                 | configuração inicial                    | onboarding                                                    |
+| Published app package          | version                               | versão                                  | build, "release" in Portuguese                                |
+| Subtitle file text format      | encoding, file warnings               | codificação, avisos do arquivo          | parser; "encoding" in Portuguese                              |
+| Rough token count              | approximate token count               | contagem de tokens aproximada           | tokenizer                                                     |
+| Ended successfully             | done                                  | concluído, concluída                    | finished, completed                                           |
+| Translation temperature        | fidelity (Faithful · Balanced · Free) | fidelidade (Fiel · Equilibrado · Livre) | temperature, creativity (the number is only under "Advanced") |
 
 "Batch / lote", "queue / fila", "track / faixa", "glossary / glossário" and "Retry / Tentar de novo" stay as they are. "Finished" is used only where it also covers cancelled jobs ("Remove finished"). Standard English phrases such as "release page" are avoided: say "download page" and "what’s new".
 
@@ -73,7 +75,8 @@ One term per concept in the app, guides, notifications, site and READMEs. Techni
 ## Hierarchy
 
 - Each screen has one thing that matters most, plus its primary action. Everything else is smaller and muted. On the cost review that is the cost and **Translate**.
-- The primary button follows what the person most likely does next in that view. In Presets it is **Save** while a preset is being edited, otherwise **New preset**.
+- The primary button follows what the person most likely does next in that view. In Presets it is **Save** while a preset of the person is being edited, and **Duplicate to edit** on a built-in one; **New preset** is secondary.
+- Exception: **Translate** in the sidebar stays on its own and larger, as the core of the app and the way back to the main flow. Its border and gradient show only while it is active; otherwise it is a plain outlined item.
 - Lists people compare, such as the queue, are dense tables.
 - Running text is left aligned. Centring is a deliberate exception.
 
@@ -95,6 +98,16 @@ One term per concept in the app, guides, notifications, site and READMEs. Techni
 - A suggestion is labelled "suggested" in muted text; an icon may accompany it.
 - Motion answers a user action or shows progress. No decorative loops.
 - The site does not draw fake operating-system window frames; app images are legible at the size they are shown.
+
+## Motion
+
+Motion answers a user action or shows progress. Plain CSS in the app (`src/renderer/src/styles/main.css`), no animation library.
+
+- **Tokens:** easing `ease-out-soft` (`cubic-bezier(0.2,0,0,1)`, entries) and `ease-in-soft` (`cubic-bezier(0.4,0,1,1)`, exits); animations `overlay-in/out` (dialog backdrop), `pop-in/out` (dialog box), `slide-in/out` (popover, select, tooltip: 4px from the side they open on, `floatingMotion` in `components/ui/popover.tsx`), `fade-in`, `row-in`, `row-done`, `progress-band`; `collapse-panel` and `enter-fade` utilities.
+- **Durations:** 120 ms micro, 180 ms default, 260 ms screen change, 700 ms artwork crossfade. The exit is always shorter than the entry. Nothing else goes over 300 ms.
+- **What moves:** overlays open and close; disclosures (`Collapse`) ease their height to and from `auto`; the TMDB artwork crossfades when the title changes; wizard steps slide 10px in the direction of travel while the step marker glides (View Transition, `withViewTransition` in `lib/motion.ts`); a page change crossfades `<main>` only (the sidebar and status bar stay put); a job eases between cost review, progress and result (`PhaseFrame`); in the queue a new row fades in, the status pill fades to its new state and a job that ends well gets one highlight that fades out; progress bars move their width in 300 ms ease-out; loading TMDB data shows skeletons in the shape of the result.
+- **Do not:** animate counters (lines, cost, tokens), subtitle tables, layout on every progress event (only `transform` and `opacity`; `width` only on progress bars), parallax on the artwork, pulsing glows or confetti.
+- **Reduced motion:** the system setting stops every animation, transition and View Transition; state is still shown by text and focus stays visible. Screenshots (`scripts/screenshots`) turn motion off entirely.
 
 ## Before finishing a UI or text change
 

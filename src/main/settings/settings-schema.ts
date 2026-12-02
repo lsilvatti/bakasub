@@ -67,6 +67,8 @@ export const SETTINGS_SCHEMA = {
   'notifications.job': { schema: z.boolean(), default: true },
   'notifications.batch': { schema: z.boolean(), default: true },
   'notifications.update': { schema: z.boolean(), default: true },
+  /** O convite para pôr a chave do TMDB (depois da primeira tradução) foi dispensado. */
+  'tmdb.inviteDismissed': { schema: z.boolean(), default: false },
   /** Jobs executados ao mesmo tempo. */
   'jobs.concurrency': { schema: z.number().int().min(1).max(4), default: 2 },
   /**

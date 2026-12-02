@@ -30,7 +30,7 @@ export function PromptSummary({
       {warn && m.unavailable ? <MediaUnavailable reason={m.unavailable} /> : null}
       <ul className="flex flex-wrap gap-1.5" aria-label={t('promptSummary.blocks')}>
         <li>
-          <Badge tone={prompt.glossaryEntries ? 'violet' : 'muted'}>
+          <Badge tone="muted">
             {prompt.glossaryEntries
               ? t('promptSummary.glossary', { count: prompt.glossaryEntries })
               : t('promptSummary.noGlossary')}
@@ -38,12 +38,12 @@ export function PromptSummary({
         </li>
         {prompt.style ? (
           <li>
-            <Badge tone="violet">{t('promptSummary.style')}</Badge>
+            <Badge tone="muted">{t('promptSummary.style')}</Badge>
           </li>
         ) : null}
         {m.tmdb ? (
           <li>
-            <Badge tone="success">{t('promptSummary.tmdb')}</Badge>
+            <Badge tone="muted">{t('promptSummary.tmdb')}</Badge>
           </li>
         ) : null}
         {m.episode ? (

@@ -3,7 +3,6 @@ import { Copy, Languages, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { Preset } from '@shared/ipc-contract'
-import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
 import { DecimalInput } from '@renderer/components/ui/decimal-input'
 import { Dialog, DialogClose, DialogContent, DialogFooter } from '@renderer/components/ui/dialog'
@@ -12,8 +11,11 @@ import { Input, Textarea } from '@renderer/components/ui/input'
 import { useDeletePreset, useDuplicatePreset, useSavePreset } from '@renderer/data/presets'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { formatDecimal, parseDecimal } from '@renderer/lib/format'
-import { copyName, mediaTypeLabel, presetLabel } from '@renderer/lib/preset-labels'
+import { copyName, presetLabel } from '@renderer/lib/preset-labels'
+import { ExportButton } from './export-button'
+import { FidelityControl } from './fidelity-control'
 import { GlossaryEditor } from './glossary-editor'
+import { PresetSummary } from './preset-summary'
 import {
   draftOf,
   emptyDraft,
@@ -26,8 +28,8 @@ import {
 } from './preset-draft'
 
 /**
- * Edit a custom preset (or create one when `preset` is null); built-ins are shown read-only
- * with "Duplicate". The parent remounts it per preset (`key`), so the draft starts fresh.
+ * Edit a custom preset (or create one when `preset` is null); a built-in is a read-only summary
+ * with "Duplicate to edit". The parent remounts it per preset (`key`), so the draft starts fresh.
  */
 export function PresetEditor({
   preset,
@@ -45,15 +47,8 @@ export function PresetEditor({
 }): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const label = preset ? presetLabel(preset, t) : ''
-  // Built-ins are shown in the app language (read-only anyway).
   const initial = preset
-    ? preset.builtin
-      ? {
-          ...draftOf(preset, i18n.language),
-          name: label,
-          mediaType: mediaTypeLabel(preset.mediaType, t)
-        }
-      : draftOf(preset, i18n.language)
+    ? draftOf(preset, i18n.language)
     : {
         ...emptyDraft,
         temperature: formatDecimal(parseDecimal(emptyDraft.temperature), i18n.language),
@@ -65,7 +60,6 @@ export function PresetEditor({
   const save = useSavePreset()
   const duplicate = useDuplicatePreset()
   const remove = useDeletePreset()
-  const readOnly = !!preset?.builtin
   const errors = validateDraft(draft)
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial)
   const show = (k: 'name' | 'mediaType' | 'temperature' | 'prompt'): string | undefined => {
@@ -74,6 +68,14 @@ export function PresetEditor({
   }
   const set = (patch: Partial<PresetDraft>): void => setDraft((d) => ({ ...d, ...patch }))
   const fail = (err: unknown): void => void toast.error(errorMessage(err))
+
+  const duplicateIt = (): void => {
+    if (!preset) return
+    duplicate.mutate(
+      { id: preset.id, name: copyName(label, takenNames, t) },
+      { onSuccess: onSaved, onError: fail }
+    )
+  }
 
   const submit = (): void => {
     setTouched(true)
@@ -90,6 +92,10 @@ export function PresetEditor({
     )
   }
 
+  if (preset?.builtin) {
+    return <PresetSummary preset={preset} pending={duplicate.isPending} onDuplicate={duplicateIt} />
+  }
+
   return (
     <form
       className="grid gap-4"
@@ -100,50 +106,36 @@ export function PresetEditor({
     >
       <header className="flex flex-wrap items-center gap-2">
         <h2 className="text-base font-semibold">{preset ? label : t('presets.new')}</h2>
-        {readOnly ? <Badge>{t('presets.builtin')}</Badge> : null}
         {copiedFromName ? (
           <span className="text-xs text-muted-foreground">
             {t('presets.copiedFrom', { name: copiedFromName })}
           </span>
         ) : null}
-        <span className="ml-auto flex gap-1">
-          {preset ? (
-            <Button
-              type="button"
-              size="sm"
-              disabled={duplicate.isPending}
-              onClick={() =>
-                duplicate.mutate(
-                  { id: preset.id, name: copyName(label, takenNames, t) },
-                  { onSuccess: onSaved, onError: fail }
-                )
-              }
-            >
-              <Copy />
+        {preset ? (
+          <span className="ml-auto flex gap-1">
+            <ExportButton id={preset.id} />
+            <Button type="button" size="sm" disabled={duplicate.isPending} onClick={duplicateIt}>
+              <Copy aria-hidden />
               {t('presets.duplicate')}
             </Button>
-          ) : null}
-          {preset && !readOnly ? (
             <Button
               type="button"
               size="sm"
               variant="destructive"
               onClick={() => setConfirmDelete(true)}
             >
-              <Trash2 />
+              <Trash2 aria-hidden />
               {t('presets.delete')}
             </Button>
-          ) : null}
-        </span>
+          </span>
+        ) : null}
       </header>
-      {readOnly ? <p className="text-sm text-muted-foreground">{t('presets.readOnly')}</p> : null}
 
       {/* items-start: an error under one field must not stretch or shift the others. */}
-      <div className="grid items-start gap-4 sm:grid-cols-[2fr_1fr_1fr]">
+      <div className="grid items-start gap-4 sm:grid-cols-[2fr_1fr]">
         <Field label={t('presets.field.name')} error={show('name')}>
           <Input
             value={draft.name}
-            readOnly={readOnly}
             maxLength={PRESET_LIMITS.name}
             onChange={(e) => set({ name: e.target.value })}
           />
@@ -155,24 +147,9 @@ export function PresetEditor({
         >
           <Input
             value={draft.mediaType}
-            readOnly={readOnly}
             list="media-type-suggestions"
             maxLength={PRESET_LIMITS.mediaType}
             onChange={(e) => set({ mediaType: e.target.value })}
-          />
-        </Field>
-        <Field
-          label={t('presets.field.temperature')}
-          error={show('temperature')}
-          help={t('help.temperature')}
-        >
-          <DecimalInput
-            min={0}
-            max={2}
-            step={0.05}
-            value={draft.temperature}
-            readOnly={readOnly}
-            onValueChange={(temperature) => set({ temperature })}
           />
         </Field>
       </div>
@@ -181,6 +158,35 @@ export function PresetEditor({
           <option key={m} value={m} />
         ))}
       </datalist>
+
+      <div className="grid gap-2">
+        <Field
+          label={t('presets.field.temperature')}
+          error={show('temperature')}
+          help={t('help.fidelity')}
+        >
+          <FidelityControl
+            value={draft.temperature}
+            onChange={(temperature) => set({ temperature })}
+          />
+        </Field>
+        <details className="text-sm" open={errors.temperature && touched ? true : undefined}>
+          <summary className="w-fit cursor-pointer text-xs text-muted-foreground hover:text-foreground">
+            {t('presets.advanced')}
+          </summary>
+          <div className="mt-2 max-w-40">
+            <Field label={t('presets.exactTemperature')} help={t('help.temperature')}>
+              <DecimalInput
+                min={0}
+                max={2}
+                step={0.05}
+                value={draft.temperature}
+                onValueChange={(temperature) => set({ temperature })}
+              />
+            </Field>
+          </div>
+        </details>
+      </div>
 
       <Field
         label={t('presets.field.prompt')}
@@ -191,43 +197,34 @@ export function PresetEditor({
         })}
         error={show('prompt')}
       >
-        <Textarea
-          rows={6}
-          value={draft.prompt}
-          readOnly={readOnly}
-          onChange={(e) => set({ prompt: e.target.value })}
-        />
+        <Textarea rows={6} value={draft.prompt} onChange={(e) => set({ prompt: e.target.value })} />
       </Field>
-      {readOnly ? null : (
-        // Informational only: English instructions are recommended, never enforced.
-        <p className="-mt-2 flex items-start gap-1.5 text-xs text-muted-foreground">
-          <Languages aria-hidden className="mt-px size-3.5 shrink-0 text-primary" />
-          <span>{t('presets.field.promptLanguageTip')}</span>
-        </p>
-      )}
+      {/* Informational only: English instructions are recommended, never enforced. */}
+      <p className="-mt-2 flex items-start gap-1.5 text-xs text-muted-foreground">
+        <Languages aria-hidden className="mt-px size-3.5 shrink-0" />
+        <span>{t('presets.field.promptLanguageTip')}</span>
+      </p>
 
       <GlossaryEditor
         rows={draft.glossary}
         errors={touched ? errors.glossary : undefined}
-        readOnly={readOnly}
+        readOnly={false}
         onChange={(glossary) => set({ glossary })}
       />
 
-      {readOnly ? null : (
-        <div className="flex items-center justify-end gap-2 border-t pt-4">
-          {dirty ? (
-            <span className="mr-auto text-xs text-warning">{t('presets.unsaved')}</span>
-          ) : null}
-          {dirty && preset ? (
-            <Button type="button" variant="ghost" onClick={() => setDraft(initial)}>
-              {t('presets.discard')}
-            </Button>
-          ) : null}
-          <Button type="submit" variant="default" disabled={save.isPending || (!dirty && !!preset)}>
-            {t('presets.save')}
+      <div className="flex items-center justify-end gap-2 border-t pt-4">
+        {dirty ? (
+          <span className="mr-auto text-xs text-warning">{t('presets.unsaved')}</span>
+        ) : null}
+        {dirty && preset ? (
+          <Button type="button" variant="ghost" onClick={() => setDraft(initial)}>
+            {t('presets.discard')}
           </Button>
-        </div>
-      )}
+        ) : null}
+        <Button type="submit" variant="default" disabled={save.isPending || (!dirty && !!preset)}>
+          {t('presets.save')}
+        </Button>
+      </div>
 
       <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <DialogContent

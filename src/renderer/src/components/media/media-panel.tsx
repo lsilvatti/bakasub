@@ -41,8 +41,9 @@ export function MediaPanel({
   const details = lookup.data?.details
 
   // Seed once per file from the identification; a later user change is never overwritten.
+  // Not while there is no key: the answer is empty, and the one after the key is saved must seed.
   useEffect(() => {
-    if (!id || value.seeded) return
+    if (!id || id.status === 'no-key' || value.seeded) return
     onChange({
       seeded: true,
       ref: id.match ? { provider: 'tmdb', id: id.match.id, kind: id.match.kind } : null,
@@ -61,7 +62,7 @@ export function MediaPanel({
 
   return (
     <section
-      className="grid gap-4 rounded-xl border bg-card/92 p-5"
+      className="grid gap-4 rounded-md border bg-card/92 p-5"
       aria-labelledby="media-heading"
     >
       <h3 id="media-heading" className="sr-only">
@@ -73,15 +74,14 @@ export function MediaPanel({
             <img
               src={details.posterUrl}
               alt=""
-              className="aspect-[2/3] w-full rounded-lg object-cover shadow-lg ring-1 ring-black/20"
+              className="aspect-[2/3] w-full rounded-md object-cover shadow-lg ring-1 ring-black/20 animate-fade-in"
             />
+          ) : identify.isPending ? (
+            // Skeleton in the poster's shape while the title is being identified.
+            <div aria-hidden className="aspect-[2/3] w-full animate-pulse rounded-md bg-muted" />
           ) : (
-            <div className="grid aspect-[2/3] w-full place-items-center rounded-lg border border-dashed text-muted-foreground">
-              {identify.isPending ? (
-                <span className="size-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-              ) : (
-                <Film className="size-6" />
-              )}
+            <div className="grid aspect-[2/3] w-full place-items-center rounded-md border border-dashed text-muted-foreground">
+              <Film className="size-6" />
             </div>
           )}
         </div>
@@ -97,9 +97,17 @@ export function MediaPanel({
           />
 
           {identify.isPending ? (
-            <p className="text-sm text-muted-foreground">
-              {t('media.identifying', { query: fileName })}
-            </p>
+            <div className="grid gap-2">
+              <p className="text-sm text-muted-foreground">
+                {t('media.identifying', { query: fileName })}
+              </p>
+              {/* The shape of what comes back: year and kind, then the synopsis. */}
+              <div aria-hidden className="grid animate-pulse gap-2">
+                <span className="h-3 w-40 rounded-md bg-muted" />
+                <span className="h-3 w-full rounded-md bg-muted" />
+                <span className="h-3 w-4/5 rounded-md bg-muted" />
+              </div>
+            </div>
           ) : (identify.isError || id?.status === 'offline') && !value.ref ? (
             <p className="rounded-md bg-warning/10 px-3 py-2 text-sm text-warning">
               {t('media.offline')}
@@ -118,16 +126,14 @@ export function MediaPanel({
                 {details.runtime ? (
                   <span>{t('media.runtime', { minutes: details.runtime })}</span>
                 ) : null}
-                {value.auto ? (
-                  <span className="text-xs text-violet">{t('media.recognized')}</span>
-                ) : null}
+                {value.auto ? <span className="text-xs">{t('media.recognized')}</span> : null}
               </p>
               {details.genres.length ? (
                 <ul className="flex flex-wrap gap-1.5">
                   {details.genres.map((g) => (
                     <li
                       key={g}
-                      className="rounded-full bg-secondary px-2 py-0.5 text-xs text-violet"
+                      className="rounded-md bg-secondary px-2 py-0.5 text-xs text-muted-foreground"
                     >
                       {g}
                     </li>
@@ -182,7 +188,7 @@ function NoKey(): React.JSX.Element {
   const save = useSetTmdbKey()
   const [open, setOpen] = useState(false)
   return (
-    <section className="grid gap-3 rounded-xl border border-dashed bg-card/92 p-4">
+    <section className="grid gap-3 rounded-md border border-dashed bg-card/92 p-4">
       <p className="flex items-start gap-2 text-sm text-muted-foreground">
         <Film className="mt-0.5 size-4 shrink-0" />
         {t('media.noKey')}

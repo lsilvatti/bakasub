@@ -7,6 +7,13 @@
 @import '@brand/tokens.css';
 @import '@brand/theme.css';
 
+/* Subtitle data (file names, timecodes, raw lines, counts, tokens, costs): monospace with aligned
+   digits, same `data` utility as the app renderer. See docs/ui-guidelines.md, Type. */
+@utility data {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
 @layer base {
   html {
     background-color: var(--background);

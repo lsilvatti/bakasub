@@ -43,7 +43,7 @@ export function ClampedText({
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
-          className="rounded-sm text-xs text-violet hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+          className="rounded-md text-xs text-violet hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
         >
           {expanded ? t('media.showLess') : t('media.showMore')}
         </button>

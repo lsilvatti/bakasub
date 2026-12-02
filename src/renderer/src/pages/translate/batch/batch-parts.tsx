@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { AlertTriangle, CheckCircle2, ChevronDown, MinusCircle, Sparkles } from 'lucide-react'
+import { AlertTriangle, ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { SubtitleTrackInfo } from '@shared/ipc-contract'
+import { Collapse } from '@renderer/components/common/collapse'
 import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
 import { Input } from '@renderer/components/ui/input'
@@ -55,7 +56,7 @@ export function TrackSelect({
 export function KindBadge({ work }: { work: Work }): React.JSX.Element {
   const { t } = useTranslation()
   return work.ref ? (
-    <Badge tone="violet">
+    <Badge tone="muted">
       {t(work.ref.kind === 'series' ? 'batch.works.series' : 'batch.works.movie')}
     </Badge>
   ) : (
@@ -98,25 +99,18 @@ export function StatusLine({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
   const out = ctx.rows.length - included
   return (
     <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm" role="status">
-      <span className="flex items-center gap-1.5 text-success">
-        <CheckCircle2 className="size-4" />
-        {t('batch.status.ready', { count: included - attention })}
-      </span>
+      <span>{t('batch.status.ready', { count: included - attention })}</span>
       {attention ? (
         <span className="flex items-center gap-1.5 text-warning">
-          <AlertTriangle className="size-4" />
+          <AlertTriangle aria-hidden className="size-4" />
           {t('batch.status.attention', { count: attention })}
         </span>
       ) : null}
       {out ? (
-        <span className="flex items-center gap-1.5 text-muted-foreground">
-          <MinusCircle className="size-4" />
-          {t('batch.status.out', { count: out })}
-        </span>
+        <span className="text-muted-foreground">{t('batch.status.out', { count: out })}</span>
       ) : null}
       {ctx.single ? null : (
-        <span className="flex items-center gap-1.5 text-violet">
-          <Sparkles className="size-4" />
+        <span className="text-muted-foreground">
           {t('batch.status.works', { count: ctx.grouping.works.length })}
         </span>
       )}
@@ -149,20 +143,20 @@ export function Issues({
   return (
     <section
       aria-labelledby="batch-issues"
-      className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-lg border border-warning/40 bg-warning/5 p-3"
+      className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t border-warning/40 pt-3"
     >
       <h3 id="batch-issues" className="flex items-center gap-2 text-sm font-semibold text-warning">
         <AlertTriangle className="size-4" />
         {t('batch.issues.title', { count: list.length })}
       </h3>
-      <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
+      <ul className="grid grid-cols-[minmax(0,1fr)] divide-y">
         {list.map((i) => {
           const r = ctx.rows[i]
           const series = workOf(ctx.grouping, r)?.ref?.kind === 'series'
           return (
             <li
               key={r.item.path}
-              className="grid grid-cols-[minmax(0,1fr)] gap-2 rounded-md border bg-background/40 p-3"
+              className="grid grid-cols-[minmax(0,1fr)] gap-2 py-3 first:pt-0 last:pb-0"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="min-w-0 flex-1 text-sm break-all">{r.item.relPath}</span>
@@ -204,7 +198,7 @@ export function LeftOut({ ctx }: { ctx: BatchCtx }): React.JSX.Element | null {
       {hasMp4WithoutText(list.map((i) => ctx.rows[i].item)) ? (
         <p className="text-sm text-warning">{t('mp4.noTextBatch')}</p>
       ) : null}
-      <details className="rounded-lg border bg-background/30 p-3 text-sm">
+      <details className="border-t pt-3 text-sm">
         <summary className="cursor-pointer text-muted-foreground">
           {t('batch.issues.out', { count: list.length })}
         </summary>
@@ -255,12 +249,12 @@ export function Collapsible({
 }): React.JSX.Element {
   const [open, setOpen] = useState(!!defaultOpen)
   return (
-    <article className="rounded-lg border bg-background/30">
+    <article className="border-b last:border-b-0">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-3 p-3 text-left"
+        className="flex w-full items-center gap-3 py-3 text-left"
       >
         <span className="grid grid-cols-[minmax(0,1fr)] min-w-0 flex-1 gap-0.5">
           <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
@@ -273,9 +267,9 @@ export function Collapsible({
         </span>
         <ChevronDown className={cn('size-4 shrink-0 transition-transform', open && 'rotate-180')} />
       </button>
-      {open ? (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t p-3">{children}</div>
-      ) : null}
+      <Collapse open={open} className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t py-3">
+        {children}
+      </Collapse>
     </article>
   )
 }
@@ -289,10 +283,7 @@ export function SingleWorkLine({ ctx, work: w }: { ctx: BatchCtx; work: Work }):
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <p className="flex flex-wrap items-center gap-x-2 text-sm">
-        <span className="flex items-center gap-1.5 text-violet">
-          <Sparkles className="size-4" />
-          {t('batch.files.oneWork')}
-        </span>
+        <span className="text-muted-foreground">{t('batch.files.oneWork')}</span>
         <span className="min-w-0 font-medium break-words">{w.name}</span>
         <Button variant="link" size="inline" onClick={() => setOpen(!open)}>
           {t('batch.files.change')}

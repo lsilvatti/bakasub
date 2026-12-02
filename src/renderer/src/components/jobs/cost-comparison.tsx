@@ -57,8 +57,7 @@ export function CostComparison({
       <p
         className={cn(
           'data text-sm text-muted-foreground',
-          v.kind === 'above' && 'font-medium text-warning',
-          v.kind === 'below' && 'font-medium text-success'
+          v.kind === 'above' && 'font-medium text-warning'
         )}
       >
         {line}

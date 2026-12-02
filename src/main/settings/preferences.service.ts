@@ -21,6 +21,7 @@ export const PUBLIC_SETTING_KEYS = [
   'notifications.job',
   'notifications.batch',
   'notifications.update',
+  'tmdb.inviteDismissed',
   'ui.language',
   'output.mode',
   'output.extractNaming',

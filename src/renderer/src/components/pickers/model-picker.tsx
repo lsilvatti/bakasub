@@ -293,7 +293,7 @@ function PriceRange({
   const hi = index(opts.priceMax, last)
   const fmt = (v: number): string => `$${formatDecimal(v, i18n.language)}`
   return (
-    <div className="grid gap-1.5 rounded-md border bg-background/40 px-3 py-2">
+    <div className="grid gap-1.5">
       <div className="flex items-baseline justify-between text-xs">
         <span className="text-muted-foreground">{t('models.price.label')}</span>
         <span className="data">
@@ -316,7 +316,7 @@ function PriceRange({
  * "≈ US$ 0,02 per 40-min episode" instead of a price per 1M tokens, which says little about what a
  * subtitle file costs. The per-token price stays in the tooltip.
  */
-function EpisodeCost({
+export function EpisodeCost({
   model: m,
   free
 }: {

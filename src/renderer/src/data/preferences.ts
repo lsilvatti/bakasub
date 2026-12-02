@@ -17,7 +17,7 @@ export function useListWithDefault(
   listKey: ListKey,
   defaultKey: DefaultKey,
   /**
-   * Refuse to empty the list (Models and Languages pages): without a default the app has
+   * Refuse to empty the list (Models and Settings → Translation): without a default the app has
    * nothing to translate with. The onboarding allows it while the user is still choosing.
    */
   keepOne?: string

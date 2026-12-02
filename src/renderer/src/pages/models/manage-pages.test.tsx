@@ -182,7 +182,9 @@ describe('Models: guard and price range', () => {
 describe('Languages', () => {
   it('adding a language keeps the default', async () => {
     const { update } = setup('/languages', onboardedSettings)
-    await userEvent.click(await screen.findByText('Spanish'))
+    // The old route lands on Settings → Translation: "Translate into" is the second list.
+    await userEvent.click((await screen.findAllByRole('combobox', { name: 'Add language' }))[1])
+    await userEvent.click(await screen.findByRole('option', { name: /^Spanish\s*es$/ }))
     expect(update).toHaveBeenCalledWith({
       'translation.targetLangs': ['pt-BR', 'es'],
       'translation.defaultTargetLang': 'pt-BR'

@@ -7,6 +7,7 @@ import { Button } from '@renderer/components/ui/button'
 import { pickFile } from '@renderer/data/media'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { cn } from '@renderer/lib/utils'
+import { FileName } from '@renderer/components/common/file-name'
 
 const DIALOG: Record<string, OpenDialogKind> = { video: 'media', subtitle: 'subtitle', any: 'any' }
 
@@ -59,19 +60,20 @@ export function FileDrop({
         }}
         onDragLeave={() => setOver(false)}
         onDrop={onDrop}
+        // Centred on purpose: it is a drop target, not running text.
         className={cn(
-          'grid place-items-center gap-2 rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors',
-          over ? 'border-primary bg-primary-soft/40' : 'border-border bg-background/30'
+          'grid place-items-center gap-2 rounded-md border-2 border-dashed px-6 py-10 text-center transition-[color,background-color,border-color,scale] duration-180 ease-out-soft',
+          over ? 'scale-[1.01] border-primary bg-primary-soft/40' : 'border-border bg-background/30'
         )}
       >
         {path ? (
           <>
             {kind === 'video' ? (
-              <FileVideo className="size-8 text-violet" />
+              <FileVideo aria-hidden className="size-8 text-muted-foreground" />
             ) : (
-              <FileText className="size-8 text-violet" />
+              <FileText aria-hidden className="size-8 text-muted-foreground" />
             )}
-            <span className="text-sm font-medium break-all">{path.split(/[\\/]/).pop()}</span>
+            <FileName text={path.split(/[\\/]/).pop() ?? path} className="text-sm font-medium" />
             <span className="text-xs text-muted-foreground">
               {kind === 'video' ? t('translate.file.video') : t('translate.file.subtitle')}
             </span>
@@ -81,7 +83,7 @@ export function FileDrop({
           </>
         ) : (
           <>
-            <Upload className="size-8 text-muted-foreground" />
+            <Upload aria-hidden className="size-8 text-muted-foreground" />
             <span className="text-sm">{t('translate.file.drop')}</span>
             <span className="text-xs text-muted-foreground">{t('translate.file.or')}</span>
             <Button variant="default" onClick={browse}>

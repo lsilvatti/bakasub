@@ -9,27 +9,18 @@ export const common = {
     queue: 'Queue',
     presets: 'Presets',
     models: 'Models',
-    languages: 'Languages',
-    logs: 'Logs',
-    settings: 'Settings'
+    settings: 'Settings',
+    needsYou_one: '{{count, number}} needs you',
+    needsYou_other: '{{count, number}} need you'
   },
   status: {
     running_one: '{{count, number}} running',
     running_other: '{{count, number}} running',
-    queued_one: '{{count, number}} queued',
-    queued_other: '{{count, number}} queued',
     awaiting_one: '{{count, number}} needs confirmation',
     awaiting_other: '{{count, number}} need confirmation',
-    tools: {
-      ok: 'Tools ready',
-      missing: 'Tools missing',
-      checking: 'Checking tools'
-    },
-    apiKey: {
-      set: 'API key set',
-      missing: 'No API key'
-    },
-    tmdb: { set: 'TMDB on', missing: 'TMDB off' },
+    tools: { missing: 'Video tools missing' },
+    apiKey: { missing: 'No API key' },
+    tmdb: { missing: 'TMDB off' },
     version: 'v{{version}}',
     update: 'update available',
     cooldown: 'Rate limited · {{seconds}} s',
@@ -38,11 +29,10 @@ export const common = {
   pages: {
     translate: { title: 'Translate a file' },
     extract: { title: 'Extract subtitles' },
-    mux: { title: 'Mux subtitles' },
+    mux: { title: 'Add subtitles to a video' },
     queue: { title: 'Queue' },
     presets: { title: 'Presets' },
     models: { title: 'Models' },
-    languages: { title: 'Languages' },
     logs: { title: 'Logs' },
     settings: { title: 'Settings' },
     notBuilt: 'This screen is not built yet.'
@@ -140,36 +130,32 @@ export const common = {
     selectedCount_other: '{{count, number}} languages'
   },
   welcome: {
-    title: 'Set up BakaSub',
-    stepOf: 'Step {{n}} of {{total, number}}',
+    title: 'Setup assistant',
     next: 'Continue',
-    skip: 'Skip for now',
     finish: 'Start translating',
     steps: {
       key: 'OpenRouter key',
-      models: 'Models',
-      languages: 'Languages',
-      tools: 'Video tools',
-      tmdb: 'TMDB (optional)'
+      defaults: 'Defaults',
+      tools: 'Video tools'
     },
     key: {
       heading: 'Connect your OpenRouter account',
       body: 'BakaSub translates through OpenRouter. Paste your API key. It is checked and stored encrypted on this computer.',
       label: 'OpenRouter API key'
     },
-    models: {
-      heading: 'Pick the models you want to use',
-      body: 'Your favorites are offered when translating. Choose a default too. You can change both later in Models.',
-      needOne: 'Add at least one model to favorites to continue.'
-    },
-    languages: {
-      heading: 'Which languages do you translate into?',
-      body: 'Choose your target languages and the default. You can change them later in Languages.',
-      needOne: 'Choose at least one language to continue.'
+    defaults: {
+      heading: 'Confirm your defaults',
+      body: 'BakaSub picked a model and a language for you. You can change both later in Models and Settings → Translation.',
+      model: 'Model',
+      language: 'Translate into',
+      change: 'Change',
+      none: 'Not chosen',
+      needModel: 'Add a model to favorites to continue.',
+      needLanguage: 'Choose a language to continue.'
     },
     tools: {
       heading: 'Video tools',
-      body: 'mkvtoolnix reads videos and embeds subtitles in them. BakaSub uses the one on your system, or downloads it only if you confirm. ffmpeg is only needed to extract subtitles from MP4. Subtitle files work without them.',
+      body: 'mkvtoolnix reads videos and embeds subtitles in them. Download it here, or install it on your system. ffmpeg is only needed to extract subtitles from MP4. Subtitle files work without them.',
       ready: 'The tools BakaSub needs for videos are ready.',
       source: {
         system: 'From your system',
@@ -194,11 +180,14 @@ export const common = {
       }
     },
     tmdb: {
-      heading: 'Recognize what you translate (optional)',
-      body: 'With a free TMDB key, BakaSub recognizes the title and sends its synopsis to the AI, which improves names and tone.',
-      label: 'TMDB key',
-      attribution: 'This product uses the TMDB API but is not endorsed or certified by TMDB.'
+      label: 'TMDB key'
     }
+  },
+  tmdbInvite: {
+    heading: 'First translation done',
+    body: 'With a free TMDB key, BakaSub recognizes the title and sends its synopsis to the AI, which improves names and tone.',
+    add: 'Add TMDB key',
+    later: 'Not now'
   },
   videoTools: {
     lost: {
@@ -253,6 +242,9 @@ export const common = {
       heading: 'Pick the subtitle track',
       loading: 'Reading the tracks…',
       none: 'This video has no translatable subtitle tracks.',
+      noneEmpty: 'This video has no subtitle tracks.',
+      noneImage:
+        'This video only has image subtitles (PGS, VobSub), which cannot be translated. Use an external subtitle file instead.',
       events_one: '{{count, number}} line',
       events_other: '{{count, number}} lines',
       default: 'Default',
@@ -283,7 +275,7 @@ export const common = {
       noSuggestion: 'No TMDB title. Using the default preset.',
       preset: 'Preset',
       builtin: 'Built-in',
-      temperature: 'Temperature',
+      temperature: 'Fidelity',
       mediaType: 'Media type',
       glossary_one: '{{count, number}} glossary entry',
       glossary_other: '{{count, number}} glossary entries',
@@ -301,19 +293,19 @@ export const common = {
       folder: 'Output folder',
       nextToSource: 'Next to the source file',
       choose: 'Choose folder',
-      reset: 'Use the source folder',
+      reset: 'Use the video folder',
       setDefault: 'Make the translated subtitle the default track',
       keepOriginal: 'Keep the original subtitles in the video',
       includeOriginal: 'Also add the original subtitle to the video',
       mode: {
         label: 'What to save',
-        mux: 'MKV with the subtitle embedded',
-        muxHint: 'A new MKV with the translated track. The original is not touched.',
-        subtitle: 'Subtitle only (for players)',
+        mux: 'Embed in a new video',
+        muxHint: 'The original video is not changed.',
+        subtitle: 'Subtitle file only',
         subtitleHint:
           'Just the subtitle file, next to the video, with no extra disk space. If it shares the video’s name and folder, players load it on their own (e.g. Episode.mkv and Episode.pt-BR.ass).',
-        both: 'Both',
-        bothHint: 'The new MKV and the separate subtitle file.'
+        both: 'Video and subtitle file',
+        bothHint: 'Embedded, plus a separate file for players.'
       },
       more: 'More options',
       sum: {
@@ -577,6 +569,7 @@ export const common = {
     lines_other: '{{done, number}} of {{count, number}} lines',
     cached_one: '{{count, number}} from the cache',
     cached_other: '{{count, number}} from the cache',
+    progressLabel: 'Translation progress',
     eta: {
       lessThanMinute: 'under 1 min',
       minutes_one: 'about {{count, number}} min',
@@ -750,7 +743,7 @@ export const common = {
     lineRetry_other:
       'Only these {{count, number}} lines go to the AI. The rest of the file stays as it is.',
     recalculating: 'Recalculating the cost…',
-    sample: 'Lines from your file that go to the AI',
+    sample: 'A line from your file',
     skipCache: 'Translate again without the cache',
     useCache: 'Use the cache',
     cacheSkipped: 'Cache ignored',
@@ -988,9 +981,8 @@ export const common = {
     range: 'Use a value from {{min, number}} to {{max, number}}.',
     tabs: {
       general: 'General',
+      translation: 'Translation',
       keys: 'Keys',
-      cache: 'Translation cache',
-      tools: 'Video tools',
       advanced: 'Advanced',
       about: 'About'
     },
@@ -998,14 +990,6 @@ export const common = {
       language: 'Language',
       languageHint: 'Language of BakaSub and its guides.',
       system: 'Same as the system',
-      defaultPreset: 'Default preset',
-      defaultPresetHint: 'Selected when you start a translation.',
-      concurrency: 'Jobs at the same time',
-      autoConfirm: 'Translate without asking below',
-      autoConfirmHint: 'Estimated cost. 0 skips the question only when the translation is free.',
-      sourceLangs: 'Preferred source languages',
-      verbose: 'Detailed logs',
-      verboseHint: 'Useful when reporting a problem.',
       notifications: 'System notifications',
       notificationsHint: 'Only shown while BakaSub is in the background.',
       notifyJob: 'Jobs',
@@ -1013,10 +997,24 @@ export const common = {
       notifyBatch: 'Batches',
       notifyBatchHint: 'One per batch, when it finishes or waits for confirmation.',
       notifyUpdate: 'Updates',
-      notifyUpdateHint: 'A new version of BakaSub is available.',
+      notifyUpdateHint: 'A new version of BakaSub is available.'
+    },
+    translation: {
+      languages: 'Languages',
+      languagesBody: 'These lists feed the pickers when you translate.',
+      sourceLangs: 'Translate from',
+      targetLangs: 'Translate into',
+      targetLangsHint: 'Offered when translating. The default comes selected.',
+      keepOne: 'Keep at least one language to translate into.',
       add: 'Add language',
       remove: 'Remove {{name}}',
-      up: 'Move {{name}} up'
+      up: 'Move {{name}} up',
+      defaults: 'Defaults',
+      defaultPreset: 'Default preset',
+      defaultPresetHint: 'Selected when you start a translation.',
+      autoConfirm: 'Translate without asking below',
+      autoConfirmHint: 'Estimated cost. 0 skips the question only when the translation is free.',
+      cache: 'Translation cache'
     },
     keys: {
       openrouter: 'OpenRouter',
@@ -1062,7 +1060,18 @@ export const common = {
     },
     advanced: {
       body: 'How BakaSub paces and retries requests to OpenRouter. The defaults follow its limits.',
-      quota: 'Free models today',
+      jobs: 'Jobs',
+      paid: 'Paid models',
+      free: 'Free models',
+      retries: 'Attempts and waits',
+      logs: 'Logs',
+      rpm: 'Requests per minute',
+      maxInFlight: 'Simultaneous requests',
+      concurrency: 'Jobs at the same time',
+      verbose: 'Detailed logs',
+      verboseHint: 'Useful when reporting a problem.',
+      tools: 'Video tools',
+      quota: 'Used today',
       quotaValue: '{{used, number}} of {{limit, number}} requests used',
       quotaUnknown: 'Could not check the free-model quota.',
       tierAuto: 'Detected: {{tier}}',
@@ -1078,10 +1087,8 @@ export const common = {
         'under-10': 'Under US$ 10 bought',
         'over-10': 'US$ 10 or more bought'
       },
-      freeRpm: 'Requests per minute (free models)',
       freeRpmHint:
         'Lower it if you use the same OpenRouter account in other apps at the same time.',
-      paidRpm: 'Requests per minute (paid models)',
       paidRpmHint: 'Use if a provider often asks you to slow down. Leave it empty for no limit.',
       noLimit: 'No limit',
       maxThrottled: 'Attempts when asked to slow down',
@@ -1091,19 +1098,16 @@ export const common = {
       chunkRounds: 'Extra rounds for a failed part',
       chunkRoundsHint: 'Waits 1 minute, then 2, before retrying that part. 0 fails right away.',
       seconds: 's',
-      parallel: 'Parallel translation',
       parallelBody:
         'The file is split into parts translated at the same time, each with the preceding context. Cost stays the same.',
       recommended: 'Recommended: {{min, number}} to {{max, number}}',
       perJob: 'Parallel requests per file',
       perJobLow: 'Sequential translation is much slower.',
       perJobHigh: 'With more cuts in the file, the translation may read less consistently.',
-      paidMaxInFlight: 'Simultaneous requests (paid models)',
       paidMaxInFlightHint: 'Across all jobs. Lowers itself when a provider asks to slow down.',
       paidMaxInFlightLow: 'Limits parallelism when more than one job is running.',
       paidMaxInFlightHigh:
         'More likely that providers ask you to slow down and that OpenRouter runs out of reserved balance.',
-      freeMaxInFlight: 'Simultaneous requests (free models)',
       freeMaxInFlightHint: 'Across all jobs. OpenRouter allows 20 per minute on free models.',
       freeMaxInFlightLow: 'Sequential translation is much slower.',
       freeMaxInFlightHigh: 'Will hit the 20-per-minute limit and cause waits.',
@@ -1161,6 +1165,7 @@ export const common = {
       coffee: 'Buy me a coffee',
       data: 'Data folder',
       tmdb: 'This product uses the TMDB API but is not endorsed or certified by TMDB. Movie and series metadata and images come from The Movie Database (TMDB).',
+      logs: 'Open logs',
       openrouter: 'Translations are made by the models you choose, through OpenRouter.'
     }
   },
@@ -1174,22 +1179,20 @@ export const common = {
     remove: 'Remove',
     quota: '{{remaining, number}} of {{limit, number}} free-model requests left today'
   },
-  languagesPage: {
-    keepOne: 'Keep at least one language to translate into.',
-    body: 'Your target languages. The default is preselected when translating.'
-  },
   common: { resize: 'Resize the list' },
   help: {
     label: 'What is this?',
     preset:
-      'A preset holds style instructions, a glossary and a temperature. Built-in ones cover common media. Make your own in Presets.',
+      'A preset holds style instructions, a glossary and a fidelity level. Built-in ones cover common media. Make your own in Presets.',
     model:
       'The AI model that translates. Price, speed and quality vary a lot (see “How to choose a model”). Only favorites are listed. Manage them in Models.',
-    language: 'Only your languages are listed. Manage them in Languages.',
+    language: 'Only your languages are listed. Manage them in Settings → Translation.',
     notes:
       'Sent to the AI with every part of the file. Short facts work best, such as who the characters are, how they speak and which words to keep.',
+    fidelity:
+      'How close the translation stays to the original. Faithful is literal and consistent. Balanced reads more naturally. Free adapts more and can improvise. The exact number is under Advanced.',
     temperature:
-      'How free the translation is, from 0 to 2. From 0.1 to 0.3 it stays literal and consistent. Around 0.5 it reads more naturally. Above 1 it starts to improvise.',
+      'The number behind fidelity, from 0 to 2. Faithful is 0.2, balanced 0.4 and free 0.8. Above 1 the AI starts to improvise.',
     mediaType:
       'The kind of media, in your own words (anime, sitcom, documentary…). Also given to the AI as context.',
     prompt:
@@ -1204,6 +1207,7 @@ export const common = {
       'When a video has several subtitle tracks, BakaSub uses the first language in this list as the source.',
     track: 'The track that will be translated. Image-based tracks (PGS, VobSub) are not supported.'
   },
+  fidelity: { faithful: 'Faithful', balanced: 'Balanced', free: 'Free' },
   presetNames: { movie: 'Movie', series: 'Series', anime: 'Anime', documentary: 'Documentary' },
   mediaTypes: { movie: 'Movie', series: 'Series', anime: 'Anime', documentary: 'Documentary' },
   presets: {
@@ -1212,16 +1216,17 @@ export const common = {
     body: 'Set the tone of the translation, a glossary of names and terms, and how creative the AI can be.',
     new: 'New preset',
     import: 'Import',
-    exportPlain: 'Export',
-    export_one: 'Export {{count, number}} preset',
-    export_other: 'Export {{count, number}} presets',
+    export: 'Export',
     exported_one: 'Exported {{count, number}} preset.',
     exported_other: 'Exported {{count, number}} presets.',
     builtin: 'Built-in',
     custom: 'Your presets',
     noCustom: 'No presets of your own yet. Create one, or duplicate a built-in preset.',
-    select: 'Select to export',
     readOnly: 'Built-in presets cannot be changed. Duplicate one to make your own version.',
+    duplicateToEdit: 'Duplicate to edit',
+    advanced: 'Advanced',
+    exactTemperature: 'Temperature (number)',
+    summary: { style: 'Style instructions', glossary: 'Glossary' },
     copiedFrom: 'Copied from {{name}}',
     duplicate: 'Duplicate',
     delete: 'Delete',
@@ -1234,7 +1239,7 @@ export const common = {
     field: {
       name: 'Name',
       mediaType: 'Media type',
-      temperature: 'Temperature',
+      temperature: 'Fidelity',
       prompt: 'Style instructions',
       promptHint: '{{used, number}}/{{max, number}}',
       promptLanguageTip:

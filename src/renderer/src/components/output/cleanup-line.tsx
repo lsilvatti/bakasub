@@ -39,7 +39,7 @@ export function CleanupLine({
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
-        <span>
+        <span className={unsupported ? 'text-muted-foreground' : undefined}>
           {unsupported
             ? t('cleanup.lineUnsupported')
             : t('cleanup.line', { value: cleanupSummary(value, t) })}

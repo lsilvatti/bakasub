@@ -270,16 +270,13 @@ function SearchBody({
       ) : (
         <>
           <SyncNotice hasHashMatch={results.some((r) => r.hashMatch)} />
-          <ul className="grid max-h-[45vh] gap-1.5 overflow-y-auto pr-1">
+          <ul className="grid max-h-[45vh] divide-y overflow-y-auto pr-1">
             {results.map((r) => {
               const fpsWarning = syncRiskOf(r, videoFps)?.frameRates
                 ? `${warningId}-${r.fileId}`
                 : undefined
               return (
-                <li
-                  key={r.fileId}
-                  className="flex items-center gap-3 rounded-lg border bg-background/40 px-3 py-2"
-                >
+                <li key={r.fileId} className="flex items-center gap-3 py-2">
                   <div className="grid min-w-0 flex-1 gap-1">
                     <span className="truncate text-sm font-medium" title={r.release}>
                       {r.release}

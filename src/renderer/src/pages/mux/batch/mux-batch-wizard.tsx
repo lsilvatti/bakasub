@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { OutputFolder } from '@renderer/components/files/output-folder'
 import { Mp4Notice } from '@renderer/components/media/mp4-notice'
 import { SimpleBatchRun } from '@renderer/components/jobs/simple-batch-run'
+import { StickyActions } from '@renderer/components/common/sticky-actions'
 import { Button } from '@renderer/components/ui/button'
 import { Checkbox } from '@renderer/components/ui/checkbox'
 import { useCreateBatch, useMuxPlan } from '@renderer/data/batches'
@@ -95,7 +96,7 @@ export function MuxBatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): 
           ref={stepTitle}
           tabIndex={-1}
           aria-label={t('muxBatch.title')}
-          className="grid grid-cols-[minmax(0,1fr)] min-w-0 rounded-xl border bg-card/92 p-5"
+          className="grid grid-cols-[minmax(0,1fr)] min-w-0 rounded-md border bg-card/92 p-5"
         >
           <SimpleBatchRun
             id={batchId}
@@ -118,7 +119,7 @@ export function MuxBatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): 
             onGo={go}
           />
           <section
-            className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-4 rounded-xl border bg-card/92 p-5"
+            className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-4 rounded-md border bg-card/92 p-5"
             aria-labelledby="mb-step"
           >
             <h2 ref={stepTitle} tabIndex={-1} id="mb-step" className="text-base font-semibold">
@@ -211,10 +212,7 @@ export function MuxBatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): 
             ) : null}
 
             {failure ? (
-              <div
-                role="alert"
-                className="grid gap-1 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm"
-              >
+              <div role="alert" className="grid gap-1 border-l-2 border-destructive pl-3 text-sm">
                 <p className="font-medium text-destructive">
                   {t('muxBatch.error.item', { file: failure.file })}
                 </p>
@@ -232,7 +230,7 @@ export function MuxBatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): 
               </div>
             ) : null}
 
-            <div className="flex items-center justify-end gap-2 border-t pt-4">
+            <StickyActions>
               <Button
                 variant="ghost"
                 className="mr-auto"
@@ -264,7 +262,7 @@ export function MuxBatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): 
                   {t('translate.next')}
                 </Button>
               )}
-            </div>
+            </StickyActions>
           </section>
         </>
       )}

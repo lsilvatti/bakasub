@@ -59,15 +59,19 @@ export function AboutSection(): React.JSX.Element {
       <UpdatePanel open={open} isDev={info?.isDev ?? false} />
       <AutoCheck />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={() => open(REPOSITORY_URL)}>
-          <ExternalLink />
-          {t('settings.about.repository')}
-        </Button>
-        <Button variant="default" onClick={() => open(SUPPORT_URL)}>
-          <Coffee />
-          {t('settings.about.coffee')}
-        </Button>
+      <div className="grid gap-2">
+        <div>
+          <Button variant="default" onClick={() => open(SUPPORT_URL)}>
+            <Coffee aria-hidden />
+            {t('settings.about.coffee')}
+          </Button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={() => open(REPOSITORY_URL)}>
+            <ExternalLink aria-hidden />
+            {t('settings.about.repository')}
+          </Button>
+        </div>
       </div>
 
       {info ? (
@@ -136,16 +140,13 @@ function UpdatePanel({
 
   const checkButton = (label: string): React.JSX.Element => (
     <Button disabled={check.isPending} onClick={runCheck}>
-      <RefreshCw className={check.isPending ? 'animate-spin' : ''} />
+      <RefreshCw aria-hidden className={check.isPending ? 'animate-spin' : ''} />
       {label}
     </Button>
   )
 
   return (
-    <section
-      aria-label={t('settings.about.updates')}
-      className="grid gap-3 rounded-lg border bg-background/40 p-3"
-    >
+    <section aria-label={t('settings.about.updates')} className="grid gap-3 border-y py-3">
       {state === 'unsupported' ? (
         <>
           <p className="text-muted-foreground">
@@ -167,7 +168,7 @@ function UpdatePanel({
         </div>
       ) : state === 'available' ? (
         <>
-          <p className="text-primary">
+          <p>
             {t('settings.about.update', { latest: status?.latest })}
             {status?.size ? (
               <span className="ml-1 text-muted-foreground">
@@ -178,10 +179,11 @@ function UpdatePanel({
           <Notes status={status} open={notesOpen} onToggle={() => setNotesOpen((o) => !o)} />
           <div>
             <Button
+              variant="default"
               disabled={download.isPending}
               onClick={() => download.mutate(undefined, { onError: fail })}
             >
-              <Download />
+              <Download aria-hidden />
               {t('settings.about.download')}
             </Button>
           </div>
@@ -211,11 +213,15 @@ function UpdatePanel({
         </>
       ) : state === 'downloaded' ? (
         <>
-          <p className="text-primary">{t('settings.about.ready', { latest: status?.latest })}</p>
+          <p>{t('settings.about.ready', { latest: status?.latest })}</p>
           <Notes status={status} open={notesOpen} onToggle={() => setNotesOpen((o) => !o)} />
           <div>
-            <Button disabled={install.isPending} onClick={() => runInstall(false)}>
-              <RotateCw />
+            <Button
+              variant="default"
+              disabled={install.isPending}
+              onClick={() => runInstall(false)}
+            >
+              <RotateCw aria-hidden />
               {t('settings.about.install')}
             </Button>
           </div>

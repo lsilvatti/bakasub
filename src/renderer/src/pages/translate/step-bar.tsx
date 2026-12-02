@@ -45,16 +45,24 @@ export function StepBar<S extends string>({
                 aria-current={active ? 'step' : undefined}
                 onClick={() => onGo(s)}
                 className={cn(
-                  'flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm transition-colors disabled:cursor-default',
+                  'relative isolate flex items-center gap-2 rounded-md px-3.5 py-1.5 text-sm transition-colors disabled:cursor-default',
                   // Only steps still ahead are dimmed: the current and done ones stay legible.
                   !active && !ok && 'disabled:opacity-40',
                   active
-                    ? 'bg-primary-soft font-medium text-primary ring-1 ring-primary/40'
+                    ? 'font-medium text-primary'
                     : ok
                       ? 'text-foreground enabled:hover:bg-accent'
                       : 'text-muted-foreground enabled:hover:bg-accent enabled:hover:text-foreground'
                 )}
               >
+                {active ? (
+                  // The current-step marker: one named element, so a View Transition glides it
+                  // from the old step to the new one.
+                  <span
+                    aria-hidden
+                    className="absolute inset-0 -z-10 rounded-md bg-primary-soft ring-1 ring-primary/40 [view-transition-name:step-marker]"
+                  />
+                ) : null}
                 <span
                   className={cn(
                     'grid size-5 place-items-center rounded-full border text-[11px]',

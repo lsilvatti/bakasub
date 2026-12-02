@@ -29,7 +29,7 @@
   --violet: #a78bfa;
   --success: #34d399;
   --warning: #fbbf24;
-  --radius: 0.625rem;
+  --radius: 6px;
   --brand-font-sans: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
   --brand-font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', monospace;
   --brand-gradient: linear-gradient(135deg, var(--primary), var(--violet));

@@ -4,6 +4,7 @@ import { PlanNotices, SourcePicker } from '@renderer/components/files/source-pic
 import { errorMessage } from '@renderer/i18n/error-message'
 import { hasMp4WithoutText, skipProblem } from '@renderer/lib/skip-problem'
 import type { ExtractRow } from './extract-batch-state'
+import { FileName } from '@renderer/components/common/file-name'
 
 /** Folder (with subfolders) or several videos; shows what the plan found and what it skipped. */
 export function ExtractFilesStep({
@@ -39,7 +40,7 @@ export function ExtractFilesStep({
       {plan ? <PlanNotices plan={plan} /> : null}
       {rows?.length ? (
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm" role="status">
-          <span className="text-success">{t('batch.status.ready', { count: ready })}</span>
+          <span>{t('batch.status.ready', { count: ready })}</span>
           {skipped.length ? (
             <span className="text-muted-foreground">
               {t('batch.status.out', { count: skipped.length })}
@@ -51,14 +52,14 @@ export function ExtractFilesStep({
         <p className="text-sm text-warning">{t('mp4.noTextBatch')}</p>
       ) : null}
       {skipped.length ? (
-        <details className="rounded-lg border bg-background/30 p-3 text-sm">
+        <details className="border-t pt-3 text-sm">
           <summary className="cursor-pointer text-muted-foreground">
             {t('batch.issues.out', { count: skipped.length })}
           </summary>
           <ul className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-1.5">
             {skipped.map((r) => (
               <li key={r.item.path} className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="data min-w-0 flex-1 break-all">{r.item.relPath}</span>
+                <FileName text={r.item.relPath} className="data min-w-0 flex-1" />
                 <span className="text-muted-foreground" title={r.item.error}>
                   {t(`batch.problem.${skipProblem(r.item)}`)}
                 </span>

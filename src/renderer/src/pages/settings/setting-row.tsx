@@ -13,16 +13,24 @@ export function SettingRow({
   description,
   htmlFor,
   help,
+  align = 'center',
   children
 }: {
   label: ReactNode
   description?: ReactNode
   htmlFor?: string
   help?: ReactNode
+  /** `start` for tall controls (a list), so the label stays next to its first item. */
+  align?: 'center' | 'start'
   children: ReactNode
 }): React.JSX.Element {
   return (
-    <div className="grid gap-2 py-3 sm:grid-cols-[1fr_auto] sm:items-center sm:gap-6">
+    <div
+      className={cn(
+        'grid gap-2 py-3 sm:grid-cols-[1fr_auto] sm:gap-6',
+        align === 'start' ? 'sm:items-start' : 'sm:items-center'
+      )}
+    >
       <div className="grid gap-0.5">
         <span className="flex items-center gap-1.5">
           <label htmlFor={htmlFor} className="text-sm font-medium">
@@ -175,8 +183,8 @@ export function NumberSetting({
 }
 
 /**
- * Régua dos limites aceitos: faixa recomendada destacada e um marcador no valor. Decorativa (o
- * texto ao lado diz o mesmo); o marcador muda de cor fora da faixa.
+ * Ruler of the accepted limits: the recommended band in green and a marker on the value.
+ * Decorative (the text beside it says the same); the marker turns amber outside the band.
  */
 function RangeTrack({
   min,
@@ -199,11 +207,13 @@ function RangeTrack({
     <span aria-hidden data-testid="range-track" className={cn('relative block h-1.5', className)}>
       <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border" />
       <span
-        className="absolute inset-y-0 rounded-full bg-success/35"
+        data-testid="range-band"
+        className="absolute inset-y-0 rounded-md bg-success/35"
         style={{ left: at(band.min), width: `calc(${at(band.max)} - ${at(band.min)})` }}
       />
       {value !== null ? (
         <span
+          data-testid="range-marker"
           data-off={off || undefined}
           className={cn(
             'absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card',

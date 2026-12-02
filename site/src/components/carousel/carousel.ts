@@ -58,6 +58,45 @@ function setup(root: HTMLElement): void {
   render()
 }
 
+/** Click (or Enter on the focused image) opens the screenshot at its real size in a modal dialog. */
+function setupZoom(root: HTMLElement): void {
+  const dialog = root.querySelector<HTMLDialogElement>('[data-zoom-dialog]')
+  const image = root.querySelector<HTMLImageElement>('[data-zoom-image]')
+  const caption = root.querySelector<HTMLElement>('[data-zoom-caption]')
+  const close = root.querySelector<HTMLButtonElement>('[data-zoom-close]')
+  const hint = root.querySelector<HTMLElement>('[data-carousel-hint]')
+  if (!dialog || !image || !caption || !close || typeof dialog.showModal !== 'function') return
+
+  root.querySelectorAll<HTMLImageElement>('img[data-zoom-src]').forEach((thumb) => {
+    thumb.tabIndex = 0
+    thumb.setAttribute('role', 'button')
+    const open = (): void => {
+      image.src = thumb.dataset.zoomSrc ?? thumb.src
+      image.alt = thumb.alt
+      caption.textContent = thumb.closest('figure')?.querySelector('figcaption')?.textContent ?? ''
+      dialog.showModal()
+    }
+    thumb.addEventListener('click', open)
+    thumb.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return
+      event.preventDefault()
+      event.stopPropagation()
+      open()
+    })
+  })
+  close.addEventListener('click', () => dialog.close())
+  // A click on the backdrop lands on the dialog element itself.
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close()
+  })
+  // Arrow keys inside the dialog must not move the carousel behind it.
+  dialog.addEventListener('keydown', (event) => event.stopPropagation())
+  if (hint) hint.hidden = false
+}
+
 export function initCarousels(): void {
-  document.querySelectorAll<HTMLElement>('[data-carousel]').forEach(setup)
+  document.querySelectorAll<HTMLElement>('[data-carousel]').forEach((root) => {
+    setup(root)
+    setupZoom(root)
+  })
 }

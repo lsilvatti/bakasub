@@ -40,7 +40,7 @@ Você pode conferir o download com o `SHA256SUMS.txt` da mesma versão.
 
 Você precisa de uma **chave de API do OpenRouter**: crie uma em [openrouter.ai/keys](https://openrouter.ai/keys). Alguns modelos são grátis (com limite diário); os outros são cobrados por uso.
 
-1. Abra o BakaSub. A configuração inicial pede sua chave do OpenRouter, um modelo favorito e padrão, e os idiomas de destino.
+1. Abra o BakaSub. A configuração inicial pede sua chave do OpenRouter e confirma o modelo e o idioma padrão que o app escolheu para você.
 2. O BakaSub usa o **mkvtoolnix** do seu sistema (103.0 ou mais novo). Sem ele, deixe o app baixar quando pedir (só baixa com o seu consentimento). É o mkvtoolnix que lê os vídeos e grava `.mkv`. Para extrair legendas de MP4 é preciso também o **ffmpeg**, oferecido do mesmo jeito. Arquivos de legenda sozinhos não precisam de nenhum dos dois.
 3. Opcionalmente, adicione uma chave grátis do [TMDB](https://www.themoviedb.org/settings/api) para enriquecer as traduções com sinopses.
 4. Vá em **Traduzir**, solte um vídeo ou uma legenda, escolha um preset, revise o custo e confirme.

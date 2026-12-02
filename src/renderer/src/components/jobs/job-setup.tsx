@@ -18,7 +18,7 @@ export function JobSetup({ setup }: { setup: JobTranslationSummary }): React.JSX
   return (
     <dl
       aria-label={t('jobs.setup.title')}
-      className="grid gap-x-6 gap-y-1 rounded-md border bg-background/40 p-3 text-xs sm:grid-cols-[auto_1fr]"
+      className="grid gap-x-6 gap-y-1 border-y py-2 text-xs sm:grid-cols-[auto_1fr]"
     >
       <dt className="text-muted-foreground">{t('jobs.setup.model')}</dt>
       <dd className="min-w-0 break-all">

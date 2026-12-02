@@ -19,7 +19,8 @@ const TONE: Record<
 export function StatusPill({ status }: { status: JobStatus }): React.JSX.Element {
   const { t } = useTranslation()
   return (
-    <Badge tone={TONE[status]} className="shrink-0">
+    // Keyed by status: a new state fades in over the old one instead of switching at once.
+    <Badge key={status} tone={TONE[status]} className="shrink-0 animate-fade-in-quick">
       {t(`queue.pill.${status}`)}
     </Badge>
   )

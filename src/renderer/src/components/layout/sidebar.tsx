@@ -3,28 +3,33 @@ import { useTranslation } from 'react-i18next'
 import { NAV } from '@renderer/app/pages'
 import logo from '@renderer/assets/logo.svg'
 import { updatePending, useAppUpdateStatus } from '@renderer/data/app'
-import { jobCounts, useJobs } from '@renderer/data/jobs'
+import { matchesFilter, useJobs } from '@renderer/data/jobs'
 import { cn } from '@renderer/lib/utils'
 
 export function Sidebar(): React.JSX.Element {
   const { t } = useTranslation()
-  const counts = jobCounts(useJobs().data)
-  const queueBadge = counts.running + counts.queued + counts.awaiting
+  // The queue counter is what needs the person (confirm, failed, interrupted), not what is busy.
+  const needsYou = (useJobs().data ?? []).filter((j) => matchesFilter(j, 'attention')).length
   const updateReady = updatePending(useAppUpdateStatus().data)
   const main = NAV.find((n) => n.group === 'main')!
 
   return (
-    <aside className="flex w-56 shrink-0 flex-col border-r bg-card">
+    <aside className="flex w-56 shrink-0 flex-col border-r bg-card [view-transition-name:sidebar]">
       <div className="px-2.5 pt-4 pb-4">
         <img src={logo} alt={t('appName')} className="block h-auto w-full" draggable={false} />
       </div>
       <nav aria-label="Main" className="grid gap-5 px-2.5">
-        {/* Translate is the core of the app: on its own, larger, highlighted by colour. */}
+        {/* Translate is the core of the app: on its own and larger. Border and gradient only while active; otherwise a plain outlined item. */}
         <Link
           to={`/${main.page}`}
-          className="group flex items-center gap-3 rounded-lg border border-border/70 px-3 py-2.5 text-[15px] font-semibold text-foreground transition-colors hover:border-primary/50 hover:bg-accent"
+          className="group flex items-center gap-3 rounded-md border px-3 py-2.5 text-[15px] transition-colors"
           activeProps={{
-            className: 'border-primary/60 bg-linear-to-r from-primary-soft/70 to-transparent'
+            className:
+              'border-primary bg-linear-to-r from-primary-soft/70 to-transparent font-semibold text-foreground'
+          }}
+          inactiveProps={{
+            className:
+              'border-border font-medium text-muted-foreground hover:bg-accent hover:text-foreground'
           }}
         >
           {({ isActive }) => (
@@ -69,14 +74,13 @@ export function Sidebar(): React.JSX.Element {
                     className="size-2 rounded-full bg-primary"
                   />
                 )}
-                {page === 'queue' && queueBadge > 0 && (
+                {page === 'queue' && needsYou > 0 && (
                   <span
-                    className={cn(
-                      'rounded-full px-1.5 text-[11px]',
-                      counts.awaiting ? 'bg-warning/20 text-warning' : 'bg-secondary text-violet'
-                    )}
+                    title={t('nav.needsYou', { count: needsYou })}
+                    aria-label={t('nav.needsYou', { count: needsYou })}
+                    className="rounded-md bg-warning/20 px-1.5 text-[11px] text-warning tabular-nums"
                   >
-                    {queueBadge}
+                    {needsYou}
                   </span>
                 )}
               </Link>

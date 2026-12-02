@@ -109,4 +109,70 @@ describe('JobProgress', () => {
     render(<JobProgress job={running} now={at(running.startedAt!, 300_000)} />)
     expect(screen.getByText('300 de 635 falas · cerca de 6 min')).toBeTruthy()
   })
+
+  const timeline = {
+    total: 635,
+    cached: [[500, 600]] as [number, number][],
+    translated: [
+      [0, 200],
+      [300, 421]
+    ] as [number, number][],
+    failed: [],
+    active: [
+      [200, 220],
+      [421, 440]
+    ] as [number, number][],
+    lanes: [
+      [0, 300],
+      [300, 635]
+    ] as [number, number][]
+  }
+
+  it('while translating, the bar is split into lanes that fill on their own, with no legend', () => {
+    const running: Job = {
+      ...job,
+      progress: {
+        step: 'translate',
+        translation: {
+          done: 421,
+          total: 635,
+          cached: 100,
+          chunk: { completed: 5, count: 8, inFlight: 2 },
+          timeline
+        },
+        cost: 0.012
+      }
+    }
+    const { container } = render(<JobProgress job={running} />)
+    const bar = screen.getByRole('progressbar', { name: 'Translation progress' })
+    expect(bar.getAttribute('aria-valuetext')).toBe('421 of 635 lines')
+    expect(container.querySelectorAll('[data-layer="active"]')).toHaveLength(2)
+    expect(container.querySelectorAll('[data-layer="cut"]')).toHaveLength(1)
+    expect(screen.getAllByRole('progressbar')).toHaveLength(1)
+    expect(screen.getByText('US$ 0.012 so far')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/part|parallel|in progress/i)
+  })
+
+  it('the accessible label follows the app language', async () => {
+    await i18n.changeLanguage('pt-BR')
+    const running: Job = {
+      ...job,
+      progress: { step: 'translate', translation: { done: 421, total: 635, cached: 0, timeline } }
+    }
+    render(<JobProgress job={running} />)
+    const bar = screen.getByRole('progressbar', { name: 'Andamento da tradução' })
+    expect(bar.getAttribute('aria-valuetext')).toBe('421 de 635 falas')
+    expect(document.body.textContent).not.toMatch(/parte|paralelo|trecho/i)
+  })
+
+  it('a queued job keeps the plain bar even with a map', () => {
+    const queued: Job = {
+      ...job,
+      status: 'queued',
+      progress: { step: null, translation: { done: 0, total: 635, cached: 0, timeline } }
+    }
+    const { container } = render(<JobProgress job={queued} />)
+    expect(container.querySelector('[data-layer]')).toBeNull()
+    expect(screen.getAllByRole('progressbar')).toHaveLength(1)
+  })
 })

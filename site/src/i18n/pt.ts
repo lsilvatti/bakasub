@@ -15,7 +15,6 @@ export const pt = {
   'nav.githubLabel': 'BakaSub no GitHub',
   'nav.primary': 'Principal',
   'nav.language': 'Idioma',
-  'hero.kicker': 'Tradutor de legendas por IA',
   'hero.titleStrong': 'Extraia, traduza com IA e faça o mux',
   'hero.titleRest': 'das legendas dos seus vídeos .mkv e .mp4.',
   'hero.lead':
@@ -36,6 +35,9 @@ export const pt = {
   'carousel.next': 'Próxima captura',
   'carousel.slide': '{index} de {total}',
   'carousel.goTo': 'Mostrar captura {index}',
+  'carousel.zoomHint': 'Clique em uma captura para ver no tamanho real.',
+  'carousel.zoomLabel': 'Captura de tela no tamanho real',
+  'carousel.close': 'Fechar',
   'carousel.placeholder': 'Captura de tela em breve.',
   'screenshots.wizard.caption': 'Assistente de tradução',
   'screenshots.wizard.alt':
@@ -54,35 +56,41 @@ export const pt = {
   'footer.releases': 'Todas as versões',
   'footer.coffee': 'Me pague um café',
   'footer.source': 'Código-fonte',
-  'features.kicker': 'O que faz',
   'features.title': 'Feito em torno do arquivo de legenda, não só do texto',
   'features.lead':
     'Traduz .srt, .ass, .ssa e .vtt com qualquer modelo do OpenRouter e cuida do vídeo em volta deles.',
+  'features.cost.sample': 'US$ 0,042 · 18.240 tokens',
   'features.cost.title': 'Mostra o custo antes de você pagar',
   'features.cost.body':
     'Contagem de tokens e estimativa de preço com os preços atuais do OpenRouter, mais a lista do que não será traduzido.',
+  'features.memory.sample': '312 de 412 falas no cache',
   'features.memory.title': 'Lembra o que já traduziu',
   'features.memory.body':
     'As falas traduzidas ficam num cache local. Reprocessar um arquivo, ou outro com as mesmas falas, sai quase de graça.',
+  'features.opensubtitles.sample': 'Starlight.Courier.S01E07.srt',
   'features.opensubtitles.title': 'Funciona quando o vídeo não tem legenda',
   'features.opensubtitles.body':
     'Use um arquivo de legenda seu ou busque no OpenSubtitles pelo app, e traduza como qualquer outra.',
+  'features.tmdb.sample': 'S01E07 · Starlight Courier',
   'features.tmdb.title': 'Sabe o que você está assistindo',
   'features.tmdb.body':
     'Lê o nome do arquivo e pode buscar no TMDB a sinopse e os dados do episódio para melhorar a tradução.',
+  'features.presets.sample': 'senpai → senpai',
   'features.presets.title': 'Mantém seus termos consistentes',
   'features.presets.body':
     'Presets para Filme, Série, Anime, Documentário ou os seus, e um glossário para nomes, honoríficos e jargões.',
+  'features.batch.sample': 'Temporada 1 · 12 arquivos',
   'features.batch.title': 'Trabalha em lote',
   'features.batch.body':
     'Traduza, extraia ou faça o mux de uma pasta ou temporada inteira de uma vez.',
+  'features.tags.sample': '{\\an8}Me espera!',
   'features.tags.title': 'Não mexe na formatação',
   'features.tags.body':
     'Só o texto vai ao modelo: timestamps, estilos e tags voltam exatamente onde estavam.',
-  'features.privacy.title': 'Sem conta, sem telemetria',
-  'features.privacy.body':
-    'Sua chave, o cache e os logs ficam na sua máquina. O vídeo nunca é enviado.',
-  'pipeline.kicker': 'Como funciona',
+  'features.clean.sample': '[PORTA BATE] Corre! → Corre!',
+  'features.clean.title': 'Limpa SRT e WebVTT antes de traduzir',
+  'features.clean.body':
+    'Opcional: remove trechos para surdos, tags de estilo e emojis, que ficam fora do resultado.',
   'pipeline.title': 'Três etapas, uma tarefa',
   'pipeline.lead':
     'Use cada etapa separada ou rode tudo de uma vez. Um arquivo de legenda sozinho vai direto para a tradução.',
@@ -96,7 +104,6 @@ export const pt = {
   'pipeline.remux.body':
     'Embuta a faixa traduzida num novo MKV, mantendo as outras faixas e as fontes anexadas. Ou salve só o arquivo de legenda.',
   'pipeline.stepLabel': 'Etapa',
-  'privacy.kicker': 'Privacidade',
   'privacy.title': 'Sua máquina, sua chave, seus arquivos',
   'privacy.lead':
     'O BakaSub é um app desktop, não um serviço. Não há cadastro, e nada é enviado ao autor.',

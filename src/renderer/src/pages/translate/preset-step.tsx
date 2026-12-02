@@ -12,7 +12,7 @@ import {
 import { useModels } from '@renderer/data/models'
 import { usePresets } from '@renderer/data/presets'
 import { useSettings } from '@renderer/data/settings'
-import { formatDecimal } from '@renderer/lib/format'
+import { fidelityLabel } from '@renderer/lib/fidelity'
 import { languageName } from '@renderer/lib/languages'
 import { mediaTypeLabel, presetLabel } from '@renderer/lib/preset-labels'
 import { NOTES_MAX } from './wizard-state'
@@ -127,7 +127,7 @@ export function PresetPicker({
   hint?: React.ReactNode
   label?: string
 }): React.JSX.Element {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const settings = useSettings().data
   const presets = usePresets().data ?? []
   const presetId = value ?? settings?.['translation.defaultPresetId'] ?? ''
@@ -149,14 +149,14 @@ export function PresetPicker({
         </Select>
       </Field>
       {preset ? (
-        <dl className="grid gap-x-6 gap-y-1 rounded-md border bg-background/40 p-3 text-xs sm:grid-cols-[auto_1fr]">
+        <dl className="grid gap-x-6 gap-y-1 border-y py-2 text-xs sm:grid-cols-[auto_1fr]">
           <dt className="text-muted-foreground">{t('translate.preset.mediaType')}</dt>
           <dd className="flex gap-2">
             {mediaTypeLabel(preset.mediaType, t)}
             {preset.builtin ? <Badge>{t('translate.preset.builtin')}</Badge> : null}
           </dd>
           <dt className="text-muted-foreground">{t('translate.preset.temperature')}</dt>
-          <dd>{formatDecimal(preset.temperature, i18n.language)}</dd>
+          <dd>{fidelityLabel(preset.temperature, t)}</dd>
           <dt className="text-muted-foreground">{t('translate.preset.style')}</dt>
           <dd className="line-clamp-3 whitespace-pre-line">{preset.prompt || '—'}</dd>
           <dt className="sr-only">{t('translate.preset.noGlossary')}</dt>

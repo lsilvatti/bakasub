@@ -348,15 +348,15 @@ describe('PreflightReview of the source file', () => {
   })
 })
 
-describe('PreflightReview sample lines', () => {
+describe('PreflightReview subtitle still', () => {
   const sample: PreflightSampleLine[] = [
     {
-      cueId: 6,
-      line: 21,
-      startMs: 75_000,
+      cueId: 3,
+      line: 12,
+      startMs: 40_000,
       parts: [
-        { kind: 'tag', text: '{\\an8}' },
-        { kind: 'text', text: 'You came back.' }
+        { kind: 'tag', text: '{\\fnArtistamp\\pos(512,188)}' },
+        { kind: 'text', text: 'ORION LINE' }
       ]
     },
     {
@@ -364,22 +364,22 @@ describe('PreflightReview sample lines', () => {
       line: 358,
       startMs: 3_725_000,
       parts: [
+        { kind: 'tag', text: '{\\an8}' },
         { kind: 'text', text: '<b>not html</b>' },
         { kind: 'break', text: '⏎' },
         { kind: 'text', text: 'Two lines.' }
       ]
     }
   ]
+  const still = (): HTMLElement | null =>
+    screen.queryByRole('figure', { name: 'A line from your file' })
 
-  it('lists the lines with line number, timecode and the original text', () => {
+  it('shows one dialogue line as a subtitle, with its timecode and without tags or signs', () => {
     show({ sample })
-    expect(screen.getByText('Lines from your file that go to the AI')).toBeTruthy()
-    expect(screen.getByText('21')).toBeTruthy()
-    expect(screen.getByText('00:01:15')).toBeTruthy()
-    expect(screen.getByText('358')).toBeTruthy()
+    expect(still()).toBeTruthy()
     expect(screen.getByText('01:02:05')).toBeTruthy()
-    expect(screen.getByText('{\\an8}').className).toContain('text-primary')
-    expect(screen.getByText('You came back.').className).not.toContain('text-primary')
+    expect(screen.getByText('Two lines.')).toBeTruthy()
+    expect(page()).not.toMatch(/ORION|\\an8|\\pos|Lines from your file/)
   })
 
   it('renders the text as text, never as HTML', () => {
@@ -388,30 +388,23 @@ describe('PreflightReview sample lines', () => {
     expect(container.querySelector('b')).toBeNull()
   })
 
-  it('shows fewer than three lines as they are', () => {
+  it('shows nothing when every recorded line is a sign', () => {
     show({ sample: sample.slice(0, 1) })
-    expect(
-      screen.getAllByRole('listitem').filter((li) => li.textContent?.includes('You came'))
-    ).toHaveLength(1)
+    expect(still()).toBeNull()
   })
 
-  it('opens jobs recorded before the field existed, without the block', () => {
+  it('opens jobs recorded before the field existed, without the still', () => {
     show({ sample: undefined })
-    expect(page()).not.toMatch(/Lines from your file/)
+    expect(still()).toBeNull()
   })
 
-  it('hides the block when nothing goes to the AI', () => {
-    show({ estimate: cached, sample: [] })
-    expect(page()).not.toMatch(/Lines from your file/)
-  })
-
-  it('hides the block at zero cost, even with lines recorded', () => {
+  it('hides the still at zero cost, even with lines recorded', () => {
     show({ estimate: cached, sample })
-    expect(page()).not.toMatch(/Lines from your file/)
+    expect(still()).toBeNull()
   })
 
   it('is replaced by the recalculating notice while a new estimate is on its way', () => {
     show({ sample, recalculating: true })
-    expect(page()).not.toMatch(/Lines from your file/)
+    expect(still()).toBeNull()
   })
 })

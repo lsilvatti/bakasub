@@ -65,7 +65,7 @@ export function ModelsPage(): React.JSX.Element {
       {missing.length > 0 ? (
         <section
           role="alert"
-          className="grid gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3"
+          className="grid gap-2 rounded-md border border-warning/40 bg-warning/10 p-3"
         >
           <h2 className="flex items-center gap-2 text-sm font-medium text-warning">
             <AlertTriangle className="size-4" />
@@ -89,7 +89,7 @@ export function ModelsPage(): React.JSX.Element {
         </section>
       ) : null}
 
-      <div className="rounded-xl border bg-card/92 p-4">
+      <div className="rounded-md border bg-card/92 p-4">
         <ModelPicker
           value={favorites.value}
           onChange={favorites.onChange}

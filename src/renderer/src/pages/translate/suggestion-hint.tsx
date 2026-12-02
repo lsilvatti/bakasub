@@ -26,7 +26,7 @@ export function suggestionHint({
   if (suggestion && presetId === suggestion.presetId)
     return (
       <span className="flex items-center gap-1.5">
-        <Sparkles className="size-3.5 shrink-0 text-violet" />
+        <Sparkles aria-hidden className="size-3.5 shrink-0 text-violet" />
         {t(
           suggestion.source === 'name'
             ? 'translate.preset.suggestedByName'

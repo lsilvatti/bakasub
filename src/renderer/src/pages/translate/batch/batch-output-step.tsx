@@ -58,7 +58,7 @@ export function BatchOutputStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
           {t('batch.output.review')}
         </h3>
         <Issues ctx={ctx} />
-        <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
+        <ul className="grid grid-cols-[minmax(0,1fr)] divide-y">
           {ctx.grouping.works.map((w) => {
             const idx = rowsOf(ctx.grouping, ctx.rows, w.id).filter((i) => ctx.rows[i].include)
             if (!idx.length) return null
@@ -70,10 +70,7 @@ export function BatchOutputStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
                 : []
             })
             return (
-              <li
-                key={w.id}
-                className="grid grid-cols-[minmax(0,1fr)] gap-0.5 rounded-md border bg-background/30 px-3 py-2 text-sm"
-              >
+              <li key={w.id} className="grid grid-cols-[minmax(0,1fr)] gap-0.5 py-2 text-sm">
                 <span className="flex flex-wrap items-center gap-2 font-medium">
                   {w.name}
                   <KindBadge work={w} />

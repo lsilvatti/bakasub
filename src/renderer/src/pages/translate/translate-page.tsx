@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { FileDrop } from '@renderer/components/files/file-drop'
 import { JobDetail } from '@renderer/components/jobs/job-detail'
-import { Backdrop } from '@renderer/components/media/backdrop'
+import { usePageBackdrop } from '@renderer/components/media/backdrop-context'
 import type { JobCreateRequest } from '@shared/ipc-contract'
 import type { MediaChoice } from '@renderer/components/media/media-choice'
 import {
@@ -29,6 +29,7 @@ import { outputFolder, translateOutputNames } from '@renderer/lib/output-names'
 import { usePageReducer, usePageState } from '@renderer/lib/page-state'
 import { presetLabel } from '@renderer/lib/preset-labels'
 import { suggestPreset } from '@renderer/lib/preset-suggestion'
+import { stepDirection, withViewTransition } from '@renderer/lib/motion'
 import { useStepFocus } from '@renderer/lib/use-step-focus'
 import { CleanupLine } from '@renderer/components/output/cleanup-line'
 import { cleanupSupport } from '@renderer/lib/cleanup'
@@ -107,6 +108,7 @@ export function TranslatePage({
   const created = useJob(jobId).data
   // Artwork: the chosen title while editing, the job's frozen media afterwards.
   const backdrop = jobId ? created?.media?.backdropUrl : chosen?.details.backdropUrl
+  usePageBackdrop(backdrop)
   const existing = state.file
     ? existingTarget(targetLang, {
         path: state.file.path,
@@ -127,7 +129,12 @@ export function TranslatePage({
   const probing = state.step === 'file' && probeQuery.isPending && video !== null
   const ready = canContinue(state, defaults) && !probing
   const reachable = (s: WizardStep): boolean => canGo(state, s, defaults)
-  const go = (s: WizardStep): void => dispatch({ type: 'go', step: s, defaults })
+  // Step changes slide in their direction (View Transition); the sidebar and status bar stay put.
+  const go = (s: WizardStep): void =>
+    withViewTransition(
+      () => dispatch({ type: 'go', step: s, defaults }),
+      [stepDirection(index, steps.indexOf(s))]
+    )
 
   const isVideo = state.file?.kind === 'video'
   const outputMode = state.outputMode ?? prefs.mode
@@ -193,7 +200,6 @@ export function TranslatePage({
 
   return (
     <div className="relative min-h-full">
-      <Backdrop url={backdrop} />
       <div className="relative mx-auto grid max-w-6xl gap-5 px-6 py-7">
         <h1 className="text-xl font-semibold tracking-tight">{t('pages.translate.title')}</h1>
 
@@ -202,7 +208,7 @@ export function TranslatePage({
             ref={stepTitle}
             tabIndex={-1}
             aria-label={created?.source}
-            className="mx-auto w-full max-w-3xl rounded-xl border bg-card/92 p-5"
+            className="mx-auto w-full max-w-3xl rounded-md border bg-card/92 p-5"
           >
             <JobDetail
               id={jobId}
@@ -248,28 +254,28 @@ export function TranslatePage({
             ) : null}
 
             <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
-              <div className="grid min-w-0 gap-5">
+              <div className="vt-wizard-step grid min-w-0 gap-5">
                 {state.step === 'preset' && state.file ? (
                   <MediaPanel fileName={state.file.name} value={state.media} onChange={onMedia} />
                 ) : null}
 
                 <section
-                  className="grid gap-4 rounded-xl border bg-card/92 p-5"
+                  className="grid gap-4 rounded-md border bg-card/92 p-5"
                   aria-labelledby="translate-step"
                 >
                   <h2
                     ref={stepTitle}
                     tabIndex={-1}
                     id="translate-step"
-                    className="text-base font-semibold"
+                    // The page title already says "Translate": on the first step this heading
+                    // stays for screen readers and focus, not as a second visible title.
+                    className={state.step === 'file' ? 'sr-only' : 'text-base font-semibold'}
                   >
                     {t(`translate.${state.step}.heading`)}
                   </h2>
                   {state.step === 'file' ? (
                     <>
-                      <p className="-mt-2 text-sm text-muted-foreground">
-                        {t('translate.file.body')}
-                      </p>
+                      <p className="text-sm text-muted-foreground">{t('translate.file.body')}</p>
                       <FileDrop
                         path={state.file?.path ?? null}
                         onFile={(path) => dispatch({ type: 'file', path })}
@@ -355,7 +361,11 @@ export function TranslatePage({
                       <Button
                         variant="ghost"
                         className="mr-auto"
-                        onClick={() => (index > 0 ? dispatch({ type: 'back' }) : onSwitchMode?.())}
+                        onClick={() =>
+                          index > 0
+                            ? withViewTransition(() => dispatch({ type: 'back' }), ['step-back'])
+                            : onSwitchMode?.()
+                        }
                       >
                         {index > 0 ? t('translate.back') : t('choose.toMany')}
                       </Button>
@@ -373,7 +383,12 @@ export function TranslatePage({
                         // Without a file, "browse" in the drop area is the primary action.
                         variant={state.file ? 'default' : 'outline'}
                         disabled={!ready || needsFfmpeg}
-                        onClick={() => dispatch({ type: 'next', defaults, autoTrackId })}
+                        onClick={() =>
+                          withViewTransition(
+                            () => dispatch({ type: 'next', defaults, autoTrackId }),
+                            ['step-forward']
+                          )
+                        }
                       >
                         {t('translate.next')}
                       </Button>

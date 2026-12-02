@@ -66,3 +66,36 @@ export function languageName(tag: string, uiLang: string): string {
     return tag
   }
 }
+
+/** Chinese region subtags the curated list names by script instead. */
+const CHINESE_SCRIPT: Record<string, string> = {
+  cn: 'zh-Hans',
+  sg: 'zh-Hans',
+  tw: 'zh-Hant',
+  hk: 'zh-Hant',
+  mo: 'zh-Hant'
+}
+
+/**
+ * The target language that matches a system or app language (`navigator.language`, `ui.language`):
+ * the exact tag, then the same base language (`pt` → `pt-BR`, `es-MX` → `es`), then `null` when
+ * the list has nothing for it. The first-run setup prefills the default with it.
+ */
+export function targetLanguageFor(requested: string | null | undefined): string | null {
+  if (!requested) return null
+  const [base, ...rest] = requested.toLowerCase().replaceAll('_', '-').split('-')
+  const wanted = [base, ...rest].join('-')
+  const exact = TARGET_LANGUAGES.find((l) => l.toLowerCase() === wanted)
+  if (exact) return exact
+  if (base === 'zh') {
+    const script = rest.find((p) => p === 'hans' || p === 'hant')
+    if (script) return script === 'hans' ? 'zh-Hans' : 'zh-Hant'
+    return CHINESE_SCRIPT[rest[rest.length - 1] ?? ''] ?? 'zh-Hans'
+  }
+  const alias = base === 'no' ? 'nb' : base === 'tl' ? 'fil' : base
+  return (
+    TARGET_LANGUAGES.find((l) => l.toLowerCase() === alias) ??
+    TARGET_LANGUAGES.find((l) => l.toLowerCase().split('-')[0] === alias) ??
+    null
+  )
+}

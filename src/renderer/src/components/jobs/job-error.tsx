@@ -30,10 +30,7 @@ export function JobError({ job }: { job: Job }): React.JSX.Element | null {
   const noticeShown = tools.some((x) => x.lost)
 
   return (
-    <div
-      role="alert"
-      className="grid gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm"
-    >
+    <div role="alert" className="grid gap-2 border-l-2 border-destructive pl-3 text-sm">
       <p>{errorMessage(new IpcCallError(code, job.error.message))}</p>
       {code === 'SIDECAR_MISSING' && noticeShown ? (
         <p className="text-xs text-muted-foreground">{t('jobs.hint.toolsNotice')}</p>

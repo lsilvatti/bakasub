@@ -9,6 +9,7 @@ import { JobError } from './job-error'
 import { LineFunnelInline } from './line-funnel'
 import { resultFunnel } from './line-funnel-counts'
 import { TermConsistency } from './term-consistency'
+import { FileName } from '@renderer/components/common/file-name'
 
 /**
  * Terminal state: outputs, cost (against the preflight estimate when there was one), untranslated
@@ -65,15 +66,15 @@ export function JobResult({
         <div className="grid gap-1">
           <span className="text-xs text-muted-foreground">{t('jobs.outputs')}</span>
           {r.outputs.map((o) => (
-            <span key={o} className="data flex items-center gap-2 text-sm break-all">
-              <FileCheck2 className="size-4 shrink-0 text-success" />
+            <span key={o} className="data flex items-center gap-2 text-sm">
+              <FileCheck2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />
               <span className="min-w-0">
                 {o === r.subtitle ? (
                   <span className="mr-1.5 text-xs text-muted-foreground">
                     {t('jobs.subtitleFile')}
                   </span>
                 ) : null}
-                {o}
+                <FileName text={o} />
               </span>
             </span>
           ))}
@@ -154,11 +155,11 @@ export function FailedLines({ lines }: { lines: readonly FailedLine[] }): React.
         <AlertTriangle className="size-4 shrink-0" />
         {t('jobs.untranslated', { count: lines.length })}
       </summary>
-      <ul className="mt-2 grid max-h-64 gap-1 overflow-y-auto rounded-md border bg-background/40 p-1.5">
+      <ul className="mt-2 grid max-h-64 gap-1 overflow-y-auto">
         {lines.map((l) => (
           <li
             key={l.cueId}
-            className="grid min-w-0 gap-0.5 rounded px-2 py-1.5 text-xs odd:bg-muted/40"
+            className="grid min-w-0 gap-0.5 rounded-md px-2 py-1.5 text-xs odd:bg-muted/40"
           >
             <span className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
               {l.location ? (

@@ -42,6 +42,7 @@ describe('PreferencesService', () => {
       'notifications.job': true,
       'notifications.batch': true,
       'notifications.update': true,
+      'tmdb.inviteDismissed': false,
       'ui.language': null,
       'output.mode': 'mux',
       'output.extractNaming': 'player',

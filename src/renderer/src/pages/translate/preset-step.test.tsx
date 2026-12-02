@@ -33,9 +33,9 @@ afterEach(async () => {
 
 describe('PresetPicker', () => {
   it.each([
-    ['en', '0.4'],
-    ['pt-BR', '0,4']
-  ])('shows the temperature in the app language (%s)', async (lang, shown) => {
+    ['en', 'Balanced'],
+    ['pt-BR', 'Equilibrado']
+  ])('shows the fidelity in the app language (%s)', async (lang, shown) => {
     await i18n.changeLanguage(lang)
     render(<PresetPicker value={null} onChange={() => undefined} />)
     expect(screen.getByText(shown)).toBeTruthy()

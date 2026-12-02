@@ -54,7 +54,15 @@ export function TrackPicker({
         </p>
       </div>
     ) : (
-      <p className="text-sm text-warning">{t('translate.track.none')}</p>
+      <p className="text-sm text-warning">
+        {t(
+          tracks.length === 0
+            ? 'translate.track.noneEmpty'
+            : tracks.every((tr) => tr.unsupported === 'image-based')
+              ? 'translate.track.noneImage'
+              : 'translate.track.none'
+        )}
+      </p>
     )
 
   const toggle = (id: number): void =>
@@ -81,7 +89,7 @@ export function TrackPicker({
               disabled={disabled}
               onClick={() => toggle(tr.id)}
               className={cn(
-                'flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm disabled:opacity-45',
+                'flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-left text-sm disabled:opacity-45',
                 selected ? 'border-primary bg-primary-soft/40' : 'bg-background/40 hover:bg-accent'
               )}
             >
@@ -89,7 +97,7 @@ export function TrackPicker({
                 <span
                   aria-hidden
                   className={cn(
-                    'grid size-4 place-items-center rounded-[4px] border',
+                    'grid size-4 place-items-center rounded-md border',
                     selected && 'border-primary bg-primary text-primary-foreground'
                   )}
                 >
@@ -112,7 +120,7 @@ export function TrackPicker({
               ) : null}
               <span className="ml-auto flex gap-1">
                 {tr.default ? <Badge>{t('translate.track.default')}</Badge> : null}
-                {tr.forced ? <Badge tone="violet">{t('translate.track.forced')}</Badge> : null}
+                {tr.forced ? <Badge tone="muted">{t('translate.track.forced')}</Badge> : null}
                 {tr.unsupported ? (
                   <Badge tone="warning">
                     {tr.unsupported === 'image-based'

@@ -1,10 +1,17 @@
 import { AlertTriangle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { ExtractNaming } from '@shared/ipc-contract'
-import { NamePreview, OverwriteOption, RadioChoice } from './output-parts'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@renderer/components/ui/select'
+import { NamePreview, OverwriteOption } from './output-parts'
 
 /**
- * How extracted subtitles are named (player-compatible or with the track id), with a preview and
+ * How extracted subtitles are named (player-compatible or with the track id, in a select), with a preview and
  * the overwrite choice. `ambiguous`: how many files have several tracks of one language.
  */
 export function ExtractNamingChoice({
@@ -29,17 +36,24 @@ export function ExtractNamingChoice({
   const { t } = useTranslation()
   return (
     <div className="grid min-w-0 gap-3">
-      <RadioChoice
-        legend={t('extractPage.naming.label')}
-        name="extract-naming"
-        value={naming}
-        onChange={onNaming}
-        options={(['player', 'track'] as const).map((n) => ({
-          value: n,
-          label: t(`extractPage.naming.${n}`),
-          hint: t(`extractPage.naming.${n}Hint`)
-        }))}
-      />
+      <div className="grid gap-1.5">
+        <span id="extract-naming-label" className="text-sm font-medium">
+          {t('extractPage.naming.label')}
+        </span>
+        <Select value={naming} onValueChange={(v) => onNaming(v as ExtractNaming)}>
+          <SelectTrigger aria-labelledby="extract-naming-label" className="sm:max-w-xs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(['player', 'track'] as const).map((n) => (
+              <SelectItem key={n} value={n}>
+                {t(`extractPage.naming.${n}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">{t(`extractPage.naming.${naming}Hint`)}</p>
+      </div>
       {naming === 'player' && ambiguous > 0 ? (
         <p role="status" className="flex items-start gap-1.5 text-xs text-warning">
           <AlertTriangle className="mt-px size-3.5 shrink-0" />

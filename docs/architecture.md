@@ -130,7 +130,7 @@ const { path, env } = await sidecars.resolve('mkvmerge')
 - [x] **Media context** (TMDB): release-name parsing, conservative auto-match, local artwork cache
 - [x] **External subtitles** for videos with no usable track: a file from disk or an OpenSubtitles search (movie hash + title), single-file wizard only
 - [x] **Rate limits and retries**: per-lane limiter, 429 cooldown, free-model daily quota
-- [x] **Frontend**: onboarding, Translate wizard, queue, Extract, Mux, Presets, Models, Languages, Logs, Settings; English and Brazilian Portuguese
+- [x] **Frontend**: onboarding, Translate wizard, queue, Extract, Mux, Presets, Models, Logs, Settings; English and Brazilian Portuguese
 - [x] **Parser diagnostics and encoding confidence** for subtitle files in the Translate wizard preflight
 
 Known gaps: no batch view after leaving the page that created it and no "remove batch" (`batches:list` is unused); no encoding override in `jobs:create`; videos and the queue detail do not show parser diagnostics.

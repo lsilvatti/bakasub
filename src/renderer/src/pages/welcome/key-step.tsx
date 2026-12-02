@@ -8,16 +8,18 @@ export function KeyStep(): React.JSX.Element {
   const status = useApiKeyStatus()
   const save = useSetApiKey()
   return (
-    <KeyForm
-      label={t('welcome.key.label')}
-      primary={!status.data?.present}
-      placeholder="sk-or-v1-…"
-      present={!!status.data?.present}
-      noKeyring={status.data?.protection === 'none'}
-      saving={save.isPending}
-      error={save.error}
-      onSave={(key) => save.mutateAsync(key)}
-      guide={<GuideDialog id="openrouter-key" />}
-    />
+    <div className="grid gap-3">
+      <KeyForm
+        label={t('welcome.key.label')}
+        primary={!status.data?.present}
+        placeholder="sk-or-v1-…"
+        present={!!status.data?.present}
+        noKeyring={status.data?.protection === 'none'}
+        saving={save.isPending}
+        error={save.error}
+        onSave={(key) => save.mutateAsync(key)}
+        guide={<GuideDialog id="openrouter-key" />}
+      />
+    </div>
   )
 }

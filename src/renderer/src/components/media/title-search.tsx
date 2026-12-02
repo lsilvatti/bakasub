@@ -55,9 +55,6 @@ export function TitleSearch({
               }}
               className="min-w-0 flex-1 bg-transparent text-base font-semibold outline-none placeholder:font-normal placeholder:text-muted-foreground/60"
             />
-            {search.isFetching ? (
-              <span className="size-3.5 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
-            ) : null}
           </div>
         </PopoverAnchor>
         <PopoverContent
@@ -68,9 +65,21 @@ export function TitleSearch({
             {search.isError ? (
               <p className="px-3 py-3 text-sm text-destructive">{errorMessage(search.error)}</p>
             ) : search.isPending || search.isFetching ? (
-              <p className="px-3 py-3 text-sm text-muted-foreground">
-                {t('media.searching', { query: debounced })}
-              </p>
+              // Rows in the shape of the results (poster, title, details) while TMDB answers.
+              <div role="status">
+                <span className="sr-only">{t('media.searching', { query: debounced })}</span>
+                <div aria-hidden className="grid animate-pulse">
+                  {[0, 1, 2].map((i) => (
+                    <div key={i} className="flex items-center gap-2 px-2 py-1.5">
+                      <span className="aspect-[2/3] w-8 shrink-0 rounded-md bg-muted" />
+                      <span className="grid flex-1 gap-1.5">
+                        <span className="h-3 w-1/2 rounded-md bg-muted" />
+                        <span className="h-2.5 w-1/3 rounded-md bg-muted" />
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             ) : results.length === 0 ? (
               <p className="px-3 py-3 text-sm text-muted-foreground">
                 {t('media.noResults', { query: debounced })}
@@ -90,10 +99,10 @@ export function TitleSearch({
                     <img
                       src={r.posterUrl}
                       alt=""
-                      className="aspect-[2/3] w-8 shrink-0 rounded object-cover"
+                      className="aspect-[2/3] w-8 shrink-0 rounded-md object-cover"
                     />
                   ) : (
-                    <span className="aspect-[2/3] w-8 shrink-0 rounded bg-muted" />
+                    <span className="aspect-[2/3] w-8 shrink-0 rounded-md bg-muted" />
                   )}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{r.title}</span>

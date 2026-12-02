@@ -8,7 +8,9 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-brand text-white shadow-sm hover:opacity-90',
+        /** The one filled button of a screen. Disabled it drops the gradient for a neutral surface. */
+        default:
+          'bg-brand text-white shadow-sm hover:opacity-90 disabled:bg-none disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none',
         outline: 'border bg-card hover:bg-accent',
         ghost: 'text-muted-foreground hover:bg-accent hover:text-foreground',
         destructive: 'text-destructive hover:bg-destructive/10',

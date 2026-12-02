@@ -13,7 +13,6 @@ export const en = {
   'nav.githubLabel': 'BakaSub on GitHub',
   'nav.primary': 'Main',
   'nav.language': 'Language',
-  'hero.kicker': 'AI subtitle translator',
   'hero.titleStrong': 'Extract, translate with AI and mux',
   'hero.titleRest': 'the subtitles of your .mkv and .mp4 videos.',
   'hero.lead':
@@ -35,6 +34,9 @@ export const en = {
   // Placeholders: {index}, {total}.
   'carousel.slide': '{index} of {total}',
   'carousel.goTo': 'Show screenshot {index}',
+  'carousel.zoomHint': 'Click a screenshot to see it at full size.',
+  'carousel.zoomLabel': 'Screenshot at full size',
+  'carousel.close': 'Close',
   'carousel.placeholder': 'Screenshot coming soon.',
   'screenshots.wizard.caption': 'Translation wizard',
   'screenshots.wizard.alt': 'The translation wizard picking a subtitle track from an .mkv file.',
@@ -52,34 +54,40 @@ export const en = {
   'footer.releases': 'All releases',
   'footer.coffee': 'Buy me a coffee',
   'footer.source': 'Source code',
-  'features.kicker': 'What it does',
   'features.title': 'Built around the subtitle file, not just the text',
   'features.lead':
     'Translates .srt, .ass, .ssa and .vtt with any model from OpenRouter, and handles the video around them.',
+  'features.cost.sample': '$0.042 · 18,240 tokens',
   'features.cost.title': 'Shows the cost before you pay',
   'features.cost.body':
     'A token count and a price estimate from live OpenRouter pricing, plus a list of what will not be translated.',
+  'features.memory.sample': '312 of 412 lines cached',
   'features.memory.title': 'Remembers what it translated',
   'features.memory.body':
     'Translated lines are kept in a local cache. Reprocessing a file, or another one with the same lines, is nearly free.',
+  'features.opensubtitles.sample': 'Starlight.Courier.S01E07.srt',
   'features.opensubtitles.title': 'Works when the video has no subtitle',
   'features.opensubtitles.body':
     'Bring your own subtitle file or search OpenSubtitles from the app, then translate it like any other.',
+  'features.tmdb.sample': 'S01E07 · Starlight Courier',
   'features.tmdb.title': 'Knows what you are watching',
   'features.tmdb.body':
     'It reads the file name and can pull the synopsis and episode details from TMDB to improve the translation.',
+  'features.presets.sample': 'senpai → senpai',
   'features.presets.title': 'Keeps your terms consistent',
   'features.presets.body':
     'Presets for Movie, Series, Anime, Documentary or your own, and a glossary for names, honorifics and jargon.',
+  'features.batch.sample': 'Season 1 · 12 files',
   'features.batch.title': 'Works in bulk',
   'features.batch.body': 'Translate, extract or mux a whole folder or season at once.',
+  'features.tags.sample': '{\\an8}Wait for me!',
   'features.tags.title': 'Leaves the formatting alone',
   'features.tags.body':
     'Only the text goes to the model: timestamps, styles and tags come back exactly where they were.',
-  'features.privacy.title': 'No account, no telemetry',
-  'features.privacy.body':
-    'Your key, cache and logs stay on your machine. The video is never uploaded.',
-  'pipeline.kicker': 'How it works',
+  'features.clean.sample': '[DOOR SLAMS] Run! → Run!',
+  'features.clean.title': 'Cleans SRT and WebVTT before translating',
+  'features.clean.body':
+    'Optional: removes hearing-impaired text, style tags and emoji, so they stay out of the result.',
   'pipeline.title': 'Three steps, one job',
   'pipeline.lead':
     'Use each step on its own or run them all in one go. A subtitle file alone goes straight to translation.',
@@ -93,7 +101,6 @@ export const en = {
   'pipeline.remux.body':
     'Embed the translated track in a new MKV, keeping the other tracks and the attached fonts. Or just save the subtitle file.',
   'pipeline.stepLabel': 'Step',
-  'privacy.kicker': 'Privacy',
   'privacy.title': 'Your machine, your key, your files',
   'privacy.lead':
     'BakaSub is a desktop app, not a service. There is nothing to sign up for and nothing reports back to the author.',

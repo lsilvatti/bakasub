@@ -1,18 +1,20 @@
-import { useNavigate, useSearch } from '@tanstack/react-router'
+import { useEffect } from 'react'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
+import { ScrollText } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@renderer/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@renderer/components/ui/tabs'
 import { AboutSection } from './about-section'
 import { AdvancedSection } from './advanced-section'
-import { CacheSection } from './cache-section'
 import { GeneralSection } from './general-section'
 import { KeysSection } from './keys-section'
-import { ToolsSection } from './tools-section'
+import { resolveTab } from './tabs'
+import { TranslationSection } from './translation-section'
 
 const TABS = [
   ['general', GeneralSection],
+  ['translation', TranslationSection],
   ['keys', KeysSection],
-  ['cache', CacheSection],
-  ['tools', ToolsSection],
   ['advanced', AdvancedSection],
   ['about', AboutSection]
 ] as const
@@ -22,7 +24,13 @@ export function SettingsPage(): React.JSX.Element {
   // The tab lives in the URL, so the status bar (and anything else) can link to one.
   const { tab } = useSearch({ from: '/shell/settings' })
   const navigate = useNavigate({ from: '/settings' })
-  const current = TABS.some(([id]) => id === tab) ? tab! : 'general'
+  const current = resolveTab(tab)
+  // An old link keeps working and the address bar moves to the new tab.
+  useEffect(() => {
+    if (tab !== undefined && tab !== current) {
+      void navigate({ search: { tab: current }, replace: true })
+    }
+  }, [tab, current, navigate])
   return (
     <div className="mx-auto grid max-w-3xl gap-5 px-6 py-7">
       <h1 className="text-xl font-semibold tracking-tight">{t('pages.settings.title')}</h1>
@@ -39,8 +47,16 @@ export function SettingsPage(): React.JSX.Element {
           ))}
         </TabsList>
         {TABS.map(([id, Section]) => (
-          <TabsContent key={id} value={id} className="rounded-xl border bg-card/92 p-5">
+          <TabsContent key={id} value={id} className="rounded-md border bg-card/92 p-5">
             <Section />
+            {id === 'about' ? (
+              <Button asChild className="mt-4">
+                <Link to="/logs">
+                  <ScrollText aria-hidden />
+                  {t('settings.about.logs')}
+                </Link>
+              </Button>
+            ) : null}
           </TabsContent>
         ))}
       </Tabs>

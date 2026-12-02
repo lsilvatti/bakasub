@@ -8,7 +8,7 @@ npm install
 npm run dev        # electron-vite with HMR
 ```
 
-Supported platforms: Linux x64 and Windows x64. mkvtoolnix is not required on your machine: a system installation (103.0 or later) is used when present, otherwise install the sidecars from the app (onboarding or Settings → Video tools).
+Supported platforms: Linux x64 and Windows x64. mkvtoolnix is not required on your machine: a system installation (103.0 or later) is used when present, otherwise install the sidecars from the app (onboarding or Settings → Advanced).
 
 ## Dev data folder
 

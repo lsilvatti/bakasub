@@ -157,7 +157,7 @@ export function TermConsistency({
             {t('termConsistency.heading', { count: suggestions.length })}
           </p>
           <p className="text-xs text-muted-foreground">{t('termConsistency.hint')}</p>
-          <ul className="grid max-h-80 gap-1 overflow-y-auto rounded-md border bg-background/40 p-1.5">
+          <ul className="grid max-h-80 gap-1 overflow-y-auto">
             {suggestions.map((term) => (
               <TermRow
                 key={term.term}
@@ -180,7 +180,7 @@ export function TermConsistency({
           {dismissButton}
         </div>
       ) : preset.builtin ? (
-        <div className="grid gap-2 rounded-md border border-primary/30 bg-primary-soft/40 p-3">
+        <div className="grid gap-2 border-l-2 border-primary/50 pl-3">
           <p className="text-xs text-muted-foreground">
             {t('termConsistency.builtin', { name: label })}
           </p>
@@ -239,7 +239,7 @@ export function TermConsistency({
 function IgnoredTerms({ terms }: { terms: readonly TermVariation[] }): React.JSX.Element {
   const { t } = useTranslation()
   return (
-    <div className="grid gap-1 rounded-md border border-warning/30 bg-warning/5 p-2 text-xs">
+    <div className="grid gap-1 border-l-2 border-warning/50 pl-3 text-xs">
       <p className="flex items-center gap-1.5 text-warning">
         <ShieldAlert className="size-3.5 shrink-0" />
         {t('termConsistency.ignoredHeading', { count: terms.length })}
@@ -272,7 +272,7 @@ function TermRow({
 }): React.JSX.Element {
   const { t } = useTranslation()
   return (
-    <li className="grid min-w-0 gap-1 rounded px-2 py-1.5 text-xs odd:bg-muted/40">
+    <li className="grid min-w-0 gap-1 rounded-md px-2 py-1.5 text-xs odd:bg-muted/40">
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-sm font-medium text-foreground">{term.term}</span>
         <span className="text-muted-foreground">
@@ -301,7 +301,7 @@ function TermRow({
                 aria-label={t('termConsistency.choose', { term: term.term, target: v.text })}
                 onClick={() => onChoose(v.text)}
                 className={cn(
-                  'flex shrink-0 items-center gap-1.5 rounded border px-2 py-0.5 data',
+                  'flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 data',
                   selected
                     ? 'border-primary bg-primary-soft text-primary'
                     : 'border-transparent text-foreground hover:bg-muted'
@@ -335,7 +335,7 @@ function TermRow({
             aria-label={t('termConsistency.skipTerm', { term: term.term })}
             onClick={() => onChoose(null)}
             className={cn(
-              'flex shrink-0 items-center gap-1.5 rounded border px-2 py-0.5',
+              'flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5',
               chosen === null
                 ? 'border-primary bg-primary-soft text-primary'
                 : 'border-transparent text-muted-foreground hover:bg-muted'

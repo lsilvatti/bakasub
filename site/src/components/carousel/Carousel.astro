@@ -16,6 +16,8 @@ const t = useTranslations(locale)
 const total = slides.length
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
 const srcOf = (file: string): string => `${base}screenshots/${file}`
+const closeButton =
+  'inline-flex h-9 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-medium transition-colors hover:border-violet/60 hover:bg-muted'
 const navButton =
   'inline-flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-violet/60 hover:bg-muted disabled:pointer-events-none disabled:opacity-40'
 ---
@@ -31,13 +33,8 @@ const navButton =
           class="carousel-slide"
           data-carousel-slide
         >
-          <div class="window">
-            <div class="window-bar" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-            </div>
-            <div class="window-body">
+          <div class="frame">
+            <div class="frame-body">
               {slide.src ? (
                 <img
                   src={srcOf(slide.src)}
@@ -47,6 +44,7 @@ const navButton =
                   loading={i === 0 ? 'eager' : 'lazy'}
                   decoding="async"
                   class="size-full object-cover object-top"
+                  data-zoom-src={srcOf(slide.src)}
                 />
               ) : (
                 <div class="placeholder">
@@ -65,7 +63,7 @@ const navButton =
                       <path d={slide.icon} />
                     </svg>
                   )}
-                  <span class="font-mono text-xs tracking-[0.2em] uppercase" aria-hidden="true">
+                  <span class="text-sm" aria-hidden="true">
                     {t(slide.caption)}
                   </span>
                   <span class="sr-only">{t('carousel.placeholder')}</span>
@@ -78,6 +76,18 @@ const navButton =
       ))
     }
   </div>
+
+  <p class="mt-2 text-center text-sm text-muted-foreground" data-carousel-hint hidden>{t('carousel.zoomHint')}</p>
+
+  <dialog class="zoom" aria-label={t('carousel.zoomLabel')} data-zoom-dialog>
+    <div class="zoom-bar">
+      <p class="text-sm text-muted-foreground" data-zoom-caption></p>
+      <button type="button" class={closeButton} data-zoom-close>{t('carousel.close')}</button>
+    </div>
+    <div class="zoom-scroll" tabindex="0">
+      <img alt="" width="1600" height="1000" data-zoom-image />
+    </div>
+  </dialog>
 
   <div class="mt-6 flex items-center justify-center gap-4" role="group" aria-label={t('carousel.controls')} hidden data-carousel-controls>
     <button type="button" class={navButton} aria-label={t('carousel.prev')} data-carousel-prev>
@@ -120,10 +130,12 @@ const navButton =
     overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
     scroll-behavior: smooth;
-    scrollbar-width: thin;
-    scrollbar-color: var(--border) transparent;
-    padding-bottom: 0.75rem;
+    scrollbar-width: none; /* navigation is the arrows, dots, swipe and keys */
     border-radius: var(--radius);
+  }
+
+  .carousel-track::-webkit-scrollbar {
+    display: none;
   }
 
   .carousel-slide {
@@ -133,45 +145,66 @@ const navButton =
     scroll-snap-stop: always;
   }
 
-  /* App window frame with a pink -> violet gradient border. */
-  .window {
+  /* Gradient border only: the app screenshot already carries its own title bar. */
+  .frame {
     overflow: hidden;
     border: 1px solid transparent;
-    border-radius: var(--radius-xl, calc(var(--radius) + 4px));
+    border-radius: var(--radius);
     background:
       linear-gradient(var(--card), var(--card)) padding-box,
       var(--brand-gradient) border-box;
-    /* Kept inside the slide box: the track's overflow would clip a wider glow at the sides. */
-    box-shadow: 0 18px 32px -24px color-mix(in srgb, var(--primary) 55%, transparent);
   }
 
-  .window-bar {
-    display: flex;
-    gap: 0.4rem;
-    align-items: center;
-    height: 2rem;
-    padding-inline: 0.875rem;
-    border-bottom: 1px solid var(--border);
-    background: color-mix(in srgb, var(--muted) 60%, transparent);
-  }
-
-  .window-bar span {
-    width: 0.625rem;
-    height: 0.625rem;
-    border-radius: 9999px;
-    background: var(--border);
-  }
-
-  .window-bar span:nth-child(1) {
-    background: color-mix(in srgb, var(--primary) 70%, transparent);
-  }
-
-  .window-bar span:nth-child(2) {
-    background: color-mix(in srgb, var(--violet) 70%, transparent);
-  }
-
-  .window-body {
+  .frame-body {
     aspect-ratio: 16 / 10;
+  }
+
+  .frame-body img[data-zoom-src] {
+    cursor: zoom-in;
+  }
+
+  .zoom {
+    width: min(96vw, 1700px);
+    max-width: none;
+    max-height: 96dvh;
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    color: var(--foreground);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+  }
+
+  .zoom[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .zoom::backdrop {
+    background: color-mix(in srgb, black 75%, transparent);
+  }
+
+  .zoom-bar {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* The image keeps its real size and pans: legible on a phone. */
+  .zoom-scroll {
+    overflow: auto;
+    min-height: 0;
+  }
+
+  .zoom-scroll img {
+    display: block;
+    width: 1600px;
+    max-width: none;
+    height: auto;
   }
 
   .placeholder {
@@ -182,9 +215,7 @@ const navButton =
     justify-content: center;
     height: 100%;
     color: color-mix(in srgb, var(--muted-foreground) 55%, transparent);
-    background:
-      radial-gradient(60% 60% at 50% 40%, color-mix(in srgb, var(--violet) 10%, transparent), transparent 70%),
-      var(--card);
+    background: var(--card);
   }
 
   .dot {

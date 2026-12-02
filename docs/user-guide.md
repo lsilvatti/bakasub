@@ -2,25 +2,30 @@
 
 How to use BakaSub day to day. For installation see the [README](../README.md); for problems see [`reporting-issues.md`](./reporting-issues.md).
 
+## The sidebar
+
+In the order you use it: **Translate**, **Queue**, **Extract**, **Mux**, **Presets**, **Models** and **Settings**. The number beside Queue counts the jobs that need you (waiting for your go-ahead, failed or interrupted); it is not there when nothing does. Languages is part of Settings → Translation, and the logs open from Settings → About and from **Show logs** in a job. From a job, the logs open filtered on that job's warnings and errors; change the level to see everything. Old links to the former Languages page still open Settings → Translation.
+
 ## Concepts
 
 - **Job**: one unit of work (extract, translate, mux, or the full pipeline for a video). Jobs run in the background and live in the **Queue**.
 - **Batch**: many files at once. It creates one job per file.
-- **Preset**: the _style_ of a translation (media type, temperature, style instructions, glossary). The model and the target language are chosen per job.
+- **Preset**: the _style_ of a translation (media type, fidelity, style instructions, glossary). The model and the target language are chosen per job.
 - **Video tools**: mkvtoolnix and ffmpeg, external programs. BakaSub uses the ones installed on your system or downloads its own. mkvtoolnix reads MKV and [MP4](#mp4-videos) files and writes MKV files; ffmpeg extracts subtitles from MP4.
 - **Translation cache**: translated lines, saved on your computer.
 
 ## First run
 
-The first-run setup saves each step as you go:
+The first-run setup has two screens, three when the video tools are missing:
 
 1. **OpenRouter key** (required). Create one at [openrouter.ai/keys](https://openrouter.ai/keys) and add credits, or use free models. The key is checked before it is saved and stored encrypted with your OS keyring when there is one; if there is none, the app warns you that it is stored without OS protection. The key can be replaced but not removed, because the app needs it.
-2. **Models** (required). Pick favorites and one default. The list opens on **Recommended for subtitles**, a short list chosen for translating subtitles, with your favorites on top; **See all models** opens the whole OpenRouter catalog, with its filters under **Filters**. Each model shows the estimated cost of a 40-minute episode (about 800 lines, counted with the real BakaSub prompt and OpenRouter's current prices; hover it for the price per 1M tokens) and badges: free, moderated. The free-request quota shows only if a favorite or the default is a free model.
-3. **Languages** (required). Choose your target languages and a default.
-4. **Video tools** (optional, but needed for any video). The app asks for explicit consent before downloading mkvtoolnix. This step is skipped when mkvmerge and mkvextract are [already installed](#video-tools) on your system.
-5. **TMDB key** (optional). Enables movie and series details (synopsis, episode, artwork) to improve translations.
+2. **Defaults**. BakaSub proposes a model and a language, and **Change** opens the list for each. The model is the first of **Recommended for subtitles** (a short list chosen for translating subtitles) and shows the estimated cost of a 40-minute episode (about 800 lines, counted with the real BakaSub prompt and OpenRouter's current prices; hover it for the price per 1M tokens). The language is the one you chose for the app, else your system language, skipping the languages you translate from (English by default); if nothing is left, you choose one. Changing opens the full list: favorites on top, **See all models** for the whole OpenRouter catalog with its filters, and your target languages with a default. Nothing is saved until you change something or choose **Start translating**.
 
-Everything can be changed later in Settings, Models and Languages.
+**Video tools.** BakaSub checks for mkvmerge and mkvextract when it starts, without downloading anything. If they are [already installed](#video-tools) on your system, there is nothing to do. If not, a third screen, **Video tools**, follows the defaults: it lists the tools and downloads mkvtoolnix when you choose **Install tools**, after a dialog that names the tools and where they come from asks for your consent. The screen is optional. Subtitle files work without the tools, and you can install them later in Settings.
+
+**TMDB key** (optional). It is not part of the setup. After your first translation is done, a notice on Translate and Queue invites you to add a free TMDB key, which enables movie and series details (synopsis, episode, artwork) to improve translations. **Not now** hides it for good; the key can be added any time in Settings → Keys.
+
+Everything can be changed later in Settings and Models.
 
 ## Translate
 
@@ -32,11 +37,11 @@ Drop a file or pick one. A subtitle file (`.srt`, `.ass`, `.ssa`, `.vtt`) is tra
 
 Steps:
 
-1. **File**, and for a video the **track**. Image-based tracks (PGS, VobSub, DVB) and unsupported formats are listed but disabled, with the reason. When the video has a single track that can be translated, it is chosen for you and the step is skipped: the summary shows it (for example "English · ASS · Change") and **Change** opens the step again. With two or more, the step opens with one preselected from your preferred source languages (Settings → General). If the video has **no subtitle that can be translated**, bring one in right there: choose a subtitle file you already have, or **search OpenSubtitles** (see below). The same two options are available, as "Use another subtitle", when the video does have tracks.
+1. **File**, and for a video the **track**. Image-based tracks (PGS, VobSub, DVB) and unsupported formats are listed but disabled, with the reason. When the video has a single track that can be translated, it is chosen for you and the step is skipped: the summary shows it (for example "English · ASS · Change") and **Change** opens the step again. With two or more, the step opens with one preselected from your languages you translate from (Settings → Translation). If the video has **no subtitle that can be translated**, bring one in right there: choose a subtitle file you already have, or **search OpenSubtitles** (see below). The same two options are available, as "Use another subtitle", when the video does have tracks.
 2. **Preset and context**. The preset can be suggested from the movie/series the app identifies from the file name (TMDB). Pick the model and target language (defaults are prefilled) and optionally write **notes** for the AI: synopsis, characters, tone (up to 4,000 characters). A line below shows the [subtitle cleanup](#subtitle-cleanup) in use ("Cleanup: remove hearing-impaired text · Change"); **Change** opens its options.
 3. **Output**. For a video, what to write: the MKV with the new subtitle, the subtitle file only (players load it by itself when it shares the video's name and folder), or both. Then a preview of the final file names, and the folder (default: next to the source). **More options**, collapsed, with a line that sums up their values: for an MKV, set the new track as default and keep or drop the original subtitles; when the source was a subtitle from outside the video, also add that original subtitle to the MKV; and replace existing files (by default they are kept and a ` (2)` suffix is added).
 4. **Review cost** (see below), then confirm.
-5. **Progress and result**. While it runs, one line says how many lines are done and about how long is left ("621 of 635 lines · about 1 min"), with the cost so far and a simple bar. The time left appears once there is enough pace to estimate it, and counts only the lines sent to the AI, not the ones from the cache. At the end, the status is the largest thing on the screen (done, done with warnings, failed, cancelled), followed by the files created (with **Show in folder**) and one line for the cost: "Cost US$ 0.021 · estimated 0.015–0.026". The cost is highlighted only when it falls outside the estimated range. The line count, the lines kept in the original language (folded, with their count) and warnings (folded) come after. When lines stayed in the original language, **Retry these N lines** sends only those lines to the AI, with the rest of the file as context. It stops at the cost review first, where you can pick another model. The rest of the file stays exactly as it is (timecodes, tags and the lines already translated), and the files are replaced in place. Cancelling, before or during the retry, leaves the job and its files as they were. One line in the result then says how many went in and what the retries cost. The option is available while the job keeps its translation, up to 7 days after it ends. **Details**, folded, holds the model, preset and languages used, and what was sent to the AI (the prompt).
+5. **Progress and result**. While it runs, one line says how many lines are done and about how long is left ("621 of 635 lines · about 1 min"), with the cost so far. Below it, the bar shows the whole episode split into segments that fill at the same time, each at its own pace; the lighter part is what came from the cache. The time left appears once there is enough pace to estimate it, and counts only the lines sent to the AI, not the ones from the cache. At the end, the status is the largest thing on the screen (done, done with warnings, failed, cancelled), followed by the files created (with **Show in folder**) and one line for the cost: "Cost US$ 0.021 · estimated 0.015–0.026". The cost is highlighted only when it falls outside the estimated range. The line count, the lines kept in the original language (folded, with their count) and warnings (folded) come after. When lines stayed in the original language, **Retry these N lines** sends only those lines to the AI, with the rest of the file as context. It stops at the cost review first, where you can pick another model. The rest of the file stays exactly as it is (timecodes, tags and the lines already translated), and the files are replaced in place. Cancelling, before or during the retry, leaves the job and its files as they were. One line in the result then says how many went in and what the retries cost. The option is available while the job keeps its translation, up to 7 days after it ends. **Details**, folded, holds the model, preset and languages used, and what was sent to the AI (the prompt).
 
 Your wizard state survives switching pages. Closing the app does not lose jobs: they are saved, and ones that were running are marked **interrupted** so you can retry them.
 
@@ -83,17 +88,17 @@ Before anything is billed, each translation stops at **awaiting confirmation**. 
 
 A batch has the same screen, once for the whole batch: the total cost and **Translate all** first, then the files. A season is confirmed once, on the total.
 
-By default only a translation that costs nothing continues without asking. You can raise the threshold in Settings → General (US$ 0 by default) to continue without asking when the maximum estimated cost is below a value (for a batch, the total of all its files); anyone who had set a value keeps it. Jobs awaiting confirmation survive restarts.
+By default only a translation that costs nothing continues without asking. You can raise the threshold in Settings → Translation (US$ 0 by default) to continue without asking when the maximum estimated cost is below a value (for a batch, the total of all its files); anyone who had set a value keeps it. Jobs awaiting confirmation survive restarts.
 
 **Cancelling** stops the job immediately, but some providers keep generating (and billing) a request already in flight, so the final cost can include interrupted generations.
 
 ## Extract
 
-Pick a video and one or more subtitle tracks, then an output folder. Files are named `<video>.<lang>.<ext>` so players find them, or with the track id if you prefer. Several tracks of the same language get a numeric suffix. A batch mode handles many videos at once.
+Pick a video and one or more subtitle tracks, then an output folder. **File names** is a select: *Player-compatible* (default) names files `<video>.<lang>.<ext>` so players find them; *With the track id* adds the id instead. Several tracks of the same language get a numeric suffix. A batch mode handles many videos at once. In Extract and Mux, single file or batch, the primary action (**Extract**, **Mux**, **Next**) sits in a footer pinned to the bottom of the screen, so it is always visible without scrolling.
 
 ## Mux
 
-Pick a video and one or more subtitle files. For each subtitle set the language (guessed from the file name suffix, e.g. `ep01.pt-BR.ass`; `und` is allowed), the track name, and which one is default (at most one). Options: set the new subtitle as default, and keep the original subtitles. The batch mode pairs videos with subtitle files by base name or by season/episode and lets you move, drop or reassign pairs.
+The screen is titled **Add subtitles to a video**; the menu keeps **Mux**. Pick a video and one or more subtitle files. For each subtitle set the language (guessed from the file name suffix, e.g. `ep01.pt-BR.ass`; `und` is allowed), the track name, and which one is default (at most one). Options: set the new subtitle as default, and keep the original subtitles. The batch mode pairs videos with subtitle files by base name or by season/episode and lets you move, drop or reassign pairs.
 
 ## MP4 videos
 
@@ -109,26 +114,27 @@ The screens warn about the formatting before you start, and the result of the jo
 
 ## Queue
 
-Every job is a row in the Queue table: episode (work and season/episode, with the file name), status, lines, cost and time. A value that is not known yet shows "—". A running job shows its progress and, when it is paused, why (rate limit or retry) in its own row, and a job waiting for your go-ahead has **See cost** in the row. The tabs **All / Active / Needs you / Done** filter the table and show how many jobs are in each. "Needs you" means awaiting confirmation, failed or interrupted; "Done" holds jobs that ended successfully, with or without warnings, so a cancelled job is listed under All only. Select a row to see the job's progress, cost, outputs, warnings and untranslated lines in a panel on the right, without leaving the table. On a small window the lines and time columns hide while the panel is open. Available actions depend on the state: confirm, cancel, retry (resumes from the step that failed), remove. Errors come with an action when possible (for example, no credits opens the OpenRouter credits page, missing tools offers to install them). The status bar shows running and queued counts, the session cost and a countdown when the app waits on rate limits.
+Every job is a row in the Queue table: episode (work and season/episode, with the file name), status, lines, cost and time. A value that is not known yet shows "—". A running job shows its progress and, when it is paused, why (rate limit or retry) in its own row, and a job waiting for your go-ahead has **See cost** in the row. The tabs **All / Active / Needs you / Done** filter the table and show how many jobs are in each. "Needs you" means awaiting confirmation, failed or interrupted; "Done" holds jobs that ended successfully, with or without warnings, so a cancelled job is listed under All only. Select a row to see the job's progress, cost, outputs, warnings and untranslated lines in a panel on the right, without leaving the table. On a small window the lines and time columns hide while the panel is open. Available actions depend on the state: confirm, cancel, retry (resumes from the step that failed), remove. Errors come with an action when possible (for example, no credits opens the OpenRouter credits page, missing tools offers to install them). The status bar shows only what needs you or the session: running jobs, jobs awaiting confirmation (a link to the Queue), the session cost and a countdown when the app waits on rate limits. It warns about missing video tools or API keys, with a link to fix them.
 
 ## Presets and glossary
 
-Four built-in presets (**Movie, Series, Anime, Documentary**) are read-only; use **Duplicate** to customize one. A custom preset has:
+Four built-in presets (**Movie, Series, Anime, Documentary**) are read-only: they show a summary, and **Duplicate to edit** makes your own copy. A custom preset has:
 
-- a name and media type, a temperature (0 to 2) and style instructions. Write the style instructions in English whatever the target language;
+- a name and media type, a **fidelity** (Faithful, Balanced or Free; the exact number is under Advanced) and style instructions. Write the style instructions in English whatever the target language;
 - a **glossary** (termbase): source term, optional target and optional rule, injected as strict rules in the prompt. Useful to keep honorifics (`-san`, `-sensei`), names and jargon. After a translation, the result lists recurring terms that were rendered in different ways, so you can save your chosen rendering to the preset;
-- export and import as JSON (with rename or skip when a name is taken).
+- **Export** on each preset, and **Import**, as JSON (with rename or skip when a name is taken).
 
 A preset in use by a queued or running job cannot be deleted.
 
 ## Settings
 
-- **General**: app language (system, English, Português do Brasil), default preset, jobs at the same time, auto-confirm threshold, preferred source languages, detailed logs, system notifications. Notifications appear only while BakaSub is in the background (never while its window is in front): a file is done, failed or waits for cost confirmation; a batch is done or waits for confirmation (one notification per batch); a new version is available. Each category can be turned off, or all of them at once. Clicking a notification brings the window back on that job, batch or the About panel.
-- **Keys**: OpenRouter, TMDB and OpenSubtitles (API key, plus an optional account sign-in for a bigger daily download limit). The OpenSubtitles API key and password are stored encrypted with your OS keyring when there is one; if there is none, once the API key is saved the app warns you that both are stored without OS protection. Signing in still works.
-- **Translation cache**: size on disk, number of lines, last used date. You can remove lines not used for a number of days, or remove everything. This is disabled while a job is running.
-- **Video tools**: where each tool comes from (from your system, with its path, or downloaded by BakaSub), its version, installing what is missing, and checking again. See [Video tools](#video-tools).
-- **Advanced**: parallelism and rate-limit tuning, with the recommended range shown; values outside it warn but do not block. "Restore defaults" resets only these.
-- **About**: version, platform, data folder, update panel (check, download, restart; every step is an explicit click).
+Five tabs. Old links (`cache`, `tools`) and the former Languages page open the tab where the setting went.
+
+- **General**: app language (system, English, Português do Brasil) and system notifications. Notifications appear only while BakaSub is in the background (never while its window is in front): a file is done, failed or waits for cost confirmation; a batch is done or waits for confirmation (one notification per batch); a new version is available. Each category can be turned off, or all of them at once. Clicking a notification brings the window back on that job, batch or the About panel.
+- **Translation**: **Translate from** (the languages you expect in video tracks, in order: the first match is the source when a track is picked automatically) and **Translate into** (your target languages, with a default); default preset; the cost below which a translation starts without asking; and the translation cache: size on disk, number of lines, last used date. You can remove lines not used for a number of days, or remove everything. Removing is disabled while a job is running.
+- **Keys**: OpenRouter, TMDB and OpenSubtitles (API key, plus an optional account sign-in for a bigger daily download limit). "How to get" appears only for a key that is missing. The OpenSubtitles API key and password are stored encrypted with your OS keyring when there is one; if there is none, once the API key is saved the app warns you that both are stored without OS protection. Signing in still works.
+- **Advanced**: settings for every model (jobs at the same time, parallel requests per file, attempts and waits), then **Paid models** (simultaneous requests, requests per minute) and **Free models** (today's quota as a status line, tier, simultaneous requests, requests per minute). One field per number; parallel and simultaneous requests state the recommended range in text and warn, without blocking, outside it. Then detailed logs, and the video tools (where each tool comes from, with its path or downloaded by BakaSub, its version, installing what is missing and checking again; see [Video tools](#video-tools)). "Restore defaults" is at the top and resets only the Advanced values.
+- **About**: version, platform, data folder, update panel (check, download, restart; every step is an explicit click), and the button that opens the logs.
   When a new version is found at startup, a dialog shows the version, date, size and release notes; "See details and update" opens this panel, "Later" hides it until the next start.
 
 ## Video tools
@@ -141,7 +147,7 @@ BakaSub looks for `mkvmerge`, `mkvextract` and `ffmpeg` in your `PATH` every tim
 
 ffmpeg is optional: only extracting subtitles from [MP4](#mp4-videos) needs it, and the app offers to download it there, when you have none. MKV videos only need mkvmerge and mkvextract.
 
-If a tool BakaSub was using disappears, stops running or goes back to an old version, and there is no downloaded copy, a notice at the top of the window says which one and what happened, with the button to download it.
+If a tool BakaSub was using disappears, stops running or goes back to an old version, and there is no downloaded copy, a notice at the top of the window says which one and what happened, with the button to download it. The status bar shows "Video tools missing" while a tool is missing or fails; its link opens Settings → Advanced. Hover over the app version in the status bar to see the installed versions.
 
 If you installed them in another folder, add it to your `PATH` so BakaSub can find them.
 
@@ -165,7 +171,7 @@ Settings, cache, logs and downloaded tools live in your user data folder (Linux:
 
 | Symptom                             | What to do                                                                                                                        |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| "Tools missing" / `SIDECAR_MISSING` | Choose **Install tools** in Settings → Video tools, or install mkvtoolnix 103.0 or later on your system and check again.          |
+| "Tools missing" / `SIDECAR_MISSING` | Choose **Install tools** in Settings → Advanced, or install mkvtoolnix 103.0 or later on your system and check again.             |
 | `FFMPEG_MISSING`                    | The video is an MP4: choose **Download ffmpeg** in the job, or install ffmpeg 9.0.2 or later on your system, then retry.          |
 | Invalid key / no credits            | Check the key in Settings → Keys; add credits at OpenRouter.                                                                      |
 | Daily limit reached on a free model | Free models have a daily quota (resets 00:00 UTC). Use another model or wait.                                                     |

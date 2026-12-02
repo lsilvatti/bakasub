@@ -21,7 +21,7 @@ Dark only. Color names follow shadcn/ui so its components drop in unchanged; `pr
 - Surfaces: `background`, `card`, `popover`, `muted`, `accent`, `secondary` (each with a `-foreground` pair), `border`, `input`.
 - Brand: `primary` (pink `#f472b6`), `primary-soft` (dark pink wash), `violet` (`#a78bfa`), `ring` (= primary), `--brand-gradient` (135° primary → violet, the `bg-brand` utility).
 - Status: `destructive`, `success`, `warning`.
-- Shape: `--radius` (0.625rem); Tailwind derives `rounded-sm|md|lg|xl` from it.
+- Shape: `--radius` (6px); `rounded-sm|md|lg|xl` all resolve to it.
 - Type: `--brand-font-sans` (Schibsted Grotesk Variable, then system sans), `--brand-font-mono` (JetBrains Mono Variable, then system mono). The family names match the Fontsource packages, so `fonts.css` must be loaded for them to apply.
 
 The logo and app icon SVGs (`resources/icon.svg`, `docs/bakasub-logo-*.svg`) hard-code the same pink and violet; they are images, not CSS, and are kept in sync by hand.

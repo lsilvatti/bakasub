@@ -18,6 +18,7 @@ import {
   jobFraction
 } from '@renderer/pages/translate/batch/batch-progress'
 import { jobCounts } from './simple-batch-counts'
+import { FileName } from '@renderer/components/common/file-name'
 
 const baseName = (p: string): string => p.split(/[\\/]/).pop() ?? p
 const pct = (f: number): number => Math.round(f * 100)
@@ -50,7 +51,9 @@ export function SimpleBatchRun({
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-5">
       <header className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-2">
-        <h2 className="text-base font-semibold break-all">{batchTitle(batch, t)}</h2>
+        <h2 className="text-base font-semibold">
+          <FileName text={batchTitle(batch, t)} />
+        </h2>
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {phase === 'cancelled'
             ? t('batch.detail.phase.cancelled')
@@ -80,7 +83,7 @@ export function SimpleBatchRun({
         <h3 id="eb-run-files" className="text-sm font-semibold">
           {t('batch.detail.files')}
         </h3>
-        <ul className="grid grid-cols-[minmax(0,1fr)] min-w-0 divide-y rounded-lg border">
+        <ul className="grid grid-cols-[minmax(0,1fr)] min-w-0 divide-y border-y">
           {jobs.map((j) => (
             <li key={j.id} className="min-w-0">
               <FileRow job={j} />
@@ -93,7 +96,7 @@ export function SimpleBatchRun({
         {batch.state === 'active' ? (
           <Button
             variant="ghost"
-            className="mr-auto text-destructive"
+            className="mr-auto"
             disabled={action.isPending}
             onClick={() =>
               action.mutate(

@@ -45,13 +45,16 @@ export function Progress({
   return (
     <ProgressPrimitive.Root
       value={pct ?? null}
-      className={cn('relative h-1.5 w-full overflow-hidden rounded-full bg-muted', className)}
+      className={cn('relative h-1.5 w-full overflow-hidden rounded-md bg-muted', className)}
       {...props}
     >
       <ProgressPrimitive.Indicator
         className={cn(
-          'h-full rounded-full bg-linear-to-r from-primary to-violet transition-[width]',
-          pct === undefined && 'w-1/3 animate-pulse'
+          'h-full rounded-md bg-linear-to-r from-primary to-violet',
+          // Unknown amount: a band crossing the track instead of a filled width.
+          pct === undefined
+            ? 'w-1/3 animate-progress-band'
+            : 'transition-[width] duration-300 ease-out'
         )}
         style={pct === undefined ? undefined : { width: `${pct}%` }}
       />

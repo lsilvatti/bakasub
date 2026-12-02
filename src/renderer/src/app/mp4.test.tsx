@@ -243,7 +243,7 @@ describe('Translate an MP4', () => {
     await next()
     expect(await screen.findByText(ORIGINALS)).toBeTruthy()
     expect(screen.getByText(EXTRACTION)).toBeTruthy()
-    await userEvent.click(screen.getByRole('radio', { name: /Subtitle only/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /Subtitle file only/ }))
     expect(screen.queryByText(ORIGINALS)).toBeNull()
     expect(screen.getByText(EXTRACTION)).toBeTruthy()
   })

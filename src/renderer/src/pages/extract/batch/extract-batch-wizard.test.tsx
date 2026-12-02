@@ -165,8 +165,15 @@ describe('Extract several files', () => {
     expect(await screen.findByRole('heading', { name: 'Where to save' })).toBeTruthy()
     expect(screen.getByText('2 tracks from 2 files will be saved.')).toBeTruthy()
     expect(screen.getByRole('region', { name: 'Files that will be written' })).toBeTruthy()
-    await userEvent.click(screen.getByRole('radio', { name: /With the track id/ }))
-    await userEvent.click(screen.getByRole('radio', { name: /Player-compatible/ }))
+    const naming = screen.getByRole('combobox', { name: 'File names' })
+    expect(naming.textContent).toContain('Player-compatible')
+    await userEvent.click(naming)
+    await userEvent.click(await screen.findByRole('option', { name: 'With the track id' }))
+    expect(screen.getByRole('combobox', { name: 'File names' }).textContent).toContain(
+      'With the track id'
+    )
+    await userEvent.click(screen.getByRole('combobox', { name: 'File names' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Player-compatible' }))
     await userEvent.click(screen.getByRole('button', { name: 'Extract 2 files' }))
     expect(create).toHaveBeenCalledWith({
       kind: 'extract',

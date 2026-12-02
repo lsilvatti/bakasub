@@ -9,22 +9,37 @@ export interface ContentItem {
   body: TranslationKey
 }
 
-/** The README "What it does" list, in reading order (translation and the MKV workflow live in the lead and the pipeline). */
+/** A feature card leads with a short piece of real subtitle material (`sample`, monospace). */
+export interface FeatureItem extends ContentItem {
+  sample: TranslationKey
+}
+
+/**
+ * The README "What it does" list, in reading order (translation and the MKV workflow live in the lead
+ * and the pipeline; privacy has its own section). Eight cards: a full 4 × 2 grid.
+ */
 export const features = [
-  { id: 'cost', icon: 'receipt', title: 'features.cost.title', body: 'features.cost.body' },
-  { id: 'memory', icon: 'database', title: 'features.memory.title', body: 'features.memory.body' },
-  {
-    id: 'opensubtitles',
-    icon: 'search',
-    title: 'features.opensubtitles.title',
-    body: 'features.opensubtitles.body'
-  },
-  { id: 'tmdb', icon: 'film', title: 'features.tmdb.title', body: 'features.tmdb.body' },
-  { id: 'presets', icon: 'book', title: 'features.presets.title', body: 'features.presets.body' },
-  { id: 'batch', icon: 'layers', title: 'features.batch.title', body: 'features.batch.body' },
-  { id: 'tags', icon: 'braces', title: 'features.tags.title', body: 'features.tags.body' },
-  { id: 'privacy', icon: 'shield', title: 'features.privacy.title', body: 'features.privacy.body' }
-] as const satisfies readonly ContentItem[]
+  feature('cost', 'receipt'),
+  feature('memory', 'database'),
+  feature('opensubtitles', 'search'),
+  feature('tmdb', 'film'),
+  feature('presets', 'book'),
+  feature('batch', 'layers'),
+  feature('tags', 'braces'),
+  feature('clean', 'eraser')
+] as const satisfies readonly FeatureItem[]
+
+function feature<
+  Id extends 'cost' | 'memory' | 'opensubtitles' | 'tmdb' | 'presets' | 'batch' | 'tags' | 'clean'
+>(id: Id, icon: IconName): FeatureItem {
+  return {
+    id,
+    icon,
+    title: `features.${id}.title`,
+    body: `features.${id}.body`,
+    sample: `features.${id}.sample`
+  }
+}
 
 export const pipelineSteps = [
   {

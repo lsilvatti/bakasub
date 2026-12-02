@@ -1,5 +1,4 @@
 ---
-import Icon from './Icon.astro'
 import SectionHeader from './SectionHeader.astro'
 import { features } from '../data/features'
 import { useTranslations, type Locale } from '../i18n'
@@ -9,39 +8,36 @@ interface Props {
 }
 const { locale = 'en' } = Astro.props
 const t = useTranslations(locale)
+
+/** Override tags (`{\an8}`) and the before → after arrow stand out in the sample; the rest is plain text. */
+const markup = /(\{\\[^}]*\}|→)/
+const sampleParts = (sample: string): { text: string; mark: boolean }[] =>
+  sample
+    .split(markup)
+    .filter(Boolean)
+    .map((text) => ({ text, mark: markup.test(text) }))
 ---
 
 <section id="features" class="scroll-mt-20 px-4 py-20 sm:px-6 sm:py-28" aria-labelledby="features-title">
   <div class="mx-auto max-w-6xl">
-    <SectionHeader id="features-title" kicker={t('features.kicker')} title={t('features.title')} lead={t('features.lead')} />
+    <SectionHeader id="features-title" title={t('features.title')} lead={t('features.lead')} />
 
     <ul class="mt-12 grid gap-4 sm:mt-16 sm:grid-cols-2 lg:grid-cols-4" role="list">
       {
-        features.map((feature, index) => (
-          <li
-            class:list={[
-              'group relative flex flex-col rounded-xl border border-border bg-card p-6 transition-colors hover:border-violet/50',
-              index === 0 && 'feature-lead sm:col-span-2'
-            ]}
-          >
-            <span class="inline-flex size-11 items-center justify-center rounded-lg bg-primary-soft text-primary ring-1 ring-primary/25 ring-inset">
-              <Icon name={feature.icon} class="size-6" />
-            </span>
-            <h3 class="mt-5 text-lg leading-snug font-semibold tracking-tight">{t(feature.title)}</h3>
-            <p class="mt-2 text-sm leading-relaxed text-pretty text-muted-foreground">{t(feature.body)}</p>
+        features.map((feature) => (
+          <li class="flex flex-col overflow-hidden rounded-md border border-border bg-card transition-colors hover:border-violet/50">
+            <p class="data truncate border-b border-border bg-muted px-5 py-3 text-[0.8rem] text-foreground" aria-hidden="true">
+              {sampleParts(t(feature.sample)).map((part) =>
+                part.mark ? <span class="text-primary">{part.text}</span> : part.text
+              )}
+            </p>
+            <div class="p-5">
+              <h3 class="text-lg leading-snug font-semibold tracking-tight text-foreground sm:text-[1.1875rem]">{t(feature.title)}</h3>
+              <p class="mt-2 text-sm leading-relaxed text-pretty text-muted-foreground">{t(feature.body)}</p>
+            </div>
           </li>
         ))
       }
     </ul>
   </div>
 </section>
-
-<style>
-  /* The first card (cost) spans two columns: give it the brand glow so the wider tile reads as intended. */
-  .feature-lead {
-    background:
-      radial-gradient(28rem 12rem at 0% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 70%),
-      radial-gradient(24rem 12rem at 100% 100%, color-mix(in srgb, var(--violet) 10%, transparent), transparent 70%),
-      var(--card);
-  }
-</style>

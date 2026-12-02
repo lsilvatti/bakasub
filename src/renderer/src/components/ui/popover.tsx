@@ -3,6 +3,13 @@ import * as TooltipPrimitive from '@radix-ui/react-tooltip'
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '@renderer/lib/utils'
 
+/**
+ * Entry and exit of anything that floats next to its trigger (popover, select, tooltip): a fade
+ * and 4px from the side it opens on. Radix sets `data-state` and `data-side`.
+ */
+export const floatingMotion =
+  'animate-slide-in data-[state=closed]:animate-slide-out data-[side=top]:[--slide-y:4px] data-[side=bottom]:[--slide-y:-4px] data-[side=left]:[--slide-x:4px] data-[side=right]:[--slide-x:-4px]'
+
 export const Popover = PopoverPrimitive.Root
 export const PopoverTrigger = PopoverPrimitive.Trigger
 export const PopoverAnchor = PopoverPrimitive.Anchor
@@ -20,6 +27,7 @@ export function PopoverContent({
         sideOffset={sideOffset}
         className={cn(
           'z-50 w-72 rounded-md border bg-popover p-3 text-popover-foreground shadow-lg outline-none',
+          floatingMotion,
           className
         )}
         {...props}
@@ -49,7 +57,10 @@ export function Tooltip({
           <TooltipPrimitive.Content
             side={side}
             sideOffset={6}
-            className="z-50 max-w-64 rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-lg"
+            className={cn(
+              'z-50 max-w-64 rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-lg',
+              floatingMotion
+            )}
           >
             {content}
           </TooltipPrimitive.Content>

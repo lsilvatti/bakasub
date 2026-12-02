@@ -11,9 +11,129 @@
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * Motion (docs/ui-guidelines.md, Motion). App only: the site has its own. Durations: 120 ms
+ * micro, 180 ms default, 260 ms screen change, 700 ms artwork. The exit is always shorter than
+ * the entry. Only `transform` and `opacity` move, except the progress bars' width.
+ */
+@theme {
+  --ease-out-soft: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in-soft: cubic-bezier(0.4, 0, 1, 1);
+
+  /* Dialog backdrop. */
+  --animate-overlay-in: overlay-in 150ms var(--ease-out-soft) both;
+  --animate-overlay-out: overlay-out 120ms var(--ease-in-soft) both;
+  /* Dialog box: fade and scale. */
+  --animate-pop-in: pop-in 180ms var(--ease-out-soft) both;
+  --animate-pop-out: pop-out 120ms var(--ease-in-soft) both;
+  /* Popover, select, tooltip: fade and 4px from the side they open on (`--slide-x/y`). */
+  --animate-slide-in: slide-in 150ms var(--ease-out-soft) both;
+  --animate-slide-out: slide-out 120ms var(--ease-in-soft) both;
+  /* A new state of the same thing (status pill, job phase). */
+  --animate-fade-in: fade-in 180ms var(--ease-out-soft) both;
+  --animate-fade-in-quick: fade-in 120ms var(--ease-out-soft) both;
+  /* Queue: a new row, and the one-off highlight of a job that just ended well. */
+  --animate-row-in: row-in 180ms var(--ease-out-soft) both;
+  --animate-row-done: row-done 1000ms var(--ease-out-soft);
+  /* Indeterminate progress: a band crossing the track. */
+  --animate-progress-band: progress-band 1400ms var(--ease-out-soft) infinite;
+
+  @keyframes overlay-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes overlay-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+  @keyframes pop-out {
+    to {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+  @keyframes slide-in {
+    from {
+      opacity: 0;
+      transform: translate(var(--slide-x, 0), var(--slide-y, 0));
+    }
+  }
+  @keyframes slide-out {
+    to {
+      opacity: 0;
+      transform: translate(var(--slide-x, 0), var(--slide-y, 0));
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes row-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+  @keyframes row-done {
+    from {
+      background-color: var(--color-primary-soft);
+    }
+  }
+  @keyframes progress-band {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
+    }
+  }
+}
+
+/*
+ * Disclosure panel (`Collapse`): the height goes to and from `auto` (needs `interpolate-size`).
+ * `data-state=closed` plays the exit before the panel unmounts.
+ */
+@utility collapse-panel {
+  overflow: clip;
+  transition:
+    height 180ms var(--ease-out-soft),
+    opacity 180ms var(--ease-out-soft);
+  @starting-style {
+    height: 0;
+    opacity: 0;
+  }
+  &[data-state='closed'] {
+    height: 0;
+    opacity: 0;
+    transition-duration: 120ms;
+    transition-timing-function: var(--ease-in-soft);
+  }
+}
+
+/* Something that appears on its own (a notice in the status bar): fades in once. */
+@utility enter-fade {
+  transition: opacity 180ms var(--ease-out-soft);
+  @starting-style {
+    opacity: 0;
+  }
+}
+
 @layer base {
   * {
     @apply border-border;
+  }
+  :root {
+    /* Lets `height: auto` transition (disclosures). */
+    interpolate-size: allow-keywords;
   }
   html,
   body,
@@ -62,7 +182,7 @@
     @apply grid list-disc gap-1 pl-5;
   }
   .guide code {
-    @apply rounded bg-muted px-1 py-0.5 text-[0.85em];
+    @apply rounded-md bg-muted px-1 py-0.5 text-[0.85em];
   }
   .guide table {
     @apply w-full border-collapse text-xs;
@@ -76,11 +196,98 @@
   }
 }
 
+/*
+ * View transitions (`lib/motion.ts`, the router's page change). Only what a transition type names
+ * moves: the root, the sidebar and the status bar switch at once (new snapshot on top, no blend),
+ * so they stay put while the page or the wizard step changes.
+ */
+::view-transition-group(*) {
+  animation-duration: 180ms;
+  animation-timing-function: var(--ease-out-soft);
+}
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-old(sidebar),
+::view-transition-new(sidebar),
+::view-transition-old(status-bar),
+::view-transition-new(status-bar) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+/* Page change from the sidebar: a 150 ms crossfade of `<main>` only. */
+::view-transition-old(page) {
+  animation: vt-fade-out 150ms var(--ease-in-soft) both;
+}
+::view-transition-new(page) {
+  animation: vt-fade-in 150ms var(--ease-out-soft) both;
+}
+/* Wizard step: the content slides 10px in the direction of travel; the step marker glides. */
+::view-transition-group(wizard-step) {
+  animation-duration: 260ms;
+}
+.vt-wizard-step {
+  view-transition-name: wizard-step;
+  /* Stays clipped by the page while it moves, where nested groups are supported. */
+  view-transition-group: nearest;
+}
+::view-transition-group-children(page) {
+  overflow: clip;
+}
+html:active-view-transition-type(step-forward)::view-transition-old(wizard-step) {
+  animation: vt-to-left 120ms var(--ease-in-soft) both;
+}
+html:active-view-transition-type(step-forward)::view-transition-new(wizard-step) {
+  animation: vt-from-right 260ms var(--ease-out-soft) both;
+}
+html:active-view-transition-type(step-back)::view-transition-old(wizard-step) {
+  animation: vt-to-right 120ms var(--ease-in-soft) both;
+}
+html:active-view-transition-type(step-back)::view-transition-new(wizard-step) {
+  animation: vt-from-left 260ms var(--ease-out-soft) both;
+}
+@keyframes vt-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+}
+@keyframes vt-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+}
+@keyframes vt-to-left {
+  to {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+}
+@keyframes vt-to-right {
+  to {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+}
+
 /* System "reduce motion": no spinners, pulses or transitions (state is still shown by text). */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

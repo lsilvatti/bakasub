@@ -50,10 +50,7 @@ function WorkCard({ ctx, work: w }: { ctx: BatchCtx; work: Work }): React.JSX.El
   const details = useMediaLookup(w.ref, null).data?.details
   const others = g.works.filter((x) => x.id !== w.id)
   return (
-    <article
-      aria-label={w.name}
-      className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-lg border bg-background/30 p-4"
-    >
+    <article aria-label={w.name} className="grid grid-cols-[minmax(0,1fr)] gap-3 border-b pb-4">
       <div className="flex flex-wrap items-center gap-2">
         <Input
           aria-label={t('batch.works.name')}

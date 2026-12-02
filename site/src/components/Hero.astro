@@ -17,8 +17,7 @@ const t = useTranslations(locale)
       <img src={logoUrl} alt="BakaSub" width="695" height="208" class="relative h-auto w-full" fetchpriority="high" />
     </div>
 
-    <p class="mt-8 font-mono text-xs tracking-[0.2em] text-secondary-foreground uppercase">{t('hero.kicker')}</p>
-    <h1 id="hero-title" class="mt-3 text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-5xl">
+    <h1 id="hero-title" class="mt-8 text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-5xl">
       <span class="bg-brand bg-clip-text text-transparent">{t('hero.titleStrong')}</span>
       {' '}{t('hero.titleRest')}
     </h1>
@@ -45,23 +44,5 @@ const t = useTranslations(locale)
     background: var(--brand-gradient);
     filter: blur(48px);
     opacity: 0.35;
-    animation: halo 6s ease-in-out infinite alternate;
-  }
-
-  @keyframes halo {
-    from {
-      opacity: 0.28;
-      transform: scale(0.96);
-    }
-    to {
-      opacity: 0.42;
-      transform: scale(1.04);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .logo-halo::before {
-      animation: none;
-    }
   }
 </style>

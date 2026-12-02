@@ -49,6 +49,7 @@ const mixed = report([
   tool('mkvextract', { source: 'downloaded', path: '/data/bin/archives/x/mkvextract' }),
   tool('mkvmerge')
 ])
+const missingMerge = report([absent('ffmpeg'), tool('mkvextract'), absent('mkvmerge')])
 const lost = report([
   absent('ffmpeg'),
   tool('mkvextract'),
@@ -74,7 +75,19 @@ function setup(
   let current = initial
   const install = vi.fn(() => ok({ outcome: 'declined' as const }))
   const fake = installFakeApi({
-    app: { onboardingFinished: () => ok({ acknowledged: true as const }) },
+    app: {
+      onboardingFinished: () => ok({ acknowledged: true as const }),
+      getInfo: () =>
+        ok({
+          name: 'BakaSub',
+          version: '1.0.6',
+          isDev: false,
+          platform: 'linux' as const,
+          arch: 'x64',
+          electron: '40.0.0',
+          userDataPath: ''
+        })
+    },
     jobs: { list: () => ok(o.jobs ?? []), get: (id) => ok(o.jobs!.find((j) => j.id === id)!) },
     sidecars: { check: () => ok(current), install },
     presets: { list: () => ok([]) },
@@ -100,9 +113,9 @@ afterEach(async () => {
   await i18n.changeLanguage('en')
 })
 
-describe('Settings → Video tools', () => {
+describe('Settings → Advanced → Video tools', () => {
   it('says where each tool comes from, with the path of the system ones and the version', async () => {
-    setup('/settings?tab=tools', mixed)
+    setup('/settings?tab=advanced', mixed)
     const row = async (name: string): Promise<HTMLElement> =>
       (await screen.findByText(name, { selector: 'li span' })).closest('li')!
     const merge = await row('mkvmerge')
@@ -122,14 +135,14 @@ describe('Settings → Video tools', () => {
   })
 
   it('in Portuguese', async () => {
-    setup('/settings?tab=tools', mixed, { language: 'pt-BR' })
+    setup('/settings?tab=advanced', mixed, { language: 'pt-BR' })
     expect(await screen.findByText('Baixada pelo BakaSub')).toBeTruthy()
     expect(screen.getByText(/^Do sistema/)).toBeTruthy()
   })
 
   it('installs only the required tools that are missing', async () => {
     const { install } = setup(
-      '/settings?tab=tools',
+      '/settings?tab=advanced',
       report([absent('ffmpeg'), tool('mkvextract'), absent('mkvmerge')])
     )
     await userEvent.click(await screen.findByRole('button', { name: 'Install tools' }))
@@ -139,37 +152,43 @@ describe('Settings → Video tools', () => {
 
 describe('Welcome', () => {
   const steps = async (): Promise<string> =>
-    (await screen.findByRole('list', { name: 'Set up BakaSub' })).textContent ?? ''
+    (await screen.findByRole('list', { name: 'Setup assistant' })).textContent ?? ''
 
-  it('skips it without ffmpeg, when the tools videos need come from the system', async () => {
-    setup('/welcome', report([absent('ffmpeg'), tool('mkvextract'), tool('mkvmerge')]), {
-      onboarded: false
-    })
-    await waitFor(async () => expect(await steps()).not.toContain('Video tools'))
-    expect(screen.getByText('Step 1 of 4')).toBeTruthy()
+  const stepCount = async (): Promise<number> =>
+    (await screen.findByRole('list', { name: 'Setup assistant' })).querySelectorAll('li').length
+
+  it('has no tools screen and asks for nothing when the tools videos need come from the system', async () => {
+    const { install } = setup(
+      '/welcome',
+      report([absent('ffmpeg'), tool('mkvextract'), tool('mkvmerge')])
+    )
+    await screen.findByRole('heading', { name: 'Confirm your defaults' })
+    expect(await steps()).not.toContain('Video tools')
+    expect(await stepCount()).toBe(2)
+    expect(install).not.toHaveBeenCalled()
   })
 
-  it('skips the tools step when all three come from the system', async () => {
-    setup('/welcome', allSystem, { onboarded: false })
-    await waitFor(async () => expect(await steps()).not.toContain('Video tools'))
-    expect(screen.getByText('Step 1 of 4')).toBeTruthy()
+  it('lists the tools screen when they are missing, and downloads nothing without a click', async () => {
+    const { install } = setup('/welcome', missingMerge)
+    await screen.findByRole('heading', { name: 'Confirm your defaults' })
+    await waitFor(async () => expect(await steps()).toContain('Video tools'))
+    expect(await stepCount()).toBe(3)
+    expect(install).not.toHaveBeenCalled()
   })
 
-  it('moves on if the tools step disappears while it is open', async () => {
-    const fake = setup('/welcome', mixed)
+  it('before the key too: the tools screen is listed and nothing is requested', async () => {
+    const { install } = setup('/welcome', missingMerge, { onboarded: false })
+    await screen.findByRole('heading', { name: 'Connect your OpenRouter account' })
+    await waitFor(async () => expect(await stepCount()).toBe(3))
+    expect(install).not.toHaveBeenCalled()
+  })
+
+  it('the tools screen reports the tools as ready once they show up', async () => {
+    const fake = setup('/welcome', missingMerge)
     await userEvent.click(await screen.findByRole('button', { name: /Video tools/ }))
     fake.set(allSystem)
     act(() => fake.emit('sidecars:changed', null))
-    expect(
-      await screen.findByRole('heading', { name: /Recognize what you translate/ })
-    ).toBeTruthy()
-    expect(screen.getByText('Step 4 of 4')).toBeTruthy()
-  })
-
-  it('keeps it when a tool videos need does not', async () => {
-    setup('/welcome', mixed, { onboarded: false })
-    expect(await steps()).toContain('Video tools')
-    expect(screen.getByText('Step 1 of 5')).toBeTruthy()
+    expect(await screen.findByText('The tools BakaSub needs for videos are ready.')).toBeTruthy()
   })
 })
 
@@ -206,13 +225,15 @@ describe('lost tool notice', () => {
 
   it('stays out of the way when nothing was lost', async () => {
     setup('/translate', report([absent('mkvmerge'), absent('ffmpeg')]))
-    expect(await screen.findByText('Tools missing')).toBeTruthy()
+    expect(await screen.findByText('Video tools missing')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('appears when the Main reports a tool that stopped being available', async () => {
     const fake = setup('/translate', allSystem)
-    await screen.findByText(/mkvmerge 103.0/)
+    // The installed versions live in the status bar's tooltip, not on the bar itself.
+    await userEvent.hover(await screen.findByRole('link', { name: 'v1.0.6' }))
+    expect((await screen.findByRole('tooltip')).textContent).toContain('103.0')
     expect(screen.queryByRole('alert')).toBeNull()
     fake.set(lost)
     act(() => fake.emit('sidecars:changed', null))

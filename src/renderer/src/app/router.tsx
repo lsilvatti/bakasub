@@ -63,6 +63,15 @@ const indexRoute = createRoute({
   }
 })
 
+/** The Languages page moved into Settings → Translation; old links and bookmarks land there. */
+const legacyLanguagesRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/languages',
+  beforeLoad: () => {
+    throw redirect({ to: '/settings', search: { tab: 'translation' }, replace: true })
+  }
+})
+
 const pageRoutes = PAGES.map((page) =>
   createRoute({
     getParentRoute: () => shellRoute,
@@ -90,7 +99,7 @@ const pageRoutes = PAGES.map((page) =>
 )
 
 const routeTree = rootRoute.addChildren([
-  shellRoute.addChildren([indexRoute, ...pageRoutes]),
+  shellRoute.addChildren([indexRoute, legacyLanguagesRoute, ...pageRoutes]),
   welcomeRoute
 ])
 
@@ -104,7 +113,12 @@ export function createAppRouter(opts: { queryClient: QueryClient; history?: Rout
     routeTree,
     context: { queryClient: opts.queryClient },
     history: opts.history ?? createHashHistory(),
-    defaultPreload: false
+    defaultPreload: false,
+    // A new page crossfades `<main>` (styles/main.css, `page`); a search change (`?job=`, `?tab=`)
+    // stays instant. Without View Transitions (tests) the router just navigates.
+    defaultViewTransition: {
+      types: ({ pathChanged }) => (pathChanged ? ['page'] : false)
+    }
   })
 }
 
