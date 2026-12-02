@@ -135,6 +135,20 @@ describe('Settings', () => {
     )
   })
 
+  it('notification categories are a labelled group under the general switch', async () => {
+    setup()
+    const group = await screen.findByRole('group', { name: 'System notifications' })
+    expect(within(group).getByRole('switch', { name: 'Jobs' })).toBeTruthy()
+    expect(within(group).getByRole('switch', { name: 'Batches' })).toBeTruthy()
+    expect(within(group).getByRole('switch', { name: 'Updates' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('switch', { name: 'System notifications' }))
+    await waitFor(() =>
+      expect((screen.getByRole('switch', { name: 'Updates' }) as HTMLButtonElement).disabled).toBe(
+        true
+      )
+    )
+  })
+
   it('the auto-confirm amount is saved', async () => {
     const { update } = setup()
     await tab('Translation')

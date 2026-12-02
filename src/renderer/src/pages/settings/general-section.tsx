@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { LanguageSelect } from '@renderer/components/common/language-select'
 import { Switch } from '@renderer/components/ui/checkbox'
 import { useSetting } from '@renderer/data/preferences'
+import { cn } from '@renderer/lib/utils'
 import { SettingRow } from './setting-row'
 
 export function GeneralSection(): React.JSX.Element {
@@ -43,9 +44,15 @@ function Notifications(): React.JSX.Element {
           onCheckedChange={setEnabled}
         />
       </SettingRow>
-      {CATEGORIES.map(([key, label]) => (
-        <NotificationCategory key={key} setting={key} label={label} disabled={!on} />
-      ))}
+      <div
+        role="group"
+        aria-label={t('settings.general.notifications')}
+        className={cn('ml-3 divide-y border-l border-border pl-6', !on && 'opacity-60')}
+      >
+        {CATEGORIES.map(([key, label]) => (
+          <NotificationCategory key={key} setting={key} label={label} disabled={!on} />
+        ))}
+      </div>
     </>
   )
 }
@@ -62,18 +69,16 @@ function NotificationCategory({
   const { t } = useTranslation()
   const [value, setValue] = useSetting(setting)
   return (
-    <div className={disabled ? 'pl-4 opacity-60' : 'pl-4'}>
-      <SettingRow
-        label={t(`settings.general.${label}`)}
-        description={t(`settings.general.${label}Hint`)}
-      >
-        <Switch
-          aria-label={t(`settings.general.${label}`)}
-          checked={value ?? true}
-          disabled={disabled}
-          onCheckedChange={setValue}
-        />
-      </SettingRow>
-    </div>
+    <SettingRow
+      label={<span className="text-xs">{t(`settings.general.${label}`)}</span>}
+      description={t(`settings.general.${label}Hint`)}
+    >
+      <Switch
+        aria-label={t(`settings.general.${label}`)}
+        checked={value ?? true}
+        disabled={disabled}
+        onCheckedChange={setValue}
+      />
+    </SettingRow>
   )
 }
