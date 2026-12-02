@@ -157,7 +157,7 @@ describe('Setup, two screens', () => {
     )
     // Only two screens: the key and the defaults.
     expect(
-      within(screen.getByRole('list', { name: 'Set up BakaSub' })).getAllByRole('listitem')
+      within(screen.getByRole('list', { name: 'Setup assistant' })).getAllByRole('listitem')
     ).toHaveLength(2)
   })
 
@@ -202,14 +202,92 @@ describe('Setup, two screens', () => {
     expect(router.state.location.pathname).toBe('/translate')
   })
 
-  it('the language the person picked for the app wins over the system one', async () => {
-    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['pt-BR'])
+  /** The value shown in the "Translate into" row (the app language select also reads names). */
+  const targetRow = (): HTMLElement =>
+    screen.getByText('Translate into').parentElement as HTMLElement
+
+  it('an app language the person translates from gives way to the system one', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['pt-BR', 'en'])
     setup({ key: true, settings: { ...fresh, 'ui.language': 'en' } })
     await screen.findByText('Gemini Flash')
-    // The app language select also reads "English": the row is the one next to its label.
-    const row = screen.getByText('Translate into').parentElement as HTMLElement
-    expect(within(row).getByText('English')).toBeTruthy()
-    expect(screen.queryByText('Brazilian Portuguese')).toBeNull()
+    expect(within(targetRow()).getByText('Brazilian Portuguese')).toBeTruthy()
+  })
+
+  it('an app language that is not a source is the proposal', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['es-MX'])
+    const { update } = setup({ key: true, settings: { ...fresh, 'ui.language': 'pt-BR' } })
+    await userEvent.click(await screen.findByRole('button', { name: 'Começar a traduzir' }))
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ 'translation.defaultTargetLang': 'pt-BR' })
+    )
+  })
+
+  it('a regional system language proposes its target language', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US', 'es-MX'])
+    setup({ key: true, settings: { ...fresh, 'ui.language': 'en' } })
+    await screen.findByText('Gemini Flash')
+    expect(within(targetRow()).getByText('Spanish')).toBeTruthy()
+  })
+
+  it('only source languages left: nothing is proposed and the person chooses', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US', 'en'])
+    setup({ key: true, settings: { ...fresh, 'ui.language': 'en' } })
+    await screen.findByText('Gemini Flash')
+    expect(within(targetRow()).getByText('Not chosen')).toBeTruthy()
+    expect(screen.getByText('Choose a language to continue.')).toBeTruthy()
+    expect(
+      (screen.getByRole('button', { name: 'Start translating' }) as HTMLButtonElement).disabled
+    ).toBe(true)
+  })
+
+  it('changing the app language in the setup changes the proposal', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US'])
+    const { update } = setup({ key: true, settings: { ...fresh, 'ui.language': 'en' } })
+    await screen.findByText('Gemini Flash')
+    expect(within(targetRow()).getByText('Not chosen')).toBeTruthy()
+    await userEvent.click(screen.getByRole('combobox', { name: 'Language' }))
+    await userEvent.click(await screen.findByRole('option', { name: /português/i }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Começar a traduzir' }))
+    expect(update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ 'translation.defaultTargetLang': 'pt-BR' })
+    )
+  })
+
+  it('a language the person chose is not replaced when the app language changes', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['pt-BR'])
+    const { update } = setup({
+      key: true,
+      settings: {
+        ...fresh,
+        'ui.language': 'en',
+        'translation.targetLangs': ['fr'],
+        'translation.defaultTargetLang': 'fr'
+      }
+    })
+    await screen.findByText('Gemini Flash')
+    expect(within(targetRow()).getByText('French')).toBeTruthy()
+    await userEvent.click(screen.getByRole('combobox', { name: 'Language' }))
+    await userEvent.click(await screen.findByRole('option', { name: /português/i }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Começar a traduzir' }))
+    expect(update).not.toHaveBeenCalledWith(
+      expect.objectContaining({ 'translation.defaultTargetLang': expect.anything() })
+    )
+  })
+
+  it('the saved key and the finished step show a green check', async () => {
+    setup({ key: false, settings: fresh })
+    const input = await screen.findByLabelText('OpenRouter API key')
+    await userEvent.type(input, 'sk-or-v1-good')
+    await userEvent.click(screen.getByRole('button', { name: 'Check and save' }))
+    const saved = await screen.findByText('Key saved')
+    expect(saved.parentElement?.querySelector('svg')?.getAttribute('class')).toContain(
+      'text-success'
+    )
+    const steps = within(screen.getByRole('list', { name: 'Setup assistant' })).getAllByRole(
+      'listitem'
+    )
+    expect(steps[0].querySelector('span')?.className).toContain('text-success')
+    expect(steps[1].querySelector('span')?.className).not.toContain('text-success')
   })
 
   it('Change on the model saves the proposal first, then opens the list', async () => {
@@ -264,7 +342,7 @@ describe('Setup, video tools', () => {
       expect(screen.getByRole('button', { name: 'Start translating' })).toBeTruthy()
     )
     expect(
-      within(screen.getByRole('list', { name: 'Set up BakaSub' })).getAllByRole('listitem')
+      within(screen.getByRole('list', { name: 'Setup assistant' })).getAllByRole('listitem')
     ).toHaveLength(2)
   })
 
@@ -276,6 +354,8 @@ describe('Setup, video tools', () => {
   })
 
   it('declining the consent adds the tools screen, after the defaults', async () => {
+    // jsdom's system languages are English only, which is never proposed as a target.
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['pt-BR'])
     const { install } = setup({
       key: true,
       settings: fresh,
@@ -289,7 +369,7 @@ describe('Setup, video tools', () => {
     expect(await screen.findByRole('heading', { name: 'Video tools' })).toBeTruthy()
     expect(screen.getByText(/BakaSub could not download it/)).toBeTruthy()
     expect(
-      within(screen.getByRole('list', { name: 'Set up BakaSub' })).getAllByRole('listitem')
+      within(screen.getByRole('list', { name: 'Setup assistant' })).getAllByRole('listitem')
     ).toHaveLength(3)
     // Asking again is the person's choice; the automatic request is not repeated.
     expect(install).toHaveBeenCalledOnce()
@@ -297,6 +377,8 @@ describe('Setup, video tools', () => {
   })
 
   it('a failed download adds the tools screen, and the setup can still be finished', async () => {
+    // jsdom's system languages are English only, which is never proposed as a target.
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['pt-BR'])
     const { onboardingFinished } = setup({
       key: true,
       settings: fresh,

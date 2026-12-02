@@ -6,6 +6,7 @@ import { Field } from '@renderer/components/ui/field'
 import { Input } from '@renderer/components/ui/input'
 import { NoKeyringWarning } from '@renderer/components/forms/no-keyring-warning'
 import { errorMessage } from '@renderer/i18n/error-message'
+import { cn } from '@renderer/lib/utils'
 
 /**
  * Write-only secret: the saved key never comes back, so the form shows "saved" and offers to
@@ -21,7 +22,8 @@ export function KeyForm({
   saving,
   error,
   guide,
-  primary = false
+  primary = false,
+  savedTone = 'muted'
 }: {
   label: string
   present: boolean
@@ -35,6 +37,8 @@ export function KeyForm({
   guide?: React.ReactNode
   /** Filled save button: only when saving this key is the screen's primary action. */
   primary?: boolean
+  /** `success` paints the saved check green: where saving the key is the action the screen asks for. */
+  savedTone?: 'muted' | 'success'
 }): React.JSX.Element {
   const { t } = useTranslation()
   const [value, setValue] = useState('')
@@ -58,7 +62,13 @@ export function KeyForm({
     <div className="grid gap-3">
       {present && !editing ? (
         <div className="flex flex-wrap items-center gap-3 border-y py-2">
-          <CheckCircle2 aria-hidden className="size-4 text-muted-foreground" />
+          <CheckCircle2
+            aria-hidden
+            className={cn(
+              'size-4',
+              savedTone === 'success' ? 'text-success' : 'text-muted-foreground'
+            )}
+          />
           <span className="text-sm">{t('keyForm.saved')}</span>
           <span className="ml-auto flex gap-1">
             <Button size="sm" onClick={() => setEditing(true)}>

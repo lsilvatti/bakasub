@@ -130,7 +130,7 @@ export const common = {
     selectedCount_other: '{{count, number}} languages'
   },
   welcome: {
-    title: 'Set up BakaSub',
+    title: 'Setup assistant',
     next: 'Continue',
     finish: 'Start translating',
     steps: {

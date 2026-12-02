@@ -21,8 +21,13 @@ export function useWelcomeDefaults(): WelcomeDefaults {
   const models = useModels()
   const update = useUpdateSettings()
   const model = settings?.['translation.defaultModel'] ?? proposedModel(models.data)
+  // Derived on every render: changing the app language in the setup changes the proposal, until
+  // the person picks a language (opening the picker saves the proposal as their choice).
   const language =
-    settings?.['translation.defaultTargetLang'] ?? proposedLanguage(settings?.['ui.language'])
+    settings?.['translation.defaultTargetLang'] ??
+    (settings
+      ? proposedLanguage(settings['ui.language'], settings['tracks.preferredSourceLangs'])
+      : null)
 
   const save = async (): Promise<void> => {
     if (!settings) return

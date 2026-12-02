@@ -154,7 +154,7 @@ export function WelcomePage(): React.JSX.Element {
                       className={cn(
                         'grid size-5 shrink-0 place-items-center rounded-full border text-[11px]',
                         ok
-                          ? 'border-muted-foreground/60 bg-muted text-foreground'
+                          ? 'border-success bg-success/15 text-success'
                           : i === index
                             ? 'border-primary text-primary'
                             : ''

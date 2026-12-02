@@ -37,10 +37,28 @@ describe('targetLanguageFor', () => {
 })
 
 describe('proposedLanguage', () => {
-  it('prefers the app language, then the first system language that matches', () => {
-    expect(proposedLanguage('pt-BR', ['en-US'])).toBe('pt-BR')
-    expect(proposedLanguage(null, ['xx', 'fr-CA', 'en'])).toBe('fr')
-    expect(proposedLanguage(null, ['xx'])).toBeNull()
+  const sources = ['en']
+
+  it('is the app language when the person chose one', () => {
+    expect(proposedLanguage('pt-BR', sources, ['en-US'])).toBe('pt-BR')
+  })
+
+  it('skips an app language the person translates from and falls back to the system', () => {
+    expect(proposedLanguage('en', sources, ['pt-BR', 'en-US'])).toBe('pt-BR')
+    expect(proposedLanguage('en', sources, ['es-MX'])).toBe('es')
+  })
+
+  it('takes the first system language that is a target and not a source', () => {
+    expect(proposedLanguage(null, sources, ['xx', 'en-GB', 'fr-CA'])).toBe('fr')
+  })
+
+  it('proposes nothing when only source languages are left', () => {
+    expect(proposedLanguage('en', sources, ['en-US', 'en'])).toBeNull()
+    expect(proposedLanguage(null, sources, ['xx'])).toBeNull()
+  })
+
+  it('compares source languages by the target they map to', () => {
+    expect(proposedLanguage('pt-BR', ['pt-BR'], ['pt', 'de-DE'])).toBe('de')
   })
 })
 

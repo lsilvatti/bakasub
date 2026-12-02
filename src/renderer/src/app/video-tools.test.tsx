@@ -152,10 +152,10 @@ describe('Settings → Advanced → Video tools', () => {
 
 describe('Welcome', () => {
   const steps = async (): Promise<string> =>
-    (await screen.findByRole('list', { name: 'Set up BakaSub' })).textContent ?? ''
+    (await screen.findByRole('list', { name: 'Setup assistant' })).textContent ?? ''
 
   const stepCount = async (): Promise<number> =>
-    (await screen.findByRole('list', { name: 'Set up BakaSub' })).querySelectorAll('li').length
+    (await screen.findByRole('list', { name: 'Setup assistant' })).querySelectorAll('li').length
 
   it('has no tools screen and asks for nothing when the tools videos need come from the system', async () => {
     const { install } = setup(

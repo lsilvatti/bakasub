@@ -133,7 +133,7 @@ export const common: LocaleShape<typeof en> = {
     selectedCount_other: '{{count, number}} idiomas'
   },
   welcome: {
-    title: 'Configurar o BakaSub',
+    title: 'Assistente de configuração',
     next: 'Continuar',
     finish: 'Começar a traduzir',
     steps: {
