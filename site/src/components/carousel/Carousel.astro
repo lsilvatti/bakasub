@@ -71,13 +71,13 @@ const navButton =
               )}
             </div>
           </div>
-          <figcaption class="mt-4 text-sm font-medium text-muted-foreground">{t(slide.caption)}</figcaption>
+          <figcaption class="mt-4 text-center text-sm font-medium text-muted-foreground">{t(slide.caption)}</figcaption>
         </figure>
       ))
     }
   </div>
 
-  <p class="mt-2 text-sm text-muted-foreground" data-carousel-hint hidden>{t('carousel.zoomHint')}</p>
+  <p class="mt-2 text-center text-sm text-muted-foreground" data-carousel-hint hidden>{t('carousel.zoomHint')}</p>
 
   <dialog class="zoom" aria-label={t('carousel.zoomLabel')} data-zoom-dialog>
     <div class="zoom-bar">
@@ -130,10 +130,12 @@ const navButton =
     overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
     scroll-behavior: smooth;
-    scrollbar-width: thin;
-    scrollbar-color: var(--border) transparent;
-    padding-bottom: 0.75rem;
+    scrollbar-width: none; /* navigation is the arrows, dots, swipe and keys */
     border-radius: var(--radius);
+  }
+
+  .carousel-track::-webkit-scrollbar {
+    display: none;
   }
 
   .carousel-slide {

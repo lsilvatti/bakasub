@@ -11,43 +11,31 @@ const t = useTranslations(locale)
 ---
 
 <section id="privacy" class="scroll-mt-20 px-4 py-20 sm:px-6 sm:py-28" aria-labelledby="privacy-title">
-  <div class="mx-auto grid max-w-6xl gap-12 lg:grid-cols-[1fr_minmax(0,26rem)] lg:gap-16">
-    <div>
-      <SectionHeader
-        id="privacy-title"
-        align="start"
-        title={t('privacy.title')}
-        lead={t('privacy.lead')}
-      />
-      <ul class="mt-10 grid gap-6 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3" role="list">
-        {
-          privacyPoints.map((point) => (
-            <li class="flex gap-4 sm:flex-col lg:flex-row xl:flex-col">
-              <div>
-                <h3 class="font-semibold tracking-tight">{t(point.title)}</h3>
-                <p class="mt-1.5 text-sm leading-relaxed text-pretty text-muted-foreground">{t(point.body)}</p>
-              </div>
-            </li>
-          ))
-        }
-      </ul>
-    </div>
+  <div class="mx-auto max-w-6xl">
+    <SectionHeader id="privacy-title" align="start" title={t('privacy.title')} lead={t('privacy.lead')} />
+    <ul class="mt-10 grid gap-8 md:grid-cols-3 md:gap-10" role="list">
+      {
+        privacyPoints.map((point) => (
+          <li>
+            <h3 class="font-semibold tracking-tight">{t(point.title)}</h3>
+            <p class="mt-1.5 text-sm leading-relaxed text-pretty text-muted-foreground">{t(point.body)}</p>
+          </li>
+        ))
+      }
+    </ul>
 
-    <div class="self-start rounded-xl border border-border bg-card p-6 sm:p-8">
+    <div class="mt-12 rounded-md border border-border bg-card p-6 sm:p-8" aria-labelledby="privacy-sent-title" role="region">
       <h3 id="privacy-sent-title" class="text-lg font-semibold tracking-tight">{t('privacy.sentTitle')}</h3>
-      <ul class="mt-5 space-y-4 text-sm leading-relaxed text-muted-foreground" role="list">
+      <ul class="mt-6 grid gap-6 text-sm leading-relaxed text-muted-foreground sm:grid-cols-2 lg:grid-cols-4 lg:gap-8" role="list">
         {
           privacySent.map((key) => (
-            <li class="flex gap-3">
-              <span class="mt-2 size-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-              <span class="text-pretty">{t(key)}</span>
-            </li>
+            <li class="border-t-2 border-primary/60 pt-4 text-pretty">{t(key)}</li>
           ))
         }
       </ul>
       <a
         href={links.privacyGuide}
-        class="mt-6 inline-block rounded-sm text-sm font-medium text-primary underline decoration-primary/40 underline-offset-4 transition-colors hover:decoration-primary"
+        class="mt-8 ml-auto block w-fit rounded-sm text-right text-sm font-medium text-primary underline decoration-primary/40 underline-offset-4 transition-colors hover:decoration-primary"
       >
         {t('privacy.guideLink')}
         <svg viewBox="0 0 24 24" class="ml-1 inline size-4 align-[-0.2em]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">

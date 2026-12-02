@@ -60,7 +60,7 @@ English at `/`, Brazilian Portuguese at `/pt/` (`src/pages/pt/`). The config has
 
 `components/carousel/Carousel.astro` renders the slides of `src/data/screenshots.ts` (`{ id, src?, alt, caption, icon? }`), no library. The slide has only the gradient border, no fake window frame.
 
-- **Without JS** it is a horizontal strip with `overflow-x: auto` and `scroll-snap-type: x mandatory`: touch, trackpad and the arrow keys (the track is focusable) all work, and the controls stay `hidden`.
+- **Without JS** it is a horizontal strip with `overflow-x: auto` and `scroll-snap-type: x mandatory`: touch, trackpad and the arrow keys (the track is focusable) all work, and the controls stay `hidden`. The scrollbar is hidden (`scrollbar-width: none`): navigation is the arrows, dots, swipe and keys. The caption and the zoom hint are centred under the image.
 - **`carousel.ts`** (progressive enhancement) shows previous/next buttons and dots, handles `ArrowLeft`/`ArrowRight`/`Home`/`End` anywhere inside the carousel, and tracks the active slide with an `IntersectionObserver` (threshold 0.6) to set `aria-current` on the dot and disable the buttons at the ends. No autoplay. Programmatic scrolls are `smooth` unless `prefers-reduced-motion: reduce`, in which case they jump; the CSS `scroll-behavior` follows the same media query.
 - **Full size**: clicking an image (or Enter on it) opens it at its real 1600 px width in a native `<dialog>` that scrolls in both directions, so the text is legible on a phone too. Closing: the **Close** button, Escape or a click on the backdrop. Strings `carousel.zoomHint|zoomLabel|close`.
 - **ARIA**: `<section aria-roledescription="carousel" aria-label>`, each slide a `<figure role="group" aria-roledescription="slide" aria-label="2 of 5">` with a visible `figcaption`.
@@ -100,13 +100,13 @@ Nav (`Docs`) and footer link to `/docs/`. To add a page, create `docs/<name>.md`
 
 ## Content sections
 
-`Features` (one card per point of the README "What it does" list, except translation and the MKV workflow, which the lead and `Pipeline` cover), `Pipeline` (Extract → Translate → Re-mux, an `<ol>` with inline SVG arrows) and `Privacy` (no account, no telemetry, local key and data, plus what does leave the machine: OpenRouter, TMDB, OpenSubtitles, GitHub) take every string from `features.*`, `pipeline.*` and `privacy.*` in `en.ts`. Each section is a `<section aria-labelledby>` on its `<h2>`, items are `<h3>`; anchors `#features`, `#how-it-works`, `#privacy`.
+`Features` (one card per point of the README "What it does" list, except translation and the MKV workflow, which the lead and `Pipeline` cover, and privacy, which has its own section: eight cards in a regular 4 × 2 grid, each led by a short monospace sample of real subtitle material, `features.<id>.sample`, with override tags and `→` in pink), `Pipeline` (Extract → Translate → Re-mux, an `<ol>` with inline SVG arrows) and `Privacy` (no account, no telemetry, local key and data, as a 3-column row, then the full-width "what does leave the machine" card with OpenRouter, TMDB, OpenSubtitles and GitHub side by side in 4 columns) take every string from `features.*`, `pipeline.*` and `privacy.*` in `en.ts`. Each section is a `<section aria-labelledby>` on its `<h2>`, items are `<h3>`; anchors `#features`, `#how-it-works`, `#privacy`.
 
 Layout, style and copy follow the [UI and writing guidelines](./ui-guidelines.md). On the site that means:
 
 - No letter-spaced uppercase label above a title; section headers and card text are left aligned. The hero (logo, headline, download buttons) stays centred on purpose.
 - Glows only where they reinforce the hierarchy: the hero highlight and the download button. The logo halo is static. No glow on cards, step badges or the carousel.
-- Decorative icons only on the three pipeline steps, always next to their text. Feature cards and privacy points have none.
+- Decorative icons only on the three pipeline steps, always next to their text. Feature cards (their character comes from the sample) and privacy points have none.
 
 Claims must match the README and the docs, never go further: the privacy copy follows [user guide › Privacy](./user-guide.md#privacy-what-leaves-your-computer) (it links there), the pipeline follows [jobs](./jobs.md). Change the docs first, then the site.
 
