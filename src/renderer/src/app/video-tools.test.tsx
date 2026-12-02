@@ -168,18 +168,18 @@ describe('Welcome', () => {
     expect(install).not.toHaveBeenCalled()
   })
 
-  it('asks for the download as soon as the key is there, and adds the tools screen when it is declined', async () => {
+  it('lists the tools screen when they are missing, and downloads nothing without a click', async () => {
     const { install } = setup('/welcome', missingMerge)
     await screen.findByRole('heading', { name: 'Confirm your defaults' })
-    await waitFor(() => expect(install).toHaveBeenCalledOnce())
     await waitFor(async () => expect(await steps()).toContain('Video tools'))
     expect(await stepCount()).toBe(3)
+    expect(install).not.toHaveBeenCalled()
   })
 
-  it('waits for the key: the download is not requested before it', async () => {
+  it('before the key too: the tools screen is listed and nothing is requested', async () => {
     const { install } = setup('/welcome', missingMerge, { onboarded: false })
     await screen.findByRole('heading', { name: 'Connect your OpenRouter account' })
-    expect(await stepCount()).toBe(2)
+    await waitFor(async () => expect(await stepCount()).toBe(3))
     expect(install).not.toHaveBeenCalled()
   })
 

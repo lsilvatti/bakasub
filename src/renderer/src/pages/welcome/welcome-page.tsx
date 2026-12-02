@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check } from 'lucide-react'
@@ -6,17 +6,11 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { ApiKeyStatus } from '@shared/ipc-contract'
 import { LanguageSelect } from '@renderer/components/common/language-select'
-import { InstallProgress } from '@renderer/components/sidecars/install-progress'
 import { ToolsPanel } from '@renderer/components/sidecars/tools-panel'
 import { Button } from '@renderer/components/ui/button'
 import { qk } from '@renderer/data/query-keys'
 import { useApiKeyStatus } from '@renderer/data/settings'
-import {
-  installableTools,
-  useInstallingSidecars,
-  useInstallSidecars,
-  useSidecarReport
-} from '@renderer/data/sidecars'
+import { useSidecarReport } from '@renderer/data/sidecars'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { cn } from '@renderer/lib/utils'
 import { DefaultsStep } from './defaults-step'
@@ -25,13 +19,14 @@ import { useWelcomeDefaults } from './use-defaults'
 
 type StepId = 'key' | 'defaults' | 'tools'
 
-/** The setup is two screens. The video tools join them only when their download did not work. */
+/** The setup is two screens. The video tools join them when mkvmerge or mkvextract are missing. */
 const BASE_STEPS: readonly StepId[] = ['key', 'defaults']
 
 /**
  * First run (and whenever the key, default model or default language is missing): the key, then
- * the defaults to confirm. The video tools download starts in the background once the key is
- * saved (always after the native consent dialog), and a third screen shows only if it fails.
+ * the defaults to confirm, then the video tools when the boot check found them missing. The check
+ * is silent: nothing is downloaded and no consent dialog opens until the person clicks the
+ * download button on the tools screen.
  */
 export function WelcomePage(): React.JSX.Element {
   const { t } = useTranslation()
@@ -40,8 +35,6 @@ export function WelcomePage(): React.JSX.Element {
   const key = useApiKeyStatus().data
   const defaults = useWelcomeDefaults()
   const report = useSidecarReport().data
-  const install = useInstallSidecars()
-  const installing = useInstallingSidecars()
   const toolsReady = !!report?.ready
   const keyPresent = !!key?.present
 
@@ -51,24 +44,10 @@ export function WelcomePage(): React.JSX.Element {
     return k?.present ? 'defaults' : 'key'
   })
 
-  // The first request is the only automatic one: a refusal or a failure is not asked again.
-  const requested = useRef(false)
-  useEffect(() => {
-    // On the defaults screen, not before: the consent dialog then comes with its context and the
-    // download progress is in view.
-    if (requested.current || currentId !== 'defaults' || !keyPresent) return
-    if (!report || report.ready || installing) return
-    const names = installableTools(report.tools)
-    if (names.length === 0) return
-    requested.current = true
-    install.mutate(names)
-  }, [keyPresent, currentId, report, installing, install])
-
-  // Settled (not pending) and still not ready: declined, cancelled or failed. Sticky, so the
-  // screen does not vanish under the person when a retry on it works.
+  // Sticky: once listed, the tools screen stays, so it does not vanish under the person when
+  // the download on it works (it then shows the green check).
   const [toolsStep, setToolsStep] = useState(false)
-  const failed = (install.isError || install.isSuccess) && !!report && !toolsReady
-  if (failed && !toolsStep) setToolsStep(true)
+  if (!toolsStep && !!report && !toolsReady) setToolsStep(true)
   const steps: readonly StepId[] = toolsStep ? [...BASE_STEPS, 'tools'] : BASE_STEPS
 
   const index = steps.indexOf(currentId)
@@ -103,19 +82,7 @@ export function WelcomePage(): React.JSX.Element {
 
   const body: Record<StepId, () => ReactNode> = {
     key: () => <KeyStep />,
-    defaults: () => (
-      <>
-        <DefaultsStep defaults={defaults} />
-        {installing ? (
-          <div className="grid gap-2 border-t pt-3">
-            <p className="text-xs text-muted-foreground">
-              {t('welcome.defaults.toolsDownloading')}
-            </p>
-            <InstallProgress active />
-          </div>
-        ) : null}
-      </>
-    ),
+    defaults: () => <DefaultsStep defaults={defaults} />,
     tools: () => <ToolsPanel />
   }
 

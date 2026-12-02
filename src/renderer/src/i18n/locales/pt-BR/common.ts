@@ -144,8 +144,7 @@ export const common: LocaleShape<typeof en> = {
     key: {
       heading: 'Conecte sua conta do OpenRouter',
       body: 'O BakaSub traduz pelo OpenRouter. Cole sua chave de API, que é conferida e guardada criptografada neste computador.',
-      label: 'Chave de API do OpenRouter',
-      toolsHint: 'Ao continuar, o BakaSub pede permissão para baixar as ferramentas de vídeo.'
+      label: 'Chave de API do OpenRouter'
     },
     defaults: {
       heading: 'Confirme seus padrões',
@@ -155,12 +154,11 @@ export const common: LocaleShape<typeof en> = {
       change: 'Trocar',
       none: 'Não escolhido',
       needModel: 'Adicione um modelo aos favoritos para continuar.',
-      needLanguage: 'Escolha um idioma para continuar.',
-      toolsDownloading: 'Baixando as ferramentas de vídeo. Você pode continuar.'
+      needLanguage: 'Escolha um idioma para continuar.'
     },
     tools: {
       heading: 'Ferramentas de vídeo',
-      body: 'O mkvtoolnix lê vídeos e embute legendas neles. O BakaSub não conseguiu baixá-lo. Tente de novo ou instale o mkvtoolnix no seu sistema. O ffmpeg só é necessário para extrair legendas de MP4. Arquivos de legenda funcionam sem eles.',
+      body: 'O mkvtoolnix lê vídeos e embute legendas neles. Baixe por aqui ou instale no seu sistema. O ffmpeg só é necessário para extrair legendas de MP4. Arquivos de legenda funcionam sem eles.',
       ready: 'As ferramentas de vídeo necessárias estão prontas.',
       source: {
         system: 'Do sistema',

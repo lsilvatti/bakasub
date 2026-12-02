@@ -176,11 +176,6 @@ describe('Setup, two screens', () => {
     expect(await screen.findByRole('heading', { name: defaultsHeading })).toBeTruthy()
   })
 
-  it('the key screen warns that the tools download asks for permission', async () => {
-    setup({ key: false, settings: fresh, toolsMissing: true })
-    expect(await screen.findByText(/asks permission to download the video tools/)).toBeTruthy()
-  })
-
   it('proposes the first recommended model and the system language, saved only on confirm', async () => {
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['pt-BR', 'en'])
     const { update, router, onboardingFinished } = setup({ key: true, settings: fresh })
@@ -334,27 +329,64 @@ describe('Setup, two screens', () => {
 })
 
 describe('Setup, video tools', () => {
-  it('downloads in the background once the key is there, with no extra screen', async () => {
+  const stepItems = (): HTMLElement[] =>
+    within(screen.getByRole('list', { name: 'Setup assistant' })).getAllByRole('listitem')
+
+  /** Defaults filled (jsdom's English is never proposed as a target), then on to the tools. */
+  async function openToolsStep(): Promise<void> {
+    await screen.findByText('Gemini Flash')
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByRole('heading', { name: 'Video tools' })).toBeTruthy()
+  }
+
+  it('missing tools: the screen is listed from the start, and nothing is downloaded', async () => {
     const { install } = setup({ key: true, settings: fresh, toolsMissing: true })
     expect(await screen.findByRole('heading', { name: defaultsHeading })).toBeTruthy()
-    await waitFor(() => expect(install).toHaveBeenCalledWith(['mkvextract', 'mkvmerge']))
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Start translating' })).toBeTruthy()
-    )
-    expect(
-      within(screen.getByRole('list', { name: 'Setup assistant' })).getAllByRole('listitem')
-    ).toHaveLength(2)
+    await waitFor(() => expect(stepItems()).toHaveLength(3))
+    expect(stepItems()[2].textContent).toContain('Video tools')
+    await screen.findByText('Gemini Flash')
+    expect(install).not.toHaveBeenCalled()
   })
 
-  it('tools already on the system: nothing is downloaded', async () => {
-    const { install } = setup({ key: true, settings: fresh })
+  it('saving the key and reaching the defaults downloads nothing', async () => {
+    const { install } = setup({ key: false, settings: fresh, toolsMissing: true })
+    await waitFor(() => expect(stepItems()).toHaveLength(3))
+    await userEvent.type(await screen.findByLabelText('OpenRouter API key'), 'sk-or-v1-good')
+    await userEvent.click(screen.getByRole('button', { name: 'Check and save' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue' }))
     expect(await screen.findByRole('heading', { name: defaultsHeading })).toBeTruthy()
     await screen.findByText('Gemini Flash')
     expect(install).not.toHaveBeenCalled()
   })
 
-  it('declining the consent adds the tools screen, after the defaults', async () => {
-    // jsdom's system languages are English only, which is never proposed as a target.
+  it('tools already on the system: no tools screen, nothing is downloaded', async () => {
+    const { install } = setup({ key: true, settings: fresh })
+    await screen.findByText('Gemini Flash')
+    expect(stepItems()).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Start translating' })).toBeTruthy()
+    expect(install).not.toHaveBeenCalled()
+  })
+
+  it('the button downloads once; the screen stays with a green check when it works', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['pt-BR'])
+    const { install, onboardingFinished } = setup({
+      key: true,
+      settings: fresh,
+      toolsMissing: true
+    })
+    await openToolsStep()
+    expect(install).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Install tools' }))
+    expect(install).toHaveBeenCalledExactlyOnceWith(['mkvextract', 'mkvmerge'])
+    expect(await screen.findByText('The tools BakaSub needs for videos are ready.')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Video tools' })).toBeTruthy()
+    expect(stepItems()).toHaveLength(3)
+    expect(stepItems()[2].querySelector('span')?.className).toContain('text-success')
+    await userEvent.click(screen.getByRole('button', { name: 'Start translating' }))
+    expect(onboardingFinished).toHaveBeenCalledOnce()
+  })
+
+  it('declining the consent says so on the screen, and is not asked again', async () => {
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['pt-BR'])
     const { install } = setup({
       key: true,
@@ -362,34 +394,24 @@ describe('Setup, video tools', () => {
       toolsMissing: true,
       install: async () => ({ ok: true, data: { outcome: 'declined' } })
     })
-    expect(await screen.findByRole('heading', { name: defaultsHeading })).toBeTruthy()
-    await waitFor(() => expect(install).toHaveBeenCalledOnce())
-    // The defaults are no longer the last screen.
-    await userEvent.click(await screen.findByRole('button', { name: 'Continue' }))
-    expect(await screen.findByRole('heading', { name: 'Video tools' })).toBeTruthy()
-    expect(screen.getByText(/BakaSub could not download it/)).toBeTruthy()
-    expect(
-      within(screen.getByRole('list', { name: 'Setup assistant' })).getAllByRole('listitem')
-    ).toHaveLength(3)
-    // Asking again is the person's choice; the automatic request is not repeated.
+    await openToolsStep()
+    await userEvent.click(screen.getByRole('button', { name: 'Install tools' }))
+    expect(await screen.findByText(/Installation cancelled/)).toBeTruthy()
     expect(install).toHaveBeenCalledOnce()
-    expect(screen.getByRole('button', { name: 'Install tools' })).toBeTruthy()
+    expect(stepItems()).toHaveLength(3)
   })
 
-  it('a failed download adds the tools screen, and the setup can still be finished', async () => {
-    // jsdom's system languages are English only, which is never proposed as a target.
+  it('a failed download shows why, and the setup can still be finished', async () => {
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['pt-BR'])
     const { onboardingFinished } = setup({
       key: true,
       settings: fresh,
       toolsMissing: true,
-      install: async () => ({
-        ok: false,
-        error: { code: 'NETWORK', message: 'offline' }
-      })
+      install: async () => ({ ok: false, error: { code: 'NETWORK', message: 'offline' } })
     })
-    await userEvent.click(await screen.findByRole('button', { name: 'Continue' }))
-    expect(await screen.findByRole('heading', { name: 'Video tools' })).toBeTruthy()
+    await openToolsStep()
+    await userEvent.click(screen.getByRole('button', { name: 'Install tools' }))
+    expect(await screen.findByRole('alert')).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Start translating' }))
     expect(onboardingFinished).toHaveBeenCalledOnce()
   })

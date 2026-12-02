@@ -141,8 +141,7 @@ export const common = {
     key: {
       heading: 'Connect your OpenRouter account',
       body: 'BakaSub translates through OpenRouter. Paste your API key. It is checked and stored encrypted on this computer.',
-      label: 'OpenRouter API key',
-      toolsHint: 'When you continue, BakaSub asks permission to download the video tools.'
+      label: 'OpenRouter API key'
     },
     defaults: {
       heading: 'Confirm your defaults',
@@ -152,12 +151,11 @@ export const common = {
       change: 'Change',
       none: 'Not chosen',
       needModel: 'Add a model to favorites to continue.',
-      needLanguage: 'Choose a language to continue.',
-      toolsDownloading: 'Downloading the video tools. You can keep going.'
+      needLanguage: 'Choose a language to continue.'
     },
     tools: {
       heading: 'Video tools',
-      body: 'mkvtoolnix reads videos and embeds subtitles in them. BakaSub could not download it. Try again, or install mkvtoolnix on your system. ffmpeg is only needed to extract subtitles from MP4. Subtitle files work without them.',
+      body: 'mkvtoolnix reads videos and embeds subtitles in them. Download it here, or install it on your system. ffmpeg is only needed to extract subtitles from MP4. Subtitle files work without them.',
       ready: 'The tools BakaSub needs for videos are ready.',
       source: {
         system: 'From your system',
