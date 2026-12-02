@@ -53,7 +53,7 @@ CI (`.github/workflows/release.yml`) only runs on tags and manual dispatch, so r
 
 ## Conventions
 
-- **Process boundaries**: the renderer never touches Node or Electron. A new capability means a channel in `src/shared/ipc-contract.ts`, a handler built with `createHandler` (Zod validation), the preload allowlist and a typed hook in `src/renderer/src/data/`. See [`ipc.md`](./ipc.md).
+- **Process boundaries**: the renderer never touches Node or Electron. A new capability means a channel in `src/shared/ipc-contract.ts`, an operation in `src/main/operations/` (Zod validation, no `electron` import), the preload allowlist and a typed hook in `src/renderer/src/data/`. See [`ipc.md`](./ipc.md).
 - **Main process**: separation of concerns (repositories, services, parsers, lexers). Keep logic that does not need `electron` in plain modules so it is testable in Node.
 - **Subtitles**: only text nodes reach the LLM; the AST must reassemble the file byte for byte, preserving timestamps and tags. A parser change needs round-trip tests. See [`parsing.md`](./parsing.md).
 - **External processes**: always through `ProcessRunner` (timeout, SIGTERM → SIGKILL, tracked for shutdown). Never call `child_process` directly.

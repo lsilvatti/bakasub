@@ -2,7 +2,15 @@
 import './bootstrap/user-data'
 import { app, BrowserWindow, dialog, protocol, safeStorage } from 'electron'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
-import { initLogger, logFile, logger, redactor, setLogLevel } from './logging/logger'
+import {
+  initLogger,
+  LOG_FILES_KEPT,
+  logFile,
+  logger,
+  redactor,
+  setLogLevel,
+  watchLogs
+} from './logging/logger'
 import { openDatabase } from './database/client'
 import { JobMemoryRepository } from './database/repositories/job-memory.repository'
 import { JobMemoryService } from './memory/job-memory.service'
@@ -13,8 +21,11 @@ import { artworkProtocolHandler } from './media-context/artwork-protocol'
 import { createMediaContextModule } from './media-context/create-media-context-module'
 import { createSubtitleSourceModule } from './subtitle-sources/create-subtitle-source-module'
 import { join } from 'node:path'
-import { emitToRenderers } from './ipc/events'
+import { createEventBus } from './events/event-bus'
+import { forwardToRenderers } from './ipc/events'
 import { registerIpc } from './ipc/register'
+import { createOperations } from './operations'
+import { electronOpener } from './platform/electron-ports'
 import { paths } from './config/paths'
 import { appUserModelId } from './config/app-identity'
 import { createSidecarModule } from './sidecars/create-sidecar-manager'
@@ -31,7 +42,13 @@ import { createMainWindow } from './window/create-main-window'
 import { ActivityNotifier } from './notifications/activity-notifier'
 import { createNotificationService } from './notifications/create-notifications'
 
-initLogger({ emitEntries: (batch) => emitToRenderers('logs:entry', batch) })
+// Push events: modules emit on the bus; the Electron adapter forwards them to every window.
+const events = createEventBus({
+  onListenerError: (err, channel) => logger.ipc.error(`event listener failed: ${channel}`, err)
+})
+forwardToRenderers(events)
+
+initLogger({ emitEntries: (batch) => events.emit('logs:entry', batch) })
 
 // TMDB artwork, served from the disk cache (CSP: `img-src bakasub-media:`). Must be registered
 // before `ready`.
@@ -92,8 +109,8 @@ if (!app.requestSingleInstanceLock()) {
         // 7za precisa estar fora do asar (ver asarUnpack).
         sevenZipPath: path7za.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1'),
         consent: new NativeConsentGate(appLanguage),
-        emitProgress: (p) => emitToRenderers('sidecars:progress', p),
-        emitChanged: () => emitToRenderers('sidecars:changed', null),
+        emitProgress: (p) => events.emit('sidecars:progress', p),
+        emitChanged: () => events.emit('sidecars:changed', null),
         log: logger.sidecar
       })
       // Remove `.partial-*` e artefatos órfãos de instalações anteriores (best-effort, não bloqueia o boot).
@@ -111,7 +128,7 @@ if (!app.requestSingleInstanceLock()) {
         tools: sidecarModule.manager,
         workRoot: join(paths.cache(), 'jobs'),
         emit: (e) => {
-          emitToRenderers('jobs:progress', e)
+          events.emit('jobs:progress', e)
           notifier.onJobEvent(e)
         },
         mediaContext: mediaContext.service,
@@ -145,6 +162,7 @@ if (!app.requestSingleInstanceLock()) {
 
       const appUpdate = createAppUpdater({
         hasActiveJobs: () => jobModule.jobs.isBusy(),
+        events,
         onStatus: (status) => notifier.onUpdateStatus(status)
       })
       // Avaliado já no boot: no primeiro uso o wizard abre e nada é consultado até ele terminar.
@@ -158,7 +176,7 @@ if (!app.requestSingleInstanceLock()) {
           }),
         log: logger.app
       })
-      registerIpc({
+      const operations = createOperations({
         appInfo: new AppInfoService(),
         appUpdate,
         autoCheck,
@@ -177,8 +195,11 @@ if (!app.requestSingleInstanceLock()) {
         tmdb: mediaContext.tmdb,
         mediaContext: mediaContext.service,
         subtitleSources,
+        logs: { file: logFile, keep: LOG_FILES_KEPT, watch: watchLogs, renderer: logger.renderer },
+        opener: electronOpener,
         language: appLanguage
       })
+      registerIpc(operations)
       openMainWindow()
       // A cada boot: origem, caminho e versão de cada ferramenta vão para o log (sem segurar a janela).
       void sidecarModule.manager

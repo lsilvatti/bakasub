@@ -129,6 +129,21 @@ describe('Logs', () => {
     expect(screen.getByText('Only job: job-1234')).toBeTruthy()
   })
 
+  it('a job with no warnings opens on every line, not on an empty list', async () => {
+    setup(`/logs?job=${JOB_ID}`, {
+      jobTail: [
+        line('translating in 4 lanes', { scope: 'llm', jobId: JOB_ID }),
+        line('chat ok chunk=1', { scope: 'llm', jobId: JOB_ID })
+      ]
+    })
+    const log = await screen.findByRole('log')
+    expect(await within(log).findByText('translating in 4 lanes')).toBeTruthy()
+    expect(within(log).getByText('chat ok chunk=1')).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: 'Level' }).textContent).not.toBe(
+      'Warnings and errors'
+    )
+  })
+
   it('level and area filters work inside the job filter', async () => {
     setup(`/logs?job=${JOB_ID}`)
     const log = await screen.findByRole('log')

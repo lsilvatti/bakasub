@@ -41,11 +41,17 @@ export function LogsPage(): React.JSX.Element {
   const { job } = useSearch({ from: '/shell/logs' })
   const navigate = useNavigate({ from: '/logs' })
   const [live, setLive] = useState(true)
-  // Opened for a job ("Show logs"): what went wrong in it first; the general view starts at info.
-  const [minLevel, setMinLevel] = useState<LogLevel>(job ? 'warn' : 'info')
+  const [minLevel, setMinLevel] = useState<LogLevel>('info')
   const [scope, setScope] = useState<string | null>(null)
   const jobId = job ?? null
   const { entries, loading, error } = useLiveLogs(live, jobId)
+  // Opened for a job ("Show logs"): its warnings and errors first, once its history is in. A job
+  // that went fine has none, and a warning-only view would hide all of its lines.
+  const [levelSetFor, setLevelSetFor] = useState<string | null>(null)
+  if (jobId && !loading && levelSetFor !== jobId) {
+    setLevelSetFor(jobId)
+    setMinLevel(entries.some((e) => e.level === 'warn' || e.level === 'error') ? 'warn' : 'info')
+  }
   const shown = entries.filter((e) => matchesLog(e, { minLevel, scope, jobId }))
   const scopes = [...new Set(entries.map((e) => e.scope))].sort()
   const bottom = useRef<HTMLDivElement>(null)

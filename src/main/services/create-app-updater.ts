@@ -1,6 +1,6 @@
 import { app } from 'electron'
 import { autoUpdater, CancellationToken } from 'electron-updater'
-import { emitToRenderers } from '../ipc/events'
+import type { EventBus } from '../events/event-bus'
 import { logger } from '../logging/logger'
 import { shutdown } from './shutdown-coordinator'
 import type { AppUpdateStatus } from '../../shared/ipc-contract'
@@ -9,6 +9,7 @@ import { AppUpdater, type UpdaterLike } from './app-updater'
 /** Liga o `AppUpdater` ao electron-updater real. Só o composition root importa este arquivo. */
 export function createAppUpdater(deps: {
   hasActiveJobs: () => boolean
+  events: Pick<EventBus, 'emit'>
   /** Cada transição, além do renderer (ex.: notificação nativa de versão nova). */
   onStatus?: (status: AppUpdateStatus) => void
 }): AppUpdater {
@@ -20,7 +21,7 @@ export function createAppUpdater(deps: {
     platform: process.platform,
     appImagePath: process.env['APPIMAGE'],
     emit: (status) => {
-      emitToRenderers('app:update-state', status)
+      deps.events.emit('app:update-state', status)
       deps.onStatus?.(status)
     },
     hasActiveJobs: deps.hasActiveJobs,

@@ -26,7 +26,10 @@ src/
   main/
     config/        paths (userData), remote URLs
     database/      client (WAL, migrate on boot), schema/, repositories/
-    ipc/           create-handler (sender check + Zod), register, per-domain handlers/
+    operations/    transport-free operations, one file per domain; registry, runner (Zod + envelope), ports
+    ipc/           IPC adapter: create-handler (sender check), register, events (bus -> windows)
+    events/        EventBus: push events emitted by the modules, consumed by each transport
+    platform/      Electron implementations of the ports (FilePicker, ExternalOpener)
     logging/       electron-log (scopes: app, db, ipc, sidecar, llm, jobs, renderer)
     services/      shutdown-coordinator, app-info, app-update, native consent dialog
     sidecars/      sidecar module (no `electron` dependency, testable in plain Node)
@@ -53,7 +56,7 @@ docs/              detailed system flows
 
 ## Main flows
 
-- **IPC**: `src/shared/ipc-contract.ts` is the single source of truth for channels, payloads and `window.api`. The preload only exposes channels listed in `INVOKE_CHANNELS`/`EVENT_CHANNELS` and never the raw `ipcRenderer`. Every handler goes through `createHandler`, which rejects untrusted `senderFrame`s, validates input with Zod and returns a `{ ok, data } | { ok: false, error }` envelope. See [`ipc.md`](./ipc.md).
+- **IPC**: `src/shared/ipc-contract.ts` is the single source of truth for channels, payloads and `window.api`. The preload only exposes channels listed in `INVOKE_CHANNELS`/`EVENT_CHANNELS` and never the raw `ipcRenderer`. The logic of each channel is an operation in `src/main/operations/` (`(payload, ctx) => result` with a Zod schema, no `electron` import); native dialogs and the OS shell come through injected ports (`FilePicker`, `ExternalOpener`). IPC is a thin adapter: `createHandler` rejects untrusted `senderFrame`s and hands the payload to `runOperation`, which validates it and returns a `{ ok, data } | { ok: false, error }` envelope. Push events go through an `EventBus` that the Electron adapter forwards to the windows. This split is what lets a headless host (Docker) expose the same operations over HTTP. See [`ipc.md`](./ipc.md).
 - **Graceful shutdown**: `ShutdownCoordinator` runs disposers in LIFO order with a global timeout on `before-quit` and on `SIGINT`/`SIGTERM`. It aborts running jobs first (marking them `interrupted`), then releases sidecar child processes (SIGTERM → SIGKILL), the Job Memory writes and the database (`wal_checkpoint(TRUNCATE)`).
 - **Subtitle parsing**: lossless AST per format; only text nodes go to the LLM. See [`parsing.md`](./parsing.md).
 - **Translation**: chunking, structured JSON, validation, retries, termbase. See [`llm.md`](./llm.md), [`rate-limits.md`](./rate-limits.md) and [`presets.md`](./presets.md).

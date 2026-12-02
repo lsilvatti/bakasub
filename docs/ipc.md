@@ -6,31 +6,58 @@ Source of truth: [`src/shared/ipc-contract.ts`](../src/shared/ipc-contract.ts). 
 
 `src/main/window/create-main-window.ts`: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `webSecurity: true`. `will-navigate` is blocked (except the dev server origin) and `window.open` only forwards `http(s)` URLs to `shell.openExternal`.
 
+## Operations and transports
+
+The logic behind each channel lives in an **operation** (`src/main/operations/`), not in the IPC layer. IPC is one thin adapter over them; the HTTP server of the Docker version will be another.
+
+```
+src/main/operations/
+  operation.ts         Operation<C> = { channel, input?: ZodType, handle(payload, ctx) }
+  run-operation.ts     Zod parse + envelope + AppError mapping (shared by every transport)
+  registry.ts          OperationRegistry: one operation per channel, duplicates refused
+  ports.ts             FilePicker, ExternalOpener (what only the host can do)
+  <domain>.operations.ts   one factory per domain: (deps) => AnyOperation[]
+  index.ts             createOperations(deps): the composition root of the operations
+```
+
+- An operation is `(payload, ctx) => result`, typed by `IpcInvokeContract[channel]`. It never imports `electron`: `registry.test.ts` loads the whole registry with `electron` mocked to throw, so a direct or transitive import fails the suite. It also checks the registry covers `INVOKE_CHANNELS` exactly.
+- **Ports.** Native dialogs and the OS shell sit behind interfaces implemented in `src/main/platform/electron-ports.ts`:
+  - `FilePicker` (`openFiles`, `openDirectory`, `saveFile`; cancel resolves to `[]`/`null`) comes in `ctx.files`, built per call, because a dialog is modal to the window that asked. Used by `dialog:*`, `presets:export`/`presets:import` and `logs:export`.
+  - `ExternalOpener` (`openUrl`, `openPath`, `showItemInFolder`) is a process-wide dependency. Used by `app:open-external`, `logs:open-folder` and `jobs:reveal`.
+  - `LogAccess` (`logs.operations.ts`) hands the log operations the file path, the live-feed switch and the renderer scope, so they do not load the Electron logger.
+- Paths picked through a port are still validated by the operation (`path-guard`, `realpath`, size limits): a host's picker is not trusted to filter.
+- Secrets typed by the user are registered with the redactor from `logging/secrets.ts`, which has no Electron dependency (`logging/logger.ts` re-exports it).
+
 ## Request/response (`invoke`)
 
 ```
 React hook ──► window.api.<domain>.<method>()          (preload, typed by BakaSubApi)
           ──► ipcRenderer.invoke(channel, payload)      (channel checked against INVOKE_CHANNELS)
-          ──► ipcMain.handle ── createHandler
+          ──► ipcMain.handle ── createHandler(operation)          IPC adapter
                  1. isTrustedSender(event.senderFrame.url)   dev: ELECTRON_RENDERER_URL prefix, prod: file://
-                 2. options.input.safeParse(raw)             Zod; INVALID_INPUT on failure
-                 3. options.handle(payload, event)
-                 4. envelope: { ok: true, data } | { ok: false, error: { code, message } }
+                 2. ctx = { files: FilePicker over the sender's window }
+                 3. runOperation(op, raw, ctx)
+                      a. op.input.safeParse(raw)              Zod; INVALID_INPUT on failure
+                      b. op.handle(payload, ctx)
+                      c. envelope: { ok: true, data } | { ok: false, error: { code, message } }
           ──► unwrap() in the renderer throws IpcCallError ──► TanStack Query error state
 ```
 
 - `AppError` (see `src/main/errors.ts`) is mapped to its stable `code`; any other exception becomes `INTERNAL` and is logged with the `ipc` scope.
-- The renderer never receives the Electron `event` object nor `ipcRenderer`.
+- The renderer never receives the Electron `event` object nor `ipcRenderer`, and operations never see it either.
+- `registerIpc(registry)` (`src/main/ipc/register.ts`) calls `createHandler` once per operation of the registry built in `src/main/index.ts`.
 
 ## Push events (main → renderer)
 
-`emitToRenderers(channel, payload)` (`src/main/ipc/events.ts`) sends to every live window. The preload exposes `window.api.events.on(channel, listener)`, which validates the channel against `EVENT_CHANNELS` and returns an unsubscribe function. Channels: `sidecars:progress`, `sidecars:changed`, `app:update-state`, `jobs:progress`, `logs:entry` and `app:navigate` (a click on a native notification, see [`notifications.md`](./notifications.md)).
+Modules emit on an `EventBus` (`src/main/events/event-bus.ts`): `emit(channel, payload)` typed by `IpcEventContract`, `subscribe(listener)` returning an unsubscribe function. The bus is synchronous and in memory; a listener that throws is logged (`ipc` scope) and skipped, so it never breaks the job or updater that emitted. The bus is created in `src/main/index.ts` and handed to the producers (logger feed, sidecar module, job module, `createAppUpdater({ events })`). The Electron adapter `forwardToRenderers(bus)` (`src/main/ipc/events.ts`) sends every event to every live window.
+
+`app:navigate` is the exception: it targets the one window a notification click just revealed, and waits for `did-finish-load` when that window is new, so `create-notifications.ts` sends it on that window directly instead of through the bus. The preload exposes `window.api.events.on(channel, listener)`, which validates the channel against `EVENT_CHANNELS` and returns an unsubscribe function. Channels: `sidecars:progress`, `sidecars:changed`, `app:update-state`, `jobs:progress`, `logs:entry` and `app:navigate` (a click on a native notification, see [`notifications.md`](./notifications.md)).
 
 ## Adding a channel
 
 1. Add the entry to `IpcInvokeContract` (or `IpcEventContract`) and to the matching allowlist array.
 2. Add the method to `BakaSubApi` and wire it in `src/preload/index.ts`.
-3. Create or extend a file in `src/main/ipc/handlers/` calling `createHandler(channel, { input?, handle })`, and register it in `src/main/ipc/register.ts`.
+3. Add a `defineOperation(channel, { input?, handle })` to the matching `src/main/operations/<domain>.operations.ts` (a new domain: a new factory, spread into `createOperations` in `operations/index.ts`). Anything native goes through a port, never an `electron` import. IPC needs no change: `registerIpc` exposes every operation of the registry.
 4. Consume it from a hook in `src/renderer/src/hooks/` using `unwrap()`.
 
 ## Current channels
@@ -91,7 +118,7 @@ React hook ──► window.api.<domain>.<method>()          (preload, typed by 
 
 ## Error codes
 
-`NETWORK`, `INVALID_MANIFEST`, `CHECKSUM_MISMATCH`, `EXTRACT_FAILED`, `PROBE_FAILED`, `PROCESS_TIMEOUT`, `UNSUPPORTED_PLATFORM`, `SIDECAR_BUSY`, `SIDECAR_MISSING`, `FFMPEG_MISSING` (see [`jobs.md`](./jobs.md#mp4-sources)), `UNKNOWN_TOOL`, `CANCELLED`, `MEMORY_BUSY` (prune while a job is running), `LLM_AUTH`, `LLM_CREDITS`, `LLM_BAD_REQUEST`, `LLM_UNAVAILABLE`, `LLM_UNKNOWN_MODEL`, `LLM_TOO_MANY_FAILURES` (translation layer, see [`llm.md`](./llm.md)), `INVALID_PATH`, `DISK_FULL`, `INVALID_INPUT`, `INVALID_SUBTITLE`, `CLEANUP_REMOVED_ALL` (see [`jobs.md`](./jobs.md#subtitle-cleanup-cleanup)), `MEDIA_TOOL_FAILED`, `PRESET_NOT_FOUND`, `PRESET_NAME_TAKEN`, `PRESET_IN_USE`, `PRESET_READ_ONLY`, `MODEL_NOT_SET`, `TARGET_LANG_NOT_SET`, `OPENSUBTITLES_KEY_MISSING`, `OPENSUBTITLES_AUTH`, `OPENSUBTITLES_QUOTA`, `OPENSUBTITLES_UNAVAILABLE` (see [`subtitle-sources.md`](./subtitle-sources.md)), `SETTINGS_CONFLICT`, `TMDB_AUTH`, `TMDB_KEY_MISSING`, `URL_NOT_ALLOWED`, `UPDATE_UNSUPPORTED`, `UPDATE_NOT_READY`, `UPDATE_JOBS_ACTIVE` (auto-update, see below), `INVALID_PRESET_FILE`, `JOB_NOT_FOUND`, `JOB_INVALID_STATE`, `BATCH_NOT_FOUND` (jobs, see [`jobs.md`](./jobs.md)), plus `FORBIDDEN`, `INVALID_INPUT`, `INTERNAL` from `createHandler`.
+`NETWORK`, `INVALID_MANIFEST`, `CHECKSUM_MISMATCH`, `EXTRACT_FAILED`, `PROBE_FAILED`, `PROCESS_TIMEOUT`, `UNSUPPORTED_PLATFORM`, `SIDECAR_BUSY`, `SIDECAR_MISSING`, `FFMPEG_MISSING` (see [`jobs.md`](./jobs.md#mp4-sources)), `UNKNOWN_TOOL`, `CANCELLED`, `MEMORY_BUSY` (prune while a job is running), `LLM_AUTH`, `LLM_CREDITS`, `LLM_BAD_REQUEST`, `LLM_UNAVAILABLE`, `LLM_UNKNOWN_MODEL`, `LLM_TOO_MANY_FAILURES` (translation layer, see [`llm.md`](./llm.md)), `INVALID_PATH`, `DISK_FULL`, `INVALID_INPUT`, `INVALID_SUBTITLE`, `CLEANUP_REMOVED_ALL` (see [`jobs.md`](./jobs.md#subtitle-cleanup-cleanup)), `MEDIA_TOOL_FAILED`, `PRESET_NOT_FOUND`, `PRESET_NAME_TAKEN`, `PRESET_IN_USE`, `PRESET_READ_ONLY`, `MODEL_NOT_SET`, `TARGET_LANG_NOT_SET`, `OPENSUBTITLES_KEY_MISSING`, `OPENSUBTITLES_AUTH`, `OPENSUBTITLES_QUOTA`, `OPENSUBTITLES_UNAVAILABLE` (see [`subtitle-sources.md`](./subtitle-sources.md)), `SETTINGS_CONFLICT`, `TMDB_AUTH`, `TMDB_KEY_MISSING`, `URL_NOT_ALLOWED`, `UPDATE_UNSUPPORTED`, `UPDATE_NOT_READY`, `UPDATE_JOBS_ACTIVE` (auto-update, see below), `INVALID_PRESET_FILE`, `JOB_NOT_FOUND`, `JOB_INVALID_STATE`, `BATCH_NOT_FOUND` (jobs, see [`jobs.md`](./jobs.md)), plus `FORBIDDEN` from `createHandler` and `INVALID_INPUT`, `INTERNAL` from `runOperation`.
 
 ## Auto-update contract (frozen)
 

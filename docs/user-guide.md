@@ -4,7 +4,7 @@ How to use BakaSub day to day. For installation see the [README](../README.md); 
 
 ## The sidebar
 
-In the order you use it: **Translate**, **Queue**, **Extract**, **Mux**, **Presets**, **Models** and **Settings**. The number beside Queue counts the jobs that need you (waiting for your go-ahead, failed or interrupted); it is not there when nothing does. Languages is part of Settings → Translation, and the logs open from Settings → About and from **Show logs** in a job. From a job, the logs open filtered on that job's warnings and errors; change the level to see everything. Old links to the former Languages page still open Settings → Translation.
+In the order you use it: **Translate**, **Queue**, **Extract**, **Mux**, **Presets**, **Models** and **Settings**. The number beside Queue counts the jobs that need you (waiting for your go-ahead, failed or interrupted); it is not there when nothing does. Languages is part of Settings → Translation, and the logs open from Settings → About and from **Show logs** in a job. From a job, the logs open on that job's warnings and errors when it has any, otherwise on all of its lines; change the level to see everything. Old links to the former Languages page still open Settings → Translation.
 
 ## Concepts
 

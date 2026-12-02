@@ -21,7 +21,7 @@ import { openTestDatabase } from '../database/test-db'
 import { AppError } from '../errors'
 import { fileArtifact, type Artifacts } from './artifacts'
 import { currentJobId } from '../logging/job-context'
-import { JobManager } from './job-manager'
+import { JobManager, type JobManagerDeps } from './job-manager'
 import { StepFailure, type RunHooks, type RunOutcome } from './job-runner'
 import type { JobSpec } from './job-spec'
 
@@ -41,6 +41,8 @@ let workRoot: string
 let pending: Pending[]
 let events: JobProgressEvent[]
 let concurrency: number
+/** Every line the manager logs, with the job id logging would file it under. */
+let logged: { msg: string; jobId: string | undefined }[]
 let repo: JobRepository
 let manager: JobManager
 let ids: number
@@ -65,6 +67,7 @@ beforeEach(async () => {
   writeFileSync(join(root, 'a.srt'), '1\n00:00:01,000 --> 00:00:02,000\nHi\n')
   pending = []
   events = []
+  logged = []
   concurrency = 2
   ids = 0
   repo = new JobRepository(t.db)
@@ -89,7 +92,13 @@ beforeEach(async () => {
     workRoot,
     concurrency: async () => concurrency,
     emit: (e) => events.push(e),
-    newId: () => `job-${++ids}`
+    newId: () => `job-${++ids}`,
+    log: Object.fromEntries(
+      (['info', 'warn', 'error'] as const).map((level) => [
+        level,
+        (msg: unknown) => logged.push({ msg: String(msg), jobId: currentJobId() })
+      ])
+    ) as unknown as JobManagerDeps['log']
   })
   await manager.init()
 })
@@ -228,6 +237,16 @@ describe('JobManager', () => {
     )
     await tick()
     expect((await manager.get('job-1')).error).toEqual({ code: 'INTERNAL', message: 'bug' })
+  })
+
+  it('a linha de falha do job fica no log do job', async () => {
+    await manager.create(req())
+    await tick()
+    pending[0].reject(
+      new StepFailure('translate', new AppError('LLM_AUTH', 'x'), { outputs: [], warnings: [] })
+    )
+    await until(async () => (await manager.get('job-1')).status === 'failed')
+    expect(logged).toContainEqual({ msg: 'job job-1 failed: LLM_AUTH x', jobId: 'job-1' })
   })
 
   it('remove só terminais, apagando o workdir', async () => {

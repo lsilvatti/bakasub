@@ -6,14 +6,13 @@ import { currentJobId } from './job-context'
 import { serializeEntry, toLogEntry } from './log-entry'
 import { rotateLogs } from './log-files'
 import { LogStream } from './log-stream'
-import { Redactor } from './redact'
+import { redactor } from './secrets'
 
 /** Files kept in total: `main.log` + `main.1.log` … `main.4.log`. */
 export const LOG_FILES_KEPT = 5
 const MAX_LOG_BYTES = 5 * 1024 * 1024
 
-/** Every secret the app holds is registered here (vault values) and masked in every transport. */
-export const redactor = new Redactor()
+export { redactor }
 
 let stream: LogStream | null = null
 

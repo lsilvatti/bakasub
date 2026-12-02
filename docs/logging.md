@@ -12,7 +12,7 @@
 
 ## Job id on every line
 
-`JobManager` runs each job inside `runWithJob(id, …)` (`AsyncLocalStorage`). The electron-log hook runs synchronously inside the log call, reads `currentJobId()` and stores it on the message, so everything logged while a job runs (LLM retries, sidecar stderr, memory writes) carries `jobId` without passing a logger through the modules.
+`JobManager` runs each job inside `runWithJob(id, …)` (`AsyncLocalStorage`). The electron-log hook runs synchronously inside the log call, reads `currentJobId()` and stores it on the message, so everything logged while a job runs (LLM retries, sidecar stderr, memory writes) carries `jobId` without passing a logger through the modules. The outcome callbacks (`finish`, `pause`, `fail`) are attached outside that call, so they run inside `runWithJob` again: the `job … failed` line belongs to the job too.
 
 ## Secrets
 
