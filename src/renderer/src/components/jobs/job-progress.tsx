@@ -5,12 +5,10 @@ import { WaitLabel } from '@renderer/components/common/wait-label'
 import { Progress } from '@renderer/components/ui/tabs'
 import { formatUsd } from '@renderer/lib/format'
 import { etaText, remainingMs } from './eta'
-import { TranslationTimeline } from './translation-timeline'
 
 /**
- * How much is left: step, lines done and time remaining, cost so far, the bar and any wait.
- * During translation the bar is the episode split into lanes, each filling on its own
- * (`TranslationTimeline`); otherwise it is a plain bar. `now` is injectable so the estimate can be tested.
+ * How much is left: step, lines done and time remaining, cost so far, one continuous bar, and
+ * any wait. `now` is injectable so the estimate can be tested.
  */
 export function JobProgress({ job, now }: { job: Job; now?: number }): React.JSX.Element {
   const { t, i18n } = useTranslation()
@@ -49,12 +47,11 @@ export function JobProgress({ job, now }: { job: Job; now?: number }): React.JSX
           </span>
         ) : null}
       </div>
-      {tr?.timeline && !queued ? (
-        <TranslationTimeline
-          timeline={tr.timeline}
-          done={tr.done}
-          label={t('jobs.progressLabel')}
-          valueText={t('jobs.lines', { done: tr.done, count: tr.total })}
+      {tr && !queued ? (
+        <Progress
+          value={fraction}
+          aria-label={t('jobs.progressLabel')}
+          aria-valuetext={t('jobs.lines', { done: tr.done, count: tr.total })}
         />
       ) : (
         <Progress value={queued ? 0 : fraction} aria-label={t('jobs.status.running')} />
