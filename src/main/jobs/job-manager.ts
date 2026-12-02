@@ -182,6 +182,20 @@ export class JobManager {
     return (await this.deps.repo.list()).map(toDto)
   }
 
+  /** Colunas leves de todos os jobs para métricas da API read-only. */
+  statsRows(): Promise<Pick<JobRow, 'status' | 'progress' | 'result'>[]> {
+    return this.deps.repo.statsRows()
+  }
+
+  /** Página de jobs mais recentes (sem expor `JobManager` interno à camada HTTP). */
+  listPage(opts: {
+    limit: number
+    offset: number
+    status?: JobStatus
+  }): Promise<{ total: number; rows: JobRow[] }> {
+    return this.deps.repo.listPage(opts)
+  }
+
   async get(id: string): Promise<Job> {
     return toDto(await this.row(id))
   }

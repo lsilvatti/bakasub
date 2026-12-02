@@ -55,6 +55,7 @@ describe('headless server', () => {
   let server: RunningServer
   let cookie: string
   let generatedToken: string
+  let readKey: string
   const lines: string[] = []
 
   const invoke = async <T>(
@@ -163,8 +164,9 @@ describe('headless server', () => {
     )
     expect(rotStatus).toBe(200)
     if (!rotated.ok) throw new Error(rotated.error.message)
+    readKey = rotated.data.key
     expect(rotated.data.present).toBe(true)
-    expect(rotated.data.key.startsWith('bsk_')).toBe(true)
+    expect(readKey.startsWith('bsk_')).toBe(true)
 
     const [uiWithReadKey] = await invoke('jobs:list', undefined, {
       'x-api-key': rotated.data.key
@@ -282,6 +284,46 @@ describe('headless server', () => {
     const statuses = frames.map((f) => (f.data as JobProgressEvent).status)
     expect(statuses).toContain('running')
     expect(statuses.at(-1)).toBe('failed')
+  })
+
+  it('serves read-only dashboard routes under /api/v1 with x-api-key', async () => {
+    const unauth = await fetch(`${server.url}/api/v1/stats`)
+    expect(unauth.status).toBe(401)
+
+    const headers = { 'x-api-key': readKey }
+    const health = await fetch(`${server.url}/api/v1/health`, { headers })
+    expect(health.status).toBe(200)
+    expect(await health.json()).toMatchObject({
+      status: 'ok',
+      version: '9.9.9',
+      database: 'ok',
+      busy: false
+    })
+
+    const stats = await fetch(`${server.url}/api/v1/stats`, { headers })
+    expect(stats.status).toBe(200)
+    expect(await stats.json()).toMatchObject({
+      totalJobs: 1,
+      activeJobs: 0,
+      queuedJobs: 0,
+      failedJobs: 1,
+      cacheHitRate: 0,
+      totalCostUsd: 0
+    })
+
+    const jobsRes = await fetch(`${server.url}/api/v1/jobs?limit=5&offset=0`, { headers })
+    expect(jobsRes.status).toBe(200)
+    const jobsPage = (await jobsRes.json()) as {
+      total: number
+      items: { source: string; status: string; errorCode: string | null }[]
+    }
+    expect(jobsPage.total).toBe(1)
+    expect(jobsPage.items[0]).toMatchObject({
+      source: 'bad-video.mkv',
+      status: 'failed',
+      errorCode: 'SIDECAR_MISSING'
+    })
+    expect(JSON.stringify(jobsPage)).not.toContain(dir)
   })
 
   it('logs JSON lines to stdout and the log file, through the shared logger', async () => {

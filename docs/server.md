@@ -1,6 +1,6 @@
 # Headless server
 
-`src/server/` runs BakaSub without Electron: the same main modules as the desktop, exposed over HTTP + Server-Sent Events. It is the base of the Docker version (epic #49) and serves the same React UI in the browser (#45), protected by admin session cookies and a read-only dashboard API key (#46). Read-only dashboard routes and the Dockerfile follow in #47 and #48.
+`src/server/` runs BakaSub without Electron: the same main modules as the desktop, exposed over HTTP + Server-Sent Events. It is the base of the Docker version (epic #49) and serves the same React UI in the browser (#45), protected by admin session cookies and a read-only dashboard API key (#46), plus the read-only `/api/v1` endpoints for dashboards ([api.md](./api.md)). The Dockerfile follows in #48.
 
 ## Build and run
 
@@ -67,7 +67,7 @@ BakaSub is **single-tenant**: there are no per-user accounts or fine-grained rol
    - Required for `/api/invoke/*`, `/api/events`, `/api/fs/list`, and `/artwork/*`.
    - `GET /healthz`, `/api/auth/session`, `/api/auth/login`, `/api/auth/logout`, and the static frontend bundle (`/`, `/assets/*`) are public so health checks and the login screen work.
 2. **Read-only dashboard API key:** generated/rotated in **Settings → Keys** (`server.apiKey` in the vault). Accepted in `x-api-key` or `Authorization: Bearer <key>`.
-   - Authorizes only routes explicitly tagged as `readonly` (dashboard endpoints in #47).
+   - Authorizes only routes explicitly tagged as `readonly` (`/api/v1/*`, see [api.md](./api.md)).
    - Rejected with `403 FORBIDDEN` on UI/control routes (`/api/invoke/*`, `/api/events`, `/api/fs/list`, `/artwork/*`).
 
 ### Protections & boundaries
@@ -92,6 +92,7 @@ BakaSub serves plain HTTP and does **not** terminate TLS itself. When exposing t
 All bodies are JSON. Authentication (`auth.ts`) runs in an `onRequest` hook; unauthenticated requests receive `401 UNAUTHORIZED`, invalid keys receive `401`, and read-only keys on UI routes receive `403 FORBIDDEN`.
 
 - `GET /healthz` → `{ "status": "ok", "version": "1.1.0" }` (public).
+- `GET /api/v1/{health,stats,jobs}` — read-only dashboard API authenticated by `x-api-key` or `Authorization: Bearer` (see [api.md](./api.md)).
 - `GET /api/auth/session` → `{ ok: true, data: { authenticated: boolean } }` (public).
 - `POST /api/auth/login` — `{ token }` → sets `bakasub_session` cookie (`HttpOnly; SameSite=Lax; Path=/`) (public, rate-limited).
 - `POST /api/auth/logout` — clears the session cookie (public).

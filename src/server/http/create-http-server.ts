@@ -16,6 +16,7 @@ import {
 } from '../../shared/ipc-contract'
 import { EventStreams } from './event-stream'
 import { registerAuth, type AuthOptions } from './auth'
+import type { ReadRouteRegistry } from './read-route-registry'
 
 export interface HttpServerOptions {
   operations: OperationRegistry
@@ -31,6 +32,8 @@ export interface HttpServerOptions {
   /** Authentication, session cookies, rate limiting, and Origin/CORS policy. */
   auth?: AuthOptions
   heartbeatMs?: number
+  /** Versioned read-only routes mounted under `/api/v1` via `ReadRouteRegistry`. */
+  readRoutes?: ReadRouteRegistry
   /** Extra routes (web UI, volume browser, artwork), registered after the API. */
   routes?: (app: FastifyInstance) => Promise<void>
 }
@@ -136,6 +139,8 @@ export function createHttpServer(o: HttpServerOptions): FastifyInstance {
       streams.attach(reply.raw, parseChannels(req.query.channels))
     }
   )
+
+  if (o.readRoutes) o.readRoutes.mount(app, '/api/v1')
 
   if (o.routes) void app.register(o.routes)
 

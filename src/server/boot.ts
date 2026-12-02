@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
@@ -11,6 +12,7 @@ import { ShutdownCoordinator } from '../main/services/shutdown-coordinator'
 import type { AppInfo } from '../shared/ipc-contract'
 import type { ServerConfig } from './config'
 import { createHttpServer } from './http/create-http-server'
+import { createApiV1Routes } from './http/api-v1'
 import { NodeLogSink } from './logging/node-log-sink'
 import { EnvConsentGate } from './platform/env-consent'
 import { assertAllowedPaths } from './files/path-policy'
@@ -154,6 +156,20 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
 
     const adminToken = await resolveAdminToken(config.adminToken, core.vault)
 
+    const readRoutes = createApiV1Routes({
+      version: o.version,
+      jobs: core.jobs.jobs,
+      memory: core.memory,
+      dbPing: async () => {
+        try {
+          await core.database.db.get(sql`SELECT 1 AS ok`)
+          return true
+        } catch {
+          return false
+        }
+      }
+    })
+
     const http = createHttpServer({
       operations,
       events,
@@ -169,6 +185,7 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
         corsOrigins: config.corsOrigins
       },
       heartbeatMs: o.heartbeatMs,
+      readRoutes,
       routes: (app) =>
         registerWebRoutes(app, {
           webDir: config.webDir,
