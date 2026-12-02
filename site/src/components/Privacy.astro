@@ -1,5 +1,4 @@
 ---
-import Icon from './Icon.astro'
 import SectionHeader from './SectionHeader.astro'
 import { privacyPoints, privacySent } from '../data/features'
 import { useTranslations, links, type Locale } from '../i18n'
@@ -17,7 +16,6 @@ const t = useTranslations(locale)
       <SectionHeader
         id="privacy-title"
         align="start"
-        kicker={t('privacy.kicker')}
         title={t('privacy.title')}
         lead={t('privacy.lead')}
       />
@@ -25,9 +23,6 @@ const t = useTranslations(locale)
         {
           privacyPoints.map((point) => (
             <li class="flex gap-4 sm:flex-col lg:flex-row xl:flex-col">
-              <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
-                <Icon name={point.icon} class="size-5" />
-              </span>
               <div>
                 <h3 class="font-semibold tracking-tight">{t(point.title)}</h3>
                 <p class="mt-1.5 text-sm leading-relaxed text-pretty text-muted-foreground">{t(point.body)}</p>

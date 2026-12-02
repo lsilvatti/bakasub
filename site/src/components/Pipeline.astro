@@ -18,16 +18,16 @@ const last = pipelineSteps.length - 1
   aria-labelledby="pipeline-title"
 >
   <div class="mx-auto max-w-6xl">
-    <SectionHeader id="pipeline-title" kicker={t('pipeline.kicker')} title={t('pipeline.title')} lead={t('pipeline.lead')} />
+    <SectionHeader id="pipeline-title" title={t('pipeline.title')} lead={t('pipeline.lead')} />
 
     <ol class="mt-12 grid gap-4 sm:mt-16 md:grid-cols-3 md:gap-10" role="list">
       {
         pipelineSteps.map((step, index) => (
-          <li class="relative flex flex-col items-center rounded-xl border border-border bg-background p-6 text-center">
+          <li class="relative flex flex-col items-start rounded-xl border border-border bg-background p-6">
             <span class="step-badge relative inline-flex size-16 items-center justify-center rounded-2xl text-primary-foreground">
               <Icon name={step.icon} class="size-8" />
             </span>
-            <p class="mt-5 font-mono text-xs tracking-[0.16em] text-secondary-foreground uppercase">
+            <p class="mt-5 text-sm text-secondary-foreground">
               {t('pipeline.stepLabel')} {index + 1}
             </p>
             <h3 class="mt-1 text-xl font-semibold tracking-tight">{t(step.title)}</h3>
@@ -59,7 +59,6 @@ const last = pipelineSteps.length - 1
 <style>
   .step-badge {
     background: var(--brand-gradient);
-    box-shadow: 0 10px 30px -10px var(--primary);
   }
 
   /* Arrow between steps: below the card when stacked, in the gap when side by side. */

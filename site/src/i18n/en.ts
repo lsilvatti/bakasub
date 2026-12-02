@@ -13,7 +13,6 @@ export const en = {
   'nav.githubLabel': 'BakaSub on GitHub',
   'nav.primary': 'Main',
   'nav.language': 'Language',
-  'hero.kicker': 'AI subtitle translator',
   'hero.titleStrong': 'Extract, translate with AI and mux',
   'hero.titleRest': 'the subtitles of your .mkv and .mp4 videos.',
   'hero.lead':
@@ -35,6 +34,9 @@ export const en = {
   // Placeholders: {index}, {total}.
   'carousel.slide': '{index} of {total}',
   'carousel.goTo': 'Show screenshot {index}',
+  'carousel.zoomHint': 'Click a screenshot to see it at full size.',
+  'carousel.zoomLabel': 'Screenshot at full size',
+  'carousel.close': 'Close',
   'carousel.placeholder': 'Screenshot coming soon.',
   'screenshots.wizard.caption': 'Translation wizard',
   'screenshots.wizard.alt': 'The translation wizard picking a subtitle track from an .mkv file.',
@@ -52,7 +54,6 @@ export const en = {
   'footer.releases': 'All releases',
   'footer.coffee': 'Buy me a coffee',
   'footer.source': 'Source code',
-  'features.kicker': 'What it does',
   'features.title': 'Built around the subtitle file, not just the text',
   'features.lead':
     'Translates .srt, .ass, .ssa and .vtt with any model from OpenRouter, and handles the video around them.',
@@ -79,7 +80,6 @@ export const en = {
   'features.privacy.title': 'No account, no telemetry',
   'features.privacy.body':
     'Your key, cache and logs stay on your machine. The video is never uploaded.',
-  'pipeline.kicker': 'How it works',
   'pipeline.title': 'Three steps, one job',
   'pipeline.lead':
     'Use each step on its own or run them all in one go. A subtitle file alone goes straight to translation.',
@@ -93,7 +93,6 @@ export const en = {
   'pipeline.remux.body':
     'Embed the translated track in a new MKV, keeping the other tracks and the attached fonts. Or just save the subtitle file.',
   'pipeline.stepLabel': 'Step',
-  'privacy.kicker': 'Privacy',
   'privacy.title': 'Your machine, your key, your files',
   'privacy.lead':
     'BakaSub is a desktop app, not a service. There is nothing to sign up for and nothing reports back to the author.',
