@@ -41,7 +41,8 @@ export function LogsPage(): React.JSX.Element {
   const { job } = useSearch({ from: '/shell/logs' })
   const navigate = useNavigate({ from: '/logs' })
   const [live, setLive] = useState(true)
-  const [minLevel, setMinLevel] = useState<LogLevel>('info')
+  // Opened for a job ("Show logs"): what went wrong in it first; the general view starts at info.
+  const [minLevel, setMinLevel] = useState<LogLevel>(job ? 'warn' : 'info')
   const [scope, setScope] = useState<string | null>(null)
   const jobId = job ?? null
   const { entries, loading, error } = useLiveLogs(live, jobId)

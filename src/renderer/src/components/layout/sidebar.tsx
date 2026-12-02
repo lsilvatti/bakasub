@@ -3,13 +3,13 @@ import { useTranslation } from 'react-i18next'
 import { NAV } from '@renderer/app/pages'
 import logo from '@renderer/assets/logo.svg'
 import { updatePending, useAppUpdateStatus } from '@renderer/data/app'
-import { jobCounts, useJobs } from '@renderer/data/jobs'
+import { matchesFilter, useJobs } from '@renderer/data/jobs'
 import { cn } from '@renderer/lib/utils'
 
 export function Sidebar(): React.JSX.Element {
   const { t } = useTranslation()
-  const counts = jobCounts(useJobs().data)
-  const queueBadge = counts.running + counts.queued + counts.awaiting
+  // The queue counter is what needs the person (confirm, failed, interrupted), not what is busy.
+  const needsYou = (useJobs().data ?? []).filter((j) => matchesFilter(j, 'attention')).length
   const updateReady = updatePending(useAppUpdateStatus().data)
   const main = NAV.find((n) => n.group === 'main')!
 
@@ -69,16 +69,13 @@ export function Sidebar(): React.JSX.Element {
                     className="size-2 rounded-full bg-primary"
                   />
                 )}
-                {page === 'queue' && queueBadge > 0 && (
+                {page === 'queue' && needsYou > 0 && (
                   <span
-                    className={cn(
-                      'rounded-md px-1.5 text-[11px]',
-                      counts.awaiting
-                        ? 'bg-warning/20 text-warning'
-                        : 'bg-secondary text-muted-foreground'
-                    )}
+                    title={t('nav.needsYou', { count: needsYou })}
+                    aria-label={t('nav.needsYou', { count: needsYou })}
+                    className="rounded-md bg-warning/20 px-1.5 text-[11px] text-warning tabular-nums"
                   >
-                    {queueBadge}
+                    {needsYou}
                   </span>
                 )}
               </Link>

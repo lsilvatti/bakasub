@@ -9,8 +9,9 @@ export const common = {
     queue: 'Queue',
     presets: 'Presets',
     models: 'Models',
-    logs: 'Logs',
-    settings: 'Settings'
+    settings: 'Settings',
+    needsYou_one: '{{count, number}} needs you',
+    needsYou_other: '{{count, number}} need you'
   },
   status: {
     running_one: '{{count, number}} running',

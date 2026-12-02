@@ -12,8 +12,9 @@ export const common: LocaleShape<typeof en> = {
     queue: 'Fila',
     presets: 'Presets',
     models: 'Modelos',
-    logs: 'Logs',
-    settings: 'Configurações'
+    settings: 'Configurações',
+    needsYou_one: '{{count, number}} precisa de você',
+    needsYou_other: '{{count, number}} precisam de você'
   },
   status: {
     running_one: '{{count, number}} em andamento',

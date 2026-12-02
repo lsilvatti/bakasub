@@ -89,14 +89,48 @@ describe('App shell', () => {
     expect(await within(bar).findByText('API key set')).toBeTruthy()
   })
 
-  it('queue badge counts jobs that are active or need the user', async () => {
+  it('sidebar: Translate, Queue, Extract, Mux, Presets, Models, Settings; no Languages or Logs', async () => {
+    setup('/translate')
+    await screen.findByRole('button', { name: 'Select several files' })
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((l) => l.textContent?.trim())
+    ).toEqual(['Translate', 'Queue', 'Extract', 'Mux', 'Presets', 'Models', 'Settings'])
+  })
+
+  it('queue badge counts only what needs the user', async () => {
     setup('/translate', [
       job('a', 'running'),
+      job('b', 'queued'),
       job('d', 'awaiting-confirmation'),
-      job('e', 'failed')
+      job('e', 'failed'),
+      job('f', 'completed')
     ])
     const link = await screen.findByRole('link', { name: /Queue/ })
-    expect(await within(link).findByText('2')).toBeTruthy()
+    const badge = await within(link).findByText('2')
+    expect(badge.getAttribute('aria-label')).toBe('2 need you')
+  })
+
+  it('queue badge is absent while only busy jobs exist', async () => {
+    setup('/translate', [job('a', 'running'), job('b', 'queued')])
+    const bar = await screen.findByRole('contentinfo')
+    await within(bar).findByText(/1 running/)
+    const link = screen.getByRole('link', { name: /Queue/ })
+    expect(link.textContent).toBe('Queue')
+  })
+
+  it('the old /languages link lands on Settings → Translation', async () => {
+    setup('/languages')
+    const tab = await screen.findByRole('tab', { name: 'Translation' })
+    expect(tab.getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('Logs has no sidebar entry but still opens, from Settings → About', async () => {
+    setup('/settings?tab=about')
+    await userEvent.click(await screen.findByRole('link', { name: /logs/i }))
+    expect(await screen.findByRole('heading', { name: 'Logs' })).toBeTruthy()
   })
 
   it('jobs:progress events update the status bar without refetching', async () => {

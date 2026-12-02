@@ -2,6 +2,10 @@
 
 How to use BakaSub day to day. For installation see the [README](../README.md); for problems see [`reporting-issues.md`](./reporting-issues.md).
 
+## The sidebar
+
+In the order you use it: **Translate**, **Queue**, **Extract**, **Mux**, **Presets**, **Models** and **Settings**. The number beside Queue counts the jobs that need you (waiting for your go-ahead, failed or interrupted); it is not there when nothing does. Languages is part of Settings → Translation, and the logs open from Settings → About and from **Show logs** in a job. From a job, the logs open filtered on that job's warnings and errors; change the level to see everything. Old links to the former Languages page still open Settings → Translation.
+
 ## Concepts
 
 - **Job**: one unit of work (extract, translate, mux, or the full pipeline for a video). Jobs run in the background and live in the **Queue**.
@@ -129,7 +133,7 @@ Five tabs. Old links (`cache`, `tools`) and the former Languages page open the t
 - **Translation**: **Translate from** (the languages you expect in video tracks, in order: the first match is the source when a track is picked automatically) and **Translate into** (your target languages, with a default); default preset; the cost below which a translation starts without asking; and the translation cache: size on disk, number of lines, last used date. You can remove lines not used for a number of days, or remove everything. Removing is disabled while a job is running.
 - **Keys**: OpenRouter, TMDB and OpenSubtitles (API key, plus an optional account sign-in for a bigger daily download limit). "How to get" appears only for a key that is missing. The OpenSubtitles API key and password are stored encrypted with your OS keyring when there is one; if there is none, once the API key is saved the app warns you that both are stored without OS protection. Signing in still works.
 - **Advanced**: jobs at the same time, parallelism and rate-limit tuning (one field per number, with the recommended range in text; values outside it warn but do not block), the free-model quota as a status line, detailed logs, and the video tools (where each tool comes from, with its path or downloaded by BakaSub, its version, installing what is missing and checking again; see [Video tools](#video-tools)). "Restore defaults" is at the top and resets only the Advanced values.
-- **About**: version, platform, data folder, update panel (check, download, restart; every step is an explicit click), and a link to the logs.
+- **About**: version, platform, data folder, update panel (check, download, restart; every step is an explicit click), and the button that opens the logs.
   When a new version is found at startup, a dialog shows the version, date, size and release notes; "See details and update" opens this panel, "Later" hides it until the next start.
 
 ## Video tools

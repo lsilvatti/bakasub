@@ -121,8 +121,8 @@ describe('Logs', () => {
   it('?job= loads the job from every rotated file, not from the global tail', async () => {
     const { tail } = setup(`/logs?job=${JOB_ID}`)
     const log = await screen.findByRole('log')
-    // `job started` is not in the last 1000 global lines (TAIL); it only comes from the job query.
-    expect(await within(log).findByText('job started')).toBeTruthy()
+    // `mkvextract stderr` is not in the last 1000 global lines (TAIL); it only comes from the job query.
+    expect(await within(log).findByText('mkvextract stderr')).toBeTruthy()
     expect(within(log).queryByText('app started')).toBeNull()
     expect(tail).toHaveBeenCalledWith({ jobId: JOB_ID, limit: 2000, minLevel: 'debug' })
     expect(tail).not.toHaveBeenCalledWith(expect.not.objectContaining({ jobId: JOB_ID }))
@@ -132,12 +132,16 @@ describe('Logs', () => {
   it('level and area filters work inside the job filter', async () => {
     setup(`/logs?job=${JOB_ID}`)
     const log = await screen.findByRole('log')
-    await within(log).findByText('job started')
+    // Opened for a job: warnings and errors of that job first.
+    await within(log).findByText('mkvextract stderr')
+    expect(within(log).queryByText('job started')).toBeNull()
     expect(within(log).queryByText('chat ok chunk=1')).toBeNull()
+    expect(screen.getByRole('combobox', { name: 'Level' }).textContent).toBe('Warnings and errors')
 
     await userEvent.click(screen.getByRole('combobox', { name: 'Level' }))
     await userEvent.click(await screen.findByRole('option', { name: 'Everything' }))
     expect(within(log).getByText('chat ok chunk=1')).toBeTruthy()
+    expect(within(log).getByText('job started')).toBeTruthy()
 
     await userEvent.click(screen.getByRole('combobox', { name: 'Area' }))
     await userEvent.click(await screen.findByRole('option', { name: 'sidecar' }))
@@ -149,28 +153,30 @@ describe('Logs', () => {
   it('live lines of other jobs stay out of the job view', async () => {
     const { fake } = setup(`/logs?job=${JOB_ID}`)
     const log = await screen.findByRole('log')
-    await within(log).findByText('job started')
+    await within(log).findByText('mkvextract stderr')
     act(() =>
       fake.emit('logs:entry', [
-        line('other job line', { jobId: 'job-other' }),
-        line('this job line', { time: '2026-11-19T10:00:05.000Z', jobId: JOB_ID })
+        line('other job line', { level: 'warn', jobId: 'job-other' }),
+        line('this job line', { level: 'warn', time: '2026-11-19T10:00:05.000Z', jobId: JOB_ID })
       ])
     )
     expect(await within(log).findByText('this job line')).toBeTruthy()
     expect(within(log).queryByText('other job line')).toBeNull()
-    expect(screen.getByText('3 of 4 lines')).toBeTruthy()
+    expect(screen.getByText('2 of 4 lines')).toBeTruthy()
   })
 
   it('clearing the job filter goes back to the general tail and keeps the live feed', async () => {
     const { fake, watch, tail } = setup(`/logs?job=${JOB_ID}`)
-    await screen.findByText('job started')
+    await screen.findByText('mkvextract stderr')
     await userEvent.click(screen.getByRole('button', { name: 'Show all jobs' }))
     const log = screen.getByRole('log')
-    expect(await within(log).findByText('app started')).toBeTruthy()
-    expect(within(log).queryByText('job started')).toBeNull()
+    expect(await within(log).findByText('mkvmerge exited 2')).toBeTruthy()
+    expect(within(log).queryByText('mkvextract stderr')).toBeNull()
     expect(tail).toHaveBeenLastCalledWith({ limit: 1000, minLevel: 'debug' })
     expect(watch).not.toHaveBeenCalledWith(false)
-    act(() => fake.emit('logs:entry', [line('after clearing', { jobId: 'job-other' })]))
+    act(() =>
+      fake.emit('logs:entry', [line('after clearing', { level: 'warn', jobId: 'job-other' })])
+    )
     expect(await within(log).findByText('after clearing')).toBeTruthy()
   })
 
