@@ -59,13 +59,11 @@ Limitations:
 
 1. Work on `main` with a clean tree. Locally: `npm run lint`, `npm run typecheck`, `npm test`, `npm run db:check`, and a manual pass through `npm run dev` (onboarding, one translation, extract, mux).
 2. If the schema changed, `npm run db:generate` and commit the migration in `drizzle/`.
-3. Bump `version` in `package.json` (and `package-lock.json`): `npm version <x.y.z> --no-git-tag-version`. The tag must equal this version or CI fails on the first step.
-4. Commit (`chore(release): vX.Y.Z`) and push to `main`.
-5. Optional dry run: run the **Release** workflow by hand (`workflow_dispatch`) and download the artifacts; no release is created.
-6. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`. A tag with `-` (e.g. `v1.1.0-rc.1`) creates a pre-release, which the updater ignores.
-7. CI builds Linux and Windows, runs the smoke tests and creates a **draft** release with the artifacts, `SHA256SUMS.txt` and the updater metadata.
-8. Open the draft on GitHub, check the artifacts and edit the generated notes, then **publish**. From this moment installed apps see the update.
-9. If a published release is bad, mark it as a draft again (or delete it) so the updater stops offering it, and ship a fixed patch version. Never reuse a tag.
+3. Optional dry run: run the **Release** workflow by hand (`workflow_dispatch`) on the current `main` and download the artifacts; no release is created.
+4. `npm run release:patch` / `release:minor` / `release:major`, or `npm run release -- <x.y.z>` for an explicit version (`scripts/release.sh`). It refuses to run off `main`, with a dirty tree or when `main` differs from `origin/main`, then runs lint, typecheck, tests and `db:check` (a tag whose CI fails burns the version, since tags are never reused); only then `npm version` bumps `package.json` and `package-lock.json`, commits `chore(release): vX.Y.Z`, creates the annotated tag `vX.Y.Z`, and `git push --atomic` sends the commit and the tag together. The tag always equals the version, which CI checks on its first step. A prerelease version (e.g. `npm run release -- 1.2.0-rc.1`) gives a tag with `-`, which creates a pre-release that the updater ignores.
+5. CI builds Linux and Windows, runs the smoke tests and creates a **draft** release with the artifacts, `SHA256SUMS.txt` and the updater metadata.
+6. Open the draft on GitHub, check the artifacts and edit the generated notes, then **publish**. From this moment installed apps see the update.
+7. If a published release is bad, mark it as a draft again (or delete it) so the updater stops offering it, and ship a fixed patch version. Never reuse a tag.
 
 ## Caveats
 
