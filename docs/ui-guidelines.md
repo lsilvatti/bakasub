@@ -99,6 +99,16 @@ One term per concept in the app, guides, notifications, site and READMEs. Techni
 - Motion answers a user action or shows progress. No decorative loops.
 - The site does not draw fake operating-system window frames; app images are legible at the size they are shown.
 
+## Motion
+
+Motion answers a user action or shows progress. Plain CSS in the app (`src/renderer/src/styles/main.css`), no animation library.
+
+- **Tokens:** easing `ease-out-soft` (`cubic-bezier(0.2,0,0,1)`, entries) and `ease-in-soft` (`cubic-bezier(0.4,0,1,1)`, exits); animations `overlay-in/out` (dialog backdrop), `pop-in/out` (dialog box), `slide-in/out` (popover, select, tooltip: 4px from the side they open on, `floatingMotion` in `components/ui/popover.tsx`), `fade-in`, `row-in`, `row-done`, `progress-band`; `collapse-panel` and `enter-fade` utilities.
+- **Durations:** 120 ms micro, 180 ms default, 260 ms screen change, 700 ms artwork crossfade. The exit is always shorter than the entry. Nothing else goes over 300 ms.
+- **What moves:** overlays open and close; disclosures (`Collapse`) ease their height to and from `auto`; the TMDB artwork crossfades when the title changes; wizard steps slide 10px in the direction of travel while the step marker glides (View Transition, `withViewTransition` in `lib/motion.ts`); a page change crossfades `<main>` only (the sidebar and status bar stay put); a job eases between cost review, progress and result (`PhaseFrame`); in the queue a new row fades in, the status pill fades to its new state and a job that ends well gets one highlight that fades out; progress bars move their width in 300 ms ease-out; loading TMDB data shows skeletons in the shape of the result.
+- **Do not:** animate counters (lines, cost, tokens), subtitle tables, layout on every progress event (only `transform` and `opacity`; `width` only on progress bars), parallax on the artwork, pulsing glows or confetti.
+- **Reduced motion:** the system setting stops every animation, transition and View Transition; state is still shown by text and focus stays visible. Screenshots (`scripts/screenshots`) turn motion off entirely.
+
 ## Before finishing a UI or text change
 
 1. Every rule above that applies to the change is met.

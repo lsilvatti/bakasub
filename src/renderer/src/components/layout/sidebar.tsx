@@ -14,7 +14,7 @@ export function Sidebar(): React.JSX.Element {
   const main = NAV.find((n) => n.group === 'main')!
 
   return (
-    <aside className="flex w-56 shrink-0 flex-col border-r bg-card">
+    <aside className="flex w-56 shrink-0 flex-col border-r bg-card [view-transition-name:sidebar]">
       <div className="px-2.5 pt-4 pb-4">
         <img src={logo} alt={t('appName')} className="block h-auto w-full" draggable={false} />
       </div>

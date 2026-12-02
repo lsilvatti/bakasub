@@ -3,6 +3,7 @@ import { Check, ChevronDown } from 'lucide-react'
 import type { ComponentProps } from 'react'
 import { cn } from '@renderer/lib/utils'
 import { inputClass } from './input'
+import { floatingMotion } from './popover'
 
 export const Select = SelectPrimitive.Root
 export const SelectValue = SelectPrimitive.Value
@@ -37,6 +38,7 @@ export function SelectContent({
         sideOffset={4}
         className={cn(
           'z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-lg',
+          floatingMotion,
           className
         )}
         {...props}

@@ -49,7 +49,7 @@ export function TranslationTimeline({
                 key={`${l.key}-${i}`}
                 data-layer={l.key}
                 className={cn(
-                  'absolute inset-y-0 motion-safe:transition-[left,width] motion-safe:duration-500 motion-safe:ease-out',
+                  'absolute inset-y-0 motion-safe:transition-[left,width] motion-safe:duration-300 motion-safe:ease-out',
                   l.className
                 )}
                 style={{ left: pct(from, total), width: pct(to - from, total) }}

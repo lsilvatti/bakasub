@@ -29,6 +29,7 @@ import { JobSetup } from './job-setup'
 import { JobReview } from './job-review'
 import { MemoryOption } from './memory-option'
 import { PromptSummary } from './prompt-summary'
+import { PhaseFrame } from '@renderer/components/common/phase-frame'
 
 /** The "do it again" label of the wizard that created the job. */
 const ANOTHER_LABEL = {
@@ -115,19 +116,27 @@ export function JobDetail({
   if (!job && query.isError) {
     const leave = onRemoved ?? onAnother
     return (
-      <div className="grid gap-3" role="alert">
-        <p className="text-sm text-muted-foreground">{errorMessage(query.error)}</p>
-        {leave ? (
-          <div>
-            <Button variant="outline" onClick={leave}>
-              {t('actions.back')}
-            </Button>
-          </div>
-        ) : null}
-      </div>
+      <PhaseFrame phase="error">
+        <div className="grid gap-3" role="alert">
+          <p className="text-sm text-muted-foreground">{errorMessage(query.error)}</p>
+          {leave ? (
+            <div>
+              <Button variant="outline" onClick={leave}>
+                {t('actions.back')}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      </PhaseFrame>
     )
   }
-  if (!job) return <p className="text-sm text-muted-foreground">{t('translate.starting')}</p>
+  // Every return is a `PhaseFrame`, so the same box eases between the phases of the job.
+  if (!job)
+    return (
+      <PhaseFrame phase="loading">
+        <p className="text-sm text-muted-foreground">{t('translate.starting')}</p>
+      </PhaseFrame>
+    )
   const busy = action.isPending || remove.isPending || retryLines.isPending || retranslate.isPending
   // Retry: starts from the job's original choice; the user may switch it before retrying.
   const retryable = translates && RETRYABLE_STATUSES.has(job.status) && !retryReturnsToReview(job)
@@ -136,44 +145,46 @@ export function JobDetail({
   if (waiting || holding) {
     const adjust = onAdjust
     return (
-      <JobReview
-        job={job}
-        review={(holding ? held.review : preflight.data) ?? undefined}
-        error={preflight.isError ? errorMessage(preflight.error) : undefined}
-        recalculating={holding && !held.leaving}
-        busy={busy || !!held?.leaving}
-        inspectPath={inspectPath}
-        showQueueLink={showQueueLink}
-        onConfirm={() => act('confirm')}
-        onCancel={() => {
-          setHeld(null)
-          act('cancel')
-        }}
-        onAdjust={
-          // A retry of some lines has nothing to adjust: leaving would drop a finished job.
-          adjust && !(held?.review ?? preflight.data)?.estimate.lineRetry
-            ? () => {
-                // Nothing was sent to the AI: the job is dropped, not kept as cancelled.
-                holdReview(true)
-                action.mutate(
-                  { id, action: 'cancel' },
-                  {
-                    onSuccess: () =>
-                      remove.mutate(id, { onSuccess: () => adjust(job), onError: fail }),
-                    onError: fail
-                  }
-                )
-              }
-            : undefined
-        }
-        onMemory={changeMemory}
-        onModel={changeModel}
-      />
+      <PhaseFrame phase="review">
+        <JobReview
+          job={job}
+          review={(holding ? held.review : preflight.data) ?? undefined}
+          error={preflight.isError ? errorMessage(preflight.error) : undefined}
+          recalculating={holding && !held.leaving}
+          busy={busy || !!held?.leaving}
+          inspectPath={inspectPath}
+          showQueueLink={showQueueLink}
+          onConfirm={() => act('confirm')}
+          onCancel={() => {
+            setHeld(null)
+            act('cancel')
+          }}
+          onAdjust={
+            // A retry of some lines has nothing to adjust: leaving would drop a finished job.
+            adjust && !(held?.review ?? preflight.data)?.estimate.lineRetry
+              ? () => {
+                  // Nothing was sent to the AI: the job is dropped, not kept as cancelled.
+                  holdReview(true)
+                  action.mutate(
+                    { id, action: 'cancel' },
+                    {
+                      onSuccess: () =>
+                        remove.mutate(id, { onSuccess: () => adjust(job), onError: fail }),
+                      onError: fail
+                    }
+                  )
+                }
+              : undefined
+          }
+          onMemory={changeMemory}
+          onModel={changeModel}
+        />
+      </PhaseFrame>
     )
   }
 
   return (
-    <div className="grid gap-4">
+    <PhaseFrame phase={active ? 'progress' : 'result'} className="grid gap-4">
       <JobHeader job={job} />
 
       {active ? (
@@ -231,7 +242,7 @@ export function JobDetail({
         onAnother={onAnother}
         showQueueLink={showQueueLink}
       />
-    </div>
+    </PhaseFrame>
   )
 }
 

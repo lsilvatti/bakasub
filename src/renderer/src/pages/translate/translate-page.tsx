@@ -29,6 +29,7 @@ import { outputFolder, translateOutputNames } from '@renderer/lib/output-names'
 import { usePageReducer, usePageState } from '@renderer/lib/page-state'
 import { presetLabel } from '@renderer/lib/preset-labels'
 import { suggestPreset } from '@renderer/lib/preset-suggestion'
+import { stepDirection, withViewTransition } from '@renderer/lib/motion'
 import { useStepFocus } from '@renderer/lib/use-step-focus'
 import { CleanupLine } from '@renderer/components/output/cleanup-line'
 import { cleanupSupport } from '@renderer/lib/cleanup'
@@ -128,7 +129,12 @@ export function TranslatePage({
   const probing = state.step === 'file' && probeQuery.isPending && video !== null
   const ready = canContinue(state, defaults) && !probing
   const reachable = (s: WizardStep): boolean => canGo(state, s, defaults)
-  const go = (s: WizardStep): void => dispatch({ type: 'go', step: s, defaults })
+  // Step changes slide in their direction (View Transition); the sidebar and status bar stay put.
+  const go = (s: WizardStep): void =>
+    withViewTransition(
+      () => dispatch({ type: 'go', step: s, defaults }),
+      [stepDirection(index, steps.indexOf(s))]
+    )
 
   const isVideo = state.file?.kind === 'video'
   const outputMode = state.outputMode ?? prefs.mode
@@ -248,7 +254,7 @@ export function TranslatePage({
             ) : null}
 
             <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
-              <div className="grid min-w-0 gap-5">
+              <div className="vt-wizard-step grid min-w-0 gap-5">
                 {state.step === 'preset' && state.file ? (
                   <MediaPanel fileName={state.file.name} value={state.media} onChange={onMedia} />
                 ) : null}
@@ -355,7 +361,11 @@ export function TranslatePage({
                       <Button
                         variant="ghost"
                         className="mr-auto"
-                        onClick={() => (index > 0 ? dispatch({ type: 'back' }) : onSwitchMode?.())}
+                        onClick={() =>
+                          index > 0
+                            ? withViewTransition(() => dispatch({ type: 'back' }), ['step-back'])
+                            : onSwitchMode?.()
+                        }
                       >
                         {index > 0 ? t('translate.back') : t('choose.toMany')}
                       </Button>
@@ -373,7 +383,12 @@ export function TranslatePage({
                         // Without a file, "browse" in the drop area is the primary action.
                         variant={state.file ? 'default' : 'outline'}
                         disabled={!ready || needsFfmpeg}
-                        onClick={() => dispatch({ type: 'next', defaults, autoTrackId })}
+                        onClick={() =>
+                          withViewTransition(
+                            () => dispatch({ type: 'next', defaults, autoTrackId }),
+                            ['step-forward']
+                          )
+                        }
                       >
                         {t('translate.next')}
                       </Button>

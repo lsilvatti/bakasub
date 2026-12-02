@@ -17,6 +17,7 @@ import { StepBar } from '../step-bar'
 import { BatchBackdrop } from './batch-backdrop'
 import { BatchRun } from './batch-detail'
 import { useOutputPrefs } from '@renderer/data/output-prefs'
+import { stepDirection, withViewTransition } from '@renderer/lib/motion'
 import { BatchOutputStep } from './batch-output-step'
 import type { BatchCtx } from './batch-ctx'
 import { applyEdits, seedRows } from './batch-rows'
@@ -126,8 +127,12 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
   const valid = (s: BatchStep): boolean =>
     batchStepValid(s, { rows, grouping, options: state.options, defaults })
   const reachable = (s: BatchStep): boolean => batchCanGo({ ...state, step }, steps, s, valid)
+  // Same step motion as the single-file wizard (View Transition in the direction of travel).
   const go = (s: BatchStep): void =>
-    dispatch({ type: 'go', step: s, index: steps.indexOf(s), draw: newDraw() })
+    withViewTransition(
+      () => dispatch({ type: 'go', step: s, index: steps.indexOf(s), draw: newDraw() }),
+      [stepDirection(index, steps.indexOf(s))]
+    )
 
   // Like the single-file wizard: artwork only once the works are known (from Works on), and
   // only of works whose media context goes to the AI.
@@ -201,7 +206,7 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
             />
             <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
               <section
-                className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-4 rounded-md border bg-card/92 p-5"
+                className="vt-wizard-step grid grid-cols-[minmax(0,1fr)] min-w-0 gap-4 rounded-md border bg-card/92 p-5"
                 aria-labelledby="batch-step"
               >
                 <h2

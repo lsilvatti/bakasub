@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { BrushCleaning, Plus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import type { Job } from '@shared/ipc-contract'
 import { JobDetail } from '@renderer/components/jobs/job-detail'
 import { usePageBackdrop } from '@renderer/components/media/backdrop-context'
 import { Dialog, DialogContent } from '@renderer/components/ui/dialog'
@@ -52,9 +53,27 @@ function moveFocus(e: KeyboardEvent<HTMLTableSectionElement>): void {
  * Workspace queue: every job is one row (episode, status, lines, cost, time); the selected job
  * (`?job=`) opens in a panel on the right, so the table stays in view.
  */
+/**
+ * Jobs that appeared after the queue first loaded (to fade their rows in once). The ones already
+ * there when the page opens, or shown again by a filter, do not animate.
+ */
+function useArrivals(jobs: readonly Job[] | undefined): (id: string) => boolean {
+  const [known, setKnown] = useState<ReadonlySet<string> | null>(null)
+  // Only the latest arrivals: a row reads it at mount, so a later remount (filter) stays still.
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set())
+  if (jobs && (known === null || jobs.some((j) => !known.has(j.id)))) {
+    const ids = jobs.map((j) => j.id)
+    setKnown(new Set([...(known ?? []), ...ids]))
+    if (known) setFresh(new Set(ids.filter((id) => !known.has(id))))
+  }
+  return (id) => fresh.has(id)
+}
+
 export function QueuePage(): React.JSX.Element {
   const { t } = useTranslation()
-  const jobs = useJobs().data ?? []
+  const data = useJobs().data
+  const jobs = data ?? []
+  const arrived = useArrivals(data)
   const { job: selected } = useSearch({ from: '/shell/queue' })
   const navigate = useNavigate({ from: '/queue' })
   const [filter, setFilter] = useState<QueueFilter>('all')
@@ -191,7 +210,13 @@ export function QueuePage(): React.JSX.Element {
                 </thead>
                 <tbody onKeyDown={moveFocus}>
                   {list.map((j) => (
-                    <JobRow key={j.id} job={j} selected={j.id === selected} onSelect={select} />
+                    <JobRow
+                      key={j.id}
+                      job={j}
+                      selected={j.id === selected}
+                      onSelect={select}
+                      enter={arrived(j.id)}
+                    />
                   ))}
                 </tbody>
               </table>

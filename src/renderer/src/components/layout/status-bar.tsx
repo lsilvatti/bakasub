@@ -19,7 +19,7 @@ function Cooldown({ until }: { until: number }): React.JSX.Element | null {
   const { t } = useTranslation()
   const seconds = useCountdown(until)
   if (!seconds) return null
-  return <span className="text-warning">{t('status.cooldown', { seconds })}</span>
+  return <span className="enter-fade text-warning">{t('status.cooldown', { seconds })}</span>
 }
 
 /** 0..1 for a running job: translation lines when known, else the step fraction. */
@@ -70,9 +70,9 @@ export function StatusBar(): React.JSX.Element {
   ) : null
 
   return (
-    <footer className="flex h-8 shrink-0 items-center gap-4 border-t bg-card px-3 text-xs text-muted-foreground">
+    <footer className="flex h-8 [view-transition-name:status-bar] shrink-0 items-center gap-4 border-t bg-card px-3 text-xs text-muted-foreground">
       {counts.running > 0 || counts.awaiting > 0 ? (
-        <Link to="/queue" className="flex items-center gap-2 hover:text-foreground">
+        <Link to="/queue" className="enter-fade flex items-center gap-2 hover:text-foreground">
           {counts.running > 0 ? (
             <>
               <span aria-hidden className="size-2 animate-pulse rounded-full bg-primary" />
@@ -80,7 +80,7 @@ export function StatusBar(): React.JSX.Element {
             </>
           ) : null}
           {counts.awaiting > 0 ? (
-            <span className="text-warning">
+            <span className="enter-fade text-warning">
               {counts.running > 0 ? '· ' : ''}
               {t('status.awaiting', { count: counts.awaiting })}
             </span>
@@ -95,7 +95,10 @@ export function StatusBar(): React.JSX.Element {
           aria-valuenow={Math.round(avg * 100)}
           className="h-1.5 w-28 overflow-hidden rounded-md bg-muted"
         >
-          <div className="bg-brand h-full transition-all" style={{ width: `${avg * 100}%` }} />
+          <div
+            className="bg-brand h-full transition-[width] duration-300 ease-out"
+            style={{ width: `${avg * 100}%` }}
+          />
         </div>
       )}
       {cooldown ? <Cooldown until={cooldown} /> : null}
@@ -109,7 +112,7 @@ export function StatusBar(): React.JSX.Element {
           <Link
             to="/settings"
             search={{ tab: 'advanced' }}
-            className="text-warning underline-offset-2 hover:underline"
+            className="enter-fade text-warning underline-offset-2 hover:underline"
           >
             {t('status.tools.missing')}
           </Link>
@@ -118,7 +121,7 @@ export function StatusBar(): React.JSX.Element {
           <Link
             to="/settings"
             search={{ tab: 'keys' }}
-            className="text-warning underline-offset-2 hover:underline"
+            className="enter-fade text-warning underline-offset-2 hover:underline"
           >
             {t('status.apiKey.missing')}
           </Link>
@@ -127,7 +130,7 @@ export function StatusBar(): React.JSX.Element {
           <Link
             to="/settings"
             search={{ tab: 'keys' }}
-            className="underline-offset-2 hover:text-foreground hover:underline"
+            className="enter-fade underline-offset-2 hover:text-foreground hover:underline"
           >
             {t('status.tmdb.missing')}
           </Link>

@@ -64,6 +64,9 @@ const SCENES = {
   }
 }
 
+const NO_MOTION = `*, *::before, *::after, ::view-transition-group(*), ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; transition: none !important; }`
+
 const server = await createServer({
   configFile: here('./vite.config.mts'),
   server: { port: 0, host: '127.0.0.1' }
@@ -87,6 +90,15 @@ try {
       timezoneId: 'UTC',
       reducedMotion: 'reduce'
     })
+    // Deterministic captures: no animation or transition at all, not even the 0.01ms ones that
+    // "reduce motion" leaves (docs/ui-guidelines.md, Motion).
+    await page.addInitScript((css) => {
+      document.addEventListener('DOMContentLoaded', () => {
+        const style = document.createElement('style')
+        style.textContent = css
+        document.head.append(style)
+      })
+    }, NO_MOTION)
     page.on('pageerror', (e) => console.error(`[${name}] page error:`, e.message))
     try {
       await scene(page)

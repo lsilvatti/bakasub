@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Collapse } from '@renderer/components/common/collapse'
 import { cn } from '@renderer/lib/utils'
 
 /**
@@ -18,7 +19,7 @@ export function MoreOptions({
   const [open, setOpen] = useState(false)
   const panel = useId()
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t pt-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] border-t pt-4">
       <button
         type="button"
         aria-expanded={open}
@@ -37,11 +38,10 @@ export function MoreOptions({
           className={cn('size-4 shrink-0 transition-transform', open && 'rotate-180')}
         />
       </button>
-      {open ? (
-        <div id={panel} className="grid grid-cols-[minmax(0,1fr)] gap-3">
-          {children}
-        </div>
-      ) : null}
+      {/* The gap lives inside the panel, so it grows with it instead of jumping. */}
+      <Collapse open={open} id={panel} className="grid grid-cols-[minmax(0,1fr)] gap-3 pt-3">
+        {children}
+      </Collapse>
     </div>
   )
 }

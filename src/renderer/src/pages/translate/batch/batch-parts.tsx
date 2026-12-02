@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { AlertTriangle, ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { SubtitleTrackInfo } from '@shared/ipc-contract'
+import { Collapse } from '@renderer/components/common/collapse'
 import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
 import { Input } from '@renderer/components/ui/input'
@@ -266,9 +267,9 @@ export function Collapsible({
         </span>
         <ChevronDown className={cn('size-4 shrink-0 transition-transform', open && 'rotate-180')} />
       </button>
-      {open ? (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t py-3">{children}</div>
-      ) : null}
+      <Collapse open={open} className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t py-3">
+        {children}
+      </Collapse>
     </article>
   )
 }

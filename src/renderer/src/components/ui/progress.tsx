@@ -14,7 +14,7 @@ export function Progress({
       {...props}
     >
       <ProgressPrimitive.Indicator
-        className="h-full bg-linear-to-r from-primary to-violet transition-[width]"
+        className="h-full bg-linear-to-r from-primary to-violet transition-[width] duration-300 ease-out"
         style={{ width: `${value ?? 0}%` }}
       />
     </ProgressPrimitive.Root>

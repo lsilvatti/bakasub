@@ -36,6 +36,8 @@ function createdLabel(iso: string, lang: string): string {
     : new Intl.DateTimeFormat(lang, { dateStyle: 'short', timeStyle: 'short' }).format(d)
 }
 
+const DONE = new Set<Job['status']>(['completed', 'completed-with-warnings'])
+
 /** Attribute the table's arrow-key navigation looks for. */
 export const ROW_BUTTON = 'data-queue-row'
 
@@ -46,13 +48,24 @@ export const ROW_BUTTON = 'data-queue-row'
 export const JobRow = memo(function JobRow({
   job,
   selected,
-  onSelect
+  onSelect,
+  enter = false
 }: {
   job: Job
   selected: boolean
   onSelect: (id: string) => void
+  /** Created while the queue is open: the row fades in once (read at mount only). */
+  enter?: boolean
 }): React.JSX.Element {
   const { t, i18n } = useTranslation()
+  const [entering] = useState(enter)
+  // A job that ends well while on screen gets one highlight that fades out (never repeated).
+  const [shownStatus, setShownStatus] = useState(job.status)
+  const [justDone, setJustDone] = useState(false)
+  if (job.status !== shownStatus) {
+    setShownStatus(job.status)
+    setJustDone(shownStatus === 'running' && DONE.has(job.status))
+  }
   const lang = i18n.language
   const lines = linesOf(job)
   const cost = costOf(job)
@@ -69,7 +82,9 @@ export const JobRow = memo(function JobRow({
       onClick={() => onSelect(job.id)}
       className={cn(
         'h-12 cursor-pointer border-b align-middle',
-        selected ? 'bg-primary-soft/50' : 'hover:bg-accent/60'
+        selected ? 'bg-primary-soft/50' : 'hover:bg-accent/60',
+        entering && 'animate-row-in',
+        justDone && 'animate-row-done'
       )}
     >
       <td className="min-w-0 overflow-hidden px-3 py-1">

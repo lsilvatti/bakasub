@@ -27,8 +27,9 @@ export function AppShell(): React.JSX.Element {
               <div className="relative min-h-0 flex-1">
                 <Backdrop url={backdrop} />
                 <main
+                  // Named for the page change crossfade (`defaultViewTransition` in the router).
                   className={cn(
-                    'absolute inset-0 overflow-auto',
+                    'absolute inset-0 overflow-auto [view-transition-name:page]',
                     !OWN_SCROLL.has(path) && '[scrollbar-gutter:stable]'
                   )}
                 >
