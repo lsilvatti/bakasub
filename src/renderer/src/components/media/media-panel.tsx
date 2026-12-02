@@ -41,8 +41,9 @@ export function MediaPanel({
   const details = lookup.data?.details
 
   // Seed once per file from the identification; a later user change is never overwritten.
+  // Not while there is no key: the answer is empty, and the one after the key is saved must seed.
   useEffect(() => {
-    if (!id || value.seeded) return
+    if (!id || id.status === 'no-key' || value.seeded) return
     onChange({
       seeded: true,
       ref: id.match ? { provider: 'tmdb', id: id.match.id, kind: id.match.kind } : null,
