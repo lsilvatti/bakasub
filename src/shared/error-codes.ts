@@ -50,7 +50,9 @@ export const APP_ERROR_CODES = [
   'URL_NOT_ALLOWED',
   'UPDATE_UNSUPPORTED',
   'UPDATE_NOT_READY',
-  'UPDATE_JOBS_ACTIVE'
+  'UPDATE_JOBS_ACTIVE',
+  /** Needs the desktop (native dialog, the OS shell): the server version has no such thing. */
+  'NOT_AVAILABLE_ON_SERVER'
 ] as const
 export type AppErrorCode = (typeof APP_ERROR_CODES)[number]
 

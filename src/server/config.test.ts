@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest'
+import { readServerConfig, type ServerConfig } from './config'
+
+const read = (env: NodeJS.ProcessEnv): ServerConfig =>
+  readServerConfig(env, { appRoot: '/app', cwd: '/work' })
+
+describe('readServerConfig', () => {
+  it('defaults to /data, port 8080 and no sidecar download', () => {
+    const c = read({})
+    expect(c.paths).toEqual({
+      root: '/data',
+      database: '/data/bakasub.db',
+      cache: '/data/cache',
+      logs: '/data/logs',
+      logFile: '/data/logs/main.log',
+      bin: '/data/bin',
+      migrations: '/app/drizzle'
+    })
+    expect(c).toMatchObject({ host: '0.0.0.0', port: 8080, allowSidecarDownload: false })
+    expect(c.logLevel).toBe('info')
+  })
+
+  it('reads every override; relative paths resolve against the cwd', () => {
+    const c = read({
+      BAKASUB_DATA_DIR: 'state',
+      BAKASUB_MIGRATIONS_DIR: '/opt/drizzle',
+      BAKASUB_HOST: '127.0.0.1',
+      BAKASUB_PORT: '9000',
+      BAKASUB_ALLOW_SIDECAR_DOWNLOAD: 'TRUE',
+      BAKASUB_LOG_LEVEL: 'debug'
+    })
+    expect(c.paths.root).toBe('/work/state')
+    expect(c.paths.database).toBe('/work/state/bakasub.db')
+    expect(c.paths.migrations).toBe('/opt/drizzle')
+    expect(c).toMatchObject({ host: '127.0.0.1', port: 9000, allowSidecarDownload: true })
+    expect(c.logLevel).toBe('debug')
+  })
+
+  it('stops the boot on a value it does not understand', () => {
+    expect(() => read({ BAKASUB_ALLOW_SIDECAR_DOWNLOAD: 'sim' })).toThrow(
+      /BAKASUB_ALLOW_SIDECAR_DOWNLOAD/
+    )
+    expect(() => read({ BAKASUB_PORT: '70000' })).toThrow(/BAKASUB_PORT/)
+    expect(() => read({ BAKASUB_PORT: 'http' })).toThrow(/BAKASUB_PORT/)
+    expect(() => read({ BAKASUB_LOG_LEVEL: 'trace' })).toThrow(/BAKASUB_LOG_LEVEL/)
+  })
+})

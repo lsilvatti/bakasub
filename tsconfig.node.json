@@ -5,6 +5,8 @@
     "drizzle.config.ts",
     "vitest.config.mts",
     "src/main/**/*",
+    "src/server/**/*",
+    "vite.server.config.mts",
     "src/preload/**/*",
     "src/shared/**/*"
   ],

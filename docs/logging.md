@@ -1,6 +1,6 @@
 # Logging
 
-`electron-log` in the Main process, configured in `src/main/logging/logger.ts`. Everything else in `src/main/logging/` is pure and tested in plain Node.
+Modules log through the scoped `logger` of `src/main/logging/logger.ts` (`app`, `db`, `ipc`, `http`, `sidecar`, `llm`, `jobs`, `renderer`), which has no Electron dependency: it forwards every call to the `LogSink` the host installs at boot. The desktop installs electron-log (`logging/electron-logger.ts`, described below); the headless server installs `NodeLogSink`, which writes the same `LogEntry` lines to stdout and to the rotated file (see [server.md](./server.md)). Everything else in `src/main/logging/` is pure and tested in plain Node.
 
 ## File format and rotation
 

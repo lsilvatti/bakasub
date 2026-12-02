@@ -1,0 +1,162 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { IpcResult, Job, JobProgressEvent } from '../shared/ipc-contract'
+import { bootServer, type RunningServer } from './boot'
+import { serverPaths, type ServerConfig } from './config'
+
+/**
+ * The real server, end to end: boots the same core as the desktop on a temporary data dir,
+ * creates a job over HTTP and follows it over SSE. No network: the job extracts from a file
+ * that is not a video, with no mkvtoolnix on the PATH, so it fails fast after it started.
+ */
+
+interface Frame {
+  event: string
+  data: unknown
+}
+
+/** Reads SSE frames from a streamed response until `until` matches one or the stream ends. */
+async function readFrames(
+  res: Response,
+  until: (f: Frame) => boolean,
+  timeoutMs = 10_000
+): Promise<Frame[]> {
+  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader()
+  const frames: Frame[] = []
+  let buffer = ''
+  const deadline = setTimeout(() => void reader.cancel(), timeoutMs)
+  try {
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) return frames
+      buffer += value
+      let end: number
+      while ((end = buffer.indexOf('\n\n')) >= 0) {
+        const raw = buffer.slice(0, end)
+        buffer = buffer.slice(end + 2)
+        const event = /^event: (.*)$/m.exec(raw)?.[1]
+        const data = /^data: (.*)$/m.exec(raw)?.[1]
+        if (!event || data === undefined) continue
+        const frame = { event, data: JSON.parse(data) as unknown }
+        frames.push(frame)
+        if (until(frame)) return frames
+      }
+    }
+  } finally {
+    clearTimeout(deadline)
+    await reader.cancel().catch(() => undefined)
+  }
+}
+
+describe('headless server', () => {
+  let dir: string
+  let server: RunningServer
+  const lines: string[] = []
+
+  const invoke = async <T>(channel: string, body?: unknown): Promise<[number, IpcResult<T>]> => {
+    const res = await fetch(`${server.url}/api/invoke/${channel}`, {
+      method: 'POST',
+      ...(body === undefined
+        ? {}
+        : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    })
+    return [res.status, (await res.json()) as IpcResult<T>]
+  }
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'bakasub-server-'))
+    const config: ServerConfig = {
+      paths: serverPaths(join(dir, 'data'), resolve('drizzle')),
+      host: '127.0.0.1',
+      port: 0,
+      allowSidecarDownload: false,
+      logLevel: 'info'
+    }
+    server = await bootServer({
+      config,
+      version: '9.9.9',
+      // System tools only, and none on the PATH: nothing is downloaded or found.
+      env: {
+        BAKASUB_SIDECARS: 'system',
+        PATH: join(dir, 'empty'),
+        BAKASUB_MASTER_KEY: 'k'.repeat(32)
+      },
+      stdout: (line) => void lines.push(line)
+    })
+  })
+
+  afterAll(async () => {
+    await server?.close()
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('answers /healthz', async () => {
+    const res = await fetch(`${server.url}/healthz`)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ status: 'ok', version: '9.9.9' })
+  })
+
+  it('runs operations with the IPC envelope', async () => {
+    const [status, info] = await invoke<{ version: string; isDev: boolean }>('app:get-info')
+    expect(status).toBe(200)
+    expect(info).toMatchObject({ ok: true, data: { version: '9.9.9', isDev: false } })
+
+    // The vault is keyed by BAKASUB_MASTER_KEY, not stored raw.
+    const [, key] = await invoke('settings:api-key-status')
+    expect(key).toEqual({ ok: true, data: { present: false, protection: 'os' } })
+
+    const [bad, invalid] = await invoke('jobs:get', { id: 5 })
+    expect(bad).toBe(400)
+    expect(invalid).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } })
+
+    const [missing, unknown] = await invoke('nope:nothing')
+    expect(missing).toBe(404)
+    expect(unknown.ok).toBe(false)
+  })
+
+  it('reports auto-update as unsupported', async () => {
+    const [, state] = await invoke<{ state: string }>('app:get-update-state')
+    expect(state).toMatchObject({ ok: true, data: { state: 'unsupported' } })
+    const [status, download] = await invoke('app:download-update')
+    expect(status).toBe(422)
+    expect(download).toMatchObject({ ok: false, error: { code: 'UPDATE_UNSUPPORTED' } })
+  })
+
+  it('streams job progress over SSE', async () => {
+    const source = join(dir, 'episode.mkv')
+    writeFileSync(source, 'not a video')
+    const events = await fetch(`${server.url}/api/events?channels=jobs:progress`)
+    expect(events.headers.get('content-type')).toMatch(/^text\/event-stream/)
+
+    const [status, created] = await invoke<Job>('jobs:create', {
+      kind: 'extract',
+      source,
+      trackIds: [0]
+    })
+    expect(status).toBe(200)
+    if (!created.ok) throw new Error(created.error.message)
+    const id = created.data.id
+
+    const terminal = new Set(['completed', 'failed', 'cancelled'])
+    const frames = await readFrames(
+      events,
+      (f) =>
+        terminal.has((f.data as JobProgressEvent).status) && (f.data as JobProgressEvent).id === id
+    )
+    expect(frames.every((f) => f.event === 'jobs:progress')).toBe(true)
+    const statuses = frames.map((f) => (f.data as JobProgressEvent).status)
+    expect(statuses).toContain('running')
+    expect(statuses.at(-1)).toBe('failed')
+  })
+
+  it('logs JSON lines to stdout and the log file, through the shared logger', async () => {
+    const parsed = lines.map((l) => JSON.parse(l) as { scope: string; msg: string })
+    expect(parsed.some((e) => e.msg.startsWith('listening on http://127.0.0.1:'))).toBe(true)
+    const file = readFileSync(join(dir, 'data', 'logs', 'main.log'), 'utf8')
+    expect(file).toContain('"msg":"database ready at')
+    // The master key never reaches a log line.
+    expect(lines.join('')).not.toContain('k'.repeat(32))
+  })
+})

@@ -69,6 +69,7 @@ export const errors: LocaleShape<typeof en> = {
     'Nenhuma atualização está pronta para instalar. Verifique atualizações em Configurações → Sobre.',
   UPDATE_JOBS_ACTIVE:
     'Há tarefas em andamento. Confirme para interrompê-las e instalar a atualização.',
+  NOT_AVAILABLE_ON_SERVER: 'Isso só está disponível no app para desktop.',
   FORBIDDEN: 'A requisição foi bloqueada. Recarregue o BakaSub.',
   INTERNAL: 'Algo deu errado dentro do BakaSub. Os detalhes estão nos logs.',
   unknown: 'Algo deu errado ({{code}}). Os detalhes estão nos logs.'

@@ -1,0 +1,193 @@
+import { join } from 'node:path'
+import type { JobProgressEvent } from '../../shared/ipc-contract'
+import { openDatabase, type DatabaseHandle } from '../database/client'
+import { JobMemoryRepository } from '../database/repositories/job-memory.repository'
+import { SecretsRepository } from '../database/repositories/secrets.repository'
+import type { EventBus } from '../events/event-bus'
+import { createJobModule } from '../jobs/create-job-module'
+import { logger, redactor } from '../logging/logger'
+import { createMediaContextModule } from '../media-context/create-media-context-module'
+import { JobMemoryService } from '../memory/job-memory.service'
+import { createOperations, type OperationDependencies, type OperationRegistry } from '../operations'
+import type { ShutdownCoordinator } from '../services/shutdown-coordinator'
+import { consentLanguage, type ConsentLanguage } from '../services/sidecar-consent-text'
+import { SecretVault, type SafeStorageLike } from '../settings/secret-vault'
+import { createSidecarModule } from '../sidecars/create-sidecar-manager'
+import type { ConsentGate } from '../sidecars/types'
+import { createSubtitleSourceModule } from '../subtitle-sources/create-subtitle-source-module'
+
+export interface AppCorePaths {
+  database: string
+  migrations: string
+  cache: string
+  bin: string
+}
+
+export interface AppCoreOptions {
+  paths: AppCorePaths
+  events: EventBus
+  shutdown: ShutdownCoordinator
+  /** Wraps the vault's master key: the OS keyring (desktop) or `BAKASUB_MASTER_KEY` (server). */
+  safeStorage: SafeStorageLike | null
+  appVersion: string
+  /** Fallback language of the text the host shows itself, before the setting is read. */
+  systemLocale: () => string
+  /** Bundled 7za, used to unpack the sidecar archives. */
+  sevenZipPath: string
+  /** Approves a sidecar download: native dialog (desktop) or an env flag (server). */
+  consent: (language: () => Promise<ConsentLanguage>) => ConsentGate
+  /** Every job event, besides the bus (e.g. native notifications). */
+  onJobEvent?: (event: JobProgressEvent) => void
+  setLogLevel: (level: 'info' | 'debug') => void
+  env?: NodeJS.ProcessEnv
+}
+
+/** What only the host provides to build the operations registry. */
+export type HostOperationDependencies = Pick<
+  OperationDependencies,
+  'appInfo' | 'appUpdate' | 'autoCheck' | 'logs' | 'opener'
+>
+
+export interface AppCore {
+  database: DatabaseHandle
+  memory: JobMemoryService
+  vault: SecretVault
+  subtitleSources: ReturnType<typeof createSubtitleSourceModule>
+  mediaContext: ReturnType<typeof createMediaContextModule>
+  sidecars: ReturnType<typeof createSidecarModule>
+  jobs: ReturnType<typeof createJobModule>
+  /** App language for the text the host shows itself (setting, else the system locale). */
+  language: () => Promise<ConsentLanguage>
+  /** Registers the job disposer last and starts the queue (resumes or fails stale jobs). */
+  start(): Promise<void>
+  operations(host: HostOperationDependencies): OperationRegistry
+  /** Logs where each tool comes from, its path and version (never blocks the boot). */
+  checkTools(): void
+}
+
+/**
+ * Composition root shared by the desktop Main and the headless server: database, Job Memory,
+ * vault, TMDB, subtitle sources, sidecars and the job layer, with their disposers registered
+ * on the coordinator. Nothing here imports `electron`.
+ *
+ * Call `start()` once the host has wired its own listeners: it registers the job disposer
+ * last (LIFO: jobs abort before sidecars, Job Memory and the database) and starts the queue.
+ */
+export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
+  const { events, shutdown } = o
+
+  const database = await openDatabase({ file: o.paths.database, migrations: o.paths.migrations })
+  shutdown.register('database', () => database.close())
+  // LIFO: registrado depois do banco => termina as escritas em andamento antes do close.
+  let isBusy = (): boolean => false
+  const memory = new JobMemoryService(new JobMemoryRepository(database.db), {
+    isBusy: () => isBusy()
+  })
+  shutdown.register('job-memory', () => memory.dispose())
+
+  const vault = await SecretVault.open(new SecretsRepository(database.db), o.safeStorage)
+  logger.app.info(`secret vault ready (protection: ${vault.protection})`)
+  if (vault.recovered) logger.app.warn('secret vault master key was unrecoverable; secrets reset')
+  redactor.add(await vault.get('openrouter.apiKey'))
+  redactor.add(await vault.get('tmdb.credential'))
+  redactor.add(await vault.get('opensubtitles.apiKey'))
+
+  const subtitleSources = createSubtitleSourceModule({
+    vault,
+    cacheDir: o.paths.cache,
+    appVersion: o.appVersion,
+    onSecret: (secret) => redactor.add(secret)
+  })
+
+  const mediaContext = createMediaContextModule({
+    db: database.db,
+    vault,
+    cacheDir: o.paths.cache
+  })
+
+  // Language of the text the host shows itself. `jobModule` is created below; every caller
+  // only runs later (a user action or a job event).
+  const language = async (): Promise<ConsentLanguage> =>
+    consentLanguage(await jobModule.settings.get('ui.language'), o.systemLocale())
+
+  const sidecarModule = createSidecarModule({
+    binDir: o.paths.bin,
+    cacheDir: o.paths.cache,
+    sevenZipPath: o.sevenZipPath,
+    consent: o.consent(language),
+    emitProgress: (p) => events.emit('sidecars:progress', p),
+    emitChanged: () => events.emit('sidecars:changed', null),
+    log: logger.sidecar,
+    env: o.env
+  })
+  // Remove `.partial-*` e artefatos órfãos de instalações anteriores (best-effort, não bloqueia o boot).
+  void sidecarModule.manager.collectGarbage()
+  shutdown.register('sidecars', async () => {
+    sidecarModule.manager.dispose()
+    await sidecarModule.runner.disposeAll()
+  })
+
+  const jobModule = createJobModule({
+    db: database.db,
+    memory,
+    vault,
+    runner: sidecarModule.runner,
+    tools: sidecarModule.manager,
+    workRoot: join(o.paths.cache, 'jobs'),
+    emit: (e) => {
+      events.emit('jobs:progress', e)
+      o.onJobEvent?.(e)
+    },
+    mediaContext: mediaContext.service,
+    onSettingsChanged: (keys) => {
+      if (keys.includes('logs.level')) void jobModule.settings.get('logs.level').then(o.setLogLevel)
+    },
+    log: { jobs: logger.jobs, llm: logger.llm }
+  })
+  isBusy = () => jobModule.jobs.isBusy()
+  o.setLogLevel(await jobModule.settings.get('logs.level'))
+
+  return {
+    database,
+    memory,
+    vault,
+    subtitleSources,
+    mediaContext,
+    sidecars: sidecarModule,
+    jobs: jobModule,
+    language,
+
+    async start(): Promise<void> {
+      shutdown.register('jobs', () => jobModule.jobs.dispose(5000))
+      await jobModule.jobs.init()
+    },
+
+    operations(host: HostOperationDependencies): OperationRegistry {
+      return createOperations({
+        ...host,
+        sidecars: sidecarModule.manager,
+        memory,
+        vault,
+        preferences: jobModule.preferences,
+        presets: jobModule.presets,
+        jobs: jobModule.jobs,
+        startPreview: jobModule.startPreview,
+        mkv: jobModule.mkv,
+        models: jobModule.models,
+        batches: jobModule.batches,
+        freeQuota: jobModule.freeQuota,
+        validateApiKey: jobModule.validateApiKey,
+        tmdb: mediaContext.tmdb,
+        mediaContext: mediaContext.service,
+        subtitleSources,
+        language
+      })
+    },
+
+    checkTools(): void {
+      void sidecarModule.manager
+        .check()
+        .catch((err) => logger.sidecar.warn('checagem das ferramentas no boot falhou', err))
+    }
+  }
+}

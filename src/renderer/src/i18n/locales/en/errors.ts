@@ -63,6 +63,7 @@ const codes = {
     'Updates are only installed on an AppImage or the Windows installer. Get the new version from the download page.',
   UPDATE_NOT_READY: 'No update is ready to install. Check for updates in Settings → About.',
   UPDATE_JOBS_ACTIVE: 'Jobs are running. Confirm to interrupt them and install the update.',
+  NOT_AVAILABLE_ON_SERVER: 'This is only available in the desktop app.',
   FORBIDDEN: 'The request was blocked. Reload BakaSub.',
   INTERNAL: 'Something went wrong inside BakaSub. Details are in the logs.'
 } satisfies Record<ErrorCode, string>

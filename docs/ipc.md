@@ -26,7 +26,7 @@ src/main/operations/
   - `ExternalOpener` (`openUrl`, `openPath`, `showItemInFolder`) is a process-wide dependency. Used by `app:open-external`, `logs:open-folder` and `jobs:reveal`.
   - `LogAccess` (`logs.operations.ts`) hands the log operations the file path, the live-feed switch and the renderer scope, so they do not load the Electron logger.
 - Paths picked through a port are still validated by the operation (`path-guard`, `realpath`, size limits): a host's picker is not trusted to filter.
-- Secrets typed by the user are registered with the redactor from `logging/secrets.ts`, which has no Electron dependency (`logging/logger.ts` re-exports it).
+- Secrets typed by the user are registered with the redactor from `logging/secrets.ts`, which has no Electron dependency (`logging/logger.ts` re-exports it; the logger itself is host-agnostic too).
 
 ## Request/response (`invoke`)
 

@@ -13,7 +13,7 @@ Entry point for developers. Each area links to the document that holds the detai
 | Validation        | Zod (IPC payloads and remote manifests)                                                                |
 | LLM               | OpenRouter over SSE (native `fetch`)                                                                   |
 | Sidecars          | mkvtoolnix (`mkvextract`/`mkvmerge`) and ffmpeg via `child_process`                                    |
-| Logging           | `electron-log`, rotating file in `userData/logs`                                                       |
+| Logging           | `electron-log` (desktop) or JSON on stdout (server), rotating file in `<data>/logs`                    |
 
 Tooling runs on Node **26** (`.nvmrc`). The Main Process runs on Electron 44's embedded Node (24.x), so `@types/node` stays at `^24`.
 
@@ -24,13 +24,14 @@ Supported platforms: **Linux x64** and **Windows x64**. There is no macOS build.
 ```
 src/
   main/
+    bootstrap/     createAppCore: composition root shared by the desktop and the server
     config/        paths (userData), remote URLs
     database/      client (WAL, migrate on boot), schema/, repositories/
     operations/    transport-free operations, one file per domain; registry, runner (Zod + envelope), ports
     ipc/           IPC adapter: create-handler (sender check), register, events (bus -> windows)
     events/        EventBus: push events emitted by the modules, consumed by each transport
     platform/      Electron implementations of the ports (FilePicker, ExternalOpener)
-    logging/       electron-log (scopes: app, db, ipc, sidecar, llm, jobs, renderer)
+    logging/       host-agnostic scoped logger + sink; electron-log sink for the desktop
     services/      shutdown-coordinator, app-info, app-update, native consent dialog
     sidecars/      sidecar module (no `electron` dependency, testable in plain Node)
     parsers/       subtitle parsing: decoder, common AST, SRT, ASS/SSA, WebVTT, segmentation, coverage (pure, testable)
@@ -45,6 +46,7 @@ src/
     presets/       built-in (immutable) and custom translation presets
     settings/      typed settings registry and the encrypted secret vault
     window/        BrowserWindow factory
+  server/          headless host: Fastify (HTTP + SSE), env config, JSON logs (see docs/server.md)
   preload/         the only surface exposed to the renderer (window.api), allowlisted
   renderer/        React + Tailwind + TanStack Query + TanStack Router + i18next
     src/guides/    in-app user guides, one folder per language (en, pt-BR)
@@ -56,7 +58,7 @@ docs/              detailed system flows
 
 ## Main flows
 
-- **IPC**: `src/shared/ipc-contract.ts` is the single source of truth for channels, payloads and `window.api`. The preload only exposes channels listed in `INVOKE_CHANNELS`/`EVENT_CHANNELS` and never the raw `ipcRenderer`. The logic of each channel is an operation in `src/main/operations/` (`(payload, ctx) => result` with a Zod schema, no `electron` import); native dialogs and the OS shell come through injected ports (`FilePicker`, `ExternalOpener`). IPC is a thin adapter: `createHandler` rejects untrusted `senderFrame`s and hands the payload to `runOperation`, which validates it and returns a `{ ok, data } | { ok: false, error }` envelope. Push events go through an `EventBus` that the Electron adapter forwards to the windows. This split is what lets a headless host (Docker) expose the same operations over HTTP. See [`ipc.md`](./ipc.md).
+- **IPC**: `src/shared/ipc-contract.ts` is the single source of truth for channels, payloads and `window.api`. The preload only exposes channels listed in `INVOKE_CHANNELS`/`EVENT_CHANNELS` and never the raw `ipcRenderer`. The logic of each channel is an operation in `src/main/operations/` (`(payload, ctx) => result` with a Zod schema, no `electron` import); native dialogs and the OS shell come through injected ports (`FilePicker`, `ExternalOpener`). IPC is a thin adapter: `createHandler` rejects untrusted `senderFrame`s and hands the payload to `runOperation`, which validates it and returns a `{ ok, data } | { ok: false, error }` envelope. Push events go through an `EventBus` that the Electron adapter forwards to the windows. This split is what lets the headless server (`src/server/`) expose the same operations over HTTP + SSE. See [`ipc.md`](./ipc.md) and [`server.md`](./server.md).
 - **Graceful shutdown**: `ShutdownCoordinator` runs disposers in LIFO order with a global timeout on `before-quit` and on `SIGINT`/`SIGTERM`. It aborts running jobs first (marking them `interrupted`), then releases sidecar child processes (SIGTERM → SIGKILL), the Job Memory writes and the database (`wal_checkpoint(TRUNCATE)`).
 - **Subtitle parsing**: lossless AST per format; only text nodes go to the LLM. See [`parsing.md`](./parsing.md).
 - **Translation**: chunking, structured JSON, validation, retries, termbase. See [`llm.md`](./llm.md), [`rate-limits.md`](./rate-limits.md) and [`presets.md`](./presets.md).
