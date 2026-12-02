@@ -27,29 +27,30 @@ Rules for every screen, component, style and user-facing string in the app (`src
 
 One term per concept in the app, guides, notifications, site and READMEs. Technical docs, code and key names are not bound by it.
 
-| Concept                        | English                     | Portuguese (Brazil)                 | Do not use                           |
-| ------------------------------ | --------------------------- | ----------------------------------- | ------------------------------------ |
-| One unit of work               | job                         | tarefa                              | "job" in Portuguese                  |
-| Credential                     | key, API key                | chave, chave de API                 | "key" in Portuguese                  |
-| Reusable translation style     | preset                      | preset                              |                                      |
-| Adding subtitles to a video    | mux (explain: embed)        | mux, "fazer mux" (explain: embutir) | re-mux, remuxar                      |
-| One subtitle entry             | line                        | fala                                | cue; "linha" means a file or log row |
-| Piece of a file sent to the AI | part                        | parte                               | chunk, stretch, trecho               |
-| Call to OpenRouter             | request                     | requisição                          |                                      |
-| No charge                      | free                        | grátis                              | gratuito                             |
-| Saved translations             | translation cache, cache    | cache de tradução, cache            | saved translations, Job Memory       |
-| Step before paying             | cost review, estimated cost | revisão de custo, custo estimado    | preflight                            |
-| mkvtoolnix and ffmpeg          | video tools                 | ferramentas de vídeo                | sidecars, components, external tools |
-| Recognized movie or series     | title                       | obra                                | work                                 |
-| Episodic show                  | series                      | série                               | show                                 |
-| Preferred model                | favorite, add to favorites  | favorito, adicionar aos favoritos   | star, estrela                        |
-| Translation chosen for a term  | translation                 | tradução                            | rendering, forma                     |
-| Credentials tab                | Settings → Keys             | Configurações → Chaves              |                                      |
-| First run                      | setup                       | configuração inicial                | onboarding                           |
-| Published app package          | version                     | versão                              | build, "release" in Portuguese       |
-| Subtitle file text format      | encoding, file warnings     | codificação, avisos do arquivo      | parser; "encoding" in Portuguese     |
-| Rough token count              | approximate token count     | contagem de tokens aproximada       | tokenizer                            |
-| Ended successfully             | done                        | concluído, concluída                | finished, completed                  |
+| Concept                        | English                               | Portuguese (Brazil)                     | Do not use                                                    |
+| ------------------------------ | ------------------------------------- | --------------------------------------- | ------------------------------------------------------------- |
+| One unit of work               | job                                   | tarefa                                  | "job" in Portuguese                                           |
+| Credential                     | key, API key                          | chave, chave de API                     | "key" in Portuguese                                           |
+| Reusable translation style     | preset                                | preset                                  |                                                               |
+| Adding subtitles to a video    | mux (explain: embed)                  | mux, "fazer mux" (explain: embutir)     | re-mux, remuxar                                               |
+| One subtitle entry             | line                                  | fala                                    | cue; "linha" means a file or log row                          |
+| Piece of a file sent to the AI | part                                  | parte                                   | chunk, stretch, trecho                                        |
+| Call to OpenRouter             | request                               | requisição                              |                                                               |
+| No charge                      | free                                  | grátis                                  | gratuito                                                      |
+| Saved translations             | translation cache, cache              | cache de tradução, cache                | saved translations, Job Memory                                |
+| Step before paying             | cost review, estimated cost           | revisão de custo, custo estimado        | preflight                                                     |
+| mkvtoolnix and ffmpeg          | video tools                           | ferramentas de vídeo                    | sidecars, components, external tools                          |
+| Recognized movie or series     | title                                 | obra                                    | work                                                          |
+| Episodic show                  | series                                | série                                   | show                                                          |
+| Preferred model                | favorite, add to favorites            | favorito, adicionar aos favoritos       | star, estrela                                                 |
+| Translation chosen for a term  | translation                           | tradução                                | rendering, forma                                              |
+| Credentials tab                | Settings → Keys                       | Configurações → Chaves                  |                                                               |
+| First run                      | setup                                 | configuração inicial                    | onboarding                                                    |
+| Published app package          | version                               | versão                                  | build, "release" in Portuguese                                |
+| Subtitle file text format      | encoding, file warnings               | codificação, avisos do arquivo          | parser; "encoding" in Portuguese                              |
+| Rough token count              | approximate token count               | contagem de tokens aproximada           | tokenizer                                                     |
+| Ended successfully             | done                                  | concluído, concluída                    | finished, completed                                           |
+| Translation temperature        | fidelity (Faithful · Balanced · Free) | fidelidade (Fiel · Equilibrado · Livre) | temperature, creativity (the number is only under "Advanced") |
 
 "Batch / lote", "queue / fila", "track / faixa", "glossary / glossário" and "Retry / Tentar de novo" stay as they are. "Finished" is used only where it also covers cancelled jobs ("Remove finished"). Standard English phrases such as "release page" are avoided: say "download page" and "what’s new".
 
@@ -73,7 +74,7 @@ One term per concept in the app, guides, notifications, site and READMEs. Techni
 ## Hierarchy
 
 - Each screen has one thing that matters most, plus its primary action. Everything else is smaller and muted. On the cost review that is the cost and **Translate**.
-- The primary button follows what the person most likely does next in that view. In Presets it is **Save** while a preset is being edited, otherwise **New preset**.
+- The primary button follows what the person most likely does next in that view. In Presets it is **Save** while a preset of the person is being edited, and **Duplicate to edit** on a built-in one; **New preset** is secondary.
 - Lists people compare, such as the queue, are dense tables.
 - Running text is left aligned. Centring is a deliberate exception.
 

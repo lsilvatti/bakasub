@@ -10,7 +10,7 @@ In the order you use it: **Translate**, **Queue**, **Extract**, **Mux**, **Prese
 
 - **Job**: one unit of work (extract, translate, mux, or the full pipeline for a video). Jobs run in the background and live in the **Queue**.
 - **Batch**: many files at once. It creates one job per file.
-- **Preset**: the _style_ of a translation (media type, temperature, style instructions, glossary). The model and the target language are chosen per job.
+- **Preset**: the _style_ of a translation (media type, fidelity, style instructions, glossary). The model and the target language are chosen per job.
 - **Video tools**: mkvtoolnix and ffmpeg, external programs. BakaSub uses the ones installed on your system or downloads its own. mkvtoolnix reads MKV and [MP4](#mp4-videos) files and writes MKV files; ffmpeg extracts subtitles from MP4.
 - **Translation cache**: translated lines, saved on your computer.
 
@@ -117,11 +117,11 @@ Every job is a row in the Queue table: episode (work and season/episode, with th
 
 ## Presets and glossary
 
-Four built-in presets (**Movie, Series, Anime, Documentary**) are read-only; use **Duplicate** to customize one. A custom preset has:
+Four built-in presets (**Movie, Series, Anime, Documentary**) are read-only: they show a summary, and **Duplicate to edit** makes your own copy. A custom preset has:
 
-- a name and media type, a temperature (0 to 2) and style instructions. Write the style instructions in English whatever the target language;
+- a name and media type, a **fidelity** (Faithful, Balanced or Free; the exact number is under Advanced) and style instructions. Write the style instructions in English whatever the target language;
 - a **glossary** (termbase): source term, optional target and optional rule, injected as strict rules in the prompt. Useful to keep honorifics (`-san`, `-sensei`), names and jargon. After a translation, the result lists recurring terms that were rendered in different ways, so you can save your chosen rendering to the preset;
-- export and import as JSON (with rename or skip when a name is taken).
+- **Export** on each preset, and **Import**, as JSON (with rename or skip when a name is taken).
 
 A preset in use by a queued or running job cannot be deleted.
 
@@ -170,7 +170,7 @@ Settings, cache, logs and downloaded tools live in your user data folder (Linux:
 
 | Symptom                             | What to do                                                                                                                        |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| "Tools missing" / `SIDECAR_MISSING` | Choose **Install tools** in Settings → Advanced, or install mkvtoolnix 103.0 or later on your system and check again.          |
+| "Tools missing" / `SIDECAR_MISSING` | Choose **Install tools** in Settings → Advanced, or install mkvtoolnix 103.0 or later on your system and check again.             |
 | `FFMPEG_MISSING`                    | The video is an MP4: choose **Download ffmpeg** in the job, or install ffmpeg 9.0.2 or later on your system, then retry.          |
 | Invalid key / no credits            | Check the key in Settings → Keys; add credits at OpenRouter.                                                                      |
 | Daily limit reached on a free model | Free models have a daily quota (resets 00:00 UTC). Use another model or wait.                                                     |

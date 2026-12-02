@@ -16,7 +16,7 @@ const series: Preset = {
   builtin: true,
   name: 'Series',
   mediaType: 'series',
-  temperature: 0.45,
+  temperature: 0.35,
   prompt: 'Natural dialogue.',
   glossary: [],
   copiedFrom: null,
@@ -106,8 +106,11 @@ describe('Presets', () => {
   it('built-ins are read-only; duplicating opens the editable copy', async () => {
     const { duplicate } = setup()
     expect(await screen.findByText(/Built-in presets cannot be changed/)).toBeTruthy()
+    // A summary, not a form: no fields, no Save, and the nearest fidelity (0.35 -> Balanced).
     expect(screen.queryByRole('button', { name: 'Save preset' })).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Duplicate' }))
+    expect(screen.queryByLabelText('Name')).toBeNull()
+    expect(screen.getByText('Balanced')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Duplicate to edit' }))
     expect(duplicate).toHaveBeenCalledWith('builtin:series', 'Series (copy)')
     expect(await screen.findByText('Copied from Series')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Save preset' })).toBeTruthy()
@@ -129,27 +132,35 @@ describe('Presets', () => {
     expect(create).toHaveBeenCalledWith({
       name: 'Anime',
       mediaType: 'Series',
-      temperature: 0.45,
+      temperature: 0.4,
       prompt: '',
       glossary: [{ source: 'Frieren', rule: 'keep the name' }]
     })
   })
 
-  it('temperature: shown and typed in the app language', async () => {
+  it('fidelity: three points; the exact number lives under Advanced, in the app language', async () => {
     const { create } = setup('pt-BR')
     await userEvent.click(await screen.findByRole('button', { name: 'Novo preset' }))
-    const field = screen.getByLabelText('Temperatura') as HTMLInputElement
-    expect(field.value).toBe('0,45')
+    expect(screen.getByRole('radio', { name: 'Equilibrado' }).getAttribute('aria-checked')).toBe(
+      'true'
+    )
+    await userEvent.click(screen.getByRole('radio', { name: 'Livre' }))
+    const field = screen.getByLabelText('Temperatura (número)') as HTMLInputElement
+    expect(field.value).toBe('0,8')
+    await userEvent.click(screen.getByRole('radio', { name: 'Fiel' }))
+    expect(field.value).toBe('0,2')
     await userEvent.clear(field)
     await userEvent.type(field, '0.7')
     await userEvent.type(screen.getByLabelText('Nome'), 'Anime')
     await userEvent.click(screen.getByRole('button', { name: 'Salvar preset' }))
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ temperature: 0.7 }))
+    // 0.7 is nearest to Livre (0.8), but the saved number stays exact.
+    expect(screen.getByRole('radio', { name: 'Livre' }).getAttribute('aria-checked')).toBe('true')
   })
 
   it('recommends English prompts on editable presets without blocking a non-English one', async () => {
     const { create } = setup()
-    // Read-only built-in: nothing to write, so no tip.
+    // Built-in summary: nothing to write, so no tip.
     expect(await screen.findByText(/Built-in presets cannot be changed/)).toBeTruthy()
     expect(screen.queryByText(/Write these in English/)).toBeNull()
 
@@ -166,7 +177,7 @@ describe('Presets', () => {
 
   it('deleting a preset in use explains why it was refused', async () => {
     const { remove } = setup()
-    await userEvent.click(await screen.findByRole('button', { name: 'Duplicate' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Duplicate to edit' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
     const dialog = await screen.findByRole('dialog')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
@@ -174,10 +185,10 @@ describe('Presets', () => {
     expect(await screen.findByText(/A queued or running job uses this preset/)).toBeTruthy()
   })
 
-  it('export the marked presets; import reports what was skipped', async () => {
+  it('exports one preset from its own action; import reports what was skipped', async () => {
     const { exp, imp } = setup()
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Select to export: Series' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Export 1 preset' }))
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    await userEvent.click(await screen.findByRole('button', { name: 'Export' }))
     expect(exp).toHaveBeenCalledWith(['builtin:series'])
 
     await userEvent.click(screen.getByRole('button', { name: 'Import' }))
@@ -186,6 +197,12 @@ describe('Presets', () => {
     expect(imp).toHaveBeenCalledWith('skip')
     expect(await screen.findByText('Imported 1 preset.')).toBeTruthy()
     expect(screen.getByText('name already exists')).toBeTruthy()
+  })
+
+  it('the list does not repeat the type of a built-in preset', async () => {
+    setup()
+    const row = (await screen.findByRole('button', { name: 'Series' })) as HTMLElement
+    expect(row.textContent).toBe('Series')
   })
 
   it('adding and removing glossary rows never submits the form', async () => {

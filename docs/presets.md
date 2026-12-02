@@ -1,6 +1,6 @@
 # Translation presets
 
-A preset is the **style** of a translation: media type, temperature, style guidance (prompt) and glossary. The model and the target language are not part of a preset: they are chosen per job, starting from the defaults the user sets in Models and Languages. Code: `src/main/presets/`.
+A preset is the **style** of a translation: media type, fidelity (the temperature), style guidance (prompt) and glossary. The model and the target language are not part of a preset: they are chosen per job, starting from the defaults the user sets in Models and Languages. Code: `src/main/presets/`.
 
 ## Built-in presets (immutable)
 
@@ -33,9 +33,13 @@ Prompt size (o200k_base): Movie 140, Series 158, Anime 353, Documentary 151 toke
 
 `update`/`delete` on a built-in → `PRESET_READ_ONLY`. The exact texts are pinned by a snapshot test, and a second test checks that the shared rules are present in every preset that should have them; improving them in a later release needs no migration, jobs already created keep the copy they froze and custom presets copied from a built-in keep their own text. Changing a built-in text changes its `prompt_hash`, so lines cached with the old text are not reused by the new one (see Cache key below).
 
+## Fidelity (temperature)
+
+The UI never asks for the raw temperature first. It shows three points, **Faithful · Balanced · Free** (pt-BR: Fiel · Equilibrado · Livre), mapped to **0.2 · 0.4 · 0.8** (`src/renderer/src/lib/fidelity.ts`). Picking a point writes its value; the number stays editable under **Advanced** (0 to 2). The stored value is always the number, so the schema, export files and frozen job snapshots are unchanged. A preset saved with another value (the built-ins at 0.35, an older or imported one) shows the **nearest** point (a tie goes to the more faithful one) and keeps its exact number until a point is picked. A new preset starts at 0.4.
+
 ## Custom presets
 
-Created from scratch (`presets:create`) or copied (`presets:duplicate`, from a built-in or a custom one; default name `<name> (copy)`, `(copy 2)`…; `copiedFrom` records the origin). Stored in the `presets` table. Validation (`preset.schema.ts`): name 1–80 chars, unique (also against built-in names, case-insensitive), `mediaType` free text 1–40 chars (a label only, never sent to the model; the UI suggests Movie/Series/Anime/Documentary), temperature 0–2, prompt ≤ 4,000 chars, glossary ≤ 500 entries `{ source, target?, rule? }`. Deleting a preset used by a non-terminal job → `PRESET_IN_USE`.
+Created from scratch (`presets:create`) or copied (`presets:duplicate`, from a built-in ("Duplicate to edit") or a custom one; default name `<name> (copy)`, `(copy 2)`…; `copiedFrom` records the origin). Stored in the `presets` table. Validation (`preset.schema.ts`): name 1–80 chars, unique (also against built-in names, case-insensitive), `mediaType` free text 1–40 chars (a label only, never sent to the model; the UI suggests Movie/Series/Anime/Documentary), temperature 0–2, prompt ≤ 4,000 chars, glossary ≤ 500 entries `{ source, target?, rule? }`. Deleting a preset used by a non-terminal job → `PRESET_IN_USE`.
 
 ## Prompt language
 

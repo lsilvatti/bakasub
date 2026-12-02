@@ -284,7 +284,7 @@ export const common = {
       noSuggestion: 'No TMDB title. Using the default preset.',
       preset: 'Preset',
       builtin: 'Built-in',
-      temperature: 'Temperature',
+      temperature: 'Fidelity',
       mediaType: 'Media type',
       glossary_one: '{{count, number}} glossary entry',
       glossary_other: '{{count, number}} glossary entries',
@@ -1190,14 +1190,16 @@ export const common = {
   help: {
     label: 'What is this?',
     preset:
-      'A preset holds style instructions, a glossary and a temperature. Built-in ones cover common media. Make your own in Presets.',
+      'A preset holds style instructions, a glossary and a fidelity level. Built-in ones cover common media. Make your own in Presets.',
     model:
       'The AI model that translates. Price, speed and quality vary a lot (see “How to choose a model”). Only favorites are listed. Manage them in Models.',
     language: 'Only your languages are listed. Manage them in Settings → Translation.',
     notes:
       'Sent to the AI with every part of the file. Short facts work best, such as who the characters are, how they speak and which words to keep.',
+    fidelity:
+      'How close the translation stays to the original. Faithful is literal and consistent. Balanced reads more naturally. Free adapts more and can improvise. The exact number is under Advanced.',
     temperature:
-      'How free the translation is, from 0 to 2. From 0.1 to 0.3 it stays literal and consistent. Around 0.5 it reads more naturally. Above 1 it starts to improvise.',
+      'The number behind fidelity, from 0 to 2. Faithful is 0.2, balanced 0.4 and free 0.8. Above 1 the AI starts to improvise.',
     mediaType:
       'The kind of media, in your own words (anime, sitcom, documentary…). Also given to the AI as context.',
     prompt:
@@ -1212,6 +1214,7 @@ export const common = {
       'When a video has several subtitle tracks, BakaSub uses the first language in this list as the source.',
     track: 'The track that will be translated. Image-based tracks (PGS, VobSub) are not supported.'
   },
+  fidelity: { faithful: 'Faithful', balanced: 'Balanced', free: 'Free' },
   presetNames: { movie: 'Movie', series: 'Series', anime: 'Anime', documentary: 'Documentary' },
   mediaTypes: { movie: 'Movie', series: 'Series', anime: 'Anime', documentary: 'Documentary' },
   presets: {
@@ -1220,16 +1223,17 @@ export const common = {
     body: 'Set the tone of the translation, a glossary of names and terms, and how creative the AI can be.',
     new: 'New preset',
     import: 'Import',
-    exportPlain: 'Export',
-    export_one: 'Export {{count, number}} preset',
-    export_other: 'Export {{count, number}} presets',
+    export: 'Export',
     exported_one: 'Exported {{count, number}} preset.',
     exported_other: 'Exported {{count, number}} presets.',
     builtin: 'Built-in',
     custom: 'Your presets',
     noCustom: 'No presets of your own yet. Create one, or duplicate a built-in preset.',
-    select: 'Select to export',
     readOnly: 'Built-in presets cannot be changed. Duplicate one to make your own version.',
+    duplicateToEdit: 'Duplicate to edit',
+    advanced: 'Advanced',
+    exactTemperature: 'Temperature (number)',
+    summary: { style: 'Style instructions', glossary: 'Glossary' },
     copiedFrom: 'Copied from {{name}}',
     duplicate: 'Duplicate',
     delete: 'Delete',
@@ -1242,7 +1246,7 @@ export const common = {
     field: {
       name: 'Name',
       mediaType: 'Media type',
-      temperature: 'Temperature',
+      temperature: 'Fidelity',
       prompt: 'Style instructions',
       promptHint: '{{used, number}}/{{max, number}}',
       promptLanguageTip:

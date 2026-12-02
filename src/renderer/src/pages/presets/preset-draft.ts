@@ -30,7 +30,7 @@ export interface PresetDraft {
 export const emptyDraft: PresetDraft = {
   name: '',
   mediaType: 'series',
-  temperature: '0.45',
+  temperature: '0.4',
   prompt: '',
   glossary: []
 }

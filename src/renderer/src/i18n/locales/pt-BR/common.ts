@@ -288,7 +288,7 @@ export const common: LocaleShape<typeof en> = {
       noSuggestion: 'Sem obra do TMDB. Usando o preset padrão.',
       preset: 'Preset',
       builtin: 'Embutido',
-      temperature: 'Temperatura',
+      temperature: 'Fidelidade',
       mediaType: 'Tipo de mídia',
       glossary_one: '{{count, number}} entrada no glossário',
       glossary_other: '{{count, number}} entradas no glossário',
@@ -1196,14 +1196,16 @@ export const common: LocaleShape<typeof en> = {
   help: {
     label: 'O que é isto?',
     preset:
-      'Um preset reúne instruções de estilo, glossário e temperatura. Os embutidos cobrem os tipos comuns de mídia. Crie os seus em Presets.',
+      'Um preset reúne instruções de estilo, glossário e fidelidade. Os embutidos cobrem os tipos comuns de mídia. Crie os seus em Presets.',
     model:
       'O modelo de IA que traduz. Preço, velocidade e qualidade variam bastante (veja “Como escolher um modelo”). Só os favoritos aparecem. Gerencie em Modelos.',
     language: 'Só seus idiomas aparecem. Gerencie em Configurações → Tradução.',
     notes:
       'Vão para a IA com cada parte do arquivo. Prefira fatos curtos sobre os personagens, o jeito de falar e as palavras a manter.',
+    fidelity:
+      'Quanto a tradução fica perto do original. Fiel é literal e consistente. Equilibrado soa mais natural. Livre adapta mais e pode improvisar. O número exato fica em Avançado.',
     temperature:
-      'Quão livre é a tradução, de 0 a 2. De 0,1 a 0,3 fica literal e consistente. Perto de 0,5 soa mais natural. Acima de 1, começa a improvisar.',
+      'O número por trás da fidelidade, de 0 a 2. Fiel é 0,2, equilibrado 0,4 e livre 0,8. Acima de 1, a IA começa a improvisar.',
     mediaType:
       'O tipo de mídia, com suas palavras (anime, sitcom, documentário…). Também vai para a IA como contexto.',
     prompt:
@@ -1219,6 +1221,7 @@ export const common: LocaleShape<typeof en> = {
       'Quando um vídeo tem várias faixas de legenda, o BakaSub usa como origem o primeiro idioma desta lista.',
     track: 'A faixa que será traduzida. Faixas em imagem (PGS, VobSub) não são aceitas.'
   },
+  fidelity: { faithful: 'Fiel', balanced: 'Equilibrado', free: 'Livre' },
   presetNames: { movie: 'Filme', series: 'Série', anime: 'Anime', documentary: 'Documentário' },
   mediaTypes: { movie: 'Filme', series: 'Série', anime: 'Anime', documentary: 'Documentário' },
   presets: {
@@ -1227,16 +1230,17 @@ export const common: LocaleShape<typeof en> = {
     body: 'Definem o tom da tradução, o glossário de nomes e termos e a liberdade da IA.',
     new: 'Novo preset',
     import: 'Importar',
-    exportPlain: 'Exportar',
-    export_one: 'Exportar {{count, number}} preset',
-    export_other: 'Exportar {{count, number}} presets',
+    export: 'Exportar',
     exported_one: '{{count, number}} preset exportado.',
     exported_other: '{{count, number}} presets exportados.',
     builtin: 'Embutidos',
     custom: 'Seus presets',
     noCustom: 'Você ainda não tem presets próprios. Crie um ou duplique um embutido.',
-    select: 'Selecionar para exportar',
     readOnly: 'Presets embutidos não podem ser alterados. Duplique para ter sua versão.',
+    duplicateToEdit: 'Duplicar para editar',
+    advanced: 'Avançado',
+    exactTemperature: 'Temperatura (número)',
+    summary: { style: 'Instruções de estilo', glossary: 'Glossário' },
     copiedFrom: 'Copiado de {{name}}',
     duplicate: 'Duplicar',
     delete: 'Excluir',
@@ -1249,7 +1253,7 @@ export const common: LocaleShape<typeof en> = {
     field: {
       name: 'Nome',
       mediaType: 'Tipo de mídia',
-      temperature: 'Temperatura',
+      temperature: 'Fidelidade',
       prompt: 'Instruções de estilo',
       promptHint: '{{used, number}}/{{max, number}}',
       promptLanguageTip:
