@@ -36,3 +36,11 @@ describe('Backdrop', () => {
     expect(container.firstChild).toBeNull()
   })
 })
+
+describe('Backdrop dim', () => {
+  it('shows the history artwork at about half the opacity', () => {
+    render(<Backdrop url="a.jpg" dim />)
+    fireEvent.load(images()[0])
+    expect(opacity(images()[0])).toBe('0.28')
+  })
+})

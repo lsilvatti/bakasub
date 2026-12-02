@@ -91,7 +91,8 @@ One term per concept in the app, guides, notifications, site and READMEs. Techni
 ## Character comes from the domain
 
 - Show real subtitle material (lines, tags, timecodes) where a generic metric card or illustration would go.
-- Backgrounds are plain. The exceptions are the TMDB artwork of the current work behind the wizard and the queue detail, under semi-opaque panels, and colour glows used sparingly.
+- Backgrounds are plain. The exceptions are the TMDB artwork of the current work behind the wizard and the queue detail, under semi-opaque panels; the dimmed artwork of a title from the queue behind the other screens (Settings → General → Artwork in the background, on by default, drawn once per launch, never rotating); and colour glows used sparingly.
+- The artwork fills the whole window. The sidebar and the status bar float on it: inset 8px from the window edges, card surface at 90% with blur, border and shadow. The status bar is two groups (activity on the left, alerts and version on the right), each shown only when it has something.
 - Illustrations, if any, appear only in empty states.
 - Decorative icons and glows are used sparingly: each one supports the hierarchy and never competes with the content or lowers text contrast.
 - An icon is never the only way to convey information, state or an action: pair it with text. An icon-only button is reserved for universal actions and has an accessible name and a tooltip.

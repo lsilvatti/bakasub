@@ -16,8 +16,28 @@ export function GeneralSection(): React.JSX.Element {
         <LanguageSelect />
       </SettingRow>
 
+      <HistoryBackdrop />
+
       <Notifications />
     </div>
+  )
+}
+
+/** Artwork of a title from the queue behind screens without their own (on by default). */
+function HistoryBackdrop(): React.JSX.Element {
+  const { t } = useTranslation()
+  const [enabled, setEnabled] = useSetting('ui.historyBackdrop')
+  return (
+    <SettingRow
+      label={t('settings.general.historyBackdrop')}
+      description={t('settings.general.historyBackdropHint')}
+    >
+      <Switch
+        aria-label={t('settings.general.historyBackdrop')}
+        checked={enabled ?? true}
+        onCheckedChange={setEnabled}
+      />
+    </SettingRow>
   )
 }
 

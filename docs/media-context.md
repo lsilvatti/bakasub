@@ -47,6 +47,7 @@ The renderer never touches the network. Media DTOs carry `bakasub-media://tmdb/<
 - `buildMediaContext` writes plain labeled lines (title, year, kind, original title, genres, synopsis, episode code/title/synopsis) followed by `Notes from the user:` and the notes. Artwork URLs never reach the prompt.
 - The media context **text** (synopsis, episode, notes) is not part of the Job Memory key, but the **work** is: `media_scope = tmdb:<kind>:<id>` of `spec.media.details` (no season/episode), so a line translated for one show is never reused for another. Without `spec.media` (no key, no match, "Include these details" off, lookup failed) the scope is `''` and only matches other jobs without a work. See [`job-memory.md`](./job-memory.md#key).
 - `Job.media` (`JobMediaSummary`) exposes title, kind, year, artwork URLs and the episode code/title of the frozen context to the queue (`src/main/jobs/media-summary.ts`); the synopsis stays in the spec.
+- The renderer reuses those backdrops behind screens without artwork of their own (`components/media/history-backdrop.ts`, setting `ui.historyBackdrop`, default on): one distinct backdrop from the queue is drawn per launch and kept while its job stays in the queue. No new TMDB lookup; the images come from the artwork cache.
 - Batch mode: identification is per work (a group of files), with its own context and settings; see [renderer](renderer.md#translate-several-files-batch).
 
 ## IPC
