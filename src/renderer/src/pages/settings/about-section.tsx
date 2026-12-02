@@ -59,15 +59,19 @@ export function AboutSection(): React.JSX.Element {
       <UpdatePanel open={open} isDev={info?.isDev ?? false} />
       <AutoCheck />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={() => open(REPOSITORY_URL)}>
-          <ExternalLink aria-hidden />
-          {t('settings.about.repository')}
-        </Button>
-        <Button onClick={() => open(SUPPORT_URL)}>
-          <Coffee aria-hidden />
-          {t('settings.about.coffee')}
-        </Button>
+      <div className="grid gap-2">
+        <div>
+          <Button variant="default" onClick={() => open(SUPPORT_URL)}>
+            <Coffee aria-hidden />
+            {t('settings.about.coffee')}
+          </Button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={() => open(REPOSITORY_URL)}>
+            <ExternalLink aria-hidden />
+            {t('settings.about.repository')}
+          </Button>
+        </div>
       </div>
 
       {info ? (

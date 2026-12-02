@@ -2,6 +2,7 @@
 import { getLatestRelease } from '../lib/release'
 import { useTranslations, format, links, type Locale } from '../i18n'
 import GitHubIcon from './GitHubIcon.astro'
+import CoffeeIcon from './CoffeeIcon.astro'
 
 interface Props {
   locale?: Locale
@@ -68,6 +69,10 @@ const otherVersions = `${links.releases}/latest`
 <p class="mt-4 font-mono text-xs text-muted-foreground">
   {release.version ? `${format(t('download.version'), { version: release.version })} · ` : ''}{t('hero.platforms')}
 </p>
+<a href={links.coffee} class="mt-6 inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+  <CoffeeIcon class="size-4 text-primary" />
+  {t('footer.coffee')}
+</a>
 
 <style is:global>
   /* Server-rendered state (no detection): both downloads, no "Other versions", no mobile notice. */

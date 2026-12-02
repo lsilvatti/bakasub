@@ -1,6 +1,7 @@
 ---
 import iconUrl from '@resources/icon.svg?url'
 import { useTranslations, links, sitePath, type Locale } from '../i18n'
+import CoffeeIcon from './CoffeeIcon.astro'
 
 interface Props {
   locale?: Locale
@@ -26,9 +27,9 @@ const linkClass = 'rounded-sm text-muted-foreground transition-colors hover:text
       <li>
         <a
           href={links.coffee}
-          class="inline-flex items-center gap-2 rounded-md border border-warning/40 px-3 py-1.5 text-warning transition-colors hover:bg-warning/10"
+          class="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 transition-colors hover:border-violet/60 hover:bg-muted"
         >
-          <span aria-hidden="true">☕</span>
+          <CoffeeIcon class="size-4 text-primary" />
           {t('footer.coffee')}
         </a>
       </li>

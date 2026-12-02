@@ -242,6 +242,15 @@ describe('About → updates', () => {
     expect(update).toHaveBeenCalledWith({ 'updates.autoCheck': false })
   })
 
+  it('buy me a coffee sits above the repository link and opens the support page', async () => {
+    const { app } = setup(base)
+    const coffee = await screen.findByRole('button', { name: 'Buy me a coffee' })
+    const repo = screen.getByRole('button', { name: 'Repository' })
+    expect(coffee.compareDocumentPosition(repo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await userEvent.click(coffee)
+    expect(app.openExternal).toHaveBeenCalledWith('https://buymeacoffee.com/leosilvatto')
+  })
+
   it('speaks pt-BR', async () => {
     await i18n.changeLanguage('pt-BR')
     setup({ ...available, state: 'downloaded' })
