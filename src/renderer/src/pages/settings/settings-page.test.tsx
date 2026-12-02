@@ -222,13 +222,51 @@ describe('Settings', () => {
     )
   })
 
-  it('translation: source order and target languages live here', async () => {
-    setup()
+  it('translation: "Translate from" and "Translate into" are the same list with "Add language"', async () => {
+    const { update } = setup()
     await tab('Translation')
     expect(await screen.findByText('Translate from')).toBeTruthy()
     expect(screen.getByText('Translate into')).toBeTruthy()
-    expect(screen.getByRole('combobox', { name: 'Add language' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Remove English' })).toBeTruthy()
+    // One "Add language" per list, and no long checkbox list (that stays in the setup assistant).
+    expect(screen.getAllByRole('combobox', { name: 'Add language' })).toHaveLength(2)
+    expect(screen.queryByPlaceholderText('Search languages')).toBeNull()
+    // A single item cannot be removed; the default is marked.
+    expect(
+      (screen.getByRole('button', { name: 'Remove English' }) as HTMLButtonElement).disabled
+    ).toBe(true)
+    expect(screen.getByText('Default')).toBeTruthy()
+
+    // Add a target language through the search, then make it the default.
+    await userEvent.click(screen.getAllByRole('combobox', { name: 'Add language' })[1])
+    await userEvent.type(await screen.findByPlaceholderText('Search languages'), 'span')
+    await userEvent.click(await screen.findByRole('option', { name: /^Spanish\s*es$/ }))
+    expect(update).toHaveBeenLastCalledWith({
+      'translation.targetLangs': ['pt-BR', 'es'],
+      'translation.defaultTargetLang': 'pt-BR'
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Make default' }))
+    expect(update).toHaveBeenLastCalledWith({
+      'translation.targetLangs': ['pt-BR', 'es'],
+      'translation.defaultTargetLang': 'es'
+    })
+
+    // Removing the default promotes the next language.
+    await userEvent.click(screen.getByRole('button', { name: /Remove Spanish/ }))
+    expect(update).toHaveBeenLastCalledWith({
+      'translation.targetLangs': ['pt-BR'],
+      'translation.defaultTargetLang': 'pt-BR'
+    })
+  })
+
+  it('translation: "Translate from" adds and reorders', async () => {
+    const { update } = setup()
+    await tab('Translation')
+    await userEvent.click((await screen.findAllByRole('combobox', { name: 'Add language' }))[0])
+    await userEvent.type(await screen.findByPlaceholderText('Search languages'), 'japan')
+    await userEvent.click(await screen.findByRole('option', { name: /Japanese/ }))
+    expect(update).toHaveBeenLastCalledWith({ 'tracks.preferredSourceLangs': ['en', 'ja'] })
+    await userEvent.click(await screen.findByRole('button', { name: 'Move Japanese up' }))
+    expect(update).toHaveBeenLastCalledWith({ 'tracks.preferredSourceLangs': ['ja', 'en'] })
   })
 
   it('advanced: restore defaults comes first, detailed logs and video tools are here', async () => {

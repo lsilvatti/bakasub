@@ -1008,7 +1008,7 @@ export const common: LocaleShape<typeof en> = {
       languagesBody: 'Estas listas alimentam os seletores ao traduzir.',
       sourceLangs: 'Traduzo de',
       targetLangs: 'Traduzo para',
-      targetLangsHint: 'Os idiomas marcados aparecem ao traduzir. O padrão já vem selecionado.',
+      targetLangsHint: 'Aparecem ao traduzir. O padrão já vem selecionado.',
       keepOne: 'Mantenha pelo menos um idioma de destino.',
       add: 'Adicionar idioma',
       remove: 'Remover {{name}}',

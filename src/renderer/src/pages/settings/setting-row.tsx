@@ -13,16 +13,24 @@ export function SettingRow({
   description,
   htmlFor,
   help,
+  align = 'center',
   children
 }: {
   label: ReactNode
   description?: ReactNode
   htmlFor?: string
   help?: ReactNode
+  /** `start` for tall controls (a list), so the label stays next to its first item. */
+  align?: 'center' | 'start'
   children: ReactNode
 }): React.JSX.Element {
   return (
-    <div className="grid gap-2 py-3 sm:grid-cols-[1fr_auto] sm:items-center sm:gap-6">
+    <div
+      className={cn(
+        'grid gap-2 py-3 sm:grid-cols-[1fr_auto] sm:gap-6',
+        align === 'start' ? 'sm:items-start' : 'sm:items-center'
+      )}
+    >
       <div className="grid gap-0.5">
         <span className="flex items-center gap-1.5">
           <label htmlFor={htmlFor} className="text-sm font-medium">

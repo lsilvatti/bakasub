@@ -1004,7 +1004,7 @@ export const common = {
       languagesBody: 'These lists feed the pickers when you translate.',
       sourceLangs: 'Translate from',
       targetLangs: 'Translate into',
-      targetLangsHint: 'Marked languages are offered when translating. The default comes selected.',
+      targetLangsHint: 'Offered when translating. The default comes selected.',
       keepOne: 'Keep at least one language to translate into.',
       add: 'Add language',
       remove: 'Remove {{name}}',
