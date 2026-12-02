@@ -13,7 +13,7 @@ import { useSidecarReport } from '@renderer/data/sidecars'
 import { cooldownUntil, sessionCost } from '@renderer/data/jobs'
 import { formatUsd } from '@renderer/lib/format'
 import { useCountdown } from '@renderer/lib/use-countdown'
-import { cn } from '@renderer/lib/utils'
+import { Tooltip } from '@renderer/components/ui/popover'
 
 function Cooldown({ until }: { until: number }): React.JSX.Element | null {
   const { t } = useTranslation()
@@ -29,56 +29,64 @@ function jobFraction(j: Job): number {
   return j.progress.stepFraction ?? 0
 }
 
-function Dot({ tone }: { tone: 'ok' | 'bad' | 'idle' }): React.JSX.Element {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        'size-1.5 rounded-full',
-        tone === 'bad' ? 'bg-warning' : 'bg-muted-foreground/50'
-      )}
-    />
-  )
-}
-
+/**
+ * Quiet by default: it shows only what the person can act on or what the session spends. Busy
+ * work, awaiting confirmations, the session cost and a rate-limit countdown are the sole
+ * permanent items. Video tools and keys appear only when they are missing (text, no colour
+ * for the OK state); the app version carries the tool versions in its tooltip.
+ */
 export function StatusBar(): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const jobs = useJobs().data
   const counts = jobCounts(jobs)
   const running = jobs?.filter((j) => j.status === 'running') ?? []
   const avg = running.length ? running.reduce((s, j) => s + jobFraction(j), 0) / running.length : 0
-  const tools = useSidecarReport()
-  const apiKey = useApiKeyStatus()
-  const tmdb = useTmdbKeyStatus()
+  const tools = useSidecarReport().data
+  const apiKey = useApiKeyStatus().data
+  const tmdb = useTmdbKeyStatus().data
   const info = useAppInfo()
   const update = useAppUpdateStatus()
-  // "mkvmerge 88.0 · ffmpeg 7.1": the installed versions, so a bug report can quote them.
-  const installed = tools.data?.tools.filter((x) => x.installedVersion) ?? []
-  const toolVersions = installed.map((x) => `${x.name} ${x.installedVersion}`).join(' · ')
-  const toolTitle = tools.data?.tools
-    .map((x) => `${x.name}: ${x.installedVersion ?? '—'}`)
-    .join('\n')
   const cost = sessionCost(jobs)
   const cooldown = cooldownUntil(jobs)
 
+  const toolsMissing = tools !== undefined && !tools.ready
+  const keyMissing = apiKey?.present === false
+  const tmdbMissing = tmdb?.present === false
+
+  // Only what the report knows: a tool with no version (never installed) reads as "—".
+  const toolVersions = tools?.tools.map((x) => (
+    <span key={x.name} className="block">
+      {x.name} <span className="data">{x.installedVersion ?? '—'}</span>
+    </span>
+  ))
+
+  const version = info.data ? (
+    <Link to="/settings" search={{ tab: 'about' }} className="hover:text-foreground">
+      {t('status.version', { version: appDisplayVersion(info.data) })}
+      {updatePending(update.data) ? (
+        <span className="ml-1 text-primary">{t('status.update')}</span>
+      ) : null}
+    </Link>
+  ) : null
+
   return (
     <footer className="flex h-8 shrink-0 items-center gap-4 border-t bg-card px-3 text-xs text-muted-foreground">
-      <Link to="/queue" className="flex items-center gap-2 hover:text-foreground">
-        <span
-          aria-hidden
-          className={cn(
-            'size-2 rounded-full',
-            counts.running ? 'animate-pulse bg-primary' : 'bg-muted-foreground/50'
-          )}
-        />
-        <span>
-          {t('status.running', { count: counts.running })} ·{' '}
-          {t('status.queued', { count: counts.queued })}
-        </span>
-        {counts.awaiting > 0 && (
-          <span className="text-warning">· {t('status.awaiting', { count: counts.awaiting })}</span>
-        )}
-      </Link>
+      {counts.running > 0 || counts.awaiting > 0 ? (
+        <Link to="/queue" className="flex items-center gap-2 hover:text-foreground">
+          {counts.running > 0 ? (
+            <>
+              <span aria-hidden className="size-2 animate-pulse rounded-full bg-primary" />
+              <span>{t('status.running', { count: counts.running })}</span>
+            </>
+          ) : null}
+          {counts.awaiting > 0 ? (
+            <span className="text-warning">
+              {counts.running > 0 ? '· ' : ''}
+              {t('status.awaiting', { count: counts.awaiting })}
+            </span>
+          ) : null}
+        </Link>
+      ) : null}
       {running.length > 0 && (
         <div
           role="progressbar"
@@ -96,45 +104,42 @@ export function StatusBar(): React.JSX.Element {
           {t('status.sessionCost', { value: formatUsd(cost, i18n.language) })}
         </span>
       ) : null}
-      <Link
-        to="/settings"
-        search={{ tab: 'advanced' }}
-        className="ml-auto flex items-center gap-1.5 hover:text-foreground"
-        title={toolTitle}
-      >
-        <Dot tone={tools.data ? (tools.data.ready ? 'ok' : 'bad') : 'idle'} />
-        {tools.data
-          ? tools.data.ready
-            ? toolVersions || t('status.tools.ok')
-            : t('status.tools.missing')
-          : t('status.tools.checking')}
-      </Link>
-      <Link
-        to="/settings"
-        search={{ tab: 'keys' }}
-        className="flex items-center gap-1.5 hover:text-foreground"
-      >
-        {apiKey.data ? (
-          <>
-            <Dot tone={apiKey.data.present ? 'ok' : 'bad'} />
-            {t(apiKey.data.present ? 'status.apiKey.set' : 'status.apiKey.missing')}
-          </>
+      <div className="ml-auto flex items-center gap-4">
+        {toolsMissing ? (
+          <Link
+            to="/settings"
+            search={{ tab: 'advanced' }}
+            className="text-warning underline-offset-2 hover:underline"
+          >
+            {t('status.tools.missing')}
+          </Link>
         ) : null}
-        {tmdb.data ? (
-          <>
-            <Dot tone={tmdb.data.present ? 'ok' : 'idle'} />
-            {t(tmdb.data.present ? 'status.tmdb.set' : 'status.tmdb.missing')}
-          </>
+        {keyMissing ? (
+          <Link
+            to="/settings"
+            search={{ tab: 'keys' }}
+            className="text-warning underline-offset-2 hover:underline"
+          >
+            {t('status.apiKey.missing')}
+          </Link>
         ) : null}
-      </Link>
-      {info.data ? (
-        <Link to="/settings" search={{ tab: 'about' }} className="hover:text-foreground">
-          {t('status.version', { version: appDisplayVersion(info.data) })}
-          {updatePending(update.data) ? (
-            <span className="ml-1 text-primary">{t('status.update')}</span>
-          ) : null}
-        </Link>
-      ) : null}
+        {tmdbMissing ? (
+          <Link
+            to="/settings"
+            search={{ tab: 'keys' }}
+            className="underline-offset-2 hover:text-foreground hover:underline"
+          >
+            {t('status.tmdb.missing')}
+          </Link>
+        ) : null}
+        {version && toolVersions?.length ? (
+          <Tooltip content={<span className="grid gap-0.5">{toolVersions}</span>} side="top">
+            {version}
+          </Tooltip>
+        ) : (
+          version
+        )}
+      </div>
     </footer>
   )
 }

@@ -19,20 +19,11 @@ export const common: LocaleShape<typeof en> = {
   status: {
     running_one: '{{count, number}} em andamento',
     running_other: '{{count, number}} em andamento',
-    queued_one: '{{count, number}} na fila',
-    queued_other: '{{count, number}} na fila',
     awaiting_one: '{{count, number}} aguarda confirmação',
     awaiting_other: '{{count, number}} aguardam confirmação',
-    tools: {
-      ok: 'Ferramentas prontas',
-      missing: 'Faltam ferramentas',
-      checking: 'Verificando ferramentas'
-    },
-    apiKey: {
-      set: 'Chave de API salva',
-      missing: 'Sem chave de API'
-    },
-    tmdb: { set: 'TMDB ativo', missing: 'TMDB desligado' },
+    tools: { missing: 'Faltam ferramentas de vídeo' },
+    apiKey: { missing: 'Sem chave de API' },
+    tmdb: { missing: 'TMDB desligado' },
     version: 'v{{version}}',
     update: 'atualização disponível',
     cooldown: 'Limite de requisições · {{seconds}} s',

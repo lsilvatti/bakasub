@@ -16,20 +16,11 @@ export const common = {
   status: {
     running_one: '{{count, number}} running',
     running_other: '{{count, number}} running',
-    queued_one: '{{count, number}} queued',
-    queued_other: '{{count, number}} queued',
     awaiting_one: '{{count, number}} needs confirmation',
     awaiting_other: '{{count, number}} need confirmation',
-    tools: {
-      ok: 'Tools ready',
-      missing: 'Tools missing',
-      checking: 'Checking tools'
-    },
-    apiKey: {
-      set: 'API key set',
-      missing: 'No API key'
-    },
-    tmdb: { set: 'TMDB on', missing: 'TMDB off' },
+    tools: { missing: 'Video tools missing' },
+    apiKey: { missing: 'No API key' },
+    tmdb: { missing: 'TMDB off' },
     version: 'v{{version}}',
     update: 'update available',
     cooldown: 'Rate limited · {{seconds}} s',

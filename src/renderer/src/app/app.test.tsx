@@ -73,7 +73,7 @@ describe('App shell', () => {
     expect(await screen.findByRole('heading', { name: 'Models' })).toBeTruthy()
   })
 
-  it('status bar shows queue counts, tools and API key', async () => {
+  it('status bar shows running and awaiting jobs, not the queued ones', async () => {
     setup('/translate', [
       job('a', 'running'),
       job('b', 'queued'),
@@ -83,10 +83,8 @@ describe('App shell', () => {
     ])
     const bar = await screen.findByRole('contentinfo')
     expect(await within(bar).findByText(/1 running/)).toBeTruthy()
-    expect(within(bar).getByText(/2 queued/)).toBeTruthy()
     expect(within(bar).getByText(/1 needs confirmation/)).toBeTruthy()
-    expect(await within(bar).findByText('Tools ready')).toBeTruthy()
-    expect(await within(bar).findByText('API key set')).toBeTruthy()
+    expect(within(bar).queryByText(/queued/)).toBeNull()
   })
 
   it('sidebar: Translate, Queue, Extract, Mux, Presets, Models, Settings; no Languages or Logs', async () => {
@@ -134,18 +132,10 @@ describe('App shell', () => {
   })
 
   it('jobs:progress events update the status bar without refetching', async () => {
-    const fake = setup('/translate', [job('a', 'queued')])
+    const fake = setup('/translate', [job('a', 'awaiting-confirmation')])
     const bar = await screen.findByRole('contentinfo')
-    expect(await within(bar).findByText(/1 queued/)).toBeTruthy()
+    expect(await within(bar).findByText(/1 needs confirmation/)).toBeTruthy()
     fake.emit('jobs:progress', { id: 'a', status: 'running', progress: { step: 'probe' } })
     expect(await within(bar).findByText(/1 running/)).toBeTruthy()
-  })
-
-  it('status bar: the key status opens Settings on the Keys tab', async () => {
-    setup('/translate')
-    const bar = await screen.findByRole('contentinfo')
-    await userEvent.click(await within(bar).findByRole('link', { name: /API key set/ }))
-    const tab = await screen.findByRole('tab', { name: 'Keys' })
-    expect(tab.getAttribute('aria-selected')).toBe('true')
   })
 })

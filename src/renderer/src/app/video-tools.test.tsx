@@ -75,7 +75,19 @@ function setup(
   let current = initial
   const install = vi.fn(() => ok({ outcome: 'declined' as const }))
   const fake = installFakeApi({
-    app: { onboardingFinished: () => ok({ acknowledged: true as const }) },
+    app: {
+      onboardingFinished: () => ok({ acknowledged: true as const }),
+      getInfo: () =>
+        ok({
+          name: 'BakaSub',
+          version: '1.0.6',
+          isDev: false,
+          platform: 'linux' as const,
+          arch: 'x64',
+          electron: '40.0.0',
+          userDataPath: ''
+        })
+    },
     jobs: { list: () => ok(o.jobs ?? []), get: (id) => ok(o.jobs!.find((j) => j.id === id)!) },
     sidecars: { check: () => ok(current), install },
     presets: { list: () => ok([]) },
@@ -213,13 +225,15 @@ describe('lost tool notice', () => {
 
   it('stays out of the way when nothing was lost', async () => {
     setup('/translate', report([absent('mkvmerge'), absent('ffmpeg')]))
-    expect(await screen.findByText('Tools missing')).toBeTruthy()
+    expect(await screen.findByText('Video tools missing')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('appears when the Main reports a tool that stopped being available', async () => {
     const fake = setup('/translate', allSystem)
-    await screen.findByText(/mkvmerge 103.0/)
+    // The installed versions live in the status bar's tooltip, not on the bar itself.
+    await userEvent.hover(await screen.findByRole('link', { name: 'v1.0.6' }))
+    expect((await screen.findByRole('tooltip')).textContent).toContain('103.0')
     expect(screen.queryByRole('alert')).toBeNull()
     fake.set(lost)
     act(() => fake.emit('sidecars:changed', null))
