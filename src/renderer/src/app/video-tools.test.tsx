@@ -11,6 +11,9 @@ import { installFakeApi, ok, type FakeApi } from '@renderer/test/fake-api'
 import { App } from './app'
 import { createAppRouter } from './router'
 
+/** Fixture only: selectors read it, so bumping the app version never touches this file. */
+const APP_VERSION = '1.1.0'
+
 const settings = {
   'ui.language': 'en',
   'translation.defaultModel': 'a/b',
@@ -80,7 +83,7 @@ function setup(
       getInfo: () =>
         ok({
           name: 'BakaSub',
-          version: '1.0.6',
+          version: APP_VERSION,
           isDev: false,
           platform: 'linux' as const,
           arch: 'x64',
@@ -232,7 +235,7 @@ describe('lost tool notice', () => {
   it('appears when the Main reports a tool that stopped being available', async () => {
     const fake = setup('/translate', allSystem)
     // The installed versions live in the status bar's tooltip, not on the bar itself.
-    await userEvent.hover(await screen.findByRole('link', { name: 'v1.0.6' }))
+    await userEvent.hover(await screen.findByRole('link', { name: `v${APP_VERSION}` }))
     expect((await screen.findByRole('tooltip')).textContent).toContain('103.0')
     expect(screen.queryByRole('alert')).toBeNull()
     fake.set(lost)

@@ -53,7 +53,7 @@ const report = (tools: SidecarToolStatus[], ready: boolean): SidecarReport => ({
 
 const appInfo: AppInfo = {
   name: 'BakaSub',
-  version: '1.0.6',
+  version: '1.1.0',
   isDev: false,
   platform: 'linux',
   arch: 'x64',
@@ -96,7 +96,7 @@ afterEach(cleanup)
 describe('status bar', () => {
   it('stays silent when nothing needs the person: only the version', async () => {
     setup()
-    await within(await statusBar()).findByText('v1.0.6')
+    await within(await statusBar()).findByText(`v${appInfo.version}`)
     expect(
       within(await statusBar()).queryByText(/running|need confirmation|Video tools|API key|TMDB/)
     ).toBeNull()
@@ -160,7 +160,9 @@ describe('status bar', () => {
     setup({
       tools: report([tool('mkvmerge', '88.0'), tool('ffmpeg', null, false)], true)
     })
-    await userEvent.hover(await within(await statusBar()).findByRole('link', { name: /v1\.0\.6/ }))
+    await userEvent.hover(
+      await within(await statusBar()).findByRole('link', { name: `v${appInfo.version}` })
+    )
     const tip = await screen.findByRole('tooltip')
     expect(within(tip).getByText('88.0')).toBeTruthy()
     expect(within(tip).getByText('—')).toBeTruthy()

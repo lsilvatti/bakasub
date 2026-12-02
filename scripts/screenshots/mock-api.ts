@@ -20,6 +20,7 @@ import type {
   PublicSettings
 } from '@shared/ipc-contract'
 import { BUILTIN_PRESETS } from '@main/presets/builtin-presets'
+import { version } from '../../package.json'
 import { backdrop, poster } from './art'
 
 /** Like the real IPC, answers are copies: the renderer's cache never aliases the mock's state. */
@@ -388,7 +389,7 @@ const api: BakaSubApi = {
     getInfo: () =>
       ok({
         name: 'BakaSub',
-        version: '1.0.6',
+        version,
         platform: 'linux',
         arch: 'x64',
         electron: '39.0.0',
@@ -396,14 +397,14 @@ const api: BakaSubApi = {
       }),
     checkUpdate: () =>
       ok({
-        current: '1.0.6',
-        latest: '1.0.6',
+        current: version,
+        latest: version,
         updateAvailable: false,
         publishedAt: '',
         offline: false
       }),
-    getUpdateState: () => ok({ state: 'not-available', current: '1.0.6' }),
-    downloadUpdate: () => ok({ state: 'not-available', current: '1.0.6' }),
+    getUpdateState: () => ok({ state: 'not-available', current: version }),
+    downloadUpdate: () => ok({ state: 'not-available', current: version }),
     cancelUpdateDownload: () => ok({ cancelled: false }),
     installUpdate: () => ok({ installing: true }),
     openExternal: () => ok({ opened: true })
