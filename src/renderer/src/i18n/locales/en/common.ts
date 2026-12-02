@@ -295,19 +295,19 @@ export const common = {
       folder: 'Output folder',
       nextToSource: 'Next to the source file',
       choose: 'Choose folder',
-      reset: 'Use the source folder',
+      reset: 'Use the video folder',
       setDefault: 'Make the translated subtitle the default track',
       keepOriginal: 'Keep the original subtitles in the video',
       includeOriginal: 'Also add the original subtitle to the video',
       mode: {
         label: 'What to save',
-        mux: 'MKV with the subtitle embedded',
-        muxHint: 'A new MKV with the translated track. The original is not touched.',
-        subtitle: 'Subtitle only (for players)',
+        mux: 'Embed in a new video',
+        muxHint: 'The original video is not changed.',
+        subtitle: 'Subtitle file only',
         subtitleHint:
           'Just the subtitle file, next to the video, with no extra disk space. If it shares the video’s name and folder, players load it on their own (e.g. Episode.mkv and Episode.pt-BR.ass).',
-        both: 'Both',
-        bothHint: 'The new MKV and the separate subtitle file.'
+        both: 'Video and subtitle file',
+        bothHint: 'Embedded, plus a separate file for players.'
       },
       more: 'More options',
       sum: {

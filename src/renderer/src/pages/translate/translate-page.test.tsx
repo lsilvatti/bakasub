@@ -543,14 +543,12 @@ describe('Translate a file', () => {
     expect(
       screen.getByText('translated subtitle is the default · keeps the original subtitles')
     ).toBeTruthy()
-    // "Will be saved as" comes right after the output mode, before the folder.
-    expect(
-      preview.compareDocumentPosition(screen.getByText('Output folder')) &
-        Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy()
+    // Name and folder controls share one section; the folder is not a separate field.
+    expect(screen.queryByText('Output folder')).toBeNull()
+    expect(within(preview).getByRole('button', { name: 'Choose folder' })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: /More options/ }))
     expect(screen.getByText('Keep the original subtitles in the video')).toBeTruthy()
-    await userEvent.click(screen.getByRole('radio', { name: /Subtitle only/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /Subtitle file only/ }))
     expect(screen.queryByText('Keep the original subtitles in the video')).toBeNull()
     expect(screen.queryByText('Make the translated subtitle the default track')).toBeNull()
     expect(within(preview).queryByText('ep01.pt-BR.mkv')).toBeNull()

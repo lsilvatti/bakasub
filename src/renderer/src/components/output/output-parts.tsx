@@ -70,12 +70,15 @@ export function NamePreview({
   names,
   folder,
   example,
-  warning
+  warning,
+  children
 }: {
   names: readonly string[]
   folder: string
   example?: boolean
   warning?: string | null
+  /** Folder controls, shown under the path. */
+  children?: React.ReactNode
 }): React.JSX.Element | null {
   const { t } = useTranslation()
   if (!names.length) return null
@@ -101,6 +104,7 @@ export function NamePreview({
         <FolderOpen className="size-3.5 shrink-0" />
         <FileName text={folder} className="min-w-0" />
       </span>
+      {children}
       {warning ? <span className="text-xs text-warning">{warning}</span> : null}
     </section>
   )

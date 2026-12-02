@@ -80,11 +80,16 @@ export function OutputStep({
           }))}
         />
       ) : null}
-      {preview ? <NamePreview {...preview} /> : null}
-      <div className="grid gap-1.5">
-        <span className="text-sm font-medium">{t('translate.output.folder')}</span>
-        <OutputFolder value={outputDir} onChange={onFolder} />
-      </div>
+      {preview ? (
+        <NamePreview {...preview}>
+          <OutputFolder hidePath value={outputDir} onChange={onFolder} />
+        </NamePreview>
+      ) : (
+        <div className="grid gap-1.5">
+          <span className="text-sm font-medium">{t('translate.output.folder')}</span>
+          <OutputFolder value={outputDir} onChange={onFolder} />
+        </div>
+      )}
       <MoreOptions summary={summary.length ? summary.join(' · ') : t('translate.output.sum.none')}>
         {writesVideo ? (
           <div className="grid gap-2">

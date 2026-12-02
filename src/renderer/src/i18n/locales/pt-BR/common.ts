@@ -299,19 +299,19 @@ export const common: LocaleShape<typeof en> = {
       folder: 'Pasta de saída',
       nextToSource: 'Ao lado do arquivo de origem',
       choose: 'Escolher pasta',
-      reset: 'Usar a pasta de origem',
+      reset: 'Usar a pasta do vídeo',
       setDefault: 'Tornar a legenda traduzida a faixa padrão',
       keepOriginal: 'Manter as legendas originais no vídeo',
       includeOriginal: 'Incluir também a legenda original no vídeo',
       mode: {
         label: 'O que salvar',
-        mux: 'MKV com a legenda embutida',
-        muxHint: 'Novo MKV com a faixa traduzida. O original não muda.',
-        subtitle: 'Só a legenda (para players)',
+        mux: 'Embutir em um novo vídeo',
+        muxHint: 'O vídeo original não muda.',
+        subtitle: 'Só o arquivo de legenda',
         subtitleHint:
           'Fica ao lado do vídeo, sem ocupar espaço extra. Com o mesmo nome e na mesma pasta do vídeo, o player carrega sozinho (ex.: Episodio.mkv e Episodio.pt-BR.ass).',
-        both: 'Ambos',
-        bothHint: 'O novo MKV e o arquivo de legenda separado.'
+        both: 'Vídeo e arquivo de legenda',
+        bothHint: 'Embutida, mais um arquivo separado para players.'
       },
       more: 'Mais opções',
       sum: {
