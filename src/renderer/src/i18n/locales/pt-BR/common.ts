@@ -144,33 +144,32 @@ export const common: LocaleShape<typeof en> = {
   welcome: {
     title: 'Configurar o BakaSub',
     next: 'Continuar',
-    skip: 'Pular por enquanto',
     finish: 'Começar a traduzir',
     steps: {
       key: 'Chave do OpenRouter',
-      models: 'Modelos',
-      languages: 'Idiomas',
-      tools: 'Ferramentas de vídeo',
-      tmdb: 'TMDB (opcional)'
+      defaults: 'Padrões',
+      tools: 'Ferramentas de vídeo'
     },
     key: {
       heading: 'Conecte sua conta do OpenRouter',
       body: 'O BakaSub traduz pelo OpenRouter. Cole sua chave de API, que é conferida e guardada criptografada neste computador.',
-      label: 'Chave de API do OpenRouter'
+      label: 'Chave de API do OpenRouter',
+      toolsHint: 'Ao continuar, o BakaSub pede permissão para baixar as ferramentas de vídeo.'
     },
-    models: {
-      heading: 'Escolha os modelos que quer usar',
-      body: 'Os favoritos aparecem ao traduzir. Escolha também o padrão. Dá para mudar depois em Modelos.',
-      needOne: 'Adicione pelo menos um modelo aos favoritos para continuar.'
-    },
-    languages: {
-      heading: 'Para quais idiomas você traduz?',
-      body: 'Escolha seus idiomas de destino e o padrão. Dá para mudar depois em Configurações → Tradução.',
-      needOne: 'Escolha pelo menos um idioma para continuar.'
+    defaults: {
+      heading: 'Confirme seus padrões',
+      body: 'O BakaSub escolheu um modelo e um idioma para você. Dá para mudar os dois depois em Modelos e Configurações → Tradução.',
+      model: 'Modelo',
+      language: 'Traduzir para',
+      change: 'Trocar',
+      none: 'Não escolhido',
+      needModel: 'Adicione um modelo aos favoritos para continuar.',
+      needLanguage: 'Escolha um idioma para continuar.',
+      toolsDownloading: 'Baixando as ferramentas de vídeo. Você pode continuar.'
     },
     tools: {
       heading: 'Ferramentas de vídeo',
-      body: 'O mkvtoolnix lê vídeos e embute legendas neles. O BakaSub usa o do seu sistema ou, se você confirmar, baixa um. O ffmpeg só é necessário para extrair legendas de MP4. Arquivos de legenda funcionam sem eles.',
+      body: 'O mkvtoolnix lê vídeos e embute legendas neles. O BakaSub não conseguiu baixá-lo. Tente de novo ou instale o mkvtoolnix no seu sistema. O ffmpeg só é necessário para extrair legendas de MP4. Arquivos de legenda funcionam sem eles.',
       ready: 'As ferramentas de vídeo necessárias estão prontas.',
       source: {
         system: 'Do sistema',
@@ -195,11 +194,14 @@ export const common: LocaleShape<typeof en> = {
       }
     },
     tmdb: {
-      heading: 'Reconhecer o que você traduz (opcional)',
-      body: 'Com uma chave grátis do TMDB, o BakaSub reconhece a obra e envia a sinopse à IA, o que melhora nomes e tom.',
-      label: 'Chave do TMDB',
-      attribution: 'Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.'
+      label: 'Chave do TMDB'
     }
+  },
+  tmdbInvite: {
+    heading: 'Primeira tradução concluída',
+    body: 'Com uma chave grátis do TMDB, o BakaSub reconhece a obra e envia a sinopse à IA, o que melhora nomes e tom.',
+    add: 'Adicionar chave do TMDB',
+    later: 'Agora não'
   },
   videoTools: {
     lost: {

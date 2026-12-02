@@ -16,13 +16,14 @@ In the order you use it: **Translate**, **Queue**, **Extract**, **Mux**, **Prese
 
 ## First run
 
-The first-run setup saves each step as you go:
+The first-run setup has two screens:
 
 1. **OpenRouter key** (required). Create one at [openrouter.ai/keys](https://openrouter.ai/keys) and add credits, or use free models. The key is checked before it is saved and stored encrypted with your OS keyring when there is one; if there is none, the app warns you that it is stored without OS protection. The key can be replaced but not removed, because the app needs it.
-2. **Models** (required). Pick favorites and one default. The list opens on **Recommended for subtitles**, a short list chosen for translating subtitles, with your favorites on top; **See all models** opens the whole OpenRouter catalog, with its filters under **Filters**. Each model shows the estimated cost of a 40-minute episode (about 800 lines, counted with the real BakaSub prompt and OpenRouter's current prices; hover it for the price per 1M tokens) and badges: free, moderated. The free-request quota shows only if a favorite or the default is a free model.
-3. **Languages** (required). Choose your target languages and a default.
-4. **Video tools** (optional, but needed for any video). The app asks for explicit consent before downloading mkvtoolnix. This step is skipped when mkvmerge and mkvextract are [already installed](#video-tools) on your system.
-5. **TMDB key** (optional). Enables movie and series details (synopsis, episode, artwork) to improve translations.
+2. **Defaults**. BakaSub proposes a model and a language, and **Change** opens the list for each. The model is the first of **Recommended for subtitles** (a short list chosen for translating subtitles) and shows the estimated cost of a 40-minute episode (about 800 lines, counted with the real BakaSub prompt and OpenRouter's current prices; hover it for the price per 1M tokens). The language is the one you chose for the app, else your system language; if the list has no match, you choose one. Changing opens the full list: favorites on top, **See all models** for the whole OpenRouter catalog with its filters, and your target languages with a default. Nothing is saved until you change something or choose **Start translating**.
+
+**Video tools.** When you continue from the key screen, BakaSub starts downloading mkvtoolnix in the background, unless mkvmerge and mkvextract are [already installed](#video-tools) on your system. The download always asks for your explicit consent first, in a dialog that names the tools and where they come from. You can keep going while it runs. A third screen, **Video tools**, appears only when the download did not happen (you declined, or it failed): it lists the tools and offers to install them again. Subtitle files work without them.
+
+**TMDB key** (optional). It is not part of the setup. After your first translation is done, a notice on Translate and Queue invites you to add a free TMDB key, which enables movie and series details (synopsis, episode, artwork) to improve translations. **Not now** hides it for good; the key can be added any time in Settings → Keys.
 
 Everything can be changed later in Settings and Models.
 

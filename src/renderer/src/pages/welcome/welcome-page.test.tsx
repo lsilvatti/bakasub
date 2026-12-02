@@ -1,10 +1,18 @@
 // @vitest-environment jsdom
 import { QueryClient } from '@tanstack/react-query'
 import { createMemoryHistory } from '@tanstack/react-router'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ApiKeyStatus, ModelList, PublicSettings } from '@shared/ipc-contract'
+import type {
+  ApiKeyStatus,
+  IpcResult,
+  ModelList,
+  PublicSettings,
+  SidecarInstallResult,
+  SidecarReport,
+  SidecarToolStatus
+} from '@shared/ipc-contract'
 import { App } from '@renderer/app/app'
 import { createAppRouter } from '@renderer/app/router'
 import { i18n } from '@renderer/i18n'
@@ -15,6 +23,7 @@ const fresh: PublicSettings = {
   ...onboardedSettings,
   'translation.defaultModel': null,
   'translation.defaultTargetLang': null,
+  'ui.language': null,
   'translation.targetLangs': [],
   'models.favorites': []
 }
@@ -22,7 +31,8 @@ const fresh: PublicSettings = {
 const catalog: ModelList = {
   fetchedAt: '2026-11-19T00:00:00.000Z',
   offline: false,
-  recommended: [],
+  // The first one the catalog has is proposed; the unknown id is skipped.
+  recommended: ['not/in-catalog', 'google/gemini-flash', 'meta/llama:free'],
   models: [
     {
       id: 'google/gemini-flash',
@@ -49,14 +59,45 @@ const catalog: ModelList = {
   ]
 }
 
-function setup(initial: { key: boolean; settings: PublicSettings }): {
+const tool = (name: string, ok: boolean): SidecarToolStatus => ({
+  name,
+  required: true,
+  requiredVersion: '1',
+  installedVersion: ok ? '1' : null,
+  source: ok ? 'system' : null,
+  state: ok ? 'ok' : 'missing',
+  path: ok ? `/usr/bin/${name}` : null,
+  lost: null
+})
+
+const toolsReport = (ready: boolean): SidecarReport => ({
+  checkedAt: '',
+  manifestUpdatedAt: '',
+  offline: false,
+  installDir: '',
+  tools: [tool('mkvextract', ready), tool('mkvmerge', ready)],
+  ready
+})
+
+type InstallImpl = () => Promise<IpcResult<SidecarInstallResult>>
+
+function setup(initial: {
+  key: boolean
+  settings: PublicSettings
+  /** Tools not installed yet: the report says so until `install` succeeds. */
+  toolsMissing?: boolean
+  install?: InstallImpl
+  models?: ModelList
+}): {
   setApiKey: ReturnType<typeof vi.fn>
   update: ReturnType<typeof vi.fn>
+  install: ReturnType<typeof vi.fn>
   onboardingFinished: ReturnType<typeof vi.fn>
   router: ReturnType<typeof createAppRouter>
 } {
   let key: ApiKeyStatus = { present: initial.key, protection: 'os' }
   let settings = initial.settings
+  let toolsReady = !initial.toolsMissing
   const setApiKey = vi.fn(async (k: string) => {
     if (k === 'bad') return { ok: false as const, error: { code: 'LLM_AUTH', message: 'x' } }
     key = { present: true, protection: 'os' }
@@ -67,20 +108,17 @@ function setup(initial: { key: boolean; settings: PublicSettings }): {
     return { ok: true as const, data: settings }
   })
   const onboardingFinished = vi.fn(() => ok({ acknowledged: true as const }))
+  const install = vi.fn(
+    initial.install ??
+      (async () => {
+        toolsReady = true
+        return { ok: true as const, data: { outcome: 'installed' as const, tools: ['mkvmerge'] } }
+      })
+  )
   installFakeApi({
     app: { onboardingFinished },
     jobs: { list: () => ok([]) },
-    sidecars: {
-      check: () =>
-        ok({
-          checkedAt: '',
-          manifestUpdatedAt: '',
-          offline: false,
-          installDir: '',
-          tools: [],
-          ready: true
-        })
-    },
+    sidecars: { check: () => ok(toolsReport(toolsReady)), install },
     settings: {
       apiKeyStatus: () => ok(key),
       get: () => ok(settings),
@@ -88,7 +126,7 @@ function setup(initial: { key: boolean; settings: PublicSettings }): {
       update,
       tmdbKeyStatus: () => ok({ present: false })
     },
-    models: { list: () => ok(catalog) }
+    models: { list: () => ok(initial.models ?? catalog) }
   })
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createAppRouter({
@@ -96,15 +134,18 @@ function setup(initial: { key: boolean; settings: PublicSettings }): {
     history: createMemoryHistory({ initialEntries: ['/translate'] })
   })
   render(<App queryClient={queryClient} router={router} />)
-  return { setApiKey, update, onboardingFinished, router }
+  return { setApiKey, update, install, onboardingFinished, router }
 }
 
 afterEach(async () => {
   cleanup()
+  vi.restoreAllMocks()
   await i18n.changeLanguage('en')
 })
 
-describe('Onboarding', () => {
+const defaultsHeading = 'Confirm your defaults'
+
+describe('Setup, two screens', () => {
   it('redirects to /welcome while the key is missing, and opens on the key step', async () => {
     setup({ key: false, settings: fresh })
     expect(
@@ -114,9 +155,13 @@ describe('Onboarding', () => {
     expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(
       true
     )
+    // Only two screens: the key and the defaults.
+    expect(
+      within(screen.getByRole('list', { name: 'Set up BakaSub' })).getAllByRole('listitem')
+    ).toHaveLength(2)
   })
 
-  it('a rejected key shows why; a valid key unlocks the next step', async () => {
+  it('a rejected key shows why; a valid key unlocks the defaults', async () => {
     const { setApiKey } = setup({ key: false, settings: fresh })
     const input = await screen.findByLabelText('OpenRouter API key')
     await userEvent.type(input, 'bad')
@@ -128,46 +173,75 @@ describe('Onboarding', () => {
     expect(await screen.findByText('Key saved')).toBeTruthy()
     expect(setApiKey).toHaveBeenLastCalledWith('sk-or-v1-good')
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    expect(
-      await screen.findByRole('heading', { name: 'Pick the models you want to use' })
-    ).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: defaultsHeading })).toBeTruthy()
   })
 
-  it('starring the first model also makes it the default', async () => {
-    const { update } = setup({ key: true, settings: fresh })
-    const row = await screen.findByText('Gemini Flash')
+  it('the key screen warns that the tools download asks for permission', async () => {
+    setup({ key: false, settings: fresh, toolsMissing: true })
+    expect(await screen.findByText(/asks permission to download the video tools/)).toBeTruthy()
+  })
+
+  it('proposes the first recommended model and the system language, saved only on confirm', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['pt-BR', 'en'])
+    const { update, router, onboardingFinished } = setup({ key: true, settings: fresh })
+    expect(await screen.findByRole('heading', { name: defaultsHeading })).toBeTruthy()
+    expect(await screen.findByText('Gemini Flash')).toBeTruthy()
     expect(screen.getByText('≈ $0.02 per 40-min episode')).toBeTruthy()
-    await userEvent.click(row)
+    expect(screen.getByText('Brazilian Portuguese')).toBeTruthy()
+    expect(update).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Start translating' }))
     expect(update).toHaveBeenCalledWith({
       'models.favorites': ['google/gemini-flash'],
-      'translation.defaultModel': 'google/gemini-flash'
+      'translation.defaultModel': 'google/gemini-flash',
+      'translation.targetLangs': ['pt-BR'],
+      'translation.defaultTargetLang': 'pt-BR'
     })
-    expect(await screen.findByText('Default')).toBeTruthy()
-  })
-
-  it('finishing goes to Translate once the required steps are done', async () => {
-    const { router, onboardingFinished } = setup({
-      key: true,
-      settings: {
-        ...fresh,
-        'models.favorites': ['google/gemini-flash'],
-        'translation.defaultModel': 'google/gemini-flash'
-      }
-    })
-    // Opens at the first unfinished required step: languages.
-    expect(
-      await screen.findByRole('heading', { name: 'Which languages do you translate into?' })
-    ).toBeTruthy()
-    const list = screen.getByRole('listbox')
-    await userEvent.click(within(list).getByText('Brazilian Portuguese'))
-    await userEvent.click(await screen.findByRole('button', { name: 'Continue' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Continue' }))
-    // Required steps done, optional ones still open: the update check stays held.
-    expect(onboardingFinished).not.toHaveBeenCalled()
-    await userEvent.click(await screen.findByRole('button', { name: 'Start translating' }))
     expect(onboardingFinished).toHaveBeenCalledOnce()
     expect(await screen.findByRole('button', { name: 'Select several files' })).toBeTruthy()
     expect(router.state.location.pathname).toBe('/translate')
+  })
+
+  it('the language the person picked for the app wins over the system one', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['pt-BR'])
+    setup({ key: true, settings: { ...fresh, 'ui.language': 'en' } })
+    await screen.findByText('Gemini Flash')
+    // The app language select also reads "English": the row is the one next to its label.
+    const row = screen.getByText('Translate into').parentElement as HTMLElement
+    expect(within(row).getByText('English')).toBeTruthy()
+    expect(screen.queryByText('Brazilian Portuguese')).toBeNull()
+  })
+
+  it('Change on the model saves the proposal first, then opens the list', async () => {
+    const { update } = setup({ key: true, settings: fresh })
+    await screen.findByText('Gemini Flash')
+    await userEvent.click(screen.getAllByRole('button', { name: 'Change' })[0])
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ 'translation.defaultModel': 'google/gemini-flash' })
+    )
+    // The picker opens with the proposal already the default.
+    expect(await screen.findByText('Default')).toBeTruthy()
+    await userEvent.click(screen.getByText('Llama Free'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Make default' }))
+    expect(update).toHaveBeenLastCalledWith({
+      'models.favorites': ['google/gemini-flash', 'meta/llama:free'],
+      'translation.defaultModel': 'meta/llama:free'
+    })
+  })
+
+  it('without a recommendation the model has to be chosen', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['pt-BR'])
+    setup({ key: true, settings: fresh, models: { ...catalog, recommended: [] } })
+    expect(await screen.findByText('Add a model to favorites to continue.')).toBeTruthy()
+    expect(
+      (screen.getByRole('button', { name: 'Start translating' }) as HTMLButtonElement).disabled
+    ).toBe(true)
+    await userEvent.click(await screen.findByText('Gemini Flash'))
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('button', { name: 'Start translating' }) as HTMLButtonElement).disabled
+      ).toBe(false)
+    )
   })
 
   it('the language can be chosen on the first screen, and the setup switches to it', async () => {
@@ -178,5 +252,63 @@ describe('Onboarding', () => {
     expect(
       await screen.findByRole('heading', { name: 'Conecte sua conta do OpenRouter' })
     ).toBeTruthy()
+  })
+})
+
+describe('Setup, video tools', () => {
+  it('downloads in the background once the key is there, with no extra screen', async () => {
+    const { install } = setup({ key: true, settings: fresh, toolsMissing: true })
+    expect(await screen.findByRole('heading', { name: defaultsHeading })).toBeTruthy()
+    await waitFor(() => expect(install).toHaveBeenCalledWith(['mkvextract', 'mkvmerge']))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Start translating' })).toBeTruthy()
+    )
+    expect(
+      within(screen.getByRole('list', { name: 'Set up BakaSub' })).getAllByRole('listitem')
+    ).toHaveLength(2)
+  })
+
+  it('tools already on the system: nothing is downloaded', async () => {
+    const { install } = setup({ key: true, settings: fresh })
+    expect(await screen.findByRole('heading', { name: defaultsHeading })).toBeTruthy()
+    await screen.findByText('Gemini Flash')
+    expect(install).not.toHaveBeenCalled()
+  })
+
+  it('declining the consent adds the tools screen, after the defaults', async () => {
+    const { install } = setup({
+      key: true,
+      settings: fresh,
+      toolsMissing: true,
+      install: async () => ({ ok: true, data: { outcome: 'declined' } })
+    })
+    expect(await screen.findByRole('heading', { name: defaultsHeading })).toBeTruthy()
+    await waitFor(() => expect(install).toHaveBeenCalledOnce())
+    // The defaults are no longer the last screen.
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    expect(await screen.findByRole('heading', { name: 'Video tools' })).toBeTruthy()
+    expect(screen.getByText(/BakaSub could not download it/)).toBeTruthy()
+    expect(
+      within(screen.getByRole('list', { name: 'Set up BakaSub' })).getAllByRole('listitem')
+    ).toHaveLength(3)
+    // Asking again is the person's choice; the automatic request is not repeated.
+    expect(install).toHaveBeenCalledOnce()
+    expect(screen.getByRole('button', { name: 'Install tools' })).toBeTruthy()
+  })
+
+  it('a failed download adds the tools screen, and the setup can still be finished', async () => {
+    const { onboardingFinished } = setup({
+      key: true,
+      settings: fresh,
+      toolsMissing: true,
+      install: async () => ({
+        ok: false,
+        error: { code: 'NETWORK', message: 'offline' }
+      })
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    expect(await screen.findByRole('heading', { name: 'Video tools' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Start translating' }))
+    expect(onboardingFinished).toHaveBeenCalledOnce()
   })
 })

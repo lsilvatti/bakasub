@@ -141,33 +141,32 @@ export const common = {
   welcome: {
     title: 'Set up BakaSub',
     next: 'Continue',
-    skip: 'Skip for now',
     finish: 'Start translating',
     steps: {
       key: 'OpenRouter key',
-      models: 'Models',
-      languages: 'Languages',
-      tools: 'Video tools',
-      tmdb: 'TMDB (optional)'
+      defaults: 'Defaults',
+      tools: 'Video tools'
     },
     key: {
       heading: 'Connect your OpenRouter account',
       body: 'BakaSub translates through OpenRouter. Paste your API key. It is checked and stored encrypted on this computer.',
-      label: 'OpenRouter API key'
+      label: 'OpenRouter API key',
+      toolsHint: 'When you continue, BakaSub asks permission to download the video tools.'
     },
-    models: {
-      heading: 'Pick the models you want to use',
-      body: 'Your favorites are offered when translating. Choose a default too. You can change both later in Models.',
-      needOne: 'Add at least one model to favorites to continue.'
-    },
-    languages: {
-      heading: 'Which languages do you translate into?',
-      body: 'Choose your target languages and the default. You can change them later in Settings → Translation.',
-      needOne: 'Choose at least one language to continue.'
+    defaults: {
+      heading: 'Confirm your defaults',
+      body: 'BakaSub picked a model and a language for you. You can change both later in Models and Settings → Translation.',
+      model: 'Model',
+      language: 'Translate into',
+      change: 'Change',
+      none: 'Not chosen',
+      needModel: 'Add a model to favorites to continue.',
+      needLanguage: 'Choose a language to continue.',
+      toolsDownloading: 'Downloading the video tools. You can keep going.'
     },
     tools: {
       heading: 'Video tools',
-      body: 'mkvtoolnix reads videos and embeds subtitles in them. BakaSub uses the one on your system, or downloads it only if you confirm. ffmpeg is only needed to extract subtitles from MP4. Subtitle files work without them.',
+      body: 'mkvtoolnix reads videos and embeds subtitles in them. BakaSub could not download it. Try again, or install mkvtoolnix on your system. ffmpeg is only needed to extract subtitles from MP4. Subtitle files work without them.',
       ready: 'The tools BakaSub needs for videos are ready.',
       source: {
         system: 'From your system',
@@ -192,11 +191,14 @@ export const common = {
       }
     },
     tmdb: {
-      heading: 'Recognize what you translate (optional)',
-      body: 'With a free TMDB key, BakaSub recognizes the title and sends its synopsis to the AI, which improves names and tone.',
-      label: 'TMDB key',
-      attribution: 'This product uses the TMDB API but is not endorsed or certified by TMDB.'
+      label: 'TMDB key'
     }
+  },
+  tmdbInvite: {
+    heading: 'First translation done',
+    body: 'With a free TMDB key, BakaSub recognizes the title and sends its synopsis to the AI, which improves names and tone.',
+    add: 'Add TMDB key',
+    later: 'Not now'
   },
   videoTools: {
     lost: {

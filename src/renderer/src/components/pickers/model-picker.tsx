@@ -316,7 +316,7 @@ function PriceRange({
  * "≈ US$ 0,02 per 40-min episode" instead of a price per 1M tokens, which says little about what a
  * subtitle file costs. The per-token price stays in the tooltip.
  */
-function EpisodeCost({
+export function EpisodeCost({
   model: m,
   free
 }: {

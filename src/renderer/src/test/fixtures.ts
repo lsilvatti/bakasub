@@ -16,6 +16,7 @@ export const onboardedSettings: PublicSettings = {
   'notifications.job': true,
   'notifications.batch': true,
   'notifications.update': true,
+  'tmdb.inviteDismissed': false,
   'ui.language': 'en',
   'output.mode': 'mux',
   'output.extractNaming': 'player',

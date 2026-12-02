@@ -181,6 +181,8 @@ export interface PublicSettings {
   'notifications.batch': boolean
   /** Nova versão disponível. */
   'notifications.update': boolean
+  /** O convite para pôr a chave do TMDB, mostrado depois da primeira tradução, foi dispensado. */
+  'tmdb.inviteDismissed': boolean
   /** `null` = idioma do sistema (`navigator.language`). */
   'ui.language': AppLanguage | null
   /** Último modo de saída escolhido ao traduzir um vídeo; a UI começa por ele. */

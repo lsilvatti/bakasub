@@ -49,6 +49,7 @@ const mixed = report([
   tool('mkvextract', { source: 'downloaded', path: '/data/bin/archives/x/mkvextract' }),
   tool('mkvmerge')
 ])
+const missingMerge = report([absent('ffmpeg'), tool('mkvextract'), absent('mkvmerge')])
 const lost = report([
   absent('ffmpeg'),
   tool('mkvextract'),
@@ -144,35 +145,38 @@ describe('Welcome', () => {
   const stepCount = async (): Promise<number> =>
     (await screen.findByRole('list', { name: 'Set up BakaSub' })).querySelectorAll('li').length
 
-  it('skips it without ffmpeg, when the tools videos need come from the system', async () => {
-    setup('/welcome', report([absent('ffmpeg'), tool('mkvextract'), tool('mkvmerge')]), {
-      onboarded: false
-    })
-    await waitFor(async () => expect(await steps()).not.toContain('Video tools'))
-    expect(await stepCount()).toBe(4)
+  it('has no tools screen and asks for nothing when the tools videos need come from the system', async () => {
+    const { install } = setup(
+      '/welcome',
+      report([absent('ffmpeg'), tool('mkvextract'), tool('mkvmerge')])
+    )
+    await screen.findByRole('heading', { name: 'Confirm your defaults' })
+    expect(await steps()).not.toContain('Video tools')
+    expect(await stepCount()).toBe(2)
+    expect(install).not.toHaveBeenCalled()
   })
 
-  it('skips the tools step when all three come from the system', async () => {
-    setup('/welcome', allSystem, { onboarded: false })
-    await waitFor(async () => expect(await steps()).not.toContain('Video tools'))
-    expect(await stepCount()).toBe(4)
+  it('asks for the download as soon as the key is there, and adds the tools screen when it is declined', async () => {
+    const { install } = setup('/welcome', missingMerge)
+    await screen.findByRole('heading', { name: 'Confirm your defaults' })
+    await waitFor(() => expect(install).toHaveBeenCalledOnce())
+    await waitFor(async () => expect(await steps()).toContain('Video tools'))
+    expect(await stepCount()).toBe(3)
   })
 
-  it('moves on if the tools step disappears while it is open', async () => {
-    const fake = setup('/welcome', mixed)
+  it('waits for the key: the download is not requested before it', async () => {
+    const { install } = setup('/welcome', missingMerge, { onboarded: false })
+    await screen.findByRole('heading', { name: 'Connect your OpenRouter account' })
+    expect(await stepCount()).toBe(2)
+    expect(install).not.toHaveBeenCalled()
+  })
+
+  it('the tools screen reports the tools as ready once they show up', async () => {
+    const fake = setup('/welcome', missingMerge)
     await userEvent.click(await screen.findByRole('button', { name: /Video tools/ }))
     fake.set(allSystem)
     act(() => fake.emit('sidecars:changed', null))
-    expect(
-      await screen.findByRole('heading', { name: /Recognize what you translate/ })
-    ).toBeTruthy()
-    expect(await stepCount()).toBe(4)
-  })
-
-  it('keeps it when a tool videos need does not', async () => {
-    setup('/welcome', mixed, { onboarded: false })
-    expect(await steps()).toContain('Video tools')
-    expect(await stepCount()).toBe(5)
+    expect(await screen.findByText('The tools BakaSub needs for videos are ready.')).toBeTruthy()
   })
 })
 
