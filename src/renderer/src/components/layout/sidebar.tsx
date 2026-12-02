@@ -14,7 +14,8 @@ export function Sidebar(): React.JSX.Element {
   const main = NAV.find((n) => n.group === 'main')!
 
   return (
-    <aside className="flex w-56 shrink-0 flex-col border-r bg-card [view-transition-name:sidebar]">
+    // Floats over the artwork: inset from the window edges, ~90% opaque so the nav stays legible.
+    <aside className="m-2 mr-0 flex w-56 shrink-0 flex-col overflow-y-auto rounded-md border bg-card/90 shadow-lg shadow-black/30 backdrop-blur-md [view-transition-name:sidebar]">
       <div className="px-2.5 pt-4 pb-4">
         <img src={logo} alt={t('appName')} className="block h-auto w-full" draggable={false} />
       </div>

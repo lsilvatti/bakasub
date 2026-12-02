@@ -70,7 +70,7 @@ export function StatusBar(): React.JSX.Element {
   ) : null
 
   return (
-    <footer className="flex h-8 [view-transition-name:status-bar] shrink-0 items-center gap-4 border-t bg-card px-3 text-xs text-muted-foreground">
+    <footer className="flex h-8 [view-transition-name:status-bar] shrink-0 items-center gap-4 border-t bg-card/90 px-3 backdrop-blur-md relative text-xs text-muted-foreground">
       {counts.running > 0 || counts.awaiting > 0 ? (
         <Link to="/queue" className="enter-fade flex items-center gap-2 hover:text-foreground">
           {counts.running > 0 ? (
