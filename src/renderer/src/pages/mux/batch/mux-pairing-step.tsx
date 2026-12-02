@@ -1,3 +1,4 @@
+import { FileName } from '@renderer/components/common/file-name'
 import { X, OctagonAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { BatchMuxPlanSubtitle } from '@shared/ipc-contract'
@@ -144,7 +145,7 @@ export function MuxPairingStep({
               <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
                 {leftOut.map((r) => (
                   <li key={r.video.path} className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="data min-w-0 flex-1 break-all">{r.video.relPath}</span>
+                    <FileName text={r.video.relPath} className="data min-w-0 flex-1" />
                     <Button
                       size="sm"
                       variant="ghost"
@@ -162,7 +163,7 @@ export function MuxPairingStep({
               <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
                 {view.ignored.map((s) => (
                   <li key={s.path} className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="data min-w-0 flex-1 break-all">{s.relPath}</span>
+                    <FileName text={s.relPath} className="data min-w-0 flex-1" />
                     <Button
                       size="sm"
                       variant="ghost"
@@ -199,7 +200,7 @@ function VideoCard({
   const full = r.subs.length >= MAX_SUBS_PER_VIDEO
   return (
     <Collapsible
-      title={<span className="data break-all">{r.video.relPath}</span>}
+      title={<FileName text={r.video.relPath} className="data" />}
       badge={rowOverLimit(r) ? <Badge tone="warning">{t('muxBatch.pairing.max')}</Badge> : null}
       summary={t('muxBatch.pairing.count', { count: r.subs.length })}
       defaultOpen={defaultOpen}

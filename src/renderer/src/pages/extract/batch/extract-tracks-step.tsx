@@ -1,3 +1,4 @@
+import { FileName } from '@renderer/components/common/file-name'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
@@ -72,7 +73,7 @@ export function ExtractTracksStep({
           return (
             <Collapsible
               key={r.item.path}
-              title={<span className="data break-all">{r.item.relPath}</span>}
+              title={<FileName text={r.item.relPath} className="data" />}
               badge={blocked ? <Badge tone="warning">{t('batch.problem.no-track')}</Badge> : null}
               summary={t('extractBatch.tracks.count', {
                 selected: r.trackIds.length,
@@ -126,7 +127,7 @@ export function ExtractTracksStep({
           <ul className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-1.5">
             {left.map((r) => (
               <li key={r.item.path} className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="data min-w-0 flex-1 break-all">{r.item.relPath}</span>
+                <FileName text={r.item.relPath} className="data min-w-0 flex-1" />
                 <Button
                   size="sm"
                   variant="ghost"

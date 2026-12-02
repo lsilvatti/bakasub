@@ -18,6 +18,7 @@ import {
   jobFraction
 } from '@renderer/pages/translate/batch/batch-progress'
 import { jobCounts } from './simple-batch-counts'
+import { FileName } from '@renderer/components/common/file-name'
 
 const baseName = (p: string): string => p.split(/[\\/]/).pop() ?? p
 const pct = (f: number): number => Math.round(f * 100)
@@ -50,7 +51,9 @@ export function SimpleBatchRun({
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-5">
       <header className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-2">
-        <h2 className="text-base font-semibold break-all">{batchTitle(batch, t)}</h2>
+        <h2 className="text-base font-semibold">
+          <FileName text={batchTitle(batch, t)} />
+        </h2>
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {phase === 'cancelled'
             ? t('batch.detail.phase.cancelled')

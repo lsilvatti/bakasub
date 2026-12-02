@@ -9,6 +9,7 @@ import { JobError } from './job-error'
 import { LineFunnelInline } from './line-funnel'
 import { resultFunnel } from './line-funnel-counts'
 import { TermConsistency } from './term-consistency'
+import { FileName } from '@renderer/components/common/file-name'
 
 /**
  * Terminal state: outputs, cost (against the preflight estimate when there was one), untranslated
@@ -65,7 +66,7 @@ export function JobResult({
         <div className="grid gap-1">
           <span className="text-xs text-muted-foreground">{t('jobs.outputs')}</span>
           {r.outputs.map((o) => (
-            <span key={o} className="data flex items-center gap-2 text-sm break-all">
+            <span key={o} className="data flex items-center gap-2 text-sm">
               <FileCheck2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />
               <span className="min-w-0">
                 {o === r.subtitle ? (
@@ -73,7 +74,7 @@ export function JobResult({
                     {t('jobs.subtitleFile')}
                   </span>
                 ) : null}
-                {o}
+                <FileName text={o} />
               </span>
             </span>
           ))}

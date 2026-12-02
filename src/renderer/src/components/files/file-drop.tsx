@@ -7,6 +7,7 @@ import { Button } from '@renderer/components/ui/button'
 import { pickFile } from '@renderer/data/media'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { cn } from '@renderer/lib/utils'
+import { FileName } from '@renderer/components/common/file-name'
 
 const DIALOG: Record<string, OpenDialogKind> = { video: 'media', subtitle: 'subtitle', any: 'any' }
 
@@ -72,7 +73,7 @@ export function FileDrop({
             ) : (
               <FileText aria-hidden className="size-8 text-muted-foreground" />
             )}
-            <span className="text-sm font-medium break-all">{path.split(/[\\/]/).pop()}</span>
+            <FileName text={path.split(/[\\/]/).pop() ?? path} className="text-sm font-medium" />
             <span className="text-xs text-muted-foreground">
               {kind === 'video' ? t('translate.file.video') : t('translate.file.subtitle')}
             </span>

@@ -4,6 +4,7 @@ import { PlanNotices, SourcePicker } from '@renderer/components/files/source-pic
 import { errorMessage } from '@renderer/i18n/error-message'
 import { hasMp4WithoutText, skipProblem } from '@renderer/lib/skip-problem'
 import type { ExtractRow } from './extract-batch-state'
+import { FileName } from '@renderer/components/common/file-name'
 
 /** Folder (with subfolders) or several videos; shows what the plan found and what it skipped. */
 export function ExtractFilesStep({
@@ -58,7 +59,7 @@ export function ExtractFilesStep({
           <ul className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-1.5">
             {skipped.map((r) => (
               <li key={r.item.path} className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="data min-w-0 flex-1 break-all">{r.item.relPath}</span>
+                <FileName text={r.item.relPath} className="data min-w-0 flex-1" />
                 <span className="text-muted-foreground" title={r.item.error}>
                   {t(`batch.problem.${skipProblem(r.item)}`)}
                 </span>

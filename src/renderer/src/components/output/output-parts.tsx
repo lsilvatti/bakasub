@@ -1,6 +1,7 @@
 import { FileText, FolderOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Checkbox } from '@renderer/components/ui/checkbox'
+import { FileName } from '@renderer/components/common/file-name'
 
 /** A fieldset of native radios: one option with a label and a one-line hint. */
 export function RadioChoice<T extends string>({
@@ -92,15 +93,13 @@ export function NamePreview({
         {names.map((n) => (
           <li key={n} className="flex min-w-0 items-center gap-2 text-sm">
             <FileText className="size-4 shrink-0 text-muted-foreground" />
-            <code className="min-w-0 break-all data">{n}</code>
+            <FileName text={n} className="min-w-0 data" />
           </li>
         ))}
       </ul>
       <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
         <FolderOpen className="size-3.5 shrink-0" />
-        <span className="min-w-0 break-all" title={folder}>
-          {folder}
-        </span>
+        <FileName text={folder} className="min-w-0" />
       </span>
       {warning ? <span className="text-xs text-warning">{warning}</span> : null}
     </section>

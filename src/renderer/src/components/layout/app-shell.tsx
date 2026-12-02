@@ -12,7 +12,7 @@ export function AppShell(): React.JSX.Element {
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <ToolsNotice />
-          <main className="relative min-h-0 flex-1 overflow-auto">
+          <main className="relative min-h-0 flex-1 overflow-auto [scrollbar-gutter:stable]">
             {/* Per page: a broken screen keeps the sidebar and status bar usable. */}
             <ErrorBoundary resetKey={path}>
               <Outlet />

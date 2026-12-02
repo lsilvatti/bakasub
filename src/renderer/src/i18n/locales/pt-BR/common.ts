@@ -256,6 +256,9 @@ export const common: LocaleShape<typeof en> = {
       heading: 'Escolha a faixa de legenda',
       loading: 'Lendo as faixas…',
       none: 'Este vídeo não tem faixas de legenda traduzíveis.',
+      noneEmpty: 'Este vídeo não tem faixas de legenda.',
+      noneImage:
+        'Este vídeo só tem legendas em imagem (PGS, VobSub), que não podem ser traduzidas. Use um arquivo de legenda externo.',
       events_one: '{{count, number}} fala',
       events_other: '{{count, number}} falas',
       default: 'Padrão',

@@ -252,6 +252,9 @@ export const common = {
       heading: 'Pick the subtitle track',
       loading: 'Reading the tracks…',
       none: 'This video has no translatable subtitle tracks.',
+      noneEmpty: 'This video has no subtitle tracks.',
+      noneImage:
+        'This video only has image subtitles (PGS, VobSub), which cannot be translated. Use an external subtitle file instead.',
       events_one: '{{count, number}} line',
       events_other: '{{count, number}} lines',
       default: 'Default',

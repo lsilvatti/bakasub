@@ -54,7 +54,15 @@ export function TrackPicker({
         </p>
       </div>
     ) : (
-      <p className="text-sm text-warning">{t('translate.track.none')}</p>
+      <p className="text-sm text-warning">
+        {t(
+          tracks.length === 0
+            ? 'translate.track.noneEmpty'
+            : tracks.every((tr) => tr.unsupported === 'image-based')
+              ? 'translate.track.noneImage'
+              : 'translate.track.none'
+        )}
+      </p>
     )
 
   const toggle = (id: number): void =>
