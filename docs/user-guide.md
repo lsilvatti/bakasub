@@ -20,7 +20,7 @@ The first-run setup saves each step as you go:
 4. **Video tools** (optional, but needed for any video). The app asks for explicit consent before downloading mkvtoolnix. This step is skipped when mkvmerge and mkvextract are [already installed](#video-tools) on your system.
 5. **TMDB key** (optional). Enables movie and series details (synopsis, episode, artwork) to improve translations.
 
-Everything can be changed later in Settings, Models and Languages.
+Everything can be changed later in Settings and Models.
 
 ## Translate
 
@@ -32,7 +32,7 @@ Drop a file or pick one. A subtitle file (`.srt`, `.ass`, `.ssa`, `.vtt`) is tra
 
 Steps:
 
-1. **File**, and for a video the **track**. Image-based tracks (PGS, VobSub, DVB) and unsupported formats are listed but disabled, with the reason. When the video has a single track that can be translated, it is chosen for you and the step is skipped: the summary shows it (for example "English · ASS · Change") and **Change** opens the step again. With two or more, the step opens with one preselected from your preferred source languages (Settings → General). If the video has **no subtitle that can be translated**, bring one in right there: choose a subtitle file you already have, or **search OpenSubtitles** (see below). The same two options are available, as "Use another subtitle", when the video does have tracks.
+1. **File**, and for a video the **track**. Image-based tracks (PGS, VobSub, DVB) and unsupported formats are listed but disabled, with the reason. When the video has a single track that can be translated, it is chosen for you and the step is skipped: the summary shows it (for example "English · ASS · Change") and **Change** opens the step again. With two or more, the step opens with one preselected from your languages you translate from (Settings → Translation). If the video has **no subtitle that can be translated**, bring one in right there: choose a subtitle file you already have, or **search OpenSubtitles** (see below). The same two options are available, as "Use another subtitle", when the video does have tracks.
 2. **Preset and context**. The preset can be suggested from the movie/series the app identifies from the file name (TMDB). Pick the model and target language (defaults are prefilled) and optionally write **notes** for the AI: synopsis, characters, tone (up to 4,000 characters). A line below shows the [subtitle cleanup](#subtitle-cleanup) in use ("Cleanup: remove hearing-impaired text · Change"); **Change** opens its options.
 3. **Output**. For a video, what to write: the MKV with the new subtitle, the subtitle file only (players load it by itself when it shares the video's name and folder), or both. Then a preview of the final file names, and the folder (default: next to the source). **More options**, collapsed, with a line that sums up their values: for an MKV, set the new track as default and keep or drop the original subtitles; when the source was a subtitle from outside the video, also add that original subtitle to the MKV; and replace existing files (by default they are kept and a ` (2)` suffix is added).
 4. **Review cost** (see below), then confirm.
@@ -83,7 +83,7 @@ Before anything is billed, each translation stops at **awaiting confirmation**. 
 
 A batch has the same screen, once for the whole batch: the total cost and **Translate all** first, then the files. A season is confirmed once, on the total.
 
-By default only a translation that costs nothing continues without asking. You can raise the threshold in Settings → General (US$ 0 by default) to continue without asking when the maximum estimated cost is below a value (for a batch, the total of all its files); anyone who had set a value keeps it. Jobs awaiting confirmation survive restarts.
+By default only a translation that costs nothing continues without asking. You can raise the threshold in Settings → Translation (US$ 0 by default) to continue without asking when the maximum estimated cost is below a value (for a batch, the total of all its files); anyone who had set a value keeps it. Jobs awaiting confirmation survive restarts.
 
 **Cancelling** stops the job immediately, but some providers keep generating (and billing) a request already in flight, so the final cost can include interrupted generations.
 
@@ -123,12 +123,13 @@ A preset in use by a queued or running job cannot be deleted.
 
 ## Settings
 
-- **General**: app language (system, English, Português do Brasil), default preset, jobs at the same time, auto-confirm threshold, preferred source languages, detailed logs, system notifications. Notifications appear only while BakaSub is in the background (never while its window is in front): a file is done, failed or waits for cost confirmation; a batch is done or waits for confirmation (one notification per batch); a new version is available. Each category can be turned off, or all of them at once. Clicking a notification brings the window back on that job, batch or the About panel.
-- **Keys**: OpenRouter, TMDB and OpenSubtitles (API key, plus an optional account sign-in for a bigger daily download limit). The OpenSubtitles API key and password are stored encrypted with your OS keyring when there is one; if there is none, once the API key is saved the app warns you that both are stored without OS protection. Signing in still works.
-- **Translation cache**: size on disk, number of lines, last used date. You can remove lines not used for a number of days, or remove everything. This is disabled while a job is running.
-- **Video tools**: where each tool comes from (from your system, with its path, or downloaded by BakaSub), its version, installing what is missing, and checking again. See [Video tools](#video-tools).
-- **Advanced**: parallelism and rate-limit tuning, with the recommended range shown; values outside it warn but do not block. "Restore defaults" resets only these.
-- **About**: version, platform, data folder, update panel (check, download, restart; every step is an explicit click).
+Five tabs. Old links (`cache`, `tools`) and the former Languages page open the tab where the setting went.
+
+- **General**: app language (system, English, Português do Brasil) and system notifications. Notifications appear only while BakaSub is in the background (never while its window is in front): a file is done, failed or waits for cost confirmation; a batch is done or waits for confirmation (one notification per batch); a new version is available. Each category can be turned off, or all of them at once. Clicking a notification brings the window back on that job, batch or the About panel.
+- **Translation**: **Translate from** (the languages you expect in video tracks, in order: the first match is the source when a track is picked automatically) and **Translate into** (your target languages, with a default); default preset; the cost below which a translation starts without asking; and the translation cache: size on disk, number of lines, last used date. You can remove lines not used for a number of days, or remove everything. Removing is disabled while a job is running.
+- **Keys**: OpenRouter, TMDB and OpenSubtitles (API key, plus an optional account sign-in for a bigger daily download limit). "How to get" appears only for a key that is missing. The OpenSubtitles API key and password are stored encrypted with your OS keyring when there is one; if there is none, once the API key is saved the app warns you that both are stored without OS protection. Signing in still works.
+- **Advanced**: jobs at the same time, parallelism and rate-limit tuning (one field per number, with the recommended range in text; values outside it warn but do not block), the free-model quota as a status line, detailed logs, and the video tools (where each tool comes from, with its path or downloaded by BakaSub, its version, installing what is missing and checking again; see [Video tools](#video-tools)). "Restore defaults" is at the top and resets only the Advanced values.
+- **About**: version, platform, data folder, update panel (check, download, restart; every step is an explicit click), and a link to the logs.
   When a new version is found at startup, a dialog shows the version, date, size and release notes; "See details and update" opens this panel, "Later" hides it until the next start.
 
 ## Video tools
@@ -165,7 +166,7 @@ Settings, cache, logs and downloaded tools live in your user data folder (Linux:
 
 | Symptom                             | What to do                                                                                                                        |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| "Tools missing" / `SIDECAR_MISSING` | Choose **Install tools** in Settings → Video tools, or install mkvtoolnix 103.0 or later on your system and check again.          |
+| "Tools missing" / `SIDECAR_MISSING` | Choose **Install tools** in Settings → Advanced, or install mkvtoolnix 103.0 or later on your system and check again.          |
 | `FFMPEG_MISSING`                    | The video is an MP4: choose **Download ffmpeg** in the job, or install ffmpeg 9.0.2 or later on your system, then retry.          |
 | Invalid key / no credits            | Check the key in Settings → Keys; add credits at OpenRouter.                                                                      |
 | Daily limit reached on a free model | Free models have a daily quota (resets 00:00 UTC). Use another model or wait.                                                     |

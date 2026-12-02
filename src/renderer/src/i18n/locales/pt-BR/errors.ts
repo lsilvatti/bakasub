@@ -52,7 +52,7 @@ export const errors: LocaleShape<typeof en> = {
   SETTINGS_CONFLICT:
     'O modelo e o idioma padrão precisam continuar nas suas listas. Escolha outro padrão antes de remover.',
   TARGET_LANG_NOT_SET:
-    'Escolha um idioma de destino primeiro. Adicione um em Idiomas e defina como padrão.',
+    'Escolha um idioma de destino primeiro. Adicione um em Configurações → Tradução e defina como padrão.',
   TMDB_AUTH: 'O TMDB recusou a chave. Confira em Configurações.',
   TMDB_KEY_MISSING: 'Adicione uma chave do TMDB em Configurações para buscar obras. É opcional.',
   OPENSUBTITLES_AUTH:

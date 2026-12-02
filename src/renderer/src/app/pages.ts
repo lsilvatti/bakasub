@@ -3,7 +3,6 @@ import {
   FileDown,
   Bookmark,
   Combine,
-  Languages,
   ListOrdered,
   ScrollText,
   Settings,
@@ -18,7 +17,6 @@ export const PAGES = [
   'queue',
   'presets',
   'models',
-  'languages',
   'logs',
   'settings'
 ] as const
@@ -36,7 +34,6 @@ export const NAV: readonly {
   { group: 'manage', page: 'queue', icon: ListOrdered },
   { group: 'manage', page: 'presets', icon: Bookmark },
   { group: 'manage', page: 'models', icon: Cpu },
-  { group: 'manage', page: 'languages', icon: Languages },
   { group: 'manage', page: 'logs', icon: ScrollText },
   { group: 'manage', page: 'settings', icon: Settings }
 ]

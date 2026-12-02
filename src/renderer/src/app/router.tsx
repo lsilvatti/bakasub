@@ -63,6 +63,15 @@ const indexRoute = createRoute({
   }
 })
 
+/** The Languages page moved into Settings → Translation; old links and bookmarks land there. */
+const legacyLanguagesRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/languages',
+  beforeLoad: () => {
+    throw redirect({ to: '/settings', search: { tab: 'translation' }, replace: true })
+  }
+})
+
 const pageRoutes = PAGES.map((page) =>
   createRoute({
     getParentRoute: () => shellRoute,
@@ -90,7 +99,7 @@ const pageRoutes = PAGES.map((page) =>
 )
 
 const routeTree = rootRoute.addChildren([
-  shellRoute.addChildren([indexRoute, ...pageRoutes]),
+  shellRoute.addChildren([indexRoute, legacyLanguagesRoute, ...pageRoutes]),
   welcomeRoute
 ])
 

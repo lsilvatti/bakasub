@@ -11,7 +11,12 @@ import { i18n } from '@renderer/i18n'
 import { installFakeApi, ok } from '@renderer/test/fake-api'
 import { onboardedSettings } from '@renderer/test/fixtures'
 
-function setup(jobs: Job[] = []): {
+function setup(
+  jobs: Job[] = [],
+  entry = '/settings',
+  opts: { tmdb?: boolean } = {}
+): {
+  router: ReturnType<typeof createAppRouter>
   update: ReturnType<typeof vi.fn>
   reset: ReturnType<typeof vi.fn>
   prune: ReturnType<typeof vi.fn>
@@ -40,7 +45,7 @@ function setup(jobs: Job[] = []): {
     },
     settings: {
       apiKeyStatus: () => ok({ present: true, protection: 'os' as const }),
-      tmdbKeyStatus: () => ok({ present: false }),
+      tmdbKeyStatus: () => ok({ present: opts.tmdb ?? false }),
       get: () => ok(settings),
       update,
       reset
@@ -86,10 +91,10 @@ function setup(jobs: Job[] = []): {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createAppRouter({
     queryClient,
-    history: createMemoryHistory({ initialEntries: ['/settings'] })
+    history: createMemoryHistory({ initialEntries: [entry] })
   })
   render(<App queryClient={queryClient} router={router} />)
-  return { update, reset, prune }
+  return { update, reset, prune, router }
 }
 
 afterEach(async () => {
@@ -103,6 +108,7 @@ const tab = async (name: string): Promise<void> =>
 describe('Settings', () => {
   it('numbers save on blur only when in range', async () => {
     const { update } = setup()
+    await tab('Advanced')
     const field = await screen.findByLabelText('Jobs at the same time')
     await userEvent.clear(field)
     await userEvent.type(field, '9')
@@ -131,6 +137,7 @@ describe('Settings', () => {
 
   it('the auto-confirm amount is saved', async () => {
     const { update } = setup()
+    await tab('Translation')
     const field = await screen.findByLabelText('Translate without asking below')
     await userEvent.type(field, '0.5')
     await userEvent.tab()
@@ -185,7 +192,7 @@ describe('Settings', () => {
 
   it('cache: size and prune; disabled while a job runs', async () => {
     const { prune } = setup()
-    await tab('Translation cache')
+    await tab('Translation')
     expect(await screen.findByText('1,200 lines', { exact: false })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
     expect(prune).toHaveBeenCalledWith(30)
@@ -208,11 +215,62 @@ describe('Settings', () => {
         finishedAt: null
       }
     ])
-    await tab('Translation cache')
+    await tab('Translation')
     expect(await screen.findByText(/Wait for the running jobs to finish/)).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Remove' }) as HTMLButtonElement).disabled).toBe(
       true
     )
+  })
+
+  it('translation: source order and target languages live here', async () => {
+    setup()
+    await tab('Translation')
+    expect(await screen.findByText('Translate from')).toBeTruthy()
+    expect(screen.getByText('Translate into')).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: 'Add language' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Remove English' })).toBeTruthy()
+  })
+
+  it('advanced: restore defaults comes first, detailed logs and video tools are here', async () => {
+    setup()
+    await tab('Advanced')
+    const restore = await screen.findByRole('button', { name: 'Restore defaults' })
+    const jobs = screen.getByLabelText('Jobs at the same time')
+    expect(restore.compareDocumentPosition(jobs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('switch', { name: 'Detailed logs' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Video tools' })).toBeTruthy()
+    expect(document.querySelector('[data-testid="range-track"]')).toBeNull()
+  })
+
+  it('keys: "How to get" only while the key is missing', async () => {
+    setup()
+    await tab('Keys')
+    // OpenRouter key and OpenSubtitles key: OpenRouter present, TMDB missing.
+    await screen.findByText('TMDB (optional)')
+    expect(screen.getAllByRole('button', { name: /How to get/ }).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: /OpenRouter key/ })).toBeNull()
+    cleanup()
+    setup([], '/settings?tab=keys', { tmdb: true })
+    await screen.findByText('TMDB (optional)')
+    expect(screen.queryByRole('button', { name: /TMDB key/ })).toBeNull()
+  })
+
+  it('old links still work: ?tab=cache and ?tab=tools, and the Languages page', async () => {
+    const a = setup([], '/settings?tab=cache')
+    expect(
+      (await screen.findByRole('tab', { name: 'Translation' })).getAttribute('data-state')
+    ).toBe('active')
+    await waitFor(() => expect(a.router.state.location.search).toEqual({ tab: 'translation' }))
+    cleanup()
+    const b = setup([], '/settings?tab=tools')
+    expect((await screen.findByRole('tab', { name: 'Advanced' })).getAttribute('data-state')).toBe(
+      'active'
+    )
+    await waitFor(() => expect(b.router.state.location.search).toEqual({ tab: 'advanced' }))
+    cleanup()
+    const c = setup([], '/languages')
+    await waitFor(() => expect(c.router.state.location.pathname).toBe('/settings'))
+    expect(c.router.state.location.search).toEqual({ tab: 'translation' })
   })
 
   it('about shows the TMDB notice', async () => {

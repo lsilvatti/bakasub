@@ -8,6 +8,7 @@ import {
 } from '@shared/ipc-contract'
 import { GuideDialog } from '@renderer/components/common/guide-dialog'
 import { Button } from '@renderer/components/ui/button'
+import { Switch } from '@renderer/components/ui/checkbox'
 import {
   Select,
   SelectContent,
@@ -20,8 +21,11 @@ import { useSetting } from '@renderer/data/preferences'
 import { useResetSettings } from '@renderer/data/settings'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { NumberSetting, SettingRow, type Recommended } from './setting-row'
+import { ToolsSection } from './tools-section'
 
 const ADVANCED_KEYS: (keyof PublicSettings)[] = [
+  'jobs.concurrency',
+  'logs.level',
   'llm.rateLimit.freeRpm',
   'llm.rateLimit.paidRpm',
   'llm.rateLimit.freeTier',
@@ -41,6 +45,8 @@ export function AdvancedSection(): React.JSX.Element {
   const { t } = useTranslation()
   const quota = useFreeQuota().data
   const reset = useResetSettings()
+  const [level, setLevel] = useSetting('logs.level')
+  const [concurrency, setConcurrency] = useSetting('jobs.concurrency')
   const [tier, setTier] = useSetting('llm.rateLimit.freeTier')
   const [freeRpm, setFreeRpm] = useSetting('llm.rateLimit.freeRpm')
   const [paidRpm, setPaidRpm] = useSetting('llm.rateLimit.paidRpm')
@@ -60,9 +66,22 @@ export function AdvancedSection(): React.JSX.Element {
           {t('settings.advanced.body')}
         </p>
         <GuideDialog id="openrouter-limits" label={t('guides.openrouter-limits')} />
+        <Button
+          size="sm"
+          disabled={reset.isPending}
+          onClick={() =>
+            reset.mutate(ADVANCED_KEYS, {
+              onSuccess: () => toast.success(t('settings.advanced.restored')),
+              onError: (err) => toast.error(errorMessage(err))
+            })
+          }
+        >
+          <RotateCcw />
+          {t('settings.advanced.restore')}
+        </Button>
       </div>
 
-      <div className="border-y py-2 text-sm">
+      <p role="status" className="border-y py-2 text-sm">
         <span className="font-medium">{t('settings.advanced.quota')}: </span>
         {quota && quota.used !== null ? (
           t('settings.advanced.quotaValue', { used: quota.used, limit: quota.limit })
@@ -70,11 +89,26 @@ export function AdvancedSection(): React.JSX.Element {
           <span className="text-muted-foreground">{t('settings.advanced.quotaUnknown')}</span>
         )}
         {quota ? (
-          <span className="block text-xs text-muted-foreground">
+          <span className="text-muted-foreground">
+            {' · '}
             {t('settings.advanced.tierAuto', { tier: t(`settings.advanced.tier.${quota.tier}`) })}
           </span>
         ) : null}
-      </div>
+      </p>
+
+      <section aria-labelledby="jobs-title" className="grid gap-1">
+        <h3 id="jobs-title" className="text-sm font-semibold">
+          {t('settings.advanced.jobs')}
+        </h3>
+        <NumberSetting
+          label={t('settings.advanced.concurrency')}
+          help={t('help.concurrency')}
+          value={concurrency}
+          min={1}
+          max={4}
+          onSave={(v) => v !== null && setConcurrency(v)}
+        />
+      </section>
 
       <ParallelSettings />
 
@@ -156,19 +190,25 @@ export function AdvancedSection(): React.JSX.Element {
         />
       </div>
 
-      <Button
-        className="justify-self-start"
-        disabled={reset.isPending}
-        onClick={() =>
-          reset.mutate(ADVANCED_KEYS, {
-            onSuccess: () => toast.success(t('settings.advanced.restored')),
-            onError: (err) => toast.error(errorMessage(err))
-          })
-        }
-      >
-        <RotateCcw />
-        {t('settings.advanced.restore')}
-      </Button>
+      <div className="divide-y border-t">
+        <SettingRow
+          label={t('settings.advanced.verbose')}
+          description={t('settings.advanced.verboseHint')}
+        >
+          <Switch
+            aria-label={t('settings.advanced.verbose')}
+            checked={level === 'debug'}
+            onCheckedChange={(on) => setLevel(on ? 'debug' : 'info')}
+          />
+        </SettingRow>
+      </div>
+
+      <section aria-labelledby="tools-title" className="grid gap-3 border-t pt-4">
+        <h3 id="tools-title" className="text-sm font-semibold">
+          {t('settings.advanced.tools')}
+        </h3>
+        <ToolsSection />
+      </section>
     </div>
   )
 }
@@ -194,7 +234,7 @@ function ParallelSettings(): React.JSX.Element {
   const starved = wanted !== null && paid !== undefined && jobs! > 1 && wanted > paid
 
   return (
-    <section aria-labelledby="parallel-title" className="grid gap-1 border-t pt-3">
+    <section aria-labelledby="parallel-title" className="grid gap-1">
       <h3 id="parallel-title" className="text-sm font-semibold">
         {t('settings.advanced.parallel')}
       </h3>

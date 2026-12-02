@@ -28,7 +28,7 @@ export function KeysSection(): React.JSX.Element {
       <section className="grid gap-2">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">{t('settings.keys.openrouter')}</h3>
-          <GuideDialog id="openrouter-key" />
+          {!or.data?.present ? <GuideDialog id="openrouter-key" /> : null}
         </div>
         <p className="text-xs text-muted-foreground">{t('settings.keys.openrouterHint')}</p>
         <KeyForm
@@ -45,7 +45,7 @@ export function KeysSection(): React.JSX.Element {
       <section className="grid gap-2">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">{t('settings.keys.tmdb')}</h3>
-          <GuideDialog id="tmdb-key" />
+          {!tmdb.data?.present ? <GuideDialog id="tmdb-key" /> : null}
         </div>
         <p className="text-xs text-muted-foreground">{t('settings.keys.tmdbHint')}</p>
         <KeyForm
@@ -60,7 +60,7 @@ export function KeysSection(): React.JSX.Element {
       <section className="grid gap-2">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">{t('settings.keys.opensubtitles')}</h3>
-          <GuideDialog id="opensubtitles-key" />
+          {!os.data?.keyPresent ? <GuideDialog id="opensubtitles-key" /> : null}
         </div>
         <p className="text-xs text-muted-foreground">{t('settings.keys.opensubtitlesHint')}</p>
         <KeyForm

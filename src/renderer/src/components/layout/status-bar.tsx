@@ -98,7 +98,7 @@ export function StatusBar(): React.JSX.Element {
       ) : null}
       <Link
         to="/settings"
-        search={{ tab: 'tools' }}
+        search={{ tab: 'advanced' }}
         className="ml-auto flex items-center gap-1.5 hover:text-foreground"
         title={toolTitle}
       >

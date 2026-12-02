@@ -49,7 +49,7 @@ const codes = {
   SETTINGS_CONFLICT:
     'The default model and language must stay in your lists. Pick another default before removing it.',
   TARGET_LANG_NOT_SET:
-    'Choose a target language first. Add one in Languages and make it the default.',
+    'Choose a target language first. Add one in Settings → Translation and make it the default.',
   TMDB_AUTH: 'TMDB rejected the key. Check it in Settings.',
   TMDB_KEY_MISSING: 'Add a TMDB key in Settings to look up movies and series. It is optional.',
   OPENSUBTITLES_AUTH:

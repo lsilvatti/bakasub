@@ -100,9 +100,9 @@ afterEach(async () => {
   await i18n.changeLanguage('en')
 })
 
-describe('Settings → Video tools', () => {
+describe('Settings → Advanced → Video tools', () => {
   it('says where each tool comes from, with the path of the system ones and the version', async () => {
-    setup('/settings?tab=tools', mixed)
+    setup('/settings?tab=advanced', mixed)
     const row = async (name: string): Promise<HTMLElement> =>
       (await screen.findByText(name, { selector: 'li span' })).closest('li')!
     const merge = await row('mkvmerge')
@@ -122,14 +122,14 @@ describe('Settings → Video tools', () => {
   })
 
   it('in Portuguese', async () => {
-    setup('/settings?tab=tools', mixed, { language: 'pt-BR' })
+    setup('/settings?tab=advanced', mixed, { language: 'pt-BR' })
     expect(await screen.findByText('Baixada pelo BakaSub')).toBeTruthy()
     expect(screen.getByText(/^Do sistema/)).toBeTruthy()
   })
 
   it('installs only the required tools that are missing', async () => {
     const { install } = setup(
-      '/settings?tab=tools',
+      '/settings?tab=advanced',
       report([absent('ffmpeg'), tool('mkvextract'), absent('mkvmerge')])
     )
     await userEvent.click(await screen.findByRole('button', { name: 'Install tools' }))

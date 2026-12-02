@@ -22,7 +22,7 @@ Include:
 ### Getting the logs
 
 1. Open **Logs** in the sidebar.
-2. If the problem is reproducible, turn on _Detailed logs_ in Settings → General and reproduce it.
+2. If the problem is reproducible, turn on _Detailed logs_ in Settings → Advanced and reproduce it.
 3. Use **Export logs**. The file has your API keys hidden and your home folder replaced by `~`. If you want to be extra careful, read it before sharing.
 4. To focus on one failing job, open it in the Queue and use **Show logs**, then export.
 

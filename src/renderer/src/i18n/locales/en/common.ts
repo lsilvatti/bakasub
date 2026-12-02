@@ -9,7 +9,6 @@ export const common = {
     queue: 'Queue',
     presets: 'Presets',
     models: 'Models',
-    languages: 'Languages',
     logs: 'Logs',
     settings: 'Settings'
   },
@@ -42,7 +41,6 @@ export const common = {
     queue: { title: 'Queue' },
     presets: { title: 'Presets' },
     models: { title: 'Models' },
-    languages: { title: 'Languages' },
     logs: { title: 'Logs' },
     settings: { title: 'Settings' },
     notBuilt: 'This screen is not built yet.'
@@ -163,7 +161,7 @@ export const common = {
     },
     languages: {
       heading: 'Which languages do you translate into?',
-      body: 'Choose your target languages and the default. You can change them later in Languages.',
+      body: 'Choose your target languages and the default. You can change them later in Settings → Translation.',
       needOne: 'Choose at least one language to continue.'
     },
     tools: {
@@ -990,9 +988,8 @@ export const common = {
     range: 'Use a value from {{min, number}} to {{max, number}}.',
     tabs: {
       general: 'General',
+      translation: 'Translation',
       keys: 'Keys',
-      cache: 'Translation cache',
-      tools: 'Video tools',
       advanced: 'Advanced',
       about: 'About'
     },
@@ -1000,14 +997,6 @@ export const common = {
       language: 'Language',
       languageHint: 'Language of BakaSub and its guides.',
       system: 'Same as the system',
-      defaultPreset: 'Default preset',
-      defaultPresetHint: 'Selected when you start a translation.',
-      concurrency: 'Jobs at the same time',
-      autoConfirm: 'Translate without asking below',
-      autoConfirmHint: 'Estimated cost. 0 skips the question only when the translation is free.',
-      sourceLangs: 'Preferred source languages',
-      verbose: 'Detailed logs',
-      verboseHint: 'Useful when reporting a problem.',
       notifications: 'System notifications',
       notificationsHint: 'Only shown while BakaSub is in the background.',
       notifyJob: 'Jobs',
@@ -1015,10 +1004,24 @@ export const common = {
       notifyBatch: 'Batches',
       notifyBatchHint: 'One per batch, when it finishes or waits for confirmation.',
       notifyUpdate: 'Updates',
-      notifyUpdateHint: 'A new version of BakaSub is available.',
+      notifyUpdateHint: 'A new version of BakaSub is available.'
+    },
+    translation: {
+      languages: 'Languages',
+      languagesBody: 'These lists feed the pickers when you translate.',
+      sourceLangs: 'Translate from',
+      targetLangs: 'Translate into',
+      targetLangsHint: 'Marked languages are offered when translating. The default comes selected.',
+      keepOne: 'Keep at least one language to translate into.',
       add: 'Add language',
       remove: 'Remove {{name}}',
-      up: 'Move {{name}} up'
+      up: 'Move {{name}} up',
+      defaults: 'Defaults',
+      defaultPreset: 'Default preset',
+      defaultPresetHint: 'Selected when you start a translation.',
+      autoConfirm: 'Translate without asking below',
+      autoConfirmHint: 'Estimated cost. 0 skips the question only when the translation is free.',
+      cache: 'Translation cache'
     },
     keys: {
       openrouter: 'OpenRouter',
@@ -1064,6 +1067,11 @@ export const common = {
     },
     advanced: {
       body: 'How BakaSub paces and retries requests to OpenRouter. The defaults follow its limits.',
+      jobs: 'Jobs',
+      concurrency: 'Jobs at the same time',
+      verbose: 'Detailed logs',
+      verboseHint: 'Useful when reporting a problem.',
+      tools: 'Video tools',
       quota: 'Free models today',
       quotaValue: '{{used, number}} of {{limit, number}} requests used',
       quotaUnknown: 'Could not check the free-model quota.',
@@ -1163,6 +1171,7 @@ export const common = {
       coffee: 'Buy me a coffee',
       data: 'Data folder',
       tmdb: 'This product uses the TMDB API but is not endorsed or certified by TMDB. Movie and series metadata and images come from The Movie Database (TMDB).',
+      logs: 'Open logs',
       openrouter: 'Translations are made by the models you choose, through OpenRouter.'
     }
   },
@@ -1176,10 +1185,6 @@ export const common = {
     remove: 'Remove',
     quota: '{{remaining, number}} of {{limit, number}} free-model requests left today'
   },
-  languagesPage: {
-    keepOne: 'Keep at least one language to translate into.',
-    body: 'Your target languages. The default is preselected when translating.'
-  },
   common: { resize: 'Resize the list' },
   help: {
     label: 'What is this?',
@@ -1187,7 +1192,7 @@ export const common = {
       'A preset holds style instructions, a glossary and a temperature. Built-in ones cover common media. Make your own in Presets.',
     model:
       'The AI model that translates. Price, speed and quality vary a lot (see “How to choose a model”). Only favorites are listed. Manage them in Models.',
-    language: 'Only your languages are listed. Manage them in Languages.',
+    language: 'Only your languages are listed. Manage them in Settings → Translation.',
     notes:
       'Sent to the AI with every part of the file. Short facts work best, such as who the characters are, how they speak and which words to keep.',
     temperature:
