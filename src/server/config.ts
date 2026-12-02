@@ -16,6 +16,10 @@ export interface ServerConfig {
   paths: ServerPaths
   host: string
   port: number
+  /** `BAKASUB_ADMIN_TOKEN`: overrides the generated web login token. */
+  adminToken: string | null
+  /** `BAKASUB_CORS_ORIGINS`: explicit cross-origin allowlist (empty = same-origin only). */
+  corsOrigins: string[]
   /** `BAKASUB_ALLOW_SIDECAR_DOWNLOAD`: replaces the desktop's native consent dialog. */
   allowSidecarDownload: boolean
   /** `BAKASUB_LOG_LEVEL`: floor of stdout and the log file until the `logs.level` setting loads. */
@@ -27,6 +31,7 @@ export interface ServerConfig {
 }
 
 export const DEFAULT_DATA_DIR = '/data'
+export const DEFAULT_HOST = '127.0.0.1'
 export const DEFAULT_PORT = 8080
 export const DEFAULT_MEDIA_DIRS = ['/media', '/output']
 
@@ -71,6 +76,34 @@ function mediaDirs(env: NodeJS.ProcessEnv, abs: (p: string) => string): string[]
   return dirs
 }
 
+function corsOrigins(env: NodeJS.ProcessEnv): string[] {
+  const raw = env['BAKASUB_CORS_ORIGINS']?.trim()
+  if (!raw) return []
+  const out: string[] = []
+  for (const item of raw.split(',')) {
+    const trimmed = item.trim()
+    if (!trimmed) continue
+    let url: URL
+    try {
+      url = new URL(trimmed)
+    } catch {
+      throw new Error(`BAKASUB_CORS_ORIGINS inválido: "${trimmed}".`)
+    }
+    if (
+      (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+      url.pathname !== '/' ||
+      url.search ||
+      url.hash
+    ) {
+      throw new Error(
+        `BAKASUB_CORS_ORIGINS inválido: "${trimmed}". Use apenas origem (ex.: https://app.example.com).`
+      )
+    }
+    if (!out.includes(url.origin)) out.push(url.origin)
+  }
+  return out
+}
+
 export function serverPaths(dataDir: string, migrations: string): ServerPaths {
   const logs = join(dataDir, 'logs')
   return {
@@ -98,8 +131,10 @@ export function readServerConfig(
   const migrations = abs(env['BAKASUB_MIGRATIONS_DIR']?.trim() || join(o.appRoot, 'drizzle'))
   return {
     paths: serverPaths(dataDir, migrations),
-    host: env['BAKASUB_HOST']?.trim() || '0.0.0.0',
+    host: env['BAKASUB_HOST']?.trim() || DEFAULT_HOST,
     port: port(env),
+    adminToken: env['BAKASUB_ADMIN_TOKEN']?.trim() || null,
+    corsOrigins: corsOrigins(env),
     allowSidecarDownload: flag(env, 'BAKASUB_ALLOW_SIDECAR_DOWNLOAD'),
     logLevel: logLevel(env),
     mediaDirs: mediaDirs(env, abs),

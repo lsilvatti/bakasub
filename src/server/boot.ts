@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { path7za } from '7zip-bin'
@@ -12,11 +13,13 @@ import type { ServerConfig } from './config'
 import { createHttpServer } from './http/create-http-server'
 import { NodeLogSink } from './logging/node-log-sink'
 import { EnvConsentGate } from './platform/env-consent'
+import { assertAllowedPaths } from './files/path-policy'
 import { selectionOf, selectionPicker } from './files/selection-picker'
 import { VolumeRoots } from './files/volume-roots'
 import { registerWebRoutes } from './http/web-routes'
 import { headlessOpener } from './platform/headless-ports'
 import { MasterKeyStorage, resolveMasterKey } from './platform/master-key'
+import type { SecretVault } from '../main/settings/secret-vault'
 
 export interface BootOptions {
   config: ServerConfig
@@ -149,12 +152,22 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
       logger.app.warn(`media folder ${dir} does not exist: it is not offered in the web UI`)
     const roots = volumes.roots
 
+    const adminToken = await resolveAdminToken(config.adminToken, core.vault)
+
     const http = createHttpServer({
       operations,
       events,
       version: o.version,
       log: logger.http,
-      context: (body) => ({ files: selectionPicker(roots, selectionOf(body)) }),
+      context: (body) => ({
+        files: selectionPicker(roots, selectionOf(body)),
+        checkPaths: (channel, payload) => assertAllowedPaths(channel, payload, roots)
+      }),
+      auth: {
+        adminToken,
+        getReadApiKey: () => core.vault.get('server.apiKey'),
+        corsOrigins: config.corsOrigins
+      },
       heartbeatMs: o.heartbeatMs,
       routes: (app) =>
         registerWebRoutes(app, {
@@ -180,4 +193,24 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
     await shutdown.run().catch(() => undefined)
     throw err
   }
+}
+
+async function resolveAdminToken(configured: string | null, vault: SecretVault): Promise<string> {
+  if (configured) {
+    redactor.add(configured)
+    logger.app.info('admin token loaded from BAKASUB_ADMIN_TOKEN')
+    return configured
+  }
+  const stored = await vault.get('server.adminToken')
+  if (stored) {
+    redactor.add(stored)
+    logger.app.info('admin token loaded from vault')
+    return stored
+  }
+  const generated = randomBytes(24).toString('base64url')
+  await vault.set('server.adminToken', generated)
+  // Emitted once on first boot so operators can retrieve it from container logs, then redacted.
+  logger.app.info(`initial web login token (set BAKASUB_ADMIN_TOKEN to override): ${generated}`)
+  redactor.add(generated)
+  return generated
 }

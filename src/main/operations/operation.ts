@@ -11,6 +11,8 @@ export type OperationResponse<C extends InvokeChannel> = IpcInvokeContract[C]['r
  */
 export interface OperationContext {
   readonly files: FilePicker
+  /** Optional transport-level path policy check (no-op on desktop; `VolumeRoots` on the server). */
+  readonly checkPaths?: (channel: InvokeChannel, payload: unknown) => Promise<void>
 }
 
 /**

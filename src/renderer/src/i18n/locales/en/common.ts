@@ -1037,7 +1037,17 @@ export const common = {
       connectedAs: 'Signed in as {{username}}',
       disconnect: 'Sign out',
       opensubtitlesNoKeyring:
-        'Your system has no keyring. The API key and password are stored unprotected, so anyone with access to your user account can read them.'
+        'Your system has no keyring. The API key and password are stored unprotected, so anyone with access to your user account can read them.',
+      dashboard: 'Dashboard API key',
+      dashboardHint:
+        'Read-only access for dashboards such as Homepage. Does not control translations or settings.',
+      dashboardActive: 'API key active',
+      dashboardGenerate: 'Generate API key',
+      dashboardRotate: 'Rotate key',
+      dashboardRotating: 'Generating…',
+      dashboardCopyHint: 'Copy this key now. It will not be shown again.',
+      dashboardCopy: 'Copy',
+      dashboardCopied: 'Copied'
     },
     cache: {
       body: 'Translated lines are kept. Translating the same file again, or a similar one, is nearly free.',
@@ -1541,5 +1551,15 @@ export const common = {
     details: 'Details',
     count_one: '{{shown, number}} of {{count, number}} line',
     count_other: '{{shown, number}} of {{count, number}} lines'
+  },
+  auth: {
+    login: {
+      title: 'Sign in to BakaSub',
+      body: 'Enter the admin token set in the server configuration or printed in its startup log.',
+      tokenLabel: 'Access token',
+      submit: 'Sign in',
+      submitting: 'Signing in…'
+    },
+    logout: 'Sign out'
   }
 }

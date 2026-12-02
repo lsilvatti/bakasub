@@ -7,6 +7,8 @@ import {
 } from '@tanstack/react-query'
 import type {
   ApiKeyStatus,
+  DashboardKeyStatus,
+  GeneratedDashboardKey,
   OpenSubtitlesStatus,
   PublicSettings,
   TmdbKeyStatus
@@ -71,6 +73,30 @@ export function useResetSettings(): UseMutationResult<
 }
 
 export const useApiKeyStatus = (): UseQueryResult<ApiKeyStatus> => useQuery(apiKeyStatusQuery)
+
+export const useDashboardKeyStatus = (): UseQueryResult<DashboardKeyStatus> =>
+  useQuery({
+    queryKey: qk.settings.dashboardKey(),
+    queryFn: () => unwrap(window.api.settings.dashboardKeyStatus())
+  })
+
+/** Creates or rotates the read-only API key; returns the plain key once for copying. */
+export function useRotateDashboardKey(): UseMutationResult<GeneratedDashboardKey, Error, void> {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => unwrap(window.api.settings.rotateDashboardKey()),
+    onSuccess: () =>
+      qc.setQueryData<DashboardKeyStatus>(qk.settings.dashboardKey(), { present: true })
+  })
+}
+
+export function useClearDashboardKey(): UseMutationResult<DashboardKeyStatus, Error, void> {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => unwrap(window.api.settings.clearDashboardKey()),
+    onSuccess: (s) => qc.setQueryData(qk.settings.dashboardKey(), s)
+  })
+}
 
 /** Write only: the key never comes back. A new key changes the catalog auth and the free quota. */
 export function useSetApiKey(): UseMutationResult<ApiKeyStatus, Error, string | null> {

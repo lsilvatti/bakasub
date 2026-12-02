@@ -17,6 +17,10 @@ export interface WebApiDeps {
   pick: (request: PickRequest) => Promise<PickResult>
   /** `window.open` with no opener. */
   openWindow: (url: string) => void
+  /** Called when the server answers 401 so the UI returns to the login gate. */
+  onUnauthorized?: () => void
+  /** Optional subscription to close the SSE stream when signed out. */
+  onSignOut?: (close: () => void) => void
 }
 
 const unreachable = (message: string): IpcResult<never> => ({
@@ -75,8 +79,18 @@ export function createWebApi(deps: WebApiDeps): BakaSubApi {
       return unreachable(err instanceof Error ? err.message : 'fetch failed')
     }
     try {
-      return rewriteArtwork((await res.json()) as IpcResult<never>)
+      const body = rewriteArtwork((await res.json()) as IpcResult<never>)
+      if (res.status === 401) {
+        closeStream()
+        deps.onUnauthorized?.()
+      }
+      return body
     } catch {
+      if (res.status === 401) {
+        closeStream()
+        deps.onUnauthorized?.()
+        return { ok: false, error: { code: 'UNAUTHORIZED', message: 'Authentication required' } }
+      }
       // A proxy error page or a server that went away mid-response.
       return unreachable(`HTTP ${res.status}`)
     }
@@ -85,6 +99,11 @@ export function createWebApi(deps: WebApiDeps): BakaSubApi {
 
   // One stream for every channel; the server forwards the bus as `event: <channel>`.
   let source: EventSource | null = null
+  const closeStream = (): void => {
+    source?.close?.()
+    source = null
+  }
+  deps.onSignOut?.(closeStream)
   const listeners = new Map<EventChannel, Set<(payload: unknown) => void>>()
   const attach = (channel: EventChannel): void => {
     source ??= deps.eventSource(EVENTS_PATH)

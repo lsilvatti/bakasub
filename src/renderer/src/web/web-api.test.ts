@@ -31,7 +31,12 @@ function setup(
   const eventSource = vi.fn(() => source as unknown as EventSource)
   const bridge = new PickBridge()
   const openWindow = vi.fn()
-  const deps: WebApiDeps = { fetch, eventSource, pick: (r) => bridge.request(r), openWindow }
+  const deps: WebApiDeps = {
+    fetch,
+    eventSource,
+    pick: (r) => bridge.request(r),
+    openWindow
+  }
   const fire = (channel: string, payload: unknown): void =>
     handlers.get(channel)?.({ data: JSON.stringify(payload) } as MessageEvent)
   return { api: createWebApi(deps), calls, bridge, eventSource, fire, openWindow }
@@ -138,6 +143,34 @@ describe('createWebApi', () => {
     })
     expect(calls).toEqual([])
     expect(api.files.pathFor(new File([], 'a.mkv'))).toBe('')
+  })
+
+  it('calls onUnauthorized and closes the event stream on HTTP 401', async () => {
+    const close = vi.fn()
+    const onUnauthorized = vi.fn()
+    const fetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ ok: false, error: { code: 'UNAUTHORIZED', message: 'nope' } }),
+          { status: 401 }
+        )
+    ) as unknown as typeof globalThis.fetch
+    const eventSource = vi.fn(
+      () => ({ addEventListener: vi.fn(), close }) as unknown as EventSource
+    )
+    const bridge = new PickBridge()
+    const api = createWebApi({
+      fetch,
+      eventSource,
+      pick: (r) => bridge.request(r),
+      openWindow: vi.fn(),
+      onUnauthorized
+    })
+    api.events.on('jobs:progress', vi.fn())
+    const res = await api.jobs.list()
+    expect(res).toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED' } })
+    expect(onUnauthorized).toHaveBeenCalledTimes(1)
+    expect(close).toHaveBeenCalledTimes(1)
   })
 })
 

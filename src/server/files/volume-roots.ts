@@ -48,11 +48,24 @@ export class VolumeRoots {
   /** The real path of `path` when it lies inside a root; `INVALID_PATH` otherwise. */
   async resolve(path: string): Promise<string> {
     if (!isAbsolute(path)) throw new AppError('INVALID_PATH', 'relative')
-    const real = await realpath(path).catch(() => {
-      throw new AppError('INVALID_PATH', 'not-found')
-    })
-    if (!this.rootOf(real)) throw outside()
-    return real
+    const real = await realpath(path).catch(() => null)
+    if (real !== null) {
+      if (!this.rootOf(real)) throw outside()
+      return real
+    }
+    // Walk up to the nearest existing ancestor so paths outside the roots still report
+    // `outside-roots` instead of acting as a filesystem existence oracle.
+    let cur = dirname(path)
+    for (;;) {
+      const ancestor = await realpath(cur).catch(() => null)
+      if (ancestor !== null) {
+        if (!this.rootOf(ancestor)) throw outside()
+        throw new AppError('INVALID_PATH', 'not-found')
+      }
+      const next = dirname(cur)
+      if (next === cur) throw outside()
+      cur = next
+    }
   }
 
   /** One folder (or the roots when `path` is `null`): folders first, then the shown files. */

@@ -91,6 +91,8 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
   redactor.add(await vault.get('openrouter.apiKey'))
   redactor.add(await vault.get('tmdb.credential'))
   redactor.add(await vault.get('opensubtitles.apiKey'))
+  redactor.add(await vault.get('server.apiKey'))
+  redactor.add(await vault.get('server.adminToken'))
 
   const subtitleSources = createSubtitleSourceModule({
     vault,

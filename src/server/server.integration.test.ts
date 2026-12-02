@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -53,14 +53,22 @@ async function readFrames(
 describe('headless server', () => {
   let dir: string
   let server: RunningServer
+  let cookie: string
+  let generatedToken: string
   const lines: string[] = []
 
-  const invoke = async <T>(channel: string, body?: unknown): Promise<[number, IpcResult<T>]> => {
+  const invoke = async <T>(
+    channel: string,
+    body?: unknown,
+    headers: Record<string, string> = { cookie }
+  ): Promise<[number, IpcResult<T>]> => {
     const res = await fetch(`${server.url}/api/invoke/${channel}`, {
       method: 'POST',
-      ...(body === undefined
-        ? {}
-        : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      headers: {
+        ...headers,
+        ...(body === undefined ? {} : { 'content-type': 'application/json' })
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) })
     })
     return [res.status, (await res.json()) as IpcResult<T>]
   }
@@ -68,13 +76,19 @@ describe('headless server', () => {
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), 'bakasub-server-'))
     mkdirSync(join(dir, 'media', 'Show'), { recursive: true })
+    mkdirSync(join(dir, 'outside'), { recursive: true })
     mkdirSync(join(dir, 'web'))
     writeFileSync(join(dir, 'media', 'Show', 'ep01.mkv'), 'x')
+    writeFileSync(join(dir, 'outside', 'secret.mkv'), 'x')
+    writeFileSync(join(dir, 'outside', 'secret.srt'), '1\n00:00:01,000 --> 00:00:02,000\nhi\n')
+    symlinkSync(join(dir, 'outside', 'secret.mkv'), join(dir, 'media', 'escape.mkv'))
     writeFileSync(join(dir, 'web', 'index.html'), '<!doctype html><div id="root"></div>')
     const config: ServerConfig = {
       paths: serverPaths(join(dir, 'data'), resolve('drizzle')),
       host: '127.0.0.1',
       port: 0,
+      adminToken: null,
+      corsOrigins: [],
       allowSidecarDownload: false,
       logLevel: 'info',
       mediaDirs: [join(dir, 'media'), join(dir, 'output-not-mounted')],
@@ -91,6 +105,21 @@ describe('headless server', () => {
       },
       stdout: (line) => void lines.push(line)
     })
+    const bootLine = lines
+      .map((l) => JSON.parse(l) as { msg: string })
+      .find((e) => e.msg.includes('initial web login token'))
+    expect(bootLine).toBeDefined()
+    generatedToken = bootLine!.msg.split(': ').at(-1)!
+    const login = await fetch(`${server.url}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: generatedToken })
+    })
+    expect(login.status).toBe(200)
+    const setCookie = login.headers.get('set-cookie') ?? ''
+    expect(setCookie).toContain('HttpOnly')
+    expect(setCookie).toContain('SameSite=Lax')
+    cookie = setCookie.split(';')[0]
   })
 
   afterAll(async () => {
@@ -122,12 +151,46 @@ describe('headless server', () => {
     expect(unknown.ok).toBe(false)
   })
 
+  it('requires authentication and enforces read-only API key boundaries', async () => {
+    const [unauthStatus] = await invoke('jobs:list', undefined, {})
+    expect(unauthStatus).toBe(401)
+
+    const [badKeyStatus] = await invoke('jobs:list', undefined, { 'x-api-key': 'bsk_invalid_key' })
+    expect(badKeyStatus).toBe(401)
+
+    const [rotStatus, rotated] = await invoke<{ present: boolean; key: string }>(
+      'settings:rotate-dashboard-key'
+    )
+    expect(rotStatus).toBe(200)
+    if (!rotated.ok) throw new Error(rotated.error.message)
+    expect(rotated.data.present).toBe(true)
+    expect(rotated.data.key.startsWith('bsk_')).toBe(true)
+
+    const [uiWithReadKey] = await invoke('jobs:list', undefined, {
+      'x-api-key': rotated.data.key
+    })
+    expect(uiWithReadKey).toBe(403)
+
+    const [uiWithBearer] = await invoke('jobs:list', undefined, {
+      authorization: `Bearer ${rotated.data.key}`
+    })
+    expect(uiWithBearer).toBe(403)
+
+    // The read-only API key must never appear in stdout or the log file.
+    expect(lines.join('')).not.toContain(rotated.data.key)
+    expect(readFileSync(join(dir, 'data', 'logs', 'main.log'), 'utf8')).not.toContain(
+      rotated.data.key
+    )
+  })
+
   it('serves the web UI and picks files only from the mounted folders', async () => {
     const page = await fetch(`${server.url}/`)
     expect(page.headers.get('content-security-policy')).toContain("default-src 'self'")
     expect(await page.text()).toContain('id="root"')
 
-    const roots = (await (await fetch(`${server.url}/api/fs/list`)).json()) as IpcResult<{
+    const roots = (await (
+      await fetch(`${server.url}/api/fs/list`, { headers: { cookie } })
+    ).json()) as IpcResult<{
       entries: { path: string }[]
     }>
     // The missing folder is left out (and logged), not offered.
@@ -155,10 +218,49 @@ describe('headless server', () => {
     expect(download).toMatchObject({ ok: false, error: { code: 'UPDATE_UNSUPPORTED' } })
   })
 
+  it('rejects paths outside BAKASUB_MEDIA_DIRS and symlinks escaping roots on all channels', async () => {
+    const outsideMkv = join(dir, 'outside', 'secret.mkv')
+    const outsideSrt = join(dir, 'outside', 'secret.srt')
+    const escapeSymlink = join(dir, 'media', 'escape.mkv')
+    const inRootMkv = join(dir, 'media', 'Show', 'ep01.mkv')
+
+    const checks: [string, unknown][] = [
+      ['media:probe', { path: outsideMkv }],
+      ['media:probe', { path: escapeSymlink }],
+      ['files:inspect', { path: outsideSrt }],
+      ['jobs:create', { kind: 'extract', source: outsideMkv, trackIds: [0] }],
+      ['jobs:create', { kind: 'extract', source: escapeSymlink, trackIds: [0] }],
+      [
+        'jobs:create',
+        { kind: 'extract', source: inRootMkv, outputDir: join(dir, 'outside'), trackIds: [0] }
+      ],
+      ['jobs:create', { kind: 'pipeline', source: inRootMkv, subtitle: { path: outsideSrt } }],
+      ['jobs:start-preview', { kind: 'extract', source: outsideMkv, trackIds: [0] }],
+      ['batches:plan', { kind: 'extract', source: { type: 'folder', path: join(dir, 'outside') } }],
+      ['batches:plan', { kind: 'extract', source: { type: 'files', paths: [escapeSymlink] } }],
+      [
+        'batches:create',
+        { kind: 'extract', root: join(dir, 'outside'), items: [{ path: inRootMkv }] }
+      ],
+      [
+        'batches:create',
+        { kind: 'extract', root: join(dir, 'media'), items: [{ path: outsideMkv }] }
+      ]
+    ]
+
+    for (const [ch, payload] of checks) {
+      const [status, res] = await invoke(ch, payload)
+      expect(status, `${ch} ${JSON.stringify(payload)}`).toBe(422)
+      expect(res).toMatchObject({ ok: false, error: { code: 'INVALID_PATH' } })
+    }
+  })
+
   it('streams job progress over SSE', async () => {
-    const source = join(dir, 'episode.mkv')
+    const source = join(dir, 'media', 'Show', 'bad-video.mkv')
     writeFileSync(source, 'not a video')
-    const events = await fetch(`${server.url}/api/events?channels=jobs:progress`)
+    const events = await fetch(`${server.url}/api/events?channels=jobs:progress`, {
+      headers: { cookie }
+    })
     expect(events.headers.get('content-type')).toMatch(/^text\/event-stream/)
 
     const [status, created] = await invoke<Job>('jobs:create', {
@@ -189,5 +291,38 @@ describe('headless server', () => {
     expect(file).toContain('"msg":"database ready at')
     // The master key never reaches a log line.
     expect(lines.join('')).not.toContain('k'.repeat(32))
+  })
+
+  it('reuses the stored admin token on subsequent boots without logging it again', async () => {
+    await server.close()
+    const rebootLines: string[] = []
+    server = await bootServer({
+      config: {
+        paths: serverPaths(join(dir, 'data'), resolve('drizzle')),
+        host: '127.0.0.1',
+        port: 0,
+        adminToken: null,
+        corsOrigins: [],
+        allowSidecarDownload: false,
+        logLevel: 'info',
+        mediaDirs: [join(dir, 'media')],
+        webDir: join(dir, 'web')
+      },
+      version: '9.9.9',
+      env: {
+        BAKASUB_SIDECARS: 'system',
+        PATH: join(dir, 'empty'),
+        BAKASUB_MASTER_KEY: 'k'.repeat(32)
+      },
+      stdout: (line) => void rebootLines.push(line)
+    })
+    expect(rebootLines.join('')).not.toContain(generatedToken)
+    expect(rebootLines.join('')).toContain('admin token loaded from vault')
+    const login = await fetch(`${server.url}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: generatedToken })
+    })
+    expect(login.status).toBe(200)
   })
 })

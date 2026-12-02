@@ -1,6 +1,6 @@
 # Headless server
 
-`src/server/` runs BakaSub without Electron: the same main modules as the desktop, exposed over HTTP + Server-Sent Events. It is the base of the Docker version (epic #49) and serves the same React UI in the browser (#45). There is no authentication or Dockerfile yet (#46, #48).
+`src/server/` runs BakaSub without Electron: the same main modules as the desktop, exposed over HTTP + Server-Sent Events. It is the base of the Docker version (epic #49) and serves the same React UI in the browser (#45), protected by admin session cookies and a read-only dashboard API key (#46). Read-only dashboard routes and the Dockerfile follow in #47 and #48.
 
 ## Build and run
 
@@ -32,18 +32,20 @@ The artwork protocol (`bakasub-media:`) has an HTTP twin, `GET /artwork/tmdb/<si
 
 ## Environment
 
-| Variable                         | Default                           | Meaning                                                                                                               |
-| -------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `BAKASUB_DATA_DIR`               | `/data`                           | Database (`bakasub.db`), `cache/`, `logs/`, `bin/`. Relative paths resolve from the cwd.                              |
-| `BAKASUB_HOST` / `BAKASUB_PORT`  | `0.0.0.0` / `8080`                | Listen address.                                                                                                       |
-| `BAKASUB_MASTER_KEY`             | –                                 | Vault master key, at least 16 characters.                                                                             |
-| `BAKASUB_MASTER_KEY_FILE`        | `/run/secrets/bakasub_master_key` | File holding the key (Docker secret). Read when `BAKASUB_MASTER_KEY` is unset.                                        |
-| `BAKASUB_ALLOW_SIDECAR_DOWNLOAD` | `false`                           | Allows downloading ffmpeg/mkvtoolnix from the manifest.                                                               |
-| `BAKASUB_SIDECARS`               | `managed`                         | `system` = only tools on the `PATH`, never download ([sidecars.md](./sidecars.md)).                                   |
-| `BAKASUB_LOG_LEVEL`              | `info`                            | `debug` keeps the server verbose whatever the `logs.level` setting says.                                              |
-| `BAKASUB_MIGRATIONS_DIR`         | `<package>/drizzle`               | Migrations folder.                                                                                                    |
-| `BAKASUB_MEDIA_DIRS`             | `/media,/output`                  | Comma-separated folders the web UI can browse and pick from. `/` is refused. Missing ones are skipped with a warning. |
-| `BAKASUB_WEB_DIR`                | `<package>/out/renderer`          | Renderer build served at `/`. Missing: API only (warning).                                                            |
+| Variable                         | Default                           | Meaning                                                                                                                                    |
+| -------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `BAKASUB_DATA_DIR`               | `/data`                           | Database (`bakasub.db`), `cache/`, `logs/`, `bin/`. Relative paths resolve from the cwd.                                                   |
+| `BAKASUB_HOST` / `BAKASUB_PORT`  | `127.0.0.1` / `8080`              | Listen address (`0.0.0.0` must be opted into explicitly; the container image sets it).                                                     |
+| `BAKASUB_ADMIN_TOKEN`            | –                                 | Admin token/password for web login. When unset, a random token is generated on first boot, saved in the vault and printed once in the log. |
+| `BAKASUB_CORS_ORIGINS`           | –                                 | Comma-separated extra origins (`https://host`) allowed by CORS. Empty = same-origin only.                                                  |
+| `BAKASUB_MASTER_KEY`             | –                                 | Vault master key, at least 16 characters.                                                                                                  |
+| `BAKASUB_MASTER_KEY_FILE`        | `/run/secrets/bakasub_master_key` | File holding the key (Docker secret). Read when `BAKASUB_MASTER_KEY` is unset.                                                             |
+| `BAKASUB_ALLOW_SIDECAR_DOWNLOAD` | `false`                           | Allows downloading ffmpeg/mkvtoolnix from the manifest.                                                                                    |
+| `BAKASUB_SIDECARS`               | `managed`                         | `system` = only tools on the `PATH`, never download ([sidecars.md](./sidecars.md)).                                                        |
+| `BAKASUB_LOG_LEVEL`              | `info`                            | `debug` keeps the server verbose whatever the `logs.level` setting says.                                                                   |
+| `BAKASUB_MIGRATIONS_DIR`         | `<package>/drizzle`               | Migrations folder.                                                                                                                         |
+| `BAKASUB_MEDIA_DIRS`             | `/media,/output`                  | Comma-separated folders the web UI can browse and pick from. `/` is refused. Missing ones are skipped with a warning.                      |
+| `BAKASUB_WEB_DIR`                | `<package>/out/renderer`          | Renderer build served at `/`. Missing: API only (warning).                                                                                 |
 
 Boolean flags accept `true/false`, `1/0`, `yes/no`, `on/off`. Any other value stops the boot instead of being read as "no".
 
@@ -55,19 +57,54 @@ The vault is the desktop's (`settings/secret-vault.ts`): a random 32-byte key en
 - **Key set later**: the raw key is re-wrapped on the next boot (same promotion as the desktop).
 - **Key changed or lost**: the stored key cannot be unwrapped, the vault starts over and the saved API keys must be entered again (`secret vault master key was unrecoverable`).
 
-The master key is registered with the log redactor.
+The master key, admin token and read-only API key are registered with the log redactor. The read-only API key (`bsk_…`) is generated and rotated in **Settings → Keys**, stored in the vault, shown once in the UI, and never written to logs.
+
+## Security & threat model
+
+BakaSub is **single-tenant**: there are no per-user accounts or fine-grained roles. Two credential classes protect the server:
+
+1. **Web UI session (admin):** `POST /api/auth/login` exchanges the admin token (`BAKASUB_ADMIN_TOKEN`, or the random token generated on first boot and printed once in stdout/log) for an `HttpOnly`, `SameSite=Lax` session cookie (`bakasub_session`).
+   - Required for `/api/invoke/*`, `/api/events`, `/api/fs/list`, and `/artwork/*`.
+   - `GET /healthz`, `/api/auth/session`, `/api/auth/login`, `/api/auth/logout`, and the static frontend bundle (`/`, `/assets/*`) are public so health checks and the login screen work.
+2. **Read-only dashboard API key:** generated/rotated in **Settings → Keys** (`server.apiKey` in the vault). Accepted in `x-api-key` or `Authorization: Bearer <key>`.
+   - Authorizes only routes explicitly tagged as `readonly` (dashboard endpoints in #47).
+   - Rejected with `403 FORBIDDEN` on UI/control routes (`/api/invoke/*`, `/api/events`, `/api/fs/list`, `/artwork/*`).
+
+### Protections & boundaries
+
+- **Bind address:** defaults to `127.0.0.1` so accidental local runs are not exposed on the LAN. Set `BAKASUB_HOST=0.0.0.0` explicitly when exposing the server (e.g. inside Docker).
+- **Constant-time verification:** admin tokens and API keys are compared via HMAC-SHA256 + `crypto.timingSafeEqual` so neither content nor length leaks through timing.
+- **Brute-force rate limiting:** failed logins (`10` failures / `5 min` per IP) and failed API key attempts (`30` failures / `1 min` per IP) return `429 Too Many Requests` with `Retry-After`.
+- **Origin / CORS policy:** requests carrying an `Origin` header are checked against the request's own origin (honouring `X-Forwarded-Proto`) or `BAKASUB_CORS_ORIGINS`. Disallowed cross-origin requests and `Origin: null` fail with `403 FORBIDDEN`; non-browser clients without `Origin` (e.g. `curl`, Homepage) are allowed.
+- **Filesystem confinement (`BAKASUB_MEDIA_DIRS`):** all paths sent to `dialog:*`, `media:probe`, `files:inspect`, `subtitles:search`, `jobs:create`, `jobs:start-preview`, `batches:plan`, and `batches:create` are resolved via `VolumeRoots.resolve` (`realpath`, no `..`, no symlinks escaping the roots) before execution; paths outside the configured roots return `422 INVALID_PATH` (`outside-roots`).
+
+### Reverse proxy & TLS recommendation
+
+BakaSub serves plain HTTP and does **not** terminate TLS itself. When exposing the server outside `localhost` (on a LAN or over the internet):
+
+- **Always place a TLS-terminating reverse proxy in front of BakaSub** (e.g. Caddy, Nginx, or Traefik) so admin tokens, session cookies, and API keys are never sent in cleartext.
+- Forward `Host` and `X-Forwarded-Proto: https` (Caddy sets both automatically; in Nginx set `proxy_set_header Host $http_host;` and `proxy_set_header X-Forwarded-Proto $scheme;`) so the server sets the `Secure` attribute on session cookies and validates same-origin `Origin` headers accurately.
+- Keep SSE buffering disabled on `/api/events` (`proxy_buffering off;` in Nginx).
+- Provide `BAKASUB_MASTER_KEY` (or `BAKASUB_MASTER_KEY_FILE` / Docker secret `bakasub_master_key`) so secrets in `bakasub.db` remain encrypted at rest.
 
 ## HTTP API
 
-All bodies are JSON. No authentication yet: #46 adds it in `onRequest`/`preHandler` hooks; the read-only dashboard API (#47) comes as a Fastify plugin.
+All bodies are JSON. Authentication (`auth.ts`) runs in an `onRequest` hook; unauthenticated requests receive `401 UNAUTHORIZED`, invalid keys receive `401`, and read-only keys on UI routes receive `403 FORBIDDEN`.
 
-- `GET /healthz` → `{ "status": "ok", "version": "1.1.0" }`.
-- `POST /api/invoke/:channel` — any channel of `INVOKE_CHANNELS`, payload as the body (no body for `void` operations). The response is the same envelope as IPC, `{ ok: true, data } | { ok: false, error: { code, message } }`, validated by the same Zod schemas (`runOperation`). Status: `200` ok, `400` `INVALID_INPUT` (also malformed JSON), `404` unknown channel, `422` any domain error (`JOB_NOT_FOUND`, `NOT_AVAILABLE_ON_SERVER`…), `500` `INTERNAL`.
+- `GET /healthz` → `{ "status": "ok", "version": "1.1.0" }` (public).
+- `GET /api/auth/session` → `{ ok: true, data: { authenticated: boolean } }` (public).
+- `POST /api/auth/login` — `{ token }` → sets `bakasub_session` cookie (`HttpOnly; SameSite=Lax; Path=/`) (public, rate-limited).
+- `POST /api/auth/logout` — clears the session cookie (public).
+- `POST /api/invoke/:channel` — any channel of `INVOKE_CHANNELS`, payload as the body (no body for `void` operations). The response is the same envelope as IPC, `{ ok: true, data } | { ok: false, error: { code, message } }`, validated by the same Zod schemas (`runOperation`) and path-checked against `BAKASUB_MEDIA_DIRS`. Status: `200` ok, `400` `INVALID_INPUT` (also malformed JSON), `401` `UNAUTHORIZED`, `403` `FORBIDDEN`, `404` unknown channel, `422` any domain error (`INVALID_PATH`, `JOB_NOT_FOUND`, `NOT_AVAILABLE_ON_SERVER`…), `429` `RATE_LIMITED`, `500` `INTERNAL`.
 - `GET /api/events[?channels=jobs:progress,logs:entry]` — the event bus as SSE. Each frame is `event: <channel>` + `data: <JSON payload>`; a `: ping` comment every 15 s keeps proxies from closing the stream; `retry: 3000`. Without `channels`, every event is sent (`jobs:progress`, `sidecars:progress`, `sidecars:changed`, `app:update-state`, `logs:entry`). `logs:entry` only flows while a client has called `logs:watch` with `{ on: true }`.
 
 ```sh
-curl -N localhost:8080/api/events?channels=jobs:progress &
-curl -X POST localhost:8080/api/invoke/jobs:create \
+# Sign in and keep the session cookie
+curl -c cookies.txt -X POST http://127.0.0.1:8080/api/auth/login \
+  -H 'content-type: application/json' \
+  -d '{"token":"<admin-token>"}'
+curl -b cookies.txt -N http://127.0.0.1:8080/api/events?channels=jobs:progress &
+curl -b cookies.txt -X POST http://127.0.0.1:8080/api/invoke/jobs:create \
   -H 'content-type: application/json' \
   -d '{"kind":"extract","source":"/media/ep01.mkv","trackIds":[2]}'
 ```
@@ -80,7 +117,7 @@ curl -X POST localhost:8080/api/invoke/jobs:create \
 - `GET /api/fs/list?path=&show=media|subtitle|any|none` → `IpcResult<VolumeListing>` (`shared/web-api.ts`). Without `path`: the roots. Otherwise one folder of a root: folders first, natural order, only files of the shown extensions, no dotfiles, at most 2,000 entries (`truncated`), `writable` for the output folder. `VolumeRoots` (`files/volume-roots.ts`) resolves every path with `realpath` first, so `..` and symlinks leaving the roots are refused (`INVALID_PATH` `outside-roots`, status 422) and such links are not listed.
 - `GET /artwork/tmdb/<size>/<file>`: the artwork cache through `parseArtworkUrl`, as `bakasub-media:` does on the desktop (404 for anything else, 502 when TMDB fails).
 
-**Dialogs.** The operations still ask the host's `FilePicker`. Per request, `context(body)` builds a `selectionPicker` from the body's `selection` field (what the person picked in the browser): `openFiles` keeps only the paths inside the roots, `openDirectory` requires a folder inside them, no selection means cancelled, `saveFile` is `NOT_AVAILABLE_ON_SERVER` (preset and log export). The operation then validates as on the desktop (`validateInputFile`, `validateOutputDir`). Only the dialog channels are confined to the roots: `media:probe`, `jobs:create` and `batches:plan` take any absolute path (the UI never sends another one); with no authentication yet (#46), the server must not be exposed beyond a trusted network.
+**Dialogs & path confinement.** The operations still ask the host's `FilePicker`. Per request, `context(body)` builds a `selectionPicker` from the body's `selection` field (what the person picked in the browser) and attaches `checkPaths` (`files/path-policy.ts`) so every path passed to `media:probe`, `files:inspect`, `subtitles:search`, `jobs:create`, `jobs:start-preview`, `batches:plan`, and `batches:create` is resolved via `VolumeRoots.resolve` (`422 INVALID_PATH` outside the roots). No selection means cancelled, and `saveFile` is `NOT_AVAILABLE_ON_SERVER` (preset and log export).
 
 ## Logs
 

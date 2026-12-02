@@ -16,7 +16,13 @@ describe('readServerConfig', () => {
       bin: '/data/bin',
       migrations: '/app/drizzle'
     })
-    expect(c).toMatchObject({ host: '0.0.0.0', port: 8080, allowSidecarDownload: false })
+    expect(c).toMatchObject({
+      host: '127.0.0.1',
+      port: 8080,
+      adminToken: null,
+      corsOrigins: [],
+      allowSidecarDownload: false
+    })
     expect(c.logLevel).toBe('info')
     expect(c.mediaDirs).toEqual(['/media', '/output'])
     expect(c.webDir).toBe('/app/out/renderer')
@@ -37,15 +43,23 @@ describe('readServerConfig', () => {
     const c = read({
       BAKASUB_DATA_DIR: 'state',
       BAKASUB_MIGRATIONS_DIR: '/opt/drizzle',
-      BAKASUB_HOST: '127.0.0.1',
+      BAKASUB_HOST: '0.0.0.0',
       BAKASUB_PORT: '9000',
+      BAKASUB_ADMIN_TOKEN: 'secret-token',
+      BAKASUB_CORS_ORIGINS: 'https://dash.example.com, https://sub.example.com/',
       BAKASUB_ALLOW_SIDECAR_DOWNLOAD: 'TRUE',
       BAKASUB_LOG_LEVEL: 'debug'
     })
     expect(c.paths.root).toBe('/work/state')
     expect(c.paths.database).toBe('/work/state/bakasub.db')
     expect(c.paths.migrations).toBe('/opt/drizzle')
-    expect(c).toMatchObject({ host: '127.0.0.1', port: 9000, allowSidecarDownload: true })
+    expect(c).toMatchObject({
+      host: '0.0.0.0',
+      port: 9000,
+      adminToken: 'secret-token',
+      corsOrigins: ['https://dash.example.com', 'https://sub.example.com'],
+      allowSidecarDownload: true
+    })
     expect(c.logLevel).toBe('debug')
   })
 
@@ -56,5 +70,9 @@ describe('readServerConfig', () => {
     expect(() => read({ BAKASUB_PORT: '70000' })).toThrow(/BAKASUB_PORT/)
     expect(() => read({ BAKASUB_PORT: 'http' })).toThrow(/BAKASUB_PORT/)
     expect(() => read({ BAKASUB_LOG_LEVEL: 'trace' })).toThrow(/BAKASUB_LOG_LEVEL/)
+    expect(() => read({ BAKASUB_CORS_ORIGINS: 'not-a-url' })).toThrow(/BAKASUB_CORS_ORIGINS/)
+    expect(() => read({ BAKASUB_CORS_ORIGINS: 'https://app.example.com/path' })).toThrow(
+      /BAKASUB_CORS_ORIGINS/
+    )
   })
 })

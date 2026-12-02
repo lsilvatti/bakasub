@@ -13,6 +13,7 @@ export const qk = {
   settings: {
     all: () => ['settings', 'values'] as const,
     apiKey: () => ['settings', 'api-key'] as const,
+    dashboardKey: () => ['settings', 'dashboard-key'] as const,
     tmdbKey: () => ['settings', 'tmdb-key'] as const,
     openSubtitles: () => ['settings', 'opensubtitles'] as const
   },

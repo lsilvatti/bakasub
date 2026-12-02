@@ -70,7 +70,9 @@ export const errors: LocaleShape<typeof en> = {
   UPDATE_JOBS_ACTIVE:
     'Há tarefas em andamento. Confirme para interrompê-las e instalar a atualização.',
   NOT_AVAILABLE_ON_SERVER: 'Isso só está disponível no app para desktop.',
+  UNAUTHORIZED: 'O token não foi aceito. Confira o valor e entre de novo.',
   FORBIDDEN: 'A requisição foi bloqueada. Recarregue o BakaSub.',
+  RATE_LIMITED: 'Muitas tentativas inválidas. Aguarde um instante e tente de novo.',
   INTERNAL: 'Algo deu errado dentro do BakaSub. Os detalhes estão nos logs.',
   SERVER_UNREACHABLE:
     'O servidor do BakaSub não respondeu. Confira se ele está rodando e tente de novo.',

@@ -1041,7 +1041,17 @@ export const common: LocaleShape<typeof en> = {
       connectedAs: 'Conectado como {{username}}',
       disconnect: 'Sair',
       opensubtitlesNoKeyring:
-        'Seu sistema não tem chaveiro. A chave de API e a senha ficam sem proteção, e quem acessar sua conta de usuário pode lê-las.'
+        'Seu sistema não tem chaveiro. A chave de API e a senha ficam sem proteção, e quem acessar sua conta de usuário pode lê-las.',
+      dashboard: 'Chave de API para leitura',
+      dashboardHint:
+        'Acesso somente leitura para painéis como o Homepage. Não controla traduções nem configurações.',
+      dashboardActive: 'Chave de API ativa',
+      dashboardGenerate: 'Gerar chave de API',
+      dashboardRotate: 'Rotacionar chave',
+      dashboardRotating: 'Gerando…',
+      dashboardCopyHint: 'Copie esta chave agora. Ela não será exibida de novo.',
+      dashboardCopy: 'Copiar',
+      dashboardCopied: 'Copiada'
     },
     cache: {
       body: 'As falas traduzidas ficam guardadas. Traduzir de novo o mesmo arquivo, ou um parecido, sai quase de graça.',
@@ -1549,5 +1559,15 @@ export const common: LocaleShape<typeof en> = {
     details: 'Detalhes',
     count_one: '{{shown, number}} de {{count, number}} linha',
     count_other: '{{shown, number}} de {{count, number}} linhas'
+  },
+  auth: {
+    login: {
+      title: 'Entrar no BakaSub',
+      body: 'Digite o token de administrador configurado no servidor ou exibido no log inicial.',
+      tokenLabel: 'Token de acesso',
+      submit: 'Entrar',
+      submitting: 'Entrando…'
+    },
+    logout: 'Sair'
   }
 }

@@ -1,10 +1,14 @@
 import { Link } from '@tanstack/react-router'
+import { LogOut } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { NAV } from '@renderer/app/pages'
 import logo from '@renderer/assets/logo.svg'
+import { Button } from '@renderer/components/ui/button'
 import { updatePending, useAppUpdateStatus } from '@renderer/data/app'
 import { matchesFilter, useJobs } from '@renderer/data/jobs'
+import { isWebApp } from '@renderer/lib/runtime'
 import { cn } from '@renderer/lib/utils'
+import { authSession } from '@renderer/web/auth'
 
 export function Sidebar(): React.JSX.Element {
   const { t } = useTranslation()
@@ -89,6 +93,20 @@ export function Sidebar(): React.JSX.Element {
           </div>
         ))}
       </nav>
+      {isWebApp() ? (
+        <div className="mt-auto px-2.5 pt-4 pb-2.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start text-muted-foreground"
+            onClick={() => void authSession.logout()}
+          >
+            <LogOut aria-hidden />
+            {t('auth.logout')}
+          </Button>
+        </div>
+      ) : null}
     </aside>
   )
 }

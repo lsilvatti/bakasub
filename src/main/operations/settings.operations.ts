@@ -1,5 +1,6 @@
+import { randomBytes } from 'node:crypto'
 import { z } from 'zod'
-import type { ApiKeyStatus } from '../../shared/ipc-contract'
+import type { ApiKeyStatus, DashboardKeyStatus } from '../../shared/ipc-contract'
 import type { FreeQuota } from '../llm/free-quota'
 import { redactor } from '../logging/secrets'
 import { PUBLIC_SETTING_KEYS, type PreferencesService } from '../settings/preferences.service'
@@ -28,6 +29,9 @@ export function settingsOperations(deps: {
     present: await deps.vault.has('openrouter.apiKey'),
     protection: deps.vault.protection
   })
+  const dashboardStatus = async (): Promise<DashboardKeyStatus> => ({
+    present: await deps.vault.has('server.apiKey')
+  })
   return [
     defineOperation('settings:set-api-key', {
       input: apiKeyInput,
@@ -48,6 +52,21 @@ export function settingsOperations(deps: {
       }
     }),
     defineOperation('settings:api-key-status', { handle: status }),
+    defineOperation('settings:dashboard-key-status', { handle: dashboardStatus }),
+    defineOperation('settings:rotate-dashboard-key', {
+      handle: async () => {
+        const key = `bsk_${randomBytes(24).toString('base64url')}`
+        redactor.add(key)
+        await deps.vault.set('server.apiKey', key)
+        return { present: true as const, key }
+      }
+    }),
+    defineOperation('settings:clear-dashboard-key', {
+      handle: async () => {
+        await deps.vault.delete('server.apiKey')
+        return dashboardStatus()
+      }
+    }),
     defineOperation('settings:get', { handle: () => deps.preferences.snapshot() }),
     defineOperation('settings:update', {
       // Forma livre aqui: a validação por chave (e a recusa de chaves internas) é do PreferencesService.

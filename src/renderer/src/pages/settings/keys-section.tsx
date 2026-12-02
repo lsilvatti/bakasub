@@ -1,15 +1,23 @@
+import { useState } from 'react'
+import { Check, CheckCircle2, Copy, KeyRound, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { GuideDialog } from '@renderer/components/common/guide-dialog'
 import { KeyForm } from '@renderer/components/forms/key-form'
 import { NoKeyringWarning } from '@renderer/components/forms/no-keyring-warning'
+import { Button } from '@renderer/components/ui/button'
 import {
   useApiKeyStatus,
+  useClearDashboardKey,
+  useDashboardKeyStatus,
   useOpenSubtitlesStatus,
+  useRotateDashboardKey,
   useSetApiKey,
   useSetOpenSubtitlesKey,
   useSetTmdbKey,
   useTmdbKeyStatus
 } from '@renderer/data/settings'
+import { errorMessage } from '@renderer/i18n/error-message'
+import { isWebApp } from '@renderer/lib/runtime'
 import { OpenSubtitlesAccount } from './opensubtitles-account'
 
 /** The OpenRouter key cannot be removed here: the app needs it (onboarding would open again). */
@@ -81,6 +89,97 @@ export function KeysSection(): React.JSX.Element {
           </>
         ) : null}
       </section>
+      {isWebApp() ? <DashboardKeySection /> : null}
     </div>
+  )
+}
+
+function DashboardKeySection(): React.JSX.Element {
+  const { t } = useTranslation()
+  const status = useDashboardKeyStatus()
+  const rotate = useRotateDashboardKey()
+  const clear = useClearDashboardKey()
+  const [revealedKey, setRevealedKey] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  const handleRotate = (): void => {
+    setCopied(false)
+    void rotate.mutateAsync().then(
+      (res) => setRevealedKey(res.key),
+      () => undefined
+    )
+  }
+
+  const handleClear = (): void => {
+    setCopied(false)
+    void clear.mutateAsync().then(
+      () => setRevealedKey(null),
+      () => undefined
+    )
+  }
+
+  const copyKey = (): void => {
+    if (!revealedKey) return
+    void navigator.clipboard?.writeText(revealedKey).then(
+      () => setCopied(true),
+      () => undefined
+    )
+  }
+
+  const err = rotate.error ?? clear.error
+
+  return (
+    <section className="grid gap-2">
+      <h3 className="text-sm font-semibold">{t('settings.keys.dashboard')}</h3>
+      <p className="text-xs text-muted-foreground">{t('settings.keys.dashboardHint')}</p>
+      {status.data?.present ? (
+        <div className="flex flex-wrap items-center gap-3 border-y py-2">
+          <CheckCircle2 aria-hidden className="size-4 text-success" />
+          <span className="text-sm">{t('settings.keys.dashboardActive')}</span>
+          <span className="ml-auto flex gap-1">
+            <Button size="sm" disabled={rotate.isPending} onClick={handleRotate}>
+              <RefreshCw aria-hidden className={rotate.isPending ? 'animate-spin' : ''} />
+              {rotate.isPending
+                ? t('settings.keys.dashboardRotating')
+                : t('settings.keys.dashboardRotate')}
+            </Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={clear.isPending}
+              onClick={handleClear}
+            >
+              {t('keyForm.remove')}
+            </Button>
+          </span>
+        </div>
+      ) : (
+        <div>
+          <Button variant="outline" disabled={rotate.isPending} onClick={handleRotate}>
+            <KeyRound aria-hidden />
+            {rotate.isPending
+              ? t('settings.keys.dashboardRotating')
+              : t('settings.keys.dashboardGenerate')}
+          </Button>
+        </div>
+      )}
+      {revealedKey ? (
+        <div className="grid gap-2 rounded-md bg-muted/60 px-3 py-2.5">
+          <p className="text-xs text-muted-foreground">{t('settings.keys.dashboardCopyHint')}</p>
+          <div className="flex items-center gap-2">
+            <code className="data min-w-0 flex-1 break-all text-xs select-all">{revealedKey}</code>
+            <Button type="button" size="sm" variant="outline" onClick={copyKey}>
+              {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+              {copied ? t('settings.keys.dashboardCopied') : t('settings.keys.dashboardCopy')}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {err ? (
+        <p role="alert" className="text-xs text-destructive">
+          {errorMessage(err)}
+        </p>
+      ) : null}
+    </section>
   )
 }

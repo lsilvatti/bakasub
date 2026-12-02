@@ -3,6 +3,8 @@ import type { IpcResult } from '@shared/ipc-contract'
 import { FS_LIST_PATH, type VolumeListing, type VolumeShow } from '@shared/web-api'
 import { qk } from '@renderer/data/query-keys'
 import { IpcCallError, unwrap } from '@renderer/lib/ipc'
+import { isWebApp } from '@renderer/lib/runtime'
+import { authSession } from './auth'
 
 /** One folder of the server's mounted roots (`null` = the roots). Not part of `window.api`. */
 export async function listVolume(path: string | null, show: VolumeShow): Promise<VolumeListing> {
@@ -18,6 +20,7 @@ export async function listVolume(path: string | null, show: VolumeShow): Promise
     )
   }
   const body = (await res.json().catch(() => null)) as IpcResult<VolumeListing> | null
+  if (res.status === 401 && isWebApp()) authSession.markUnauthenticated()
   if (!body) throw new IpcCallError('SERVER_UNREACHABLE', `HTTP ${res.status}`)
   return unwrap(Promise.resolve(body))
 }

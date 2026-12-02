@@ -60,7 +60,13 @@ export type AppErrorCode = (typeof APP_ERROR_CODES)[number]
  * Códigos que só a camada de transporte produz: `createHandler` (IPC), `runOperation`, e o
  * adaptador web quando o servidor não responde (`SERVER_UNREACHABLE`).
  */
-export const IPC_ERROR_CODES = ['FORBIDDEN', 'INTERNAL', 'SERVER_UNREACHABLE'] as const
+export const IPC_ERROR_CODES = [
+  'UNAUTHORIZED',
+  'FORBIDDEN',
+  'RATE_LIMITED',
+  'INTERNAL',
+  'SERVER_UNREACHABLE'
+] as const
 
 /** Tudo que pode chegar em `IpcError.code`. */
 export const ERROR_CODES = [...APP_ERROR_CODES, ...IPC_ERROR_CODES] as const

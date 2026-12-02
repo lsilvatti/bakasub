@@ -139,8 +139,10 @@ export async function registerWebRoutes(app: FastifyInstance, o: WebRoutesOption
     return reply.send(await readFile(path))
   }
 
-  app.get('/', (_req, reply) => send(join(webDir, 'index.html'), reply))
-  app.get('/*', async (req, reply) => {
+  app.get('/', { config: { auth: 'public' } }, (_req, reply) =>
+    send(join(webDir, 'index.html'), reply)
+  )
+  app.get('/*', { config: { auth: 'public' } }, async (req, reply) => {
     const urlPath = req.url.split('?')[0]
     // Unknown API paths keep the JSON 404 of the API.
     if (urlPath.startsWith('/api/')) return reply.callNotFound()

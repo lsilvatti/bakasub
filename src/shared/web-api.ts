@@ -5,6 +5,13 @@
  * No dependencies: the renderer and the server both import it.
  */
 
+/** `GET /api/auth/session`: current web session state (`{ authenticated: boolean }`). */
+export const AUTH_SESSION_PATH = '/api/auth/session'
+/** `POST /api/auth/login`: exchanges the admin token for an httpOnly session cookie. */
+export const AUTH_LOGIN_PATH = '/api/auth/login'
+/** `POST /api/auth/logout`: revokes the current web session and clears the cookie. */
+export const AUTH_LOGOUT_PATH = '/api/auth/logout'
+
 /** `POST /api/invoke/<channel>`: the operations registry, same envelope as IPC. */
 export const INVOKE_PATH = '/api/invoke/'
 /** `GET /api/events`: the event bus as Server-Sent Events. */

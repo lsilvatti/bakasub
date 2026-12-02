@@ -15,6 +15,7 @@ import {
   type IpcResult
 } from '../../shared/ipc-contract'
 import { EventStreams } from './event-stream'
+import { registerAuth, type AuthOptions } from './auth'
 
 export interface HttpServerOptions {
   operations: OperationRegistry
@@ -27,6 +28,8 @@ export interface HttpServerOptions {
    * browser's volume browser sent (`selectionPicker`), or rejects (`headlessFilePicker`).
    */
   context: (body: unknown) => OperationContext
+  /** Authentication, session cookies, rate limiting, and Origin/CORS policy. */
+  auth?: AuthOptions
   heartbeatMs?: number
   /** Extra routes (web UI, volume browser, artwork), registered after the API. */
   routes?: (app: FastifyInstance) => Promise<void>
@@ -42,7 +45,9 @@ const BODY_LIMIT = 4 * 1024 * 1024
 export function statusFor(result: IpcResult<unknown>): number {
   if (result.ok) return 200
   if (result.error.code === 'INVALID_INPUT') return 400
+  if (result.error.code === 'UNAUTHORIZED') return 401
   if (result.error.code === 'FORBIDDEN') return 403
+  if (result.error.code === 'RATE_LIMITED') return 429
   if (result.error.code === 'INTERNAL') return 500
   return 422
 }
@@ -102,7 +107,12 @@ export function createHttpServer(o: HttpServerOptions): FastifyInstance {
 
   const api = app.withTypeProvider<ZodTypeProvider>()
 
-  api.get('/healthz', () => ({ status: 'ok' as const, version: o.version }))
+  if (o.auth) registerAuth(app, o.auth)
+
+  api.get('/healthz', { config: { auth: 'public' } }, () => ({
+    status: 'ok' as const,
+    version: o.version
+  }))
 
   api.post(
     '/api/invoke/:channel',

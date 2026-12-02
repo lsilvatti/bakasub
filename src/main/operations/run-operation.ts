@@ -26,6 +26,7 @@ export async function runOperation(
       }
       payload = parsed.data
     }
+    await ctx.checkPaths?.(op.channel, payload)
     // `AnyOperation` is a union: the payload was validated against this same operation's schema.
     const handle = op.handle as (p: unknown, c: OperationContext) => unknown
     return { ok: true, data: await handle(payload, ctx) }
