@@ -17,7 +17,7 @@ Entry point for developers. Each area links to the document that holds the detai
 
 Tooling runs on Node **26** (`.nvmrc`). The Main Process runs on Electron 44's embedded Node (24.x), so `@types/node` stays at `^24`.
 
-Supported platforms: **Linux x64** and **Windows x64**. There is no macOS build.
+Supported platforms: **Linux x64**, **Windows x64** (desktop), and **Docker `linux/amd64`** (`ghcr.io/lsilvatti/bakasub`, see [`docker.md`](./docker.md)). There is no macOS or `arm64` build.
 
 ## Layout
 
@@ -66,7 +66,7 @@ docs/              detailed system flows
 - **Jobs and batches**: queue, runner, steps, cancellation. See [`jobs.md`](./jobs.md).
 - **Media context (TMDB)**: [`media-context.md`](./media-context.md).
 - **External subtitles** (file from disk or OpenSubtitles, for videos with no usable track): [`subtitle-sources.md`](./subtitle-sources.md).
-- **Sidecars**: remote manifest, verified download, pruning. See [`sidecars.md`](./sidecars.md).
+- **Sidecars**: remote manifest, verified download, pruning (desktop); system-only `apt` tools in Docker (`BAKASUB_SIDECARS=system`). See [`sidecars.md`](./sidecars.md) and [`docker.md`](./docker.md).
 - **Database**: SQLite in WAL mode (`synchronous=NORMAL`, `foreign_keys=ON`, `busy_timeout=5000`), Drizzle migrations applied on boot (`drizzle/` ships in `resources/`). See [`database.md`](./database.md).
 - **Native notifications**: emitted by the Main, only in the background, per-category settings. See [`notifications.md`](./notifications.md).
 - **Renderer**: [`renderer.md`](./renderer.md). **Brand tokens** (shared with the site): [`brand-tokens.md`](./brand-tokens.md). **Website** (`site/`): [`site.md`](./site.md). **Logging**: [`logging.md`](./logging.md). **Build and release**: [`release.md`](./release.md).

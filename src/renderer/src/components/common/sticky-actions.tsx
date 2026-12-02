@@ -14,8 +14,7 @@ export function StickyActions({
   className?: string
   children: React.ReactNode
 }): React.JSX.Element {
-  const ref = useRef<HTMLDivElement>(null)
-  const pinned = usePinned(ref)
+  const { ref, pinned } = usePinned()
   return (
     <div
       ref={ref}
@@ -44,7 +43,8 @@ export function StickyActions({
  * Meanwhile the card is clipped at the bar's bottom edge with its own corner radius, so it closes
  * there instead of showing its border and fill running on under the bar.
  */
-function usePinned(ref: React.RefObject<HTMLDivElement | null>): boolean {
+function usePinned(): { ref: React.RefObject<HTMLDivElement | null>; pinned: boolean } {
+  const ref = useRef<HTMLDivElement>(null)
   const [pinned, setPinned] = useState(false)
   useEffect(() => {
     const bar = ref.current
@@ -75,6 +75,6 @@ function usePinned(ref: React.RefObject<HTMLDivElement | null>): boolean {
       if (frame) cancelAnimationFrame(frame)
       card.style.clipPath = ''
     }
-  }, [ref])
-  return pinned
+  }, [])
+  return { ref, pinned }
 }

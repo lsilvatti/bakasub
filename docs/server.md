@@ -1,6 +1,6 @@
 # Headless server
 
-`src/server/` runs BakaSub without Electron: the same main modules as the desktop, exposed over HTTP + Server-Sent Events. It is the base of the Docker version (epic #49) and serves the same React UI in the browser (#45), protected by admin session cookies and a read-only dashboard API key (#46), plus the read-only `/api/v1` endpoints for dashboards ([api.md](./api.md)). The Dockerfile follows in #48.
+`src/server/` runs BakaSub without Electron: the same main modules as the desktop, exposed over HTTP + Server-Sent Events. It is the base of the Docker version (epic #49, packaged by [`Dockerfile`](../Dockerfile) and documented in [docker.md](./docker.md)) and serves the same React UI in the browser (#45), protected by admin session cookies and a read-only dashboard API key (#46), plus the read-only `/api/v1` endpoints for dashboards ([api.md](./api.md)).
 
 ## Build and run
 

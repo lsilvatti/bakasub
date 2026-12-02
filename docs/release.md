@@ -1,6 +1,6 @@
 # Build and release
 
-Targets: Linux x64 (AppImage + unpacked) and Windows x64 (NSIS installer + unpacked). No macOS.
+Targets: Linux x64 (AppImage + unpacked), Windows x64 (NSIS installer + unpacked), and Docker `linux/amd64` (`ghcr.io/lsilvatti/bakasub`). No macOS or arm64.
 
 ## Packaging configuration (`electron-builder.yml`)
 
@@ -31,7 +31,8 @@ Triggers: `v*` tags and `workflow_dispatch` (artifacts only, no release).
 1. `build` matrix (`ubuntu-latest`, `windows-latest`): verify tag == `package.json` version, `npm ci`, ESLint, `npm test` (vitest), `db:check`, `npm run dist:linux|dist:win`, smoke test, packaging.
 2. Smoke test: start the unpacked binary for ~20 s and require `database ready` in `userData/logs/main.log` (proves libsql + migrations on the real OS).
 3. A step validates `manifests/**` with the app's own Zod schema (`manifest.schema.test.ts`).
-4. `release` job: verify the artifacts (including the updater metadata) exist, generate `SHA256SUMS.txt`, `gh release create --draft` (pre-release when the tag contains `-`).
+4. `docker` job (`ubuntu-latest`, `needs: build`): builds the `linux/amd64` image (`Dockerfile`, [`docker.md`](./docker.md)) using the validated version from `build`, logs the image size, runs a container smoke test (`/healthz`, `database ready` in `docker logs`, `sidecars:check` reporting `mkvmerge`/`mkvextract`/`ffmpeg` as `system`, and `GET /api/v1/health` with a freshly rotated `bsk_…` API key), and on `v*` tags pushes `ghcr.io/lsilvatti/bakasub:<version>` plus `:latest` (omitting `:latest` for pre-releases containing `-`).
+5. `release` job (`needs: [build, docker]`): verify the artifacts (including the updater metadata) exist, generate `SHA256SUMS.txt`, `gh release create --draft` (pre-release when the tag contains `-`).
 
 Artifacts: `bakasub-<v>.AppImage`, `bakasub-<v>-linux-x64-unpacked.tar.gz`, `bakasub-<v>-setup.exe`, `bakasub-<v>-win-x64-unpacked.zip`, `SHA256SUMS.txt`, and the updater files `latest.yml` (Windows), `latest-linux.yml` and the installer's `*.blockmap` (the AppImage's blockmap is embedded, there is no separate file).
 
@@ -70,4 +71,4 @@ Limitations:
 - `linux-unpacked` needs `--no-sandbox` or a setuid `chrome-sandbox` (`chown root` + `chmod 4755`).
 - Validate the Windows NSIS update and the AppImage self-replace on real hardware before relying on them (unit tests mock `electron-updater`). Use the procedure above with a throwaway `vN+1`.
 - Binaries are unsigned. Actions are pinned by major tag, not by commit SHA.
-- Hosting sidecar binaries yourself would make you their distributor (GPL/LGPL source obligations); the current design only stores URLs and checksums.
+- Hosting sidecar binaries yourself for the desktop would make you their distributor (GPL/LGPL source obligations); desktop builds only store URLs and checksums. The Docker image is the explicit exception: it installs `ffmpeg` and `mkvtoolnix` from Debian `apt` (`BAKASUB_SIDECARS=system`) and distributes them inside the container layer under their upstream licenses ([sidecars.md](./sidecars.md)).

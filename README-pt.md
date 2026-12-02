@@ -4,9 +4,9 @@
 
 🇬🇧 [English](./README.md) · 🇧🇷 **Português**
 
-**Extraia, traduza com IA e faça o mux das legendas dos seus vídeos `.mkv` e `.mp4`**, num app desktop, na sua própria máquina.
+**Extraia, traduza com IA e faça o mux das legendas dos seus vídeos `.mkv` e `.mp4`**, num app desktop ou em container Docker, no seu próprio hardware.
 
-Windows x64 e Linux x64 · [GPL-3.0](./LICENSE) · [Site](https://bakasub.silvatti.com.br/pt/)
+Windows x64, Linux x64 e Docker (`linux/amd64`) · [GPL-3.0](./LICENSE) · [Site](https://bakasub.silvatti.com.br/pt/)
 
 <p align="center">
   <a href="https://buymeacoffee.com/leosilvatto"><img src="https://img.shields.io/badge/Me%20pague%20um%20caf%C3%A9-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Me pague um café" /></a>
@@ -29,10 +29,11 @@ Windows x64 e Linux x64 · [GPL-3.0](./LICENSE) · [Site](https://bakasub.silvat
 
 Baixe a última versão na [página de downloads](https://github.com/lsilvatti/bakasub/releases):
 
-| Sistema | Arquivo                 | Observações                                                                                                                             |
-| ------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows | `bakasub-<v>-setup.exe` | O Windows pode mostrar um aviso do SmartScreen porque o instalador não é assinado. Escolha "Mais informações" → "Executar assim mesmo". |
-| Linux   | `bakasub-<v>.AppImage`  | `chmod +x bakasub-<v>.AppImage` e execute. A atualização automática só funciona com o AppImage.                                         |
+| Sistema | Arquivo / Imagem            | Observações                                                                                                                                                           |
+| ------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows | `bakasub-<v>-setup.exe`     | O Windows pode mostrar um aviso do SmartScreen porque o instalador não é assinado. Escolha "Mais informações" → "Executar assim mesmo".                               |
+| Linux   | `bakasub-<v>.AppImage`      | `chmod +x bakasub-<v>.AppImage` e execute. A atualização automática só funciona com o AppImage.                                                                       |
+| Docker  | `ghcr.io/lsilvatti/bakasub` | Servidor headless `linux/amd64` com UI web e API read-only para dashboards. Veja [`docs/docker.md`](./docs/docker.md) e [`docker-compose.yml`](./docker-compose.yml). |
 
 Você pode conferir o download com o `SHA256SUMS.txt` da mesma versão.
 
@@ -80,7 +81,7 @@ A documentação detalhada está em inglês.
 
 - **Usando o app**: [Guia do usuário](./docs/user-guide.md) · [Reportar um problema](./docs/reporting-issues.md)
 - **Contribuindo**: [CONTRIBUTING.md](./CONTRIBUTING.md) · [Desenvolvimento](./docs/development.md) · [Arquitetura](./docs/architecture.md)
-- **Internos**: [IPC](./docs/ipc.md) · [Servidor headless](./docs/server.md) · [API read-only](./docs/api.md) · [Sidecars](./docs/sidecars.md) · [Banco de dados](./docs/database.md) · [Parsing de legendas](./docs/parsing.md) · [Cache de tradução](./docs/job-memory.md) · [Tradução LLM](./docs/llm.md) · [Jobs](./docs/jobs.md) · [Preflight](./docs/preflight.md) · [Limites e retries](./docs/rate-limits.md) · [Presets](./docs/presets.md) · [Contexto de mídia](./docs/media-context.md) · [Legendas externas](./docs/subtitle-sources.md) · [Logging](./docs/logging.md) · [Renderer](./docs/renderer.md) · [Tokens de marca](./docs/brand-tokens.md) · [Diretrizes de interface e redação](./docs/ui-guidelines.md) · [Site](./docs/site.md) · [Build e release](./docs/release.md)
+- **Internos**: [IPC](./docs/ipc.md) · [Docker](./docs/docker.md) · [Servidor headless](./docs/server.md) · [API read-only](./docs/api.md) · [Sidecars](./docs/sidecars.md) · [Banco de dados](./docs/database.md) · [Parsing de legendas](./docs/parsing.md) · [Cache de tradução](./docs/job-memory.md) · [Tradução LLM](./docs/llm.md) · [Jobs](./docs/jobs.md) · [Preflight](./docs/preflight.md) · [Limites e retries](./docs/rate-limits.md) · [Presets](./docs/presets.md) · [Contexto de mídia](./docs/media-context.md) · [Legendas externas](./docs/subtitle-sources.md) · [Logging](./docs/logging.md) · [Renderer](./docs/renderer.md) · [Tokens de marca](./docs/brand-tokens.md) · [Diretrizes de interface e redação](./docs/ui-guidelines.md) · [Site](./docs/site.md) · [Build e release](./docs/release.md)
 
 ## Suporte e contribuição
 

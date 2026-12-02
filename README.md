@@ -4,9 +4,9 @@
 
 🇬🇧 **English** · 🇧🇷 [Português](./README-pt.md)
 
-**Extract, translate with AI and mux the subtitles of your `.mkv` and `.mp4` videos**, from a desktop app, on your own machine.
+**Extract, translate with AI and mux the subtitles of your `.mkv` and `.mp4` videos**, from a desktop app or self-hosted Docker container, on your own hardware.
 
-Windows x64 and Linux x64 · [GPL-3.0](./LICENSE) · [Website](https://bakasub.silvatti.com.br/)
+Windows x64, Linux x64 and Docker (`linux/amd64`) · [GPL-3.0](./LICENSE) · [Website](https://bakasub.silvatti.com.br/)
 
 <p align="center">
   <a href="https://buymeacoffee.com/leosilvatto"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Buy me a coffee" /></a>
@@ -29,10 +29,11 @@ Windows x64 and Linux x64 · [GPL-3.0](./LICENSE) · [Website](https://bakasub.s
 
 Download the latest version from the [Releases page](https://github.com/lsilvatti/bakasub/releases):
 
-| System  | File                    | Notes                                                                                                               |
-| ------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Windows | `bakasub-<v>-setup.exe` | Windows may show a SmartScreen warning because the installer is not code-signed. Choose "More info" → "Run anyway". |
-| Linux   | `bakasub-<v>.AppImage`  | `chmod +x bakasub-<v>.AppImage`, then run it. Automatic updates only work with the AppImage.                        |
+| System  | File / Image                | Notes                                                                                                                                                                 |
+| ------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows | `bakasub-<v>-setup.exe`     | Windows may show a SmartScreen warning because the installer is not code-signed. Choose "More info" → "Run anyway".                                                   |
+| Linux   | `bakasub-<v>.AppImage`      | `chmod +x bakasub-<v>.AppImage`, then run it. Automatic updates only work with the AppImage.                                                                          |
+| Docker  | `ghcr.io/lsilvatti/bakasub` | `linux/amd64` headless server with the web UI and read-only dashboard API. See [`docs/docker.md`](./docs/docker.md) and [`docker-compose.yml`](./docker-compose.yml). |
 
 You can check a download against `SHA256SUMS.txt` from the same release.
 
@@ -78,7 +79,7 @@ None of them left a line in English or put a line out of place. Nine other model
 
 - **Using the app**: [User guide](./docs/user-guide.md) · [Reporting a problem](./docs/reporting-issues.md)
 - **Contributing**: [CONTRIBUTING.md](./CONTRIBUTING.md) · [Development](./docs/development.md) · [Architecture](./docs/architecture.md)
-- **Internals** (English): [IPC](./docs/ipc.md) · [Headless server](./docs/server.md) · [Read-only API](./docs/api.md) · [Sidecars](./docs/sidecars.md) · [Database](./docs/database.md) · [Subtitle parsing](./docs/parsing.md) · [Translation cache](./docs/job-memory.md) · [LLM translation](./docs/llm.md) · [Jobs](./docs/jobs.md) · [Preflight](./docs/preflight.md) · [Rate limits](./docs/rate-limits.md) · [Presets](./docs/presets.md) · [Media context](./docs/media-context.md) · [External subtitles](./docs/subtitle-sources.md) · [Logging](./docs/logging.md) · [Renderer](./docs/renderer.md) · [Brand tokens](./docs/brand-tokens.md) · [UI and writing guidelines](./docs/ui-guidelines.md) · [Website](./docs/site.md) · [Build and release](./docs/release.md)
+- **Internals** (English): [IPC](./docs/ipc.md) · [Docker](./docs/docker.md) · [Headless server](./docs/server.md) · [Read-only API](./docs/api.md) · [Sidecars](./docs/sidecars.md) · [Database](./docs/database.md) · [Subtitle parsing](./docs/parsing.md) · [Translation cache](./docs/job-memory.md) · [LLM translation](./docs/llm.md) · [Jobs](./docs/jobs.md) · [Preflight](./docs/preflight.md) · [Rate limits](./docs/rate-limits.md) · [Presets](./docs/presets.md) · [Media context](./docs/media-context.md) · [External subtitles](./docs/subtitle-sources.md) · [Logging](./docs/logging.md) · [Renderer](./docs/renderer.md) · [Brand tokens](./docs/brand-tokens.md) · [UI and writing guidelines](./docs/ui-guidelines.md) · [Website](./docs/site.md) · [Build and release](./docs/release.md)
 
 ## Support and contributing
 

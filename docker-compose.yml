@@ -1,0 +1,33 @@
+services:
+  bakasub:
+    image: ghcr.io/lsilvatti/bakasub:latest
+    container_name: bakasub
+    restart: unless-stopped
+    init: true
+    ports:
+      - '8080:8080'
+    volumes:
+      # Keep /data on local storage (never NFS/SMB: SQLite WAL requires POSIX file locking).
+      - bakasub_data:/data
+      # Mount your media folders; add :ro to /media if you always write outputs to /output.
+      - ./media:/media
+      - ./output:/output
+    environment:
+      # Optional: fixed admin token for the web UI login. When unset, a random token is
+      # generated on first boot and printed once in `docker logs bakasub`.
+      BAKASUB_ADMIN_TOKEN: ${BAKASUB_ADMIN_TOKEN:-}
+      # Optional: override media roots inside the container (default: /media,/output).
+      # BAKASUB_MEDIA_DIRS: /media,/output
+      # Optional: extra CORS origins when behind a reverse proxy on a different origin.
+      # BAKASUB_CORS_ORIGINS: https://bakasub.example.com
+    secrets:
+      - bakasub_master_key
+
+volumes:
+  bakasub_data:
+
+secrets:
+  bakasub_master_key:
+    # Create this file with at least 16 characters before starting:
+    #   mkdir -p secrets && openssl rand -base64 32 > ./secrets/bakasub_master_key
+    file: ./secrets/bakasub_master_key
