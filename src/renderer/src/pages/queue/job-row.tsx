@@ -28,6 +28,14 @@ function TimeCell({ job }: { job: Job }): React.JSX.Element {
   return <>{ms === null ? UNKNOWN : formatElapsed(ms)}</>
 }
 
+/** Short date and time of creation: tells apart two jobs of the same episode. */
+function createdLabel(iso: string, lang: string): string {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime())
+    ? ''
+    : new Intl.DateTimeFormat(lang, { dateStyle: 'short', timeStyle: 'short' }).format(d)
+}
+
 /** Attribute the table's arrow-key navigation looks for. */
 export const ROW_BUTTON = 'data-queue-row'
 
@@ -64,10 +72,11 @@ export const JobRow = memo(function JobRow({
         selected ? 'bg-primary-soft/50' : 'hover:bg-accent/60'
       )}
     >
-      <td className="min-w-0 px-3 py-1">
+      <td className="min-w-0 overflow-hidden px-3 py-1">
         <button
           type="button"
           {...{ [ROW_BUTTON]: '' }}
+          title={job.source}
           aria-current={selected ? 'true' : undefined}
           onClick={(e) => {
             e.stopPropagation()
@@ -75,17 +84,30 @@ export const JobRow = memo(function JobRow({
           }}
           className="grid w-full min-w-0 rounded-md text-left"
         >
-          <span className={cn('truncate text-xs', media ? 'text-violet' : 'text-muted-foreground')}>
+          <span
+            className={cn(
+              'min-w-0 truncate text-xs',
+              media ? 'text-violet' : 'text-muted-foreground'
+            )}
+          >
             {headline}
           </span>
-          <MiddleTruncate
-            text={baseName(job.source)}
-            title={job.source}
-            className="data text-[11px] text-muted-foreground"
-          />
+          {media ? (
+            <span className="data min-w-0 truncate text-[11px] text-muted-foreground">
+              {[job.translation?.targetLang, createdLabel(job.createdAt, lang)]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          ) : (
+            <MiddleTruncate
+              text={baseName(job.source)}
+              title={job.source}
+              className="data text-[11px] text-muted-foreground"
+            />
+          )}
         </button>
       </td>
-      <td className="px-2 py-1">
+      <td className="overflow-hidden px-2 py-1">
         <div className="grid min-w-0 gap-1">
           <div className="flex min-w-0 items-center gap-2">
             <StatusPill status={job.status} />
@@ -120,7 +142,7 @@ export const JobRow = memo(function JobRow({
           </>
         )}
       </td>
-      <td className="data px-2 py-1 text-right text-xs">
+      <td className="data hidden px-2 py-1 text-right text-xs @md:table-cell">
         {cost === undefined ? UNKNOWN : `US$ ${formatUsd(cost, lang)}`}
       </td>
       <td className="data hidden px-3 py-1 text-right text-xs @2xl:table-cell">

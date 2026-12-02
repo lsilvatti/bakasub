@@ -23,7 +23,7 @@ export function JobHeader({ job }: { job: Job }): React.JSX.Element {
   const ended = job.finishedAt && isTerminal(job.status) ? when(job.finishedAt, i18n.language) : ''
   return (
     <header className="flex min-w-0 items-center gap-3">
-      <h2 className="min-w-0 flex-1 text-base font-semibold">
+      <h2 className="min-w-0 flex-1 overflow-hidden text-base font-semibold">
         {m ? (
           <span className="block truncate" title={job.source}>
             {m.episode

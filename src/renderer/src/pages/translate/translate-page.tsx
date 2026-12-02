@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { FileDrop } from '@renderer/components/files/file-drop'
 import { JobDetail } from '@renderer/components/jobs/job-detail'
-import { Backdrop } from '@renderer/components/media/backdrop'
+import { usePageBackdrop } from '@renderer/components/media/backdrop-context'
 import type { JobCreateRequest } from '@shared/ipc-contract'
 import type { MediaChoice } from '@renderer/components/media/media-choice'
 import {
@@ -107,6 +107,7 @@ export function TranslatePage({
   const created = useJob(jobId).data
   // Artwork: the chosen title while editing, the job's frozen media afterwards.
   const backdrop = jobId ? created?.media?.backdropUrl : chosen?.details.backdropUrl
+  usePageBackdrop(backdrop)
   const existing = state.file
     ? existingTarget(targetLang, {
         path: state.file.path,
@@ -193,7 +194,6 @@ export function TranslatePage({
 
   return (
     <div className="relative min-h-full">
-      <Backdrop url={backdrop} />
       <div className="relative mx-auto grid max-w-6xl gap-5 px-6 py-7">
         <h1 className="text-xl font-semibold tracking-tight">{t('pages.translate.title')}</h1>
 

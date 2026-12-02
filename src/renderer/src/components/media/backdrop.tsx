@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SetBackdrop } from './backdrop-context'
 
 /**
  * Media artwork behind a screen (wizard, queue). Panels on top stay ~92% opaque, never
@@ -20,4 +21,14 @@ export function Backdrop({ url }: { url: string | undefined }): React.JSX.Elemen
       <div className="absolute inset-0 bg-linear-to-b from-background/40 via-background/75 to-background" />
     </div>
   )
+}
+
+/** The shell owns the artwork layer, outside the scrolling area (see `usePageBackdrop`). */
+export function BackdropProvider({
+  children
+}: {
+  children: (url: string | undefined) => React.ReactNode
+}): React.JSX.Element {
+  const [url, setUrl] = useState<string | undefined>()
+  return <SetBackdrop value={setUrl}>{children(url)}</SetBackdrop>
 }

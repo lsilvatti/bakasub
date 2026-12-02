@@ -1,10 +1,11 @@
-import { useCallback, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { BrushCleaning, Plus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { JobDetail } from '@renderer/components/jobs/job-detail'
-import { Backdrop } from '@renderer/components/media/backdrop'
+import { usePageBackdrop } from '@renderer/components/media/backdrop-context'
+import { Dialog, DialogContent } from '@renderer/components/ui/dialog'
 import { Button } from '@renderer/components/ui/button'
 import { Tooltip } from '@renderer/components/ui/popover'
 import {
@@ -18,12 +19,15 @@ import { errorMessage } from '@renderer/i18n/error-message'
 import { cn } from '@renderer/lib/utils'
 import { JobRow, ROW_BUTTON } from './job-row'
 
+/** Content width (px) from which the detail sits beside the list; narrower, it is a drawer. */
+const SIDE_BY_SIDE_MIN = 832
+
 const FILTERS: readonly QueueFilter[] = ['all', 'active', 'attention', 'done']
 const COLUMNS = [
   ['episode', ''],
-  ['status', 'w-52'],
+  ['status', 'w-32 @lg:w-44'],
   ['lines', 'hidden w-28 text-right @2xl:table-cell'],
-  ['cost', 'w-28 text-right'],
+  ['cost', 'hidden w-28 text-right @md:table-cell'],
   ['time', 'hidden w-24 text-right @2xl:table-cell']
 ] as const
 
@@ -60,6 +64,7 @@ export function QueuePage(): React.JSX.Element {
     (id: string | undefined): void => void navigate({ search: { job: id }, replace: true }),
     [navigate]
   )
+  usePageBackdrop(current?.media?.backdropUrl)
   const clear = useClearCompletedJobs()
   const clearableCount = jobs.filter((j) => CLEARABLE_STATUSES.has(j.status)).length
   const clearDone = (): void =>
@@ -71,104 +76,134 @@ export function QueuePage(): React.JSX.Element {
       onError: (e) => toast.error(errorMessage(e))
     })
 
+  const root = useRef<HTMLDivElement>(null)
+  // Unmeasured (first paint, tests) counts as wide.
+  const [wide, setWide] = useState(true)
+  useEffect(() => {
+    const el = root.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(([entry]) => {
+      const w = entry?.contentRect.width ?? 0
+      if (w > 0) setWide(w >= SIDE_BY_SIDE_MIN)
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  const detail = current ? (
+    <JobDetail
+      key={current.id}
+      id={current.id}
+      onRemoved={() => select(undefined)}
+      onRetranslated={(next) => {
+        // The new job is queued: a status filter could hide it.
+        setFilter('all')
+        select(next.id)
+      }}
+    />
+  ) : null
+
   return (
-    <div className="flex h-full min-h-0">
-      <section className="flex min-w-0 flex-1 flex-col">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-3 py-2">
-          <div
-            className="flex flex-1 flex-wrap gap-1 text-xs"
-            role="tablist"
-            aria-label={t('queue.list')}
-          >
-            {FILTERS.map((f) => {
-              const count = jobs.filter((j) => matchesFilter(j, f)).length
-              return (
-                <button
-                  key={f}
-                  type="button"
-                  role="tab"
-                  aria-selected={filter === f}
-                  onClick={() => setFilter(f)}
-                  className={cn(
-                    'rounded-md px-1.5 py-1 whitespace-nowrap',
-                    filter === f
-                      ? 'bg-accent font-medium text-foreground'
-                      : 'text-muted-foreground hover:text-foreground'
-                  )}
+    <div ref={root} className="flex h-full min-h-0">
+      <section
+        className={cn(
+          'flex min-w-0 flex-col p-3',
+          current && wide ? 'w-[22rem] max-w-[45%] shrink-0' : 'flex-1'
+        )}
+      >
+        <div className="flex max-h-full min-h-0 flex-col self-stretch overflow-hidden rounded-md border bg-card/92">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-3 py-2">
+            <div
+              className="flex flex-1 flex-wrap gap-1 text-xs"
+              role="tablist"
+              aria-label={t('queue.list')}
+            >
+              {FILTERS.map((f) => {
+                const count = jobs.filter((j) => matchesFilter(j, f)).length
+                return (
+                  <button
+                    key={f}
+                    type="button"
+                    role="tab"
+                    aria-selected={filter === f}
+                    onClick={() => setFilter(f)}
+                    className={cn(
+                      'rounded-md px-1.5 py-1 whitespace-nowrap',
+                      filter === f
+                        ? 'bg-accent font-medium text-foreground'
+                        : 'text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    {t(`queue.filters.${f}`)}
+                    {count > 0 && f !== 'all' ? (
+                      <span
+                        className={cn(
+                          'data ml-1',
+                          f === 'attention' &&
+                            'rounded-md bg-warning/15 px-1.5 py-0.5 font-semibold text-warning'
+                        )}
+                      >
+                        {count}
+                      </span>
+                    ) : null}
+                  </button>
+                )
+              })}
+            </div>
+            <div className="flex gap-2">
+              <Tooltip content={t('queue.clearDoneHint')}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8"
+                  disabled={clearableCount === 0 || clear.isPending}
+                  onClick={clearDone}
                 >
-                  {t(`queue.filters.${f}`)}
-                  {count > 0 && f !== 'all' ? (
-                    <span
-                      className={cn(
-                        'data ml-1',
-                        f === 'attention' &&
-                          'rounded-md bg-warning/15 px-1.5 py-0.5 font-semibold text-warning'
-                      )}
-                    >
-                      {count}
-                    </span>
-                  ) : null}
-                </button>
-              )
-            })}
-          </div>
-          <div className="flex gap-2">
-            <Tooltip content={t('queue.clearDoneHint')}>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8"
-                disabled={clearableCount === 0 || clear.isPending}
-                onClick={clearDone}
-              >
-                <BrushCleaning aria-hidden />
-                {t('queue.clearDone')}
+                  <BrushCleaning aria-hidden />
+                  {t('queue.clearDone')}
+                </Button>
+              </Tooltip>
+              <Button variant="outline" size="sm" className="h-8" asChild>
+                <Link to="/translate">
+                  <Plus />
+                  {t('queue.new')}
+                </Link>
               </Button>
-            </Tooltip>
-            <Button variant="outline" size="sm" className="h-8" asChild>
-              <Link to="/translate">
-                <Plus />
-                {t('queue.new')}
-              </Link>
-            </Button>
+            </div>
           </div>
-        </div>
-        {list.length === 0 ? (
-          <p className="p-4 text-sm text-muted-foreground">{t(`queue.empty.${filter}`)}</p>
-        ) : (
-          <div className="@container min-h-0 flex-1 overflow-y-auto">
-            <table className="w-full table-fixed border-collapse" aria-label={t('queue.list')}>
-              <thead className="sticky top-0 z-10 bg-card text-left text-xs text-muted-foreground">
-                <tr className="h-8 border-b">
-                  {COLUMNS.map(([key, cls]) => (
-                    <th
-                      key={key}
-                      scope="col"
-                      className={cn('px-2 font-medium first:px-3 last:px-3', cls)}
-                    >
-                      {t(`queue.columns.${key}`)}
-                    </th>
+          {list.length === 0 ? (
+            <p className="p-4 text-sm text-muted-foreground">{t(`queue.empty.${filter}`)}</p>
+          ) : (
+            <div className="@container min-h-0 flex-1 overflow-y-auto">
+              <table className="w-full table-fixed border-collapse" aria-label={t('queue.list')}>
+                <thead className="sticky top-0 z-10 bg-card text-left text-xs text-muted-foreground">
+                  <tr className="h-8 border-b">
+                    {COLUMNS.map(([key, cls]) => (
+                      <th
+                        key={key}
+                        scope="col"
+                        className={cn('px-2 font-medium first:px-3 last:px-3', cls)}
+                      >
+                        {t(`queue.columns.${key}`)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody onKeyDown={moveFocus}>
+                  {list.map((j) => (
+                    <JobRow key={j.id} job={j} selected={j.id === selected} onSelect={select} />
                   ))}
-                </tr>
-              </thead>
-              <tbody onKeyDown={moveFocus}>
-                {list.map((j) => (
-                  <JobRow key={j.id} job={j} selected={j.id === selected} onSelect={select} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {current ? null : (
-          <p className="border-t px-3 py-2 text-xs text-muted-foreground">{t('queue.select')}</p>
-        )}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {current ? null : (
+            <p className="border-t px-3 py-2 text-xs text-muted-foreground">{t('queue.select')}</p>
+          )}
+        </div>
       </section>
-      {current ? (
-        <aside
-          aria-label={t('queue.detail')}
-          className="relative w-[26rem] max-w-[55%] shrink-0 overflow-y-auto border-l"
-        >
-          <Backdrop url={current.media?.backdropUrl} />
+      {current && wide ? (
+        <aside aria-label={t('queue.detail')} className="relative min-w-0 flex-1 overflow-y-auto">
           <div className="relative p-3">
             <div className="rounded-md border bg-card/92 p-4">
               <div className="mb-2 flex justify-end">
@@ -177,20 +212,19 @@ export function QueuePage(): React.JSX.Element {
                   {t('actions.close')}
                 </Button>
               </div>
-              <JobDetail
-                key={current.id}
-                id={current.id}
-                onRemoved={() => select(undefined)}
-                onRetranslated={(next) => {
-                  // The new job is queued: a status filter could hide it.
-                  setFilter('all')
-                  select(next.id)
-                }}
-              />
+              {detail}
             </div>
           </div>
         </aside>
       ) : null}
+      <Dialog open={!!current && !wide} onOpenChange={(open) => !open && select(undefined)}>
+        <DialogContent
+          title={t('queue.detail')}
+          className="top-0 right-0 left-auto h-full max-h-none w-[min(28rem,100vw)] translate-x-0 translate-y-0 content-start rounded-none border-y-0 border-r-0"
+        >
+          {detail}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
