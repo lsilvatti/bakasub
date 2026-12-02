@@ -44,6 +44,7 @@ export function LogsPage(): React.JSX.Element {
   const [live, setLive] = useState(true)
   const [minLevel, setMinLevel] = useState<LogLevel>('info')
   const [scope, setScope] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
   const jobId = job ?? null
   const { entries, loading, error } = useLiveLogs(live, jobId)
   // Opened for a job ("Show logs"): its warnings and errors first, once its history is in. A job
@@ -71,26 +72,27 @@ export function LogsPage(): React.JSX.Element {
           <h1 className="text-xl font-semibold tracking-tight">{t('pages.logs.title')}</h1>
           <p className="text-sm text-muted-foreground">{t('logsPage.body')}</p>
         </div>
-        {/* The log folder and the export dialog live on the desktop; the server logs to stdout. */}
-        {isWebApp() ? null : (
-          <>
+        {/* The log folder only exists on the desktop; export downloads in the browser on the web. */}
+        <div className="flex flex-wrap items-center gap-2">
+          {isWebApp() ? null : (
             <Button onClick={() => unwrap(window.api.logs.openFolder()).catch(fail)}>
-              <FolderOpen />
+              <FolderOpen aria-hidden />
               {t('logsPage.openFolder')}
             </Button>
-            <Button
-              onClick={() =>
-                unwrap(window.api.logs.export()).then(
-                  (r) => r.path && toast.success(t('logsPage.exported')),
-                  fail
-                )
-              }
-            >
-              <Download />
-              {t('logsPage.export')}
-            </Button>
-          </>
-        )}
+          )}
+          <Button
+            disabled={exporting}
+            onClick={() => {
+              setExporting(true)
+              void unwrap(window.api.logs.export())
+                .then((r) => r.path && toast.success(t('logsPage.exported')), fail)
+                .finally(() => setExporting(false))
+            }}
+          >
+            <Download aria-hidden />
+            {t('logsPage.export')}
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3 text-sm">

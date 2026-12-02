@@ -64,11 +64,11 @@ The master key, admin token and read-only API key are registered with the log re
 BakaSub is **single-tenant**: there are no per-user accounts or fine-grained roles. Two credential classes protect the server:
 
 1. **Web UI session (admin):** `POST /api/auth/login` exchanges the admin token (`BAKASUB_ADMIN_TOKEN`, or the random token generated on first boot and printed once in stdout/log) for an `HttpOnly`, `SameSite=Lax` session cookie (`bakasub_session`).
-   - Required for `/api/invoke/*`, `/api/events`, `/api/fs/list`, and `/artwork/*`.
+   - Required for `/api/invoke/*`, `/api/events`, `/api/fs/list`, `/api/presets/export`, `/api/presets/import`, `/api/logs/export`, and `/artwork/*`.
    - `GET /healthz`, `/api/auth/session`, `/api/auth/login`, `/api/auth/logout`, and the static frontend bundle (`/`, `/assets/*`) are public so health checks and the login screen work.
 2. **Read-only dashboard API key:** generated/rotated in **Settings → Keys** (`server.apiKey` in the vault). Accepted in `x-api-key` or `Authorization: Bearer <key>`.
    - Authorizes only routes explicitly tagged as `readonly` (`/api/v1/*`, see [api.md](./api.md)).
-   - Rejected with `403 FORBIDDEN` on UI/control routes (`/api/invoke/*`, `/api/events`, `/api/fs/list`, `/artwork/*`).
+   - Rejected with `403 FORBIDDEN` on UI/control routes (`/api/invoke/*`, `/api/events`, `/api/fs/list`, `/api/presets/*`, `/api/logs/export`, `/artwork/*`).
 
 ### Protections & boundaries
 
@@ -116,9 +116,12 @@ curl -b cookies.txt -X POST http://127.0.0.1:8080/api/invoke/jobs:create \
 
 - `GET /` and the build's files (`BAKASUB_WEB_DIR`). Paths are decoded, `..` refused and the real path must stay in the folder. HTML is sent `no-cache` with a CSP header (`WEB_CSP`: everything `'self'`, `data:` images and fonts, no framing, no `<base>`, no form actions) on top of the build's `<meta>` CSP; hashed `assets/` are immutable. Unknown `/api/*` paths keep the JSON 404.
 - `GET /api/fs/list?path=&show=media|subtitle|any|none` → `IpcResult<VolumeListing>` (`shared/web-api.ts`). Without `path`: the roots. Otherwise one folder of a root: folders first, natural order, only files of the shown extensions, no dotfiles, at most 2,000 entries (`truncated`), `writable` for the output folder. `VolumeRoots` (`files/volume-roots.ts`) resolves every path with `realpath` first, so `..` and symlinks leaving the roots are refused (`INVALID_PATH` `outside-roots`, status 422) and such links are not listed.
+- `POST /api/presets/export` — `{ ids }` → `application/json` attachment (`Content-Disposition` with RFC 5987 UTF-8 `filename*`, `X-Preset-Count`, `Cache-Control: no-store`). Nothing is written on the server.
+- `POST /api/presets/import` — `{ text, onConflict?, fileName? }` → `IpcResult<PresetImportResult>`. Validates the `MAX_PRESET_FILE_BYTES` (1 MiB) byte limit and delegates to `PresetService.importPresets` (Zod + `rename`/`skip` conflict handling), the same validation used by the desktop.
+- `GET /api/logs/export` — `text/plain` attachment (`bakasub-logs-YYYY-MM-DD.log`, `Cache-Control: no-store`) with the redacted log files (`readLogsForExport`), without writing on the server.
 - `GET /artwork/tmdb/<size>/<file>`: the artwork cache through `parseArtworkUrl`, as `bakasub-media:` does on the desktop (404 for anything else, 502 when TMDB fails).
 
-**Dialogs & path confinement.** The operations still ask the host's `FilePicker`. Per request, `context(body)` builds a `selectionPicker` from the body's `selection` field (what the person picked in the browser) and attaches `checkPaths` (`files/path-policy.ts`) so every path passed to `media:probe`, `files:inspect`, `subtitles:search`, `jobs:create`, `jobs:start-preview`, `batches:plan`, and `batches:create` is resolved via `VolumeRoots.resolve` (`422 INVALID_PATH` outside the roots). No selection means cancelled, and `saveFile` is `NOT_AVAILABLE_ON_SERVER` (preset and log export).
+**Dialogs & path confinement.** The operations still ask the host's `FilePicker`. Per request, `context(body)` builds a `selectionPicker` from the body's `selection` field (what the person picked in the browser) and attaches `checkPaths` (`files/path-policy.ts`) so every path passed to `media:probe`, `files:inspect`, `subtitles:search`, `jobs:create`, `jobs:start-preview`, `batches:plan`, and `batches:create` is resolved via `VolumeRoots.resolve` (`422 INVALID_PATH` outside the roots). No selection means cancelled, and `saveFile` via `/api/invoke/*` remains `NOT_AVAILABLE_ON_SERVER` (the web UI downloads exports through `/api/presets/export` and `/api/logs/export`, and uploads preset JSON through `/api/presets/import`).
 
 ## Logs
 

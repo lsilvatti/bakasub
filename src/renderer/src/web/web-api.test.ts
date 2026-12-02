@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { PickBridge } from './pick-bridge'
-import { createWebApi, rewriteArtwork, type WebApiDeps } from './web-api'
+import { createWebApi, filenameFromDisposition, rewriteArtwork, type WebApiDeps } from './web-api'
 
 type Call = { url: string; body: unknown }
 
@@ -11,6 +11,7 @@ interface Setup {
   eventSource: ReturnType<typeof vi.fn>
   fire: (channel: string, payload: unknown) => void
   openWindow: ReturnType<typeof vi.fn>
+  download: ReturnType<typeof vi.fn>
 }
 
 function setup(
@@ -22,6 +23,7 @@ function setup(
     calls.push({ url: String(url), body })
     const out = respond(String(url), body)
     if (out instanceof Error) throw out
+    if (out instanceof Response) return out
     return new Response(typeof out === 'string' ? out : JSON.stringify(out))
   }) as unknown as typeof globalThis.fetch
   const handlers = new Map<string, (e: MessageEvent) => void>()
@@ -31,15 +33,17 @@ function setup(
   const eventSource = vi.fn(() => source as unknown as EventSource)
   const bridge = new PickBridge()
   const openWindow = vi.fn()
+  const download = vi.fn()
   const deps: WebApiDeps = {
     fetch,
     eventSource,
     pick: (r) => bridge.request(r),
-    openWindow
+    openWindow,
+    download
   }
   const fire = (channel: string, payload: unknown): void =>
     handlers.get(channel)?.({ data: JSON.stringify(payload) } as MessageEvent)
-  return { api: createWebApi(deps), calls, bridge, eventSource, fire, openWindow }
+  return { api: createWebApi(deps), calls, bridge, eventSource, fire, openWindow, download }
 }
 
 describe('createWebApi', () => {
@@ -164,6 +168,7 @@ describe('createWebApi', () => {
       eventSource,
       pick: (r) => bridge.request(r),
       openWindow: vi.fn(),
+      download: vi.fn(),
       onUnauthorized
     })
     api.events.on('jobs:progress', vi.fn())
@@ -171,6 +176,109 @@ describe('createWebApi', () => {
     expect(res).toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED' } })
     expect(onUnauthorized).toHaveBeenCalledTimes(1)
     expect(close).toHaveBeenCalledTimes(1)
+  })
+
+  it('downloads exported logs via GET /api/logs/export', async () => {
+    const { api, calls, download } = setup(
+      () =>
+        new Response('{"msg":"ready"}\n', {
+          status: 200,
+          headers: {
+            'content-type': 'text/plain; charset=utf-8',
+            'content-disposition': 'attachment; filename="bakasub-logs-2026-12-02.log"'
+          }
+        })
+    )
+    expect(await api.logs.export()).toEqual({
+      ok: true,
+      data: { path: 'bakasub-logs-2026-12-02.log' }
+    })
+    expect(calls).toEqual([{ url: '/api/logs/export', body: undefined }])
+    expect(download).toHaveBeenCalledWith(
+      'bakasub-logs-2026-12-02.log',
+      '{"msg":"ready"}\n',
+      'text/plain; charset=utf-8'
+    )
+  })
+
+  it('downloads exported presets via POST /api/presets/export and handles errors', async () => {
+    const { api, calls, download } = setup(
+      () =>
+        new Response('{"format":"bakasub-presets"}\n', {
+          status: 200,
+          headers: {
+            'content-type': 'application/json; charset=utf-8',
+            'content-disposition':
+              'attachment; filename="Serie.json"; filename*=UTF-8\'\'S%C3%A9rie.json',
+            'x-preset-count': '1'
+          }
+        })
+    )
+    expect(await api.presets.export(['p1'])).toEqual({
+      ok: true,
+      data: { path: 'Série.json', count: 1 }
+    })
+    expect(calls).toEqual([{ url: '/api/presets/export', body: { ids: ['p1'] } }])
+    expect(download).toHaveBeenCalledWith(
+      'Série.json',
+      '{"format":"bakasub-presets"}\n',
+      'application/json; charset=utf-8'
+    )
+
+    const missing = setup(
+      () =>
+        new Response(
+          JSON.stringify({ ok: false, error: { code: 'PRESET_NOT_FOUND', message: 'gone' } }),
+          { status: 422 }
+        )
+    )
+    expect(await missing.api.presets.export(['nope'])).toMatchObject({
+      ok: false,
+      error: { code: 'PRESET_NOT_FOUND' }
+    })
+    expect(missing.download).not.toHaveBeenCalled()
+  })
+
+  it('handles 401 and network errors on export downloads', async () => {
+    const onUnauthorized = vi.fn()
+    const close = vi.fn()
+    const api = createWebApi({
+      fetch: vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({ ok: false, error: { code: 'UNAUTHORIZED', message: 'nope' } }),
+            { status: 401 }
+          )
+      ) as unknown as typeof globalThis.fetch,
+      eventSource: vi.fn(() => ({ addEventListener: vi.fn(), close }) as unknown as EventSource),
+      pick: vi.fn(),
+      openWindow: vi.fn(),
+      download: vi.fn(),
+      onUnauthorized
+    })
+    api.events.on('jobs:progress', vi.fn())
+    expect(await api.logs.export()).toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED' } })
+    expect(onUnauthorized).toHaveBeenCalledTimes(1)
+    expect(close).toHaveBeenCalledTimes(1)
+
+    const down = setup(() => new TypeError('Failed to fetch'))
+    expect(await down.api.presets.export(['a'])).toMatchObject({
+      ok: false,
+      error: { code: 'SERVER_UNREACHABLE' }
+    })
+  })
+})
+
+describe('filenameFromDisposition', () => {
+  it('prefers RFC 5987 UTF-8 filename* and falls back cleanly', () => {
+    expect(
+      filenameFromDisposition(
+        'attachment; filename="Serie.json"; filename*=UTF-8\'\'S%C3%A9rie.json',
+        'fallback.json'
+      )
+    ).toBe('Série.json')
+    expect(filenameFromDisposition('attachment; filename="a.log"', 'fallback.log')).toBe('a.log')
+    expect(filenameFromDisposition(null, 'fallback.log')).toBe('fallback.log')
   })
 })
 

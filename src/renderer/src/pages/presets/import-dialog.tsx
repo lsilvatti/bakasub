@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -11,16 +11,24 @@ import {
   DialogFooter,
   DialogTrigger
 } from '@renderer/components/ui/dialog'
-import { useImportPresets } from '@renderer/data/presets'
+import { useImportPresets, useUploadPresets } from '@renderer/data/presets'
 import { errorMessage } from '@renderer/i18n/error-message'
+import { isWebApp } from '@renderer/lib/runtime'
 
-/** Name-conflict policy, then the native file dialog, then what was imported and what was not. */
+/**
+ * Name-conflict policy, then a `.json` file (native dialog on desktop, `<input type="file">` on
+ * the web), then what was imported and what was not.
+ */
 export function ImportDialog(): React.JSX.Element {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [policy, setPolicy] = useState<'rename' | 'skip'>('rename')
   const [result, setResult] = useState<PresetImportResult | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const web = isWebApp()
   const run = useImportPresets()
+  const upload = useUploadPresets()
+  const pending = web ? upload.isPending : run.isPending
 
   return (
     <Dialog
@@ -91,19 +99,47 @@ export function ImportDialog(): React.JSX.Element {
               <Button variant="default">{t('presets.importDialog.done')}</Button>
             </DialogClose>
           ) : (
-            <Button
-              variant="default"
-              disabled={run.isPending}
-              onClick={() =>
-                run.mutate(policy, {
-                  // `path: null`: the user cancelled the file dialog.
-                  onSuccess: (r) => (r.path === null ? undefined : setResult(r)),
-                  onError: (err) => toast.error(errorMessage(err))
-                })
-              }
-            >
-              {t('presets.importDialog.choose')}
-            </Button>
+            <>
+              {web ? (
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept=".json,application/json"
+                  aria-label={t('presets.importDialog.choose')}
+                  tabIndex={-1}
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.currentTarget.files?.[0]
+                    e.currentTarget.value = ''
+                    if (!file) return
+                    upload.mutate(
+                      { file, onConflict: policy },
+                      {
+                        onSuccess: (r) => setResult(r),
+                        onError: (err) => toast.error(errorMessage(err))
+                      }
+                    )
+                  }}
+                />
+              ) : null}
+              <Button
+                variant="default"
+                disabled={pending}
+                onClick={() => {
+                  if (web) {
+                    fileRef.current?.click()
+                    return
+                  }
+                  run.mutate(policy, {
+                    // `path: null`: the user cancelled the file dialog.
+                    onSuccess: (r) => (r.path === null ? undefined : setResult(r)),
+                    onError: (err) => toast.error(errorMessage(err))
+                  })
+                }}
+              >
+                {t('presets.importDialog.choose')}
+              </Button>
+            </>
           )}
         </DialogFooter>
       </DialogContent>

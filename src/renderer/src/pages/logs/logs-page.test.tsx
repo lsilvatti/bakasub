@@ -7,8 +7,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Job, LogEntry, LogTailQuery } from '@shared/ipc-contract'
 import { App } from '@renderer/app/app'
 import { createAppRouter } from '@renderer/app/router'
+import { markWebApp, resetRuntime } from '@renderer/lib/runtime'
 import { installFakeApi, ok, type FakeApi } from '@renderer/test/fake-api'
 import { onboardedSettings } from '@renderer/test/fixtures'
+import { authSession } from '@renderer/web/auth'
 
 const line = (msg: string, over: Partial<LogEntry> = {}): LogEntry => ({
   time: '2026-11-19T10:00:00.000Z',
@@ -56,9 +58,11 @@ function setup(
   fake: FakeApi
   watch: ReturnType<typeof vi.fn>
   tail: ReturnType<typeof vi.fn>
+  exp: ReturnType<typeof vi.fn>
 } {
   const watch = vi.fn(async (on: boolean) => ({ ok: true as const, data: { watching: on } }))
   const tail = vi.fn((q?: LogTailQuery) => ok(q?.jobId ? (opts.jobTail ?? JOB_TAIL) : TAIL))
+  const exp = vi.fn(async () => ok({ path: 'bakasub-logs-2026-12-02.log' }))
   const fake = installFakeApi({
     jobs: {
       list: () => ok([]),
@@ -85,7 +89,7 @@ function setup(
       apiKeyStatus: () => ok({ present: true, protection: 'os' as const }),
       get: () => ok(onboardedSettings)
     },
-    logs: { tail, watch }
+    logs: { tail, watch, export: exp }
   })
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createAppRouter({
@@ -93,10 +97,14 @@ function setup(
     history: createMemoryHistory({ initialEntries: [path] })
   })
   render(<App queryClient={queryClient} router={router} />)
-  return { fake, watch, tail }
+  return { fake, watch, tail, exp }
 }
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  resetRuntime()
+  authSession.reset('unknown')
+})
 
 describe('Logs', () => {
   it('shows info and above by default, with details and a link to the job', async () => {
@@ -205,5 +213,16 @@ describe('Logs', () => {
   it('names the job by its file while the job still exists', async () => {
     setup(`/logs?job=${JOB_ID}`, { source: '[Group] Show - 01.mkv' })
     expect(await screen.findByText('Only job: [Group] Show - 01.mkv')).toBeTruthy()
+  })
+
+  it('web mode: hides Open log folder but keeps Export logs working', async () => {
+    markWebApp()
+    authSession.reset('authenticated')
+    const { exp } = setup()
+    await screen.findByText('app started')
+    expect(screen.queryByRole('button', { name: 'Open log folder' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Export logs' }))
+    expect(exp).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText('Logs exported.')).toBeTruthy()
   })
 })

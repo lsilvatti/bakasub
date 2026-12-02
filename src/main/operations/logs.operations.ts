@@ -24,6 +24,18 @@ export interface LogAccess {
 
 const Level = z.enum(['debug', 'info', 'warn', 'error'])
 
+export function suggestedLogFilename(now = new Date()): string {
+  return `bakasub-logs-${now.toISOString().slice(0, 10)}.log`
+}
+
+export async function exportLogsText(logs: Pick<LogAccess, 'file' | 'keep'>): Promise<string> {
+  return readLogsForExport(logs.file(), {
+    keep: logs.keep,
+    home: homedir(),
+    redactor
+  })
+}
+
 export function logOperations(deps: {
   logs: LogAccess
   opener: Pick<ExternalOpener, 'openPath'>
@@ -54,18 +66,13 @@ export function logOperations(deps: {
     }),
     defineOperation('logs:export', {
       handle: async (_input, ctx) => {
-        const stamp = new Date().toISOString().slice(0, 10)
         const path = await ctx.files.saveFile({
           title: dialogText(await deps.language()).exportLogs,
-          defaultPath: `bakasub-logs-${stamp}.log`,
+          defaultPath: suggestedLogFilename(),
           filters: [{ name: 'Log', extensions: ['log', 'txt'] }]
         })
         if (!path) return { path: null }
-        const text = await readLogsForExport(logs.file(), {
-          keep: logs.keep,
-          home: homedir(),
-          redactor
-        })
+        const text = await exportLogsText(logs)
         await writeFile(path, text, 'utf8')
         return { path }
       }

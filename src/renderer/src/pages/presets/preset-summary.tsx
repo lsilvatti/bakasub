@@ -6,7 +6,6 @@ import { Button } from '@renderer/components/ui/button'
 import { fidelityLabel } from '@renderer/lib/fidelity'
 import { mediaTypeLabel, presetLabel } from '@renderer/lib/preset-labels'
 import { ExportButton } from './export-button'
-import { isWebApp } from '@renderer/lib/runtime'
 
 /** A built-in preset: a read-only summary. Editing starts from "Duplicate to edit". */
 export function PresetSummary({
@@ -25,7 +24,7 @@ export function PresetSummary({
         <h2 className="text-base font-semibold">{presetLabel(preset, t)}</h2>
         <Badge>{t('presets.builtin')}</Badge>
         <span className="ml-auto flex gap-1">
-          {isWebApp() ? null : <ExportButton id={preset.id} />}
+          <ExportButton id={preset.id} />
           <Button
             type="button"
             size="sm"

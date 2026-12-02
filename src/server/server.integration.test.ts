@@ -183,6 +183,72 @@ describe('headless server', () => {
     expect(readFileSync(join(dir, 'data', 'logs', 'main.log'), 'utf8')).not.toContain(
       rotated.data.key
     )
+
+    // Preset and log upload/download routes sit behind UI session auth (401 unauth, 403 read-only key).
+    for (const req of [
+      { url: `${server.url}/api/logs/export`, method: 'GET' },
+      {
+        url: `${server.url}/api/presets/export`,
+        method: 'POST',
+        body: JSON.stringify({ ids: ['builtin:series'] }),
+        ct: true
+      },
+      {
+        url: `${server.url}/api/presets/import`,
+        method: 'POST',
+        body: JSON.stringify({ text: '{}' }),
+        ct: true
+      }
+    ]) {
+      const unauth = await fetch(req.url, {
+        method: req.method,
+        ...(req.ct ? { headers: { 'content-type': 'application/json' }, body: req.body } : {})
+      })
+      expect(unauth.status, `unauth ${req.url}`).toBe(401)
+      const readonly = await fetch(req.url, {
+        method: req.method,
+        headers: {
+          'x-api-key': rotated.data.key,
+          ...(req.ct ? { 'content-type': 'application/json' } : {})
+        },
+        ...(req.body ? { body: req.body } : {})
+      })
+      expect(readonly.status, `readonly ${req.url}`).toBe(403)
+    }
+  })
+
+  it('exports presets, imports presets and exports logs with an authenticated session', async () => {
+    const exp = await fetch(`${server.url}/api/presets/export`, {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ ids: ['builtin:series'] })
+    })
+    expect(exp.status).toBe(200)
+    expect(exp.headers.get('content-disposition')).toContain('Series.json')
+    const exportedText = await exp.text()
+
+    const imp = await fetch(`${server.url}/api/presets/import`, {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ text: exportedText, onConflict: 'rename', fileName: 'Series.json' })
+    })
+    expect(imp.status).toBe(200)
+    expect(await imp.json()).toMatchObject({
+      ok: true,
+      data: {
+        path: 'Series.json',
+        imported: [{ name: 'Series (imported)' }],
+        skipped: []
+      }
+    })
+
+    const logsRes = await fetch(`${server.url}/api/logs/export`, { headers: { cookie } })
+    expect(logsRes.status).toBe(200)
+    expect(logsRes.headers.get('content-disposition')).toContain('bakasub-logs-')
+    const logText = await logsRes.text()
+    expect(logText).toContain('database ready at')
+    expect(logText).not.toContain('k'.repeat(32))
+    expect(logText).not.toContain(readKey)
   })
 
   it('serves the web UI and picks files only from the mounted folders', async () => {

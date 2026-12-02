@@ -3,9 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { PresetRepository } from '../../main/database/repositories/preset.repository'
+import { openTestDatabase } from '../../main/database/test-db'
 import { createEventBus } from '../../main/events/event-bus'
 import { OperationRegistry } from '../../main/operations'
 import { defineOperation } from '../../main/operations/operation'
+import { PresetService } from '../../main/presets/preset.service'
+import { MAX_PRESET_FILE_BYTES } from '../../shared/web-api'
 import { selectionOf, selectionPicker } from '../files/selection-picker'
 import { VolumeRoots } from '../files/volume-roots'
 import { createHttpServer } from './create-http-server'
@@ -16,7 +20,10 @@ const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 describe('web routes', () => {
   let base: string
   let media: string
+  let logFile: string
   let app: FastifyInstance
+  let db: Awaited<ReturnType<typeof openTestDatabase>>
+  let presets: PresetService
   const artwork = {
     get: vi.fn(async (size: string, file: string) => {
       if (file === 'gone.jpg') throw new Error('offline')
@@ -30,12 +37,19 @@ describe('web routes', () => {
     base = mkdtempSync(join(tmpdir(), 'bakasub-web-'))
     const web = join(base, 'web')
     media = join(base, 'media')
+    logFile = join(base, 'main.log')
     mkdirSync(join(web, 'assets'), { recursive: true })
     mkdirSync(join(media, 'Show'), { recursive: true })
     writeFileSync(join(web, 'index.html'), '<!doctype html><div id="root"></div>')
     writeFileSync(join(web, 'assets', 'index-abc.js'), 'console.log(1)')
     writeFileSync(join(base, 'outside.txt'), 'secret')
     writeFileSync(join(media, 'Show', 'ep1.mkv'), 'x')
+    writeFileSync(
+      logFile,
+      `${JSON.stringify({ time: '2026-12-02T10:00:00.000Z', level: 'info', scope: 'app', msg: 'booted' })}\n`
+    )
+    db = await openTestDatabase()
+    presets = new PresetService(new PresetRepository(db.db), { isInUse: () => false })
     const { roots } = await VolumeRoots.open([media])
     app = createHttpServer({
       operations: new OperationRegistry([
@@ -47,12 +61,21 @@ describe('web routes', () => {
       version: '1.0.0',
       log,
       context: (body) => ({ files: selectionPicker(roots, selectionOf(body)) }),
-      routes: (instance) => registerWebRoutes(instance, { webDir: web, roots, artwork, log })
+      routes: (instance) =>
+        registerWebRoutes(instance, {
+          webDir: web,
+          roots,
+          artwork,
+          presets,
+          logs: { file: () => logFile, keep: 3 },
+          log
+        })
     })
     await app.ready()
   })
   afterAll(async () => {
     await app.close()
+    await db.close()
     rmSync(base, { recursive: true, force: true })
   })
 
@@ -110,5 +133,121 @@ describe('web routes', () => {
     expect((await app.inject({ url: '/artwork/tmdb/w9999/abc.jpg' })).statusCode).toBe(404)
     expect((await app.inject({ url: '/artwork/tmdb/w342/../x.jpg' })).statusCode).toBe(404)
     expect((await app.inject({ url: '/artwork/tmdb/w342/gone.jpg' })).statusCode).toBe(502)
+  })
+
+  it('exports presets as a downloadable JSON file without writing to disk', async () => {
+    const custom = await presets.create({
+      name: 'Série 日本語',
+      mediaType: 'series',
+      temperature: 0.35,
+      prompt: 'Natural.',
+      glossary: []
+    })
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/presets/export',
+      payload: { ids: [custom.id] }
+    })
+    expect(res.statusCode).toBe(200)
+    expect(res.headers['content-type']).toContain('application/json')
+    expect(res.headers['content-disposition']).toContain('attachment; filename=')
+    expect(res.headers['content-disposition']).toContain(
+      `filename*=UTF-8''${encodeURIComponent('Série 日本語.json')}`
+    )
+    expect(res.headers['x-preset-count']).toBe('1')
+    expect(res.headers['cache-control']).toBe('no-store')
+    expect(res.json()).toMatchObject({
+      format: 'bakasub-presets',
+      version: 1,
+      presets: [{ name: 'Série 日本語' }]
+    })
+
+    const missing = await app.inject({
+      method: 'POST',
+      url: '/api/presets/export',
+      payload: { ids: ['nope'] }
+    })
+    expect(missing.statusCode).toBe(422)
+    expect(missing.json()).toMatchObject({ ok: false, error: { code: 'PRESET_NOT_FOUND' } })
+
+    const empty = await app.inject({
+      method: 'POST',
+      url: '/api/presets/export',
+      payload: { ids: [] }
+    })
+    expect(empty.statusCode).toBe(400)
+  })
+
+  it('imports uploaded presets with size limit, Zod validation and conflict policy', async () => {
+    const payload = JSON.stringify({
+      format: 'bakasub-presets',
+      version: 1,
+      presets: [
+        { name: 'Series', mediaType: 'series', temperature: 0.3, prompt: 'Keep.', glossary: [] },
+        { name: 'Fresh Preset', mediaType: 'anime', temperature: 0.4, prompt: 'JP.', glossary: [] },
+        { name: ' ', mediaType: 'movie', temperature: 0.3, prompt: '', glossary: [] }
+      ]
+    })
+
+    const renamed = await app.inject({
+      method: 'POST',
+      url: '/api/presets/import',
+      payload: { text: payload, onConflict: 'rename', fileName: '../../import.json' }
+    })
+    expect(renamed.statusCode).toBe(200)
+    expect(renamed.json()).toMatchObject({
+      ok: true,
+      data: {
+        path: 'import.json',
+        imported: [{ name: 'Series (imported)' }, { name: 'Fresh Preset' }],
+        skipped: [{ index: 2 }]
+      }
+    })
+
+    const skipped = await app.inject({
+      method: 'POST',
+      url: '/api/presets/import',
+      payload: { text: payload, onConflict: 'skip' }
+    })
+    expect(skipped.statusCode).toBe(200)
+    expect(skipped.json()).toMatchObject({
+      ok: true,
+      data: {
+        path: 'presets.json',
+        imported: [],
+        skipped: [
+          { index: 0, name: 'Series', reason: 'name-taken' },
+          { index: 1, name: 'Fresh Preset', reason: 'name-taken' },
+          { index: 2 }
+        ]
+      }
+    })
+
+    const tooLarge = await app.inject({
+      method: 'POST',
+      url: '/api/presets/import',
+      payload: { text: 'x'.repeat(MAX_PRESET_FILE_BYTES + 1) }
+    })
+    expect(tooLarge.statusCode).toBe(422)
+    expect(tooLarge.json()).toMatchObject({ ok: false, error: { code: 'INVALID_PRESET_FILE' } })
+
+    const notJson = await app.inject({
+      method: 'POST',
+      url: '/api/presets/import',
+      payload: { text: '{broken' }
+    })
+    expect(notJson.statusCode).toBe(422)
+    expect(notJson.json()).toMatchObject({ ok: false, error: { code: 'INVALID_PRESET_FILE' } })
+  })
+
+  it('exports redacted logs as a downloadable file', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/logs/export' })
+    expect(res.statusCode).toBe(200)
+    expect(res.headers['content-type']).toContain('text/plain')
+    expect(res.headers['content-disposition']).toMatch(
+      /^attachment; filename="bakasub-logs-\d{4}-\d{2}-\d{2}\.log"/
+    )
+    expect(res.headers['cache-control']).toBe('no-store')
+    expect(res.body).toContain('"msg":"booted"')
   })
 })

@@ -20,6 +20,15 @@ export const EVENTS_PATH = '/api/events'
 export const FS_LIST_PATH = '/api/fs/list'
 /** `GET /artwork/tmdb/<size>/<file>`: the web twin of `bakasub-media://tmdb/<size>/<file>`. */
 export const ARTWORK_PATH = '/artwork/'
+/** `POST /api/presets/export`: downloads the exported preset JSON without writing on the server. */
+export const PRESETS_EXPORT_PATH = '/api/presets/export'
+/** `POST /api/presets/import`: imports uploaded preset JSON validated by `PresetService`. */
+export const PRESETS_IMPORT_PATH = '/api/presets/import'
+/** `GET /api/logs/export`: downloads the redacted log files without writing on the server. */
+export const LOGS_EXPORT_PATH = '/api/logs/export'
+
+/** Size limit (1 MiB) shared between the desktop file guard, browser check and upload route. */
+export const MAX_PRESET_FILE_BYTES = 1024 * 1024
 
 const ARTWORK_SCHEME = 'bakasub-media://'
 

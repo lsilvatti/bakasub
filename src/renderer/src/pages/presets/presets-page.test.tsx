@@ -6,10 +6,13 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import '@renderer/i18n'
 import type { Preset, PresetInput } from '@shared/ipc-contract'
+import { MAX_PRESET_FILE_BYTES, PRESETS_IMPORT_PATH } from '@shared/web-api'
 import { App } from '@renderer/app/app'
 import { createAppRouter } from '@renderer/app/router'
+import { markWebApp, resetRuntime } from '@renderer/lib/runtime'
 import { installFakeApi, ok } from '@renderer/test/fake-api'
 import { onboardedSettings } from '@renderer/test/fixtures'
+import { authSession } from '@renderer/web/auth'
 
 const series: Preset = {
   id: 'builtin:series',
@@ -100,7 +103,12 @@ function setup(uiLanguage: 'en' | 'pt-BR' = 'en'): {
   return { create, duplicate, remove, exp, imp }
 }
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  resetRuntime()
+  authSession.reset('unknown')
+  vi.unstubAllGlobals()
+})
 
 describe('Presets', () => {
   it('built-ins are read-only; duplicating opens the editable copy', async () => {
@@ -217,5 +225,75 @@ describe('Presets', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove entry 2' }))
     expect(screen.queryByLabelText('Term 2')).toBeNull()
     expect(create).not.toHaveBeenCalled()
+  })
+
+  it('web mode: shows Export and imports a .json file via <input type="file">', async () => {
+    markWebApp()
+    authSession.reset('authenticated')
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            ok: true,
+            data: {
+              path: 'my-presets.json',
+              imported: [{ ...series, id: 'c4', builtin: false, name: 'Web imported' }],
+              skipped: [{ index: 1, name: 'Series', reason: 'name-taken' }]
+            }
+          })
+        )
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const { exp, imp } = setup()
+    await userEvent.click(await screen.findByRole('button', { name: 'Export' }))
+    expect(exp).toHaveBeenCalledWith(['builtin:series'])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }))
+    await userEvent.click(await screen.findByLabelText('Skip it'))
+    const fileInput = screen.getByLabelText('Choose file', {
+      selector: 'input[type="file"]'
+    }) as HTMLInputElement
+    const file = new File(
+      ['{"format":"bakasub-presets","version":1,"presets":[]}'],
+      'my-presets.json',
+      {
+        type: 'application/json'
+      }
+    )
+    await userEvent.upload(fileInput, file)
+
+    expect(imp).not.toHaveBeenCalled()
+    expect(fetchMock).toHaveBeenCalledWith(PRESETS_IMPORT_PATH, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        text: '{"format":"bakasub-presets","version":1,"presets":[]}',
+        onConflict: 'skip',
+        fileName: 'my-presets.json'
+      })
+    })
+    expect(await screen.findByText('Imported 1 preset.')).toBeTruthy()
+    expect(screen.getByText('name already exists')).toBeTruthy()
+  })
+
+  it('web mode: rejects preset files larger than MAX_PRESET_FILE_BYTES without uploading', async () => {
+    markWebApp()
+    authSession.reset('authenticated')
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    setup()
+    await userEvent.click(await screen.findByRole('button', { name: 'Import' }))
+    const fileInput = screen.getByLabelText('Choose file', {
+      selector: 'input[type="file"]'
+    }) as HTMLInputElement
+    const big = new File(['x'.repeat(MAX_PRESET_FILE_BYTES + 1)], 'huge.json', {
+      type: 'application/json'
+    })
+    await userEvent.upload(fileInput, big)
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(await screen.findByText(/This is not a BakaSub presets file/)).toBeTruthy()
   })
 })

@@ -14,11 +14,35 @@ const jsonFilter = (lang: ConsentLanguage): FileFilter[] => [
   { name: dialogText(lang).presetFiles, extensions: ['json'] }
 ]
 
-/** Nome sugerido no diálogo de salvar (sem caracteres inválidos em Windows/Linux). */
-function suggestedName(names: string[]): string {
+/** Nome sugerido no diálogo de salvar ou no download HTTP (sem caracteres inválidos). */
+export function suggestedPresetFilename(names: readonly string[]): string {
   const base = names.length === 1 ? names[0] : 'bakasub-presets'
   // eslint-disable-next-line no-control-regex -- controles são inválidos em nomes de arquivo
   return `${base.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').slice(0, 80)}.json`
+}
+
+/** Serializa os presets pedidos com o nome sugerido para gravação ou download. */
+export async function exportPresetsText(
+  presets: Pick<PresetService, 'exportPresets'>,
+  ids: readonly string[]
+): Promise<{ filename: string; text: string; count: number }> {
+  const file = await presets.exportPresets(ids)
+  return {
+    filename: suggestedPresetFilename(file.presets.map((p) => p.name)),
+    text: `${JSON.stringify(file, null, 2)}\n`,
+    count: file.presets.length
+  }
+}
+
+/** Valida o limite de bytes e importa o conteúdo usando o `PresetService`. */
+export async function importPresetsText(
+  presets: Pick<PresetService, 'importPresets'>,
+  text: string,
+  onConflict?: 'rename' | 'skip'
+): Promise<Awaited<ReturnType<PresetService['importPresets']>>> {
+  if (Buffer.byteLength(text, 'utf8') > MAX_PRESET_FILE_BYTES)
+    throw new AppError('INVALID_PRESET_FILE', 'too-large')
+  return presets.importPresets(text, { onConflict })
 }
 
 export function presetOperations(deps: {
@@ -51,14 +75,14 @@ export function presetOperations(deps: {
     defineOperation('presets:export', {
       input: z.object({ ids: z.array(id).min(1).max(500) }),
       handle: async ({ ids }, ctx) => {
-        const file = await deps.presets.exportPresets(ids)
+        const exported = await exportPresetsText(deps.presets, ids)
         const path = await ctx.files.saveFile({
-          defaultPath: suggestedName(file.presets.map((p) => p.name)),
+          defaultPath: exported.filename,
           filters: jsonFilter(await deps.language())
         })
         if (!path) return { path: null, count: 0 }
-        await writeFile(path, `${JSON.stringify(file, null, 2)}\n`, 'utf8')
-        return { path, count: file.presets.length }
+        await writeFile(path, exported.text, 'utf8')
+        return { path, count: exported.count }
       }
     }),
     defineOperation('presets:import', {
@@ -69,9 +93,11 @@ export function presetOperations(deps: {
         const st = await stat(path)
         if (!st.isFile() || st.size > MAX_PRESET_FILE_BYTES)
           throw new AppError('INVALID_PRESET_FILE', st.isFile() ? 'too-large' : 'not-a-file')
-        const result = await deps.presets.importPresets(await readFile(path, 'utf8'), {
+        const result = await importPresetsText(
+          deps.presets,
+          await readFile(path, 'utf8'),
           onConflict
-        })
+        )
         return { path, ...result }
       }
     })

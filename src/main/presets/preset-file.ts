@@ -1,11 +1,12 @@
 import { z } from 'zod'
 import type { Preset, PresetInput } from '../../shared/ipc-contract'
+import { MAX_PRESET_FILE_BYTES } from '../../shared/web-api'
 import { AppError } from '../errors'
 import { PresetInputSchema, type PresetData } from './preset.schema'
 
 export const PRESET_FILE_FORMAT = 'bakasub-presets'
 export const PRESET_FILE_VERSION = 1
-export const MAX_PRESET_FILE_BYTES = 1024 * 1024
+export { MAX_PRESET_FILE_BYTES }
 export const MAX_PRESETS_PER_FILE = 500
 
 /**

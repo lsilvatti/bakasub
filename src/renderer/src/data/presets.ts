@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query'
 import type { Preset, PresetImportResult, PresetInput } from '@shared/ipc-contract'
 import { unwrap } from '@renderer/lib/ipc'
+import { uploadPresetFile } from '@renderer/web/preset-import'
 import { qk } from './query-keys'
 
 export const usePresets = (): UseQueryResult<Preset[]> =>
@@ -44,6 +45,12 @@ export const useImportPresets = (): UseMutationResult<
   Error,
   'rename' | 'skip'
 > => usePresetMutation((onConflict) => unwrap(window.api.presets.import(onConflict)))
+
+export const useUploadPresets = (): UseMutationResult<
+  PresetImportResult,
+  Error,
+  { file: File; onConflict: 'rename' | 'skip' }
+> => usePresetMutation(({ file, onConflict }) => unwrap(uploadPresetFile(file, onConflict)))
 
 export const useExportPresets = (): UseMutationResult<
   { path: string | null; count: number },
