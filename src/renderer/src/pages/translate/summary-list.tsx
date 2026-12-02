@@ -38,7 +38,7 @@ export function SummaryList<S extends string>({
   return (
     <aside
       aria-labelledby={id}
-      className="grid grid-cols-[minmax(0,1fr)] content-start gap-3 rounded-xl border bg-card/92 p-4 lg:sticky lg:top-6"
+      className="grid grid-cols-[minmax(0,1fr)] content-start gap-3 rounded-md border bg-card/92 p-4 lg:sticky lg:top-6"
     >
       <h2 id={id} className="text-sm font-semibold">
         {title}

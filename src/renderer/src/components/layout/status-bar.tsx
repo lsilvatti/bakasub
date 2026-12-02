@@ -85,7 +85,7 @@ export function StatusBar(): React.JSX.Element {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(avg * 100)}
-          className="h-1.5 w-28 overflow-hidden rounded-full bg-muted"
+          className="h-1.5 w-28 overflow-hidden rounded-md bg-muted"
         >
           <div className="bg-brand h-full transition-all" style={{ width: `${avg * 100}%` }} />
         </div>

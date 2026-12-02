@@ -88,7 +88,7 @@ export function UpdateDialog({ router }: { router: AppRouter }): React.JSX.Eleme
         {shown.notes ? (
           <section aria-label={t('settings.about.dialogNotes')} className="grid gap-1.5">
             <h3 className="text-xs font-semibold">{t('settings.about.dialogNotes')}</h3>
-            <div className="max-h-60 overflow-y-auto rounded-md border bg-muted/30 p-3">
+            <div className="max-h-60 overflow-y-auto rounded-md bg-muted/30 p-3">
               <ReleaseNotes html={shown.notes} />
             </div>
           </section>

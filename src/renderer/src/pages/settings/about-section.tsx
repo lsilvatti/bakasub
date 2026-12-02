@@ -142,10 +142,7 @@ function UpdatePanel({
   )
 
   return (
-    <section
-      aria-label={t('settings.about.updates')}
-      className="grid gap-3 rounded-lg border bg-background/40 p-3"
-    >
+    <section aria-label={t('settings.about.updates')} className="grid gap-3 border-y py-3">
       {state === 'unsupported' ? (
         <>
           <p className="text-muted-foreground">

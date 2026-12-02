@@ -201,7 +201,7 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
             />
             <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
               <section
-                className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-4 rounded-xl border bg-card/92 p-5"
+                className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-4 rounded-md border bg-card/92 p-5"
                 aria-labelledby="batch-step"
               >
                 <h2

@@ -27,7 +27,7 @@ export function RangeSlider({
       onValueChange={(v) => onChange([v[0], v[1]])}
       className={cn('relative flex h-5 w-full touch-none items-center select-none', className)}
     >
-      <SliderPrimitive.Track className="relative h-1.5 grow overflow-hidden rounded-full bg-muted">
+      <SliderPrimitive.Track className="relative h-1.5 grow overflow-hidden rounded-md bg-muted">
         <SliderPrimitive.Range className="absolute h-full bg-linear-to-r from-primary to-violet" />
       </SliderPrimitive.Track>
       {labels.map((label) => (

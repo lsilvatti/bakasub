@@ -61,7 +61,7 @@ export function MediaPanel({
 
   return (
     <section
-      className="grid gap-4 rounded-xl border bg-card/92 p-5"
+      className="grid gap-4 rounded-md border bg-card/92 p-5"
       aria-labelledby="media-heading"
     >
       <h3 id="media-heading" className="sr-only">
@@ -73,10 +73,10 @@ export function MediaPanel({
             <img
               src={details.posterUrl}
               alt=""
-              className="aspect-[2/3] w-full rounded-lg object-cover shadow-lg ring-1 ring-black/20"
+              className="aspect-[2/3] w-full rounded-md object-cover shadow-lg ring-1 ring-black/20"
             />
           ) : (
-            <div className="grid aspect-[2/3] w-full place-items-center rounded-lg border border-dashed text-muted-foreground">
+            <div className="grid aspect-[2/3] w-full place-items-center rounded-md border border-dashed text-muted-foreground">
               {identify.isPending ? (
                 <span className="size-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
               ) : (
@@ -125,7 +125,7 @@ export function MediaPanel({
                   {details.genres.map((g) => (
                     <li
                       key={g}
-                      className="rounded-full bg-secondary px-2 py-0.5 text-xs text-muted-foreground"
+                      className="rounded-md bg-secondary px-2 py-0.5 text-xs text-muted-foreground"
                     >
                       {g}
                     </li>
@@ -180,7 +180,7 @@ function NoKey(): React.JSX.Element {
   const save = useSetTmdbKey()
   const [open, setOpen] = useState(false)
   return (
-    <section className="grid gap-3 rounded-xl border border-dashed bg-card/92 p-4">
+    <section className="grid gap-3 rounded-md border border-dashed bg-card/92 p-4">
       <p className="flex items-start gap-2 text-sm text-muted-foreground">
         <Film className="mt-0.5 size-4 shrink-0" />
         {t('media.noKey')}

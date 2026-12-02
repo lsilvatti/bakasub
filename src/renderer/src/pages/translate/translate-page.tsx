@@ -202,7 +202,7 @@ export function TranslatePage({
             ref={stepTitle}
             tabIndex={-1}
             aria-label={created?.source}
-            className="mx-auto w-full max-w-3xl rounded-xl border bg-card/92 p-5"
+            className="mx-auto w-full max-w-3xl rounded-md border bg-card/92 p-5"
           >
             <JobDetail
               id={jobId}
@@ -254,7 +254,7 @@ export function TranslatePage({
                 ) : null}
 
                 <section
-                  className="grid gap-4 rounded-xl border bg-card/92 p-5"
+                  className="grid gap-4 rounded-md border bg-card/92 p-5"
                   aria-labelledby="translate-step"
                 >
                   <h2

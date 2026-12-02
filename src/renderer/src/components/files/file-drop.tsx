@@ -61,7 +61,7 @@ export function FileDrop({
         onDrop={onDrop}
         // Centred on purpose: it is a drop target, not running text.
         className={cn(
-          'grid place-items-center gap-2 rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors',
+          'grid place-items-center gap-2 rounded-md border-2 border-dashed px-6 py-10 text-center transition-colors',
           over ? 'border-primary bg-primary-soft/40' : 'border-border bg-background/30'
         )}
       >

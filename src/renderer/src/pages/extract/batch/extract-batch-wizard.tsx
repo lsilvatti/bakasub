@@ -108,7 +108,7 @@ export function ExtractBatchWizard({
           ref={stepTitle}
           tabIndex={-1}
           aria-label={t('extractBatch.title')}
-          className="grid grid-cols-[minmax(0,1fr)] min-w-0 rounded-xl border bg-card/92 p-5"
+          className="grid grid-cols-[minmax(0,1fr)] min-w-0 rounded-md border bg-card/92 p-5"
         >
           <SimpleBatchRun
             id={batchId}
@@ -131,7 +131,7 @@ export function ExtractBatchWizard({
             onGo={go}
           />
           <section
-            className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-4 rounded-xl border bg-card/92 p-5"
+            className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-4 rounded-md border bg-card/92 p-5"
             aria-labelledby="eb-step"
           >
             <h2 ref={stepTitle} tabIndex={-1} id="eb-step" className="text-base font-semibold">
@@ -195,10 +195,7 @@ export function ExtractBatchWizard({
             ) : null}
 
             {failure ? (
-              <div
-                role="alert"
-                className="grid gap-1 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm"
-              >
+              <div role="alert" className="grid gap-1 border-l-2 border-destructive pl-3 text-sm">
                 <p className="font-medium text-destructive">
                   {t('extractBatch.error.item', { file: failure.file })}
                 </p>

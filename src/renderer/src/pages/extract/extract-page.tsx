@@ -69,7 +69,7 @@ export function ExtractPage({
         <p className="text-sm text-muted-foreground">{t('extractPage.body')}</p>
       </div>
       {jobId ? (
-        <section className="rounded-xl border bg-card/92 p-5">
+        <section className="rounded-md border bg-card/92 p-5">
           <JobDetail
             id={jobId}
             showQueueLink
@@ -81,7 +81,7 @@ export function ExtractPage({
           />
         </section>
       ) : (
-        <section className="grid gap-5 rounded-xl border bg-card/92 p-5">
+        <section className="grid gap-5 rounded-md border bg-card/92 p-5">
           <div className="grid gap-2">
             <h2 className="text-sm font-medium">{t('extractPage.video')}</h2>
             <FileDrop

@@ -62,7 +62,7 @@
     @apply grid list-disc gap-1 pl-5;
   }
   .guide code {
-    @apply rounded bg-muted px-1 py-0.5 text-[0.85em];
+    @apply rounded-md bg-muted px-1 py-0.5 text-[0.85em];
   }
   .guide table {
     @apply w-full border-collapse text-xs;

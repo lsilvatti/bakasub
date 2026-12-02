@@ -62,7 +62,7 @@ export function AdvancedSection(): React.JSX.Element {
         <GuideDialog id="openrouter-limits" label={t('guides.openrouter-limits')} />
       </div>
 
-      <div className="rounded-lg border bg-background/40 p-3 text-sm">
+      <div className="border-y py-2 text-sm">
         <span className="font-medium">{t('settings.advanced.quota')}: </span>
         {quota && quota.used !== null ? (
           t('settings.advanced.quotaValue', { used: quota.used, limit: quota.limit })
@@ -194,7 +194,7 @@ function ParallelSettings(): React.JSX.Element {
   const starved = wanted !== null && paid !== undefined && jobs! > 1 && wanted > paid
 
   return (
-    <section aria-labelledby="parallel-title" className="grid gap-1 rounded-lg border p-3">
+    <section aria-labelledby="parallel-title" className="grid gap-1 border-t pt-3">
       <h3 id="parallel-title" className="text-sm font-semibold">
         {t('settings.advanced.parallel')}
       </h3>

@@ -51,7 +51,7 @@ export function ExtractFilesStep({
         <p className="text-sm text-warning">{t('mp4.noTextBatch')}</p>
       ) : null}
       {skipped.length ? (
-        <details className="rounded-lg border bg-background/30 p-3 text-sm">
+        <details className="border-t pt-3 text-sm">
           <summary className="cursor-pointer text-muted-foreground">
             {t('batch.issues.out', { count: skipped.length })}
           </summary>

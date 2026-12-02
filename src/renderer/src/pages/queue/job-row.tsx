@@ -73,7 +73,7 @@ export const JobRow = memo(function JobRow({
             e.stopPropagation()
             onSelect(job.id)
           }}
-          className="grid w-full min-w-0 rounded-sm text-left"
+          className="grid w-full min-w-0 rounded-md text-left"
         >
           <span className={cn('truncate text-xs', media ? 'text-violet' : 'text-muted-foreground')}>
             {headline}

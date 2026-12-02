@@ -117,7 +117,7 @@ export function LogsPage(): React.JSX.Element {
       </div>
 
       <div
-        className="min-h-0 flex-1 overflow-y-auto rounded-xl border bg-card/92 data text-xs"
+        className="min-h-0 flex-1 overflow-y-auto rounded-md border bg-card/92 data text-xs"
         role="log"
         aria-live="off"
       >

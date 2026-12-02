@@ -48,13 +48,10 @@ export function ExternalSubtitle({
 
   return (
     <div
-      className={cn(
-        'grid gap-3',
-        prominent ? 'rounded-lg border border-warning/40 bg-warning/5 p-4' : 'border-t pt-4'
-      )}
+      className={cn('grid gap-3', prominent ? 'border-t border-warning/40 pt-4' : 'border-t pt-4')}
     >
       {value ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary bg-primary-soft/40 px-3 py-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-primary bg-primary-soft/40 px-3 py-2 text-sm">
           {value.origin === 'file' ? (
             <FileText className="size-4 shrink-0" />
           ) : (

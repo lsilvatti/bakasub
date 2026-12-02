@@ -35,7 +35,7 @@ export function CacheSection(): React.JSX.Element {
   return (
     <div className="grid gap-4">
       <p className="max-w-[65ch] text-sm text-muted-foreground">{t('settings.cache.body')}</p>
-      <div className="flex items-center gap-4 rounded-lg border bg-background/40 p-4">
+      <div className="flex items-center gap-4 border-y py-3">
         <Database aria-hidden className="size-6 text-muted-foreground" />
         {stats ? (
           stats.rows === 0 ? (

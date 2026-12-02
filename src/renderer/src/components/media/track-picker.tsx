@@ -81,7 +81,7 @@ export function TrackPicker({
               disabled={disabled}
               onClick={() => toggle(tr.id)}
               className={cn(
-                'flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm disabled:opacity-45',
+                'flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-left text-sm disabled:opacity-45',
                 selected ? 'border-primary bg-primary-soft/40' : 'bg-background/40 hover:bg-accent'
               )}
             >
@@ -89,7 +89,7 @@ export function TrackPicker({
                 <span
                   aria-hidden
                   className={cn(
-                    'grid size-4 place-items-center rounded-[4px] border',
+                    'grid size-4 place-items-center rounded-md border',
                     selected && 'border-primary bg-primary text-primary-foreground'
                   )}
                 >

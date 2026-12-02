@@ -199,7 +199,7 @@ function RangeTrack({
     <span aria-hidden data-testid="range-track" className={cn('relative block h-1.5', className)}>
       <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border" />
       <span
-        className="absolute inset-y-0 rounded-full bg-muted-foreground/30"
+        className="absolute inset-y-0 rounded-md bg-muted-foreground/30"
         style={{ left: at(band.min), width: `calc(${at(band.max)} - ${at(band.min)})` }}
       />
       {value !== null ? (

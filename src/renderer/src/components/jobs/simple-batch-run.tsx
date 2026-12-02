@@ -80,7 +80,7 @@ export function SimpleBatchRun({
         <h3 id="eb-run-files" className="text-sm font-semibold">
           {t('batch.detail.files')}
         </h3>
-        <ul className="grid grid-cols-[minmax(0,1fr)] min-w-0 divide-y rounded-lg border">
+        <ul className="grid grid-cols-[minmax(0,1fr)] min-w-0 divide-y border-y">
           {jobs.map((j) => (
             <li key={j.id} className="min-w-0">
               <FileRow job={j} />

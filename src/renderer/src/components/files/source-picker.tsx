@@ -63,7 +63,7 @@ export function SourcePicker({
         onDragLeave={() => setOver(false)}
         onDrop={onDrop}
         className={cn(
-          'grid place-items-center gap-3 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors',
+          'grid place-items-center gap-3 rounded-md border-2 border-dashed px-6 py-8 text-center transition-colors',
           over ? 'border-primary bg-primary-soft/40' : 'border-border bg-background/30'
         )}
       >

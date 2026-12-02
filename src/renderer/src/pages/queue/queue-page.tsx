@@ -102,7 +102,7 @@ export function QueuePage(): React.JSX.Element {
                       className={cn(
                         'data ml-1',
                         f === 'attention' &&
-                          'rounded-full bg-warning/15 px-1.5 py-0.5 font-semibold text-warning'
+                          'rounded-md bg-warning/15 px-1.5 py-0.5 font-semibold text-warning'
                       )}
                     >
                       {count}
@@ -170,7 +170,7 @@ export function QueuePage(): React.JSX.Element {
         >
           <Backdrop url={current.media?.backdropUrl} />
           <div className="relative p-3">
-            <div className="rounded-xl border bg-card/92 p-4">
+            <div className="rounded-md border bg-card/92 p-4">
               <div className="mb-2 flex justify-end">
                 <Button variant="ghost" size="sm" onClick={() => select(undefined)}>
                   <X />

@@ -81,7 +81,7 @@ export function NamePreview({
   return (
     <section
       aria-label={t('translate.output.previewLabel')}
-      className="grid min-w-0 gap-1.5 rounded-md border bg-background/30 px-3 py-2"
+      className="grid min-w-0 gap-1.5 border-y py-2"
     >
       <span className="text-xs text-muted-foreground">
         {example

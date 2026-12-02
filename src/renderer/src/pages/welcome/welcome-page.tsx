@@ -152,7 +152,7 @@ export function WelcomePage(): React.JSX.Element {
         </aside>
 
         <section
-          className="grid content-start gap-4 rounded-xl border bg-card/92 p-5 shadow-xl"
+          className="grid content-start gap-4 rounded-md border bg-card/92 p-5 shadow-xl"
           aria-labelledby="welcome-step"
         >
           <div className="grid gap-1">

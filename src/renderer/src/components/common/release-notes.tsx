@@ -57,7 +57,7 @@ export function ReleaseNotes({ html }: { html: string }): React.JSX.Element {
   return (
     <div
       data-testid="release-notes"
-      className="grid gap-2 text-xs text-muted-foreground [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_h4]:font-semibold [&_h4]:text-foreground [&_li]:ml-4 [&_ol]:list-decimal [&_pre]:overflow-x-auto [&_pre]:rounded [&_pre]:bg-muted [&_pre]:p-2 [&_ul]:list-disc"
+      className="grid gap-2 text-xs text-muted-foreground [&_code]:rounded-md [&_code]:bg-muted [&_code]:px-1 [&_h4]:font-semibold [&_h4]:text-foreground [&_li]:ml-4 [&_ol]:list-decimal [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-2 [&_ul]:list-disc"
     >
       {sanitizeNotes(html)}
     </div>

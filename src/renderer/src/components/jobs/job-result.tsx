@@ -154,11 +154,11 @@ export function FailedLines({ lines }: { lines: readonly FailedLine[] }): React.
         <AlertTriangle className="size-4 shrink-0" />
         {t('jobs.untranslated', { count: lines.length })}
       </summary>
-      <ul className="mt-2 grid max-h-64 gap-1 overflow-y-auto rounded-md border bg-background/40 p-1.5">
+      <ul className="mt-2 grid max-h-64 gap-1 overflow-y-auto">
         {lines.map((l) => (
           <li
             key={l.cueId}
-            className="grid min-w-0 gap-0.5 rounded px-2 py-1.5 text-xs odd:bg-muted/40"
+            className="grid min-w-0 gap-0.5 rounded-md px-2 py-1.5 text-xs odd:bg-muted/40"
           >
             <span className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
               {l.location ? (

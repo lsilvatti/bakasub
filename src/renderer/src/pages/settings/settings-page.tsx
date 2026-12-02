@@ -39,7 +39,7 @@ export function SettingsPage(): React.JSX.Element {
           ))}
         </TabsList>
         {TABS.map(([id, Section]) => (
-          <TabsContent key={id} value={id} className="rounded-xl border bg-card/92 p-5">
+          <TabsContent key={id} value={id} className="rounded-md border bg-card/92 p-5">
             <Section />
           </TabsContent>
         ))}

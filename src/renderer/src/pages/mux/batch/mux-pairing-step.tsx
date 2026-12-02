@@ -55,7 +55,7 @@ export function MuxPairingStep({
       {view.unresolved.length ? (
         <section
           aria-labelledby="mb-unresolved"
-          className="grid grid-cols-[minmax(0,1fr)] gap-2 rounded-lg border border-warning/50 bg-warning/5 p-3"
+          className="grid grid-cols-[minmax(0,1fr)] gap-2 border-t border-warning/50 pt-3"
         >
           <h3 id="mb-unresolved" className="text-sm font-semibold text-warning">
             {t('muxBatch.pairing.unresolved', { count: view.unresolved.length })}
@@ -109,7 +109,7 @@ export function MuxPairingStep({
       </section>
 
       {bare.length || leftOut.length || view.ignored.length ? (
-        <details className="rounded-lg border bg-background/30 p-3 text-sm">
+        <details className="border-t pt-3 text-sm">
           <summary className="cursor-pointer text-muted-foreground">
             {t('muxBatch.pairing.out', {
               count: bare.length + leftOut.length + view.ignored.length
@@ -204,7 +204,7 @@ function VideoCard({
       summary={t('muxBatch.pairing.count', { count: r.subs.length })}
       defaultOpen={defaultOpen}
     >
-      <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
+      <ul className="grid grid-cols-[minmax(0,1fr)] divide-y">
         {r.subs.map((s) => (
           <SubRow
             key={s.file.path}
@@ -259,7 +259,7 @@ function SubRow({
   const langs = [...new Set([s.language, 'und', ...TARGET_LANGUAGES].filter(Boolean))]
   return (
     <li
-      className={`grid gap-2 rounded-md border bg-background/40 p-2.5 ${failed ? 'border-destructive/60' : ''}`}
+      className={`grid gap-2 py-2.5 first:pt-0 last:pb-0 ${failed ? 'border-l-2 border-destructive pl-2' : ''}`}
     >
       <div className="flex items-center gap-2">
         {failed ? <OctagonAlert className="size-4 shrink-0 text-destructive" aria-hidden /> : null}

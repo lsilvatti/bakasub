@@ -22,7 +22,7 @@ export function Sidebar(): React.JSX.Element {
         {/* Translate is the core of the app: on its own and larger. It is outlined only while active, so the sidebar has one highlight. */}
         <Link
           to={`/${main.page}`}
-          className="group flex items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 text-[15px] font-semibold text-foreground transition-colors hover:bg-accent"
+          className="group flex items-center gap-3 rounded-md border border-transparent px-3 py-2.5 text-[15px] font-semibold text-foreground transition-colors hover:bg-accent"
           activeProps={{
             className: 'border-primary/60 bg-linear-to-r from-primary-soft/70 to-transparent'
           }}
@@ -72,7 +72,7 @@ export function Sidebar(): React.JSX.Element {
                 {page === 'queue' && queueBadge > 0 && (
                   <span
                     className={cn(
-                      'rounded-full px-1.5 text-[11px]',
+                      'rounded-md px-1.5 text-[11px]',
                       counts.awaiting
                         ? 'bg-warning/20 text-warning'
                         : 'bg-secondary text-muted-foreground'

@@ -96,7 +96,7 @@ export function PresetsPage(): React.JSX.Element {
             )}
           </section>
         </aside>
-        <section className="rounded-xl border bg-card/92 p-5">
+        <section className="rounded-md border bg-card/92 p-5">
           {selected === NEW || current ? (
             <PresetEditor
               key={editing}

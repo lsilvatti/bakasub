@@ -142,20 +142,20 @@ export function Issues({
   return (
     <section
       aria-labelledby="batch-issues"
-      className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-lg border border-warning/40 bg-warning/5 p-3"
+      className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t border-warning/40 pt-3"
     >
       <h3 id="batch-issues" className="flex items-center gap-2 text-sm font-semibold text-warning">
         <AlertTriangle className="size-4" />
         {t('batch.issues.title', { count: list.length })}
       </h3>
-      <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
+      <ul className="grid grid-cols-[minmax(0,1fr)] divide-y">
         {list.map((i) => {
           const r = ctx.rows[i]
           const series = workOf(ctx.grouping, r)?.ref?.kind === 'series'
           return (
             <li
               key={r.item.path}
-              className="grid grid-cols-[minmax(0,1fr)] gap-2 rounded-md border bg-background/40 p-3"
+              className="grid grid-cols-[minmax(0,1fr)] gap-2 py-3 first:pt-0 last:pb-0"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="min-w-0 flex-1 text-sm break-all">{r.item.relPath}</span>
@@ -197,7 +197,7 @@ export function LeftOut({ ctx }: { ctx: BatchCtx }): React.JSX.Element | null {
       {hasMp4WithoutText(list.map((i) => ctx.rows[i].item)) ? (
         <p className="text-sm text-warning">{t('mp4.noTextBatch')}</p>
       ) : null}
-      <details className="rounded-lg border bg-background/30 p-3 text-sm">
+      <details className="border-t pt-3 text-sm">
         <summary className="cursor-pointer text-muted-foreground">
           {t('batch.issues.out', { count: list.length })}
         </summary>
@@ -248,12 +248,12 @@ export function Collapsible({
 }): React.JSX.Element {
   const [open, setOpen] = useState(!!defaultOpen)
   return (
-    <article className="rounded-lg border bg-background/30">
+    <article className="border-b last:border-b-0">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-3 p-3 text-left"
+        className="flex w-full items-center gap-3 py-3 text-left"
       >
         <span className="grid grid-cols-[minmax(0,1fr)] min-w-0 flex-1 gap-0.5">
           <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
@@ -267,7 +267,7 @@ export function Collapsible({
         <ChevronDown className={cn('size-4 shrink-0 transition-transform', open && 'rotate-180')} />
       </button>
       {open ? (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t p-3">{children}</div>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t py-3">{children}</div>
       ) : null}
     </article>
   )

@@ -90,10 +90,10 @@ export function TitleSearch({
                     <img
                       src={r.posterUrl}
                       alt=""
-                      className="aspect-[2/3] w-8 shrink-0 rounded object-cover"
+                      className="aspect-[2/3] w-8 shrink-0 rounded-md object-cover"
                     />
                   ) : (
-                    <span className="aspect-[2/3] w-8 shrink-0 rounded bg-muted" />
+                    <span className="aspect-[2/3] w-8 shrink-0 rounded-md bg-muted" />
                   )}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{r.title}</span>

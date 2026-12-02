@@ -70,7 +70,7 @@ export function MuxPage({ onSwitchMode }: { onSwitchMode?: () => void } = {}): R
     return (
       <div className="mx-auto grid max-w-3xl gap-5 px-6 py-7">
         <h1 className="text-xl font-semibold tracking-tight">{t('pages.mux.title')}</h1>
-        <section className="rounded-xl border bg-card/92 p-5">
+        <section className="rounded-md border bg-card/92 p-5">
           <JobDetail
             id={jobId}
             showQueueLink
@@ -90,7 +90,7 @@ export function MuxPage({ onSwitchMode }: { onSwitchMode?: () => void } = {}): R
         <h1 className="text-xl font-semibold tracking-tight">{t('pages.mux.title')}</h1>
         <p className="text-sm text-muted-foreground">{t('muxPage.body')}</p>
       </div>
-      <section className="grid gap-5 rounded-xl border bg-card/92 p-5">
+      <section className="grid gap-5 rounded-md border bg-card/92 p-5">
         <div className="grid gap-2">
           <h2 className="text-sm font-medium">{t('muxPage.video')}</h2>
           <FileDrop path={source} accept={['video']} onFile={setSource} />
@@ -101,11 +101,11 @@ export function MuxPage({ onSwitchMode }: { onSwitchMode?: () => void } = {}): R
           {rows.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t('muxPage.empty')}</p>
           ) : null}
-          <ul className="grid gap-2">
+          <ul className="grid divide-y">
             {rows.map((r) => {
               const file = r.path.split(/[\\/]/).pop() ?? r.path
               return (
-                <li key={r.path} className="grid gap-2 rounded-lg border bg-background/40 p-3">
+                <li key={r.path} className="grid gap-2 py-3 first:pt-0 last:pb-0">
                   <div className="flex items-center gap-2">
                     <span className="data min-w-0 flex-1 truncate text-sm font-medium">{file}</span>
                     <Button

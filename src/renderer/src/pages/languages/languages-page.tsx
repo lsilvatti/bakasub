@@ -15,7 +15,7 @@ export function LanguagesPage(): React.JSX.Element {
         <h1 className="text-xl font-semibold tracking-tight">{t('pages.languages.title')}</h1>
         <p className="max-w-[65ch] text-sm text-muted-foreground">{t('languagesPage.body')}</p>
       </div>
-      <div className="rounded-xl border bg-card/92 p-4">
+      <div className="rounded-md border bg-card/92 p-4">
         <LanguagePicker value={langs.value} onChange={langs.onChange} disabled={!langs.ready} />
       </div>
     </div>

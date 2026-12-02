@@ -44,7 +44,7 @@ export function BatchRun({
       ref={sectionRef}
       tabIndex={-1}
       aria-label={t('batch.detail.label')}
-      className="mx-auto grid grid-cols-[minmax(0,1fr)] w-full max-w-3xl min-w-0 rounded-xl border bg-card/92 p-5"
+      className="mx-auto grid grid-cols-[minmax(0,1fr)] w-full max-w-3xl min-w-0 rounded-md border bg-card/92 p-5"
     >
       <BatchDetail id={id} jobs={jobs} phase={phase} onAnother={onAnother} />
     </section>

@@ -95,7 +95,7 @@ export function MuxBatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): 
           ref={stepTitle}
           tabIndex={-1}
           aria-label={t('muxBatch.title')}
-          className="grid grid-cols-[minmax(0,1fr)] min-w-0 rounded-xl border bg-card/92 p-5"
+          className="grid grid-cols-[minmax(0,1fr)] min-w-0 rounded-md border bg-card/92 p-5"
         >
           <SimpleBatchRun
             id={batchId}
@@ -118,7 +118,7 @@ export function MuxBatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): 
             onGo={go}
           />
           <section
-            className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-4 rounded-xl border bg-card/92 p-5"
+            className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-4 rounded-md border bg-card/92 p-5"
             aria-labelledby="mb-step"
           >
             <h2 ref={stepTitle} tabIndex={-1} id="mb-step" className="text-base font-semibold">
@@ -211,10 +211,7 @@ export function MuxBatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): 
             ) : null}
 
             {failure ? (
-              <div
-                role="alert"
-                className="grid gap-1 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm"
-              >
+              <div role="alert" className="grid gap-1 border-l-2 border-destructive pl-3 text-sm">
                 <p className="font-medium text-destructive">
                   {t('muxBatch.error.item', { file: failure.file })}
                 </p>

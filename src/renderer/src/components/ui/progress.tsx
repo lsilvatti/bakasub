@@ -10,7 +10,7 @@ export function Progress({
   return (
     <ProgressPrimitive.Root
       value={value}
-      className={cn('relative h-2 w-full overflow-hidden rounded-full bg-muted', className)}
+      className={cn('relative h-2 w-full overflow-hidden rounded-md bg-muted', className)}
       {...props}
     >
       <ProgressPrimitive.Indicator

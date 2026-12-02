@@ -119,7 +119,7 @@ export function ExtractTracksStep({
       </section>
 
       {left.length ? (
-        <details className="rounded-lg border bg-background/30 p-3 text-sm">
+        <details className="border-t pt-3 text-sm">
           <summary className="cursor-pointer text-muted-foreground">
             {t('batch.issues.out', { count: left.length })}
           </summary>

@@ -149,7 +149,7 @@ export function PresetPicker({
         </Select>
       </Field>
       {preset ? (
-        <dl className="grid gap-x-6 gap-y-1 rounded-md border bg-background/40 p-3 text-xs sm:grid-cols-[auto_1fr]">
+        <dl className="grid gap-x-6 gap-y-1 border-y py-2 text-xs sm:grid-cols-[auto_1fr]">
           <dt className="text-muted-foreground">{t('translate.preset.mediaType')}</dt>
           <dd className="flex gap-2">
             {mediaTypeLabel(preset.mediaType, t)}

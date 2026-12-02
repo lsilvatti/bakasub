@@ -45,7 +45,7 @@ export function StepBar<S extends string>({
                 aria-current={active ? 'step' : undefined}
                 onClick={() => onGo(s)}
                 className={cn(
-                  'flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm transition-colors disabled:cursor-default',
+                  'flex items-center gap-2 rounded-md px-3.5 py-1.5 text-sm transition-colors disabled:cursor-default',
                   // Only steps still ahead are dimmed: the current and done ones stay legible.
                   !active && !ok && 'disabled:opacity-40',
                   active
