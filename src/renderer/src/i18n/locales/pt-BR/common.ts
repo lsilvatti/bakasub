@@ -575,6 +575,7 @@ export const common: LocaleShape<typeof en> = {
     lines_other: '{{done, number}} de {{count, number}} falas',
     cached_one: '{{count, number}} do cache',
     cached_other: '{{count, number}} do cache',
+    progressLabel: 'Andamento da tradução',
     eta: {
       lessThanMinute: 'menos de 1 min',
       minutes_one: 'cerca de {{count, number}} min',

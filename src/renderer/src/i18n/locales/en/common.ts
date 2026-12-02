@@ -571,6 +571,7 @@ export const common = {
     lines_other: '{{done, number}} of {{count, number}} lines',
     cached_one: '{{count, number}} from the cache',
     cached_other: '{{count, number}} from the cache',
+    progressLabel: 'Translation progress',
     eta: {
       lessThanMinute: 'under 1 min',
       minutes_one: 'about {{count, number}} min',
