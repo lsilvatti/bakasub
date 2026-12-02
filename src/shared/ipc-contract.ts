@@ -1053,12 +1053,13 @@ export interface CoverageReport {
 
 /** Pedaço de uma fala da prévia: texto, tag de formatação (`{\an8}`, `<i>`) ou quebra de linha. */
 export interface PreflightSamplePart {
+  /** `tag` só em jobs antigos; hoje o Main grava só texto e quebras. */
   kind: 'text' | 'tag' | 'break'
   /** Controles visíveis; o conjunto de todos os pedaços tem no máximo 120 caracteres. */
   text: string
 }
 
-/** Uma das 3 a 4 falas reais, entre as que vão à IA, mostradas na confirmação de custo. */
+/** A fala real, entre as que vão à IA, desenhada como legenda na confirmação de custo. */
 export interface PreflightSampleLine {
   cueId: number
   /** Linha (1-based) onde a fala começa no arquivo. */

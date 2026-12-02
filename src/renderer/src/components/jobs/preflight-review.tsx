@@ -18,7 +18,7 @@ import { LineFunnelList } from './line-funnel'
 import { lineFunnel } from './line-funnel-counts'
 import { MediaUnavailable, PromptSummary } from './prompt-summary'
 import { ReviewDetails } from './review-details'
-import { SampleLines } from './sample-lines'
+import { SubtitleStill } from './subtitle-still'
 import { Warning } from './warning'
 
 /**
@@ -36,13 +36,14 @@ export function PreflightReview({
   onMemory,
   disabled,
   recalculating = false,
-  logsJobId
+  logsJobId,
+  backdropUrl
 }: {
   estimate: PreflightEstimate
   coverage: CoverageReport
   /** What goes into the system prompt; `null` for jobs created before it was recorded. */
   prompt?: Prompt | null
-  /** A few real lines that go to the AI; absent for jobs created before it was recorded. */
+  /** A real line that goes to the AI, shown as a subtitle; absent on jobs created before it. */
   sample?: readonly PreflightSampleLine[]
   /** Subtitle file to check for encoding and parser warnings (not available for videos). */
   inspectPath?: string
@@ -56,6 +57,8 @@ export function PreflightReview({
   /** A new estimate is on its way: `estimate` is the one it replaces. */
   recalculating?: boolean
   logsJobId?: string
+  /** The title's artwork behind that line. */
+  backdropUrl?: string
 }): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const kind = costKind(e)
@@ -90,7 +93,7 @@ export function PreflightReview({
         />
       ) : null}
 
-      {free || recalculating ? null : <SampleLines sample={sample} />}
+      {free || recalculating ? null : <SubtitleStill sample={sample} backdropUrl={backdropUrl} />}
 
       {syncRisk ? <SyncWarning risk={syncRisk} /> : null}
       {!free && prompt?.media.unavailable ? (

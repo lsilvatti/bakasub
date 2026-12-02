@@ -744,7 +744,7 @@ export const common = {
     lineRetry_other:
       'Only these {{count, number}} lines go to the AI. The rest of the file stays as it is.',
     recalculating: 'Recalculating the cost…',
-    sample: 'Lines from your file that go to the AI',
+    sample: 'A line from your file',
     skipCache: 'Translate again without the cache',
     useCache: 'Use the cache',
     cacheSkipped: 'Cache ignored',

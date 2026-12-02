@@ -79,6 +79,7 @@ export function JobReview({
           disabled={changing}
           recalculating={recalculating}
           logsJobId={job.id}
+          backdropUrl={job.media?.backdropUrl}
         />
       ) : error ? (
         <p role="alert" className="text-sm text-destructive">

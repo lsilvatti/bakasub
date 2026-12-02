@@ -14,6 +14,7 @@ import type {
   MediaDetails,
   ModelSummary,
   PreflightEstimate,
+  PreflightSampleLine,
   Preset,
   PromptSummary,
   PublicSettings
@@ -298,6 +299,20 @@ const jobs: Job[] = [
   })
 ]
 
+/** The line the cost review draws as a subtitle (`preflight/sample.ts` picks one). */
+const sample: PreflightSampleLine[] = [
+  {
+    cueId: 118,
+    line: 140,
+    startMs: 612_030,
+    parts: [
+      { kind: 'text', text: 'The last train leaves at midnight.' },
+      { kind: 'break', text: '⏎' },
+      { kind: 'text', text: "If we miss it, we're stuck here till spring." }
+    ]
+  }
+]
+
 const estimate: PreflightEstimate = {
   model: {
     id: 'google/gemini-2.5-flash',
@@ -555,7 +570,7 @@ const api: BakaSubApi = {
     clearCompleted: () => ok({ removed: [] }),
     confirm: (id) => ok(jobs.find((j) => j.id === id)!),
     dismissConsistency: (id) => ok(jobs.find((j) => j.id === id)!),
-    preflight: () => ok({ estimate, coverage, prompt })
+    preflight: () => ok({ estimate, coverage, prompt, sample })
   },
   files: {
     inspect: () =>
