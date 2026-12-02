@@ -29,13 +29,22 @@ Windows x64, Linux x64 and Docker (`linux/amd64`) · [GPL-3.0](./LICENSE) · [We
 
 Download the latest version from the [Releases page](https://github.com/lsilvatti/bakasub/releases):
 
-| System  | File / Image                | Notes                                                                                                                                                                 |
-| ------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows | `bakasub-<v>-setup.exe`     | Windows may show a SmartScreen warning because the installer is not code-signed. Choose "More info" → "Run anyway".                                                   |
-| Linux   | `bakasub-<v>.AppImage`      | `chmod +x bakasub-<v>.AppImage`, then run it. Automatic updates only work with the AppImage.                                                                          |
-| Docker  | `ghcr.io/lsilvatti/bakasub` | `linux/amd64` headless server with the web UI and read-only dashboard API. See [`docs/docker.md`](./docs/docker.md) and [`docker-compose.yml`](./docker-compose.yml). |
+| System  | File / Image                                                                               | Notes                                                                                                                                                                                                                              |
+| ------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows | `bakasub-<v>-setup.exe`                                                                    | Windows may show a SmartScreen warning because the installer is not code-signed. Choose "More info" → "Run anyway".                                                                                                                |
+| Linux   | `bakasub-<v>.AppImage`                                                                     | `chmod +x bakasub-<v>.AppImage`, then run it. Automatic updates only work with the AppImage.                                                                                                                                       |
+| Docker  | [`ghcr.io/lsilvatti/bakasub`](https://github.com/lsilvatti/bakasub/pkgs/container/bakasub) | `linux/amd64` headless server with the web UI and read-only dashboard API. See the [Docker guide](https://bakasub.silvatti.com.br/docker/), [`docs/docker.md`](./docs/docker.md) and [`docker-compose.yml`](./docker-compose.yml). |
 
 You can check a download against `SHA256SUMS.txt` from the same release.
+
+### Docker & server mode
+
+BakaSub also runs headless via [`src/server/`](./src/server/) (Fastify HTTP + SSE serving the same React UI without Electron) and ships as a `linux/amd64` image with `ffmpeg` and `mkvtoolnix` pre-installed (`BAKASUB_SIDECARS=system`):
+
+- **Volumes:** mount `/data` on **local disk** (never NFS/SMB, because SQLite WAL requires POSIX locking) and mount your media folders at `/media` and `/output` (`BAKASUB_MEDIA_DIRS`).
+- **Environment & encryption:** set `BAKASUB_ADMIN_TOKEN` for web UI login (or read the generated token from first-boot logs) and `BAKASUB_MASTER_KEY` / `BAKASUB_MASTER_KEY_FILE` (min. 16 chars) to encrypt stored API keys inside `bakasub.db`.
+- **Auth & dashboard API:** web UI routes use an `HttpOnly` session cookie (`bakasub_session`), while `/api/v1/{health,stats,jobs}` accepts a read-only `bsk_…` key generated in **Settings → Keys** (for integrations such as [Homepage](https://gethomepage.dev) `customapi`). See [`docs/docker.md`](./docs/docker.md), [`docs/server.md`](./docs/server.md) and [`docs/api.md`](./docs/api.md).
+- **From source:** `npm run build && npm run build:server`, then `npm run start:server`.
 
 ## Getting started
 

@@ -20,6 +20,16 @@ npm run build:all
 - `scripts/ensure-native-targets.mjs` installs the other platform's `@libsql/*` package with `--no-save --force` (npm only installs the host's optional dependencies). Rerun after a clean `npm install`; it is part of the `build:*` scripts.
 - `scripts/build-win-docker.sh` runs `electron-builder --win` inside `electronuserland/builder:wine` with a cache volume (`bakasub-ebcache`).
 
+### Headless server & Docker (`linux/amd64`)
+
+```bash
+npm run build && npm run build:server   # out/renderer/ + out/server/index.mjs
+docker build -t bakasub:local .         # multi-stage debian:forky-slim image
+```
+
+- `src/server/` is bundled via `vite.server.config.mts` into `out/server/index.mjs` (no `electron` imports).
+- The image bakes in `BAKASUB_HOST=0.0.0.0`, `BAKASUB_PORT=8080`, `BAKASUB_DATA_DIR=/data`, and `BAKASUB_SIDECARS=system` (with `ffmpeg` and `mkvtoolnix` installed via `apt`). Runtime secrets and mounts (`BAKASUB_ADMIN_TOKEN`, `BAKASUB_MASTER_KEY` / `BAKASUB_MASTER_KEY_FILE`, `BAKASUB_MEDIA_DIRS`) are configured via environment variables or `docker-compose.yml` ([`docker.md`](./docker.md), [`server.md`](./server.md), [`api.md`](./api.md)).
+
 ## Icons
 
 `resources/icon.svg` is the only source. `npm run icons` (`scripts/build-icons.sh`, needs librsvg and ImageMagick) regenerates `resources/icon.png` (512 px, the Linux window icon: Electron's `nativeImage` cannot read SVG), `build/icon.png` (1024 px) and `build/icon.ico` (16–256 px) for electron-builder (`buildResources: build`). The renderer's sidebar logo is `src/renderer/src/assets/logo.svg`; the README banners are `docs/bakasub-logo-{en,pt}.svg`.

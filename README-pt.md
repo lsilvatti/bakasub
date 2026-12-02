@@ -29,13 +29,22 @@ Windows x64, Linux x64 e Docker (`linux/amd64`) · [GPL-3.0](./LICENSE) · [Site
 
 Baixe a última versão na [página de downloads](https://github.com/lsilvatti/bakasub/releases):
 
-| Sistema | Arquivo / Imagem            | Observações                                                                                                                                                           |
-| ------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows | `bakasub-<v>-setup.exe`     | O Windows pode mostrar um aviso do SmartScreen porque o instalador não é assinado. Escolha "Mais informações" → "Executar assim mesmo".                               |
-| Linux   | `bakasub-<v>.AppImage`      | `chmod +x bakasub-<v>.AppImage` e execute. A atualização automática só funciona com o AppImage.                                                                       |
-| Docker  | `ghcr.io/lsilvatti/bakasub` | Servidor headless `linux/amd64` com UI web e API read-only para dashboards. Veja [`docs/docker.md`](./docs/docker.md) e [`docker-compose.yml`](./docker-compose.yml). |
+| Sistema | Arquivo / Imagem                                                                           | Observações                                                                                                                                                                                                                           |
+| ------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows | `bakasub-<v>-setup.exe`                                                                    | O Windows pode mostrar um aviso do SmartScreen porque o instalador não é assinado. Escolha "Mais informações" → "Executar assim mesmo".                                                                                               |
+| Linux   | `bakasub-<v>.AppImage`                                                                     | `chmod +x bakasub-<v>.AppImage` e execute. A atualização automática só funciona com o AppImage.                                                                                                                                       |
+| Docker  | [`ghcr.io/lsilvatti/bakasub`](https://github.com/lsilvatti/bakasub/pkgs/container/bakasub) | Servidor headless `linux/amd64` com UI web e API read-only para dashboards. Veja o [guia do Docker](https://bakasub.silvatti.com.br/pt/docker/), [`docs/docker.md`](./docs/docker.md) e [`docker-compose.yml`](./docker-compose.yml). |
 
 Você pode conferir o download com o `SHA256SUMS.txt` da mesma versão.
+
+### Docker e modo servidor
+
+O BakaSub também roda em modo servidor sem Electron via [`src/server/`](./src/server/) (Fastify HTTP + SSE servindo a mesma interface web) e é publicado como imagem `linux/amd64` com `ffmpeg` e `mkvtoolnix` já instalados (`BAKASUB_SIDECARS=system`):
+
+- **Volumes:** monte `/data` em **disco local** (nunca NFS/SMB, pois o modo WAL do SQLite exige travamento POSIX) e monte suas pastas de mídia em `/media` e `/output` (`BAKASUB_MEDIA_DIRS`).
+- **Variáveis e criptografia:** defina `BAKASUB_ADMIN_TOKEN` para o login na interface web (ou leia o token gerado nos logs do primeiro boot) e `BAKASUB_MASTER_KEY` / `BAKASUB_MASTER_KEY_FILE` (mín. 16 caracteres) para criptografar as chaves de API salvas no `bakasub.db`.
+- **Autenticação e API:** a interface web usa um cookie de sessão `HttpOnly` (`bakasub_session`), enquanto `/api/v1/{health,stats,jobs}` aceita uma chave de leitura `bsk_…` gerada em **Configurações → Chaves** (para painéis como o `customapi` do [Homepage](https://gethomepage.dev)). Detalhes em [`docs/docker.md`](./docs/docker.md), [`docs/server.md`](./docs/server.md) e [`docs/api.md`](./docs/api.md).
+- **A partir do código-fonte:** `npm run build && npm run build:server`, depois `npm run start:server`.
 
 ## Primeiros passos
 

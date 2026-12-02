@@ -33,12 +33,12 @@ The site has no copy of the palette, the fonts or the logos. `site/astro.config.
 
 ## Structure
 
-- `src/layouts/Base.astro`: `<html lang>`, `<head>` (title, description, favicon, canonical, `hreflang` alternates, Open Graph with `og:locale`), global stylesheet.
-- `src/components/`: `Nav`, `Hero`, `Screenshots`, `Features`, `Pipeline`, `Privacy`, `Footer`, `GitHubIcon`, `carousel/`; shared pieces `SectionHeader` (`<h2>` and lead, left aligned, no label above the title) and `Icon`.
+- `src/layouts/Base.astro`: `<html lang>`, `<head>` (title, description, favicon, canonical, `hreflang` alternates, Open Graph with `og:locale`), global stylesheet. Accepts `path` (e.g. `''` for home, `'docker/'` for the Docker page) so canonical and `hreflang` links stay per-page.
+- `src/components/`: `Nav`, `Hero`, `Screenshots`, `Features`, `Pipeline`, `Privacy`, `OtherVersions`, `DockerPage`, `CodeBlock`, `Footer`, `GitHubIcon`, `carousel/`; shared pieces `SectionHeader` (`<h2>` and lead, left aligned, no label above the title) and `Icon`.
 - `src/data/screenshots.ts`: the carousel slides (see below).
-- `src/data/features.ts`: the feature grid, the three pipeline steps and the privacy points, as `{ id, icon, title, body }` where `title`/`body` are `TranslationKey`s (no text in components). `src/data/icons.ts`: the stroke icons (24×24 paths) that `Icon.astro` draws.
+- `src/data/features.ts`: the feature grid, the three pipeline steps and the privacy points, as `{ id, icon, title, body }` where `title`/`body` are `TranslationKey`s (no text in components). `src/data/docker.ts`: copyable `docker-compose.yml`, `docker run`, Homepage (`customapi`) widget snippet, and typed spec/volume/env/endpoint rows keyed by `TranslationKey`. `src/data/icons.ts`: the stroke icons (24×24 paths) that `Icon.astro` draws.
 - `src/styles/global.css`: Tailwind, then the shared brand files, then base rules. No token value is defined here.
-- `src/components/HomePage.astro`: the whole page for one locale; `src/pages/index.astro` (EN) and `src/pages/pt/index.astro` (PT) only pass `locale`.
+- `src/components/HomePage.astro` and `src/components/DockerPage.astro`: full localized pages; `src/pages/{index,docker}.astro` (EN) and `src/pages/pt/{index,docker}.astro` (PT) only pass `locale`.
 - `src/i18n/`: see [Languages](#languages). Components take a `locale` prop.
 - `src/docs/`, `src/content.config.ts`, `src/components/docs/`, `src/styles/docs.css`: the documentation pages, see [Documentation](#documentation).
 
@@ -46,12 +46,12 @@ Download buttons are `components/DownloadButtons.astro` (in the hero), fed by `s
 
 ## Languages
 
-English at `/`, Brazilian Portuguese at `/pt/` (`src/pages/pt/`). The config has **no** Astro `i18n` block: Starlight refuses to run next to one that has its own `locales`, and inferring its locales from it would generate `/pt/docs/*` fallback pages for the English-only docs. Locale URLs are therefore built by `src/i18n/index.ts` (`localeHomePath`, `localeHomeUrl`, `sitePath`), never by `astro:i18n`.
+English at `/`, Brazilian Portuguese at `/pt/` (`src/pages/pt/`), with localized Docker pages at `/docker/` and `/pt/docker/`. The config has **no** Astro `i18n` block: Starlight refuses to run next to one that has its own `locales`, and inferring its locales from it would generate `/pt/docs/*` fallback pages for the English-only docs. Locale URLs are therefore built by `src/i18n/index.ts` (`localePath`, `localeUrl`, `localeHomePath`, `localeHomeUrl`, `sitePath`), never by `astro:i18n`.
 
 - `src/i18n/en.ts` is the reference dictionary; `Dictionary` derives from its keys. `src/i18n/pt.ts` is declared `satisfies Dictionary`, so a missing key **or** a key `en.ts` does not have fails `astro check` / `tsc` (hence `npm run build`).
 - `src/i18n/index.ts`: `locales`, `localeInfo` (BCP 47 tag `en` / `pt-BR`, `og:locale`, endonym, short code), `useTranslations(locale)`, `format()`. `links.ts` holds the language-independent URLs.
-- `Base.astro` sets `<html lang>` from the tag and emits reciprocal `<link rel="alternate" hreflang>` for every locale plus `x-default` (EN); URLs come from `localeHomeUrl()`, so they follow `site` + `base`.
-- The `Nav` switcher is two plain links (`EN` / `PT`, no JS) to each locale's home, with `hreflang`, `lang` and the endonym as accessible name; the current one carries `aria-current="page"`. The brand link also goes to the current locale's home.
+- `Base.astro` sets `<html lang>` from the tag and emits reciprocal `<link rel="alternate" hreflang>` for every locale plus `x-default` (EN); URLs come from `localeUrl(..., path)`, so they follow `site` + `base` + page path.
+- The `Nav` switcher is two plain links (`EN` / `PT`, no JS) to the current `path` in each locale (`/` ↔ `/pt/`, `/docker/` ↔ `/pt/docker/`), with `hreflang`, `lang` and the endonym as accessible name; the current one carries `aria-current="page"`. The brand link goes to the current locale's home.
 - PT wording follows `README-pt.md`. The hero keeps the transparent lockup in both languages; the tagline is the translated HTML kicker (see [Logos](#logos)). Links to the user guide and to `/docs` say they are in English (`Docs (em inglês)` as the accessible name in the nav, `Documentação (em inglês)` in the footer).
 
 **Adding a locale**: add it to `locales` and `localeInfo` in `src/i18n/index.ts`, write `src/i18n/<code>.ts` with `satisfies Dictionary`, and add `src/pages/<code>/index.astro` rendering `<HomePage locale="<code>" />`.
@@ -90,7 +90,7 @@ Scenes find elements by their English labels ("Browse files", "Continue", "Estim
 
 - **Loader** (`src/docs/loader.ts`, used by `src/content.config.ts`): Astro's `glob` loader on `../docs/*.md` (subfolders are not published). Ids are slugs: `user-guide.md` is the index (`docs`), anything else `docs/<name>`. It derives the frontmatter Starlight requires: `title` from the first `# Heading`, `description` from the first paragraph, `editUrl` to the GitHub editor. Frontmatter written in a doc still wins.
 - **Remark plugin** (`src/docs/remark-repo-docs.ts`, only for files directly in `docs/`): drops the leading `# Heading` (Starlight renders the title) and rewrites links: `./jobs.md#x` → `/docs/jobs/#x`, any other relative link (`../src/...`, `../README.md`) → its GitHub URL on `main`. Heading ids follow github-slugger as on GitHub, so anchors written for GitHub keep working.
-- **Sidebar** (`src/docs/sidebar.ts`): **Guide** (`user-guide`, `reporting-issues`) and **Development** (every other file, in a reading order; a new `docs/*.md` not listed there is appended alphabetically). The build fails if the list names a file that no longer exists.
+- **Sidebar** (`src/docs/sidebar.ts`): **Guide** (`user-guide`, `docker`, `api`, `reporting-issues`) and **Development** (every other file, including `server`, in a reading order; a new `docs/*.md` not listed there is appended alphabetically). The build fails if the list names a file that no longer exists.
 - **Theme**: `src/styles/docs.css` maps Starlight's `--sl-*` variables onto the brand tokens (after `@brand/fonts.css` and `@brand/tokens.css`). Dark only: `components/docs/ThemeProvider.astro` pins `data-theme="dark"` and `ThemeSelect.astro` removes the picker.
 - **Route middleware** (`src/docs/route-middleware.ts`): Starlight only takes a favicon from `public/`, so the `<link rel="icon">` is pointed at the bundled `resources/icon.svg`; it also adds the landing's `og.png`.
 - **Search**: Pagefind index, built by Starlight at `npm run build` (not available in `npm run dev`). Starlight also writes `sitemap-index.xml`.
@@ -100,7 +100,9 @@ Nav (`Docs`) and footer link to `/docs/`. To add a page, create `docs/<name>.md`
 
 ## Content sections
 
-`Features` (one card per point of the README "What it does" list, except translation and the MKV workflow, which the lead and `Pipeline` cover, and privacy, which has its own section: eight cards in a regular 4 × 2 grid, each led by a short monospace sample of real subtitle material, `features.<id>.sample`, with override tags and `→` in pink), `Pipeline` (Extract → Translate → Re-mux, an `<ol>` with inline SVG arrows) and `Privacy` (no account, no telemetry, local key and data, as a 3-column row, then the full-width "what does leave the machine" card with OpenRouter, TMDB, OpenSubtitles and GitHub side by side in 4 columns) take every string from `features.*`, `pipeline.*` and `privacy.*` in `en.ts`. Each section is a `<section aria-labelledby>` on its `<h2>`, items are `<h3>`; anchors `#features`, `#how-it-works`, `#privacy`.
+`Features` (one card per point of the README "What it does" list, except translation and the MKV workflow, which the lead and `Pipeline` cover, and privacy, which has its own section: eight cards in a regular 4 × 2 grid, each led by a short monospace sample of real subtitle material, `features.<id>.sample`, with override tags and `→` in pink), `Pipeline` (Extract → Translate → Re-mux, an `<ol>` with inline SVG arrows), `Privacy` (no account, no telemetry, local key and data, as a 3-column row, then the full-width "what does leave the machine" card with OpenRouter, TMDB, OpenSubtitles and GitHub side by side in 4 columns) and `OtherVersions` (Docker `linux/amd64` headless server running `src/server/` without Electron, copyable `docker run` command, links to `/docker/` or `/pt/docker/`, GHCR, GitHub Releases, `/docs/docker/` and `/docs/api/`) take every string from `features.*`, `pipeline.*`, `privacy.*` and `otherVersions.*` in `en.ts`. Each section is a `<section aria-labelledby>` on its `<h2>`, items are `<h3>`; anchors `#features`, `#how-it-works`, `#privacy`, `#docker`.
+
+The dedicated `/docker/` (and `/pt/docker/`) pages (`DockerPage.astro`) document the container target (`linux/amd64` only), volumes (`/data` local disk only, `/media`, `/output`), copyable `docker-compose.yml` + secret setup + `docker run` commands (`CodeBlock.astro`), server environment variables and authentication (`BAKASUB_ADMIN_TOKEN`, `BAKASUB_MASTER_KEY` / `BAKASUB_MASTER_KEY_FILE`, read-only `bsk_…` dashboard keys), and the [Homepage](https://gethomepage.dev) `customapi` widget setup referencing [`docker.md`](./docker.md), [`server.md`](./server.md) and [`api.md`](./api.md).
 
 Layout, style and copy follow the [UI and writing guidelines](./ui-guidelines.md). On the site that means:
 
@@ -137,11 +139,11 @@ The page is static, so the visitor's OS is detected in the browser by an inline 
 
 `.github/workflows/site.yml` builds `site/` and publishes `site/dist` to GitHub Pages (`configure-pages`, `upload-pages-artifact`, `deploy-pages`).
 
-| Trigger                    | When                                                                                                         |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `push` to `main`           | Paths: `site/**`, `docs/**` (pages and logos), `resources/icon.svg`, the brand sources (`src/shared/brand/**`, `logo.svg`) |
-| `release: [published]`     | Refreshes the version and links of the download buttons                                                      |
-| `workflow_dispatch`        | Manual redeploy                                                                                              |
+| Trigger                | When                                                                                                                       |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `push` to `main`       | Paths: `site/**`, `docs/**` (pages and logos), `resources/icon.svg`, the brand sources (`src/shared/brand/**`, `logo.svg`) |
+| `release: [published]` | Refreshes the version and links of the download buttons                                                                    |
+| `workflow_dispatch`    | Manual redeploy                                                                                                            |
 
 - Only `site/` is installed (`npm ci --ignore-scripts` with `working-directory: site`, cache keyed on `site/package-lock.json`): the root `postinstall` never runs. `site/.npmrc` sets `ignore-scripts=true` so local installs match: with scripts on, `sharp`'s install script can fail (it tries to build from source), npm then silently drops the optional dependency, and `astro build` fails with `Rollup failed to resolve import "sharp"`.
 - Permissions: `contents: read` for the build; `pages: write` + `id-token: write` only on the deploy job. `concurrency: pages` without cancelling a deploy in flight.

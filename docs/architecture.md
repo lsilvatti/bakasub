@@ -6,7 +6,7 @@ Entry point for developers. Each area links to the document that holds the detai
 
 | Layer             | Technology                                                                                             |
 | ----------------- | ------------------------------------------------------------------------------------------------------ |
-| Wrapper / backend | Electron (Main Process as a Node.js + TypeScript backend)                                              |
+| Wrapper / backend | Electron (Main Process) or headless Node server (`src/server/`, Fastify)                               |
 | Frontend          | React 19 (Vite) + Tailwind CSS v4 + TanStack Query + TanStack Router                                   |
 | Communication     | Strict native IPC: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, preload bridge |
 | Database          | SQLite (WAL) via Drizzle ORM + LibSQL driver                                                           |
@@ -46,7 +46,14 @@ src/
     presets/       built-in (immutable) and custom translation presets
     settings/      typed settings registry and the encrypted secret vault
     window/        BrowserWindow factory
-  server/          headless host: Fastify (HTTP + SSE), env config, JSON logs (see docs/server.md)
+  server/          headless host: Fastify (HTTP + SSE), env config, auth, volume confinement (see docs/server.md)
+    index.ts       server entrypoint (boot + signal handlers)
+    boot.ts        server composition root wrapping createAppCore
+    config.ts      BAKASUB_* env parsing and validation
+    http/          Fastify app, cookie/API-key auth, /api/invoke, /api/events SSE, /api/v1, web routes
+    files/         VolumeRoots confinement, path policy, selection picker
+    logging/       NodeLogSink (JSON lines to stdout and rotating log file)
+    platform/      MasterKeyStorage, EnvConsentGate, headless OS/updater ports
   preload/         the only surface exposed to the renderer (window.api), allowlisted
   renderer/        React + Tailwind + TanStack Query + TanStack Router + i18next
     src/guides/    in-app user guides, one folder per language (en, pt-BR)
@@ -69,6 +76,7 @@ docs/              detailed system flows
 - **Sidecars**: remote manifest, verified download, pruning (desktop); system-only `apt` tools in Docker (`BAKASUB_SIDECARS=system`). See [`sidecars.md`](./sidecars.md) and [`docker.md`](./docker.md).
 - **Database**: SQLite in WAL mode (`synchronous=NORMAL`, `foreign_keys=ON`, `busy_timeout=5000`), Drizzle migrations applied on boot (`drizzle/` ships in `resources/`). See [`database.md`](./database.md).
 - **Native notifications**: emitted by the Main, only in the background, per-category settings. See [`notifications.md`](./notifications.md).
+- **Headless server & Docker**: `src/server/` boots `createAppCore` without Electron, configured via `BAKASUB_*` env vars (`BAKASUB_DATA_DIR`, `BAKASUB_HOST`/`BAKASUB_PORT`, `BAKASUB_ADMIN_TOKEN`, `BAKASUB_MASTER_KEY` / `BAKASUB_MASTER_KEY_FILE`, `BAKASUB_MEDIA_DIRS`, `BAKASUB_CORS_ORIGINS`, `BAKASUB_SIDECARS=system`). Requests are protected by dual auth: `bakasub_session` admin cookie for UI/SSE/invoke routes (`/api/invoke/*`, `/api/events`, `/api/fs/list`, `/artwork/*`) and a read-only `bsk_…` API key for `/api/v1/*`, with all file paths confined to `BAKASUB_MEDIA_DIRS`. Packaged as a `linux/amd64` container (`ghcr.io/lsilvatti/bakasub`). See [`server.md`](./server.md), [`docker.md`](./docker.md), and [`api.md`](./api.md).
 - **Renderer**: [`renderer.md`](./renderer.md). **Brand tokens** (shared with the site): [`brand-tokens.md`](./brand-tokens.md). **Website** (`site/`): [`site.md`](./site.md). **Logging**: [`logging.md`](./logging.md). **Build and release**: [`release.md`](./release.md).
 
 ## User data

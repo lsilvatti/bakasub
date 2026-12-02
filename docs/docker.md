@@ -1,6 +1,6 @@
 # Docker (Server Mode)
 
-BakaSub ships an official **`linux/amd64`** container image at `ghcr.io/lsilvatti/bakasub`. It runs the same Node backend and React web UI as the desktop app ([server.md](./server.md)), plus the read-only `/api/v1` dashboard endpoints ([api.md](./api.md)), without Electron.
+BakaSub ships an official **`linux/amd64`** container image at [`ghcr.io/lsilvatti/bakasub`](https://github.com/lsilvatti/bakasub/pkgs/container/bakasub). It runs the same Node backend and React web UI as the desktop app ([server.md](./server.md)), plus the read-only `/api/v1` dashboard endpoints ([api.md](./api.md)), without Electron.
 
 - **Supported architecture:** `linux/amd64` only (`arm64` is out of scope).
 - **Container defaults:** binds `0.0.0.0:8080`, stores state in `/data`, sets `BAKASUB_SIDECARS=system`, and runs as non-root user `bakasub` (`1000:1000`).

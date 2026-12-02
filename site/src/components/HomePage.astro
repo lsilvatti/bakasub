@@ -8,6 +8,7 @@ import Screenshots from './Screenshots.astro'
 import Features from './Features.astro'
 import Pipeline from './Pipeline.astro'
 import Privacy from './Privacy.astro'
+import OtherVersions from './OtherVersions.astro'
 import type { Locale } from '../i18n'
 
 interface Props {
@@ -24,6 +25,7 @@ const { locale } = Astro.props
     <Features locale={locale} />
     <Pipeline locale={locale} />
     <Privacy locale={locale} />
+    <OtherVersions locale={locale} />
   </main>
   <Footer locale={locale} />
 </Base>

@@ -1,15 +1,18 @@
 ---
 import iconUrl from '@resources/icon.svg?url'
 import GitHubIcon from './GitHubIcon.astro'
-import { useTranslations, links, locales, localeInfo, localeHomePath, sitePath, type Locale } from '../i18n'
+import { useTranslations, links, locales, localeInfo, localeHomePath, localePath, sitePath, type Locale } from '../i18n'
 
 interface Props {
   locale?: Locale
+  path?: string
 }
-const { locale = 'en' } = Astro.props
+const { locale = 'en', path = '' } = Astro.props
 const t = useTranslations(locale)
 const home = localeHomePath(locale)
+const docker = localePath(locale, 'docker/')
 const docs = sitePath('docs/')
+const isDocker = path === 'docker/'
 ---
 
 <header class="sticky top-0 z-20 border-b border-border/60 bg-background/80 backdrop-blur-md">
@@ -28,7 +31,7 @@ const docs = sitePath('docs/')
             return (
               <li>
                 <a
-                  href={localeHomePath(code)}
+                  href={localePath(code, path)}
                   hreflang={info.tag}
                   lang={info.tag}
                   aria-label={info.name}
@@ -45,6 +48,19 @@ const docs = sitePath('docs/')
           })
         }
       </ul>
+      <a
+        href={docker}
+        aria-current={isDocker ? 'page' : undefined}
+        class:list={[
+          'inline-flex h-9 items-center rounded-md px-3 text-sm transition-colors',
+          isDocker
+            ? 'bg-primary-soft text-primary font-medium'
+            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+        ]}
+        aria-label={t('nav.dockerLabel')}
+      >
+        {t('nav.docker')}
+      </a>
       <a
         href={docs}
         hreflang="en"

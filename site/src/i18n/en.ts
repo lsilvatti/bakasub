@@ -7,6 +7,8 @@ export const en = {
   'meta.description':
     'Extract, translate with AI and mux the subtitles of your .mkv and .mp4 videos, from a desktop app, on your own machine.',
   'nav.home': 'BakaSub home',
+  'nav.docker': 'Docker',
+  'nav.dockerLabel': 'Docker version',
   'nav.docs': 'Docs',
   'nav.docsLabel': 'Docs',
   'nav.github': 'GitHub',
@@ -50,6 +52,7 @@ export const en = {
   'screenshots.presets.caption': 'Presets & glossary',
   'screenshots.presets.alt': 'A translation preset with its glossary rules.',
   'footer.license': 'Free and open source software, licensed under',
+  'footer.docker': 'Docker',
   'footer.docs': 'Documentation',
   'footer.releases': 'All releases',
   'footer.coffee': 'Buy me a coffee',
@@ -122,7 +125,98 @@ export const en = {
     'OpenSubtitles is contacted only if you add its key and open its search. It receives the title, season and episode parsed from the file name, plus a fingerprint of the video (its size and a checksum of its first and last 64 KiB). If you signed in, it also receives your account credentials.',
   'privacy.sent.github':
     "GitHub is contacted to check for app updates and to read the download list for mkvtoolnix and ffmpeg. The tools come from their publishers' sites and are checked against the SHA-256 in that list.",
-  'privacy.guideLink': 'Read the full privacy notes in the user guide'
+  'privacy.guideLink': 'Read the full privacy notes in the user guide',
+  'otherVersions.title': 'Other versions and Docker',
+  'otherVersions.lead':
+    'Run BakaSub on a home server or NAS in a Docker container, or grab desktop packages from GitHub.',
+  'otherVersions.dockerTitle': 'Docker server (linux/amd64)',
+  'otherVersions.dockerBody':
+    'Runs the same web interface and translation engine without Electron. Video tools (ffmpeg and mkvtoolnix) come pre-installed, and a read-only API feeds dashboards like Homepage.',
+  'otherVersions.dockerCta': 'Docker & Homepage guide',
+  'otherVersions.ghcrCta': 'View image on GHCR',
+  'otherVersions.releasesCta': 'All desktop versions',
+  'otherVersions.docsLink': 'Docker docs',
+  'otherVersions.apiLink': 'Read-only API docs',
+  'code.copy': 'Copy',
+  'code.copied': 'Copied',
+  'code.copyLabel': 'Copy {label}',
+  'docker.meta.title': 'BakaSub for Docker: self-hosted subtitle translation',
+  'docker.meta.description':
+    'Run BakaSub in Docker (linux/amd64) with the web UI, local volume mounts, and a read-only API for Homepage.',
+  'docker.title': 'BakaSub for Docker',
+  'docker.lead':
+    'The headless server runs the same web interface, presets and translation cache as the desktop app, without Electron. Built for NAS boxes, home servers and always-on setups where your media already lives.',
+  'docker.ghcrCta': 'View image on GHCR',
+  'docker.docsCta': 'Docker documentation',
+  'docker.apiDocsCta': 'API documentation',
+  'docker.audienceTitle': 'Who it is for',
+  'docker.audienceBody':
+    'Use Docker when your videos sit on a server or NAS and you want to open BakaSub from any browser on your network. Single-tenant: one admin token guards the web interface, and files are picked from mounted folders (no browser upload).',
+  'docker.specsTitle': 'Requirements',
+  'docker.specs.arch.label': 'Architecture',
+  'docker.specs.arch.value': 'linux/amd64 only (no arm64 image).',
+  'docker.specs.tools.label': 'Video tools',
+  'docker.specs.tools.value': 'ffmpeg and mkvtoolnix are pre-installed in the image.',
+  'docker.specs.port.label': 'Port & TLS',
+  'docker.specs.port.value':
+    'Listens on HTTP port 8080. Put Caddy, Nginx or Traefik in front for HTTPS.',
+  'docker.specs.user.label': 'Container user',
+  'docker.specs.user.value': 'Runs as non-root UID/GID 1000:1000.',
+  'docker.volumesTitle': 'Volumes',
+  'docker.volumesLead':
+    'Keep /data on a local disk. Only /media and /output should point to network shares.',
+  'docker.volumes.colPath': 'Container path',
+  'docker.volumes.colPurpose': 'Purpose',
+  'docker.volumes.colNotes': 'Notes',
+  'docker.volumes.data.purpose': 'SQLite database (bakasub.db), logs and translation cache',
+  'docker.volumes.data.notes': 'Local disk only (ext4, xfs, btrfs). Never put /data on NFS or SMB.',
+  'docker.volumes.media.purpose': 'Source videos and subtitles',
+  'docker.volumes.media.notes':
+    'Mount :ro if all outputs go to /output. NFS/SMB on the host is fine.',
+  'docker.volumes.output.purpose': 'Translated subtitle files and muxed MKVs',
+  'docker.volumes.output.notes': 'Must be writable by UID/GID 1000.',
+  'docker.installTitle': 'Install and run',
+  'docker.installLead':
+    'Docker Compose is recommended so your vault master key stays in a Docker secret.',
+  'docker.composeStep1':
+    '1. Create the master key file (at least 16 characters) and keep a backup.',
+  'docker.composeStep1Label': 'Master key secret',
+  'docker.composeStep2': '2. Save docker-compose.yml with your media and output folders.',
+  'docker.composeStep2Label': 'docker-compose.yml',
+  'docker.composeStep3':
+    '3. Start the container and read the initial login token if BAKASUB_ADMIN_TOKEN is unset.',
+  'docker.composeStep3Label': 'Start & first login token',
+  'docker.runTitle': 'Or run with docker run',
+  'docker.runLabel': 'docker run',
+  'docker.proxyNote':
+    'When placing BakaSub behind a reverse proxy, forward Host and X-Forwarded-Proto: https and disable response buffering on /api/events.',
+  'docker.envTitle': 'Key environment variables',
+  'docker.env.colName': 'Variable',
+  'docker.env.colDefault': 'Default',
+  'docker.env.colDesc': 'What it controls',
+  'docker.env.adminToken':
+    'Password for the web login. If unset, a random token is logged once on first boot.',
+  'docker.env.masterKey':
+    'Encrypts saved OpenRouter, TMDB and OpenSubtitles keys inside bakasub.db.',
+  'docker.env.masterKeyFile': 'Secret file path used when BAKASUB_MASTER_KEY is unset.',
+  'docker.env.mediaDirs': 'Comma-separated folders visible in the file browser.',
+  'docker.env.corsOrigins': 'Extra allowed origins when behind a reverse proxy on another domain.',
+  'docker.apiTitle': 'Homepage widget & read-only API',
+  'docker.apiLead':
+    'Connect dashboards like Homepage using a read-only API key generated in Settings → Keys. The key never exposes file paths, subtitle lines, prompts or saved keys, and cannot start or cancel jobs.',
+  'docker.apiStepsTitle': 'Set up in Homepage',
+  'docker.apiStep1':
+    '1. Sign in to BakaSub, open Settings → Keys, and generate a read-only API key (bsk_…).',
+  'docker.apiStep2': '2. Add the customapi block below to your Homepage services.yaml.',
+  'docker.apiStep3':
+    '3. Compact Homepage cards display up to 4 fields; pick the 4 metrics you prefer.',
+  'docker.apiYamlLabel': 'Homepage services.yaml (customapi)',
+  'docker.apiEndpointsTitle': 'Available endpoints',
+  'docker.api.endpoints.health': 'Server and database status without sensitive details.',
+  'docker.api.endpoints.stats': 'Queue counts, cache hit rate, cached lines and total USD cost.',
+  'docker.api.endpoints.jobs': 'Paginated recent jobs with status, progress and cost.',
+  'docker.apiMoreLink': 'See full API specification and payload examples',
+  'docker.moreDocsLink': 'See backup, updates and reverse proxy guide'
 } as const
 
 export type Dictionary = { [K in keyof typeof en]: string }

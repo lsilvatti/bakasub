@@ -94,7 +94,7 @@ By default only a translation that costs nothing continues without asking. You c
 
 ## Extract
 
-Pick a video and one or more subtitle tracks, then an output folder. **File names** is a select: *Player-compatible* (default) names files `<video>.<lang>.<ext>` so players find them; *With the track id* adds the id instead. Several tracks of the same language get a numeric suffix. A batch mode handles many videos at once. In Extract and Mux, single file or batch, the primary action (**Extract**, **Mux**, **Next**) sits in a footer pinned to the bottom of the screen, so it is always visible without scrolling.
+Pick a video and one or more subtitle tracks, then an output folder. **File names** is a select: _Player-compatible_ (default) names files `<video>.<lang>.<ext>` so players find them; _With the track id_ adds the id instead. Several tracks of the same language get a numeric suffix. A batch mode handles many videos at once. In Extract and Mux, single file or batch, the primary action (**Extract**, **Mux**, **Next**) sits in a footer pinned to the bottom of the screen, so it is always visible without scrolling.
 
 ## Mux
 
@@ -203,6 +203,8 @@ Translated lines are saved locally, so reprocessing a file (or another file with
 ## Where files are stored
 
 Settings, cache, logs and downloaded tools live in your user data folder (Linux: `~/.config/bakasub`, Windows: `%APPDATA%\bakasub`). Uninstalling or updating the app does not delete it. Settings → About shows the exact path. Development versions use a separate `bakasub-dev` folder (see [`development.md`](./development.md#dev-data-folder)). Output files go where you chose in the Output step.
+
+In Docker / headless server mode, data lives in `/data` (`BAKASUB_DATA_DIR`), media folders are mounted into the container (`BAKASUB_MEDIA_DIRS`, default `/media,/output`), and a read-only dashboard key (`bsk_…`) can be generated in Settings → Keys. See [`docker.md`](./docker.md) and [`api.md`](./api.md).
 
 ## Troubleshooting
 
