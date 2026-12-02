@@ -11,6 +11,18 @@ O BakaSub traduz pelo OpenRouter, que oferece centenas de modelos de vários pro
 | **Preço variável**               | Um roteador que escolhe um modelo por você, então o BakaSub não consegue estimar o custo antes.                                                            |
 | **Moderado**                     | O provedor filtra conteúdo. Falas com violência, sexo ou palavrões podem ser recusadas e ficar no idioma original.                                         |
 
+## Como os recomendados foram escolhidos
+
+Cada candidato traduziu no BakaSub o mesmo episódio de anime de 24 minutos, de inglês para português do Brasil (466 falas enviadas à IA, preços de dezembro de 2026). A concordância de gênero conta 20 falas cujo português depende de quem fala, como "Obrigada!" dito por uma mulher.
+
+| Modelo                | Custo      | Tempo | Concordância de gênero |
+| --------------------- | ---------- | ----- | ---------------------- |
+| DeepSeek V4.1 Flash   | US$ 0,0031 | 26 s  | 20/20                  |
+| GPT-5.6 Luna          | US$ 0,0126 | 18 s  | 20/20                  |
+| Gemini 3.1 Flash Lite | US$ 0,0188 | 14 s  | 19/20                  |
+
+Nenhum dos três deixou fala em inglês nem pôs fala fora do lugar. Vários modelos mais baratos deram a uma fala a tradução da fala vizinha: o texto soa bem e está errado.
+
 ## Quanto custa uma tradução
 
 O custo por episódio da lista usa um episódio de referência de 40 minutos e 800 falas, contado como o BakaSub realmente envia (contexto, glossário, falante e regras) e com os preços atuais do OpenRouter. O seu arquivo pode custar mais ou menos. O BakaSub sempre mostra a estimativa antes de traduzir. Falas já traduzidas vêm de graça do cache de tradução.

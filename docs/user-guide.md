@@ -19,7 +19,7 @@ In the order you use it: **Translate**, **Queue**, **Extract**, **Mux**, **Prese
 The first-run setup has two screens, three when the video tools are missing:
 
 1. **OpenRouter key** (required). Create one at [openrouter.ai/keys](https://openrouter.ai/keys) and add credits, or use free models. The key is checked before it is saved and stored encrypted with your OS keyring when there is one; if there is none, the app warns you that it is stored without OS protection. The key can be replaced but not removed, because the app needs it.
-2. **Defaults**. BakaSub proposes a model and a language, and **Change** opens the list for each. The model is the first of **Recommended for subtitles** (a short list chosen for translating subtitles) and shows the estimated cost of a 40-minute episode (about 800 lines, counted with the real BakaSub prompt and OpenRouter's current prices; hover it for the price per 1M tokens). The language is the one you chose for the app, else your system language, skipping the languages you translate from (English by default); if nothing is left, you choose one. Changing opens the full list: favorites on top, **See all models** for the whole OpenRouter catalog with its filters, and your target languages with a default. Nothing is saved until you change something or choose **Start translating**.
+2. **Defaults**. BakaSub proposes a model and a language, and **Change** opens the list for each. The model is the first of **Recommended for subtitles** (a short list chosen for translating subtitles, see [Recommended models](#recommended-models)) and shows the estimated cost of a 40-minute episode (about 800 lines, counted with the real BakaSub prompt and OpenRouter's current prices; hover it for the price per 1M tokens). The language is the one you chose for the app, else your system language, skipping the languages you translate from (English by default); if nothing is left, you choose one. Changing opens the full list: favorites on top, **See all models** for the whole OpenRouter catalog with its filters, and your target languages with a default. Nothing is saved until you change something or choose **Start translating**.
 
 **Video tools.** BakaSub checks for mkvmerge and mkvextract when it starts, without downloading anything. If they are [already installed](#video-tools) on your system, there is nothing to do. If not, a third screen, **Video tools**, follows the defaults: it lists the tools and downloads mkvtoolnix when you choose **Install tools**, after a dialog that names the tools and where they come from asks for your consent. The screen is optional. Subtitle files work without the tools, and you can install them later in Settings.
 
@@ -125,6 +125,43 @@ Four built-in presets (**Movie, Series, Anime, Documentary**) are read-only: the
 - **Export** on each preset, and **Import**, as JSON (with rename or skip when a name is taken).
 
 A preset in use by a queued or running job cannot be deleted.
+
+## Recommended models
+
+**Recommended for subtitles** lists three models. They were picked by translating the same episode, from English to Brazilian Portuguese, with each candidate in BakaSub itself:
+
+| Model                                                          | Cost    | Time | Gender agreement | Strength     |
+| -------------------------------------------------------------- | ------- | ---- | ---------------- | ------------ |
+| DeepSeek V4.1 Flash 1017 (`deepseek/deepseek-v4.1-flash-1017`) | $0.0031 | 26 s | 20/20            | cheapest     |
+| GPT-5.6 Luna (`openai/gpt-5.6-luna`)                           | $0.0126 | 18 s | 20/20            | best reading |
+| Gemini 3.1 Flash Lite (`google/gemini-3.1-flash-lite`)         | $0.0188 | 14 s | 19/20            | fastest      |
+
+None of the three left a line in English, added or lost a tag, or put a line out of place.
+
+How it was tested (December 2026):
+
+- A 24-minute anime episode: an ASS file with signs and karaoke and no speaker names, so the model has to work out who is talking from the dialogue. 466 lines were sent to the AI.
+- **Series** preset, translation cache skipped, one model at a time.
+- **Cost** is what OpenRouter charged at that day's prices; **Time** is from confirming to done.
+- **Gender agreement**: 20 lines whose Portuguese depends on who speaks or who is spoken about ("Thank you!" from a woman is "Obrigada!"), chosen before any translation existed.
+
+Tested and left out:
+
+| Model                            | Why                                                                                                     |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| DeepSeek V4 Flash                | 17/20 on gender agreement. It was the cheapest recommended model before.                                |
+| DeepSeek V4 Flash Latest         | 9 lines out of place; 17/20.                                                                            |
+| Qwen3.8 Flash                    | 30 lines out of place; 15/20.                                                                           |
+| Tencent Hy3                      | 17 lines out of place; one line left in English; 17/20.                                                 |
+| MiniMax M3.1 Flash               | 11 lines out of place; a Chinese character in one line; 11/20.                                          |
+| NVIDIA Nemotron 3 Super          | 13 lines out of place; "Sire" and "missy" left in English; 12/20.                                       |
+| Upstage Solar Mini 4.5 (preview) | 15 lines out of place; 11/20.                                                                           |
+| Upstage Solar Pro 4              | "Sire" left in English; 16/20; charged above the estimated cost.                                        |
+| Claude Haiku Latest              | "ma'am" left in English; 16/20; billed at Claude Haiku 4.5's price, about 10 times the estimate; 141 s. |
+
+A line **out of place** shows the translation of the line before or after it. It reads well and is wrong, which is worse than a line left in English.
+
+The list uses fixed model versions: a "Latest" model can switch to another model, and another price, without notice. This was one episode, and prices change; any model in the OpenRouter catalog still works.
 
 ## Settings
 

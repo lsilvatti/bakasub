@@ -11,6 +11,18 @@ BakaSub translates through OpenRouter, which offers hundreds of models from many
 | **Variable price**         | A router that picks a model for you, so BakaSub cannot estimate the cost in advance.                                                                 |
 | **Moderated**              | The provider filters content. Lines with violence, sex or strong language may be refused and stay in the original language.                          |
 
+## How the recommended models were picked
+
+Each candidate translated the same 24-minute anime episode from English to Brazilian Portuguese in BakaSub (466 lines sent to the AI, December 2026 prices). Gender agreement counts 20 lines whose Portuguese depends on who speaks, such as "Obrigada!" from a woman.
+
+| Model                 | Cost    | Time | Gender agreement |
+| --------------------- | ------- | ---- | ---------------- |
+| DeepSeek V4.1 Flash   | $0.0031 | 26 s | 20/20            |
+| GPT-5.6 Luna          | $0.0126 | 18 s | 20/20            |
+| Gemini 3.1 Flash Lite | $0.0188 | 14 s | 19/20            |
+
+None of the three left a line in English or put a line out of place. Several cheaper models gave lines the translation of the line next to them: the text reads well and is wrong.
+
 ## What a translation costs
 
 The cost per episode in the list uses a reference episode of 40 minutes and 800 lines, counted the way BakaSub really sends them (context, glossary, speaker and rules) and priced with OpenRouter's current prices. Your file may cost more or less. BakaSub always shows the estimate for the actual file before translating. Lines already translated come from the translation cache for free.

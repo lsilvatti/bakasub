@@ -49,8 +49,11 @@ describe('episodeCost', () => {
 
 describe('recommendedIds', () => {
   it('keeps the curated order and drops models missing from the catalog', () => {
-    const present = ['openai/gpt-5.6-luna', 'other/z', 'deepseek/deepseek-v4-flash']
-    expect(recommendedIds(present)).toEqual(['deepseek/deepseek-v4-flash', 'openai/gpt-5.6-luna'])
+    const present = ['openai/gpt-5.6-luna', 'other/z', 'deepseek/deepseek-v4.1-flash-1017']
+    expect(recommendedIds(present)).toEqual([
+      'deepseek/deepseek-v4.1-flash-1017',
+      'openai/gpt-5.6-luna'
+    ])
     expect(recommendedIds([])).toEqual([])
   })
 

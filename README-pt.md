@@ -47,6 +47,18 @@ Você precisa de uma **chave de API do OpenRouter**: crie uma em [openrouter.ai/
 
 Progresso, custo e resultados ficam na **Fila**. O passo a passo completo está no [guia do usuário](./docs/user-guide.md) (em inglês).
 
+## Modelos recomendados
+
+Qualquer modelo do OpenRouter funciona. O app recomenda três, testados no próprio BakaSub de inglês para português do Brasil com o mesmo episódio de anime de 24 minutos (466 falas enviadas à IA, preços de dezembro de 2026):
+
+| Modelo                | Custo      | Tempo | Concordância de gênero |
+| --------------------- | ---------- | ----- | ---------------------- |
+| DeepSeek V4.1 Flash   | US$ 0,0031 | 26 s  | 20/20                  |
+| GPT-5.6 Luna          | US$ 0,0126 | 18 s  | 20/20                  |
+| Gemini 3.1 Flash Lite | US$ 0,0188 | 14 s  | 19/20                  |
+
+Nenhum deixou fala em inglês nem pôs fala fora do lugar. Outros nove modelos ficaram de fora; o [guia do usuário](./docs/user-guide.md#recommended-models) (em inglês) explica o teste e os motivos.
+
 ## Bom saber
 
 - **Custo e privacidade.** Você paga o OpenRouter diretamente pelo que traduz. O texto das legendas, suas notas e o glossário são enviados ao OpenRouter. Se você adicionar uma chave do TMDB, ele recebe o título tirado do nome do arquivo, ou o que você digitar, e, em séries, a temporada e o episódio. Se você adicionar a chave do OpenSubtitles e buscar por lá, ele recebe o título, a temporada, o episódio e uma impressão digital do arquivo de vídeo. Nada é enviado sem uma ação sua, e nada vai para o autor. Detalhes no [guia do usuário](./docs/user-guide.md#privacy-what-leaves-your-computer).

@@ -47,6 +47,18 @@ You need an **OpenRouter API key**: create one at [openrouter.ai/keys](https://o
 
 Progress, cost and results are in the **Queue**. A full walkthrough is in the [user guide](./docs/user-guide.md).
 
+## Recommended models
+
+Any OpenRouter model works. The app recommends three, tested in BakaSub from English to Brazilian Portuguese on the same 24-minute anime episode (466 lines sent to the AI, December 2026 prices):
+
+| Model                 | Cost    | Time | Gender agreement |
+| --------------------- | ------- | ---- | ---------------- |
+| DeepSeek V4.1 Flash   | $0.0031 | 26 s | 20/20            |
+| GPT-5.6 Luna          | $0.0126 | 18 s | 20/20            |
+| Gemini 3.1 Flash Lite | $0.0188 | 14 s | 19/20            |
+
+None of them left a line in English or put a line out of place. Nine other models were left out; the [user guide](./docs/user-guide.md#recommended-models) explains the test and why.
+
 ## Good to know
 
 - **Cost and privacy.** You pay OpenRouter directly for what you translate. The subtitle text, your notes and the glossary are sent to OpenRouter. If you add a TMDB key, TMDB receives the title from the file name, or the one you type, and, for series, the season and episode. If you add an OpenSubtitles key and search there, it receives the title, season and episode and a fingerprint of the video file. Nothing is sent without an action of yours, and nothing goes to the author. Details in the [user guide](./docs/user-guide.md#privacy-what-leaves-your-computer).
