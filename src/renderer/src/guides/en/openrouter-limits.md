@@ -40,19 +40,21 @@ Lines that were already translated are never lost. They are saved as the job goe
 
 In **Settings → Advanced** you can change how BakaSub paces and retries requests. The defaults match OpenRouter's limits. Change them only if you have a reason to.
 
-| Setting                                    | Default    | When to change it                                                              |
-| ------------------------------------------ | ---------- | ------------------------------------------------------------------------------ |
-| Requests per minute (free models)          | 20         | lower it if you use the same OpenRouter account in other apps at the same time |
-| Requests per minute (paid models)          | no limit   | set one if a provider keeps asking you to slow down                            |
-| Free-model tier                            | automatic  | set it by hand only if the automatic detection is wrong                        |
-| Attempts when asked to slow down           | 5          | raise it for very busy free models                                             |
-| Attempts after errors                      | 3          | raise it on an unstable connection                                             |
-| First wait / longest wait between attempts | 1 s / 30 s | raise them on an unstable connection                                           |
-| Extra rounds for a failed part of the file | 2          | set 0 to fail right away instead of waiting minutes                            |
-| Parallel requests per file                 | 4          | 1 translates in sequence; above 4, more cuts in the file                       |
-| Simultaneous requests (paid models)        | 8          | lower it if a provider keeps asking to slow down or your balance is low        |
-| Simultaneous requests (free models)        | 3          | above 3 only causes waits at the 20-per-minute limit                           |
+Settings for every model come first. Then come paid models and free models, each in its own group.
 
-Each of these three shows its recommended range and warns when the value leaves it.
+| Group              | Setting                                    | Default    | When to change it                                                              |
+| ------------------ | ------------------------------------------ | ---------- | ------------------------------------------------------------------------------ |
+| Jobs               | Parallel requests per file                 | 4          | 1 translates in sequence; above 4, more cuts in the file                       |
+| Attempts and waits | Attempts when asked to slow down           | 5          | raise it for very busy free models                                             |
+| Attempts and waits | Attempts after errors                      | 3          | raise it on an unstable connection                                             |
+| Attempts and waits | First wait / longest wait between attempts | 1 s / 30 s | raise them on an unstable connection                                           |
+| Attempts and waits | Extra rounds for a failed part of the file | 2          | set 0 to fail right away instead of waiting minutes                            |
+| Paid models        | Simultaneous requests                      | 8          | lower it if a provider keeps asking to slow down or your balance is low        |
+| Paid models        | Requests per minute                        | no limit   | set one if a provider keeps asking you to slow down                            |
+| Free models        | Free-model tier                            | automatic  | set it by hand only if the automatic detection is wrong                        |
+| Free models        | Simultaneous requests                      | 3          | above 3 only causes waits at the 20-per-minute limit                           |
+| Free models        | Requests per minute                        | 20         | lower it if you use the same OpenRouter account in other apps at the same time |
+
+The three settings of parallel and simultaneous requests show their recommended range and warns when the value leaves it.
 
 **Restore defaults** puts every value back.

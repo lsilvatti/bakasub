@@ -1065,11 +1065,17 @@ export const common: LocaleShape<typeof en> = {
     advanced: {
       body: 'Como o BakaSub espaça e repete as requisições ao OpenRouter. Os padrões seguem os limites dele.',
       jobs: 'Tarefas',
+      paid: 'Modelos pagos',
+      free: 'Modelos grátis',
+      retries: 'Tentativas e esperas',
+      logs: 'Logs',
+      rpm: 'Requisições por minuto',
+      maxInFlight: 'Requisições simultâneas',
       concurrency: 'Tarefas ao mesmo tempo',
       verbose: 'Logs detalhados',
       verboseHint: 'Útil para relatar um problema.',
       tools: 'Ferramentas de vídeo',
-      quota: 'Modelos grátis hoje',
+      quota: 'Uso hoje',
       quotaValue: '{{used, number}} de {{limit, number}} requisições usadas',
       quotaUnknown: 'Não foi possível verificar a cota dos modelos grátis.',
       tierAuto: 'Detectado: {{tier}}',
@@ -1085,9 +1091,7 @@ export const common: LocaleShape<typeof en> = {
         'under-10': 'Menos de US$ 10 comprados',
         'over-10': 'US$ 10 ou mais comprados'
       },
-      freeRpm: 'Requisições por minuto (modelos grátis)',
       freeRpmHint: 'Diminua se usar a mesma conta do OpenRouter em outros apps ao mesmo tempo.',
-      paidRpm: 'Requisições por minuto (modelos pagos)',
       paidRpmHint:
         'Use se um provedor pede com frequência para diminuir o ritmo. Deixe vazio para não limitar.',
       noLimit: 'Sem limite',
@@ -1099,20 +1103,17 @@ export const common: LocaleShape<typeof en> = {
       chunkRoundsHint:
         'Espera 1 minuto, depois 2, antes de tentar essa parte de novo. 0 falha na hora.',
       seconds: 's',
-      parallel: 'Tradução em paralelo',
       parallelBody:
         'O arquivo é dividido em partes traduzidas ao mesmo tempo, cada uma com o contexto anterior. O custo não muda.',
       recommended: 'Recomendado: {{min, number}} a {{max, number}}',
       perJob: 'Requisições em paralelo por arquivo',
       perJobLow: 'A tradução em sequência é bem mais lenta.',
       perJobHigh: 'Com mais cortes no arquivo, a tradução pode perder coerência.',
-      paidMaxInFlight: 'Requisições simultâneas (modelos pagos)',
       paidMaxInFlightHint:
         'Somando todas as tarefas. Cai sozinho se o provedor pedir para diminuir o ritmo.',
       paidMaxInFlightLow: 'Limita o paralelismo quando há mais de uma tarefa em andamento.',
       paidMaxInFlightHigh:
         'Mais chance de o provedor pedir para diminuir o ritmo e de faltar saldo reservado no OpenRouter.',
-      freeMaxInFlight: 'Requisições simultâneas (modelos grátis)',
       freeMaxInFlightHint:
         'Somando todas as tarefas. O OpenRouter aceita 20 por minuto nos modelos grátis.',
       freeMaxInFlightLow: 'A tradução em sequência é bem mais lenta.',

@@ -5,6 +5,13 @@ import { ToolsNotice } from '@renderer/components/sidecars/tools-notice'
 import { Sidebar } from './sidebar'
 import { StatusBar } from './status-bar'
 import { TmdbInvite } from './tmdb-invite'
+import { cn } from '@renderer/lib/utils'
+
+/**
+ * Pages that fill the height and scroll inside their own panes: `main` never scrolls there, so
+ * a reserved scrollbar gutter would only add space on the right.
+ */
+const OWN_SCROLL = new Set(['/queue'])
 
 export function AppShell(): React.JSX.Element {
   const path = useRouterState({ select: (s) => s.location.pathname })
@@ -19,7 +26,12 @@ export function AppShell(): React.JSX.Element {
             {(backdrop) => (
               <div className="relative min-h-0 flex-1">
                 <Backdrop url={backdrop} />
-                <main className="absolute inset-0 overflow-auto [scrollbar-gutter:stable]">
+                <main
+                  className={cn(
+                    'absolute inset-0 overflow-auto',
+                    !OWN_SCROLL.has(path) && '[scrollbar-gutter:stable]'
+                  )}
+                >
                   {/* Per page: a broken screen keeps the sidebar and status bar usable. */}
                   <ErrorBoundary resetKey={path}>
                     <Outlet />

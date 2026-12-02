@@ -19,11 +19,18 @@ export function Sidebar(): React.JSX.Element {
         <img src={logo} alt={t('appName')} className="block h-auto w-full" draggable={false} />
       </div>
       <nav aria-label="Main" className="grid gap-5 px-2.5">
-        {/* Translate is the core of the app: on its own, larger and always highlighted (border + gradient), even when another item is active. */}
+        {/* Translate is the core of the app: on its own and larger. Border and gradient only while active; otherwise a plain outlined item. */}
         <Link
           to={`/${main.page}`}
-          className="group flex items-center gap-3 rounded-md border border-primary/60 bg-linear-to-r from-primary-soft/70 to-transparent px-3 py-2.5 text-[15px] font-semibold text-foreground transition-colors hover:border-primary hover:from-primary-soft"
-          activeProps={{ className: 'border-primary' }}
+          className="group flex items-center gap-3 rounded-md border px-3 py-2.5 text-[15px] transition-colors"
+          activeProps={{
+            className:
+              'border-primary bg-linear-to-r from-primary-soft/70 to-transparent font-semibold text-foreground'
+          }}
+          inactiveProps={{
+            className:
+              'border-border font-medium text-muted-foreground hover:bg-accent hover:text-foreground'
+          }}
         >
           {({ isActive }) => (
             <>

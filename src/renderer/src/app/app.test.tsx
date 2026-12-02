@@ -67,6 +67,15 @@ describe('App shell', () => {
     )
   })
 
+  it('the queue scrolls inside its panes: no reserved scrollbar gutter on the right', async () => {
+    setup('/queue')
+    const main = await screen.findByRole('main')
+    expect(main.className).not.toContain('scrollbar-gutter')
+    cleanup()
+    setup('/settings')
+    expect((await screen.findByRole('main')).className).toContain('[scrollbar-gutter:stable]')
+  })
+
   it('sidebar navigation switches the page', async () => {
     setup('/translate')
     await userEvent.click(await screen.findByRole('link', { name: 'Models' }))

@@ -40,19 +40,21 @@ Falas já traduzidas nunca se perdem. Elas são salvas durante a tarefa. Tentar 
 
 Em **Configurações → Avançado** você pode mudar como o BakaSub espaça e repete as requisições. Os valores padrão seguem os limites do OpenRouter. Mude só se tiver um motivo.
 
-| Configuração                                        | Padrão     | Quando mudar                                                              |
-| --------------------------------------------------- | ---------- | ------------------------------------------------------------------------- |
-| Requisições por minuto (modelos grátis)             | 20         | diminua se usar a mesma conta do OpenRouter em outros apps ao mesmo tempo |
-| Requisições por minuto (modelos pagos)              | sem limite | defina um valor se um provedor vive pedindo para diminuir o ritmo         |
-| Patamar dos modelos grátis                          | automático | defina à mão só se a detecção automática estiver errada                   |
-| Tentativas quando pedem para diminuir o ritmo       | 5          | aumente para modelos grátis muito concorridos                             |
-| Tentativas após erros                               | 3          | aumente se a conexão for instável                                         |
-| Primeira espera / maior espera entre tentativas     | 1 s / 30 s | aumente se a conexão for instável                                         |
-| Rodadas extras para uma parte do arquivo que falhou | 2          | use 0 para falhar na hora em vez de esperar minutos                       |
-| Requisições em paralelo por arquivo                 | 4          | 1 traduz em sequência; acima de 4, mais cortes no arquivo                 |
-| Requisições simultâneas (modelos pagos)             | 8          | diminua se o provedor vive pedindo calma ou se o seu saldo é baixo        |
-| Requisições simultâneas (modelos grátis)            | 3          | acima de 3 só gera esperas pelo limite de 20 por minuto                   |
+Primeiro vêm as configurações que valem para todo modelo. Depois, modelos pagos e modelos grátis, cada um no seu grupo.
 
-Cada um desses três mostra a faixa recomendada e avisa quando o valor sai dela.
+| Grupo                | Configuração                                        | Padrão     | Quando mudar                                                              |
+| -------------------- | --------------------------------------------------- | ---------- | ------------------------------------------------------------------------- |
+| Tarefas              | Requisições em paralelo por arquivo                 | 4          | 1 traduz em sequência; acima de 4, mais cortes no arquivo                 |
+| Tentativas e esperas | Tentativas quando pedem para diminuir o ritmo       | 5          | aumente para modelos grátis muito concorridos                             |
+| Tentativas e esperas | Tentativas após erros                               | 3          | aumente se a conexão for instável                                         |
+| Tentativas e esperas | Primeira espera / maior espera entre tentativas     | 1 s / 30 s | aumente se a conexão for instável                                         |
+| Tentativas e esperas | Rodadas extras para uma parte do arquivo que falhou | 2          | use 0 para falhar na hora em vez de esperar minutos                       |
+| Modelos pagos        | Requisições simultâneas                             | 8          | diminua se o provedor vive pedindo calma ou se o seu saldo é baixo        |
+| Modelos pagos        | Requisições por minuto                              | sem limite | defina um valor se um provedor vive pedindo para diminuir o ritmo         |
+| Modelos grátis       | Patamar dos modelos grátis                          | automático | defina à mão só se a detecção automática estiver errada                   |
+| Modelos grátis       | Requisições simultâneas                             | 3          | acima de 3 só gera esperas pelo limite de 20 por minuto                   |
+| Modelos grátis       | Requisições por minuto                              | 20         | diminua se usar a mesma conta do OpenRouter em outros apps ao mesmo tempo |
+
+As três configurações de requisições em paralelo e simultâneas mostram a faixa recomendada e avisam quando o valor sai dela.
 
 **Restaurar padrões** volta todos os valores.

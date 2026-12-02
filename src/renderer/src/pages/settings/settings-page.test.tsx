@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient } from '@tanstack/react-query'
 import { createMemoryHistory } from '@tanstack/react-router'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Job, PublicSettings } from '@shared/ipc-contract'
@@ -163,7 +163,17 @@ describe('Settings', () => {
     expect(update).toHaveBeenCalledWith({ 'llm.retry.baseDelayMs': 2000 })
     await userEvent.click(screen.getByRole('button', { name: 'Restore defaults' }))
     expect(reset).toHaveBeenCalledWith(
-      expect.arrayContaining(['llm.rateLimit.freeRpm', 'llm.retry.chunkRounds'])
+      expect.arrayContaining([
+        'jobs.concurrency',
+        'llm.rateLimit.freeRpm',
+        'llm.rateLimit.paidRpm',
+        'llm.rateLimit.freeTier',
+        'llm.retry.chunkRounds',
+        'llm.concurrency.perJob',
+        'llm.concurrency.paidMaxInFlight',
+        'llm.concurrency.freeMaxInFlight',
+        'logs.level'
+      ])
     )
   })
 
@@ -184,7 +194,8 @@ describe('Settings', () => {
     // 2 jobs × 6 = 12 requisições contra um teto de 8.
     expect(await screen.findByText(/2 jobs × 6 requests = 12, above the limit of 8/)).toBeTruthy()
 
-    const free = screen.getByLabelText('Simultaneous requests (free models)')
+    const freeGroup = screen.getByRole('region', { name: 'Free models' })
+    const free = within(freeGroup).getByLabelText('Simultaneous requests')
     await userEvent.clear(free)
     await userEvent.type(free, '1')
     expect(screen.getAllByText('Sequential translation is much slower.')).toHaveLength(1)
@@ -278,6 +289,34 @@ describe('Settings', () => {
     expect(screen.getByRole('switch', { name: 'Detailed logs' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Video tools' })).toBeTruthy()
     expect(document.querySelector('[data-testid="range-track"]')).toBeNull()
+  })
+
+  it('advanced: paid and free models in their own groups, shared settings apart', async () => {
+    setup()
+    await tab('Advanced')
+    const paid = await screen.findByRole('region', { name: 'Paid models' })
+    const free = screen.getByRole('region', { name: 'Free models' })
+    const jobs = screen.getByRole('region', { name: 'Jobs' })
+    const retries = screen.getByRole('region', { name: 'Attempts and waits' })
+
+    expect(within(paid).getByLabelText('Simultaneous requests')).toBeTruthy()
+    expect(within(paid).getByLabelText('Requests per minute')).toBeTruthy()
+    expect(within(paid).getByText('Recommended: 4 to 12')).toBeTruthy()
+    expect(within(paid).queryByText(/Used today/)).toBeNull()
+
+    expect(within(free).getByText(/Used today/)).toBeTruthy()
+    expect(within(free).getByRole('combobox', { name: 'Free-model tier' })).toBeTruthy()
+    expect(within(free).getByLabelText('Simultaneous requests')).toBeTruthy()
+    expect(within(free).getByLabelText('Requests per minute')).toBeTruthy()
+    expect(within(free).getByText('Recommended: 2 to 3')).toBeTruthy()
+
+    expect(within(jobs).getByLabelText('Jobs at the same time')).toBeTruthy()
+    expect(within(jobs).getByText('Recommended: 2 to 4')).toBeTruthy()
+    expect(within(retries).getByLabelText('First wait between attempts')).toBeTruthy()
+    for (const group of [jobs, retries]) {
+      expect(within(group).queryByLabelText('Simultaneous requests')).toBeNull()
+      expect(within(group).queryByLabelText('Requests per minute')).toBeNull()
+    }
   })
 
   it('keys: "How to get" only while the key is missing', async () => {
