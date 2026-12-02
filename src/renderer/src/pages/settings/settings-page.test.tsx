@@ -196,6 +196,11 @@ describe('Settings', () => {
     await tab('Advanced')
     const perJob = await screen.findByLabelText('Parallel requests per file')
     expect(screen.getByText('Recommended: 2 to 4')).toBeTruthy()
+    // One ruler per parallel setting: green band, marker on the value.
+    expect(document.querySelectorAll('[data-testid="range-track"]')).toHaveLength(3)
+    const marker = (): Element | null =>
+      perJob.closest('.grid')!.querySelector('[data-testid="range-marker"]')
+    expect(marker()?.hasAttribute('data-off')).toBe(false)
     expect(screen.queryByText(/translation may read less consistently/)).toBeNull()
     expect(screen.queryByText(/Some requests will wait/)).toBeNull()
 
@@ -203,6 +208,7 @@ describe('Settings', () => {
     await userEvent.type(perJob, '6')
     // Avisa enquanto digita, antes de salvar; não bloqueia.
     expect(screen.getByText(/translation may read less consistently/)).toBeTruthy()
+    expect(marker()?.hasAttribute('data-off')).toBe(true)
     await userEvent.tab()
     expect(update).toHaveBeenCalledWith({ 'llm.concurrency.perJob': 6 })
     // 2 jobs × 6 = 12 requisições contra um teto de 8.
@@ -302,7 +308,6 @@ describe('Settings', () => {
     expect(restore.compareDocumentPosition(jobs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByRole('switch', { name: 'Detailed logs' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Video tools' })).toBeTruthy()
-    expect(document.querySelector('[data-testid="range-track"]')).toBeNull()
   })
 
   it('advanced: paid and free models in their own groups, shared settings apart', async () => {

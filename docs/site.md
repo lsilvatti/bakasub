@@ -4,7 +4,7 @@ The landing page lives in `site/`: Astro 5 + Tailwind CSS v4, static output, pub
 
 ```bash
 cd site
-npm install
+npm ci           # site/.npmrc sets ignore-scripts=true, as in CI
 npm run dev      # http://localhost:4321/ (docs at /docs/)
 npm run build    # astro check + static build into site/dist (+ Pagefind search index)
 npm run preview  # serves site/dist at /
@@ -143,7 +143,7 @@ The page is static, so the visitor's OS is detected in the browser by an inline 
 | `release: [published]`     | Refreshes the version and links of the download buttons                                                      |
 | `workflow_dispatch`        | Manual redeploy                                                                                              |
 
-- Only `site/` is installed (`npm ci --ignore-scripts` with `working-directory: site`, cache keyed on `site/package-lock.json`): the root `postinstall` never runs.
+- Only `site/` is installed (`npm ci --ignore-scripts` with `working-directory: site`, cache keyed on `site/package-lock.json`): the root `postinstall` never runs. `site/.npmrc` sets `ignore-scripts=true` so local installs match: with scripts on, `sharp`'s install script can fail (it tries to build from source), npm then silently drops the optional dependency, and `astro build` fails with `Rollup failed to resolve import "sharp"`.
 - Permissions: `contents: read` for the build; `pages: write` + `id-token: write` only on the deploy job. `concurrency: pages` without cancelling a deploy in flight.
 - The release workflow creates a **draft** release; publishing it by hand in the GitHub UI fires `release: published`. A release published by a workflow using `GITHUB_TOKEN` does not trigger other workflows: in that case run **Site** manually (`workflow_dispatch`).
 - **One-time setup (repository owner):** Settings › Pages › Build and deployment › Source: **GitHub Actions**. Until then the deploy job fails.

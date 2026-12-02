@@ -167,7 +167,61 @@ export function NumberSetting({
           />
           {unit ? <span className="text-xs text-muted-foreground">{unit}</span> : null}
         </span>
+        {recommended ? (
+          <RangeTrack
+            min={min}
+            max={max}
+            band={recommended}
+            value={typeof current === 'number' ? current : null}
+            off={warning !== null}
+            className={inputClassName}
+          />
+        ) : null}
       </span>
     </SettingRow>
+  )
+}
+
+/**
+ * Ruler of the accepted limits: the recommended band in green and a marker on the value.
+ * Decorative (the text beside it says the same); the marker turns amber outside the band.
+ */
+function RangeTrack({
+  min,
+  max,
+  band,
+  value,
+  off,
+  className
+}: {
+  min: number
+  max: number
+  band: { min: number; max: number }
+  value: number | null
+  off: boolean
+  className?: string
+}): React.JSX.Element {
+  const at = (v: number): string =>
+    `${((Math.min(max, Math.max(min, v)) - min) / (max - min)) * 100}%`
+  return (
+    <span aria-hidden data-testid="range-track" className={cn('relative block h-1.5', className)}>
+      <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border" />
+      <span
+        data-testid="range-band"
+        className="absolute inset-y-0 rounded-md bg-success/35"
+        style={{ left: at(band.min), width: `calc(${at(band.max)} - ${at(band.min)})` }}
+      />
+      {value !== null ? (
+        <span
+          data-testid="range-marker"
+          data-off={off || undefined}
+          className={cn(
+            'absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card',
+            off ? 'bg-warning' : 'bg-success'
+          )}
+          style={{ left: at(value) }}
+        />
+      ) : null}
+    </span>
   )
 }
