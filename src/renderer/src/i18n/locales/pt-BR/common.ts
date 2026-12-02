@@ -41,7 +41,7 @@ export const common: LocaleShape<typeof en> = {
   pages: {
     translate: { title: 'Traduzir um arquivo' },
     extract: { title: 'Extrair legendas' },
-    mux: { title: 'Mux de legendas' },
+    mux: { title: 'Adicionar legendas a um vídeo' },
     queue: { title: 'Fila' },
     presets: { title: 'Presets' },
     models: { title: 'Modelos' },

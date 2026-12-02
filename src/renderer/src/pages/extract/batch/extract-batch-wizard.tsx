@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { OutputFolder } from '@renderer/components/files/output-folder'
 import { Mp4Notice } from '@renderer/components/media/mp4-notice'
 import { ExtractNamingChoice } from '@renderer/components/output/extract-naming'
+import { StickyActions } from '@renderer/components/common/sticky-actions'
 import { Button } from '@renderer/components/ui/button'
 import { useOutputPrefs } from '@renderer/data/output-prefs'
 import { useCreateBatch, useExtractPlan } from '@renderer/data/batches'
@@ -215,7 +216,7 @@ export function ExtractBatchWizard({
 
             {step !== 'files' ? <Mp4Notice extracts={mp4Extracts} /> : null}
 
-            <div className="flex items-center justify-end gap-2 border-t pt-4">
+            <StickyActions>
               <Button
                 variant="ghost"
                 className="mr-auto"
@@ -242,7 +243,7 @@ export function ExtractBatchWizard({
                   {t('translate.next')}
                 </Button>
               )}
-            </div>
+            </StickyActions>
           </section>
         </>
       )}

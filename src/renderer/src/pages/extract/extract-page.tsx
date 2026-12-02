@@ -7,6 +7,7 @@ import { JobDetail } from '@renderer/components/jobs/job-detail'
 import { Mp4Notice } from '@renderer/components/media/mp4-notice'
 import { TrackPicker } from '@renderer/components/media/track-picker'
 import { ExtractNamingChoice } from '@renderer/components/output/extract-naming'
+import { StickyActions } from '@renderer/components/common/sticky-actions'
 import { Button } from '@renderer/components/ui/button'
 import { useCreateJob } from '@renderer/data/jobs'
 import { useProbe } from '@renderer/data/media'
@@ -121,7 +122,7 @@ export function ExtractPage({
               ambiguous={repeatedLanguages(chosen).length ? 1 : 0}
             />
           ) : null}
-          <div className="flex items-center justify-end gap-2 border-t pt-4">
+          <StickyActions>
             {onSwitchMode ? (
               <Button variant="ghost" className="mr-auto" onClick={onSwitchMode}>
                 {t('choose.toMany')}
@@ -139,7 +140,7 @@ export function ExtractPage({
             >
               {t('extractPage.start')}
             </Button>
-          </div>
+          </StickyActions>
         </section>
       )}
     </div>

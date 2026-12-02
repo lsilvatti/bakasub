@@ -94,11 +94,11 @@ By default only a translation that costs nothing continues without asking. You c
 
 ## Extract
 
-Pick a video and one or more subtitle tracks, then an output folder. Files are named `<video>.<lang>.<ext>` so players find them, or with the track id if you prefer. Several tracks of the same language get a numeric suffix. A batch mode handles many videos at once.
+Pick a video and one or more subtitle tracks, then an output folder. **File names** is a select: *Player-compatible* (default) names files `<video>.<lang>.<ext>` so players find them; *With the track id* adds the id instead. Several tracks of the same language get a numeric suffix. A batch mode handles many videos at once. In Extract and Mux, single file or batch, the primary action (**Extract**, **Mux**, **Next**) sits in a footer pinned to the bottom of the screen, so it is always visible without scrolling.
 
 ## Mux
 
-Pick a video and one or more subtitle files. For each subtitle set the language (guessed from the file name suffix, e.g. `ep01.pt-BR.ass`; `und` is allowed), the track name, and which one is default (at most one). Options: set the new subtitle as default, and keep the original subtitles. The batch mode pairs videos with subtitle files by base name or by season/episode and lets you move, drop or reassign pairs.
+The screen is titled **Add subtitles to a video**; the menu keeps **Mux**. Pick a video and one or more subtitle files. For each subtitle set the language (guessed from the file name suffix, e.g. `ep01.pt-BR.ass`; `und` is allowed), the track name, and which one is default (at most one). Options: set the new subtitle as default, and keep the original subtitles. The batch mode pairs videos with subtitle files by base name or by season/episode and lets you move, drop or reassign pairs.
 
 ## MP4 videos
 

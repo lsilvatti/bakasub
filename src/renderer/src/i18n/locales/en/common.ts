@@ -38,7 +38,7 @@ export const common = {
   pages: {
     translate: { title: 'Translate a file' },
     extract: { title: 'Extract subtitles' },
-    mux: { title: 'Mux subtitles' },
+    mux: { title: 'Add subtitles to a video' },
     queue: { title: 'Queue' },
     presets: { title: 'Presets' },
     models: { title: 'Models' },

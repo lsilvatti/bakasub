@@ -7,6 +7,7 @@ import { FileDrop } from '@renderer/components/files/file-drop'
 import { OutputFolder } from '@renderer/components/files/output-folder'
 import { JobDetail } from '@renderer/components/jobs/job-detail'
 import { Mp4Notice } from '@renderer/components/media/mp4-notice'
+import { StickyActions } from '@renderer/components/common/sticky-actions'
 import { Button } from '@renderer/components/ui/button'
 import { Checkbox } from '@renderer/components/ui/checkbox'
 import { Input } from '@renderer/components/ui/input'
@@ -190,7 +191,7 @@ export function MuxPage({ onSwitchMode }: { onSwitchMode?: () => void } = {}): R
           <OutputFolder value={outputDir} onChange={setOutputDir} />
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t pt-4">
+        <StickyActions>
           {onSwitchMode ? (
             <Button variant="ghost" className="mr-auto" onClick={onSwitchMode}>
               {t('choose.toMany')}
@@ -203,7 +204,7 @@ export function MuxPage({ onSwitchMode }: { onSwitchMode?: () => void } = {}): R
           >
             {t('muxPage.start')}
           </Button>
-        </div>
+        </StickyActions>
       </section>
     </div>
   )
