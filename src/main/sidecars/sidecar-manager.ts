@@ -23,9 +23,16 @@ import type { SidecarInstaller } from './sidecar-installer'
 import type { SystemToolDetector } from './system-tools'
 import { findVideoTool, VIDEO_TOOLS } from './tool-catalog'
 import type { InspectOptions, ToolInspector } from './tool-inspector'
-import type { ConsentGate, InstallUnit, Log, ResolvedSidecar, SidecarDirs } from './types'
+import type {
+  ConsentGate,
+  InstallUnit,
+  Log,
+  ResolvedSidecar,
+  SidecarDirs,
+  VideoToolManager
+} from './types'
 
-export class SidecarManager {
+export class SidecarManager implements VideoToolManager {
   private active: AbortController | null = null
 
   constructor(
