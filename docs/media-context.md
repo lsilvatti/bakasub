@@ -39,7 +39,7 @@ Statuses: `matched`, `not-found` (the user searches in the title field), `no-key
 
 ## Artwork (`artwork-cache.ts`, `artwork-protocol.ts`)
 
-The renderer never touches the network. Media DTOs carry `bakasub-media://tmdb/<size>/<file>` URLs (`w92` search thumbnails, `w342` posters, `w1280` backdrops). The `bakasub-media:` scheme is registered as privileged before `ready` and handled by `protocol.handle`: the URL is parsed strictly (host `tmdb`, known size, plain `name.jpg|jpeg|png|webp`; anything else is 404), the image is downloaded on demand from `image.tmdb.org/t/p/…` (image content type only, ≤ 10 MB, written atomically), kept in `userData/cache/artwork/` with an LRU cap of 200 MB, and served with a long `cache-control`. Concurrent requests for the same image share one download. CSP: `img-src 'self' data: bakasub-media:`.
+The renderer never touches the network. Media DTOs carry `bakasub-media://tmdb/<size>/<file>` URLs (`w92` search thumbnails, `w342` posters, `w1280` backdrops). The `bakasub-media:` scheme is registered as privileged before `ready` and handled by `protocol.handle`: the URL is parsed strictly (host `tmdb`, known size, plain `name.jpg|jpeg|png|webp`; anything else is 404), the image is downloaded on demand from `image.tmdb.org/t/p/…` (image content type only, ≤ 10 MB, written atomically), kept in `userData/cache/artwork/` with an LRU cap of 200 MB, and served with a long `cache-control`. Concurrent requests for the same image share one download. CSP: `img-src 'self' data: bakasub-media:`. In the server version the same cache is served at `GET /artwork/tmdb/<size>/<file>` (same parser), and the web adapter rewrites `bakasub-media://` URLs to that route ([server.md](./server.md#web-ui)).
 
 ## In the job
 

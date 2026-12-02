@@ -65,7 +65,8 @@ const codes = {
   UPDATE_JOBS_ACTIVE: 'Jobs are running. Confirm to interrupt them and install the update.',
   NOT_AVAILABLE_ON_SERVER: 'This is only available in the desktop app.',
   FORBIDDEN: 'The request was blocked. Reload BakaSub.',
-  INTERNAL: 'Something went wrong inside BakaSub. Details are in the logs.'
+  INTERNAL: 'Something went wrong inside BakaSub. Details are in the logs.',
+  SERVER_UNREACHABLE: 'The BakaSub server did not answer. Check that it is running and try again.'
 } satisfies Record<ErrorCode, string>
 
 export const errors = {

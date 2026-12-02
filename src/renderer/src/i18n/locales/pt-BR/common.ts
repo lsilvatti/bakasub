@@ -1346,7 +1346,8 @@ export const common: LocaleShape<typeof en> = {
     open: 'Abrir {{name}}',
     pick: 'Escolha nas pastas do servidor',
     pickBatch: 'Escolha uma pasta ou arquivos do servidor',
-    noDrop: 'Arrastar arquivos do computador não funciona no navegador. Escolha nas pastas do servidor.'
+    noDrop:
+      'Arrastar arquivos do computador não funciona no navegador. Escolha nas pastas do servidor.'
   },
   extractPage: {
     body: 'Salve faixas de legenda de um vídeo como arquivos separados, sem traduzir.',

@@ -8,6 +8,7 @@ import { mediaTypeLabel, presetLabel } from '@renderer/lib/preset-labels'
 import { cn } from '@renderer/lib/utils'
 import { ImportDialog } from './import-dialog'
 import { PresetEditor } from './preset-editor'
+import { isWebApp } from '@renderer/lib/runtime'
 
 const NEW = 'new'
 
@@ -53,7 +54,8 @@ export function PresetsPage(): React.JSX.Element {
           <h1 className="text-xl font-semibold tracking-tight">{t('pages.presets.title')}</h1>
           <p className="max-w-[65ch] text-sm text-muted-foreground">{t('presets.body')}</p>
         </div>
-        <ImportDialog />
+        {/* Import and export pick and save files through native dialogs (desktop only). */}
+        {isWebApp() ? null : <ImportDialog />}
       </div>
 
       <div className="grid gap-5 md:grid-cols-[16rem_1fr]">

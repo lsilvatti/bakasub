@@ -1339,7 +1339,8 @@ export const common = {
     open: 'Open {{name}}',
     pick: 'Choose from the server folders',
     pickBatch: 'Choose a folder or files on the server',
-    noDrop: 'Dragging files from your computer does not work in the browser. Choose them from the server folders.'
+    noDrop:
+      'Dragging files from your computer does not work in the browser. Choose them from the server folders.'
   },
   extractPage: {
     body: 'Save subtitle tracks from a video as separate files, without translating.',

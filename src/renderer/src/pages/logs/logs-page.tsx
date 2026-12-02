@@ -18,6 +18,7 @@ import { useJob } from '@renderer/data/jobs'
 import { LOG_LEVELS, matchesLog, useLiveLogs } from '@renderer/data/logs'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { unwrap } from '@renderer/lib/ipc'
+import { isWebApp } from '@renderer/lib/runtime'
 
 const TONE: Record<LogLevel, 'muted' | 'primary' | 'warning' | 'destructive'> = {
   debug: 'muted',
@@ -70,21 +71,26 @@ export function LogsPage(): React.JSX.Element {
           <h1 className="text-xl font-semibold tracking-tight">{t('pages.logs.title')}</h1>
           <p className="text-sm text-muted-foreground">{t('logsPage.body')}</p>
         </div>
-        <Button onClick={() => unwrap(window.api.logs.openFolder()).catch(fail)}>
-          <FolderOpen />
-          {t('logsPage.openFolder')}
-        </Button>
-        <Button
-          onClick={() =>
-            unwrap(window.api.logs.export()).then(
-              (r) => r.path && toast.success(t('logsPage.exported')),
-              fail
-            )
-          }
-        >
-          <Download />
-          {t('logsPage.export')}
-        </Button>
+        {/* The log folder and the export dialog live on the desktop; the server logs to stdout. */}
+        {isWebApp() ? null : (
+          <>
+            <Button onClick={() => unwrap(window.api.logs.openFolder()).catch(fail)}>
+              <FolderOpen />
+              {t('logsPage.openFolder')}
+            </Button>
+            <Button
+              onClick={() =>
+                unwrap(window.api.logs.export()).then(
+                  (r) => r.path && toast.success(t('logsPage.exported')),
+                  fail
+                )
+              }
+            >
+              <Download />
+              {t('logsPage.export')}
+            </Button>
+          </>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-3 text-sm">

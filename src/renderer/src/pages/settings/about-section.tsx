@@ -23,6 +23,7 @@ import { errorMessage } from '@renderer/i18n/error-message'
 import { formatBytes } from '@renderer/lib/format'
 import { IpcCallError, unwrap } from '@renderer/lib/ipc'
 import { SettingRow } from './setting-row'
+import { isWebApp } from '@renderer/lib/runtime'
 
 export const REPOSITORY_URL = 'https://github.com/lsilvatti'
 export const SUPPORT_URL = 'https://buymeacoffee.com/leosilvatto'
@@ -30,6 +31,7 @@ export const SUPPORT_URL = 'https://buymeacoffee.com/leosilvatto'
 export function AboutSection(): React.JSX.Element {
   const { t } = useTranslation()
   const info = useAppInfo().data
+  const web = isWebApp()
   const open = (url: string): void =>
     void unwrap(window.api.app.openExternal(url)).catch((err: unknown) =>
       toast.error(errorMessage(err))
@@ -44,11 +46,13 @@ export function AboutSection(): React.JSX.Element {
             {t('settings.about.version', { version: appDisplayVersion(info) })}
           </p>
           <p className="text-xs text-muted-foreground">
-            {t('settings.about.platform', {
-              platform: info.platform,
-              arch: info.arch,
-              electron: info.electron
-            })}
+            {web
+              ? t('settings.about.platformServer', { platform: info.platform, arch: info.arch })
+              : t('settings.about.platform', {
+                  platform: info.platform,
+                  arch: info.arch,
+                  electron: info.electron
+                })}
           </p>
           <p className="text-xs text-muted-foreground">
             {t('settings.about.author', { name: 'Leonardo Silvatti' })}
@@ -56,8 +60,15 @@ export function AboutSection(): React.JSX.Element {
         </div>
       ) : null}
 
-      <UpdatePanel open={open} isDev={info?.isDev ?? false} />
-      <AutoCheck />
+      {/* The server version is updated with its container image, never from the app. */}
+      {web ? (
+        <p className="border-y py-3 text-muted-foreground">{t('settings.about.serverUpdate')}</p>
+      ) : (
+        <>
+          <UpdatePanel open={open} isDev={info?.isDev ?? false} />
+          <AutoCheck />
+        </>
+      )}
 
       <div className="grid gap-2">
         <div>

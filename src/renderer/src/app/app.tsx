@@ -9,6 +9,8 @@ import { useLanguageSync } from '@renderer/i18n/use-language-sync'
 import { ErrorBoundary } from '@renderer/components/common/error-boundary'
 import { TooltipProvider } from '@renderer/components/ui/popover'
 import { Toaster } from '@renderer/components/ui/toaster'
+import { isWebApp } from '@renderer/lib/runtime'
+import { VolumeBrowserHost } from '@renderer/web/volume-browser'
 import { UpdateDialog } from './update-dialog'
 import { useNavigationEvents } from './navigation-events'
 import type { AppRouter } from './router'
@@ -44,7 +46,7 @@ export function App({
           <ErrorBoundary>
             <RouterProvider router={router} />
           </ErrorBoundary>
-          <UpdateDialog router={router} />
+          {isWebApp() ? <VolumeBrowserHost /> : <UpdateDialog router={router} />}
           <Toaster />
         </TooltipProvider>
       </QueryClientProvider>

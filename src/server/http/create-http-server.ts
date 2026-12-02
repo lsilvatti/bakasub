@@ -22,9 +22,14 @@ export interface HttpServerOptions {
   version: string
   /** Scope of everything the HTTP layer logs. */
   log: ScopedLogger
-  /** Per call: no dialogs on a server (`headlessFilePicker`). */
-  context: () => OperationContext
+  /**
+   * Per call, from the raw body: no native dialogs on a server, so the picker returns what the
+   * browser's volume browser sent (`selectionPicker`), or rejects (`headlessFilePicker`).
+   */
+  context: (body: unknown) => OperationContext
   heartbeatMs?: number
+  /** Extra routes (web UI, volume browser, artwork), registered after the API. */
+  routes?: (app: FastifyInstance) => Promise<void>
 }
 
 /** Room for the largest payloads (preset import, glossaries) without inviting abuse. */
@@ -108,7 +113,7 @@ export function createHttpServer(o: HttpServerOptions): FastifyInstance {
         return reply
           .status(404)
           .send(failure('INVALID_INPUT', `Unknown operation: ${req.params.channel}`))
-      const result = await runOperation(op, req.body, o.context(), o.log)
+      const result = await runOperation(op, req.body, o.context(req.body), o.log)
       return reply.status(statusFor(result)).send(result)
     }
   )
@@ -121,6 +126,8 @@ export function createHttpServer(o: HttpServerOptions): FastifyInstance {
       streams.attach(reply.raw, parseChannels(req.query.channels))
     }
   )
+
+  if (o.routes) void app.register(o.routes)
 
   return app
 }

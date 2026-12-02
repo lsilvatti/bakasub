@@ -1,0 +1,164 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { VolumeListing } from '@shared/web-api'
+import { FileDrop } from '@renderer/components/files/file-drop'
+import { i18n } from '@renderer/i18n'
+import { markWebApp, resetRuntime } from '@renderer/lib/runtime'
+import { pickBridge, type PickResult } from './pick-bridge'
+import { VolumeBrowserHost } from './volume-browser'
+import { crumbsOf } from './volumes'
+
+const folders: Record<string, VolumeListing> = {
+  '': {
+    path: null,
+    parent: null,
+    root: null,
+    entries: [
+      { name: '/media', path: '/media', kind: 'folder' },
+      { name: '/output', path: '/output', kind: 'folder' }
+    ],
+    truncated: false,
+    writable: false
+  },
+  '/media': {
+    path: '/media',
+    parent: null,
+    root: '/media',
+    entries: [
+      { name: 'Show', path: '/media/Show', kind: 'folder' },
+      { name: 'ep01.mkv', path: '/media/ep01.mkv', kind: 'file', size: 1_572_864 },
+      { name: 'ep02.mkv', path: '/media/ep02.mkv', kind: 'file', size: 10 }
+    ],
+    truncated: false,
+    writable: true
+  },
+  '/output': {
+    path: '/output',
+    parent: null,
+    root: '/output',
+    entries: [],
+    truncated: false,
+    writable: false
+  }
+}
+
+function mount(): void {
+  render(
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={new QueryClient()}>
+        <VolumeBrowserHost />
+      </QueryClientProvider>
+    </I18nextProvider>
+  )
+}
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      const path = new URL(url, 'http://x').searchParams.get('path') ?? ''
+      return new Response(JSON.stringify({ ok: true, data: folders[path] }))
+    })
+  )
+})
+afterEach(async () => {
+  cleanup()
+  vi.unstubAllGlobals()
+  resetRuntime()
+  await act(() => i18n.changeLanguage('en'))
+})
+
+const ask = (request: Parameters<typeof pickBridge.request>[0]): Promise<PickResult> => {
+  let p!: Promise<PickResult>
+  act(() => {
+    p = pickBridge.request(request)
+  })
+  return p
+}
+
+describe('VolumeBrowser', () => {
+  it('browses from the roots and returns the files picked', async () => {
+    mount()
+    const result = ask({ mode: 'files', kind: 'media', multiple: true })
+    expect(await screen.findByRole('dialog', { name: 'Choose files' })).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: 'Open /media' }))
+    expect(await screen.findByText('1.5 MB')).toBeTruthy()
+    const choose = screen.getByRole('button', { name: 'Choose 0 files' }) as HTMLButtonElement
+    expect(choose.disabled).toBe(true)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all files' }))
+    expect(screen.getByText('2 files selected')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Choose 2 files' }))
+    expect(await result).toEqual(['/media/ep01.mkv', '/media/ep02.mkv'])
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('cancelling resolves null', async () => {
+    mount()
+    const result = ask({ mode: 'folder' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    expect(await result).toBeNull()
+  })
+
+  it('an output folder must be writable', async () => {
+    mount()
+    const result = ask({ mode: 'output' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Open /output' }))
+    expect(
+      await screen.findByText('This folder is read-only. Choose another one for the results.')
+    ).toBeTruthy()
+    expect(
+      (screen.getByRole('button', { name: 'Choose this folder' }) as HTMLButtonElement).disabled
+    ).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Server folders' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open /media' }))
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('button', { name: 'Choose this folder' }) as HTMLButtonElement).disabled
+      ).toBe(false)
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Choose this folder' }))
+    expect(await result).toBe('/media')
+  })
+
+  it('speaks Portuguese', async () => {
+    await act(() => i18n.changeLanguage('pt-BR'))
+    mount()
+    const result = ask({ mode: 'files', kind: 'subtitle', multiple: false })
+    expect(
+      await screen.findByRole('dialog', { name: 'Escolha um arquivo de legenda' })
+    ).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(await result).toBeNull()
+  })
+})
+
+describe('crumbsOf', () => {
+  it('splits the path under its root', () => {
+    expect(crumbsOf('/media', '/media/Show/Season 1')).toEqual([
+      { name: '/media', path: '/media' },
+      { name: 'Show', path: '/media/Show' },
+      { name: 'Season 1', path: '/media/Show/Season 1' }
+    ])
+  })
+})
+
+describe('FileDrop in the browser', () => {
+  it('refuses dropped files with an explanation', () => {
+    markWebApp()
+    render(
+      <I18nextProvider i18n={i18n}>
+        <FileDrop path={null} onFile={vi.fn()} />
+      </I18nextProvider>
+    )
+    expect(screen.getByText('Choose from the server folders')).toBeTruthy()
+    fireEvent.drop(screen.getByText('Choose from the server folders').parentElement!, {
+      dataTransfer: { files: [new File([], 'ep.mkv')] }
+    })
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Dragging files from your computer does not work in the browser. Choose them from the server folders.'
+    )
+  })
+})

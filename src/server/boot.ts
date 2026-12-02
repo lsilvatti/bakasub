@@ -12,7 +12,10 @@ import type { ServerConfig } from './config'
 import { createHttpServer } from './http/create-http-server'
 import { NodeLogSink } from './logging/node-log-sink'
 import { EnvConsentGate } from './platform/env-consent'
-import { headlessFilePicker, headlessOpener } from './platform/headless-ports'
+import { selectionOf, selectionPicker } from './files/selection-picker'
+import { VolumeRoots } from './files/volume-roots'
+import { registerWebRoutes } from './http/web-routes'
+import { headlessOpener } from './platform/headless-ports'
 import { MasterKeyStorage, resolveMasterKey } from './platform/master-key'
 
 export interface BootOptions {
@@ -141,13 +144,25 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
       opener: headlessOpener
     })
 
+    const volumes = await VolumeRoots.open(config.mediaDirs)
+    for (const dir of volumes.missing)
+      logger.app.warn(`media folder ${dir} does not exist: it is not offered in the web UI`)
+    const roots = volumes.roots
+
     const http = createHttpServer({
       operations,
       events,
       version: o.version,
       log: logger.http,
-      context: () => ({ files: headlessFilePicker }),
-      heartbeatMs: o.heartbeatMs
+      context: (body) => ({ files: selectionPicker(roots, selectionOf(body)) }),
+      heartbeatMs: o.heartbeatMs,
+      routes: (app) =>
+        registerWebRoutes(app, {
+          webDir: config.webDir,
+          roots,
+          artwork: core.mediaContext.artwork,
+          log: logger.http
+        })
     })
     // Last registered => first disposed: stop taking requests and end the SSE streams before
     // the jobs are aborted.

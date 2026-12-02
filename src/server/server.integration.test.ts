@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -67,12 +67,18 @@ describe('headless server', () => {
 
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), 'bakasub-server-'))
+    mkdirSync(join(dir, 'media', 'Show'), { recursive: true })
+    mkdirSync(join(dir, 'web'))
+    writeFileSync(join(dir, 'media', 'Show', 'ep01.mkv'), 'x')
+    writeFileSync(join(dir, 'web', 'index.html'), '<!doctype html><div id="root"></div>')
     const config: ServerConfig = {
       paths: serverPaths(join(dir, 'data'), resolve('drizzle')),
       host: '127.0.0.1',
       port: 0,
       allowSidecarDownload: false,
-      logLevel: 'info'
+      logLevel: 'info',
+      mediaDirs: [join(dir, 'media'), join(dir, 'output-not-mounted')],
+      webDir: join(dir, 'web')
     }
     server = await bootServer({
       config,
@@ -114,6 +120,31 @@ describe('headless server', () => {
     const [missing, unknown] = await invoke('nope:nothing')
     expect(missing).toBe(404)
     expect(unknown.ok).toBe(false)
+  })
+
+  it('serves the web UI and picks files only from the mounted folders', async () => {
+    const page = await fetch(`${server.url}/`)
+    expect(page.headers.get('content-security-policy')).toContain("default-src 'self'")
+    expect(await page.text()).toContain('id="root"')
+
+    const roots = (await (await fetch(`${server.url}/api/fs/list`)).json()) as IpcResult<{
+      entries: { path: string }[]
+    }>
+    // The missing folder is left out (and logged), not offered.
+    expect(roots).toMatchObject({ ok: true, data: { entries: [{ path: join(dir, 'media') }] } })
+
+    const episode = join(dir, 'media', 'Show', 'ep01.mkv')
+    const [, picked] = await invoke('dialog:open-files', {
+      kind: 'media',
+      multiple: true,
+      selection: [episode, join(dir, 'data', 'bakasub.db'), '/etc/passwd']
+    })
+    expect(picked).toEqual({ ok: true, data: { paths: [episode] } })
+    const [, cancelled] = await invoke('dialog:choose-output-dir')
+    expect(cancelled).toEqual({ ok: true, data: { path: null } })
+    const [status, outside] = await invoke('dialog:open-folder', { selection: dir })
+    expect(status).toBe(422)
+    expect(outside).toMatchObject({ ok: false, error: { code: 'INVALID_PATH' } })
   })
 
   it('reports auto-update as unsupported', async () => {

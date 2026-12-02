@@ -20,10 +20,15 @@ export interface ServerConfig {
   allowSidecarDownload: boolean
   /** `BAKASUB_LOG_LEVEL`: floor of stdout and the log file until the `logs.level` setting loads. */
   logLevel: Extract<LogLevel, 'info' | 'debug'>
+  /** `BAKASUB_MEDIA_DIRS`: the only folders the web UI can browse and pick from. */
+  mediaDirs: string[]
+  /** `BAKASUB_WEB_DIR`: static build of the renderer served at `/`. */
+  webDir: string
 }
 
 export const DEFAULT_DATA_DIR = '/data'
 export const DEFAULT_PORT = 8080
+export const DEFAULT_MEDIA_DIRS = ['/media', '/output']
 
 const TRUE = new Set(['1', 'true', 'yes', 'on'])
 const FALSE = new Set(['', '0', 'false', 'no', 'off'])
@@ -50,6 +55,20 @@ function logLevel(env: NodeJS.ProcessEnv): ServerConfig['logLevel'] {
   if (v === '' || v === 'info') return 'info'
   if (v === 'debug') return 'debug'
   throw new Error(`BAKASUB_LOG_LEVEL inválido: "${env['BAKASUB_LOG_LEVEL']}". Use info ou debug.`)
+}
+
+/** Comma-separated absolute folders; `/` is refused (it would open the whole container). */
+function mediaDirs(env: NodeJS.ProcessEnv, abs: (p: string) => string): string[] {
+  const raw = env['BAKASUB_MEDIA_DIRS']
+  const list = (raw?.trim() ? raw.split(',') : DEFAULT_MEDIA_DIRS)
+    .map((d) => d.trim())
+    .filter(Boolean)
+  const dirs = [...new Set(list.map(abs))]
+  if (!dirs.length || dirs.includes('/'))
+    throw new Error(
+      `BAKASUB_MEDIA_DIRS inválido: "${raw}". Use pastas montadas, ex.: /media,/output.`
+    )
+  return dirs
 }
 
 export function serverPaths(dataDir: string, migrations: string): ServerPaths {
@@ -82,6 +101,8 @@ export function readServerConfig(
     host: env['BAKASUB_HOST']?.trim() || '0.0.0.0',
     port: port(env),
     allowSidecarDownload: flag(env, 'BAKASUB_ALLOW_SIDECAR_DOWNLOAD'),
-    logLevel: logLevel(env)
+    logLevel: logLevel(env),
+    mediaDirs: mediaDirs(env, abs),
+    webDir: abs(env['BAKASUB_WEB_DIR']?.trim() || join(o.appRoot, 'out', 'renderer'))
   }
 }

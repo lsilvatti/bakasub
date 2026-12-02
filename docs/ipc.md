@@ -56,7 +56,7 @@ Modules emit on an `EventBus` (`src/main/events/event-bus.ts`): `emit(channel, p
 ## Adding a channel
 
 1. Add the entry to `IpcInvokeContract` (or `IpcEventContract`) and to the matching allowlist array.
-2. Add the method to `BakaSubApi` and wire it in `src/preload/index.ts`.
+2. Add the method to `BakaSubApi` and map it to its channel in `src/shared/api-surface.ts` (`createApiSurface`, shared by the Electron preload and the web adapter of the server version, see [renderer.md](./renderer.md#web-ui-server-version)).
 3. Add a `defineOperation(channel, { input?, handle })` to the matching `src/main/operations/<domain>.operations.ts` (a new domain: a new factory, spread into `createOperations` in `operations/index.ts`). Anything native goes through a port, never an `electron` import. IPC needs no change: `registerIpc` exposes every operation of the registry.
 4. Consume it from a hook in `src/renderer/src/hooks/` using `unwrap()`.
 

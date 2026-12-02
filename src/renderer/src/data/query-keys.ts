@@ -43,7 +43,9 @@ export const qk = {
     detail: (id: string, jobs: string) => ['batches', 'detail', id, jobs] as const
   },
   files: {
-    inspect: (path: string) => ['files', 'inspect', path] as const
+    inspect: (path: string) => ['files', 'inspect', path] as const,
+    /** Web UI only: one folder of the server's mounted roots. */
+    volume: (show: string, path: string | null) => ['files', 'volume', show, path ?? ''] as const
   },
   jobs: {
     all: ['jobs'] as const,

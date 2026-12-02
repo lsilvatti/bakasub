@@ -1,6 +1,6 @@
 # Renderer
 
-React 19 + Vite, inside the sandboxed renderer. It only talks to the Main through `window.api` (see [`ipc.md`](./ipc.md)).
+React 19 + Vite, inside the sandboxed renderer. It only talks to the Main through `window.api` (see [`ipc.md`](./ipc.md)). The same build runs in a browser against the headless server, see [Web UI](#web-ui-server-version).
 
 ```
 src/renderer/src/
@@ -14,7 +14,18 @@ src/renderer/src/
   lib/          ipc (unwrap/IpcCallError), query-client, cn()
   pages/        screens (placeholders until built)
   test/         fake window.api for component tests
+  web/          web adapter of window.api, volume browser (server version)
 ```
+
+## Web UI (server version)
+
+The headless server ([`server.md`](./server.md#web-ui)) serves this renderer's build at `/`. `main.tsx` calls `installWebApiIfNeeded()` first: inside Electron the preload already exposed `window.api` and nothing changes; in a browser, `createWebApi` (`web/web-api.ts`) installs it and `markWebApp()` sets `isWebApp()` (`lib/runtime.ts`). Pages keep calling `window.api`.
+
+- **Same contract.** `createApiSurface` (`src/shared/api-surface.ts`) is the one mapping from methods to channels, used by the preload (over `ipcRenderer.invoke`) and the web adapter (over `POST /api/invoke/:channel`, which returns the same envelope). A failed fetch or a body that is not JSON (proxy error page) becomes `SERVER_UNREACHABLE`, a transport code with its own message. Events: one `EventSource` on `/api/events`, opened on the first `events.on`, dispatching by event name. `bakasub-media://` URLs in results and events become `/artwork/…` (`rewriteArtwork`), so `<img>` tags need no change.
+- **Dialogs** become the volume browser (`web/volume-browser.tsx`). `dialog.openFiles/openFolder/chooseOutputDir` ask `pickBridge` (`web/pick-bridge.ts`, a promise handed to `VolumeBrowserHost`, mounted in `App` only in web mode; a new request cancels the open one) and send the result as `selection` in the same `dialog:*` call; a cancel never reaches the server. The browser lists `GET /api/fs/list` (`web/volumes.ts`, `qk.files.volume`, never cached): the roots, then breadcrumbs from the root, a parent row, folders then files with their size (multi-select with "Select all" for `multiple`), "Choose this folder" for folders, disabled with a read-only warning for an output folder that is not writable. It reopens where the last pick of the same kind ended (memory of the tab).
+- **Drag & drop** is off: `files.pathFor` returns `''` (a browser never sees server paths). `FileDrop` and `SourcePicker` say "Choose from the server folders" instead of "Drop…" and answer a drop with `volumes.noDrop`; a file dropped elsewhere is ignored (window `dragover`/`drop` are prevented, so the browser never leaves the app to open it).
+- **Desktop-only actions** are hidden: "Show in folder" (`jobs.reveal`), "Open log folder" and "Export logs", preset import and export (native open/save dialogs), and in Settings → About the update panel and the automatic check, replaced by one line on updating the container image; the platform line reads "Server version · linux x64". `app.openExternal` opens a new tab (`http(s)` only, `noopener`).
+- **CSP.** The build's `<meta>` allows `data:` fonts (Vite inlines the small font subsets; the desktop needs it too) and the server adds its header (`WEB_CSP`). Hash history works unchanged.
 
 ## Routing
 

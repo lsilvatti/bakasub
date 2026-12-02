@@ -26,6 +26,7 @@ import {
   validateDraft,
   type PresetDraft
 } from './preset-draft'
+import { isWebApp } from '@renderer/lib/runtime'
 
 /**
  * Edit a custom preset (or create one when `preset` is null); a built-in is a read-only summary
@@ -113,7 +114,7 @@ export function PresetEditor({
         ) : null}
         {preset ? (
           <span className="ml-auto flex gap-1">
-            <ExportButton id={preset.id} />
+            {isWebApp() ? null : <ExportButton id={preset.id} />}
             <Button type="button" size="sm" disabled={duplicate.isPending} onClick={duplicateIt}>
               <Copy aria-hidden />
               {t('presets.duplicate')}

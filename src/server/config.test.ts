@@ -18,6 +18,19 @@ describe('readServerConfig', () => {
     })
     expect(c).toMatchObject({ host: '0.0.0.0', port: 8080, allowSidecarDownload: false })
     expect(c.logLevel).toBe('info')
+    expect(c.mediaDirs).toEqual(['/media', '/output'])
+    expect(c.webDir).toBe('/app/out/renderer')
+  })
+
+  it('reads the media folders and refuses the filesystem root', () => {
+    const c = read({
+      BAKASUB_MEDIA_DIRS: ' /mnt/anime , library,/mnt/anime ',
+      BAKASUB_WEB_DIR: 'ui'
+    })
+    expect(c.mediaDirs).toEqual(['/mnt/anime', '/work/library'])
+    expect(c.webDir).toBe('/work/ui')
+    expect(() => read({ BAKASUB_MEDIA_DIRS: '/media,/' })).toThrow(/BAKASUB_MEDIA_DIRS/)
+    expect(() => read({ BAKASUB_MEDIA_DIRS: ' , ' })).toThrow(/BAKASUB_MEDIA_DIRS/)
   })
 
   it('reads every override; relative paths resolve against the cwd', () => {
