@@ -9,6 +9,7 @@ Rules for every screen, component, style and user-facing string in the app (`src
 - **The palette stays as it is:** pink and violet, the pink → violet brand gradient and purple-tinted dark surfaces. It is a deliberate choice; new screens use it.
 - Values live in `src/shared/brand/tokens.css` ([brand tokens](./brand-tokens.md)). Components use tokens, never literal colours.
 - Success, warning and destructive colours carry status only.
+- **Two icon exceptions:** the cache icon in Settings > Cache is violet, and the saved-key check (OpenRouter, TMDB and OpenSubtitles keys) is green. Both sit next to text that says the same thing.
 - New colour pairs meet WCAG AA. Existing brand pairs stay.
 
 ## Writing

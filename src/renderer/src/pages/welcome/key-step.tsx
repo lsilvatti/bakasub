@@ -12,7 +12,6 @@ export function KeyStep(): React.JSX.Element {
       <KeyForm
         label={t('welcome.key.label')}
         primary={!status.data?.present}
-        savedTone="success"
         placeholder="sk-or-v1-…"
         present={!!status.data?.present}
         noKeyring={status.data?.protection === 'none'}

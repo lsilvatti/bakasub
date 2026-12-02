@@ -33,7 +33,7 @@ export function OpenSubtitlesAccount({ username }: { username: string | null }):
       <p className="text-xs text-muted-foreground">{t('settings.keys.opensubtitlesAccountHint')}</p>
       {username ? (
         <div className="flex flex-wrap items-center gap-3 border-y py-2">
-          <CheckCircle2 aria-hidden className="size-4 text-muted-foreground" />
+          <CheckCircle2 aria-hidden className="size-4 text-success" />
           <span className="text-sm">{t('settings.keys.connectedAs', { username })}</span>
           <Button
             size="sm"
