@@ -75,6 +75,7 @@ One term per concept in the app, guides, notifications, site and READMEs. Techni
 
 - Each screen has one thing that matters most, plus its primary action. Everything else is smaller and muted. On the cost review that is the cost and **Translate**.
 - The primary button follows what the person most likely does next in that view. In Presets it is **Save** while a preset of the person is being edited, and **Duplicate to edit** on a built-in one; **New preset** is secondary.
+- Exception: **Translate** in the sidebar always keeps its border and gradient, even when another item is active. It is the core of the app and the way back to the main flow.
 - Lists people compare, such as the queue, are dense tables.
 - Running text is left aligned. Centring is a deliberate exception.
 
