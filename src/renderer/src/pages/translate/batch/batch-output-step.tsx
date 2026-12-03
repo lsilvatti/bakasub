@@ -4,6 +4,7 @@ import { useSettings } from '@renderer/data/settings'
 import { outputFolder, translateOutputNames } from '@renderer/lib/output-names'
 import { episodeCode } from '@renderer/lib/episode'
 import { isMp4 } from '@shared/file-types'
+import { cn } from '@renderer/lib/utils'
 import { OutputStep } from '../output-step'
 import type { BatchCtx } from './batch-ctx'
 import { Issues, KindBadge } from './batch-parts'
@@ -37,6 +38,8 @@ export function BatchOutputStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
           example: true
         }
       : null
+  // Without the "More options" block the name preview ends on its own divider.
+  const closedAbove = !!preview && !(video && mode !== 'subtitle')
   return (
     <>
       <OutputStep
@@ -50,7 +53,7 @@ export function BatchOutputStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
       />
       <section
         aria-labelledby="batch-review"
-        className="grid grid-cols-[minmax(0,1fr)] gap-2 border-t pt-4"
+        className={cn('grid grid-cols-[minmax(0,1fr)] gap-2', !closedAbove && 'border-t pt-4')}
       >
         <h3 id="batch-review" className="text-sm font-semibold">
           {t('batch.output.review')}

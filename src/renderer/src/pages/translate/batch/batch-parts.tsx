@@ -249,7 +249,8 @@ export function Collapsible({
 }): React.JSX.Element {
   const [open, setOpen] = useState(!!defaultOpen)
   return (
-    <article className="border-b last:border-b-0">
+    // The step's footer divider closes the last card: no bottom border of its own.
+    <article className="border-b last-of-type:border-b-0">
       <button
         type="button"
         aria-expanded={open}
