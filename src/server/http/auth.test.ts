@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, LightMyRequestResponse } from 'fastify'
 import { describe, expect, it, vi } from 'vitest'
 import { createEventBus } from '../../main/events/event-bus'
 import { OperationRegistry } from '../../main/operations'
@@ -8,6 +8,7 @@ import { AuthRateLimiter, timingSafeEqualText, type AuthAccess } from './auth'
 import { memoryAccess } from './auth-test-support'
 import { createHttpServer } from './create-http-server'
 import { isLocalAddress } from './local-address'
+import { rateLimitKey } from './rate-key'
 import { SignedSessions } from './session-token'
 
 const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
@@ -21,6 +22,7 @@ function buildServer(
     readKey?: string | null
     now?: () => number
     loginRateLimit?: { maxAttempts: number; windowMs: number }
+    maxConcurrentLogins?: number
     allowedHosts?: string[]
     trustProxy?: string[]
   } = {}
@@ -39,7 +41,8 @@ function buildServer(
       getReadApiKey: async () =>
         opts.readKey === undefined ? 'bsk_read_only_1234567890' : opts.readKey,
       now: opts.now,
-      loginRateLimit: opts.loginRateLimit
+      loginRateLimit: opts.loginRateLimit,
+      maxConcurrentLogins: opts.maxConcurrentLogins
     },
     routes: async (app) => {
       app.get('/api/readonly/stats', { config: { auth: 'readonly' } }, () => ({
@@ -128,6 +131,18 @@ describe('SignedSessions, AuthRateLimiter and local addresses', () => {
     expect(limiter.retryAfterSeconds('1.2.3.4')).toBe(10)
     time = 11_001
     expect(limiter.retryAfterSeconds('1.2.3.4')).toBeNull()
+  })
+
+  it('keys IPv4 by address and IPv6 by its /64 prefix', () => {
+    expect(rateLimitKey('203.0.113.7')).toBe('203.0.113.7')
+    expect(rateLimitKey('::ffff:203.0.113.7')).toBe('203.0.113.7')
+    expect(rateLimitKey('2001:db8:1:2:3:4:5:6')).toBe('2001:db8:1:2::/64')
+    expect(rateLimitKey('2001:DB8:0001:0002::ffff')).toBe('2001:db8:1:2::/64')
+    expect(rateLimitKey('2001:db8::1')).toBe('2001:db8:0:0::/64')
+    expect(rateLimitKey('fe80::1%eth0')).toBe('fe80:0:0:0::/64')
+    expect(rateLimitKey('::1')).toBe('0:0:0:0::/64')
+    expect(rateLimitKey('64:ff9b::192.0.2.1')).toBe('64:ff9b:0:0::/64')
+    expect(rateLimitKey(undefined)).toBe('unknown')
   })
 })
 
@@ -307,6 +322,115 @@ describe('HTTP authentication, API keys, rate limit and Origin', () => {
     expect(blocked.statusCode).toBe(429)
     expect(blocked.headers['retry-after']).toBeDefined()
     expect(blocked.json()).toMatchObject({ ok: false, error: { code: 'RATE_LIMITED' } })
+    await app.close()
+  })
+
+  it('lets at most maxAttempts parallel wrong logins reach the password check', async () => {
+    const access = memoryAccess()
+    const realVerify = access.verify
+    const verify = vi.fn(async (u: string, p: string) => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      return realVerify(u, p)
+    })
+    access.verify = verify
+    const app = buildServer({
+      access,
+      loginRateLimit: { maxAttempts: 5, windowMs: 60_000 },
+      maxConcurrentLogins: 50
+    })
+    const results = await Promise.all(
+      Array.from({ length: 50 }, () =>
+        app.inject({
+          method: 'POST',
+          url: '/api/auth/login',
+          remoteAddress: REMOTE,
+          payload: { username: 'admin', password: 'wrong' }
+        })
+      )
+    )
+    const codes = results.map((r) => r.statusCode)
+    expect(verify).toHaveBeenCalledTimes(5)
+    expect(codes.filter((c) => c === 401)).toHaveLength(5)
+    expect(codes.filter((c) => c === 429)).toHaveLength(45)
+    await app.close()
+  })
+
+  it('caps password checks running at once across all clients', async () => {
+    const access = memoryAccess()
+    const realVerify = access.verify
+    const verify = vi.fn(async (u: string, p: string) => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      return realVerify(u, p)
+    })
+    access.verify = verify
+    const app = buildServer({ access, maxConcurrentLogins: 2 })
+    const results = await Promise.all(
+      Array.from({ length: 6 }, (_, i) =>
+        app.inject({
+          method: 'POST',
+          url: '/api/auth/login',
+          remoteAddress: `203.0.113.${10 + i}`,
+          payload: { username: 'admin', password: 'wrong' }
+        })
+      )
+    )
+    expect(verify).toHaveBeenCalledTimes(2)
+    expect(results.filter((r) => r.statusCode === 429)).toHaveLength(4)
+    // The slots are free again once the checks finish.
+    const later = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      remoteAddress: '203.0.113.99',
+      payload: CREDENTIALS
+    })
+    expect(later.statusCode).toBe(200)
+    await app.close()
+  })
+
+  it('clears the attempts after a correct password', async () => {
+    const app = buildServer({ loginRateLimit: { maxAttempts: 3, windowMs: 60_000 } })
+    const login = (payload: object): Promise<LightMyRequestResponse> =>
+      app.inject({ method: 'POST', url: '/api/auth/login', remoteAddress: REMOTE, payload })
+    const wrong = { username: 'admin', password: 'wrong' }
+    expect((await login(wrong)).statusCode).toBe(401)
+    expect((await login(wrong)).statusCode).toBe(401)
+    expect((await login(CREDENTIALS)).statusCode).toBe(200)
+    for (let i = 0; i < 3; i++) expect((await login(wrong)).statusCode).toBe(401)
+    expect((await login(wrong)).statusCode).toBe(429)
+    await app.close()
+  })
+
+  it('shares one login bucket across an IPv6 /64', async () => {
+    const app = buildServer({ loginRateLimit: { maxAttempts: 2, windowMs: 60_000 } })
+    const login = (remoteAddress: string): Promise<LightMyRequestResponse> =>
+      app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        remoteAddress,
+        payload: { username: 'admin', password: 'wrong' }
+      })
+    expect((await login('2001:db8::1')).statusCode).toBe(401)
+    expect((await login('2001:db8::2')).statusCode).toBe(401)
+    expect((await login('2001:db8::ffff:1')).statusCode).toBe(429)
+    expect((await login('2001:db8:0:1::1')).statusCode).toBe(401)
+    await app.close()
+  })
+
+  it('counts parallel wrong API keys before checking them', async () => {
+    const app = buildServer()
+    const results = await Promise.all(
+      Array.from({ length: 40 }, () =>
+        app.inject({
+          method: 'GET',
+          url: '/api/readonly/stats',
+          remoteAddress: REMOTE,
+          headers: { 'x-api-key': 'bsk_wrong' }
+        })
+      )
+    )
+    const codes = results.map((r) => r.statusCode)
+    expect(codes.filter((c) => c === 401)).toHaveLength(30)
+    expect(codes.filter((c) => c === 429)).toHaveLength(10)
     await app.close()
   })
 

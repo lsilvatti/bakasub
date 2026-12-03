@@ -16,6 +16,7 @@ import {
 import { AuthConfigError, type AuthUpdate } from './auth-config'
 import { parseCookies, serializeCookie } from './cookies'
 import { createAddressMatcher, isLocalAddress } from './local-address'
+import { rateLimitKey } from './rate-key'
 import { timingSafeEqualText } from './secret-compare'
 import { SignedSessions } from './session-token'
 
@@ -97,6 +98,8 @@ export interface AuthOptions {
   sessionTtlMs?: number
   loginRateLimit?: { maxAttempts: number; windowMs: number }
   apiRateLimit?: { maxAttempts: number; windowMs: number }
+  /** Password checks (scrypt, 32 MiB each) allowed at once across all clients; excess gets 429. */
+  maxConcurrentLogins?: number
   now?: () => number
 }
 
@@ -216,6 +219,8 @@ export function registerAuth(
     windowMs: opts.apiRateLimit?.windowMs ?? 60 * 1000,
     now: opts.now
   })
+  const maxConcurrentLogins = opts.maxConcurrentLogins ?? 4
+  let loginsRunning = 0
   let setupRunning = false
 
   const setSessionCookie = (req: FastifyRequest, reply: FastifyReply, value: string): void => {
@@ -270,13 +275,16 @@ export function registerAuth(
     req: FastifyRequest,
     reply: FastifyReply
   ): FastifyReply | null => {
-    const wait = limiter.retryAfterSeconds(req.ip)
+    const wait = limiter.retryAfterSeconds(rateLimitKey(req.ip))
     if (wait === null) return null
-    return reply
+    return tooManyAttempts(reply, wait)
+  }
+
+  const tooManyAttempts = (reply: FastifyReply, wait: number): FastifyReply =>
+    reply
       .header('retry-after', String(wait))
       .status(429)
       .send(failure('RATE_LIMITED', 'Too many authentication attempts'))
-  }
 
   app.addHook('onRequest', async (req, reply) => {
     if (!checkOrigin(req)) {
@@ -293,12 +301,14 @@ export function registerAuth(
     if (presentedKey !== null) {
       const limited = rateLimited(apiLimiter, req, reply)
       if (limited) return limited
+      // Counted before the (async) check so parallel requests cannot all pass the limit.
+      const key = rateLimitKey(req.ip)
+      apiLimiter.recordFailure(key)
       const storedKey = await opts.getReadApiKey()
       if (!storedKey || !presentedKey || !timingSafeEqualText(presentedKey, storedKey)) {
-        apiLimiter.recordFailure(req.ip)
         return reply.status(401).send(failure('UNAUTHORIZED', 'Invalid API key'))
       }
-      apiLimiter.reset(req.ip)
+      apiLimiter.reset(key)
       if (scope === 'ui') {
         return reply.status(403).send(failure('FORBIDDEN', 'API key is read-only'))
       }
@@ -370,13 +380,24 @@ export function registerAuth(
       if (limited) return limited
       if (access.settings()?.method !== 'forms')
         return reply.status(409).send(failure('INVALID_INPUT', 'Sign-in is not enabled'))
-      if (!(await access.verify(req.body.username, req.body.password))) {
-        loginLimiter.recordFailure(req.ip)
+      if (loginsRunning >= maxConcurrentLogins) return tooManyAttempts(reply, 1)
+      // Counted before the slow check so parallel attempts cannot all pass the limit; a correct
+      // password clears the bucket.
+      const key = rateLimitKey(req.ip)
+      loginLimiter.recordFailure(key)
+      loginsRunning++
+      let valid: boolean
+      try {
+        valid = await access.verify(req.body.username, req.body.password)
+      } finally {
+        loginsRunning--
+      }
+      if (!valid) {
         return reply
           .status(401)
           .send(failure('INVALID_CREDENTIALS', 'Invalid user name or password'))
       }
-      loginLimiter.reset(req.ip)
+      loginLimiter.reset(key)
       startSession(req, reply)
       return reply.status(200).send({ ok: true, data: { authenticated: true } })
     }
