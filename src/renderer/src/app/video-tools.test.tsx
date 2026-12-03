@@ -155,6 +155,51 @@ describe('Settings → Advanced → Video tools', () => {
     expect(install).toHaveBeenCalledWith(['mkvmerge'])
   })
 
+  it('offers ffmpeg in the confirmation, off by default, with what it is for', async () => {
+    const { install } = setup('/settings?tab=advanced', missingMerge)
+    await userEvent.click(await screen.findByRole('button', { name: 'Install tools' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Download video tools?' })
+    const box = within(dialog).getByRole('checkbox', { name: 'Include ffmpeg' })
+    expect(box.getAttribute('aria-checked')).toBe('false')
+    expect(
+      within(dialog).getByText('Only needed to extract subtitles from MP4 videos.')
+    ).toBeTruthy()
+    // Its row shows only once it is included.
+    expect(dialog.textContent).not.toContain('ffmpeg.martin-riedl.de')
+    await answerToolDownload()
+    expect(install).toHaveBeenCalledWith(['mkvmerge'])
+  })
+
+  it('downloads ffmpeg too when it is included in the confirmation', async () => {
+    const { install } = setup('/settings?tab=advanced', missingMerge)
+    await userEvent.click(await screen.findByRole('button', { name: 'Install tools' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Download video tools?' })
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Include ffmpeg' }))
+    expect(dialog.textContent).toContain('ffmpeg.martin-riedl.de')
+    await answerToolDownload()
+    expect(install).toHaveBeenCalledWith(['mkvmerge', 'ffmpeg'])
+  })
+
+  it('does not offer ffmpeg when it has no download for this system', async () => {
+    setup(
+      '/settings?tab=advanced',
+      report([absent('ffmpeg', { state: 'unsupported' }), tool('mkvextract'), absent('mkvmerge')])
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Install tools' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Download video tools?' })
+    expect(within(dialog).queryByRole('checkbox')).toBeNull()
+  })
+
+  it('offers ffmpeg in Portuguese', async () => {
+    setup('/settings?tab=advanced', missingMerge, { language: 'pt-BR' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Instalar ferramentas' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Baixar as ferramentas de vídeo?' })
+    expect(within(dialog).getByRole('checkbox', { name: 'Incluir o ffmpeg' })).toBeTruthy()
+    expect(
+      within(dialog).getByText('Só é necessário para extrair legendas de vídeos MP4.')
+    ).toBeTruthy()
+  })
+
   it('asks in the app first: which tool, version, server and folder; Cancel downloads nothing', async () => {
     const { install } = setup(
       '/settings?tab=advanced',

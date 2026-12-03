@@ -168,6 +168,10 @@ export const common: LocaleShape<typeof en> = {
       installing: 'Instalando…',
       declined: 'Instalação cancelada. Você pode instalar depois em Configurações.',
       offline: 'A lista de ferramentas não foi atualizada. Sem conexão, a instalação pode falhar.',
+      ffmpeg: {
+        option: 'Incluir o ffmpeg',
+        hint: 'Só é necessário para extrair legendas de vídeos MP4.'
+      },
       confirm: {
         title: 'Baixar as ferramentas de vídeo?',
         body: 'Cada arquivo tem o SHA-256 conferido antes de ser instalado.',
@@ -1575,6 +1579,8 @@ export const common: LocaleShape<typeof en> = {
     setup: {
       title: 'Configurar o acesso',
       body: 'Escolha como os navegadores entram no BakaSub. Dá para mudar depois em Configurações → Chaves.',
+      code: 'Código de configuração',
+      codeHint: 'Aparece no log do servidor ao iniciar (docker logs bakasub).',
       submit: 'Salvar e continuar',
       submitting: 'Salvando…'
     },
@@ -1593,7 +1599,9 @@ export const common: LocaleShape<typeof en> = {
       keepPassword: 'Deixe em branco para manter a senha atual.',
       passwordHint: 'Pelo menos {{min, number}} caracteres.',
       confirmPassword: 'Confirme a senha',
-      mismatch: 'As senhas não são iguais.'
+      mismatch: 'As senhas não são iguais.',
+      currentPassword: 'Senha atual',
+      wrongCurrentPassword: 'Senha incorreta. Digite a que você usa para entrar.'
     },
     logout: 'Sair'
   }

@@ -188,7 +188,7 @@ BakaSub looks for `mkvmerge`, `mkvextract` and `ffmpeg` in your `PATH` every tim
 2. the copy BakaSub downloaded before;
 3. nothing, until you choose **Install tools** and confirm the download.
 
-ffmpeg is optional: only extracting subtitles from [MP4](#mp4-videos) needs it, and the app offers to download it there, when you have none. MKV videos only need mkvmerge and mkvextract.
+ffmpeg is optional: only extracting subtitles from [MP4](#mp4-videos) needs it, and the app offers to download it there when you have none. You can also include it when you confirm the download of the other video tools. MKV videos only need mkvmerge and mkvextract.
 
 If a tool BakaSub was using disappears, stops running or goes back to an old version, and there is no downloaded copy, a notice at the top of the window says which one and what happened, with the button to download it. The status bar shows "Video tools missing" while a tool is missing or fails; its link opens Settings → Advanced. Hover over the app version in the status bar to see the installed versions.
 

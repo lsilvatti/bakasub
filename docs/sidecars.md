@@ -50,7 +50,7 @@ The ffmpeg URLs point to **versioned builds hosted by third parties** (martin-ri
 
 Each tool resolves on its own, so the three sources can be mixed: **system copy**, then **downloaded copy**, then **download** (only on request, with consent). The minimum applies to system copies only; the downloaded copy stays pinned to the manifest version.
 
-**Optional** (`ffmpeg`, run only to [extract subtitles from MP4](./jobs.md#mp4-sources)): never blocks `ready`, is not part of the "install tools" action and raises no boot notice. Its download is offered where an MP4 needs it and no usable copy exists (`FfmpegMissing`, `sidecars:install ['ffmpeg']`, same in-app confirmation). It stays in the manifest because published versions require every tool listed there. A second optional tool such as `ffprobe` would become required for those published versions, which is why MP4 tracks are listed with `mkvmerge`.
+**Optional** (`ffmpeg`, run only to [extract subtitles from MP4](./jobs.md#mp4-sources)): never blocks `ready`, is not part of the "install tools" action unless the person ticks "Include ffmpeg" in the download confirmation (`useConfirmedInstall` plans it along with the requested tools and hides its row until ticked), and raises no boot notice. Its download is also offered where an MP4 needs it and no usable copy exists (`FfmpegMissing`, `sidecars:install ['ffmpeg']`, same in-app confirmation). It stays in the manifest because published versions require every tool listed there. A second optional tool such as `ffprobe` would become required for those published versions, which is why MP4 tracks are listed with `mkvmerge`.
 
 ### System detection (`path-lookup.ts`, `system-tools.ts`)
 

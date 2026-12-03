@@ -165,6 +165,10 @@ export const common = {
       installing: 'Installing…',
       declined: 'Installation cancelled. You can install the tools later in Settings.',
       offline: 'The tool list could not be updated. Installing may fail while you are offline.',
+      ffmpeg: {
+        option: 'Include ffmpeg',
+        hint: 'Only needed to extract subtitles from MP4 videos.'
+      },
       confirm: {
         title: 'Download video tools?',
         body: 'Each file is checked against its SHA-256 before it is installed.',
@@ -1568,6 +1572,8 @@ export const common = {
     setup: {
       title: 'Set up access',
       body: 'Choose how browsers sign in to BakaSub. You can change it later in Settings → Keys.',
+      code: 'Setup code',
+      codeHint: 'Printed in the server log at startup (docker logs bakasub).',
       submit: 'Save and continue',
       submitting: 'Saving…'
     },
@@ -1586,7 +1592,9 @@ export const common = {
       keepPassword: 'Leave empty to keep the current password.',
       passwordHint: 'At least {{min, number}} characters.',
       confirmPassword: 'Confirm password',
-      mismatch: 'The passwords do not match.'
+      mismatch: 'The passwords do not match.',
+      currentPassword: 'Current password',
+      wrongCurrentPassword: 'Wrong password. Enter the one you use to sign in.'
     },
     logout: 'Sign out'
   }
