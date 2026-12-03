@@ -297,12 +297,12 @@ export const common = {
         label: 'What to save',
         mux: 'Embed in the video',
         muxHint:
-          'Goes into the video file itself, with no copy. An MP4 is saved as an MKV next to it.',
+          'The translation becomes a track in the video itself. From an MP4, an MKV is saved next to it.',
         subtitle: 'Subtitle file only',
         subtitleHint:
-          'Just the subtitle file, next to the video, with no extra disk space. If it shares the video’s name and folder, players load it on their own (e.g. Episode.mkv and Episode.pt-BR.ass).',
+          'A separate file with the video’s name, next to it. Players load it on their own, and the video stays as it is.',
         both: 'Video and subtitle file',
-        bothHint: 'Embedded, plus a separate file for players.'
+        bothHint: 'Embeds it in the video and also saves the separate file.'
       },
       more: 'More options',
       sum: {
@@ -316,7 +316,6 @@ export const common = {
       preview_one: 'Will be saved as',
       preview_other: 'Will be saved as',
       previewExample: 'Example, from the first file',
-      replaces: 'A file with the same name is replaced.',
       dropsOriginal: 'The subtitles already in the video are deleted from the file.'
     }
   },

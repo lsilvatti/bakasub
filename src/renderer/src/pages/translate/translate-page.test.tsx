@@ -538,7 +538,6 @@ describe('Translate a file', () => {
     // Default: the MKV itself, replaced, with its mux options.
     const preview = await screen.findByRole('region', { name: 'Files that will be written' })
     expect(within(preview).getByText('ep01.mkv')).toBeTruthy()
-    expect(within(preview).getByText('A file with the same name is replaced.')).toBeTruthy()
     // The mux options wait under "More options", with a line that sums them up.
     expect(screen.queryByText('Keep the original subtitles in the video')).toBeNull()
     expect(
@@ -553,7 +552,7 @@ describe('Translate a file', () => {
     expect(screen.queryByText('Make the translated subtitle the default track')).toBeNull()
     expect(within(preview).queryByText('ep01.mkv')).toBeNull()
     expect(within(preview).getByText(/ep01\.pt-BR\.(ass|srt)/)).toBeTruthy()
-    expect(screen.getByText(/shares the video’s name/)).toBeTruthy()
+    expect(screen.getByText(/Players load it on their own/)).toBeTruthy()
     expect(screen.queryByText(/Ignore the cache/)).toBeNull()
     expect(screen.queryByText(/More options/)).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Estimate cost' }))

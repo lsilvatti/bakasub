@@ -56,10 +56,7 @@ export function DropOriginalNote(): React.JSX.Element {
   )
 }
 
-/**
- * File name(s) the job will write and where: always next to the source, replacing a file with the
- * same name. `example`: a batch shows the first file only.
- */
+/** File name(s) the job will write and where (always next to the source). `example`: a batch shows the first file only. */
 export function NamePreview({
   names,
   folder,
@@ -100,7 +97,6 @@ export function NamePreview({
         <FolderOpen className="size-3.5 shrink-0" />
         <FileName text={folder} className="min-w-0" />
       </span>
-      <span className="text-xs text-muted-foreground">{t('translate.output.replaces')}</span>
       {children}
       {warning ? <span className="text-xs text-warning">{warning}</span> : null}
     </section>

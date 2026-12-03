@@ -301,12 +301,12 @@ export const common: LocaleShape<typeof en> = {
       mode: {
         label: 'O que salvar',
         mux: 'Embutir no vídeo',
-        muxHint: 'Vai para o próprio arquivo de vídeo, sem cópia. Um MP4 é salvo como MKV ao lado.',
+        muxHint: 'A tradução vira uma faixa do próprio vídeo. De um MP4, sai um MKV ao lado.',
         subtitle: 'Só o arquivo de legenda',
         subtitleHint:
-          'Fica ao lado do vídeo, sem ocupar espaço extra. Com o mesmo nome e na mesma pasta do vídeo, o player carrega sozinho (ex.: Episodio.mkv e Episodio.pt-BR.ass).',
+          'Um arquivo separado, com o nome do vídeo, ao lado dele. O player carrega sozinho e o vídeo fica como está.',
         both: 'Vídeo e arquivo de legenda',
-        bothHint: 'Embutida, mais um arquivo separado para players.'
+        bothHint: 'Embute no vídeo e também salva o arquivo separado.'
       },
       more: 'Mais opções',
       sum: {
@@ -320,7 +320,6 @@ export const common: LocaleShape<typeof en> = {
       preview_one: 'Será salvo como',
       preview_other: 'Serão salvos como',
       previewExample: 'Exemplo, a partir do primeiro arquivo',
-      replaces: 'Um arquivo com o mesmo nome é substituído.',
       dropsOriginal: 'As legendas que já estão no vídeo são apagadas do arquivo.'
     }
   },
