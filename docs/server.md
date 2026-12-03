@@ -1,6 +1,6 @@
 # Headless server
 
-`src/server/` runs BakaSub without Electron: the same main modules as the desktop, exposed over HTTP + Server-Sent Events. It is the base of the Docker version (epic #49, packaged by [`Dockerfile`](../Dockerfile) and documented in [docker.md](./docker.md)) and serves the same React UI in the browser (#45), protected by admin session cookies and a read-only dashboard API key (#46), plus the read-only `/api/v1` endpoints for dashboards ([api.md](./api.md)).
+`src/server/` runs BakaSub without Electron: the same main modules as the desktop, exposed over HTTP + Server-Sent Events. It is the base of the Docker version (packaged by [`Dockerfile`](../Dockerfile), see [Docker image](#docker-image) and [docker.md](./docker.md)) and serves the same React UI in the browser, protected by a sign-in session cookie, plus the read-only `/api/v1` endpoints for dashboards, reached with a dashboard API key ([api.md](./api.md)).
 
 ## Build and run
 
@@ -124,6 +124,14 @@ curl -b cookies.txt -X POST http://127.0.0.1:8080/api/invoke/jobs:create \
   -d '{"kind":"extract","source":"/media/ep01.mkv","trackIds":[2]}'
 ```
 
+### Adding a read-only route
+
+Read-only routes are registered via `ReadRouteRegistry` (`src/server/http/read-route-registry.ts`) and defined in `src/server/http/api-v1.ts`:
+
+- `defineReadRoute({ path, query?, handle })` enforces `GET`-only paths and Zod query validation.
+- `ReadRouteRegistry.mount(app, '/api/v1')` attaches every registered route with `config: { auth: 'readonly' }`.
+- Adding a new `/api/v1/*` endpoint only requires appending a `defineReadRoute(...)` entry in `src/server/http/api-v1.ts` (no changes to `create-http-server.ts`, `auth.ts`, or `boot.ts`).
+
 ## Web UI
 
 `registerWebRoutes` (`http/web-routes.ts`) adds what the browser needs to `/api/invoke` and `/api/events`:
@@ -136,6 +144,13 @@ curl -b cookies.txt -X POST http://127.0.0.1:8080/api/invoke/jobs:create \
 - `GET /artwork/tmdb/<size>/<file>`: the artwork cache through `parseArtworkUrl`, as `bakasub-media:` does on the desktop (404 for anything else, 502 when TMDB fails).
 
 **Dialogs & path confinement.** The operations still ask the host's `FilePicker`. Per request, `context(body)` builds a `selectionPicker` from the body's `selection` field (what the person picked in the browser) and attaches `checkPaths` (`files/path-policy.ts`) so every path passed to `media:probe`, `files:inspect`, `subtitles:search`, `jobs:create`, `jobs:start-preview`, `batches:plan`, and `batches:create` is resolved via `VolumeRoots.resolve` (`422 INVALID_PATH` outside the roots). No selection means cancelled, and `saveFile` via `/api/invoke/*` remains `NOT_AVAILABLE_ON_SERVER` (the web UI downloads exports through `/api/presets/export` and `/api/logs/export`, and uploads preset JSON through `/api/presets/import`).
+
+## Docker image
+
+- **Two-stage [`Dockerfile`](../Dockerfile)**, base images pinned by digest:
+  1. `build` (`node:26-trixie-slim`): `npm ci --ignore-scripts`, then `npm run build:web` (renderer only, no Electron main/preload) and `npm run build:server`, which bundles every JS dependency into `out/server/index.mjs`. `scripts/docker-runtime-modules.mjs` copies the only packages left external, the ones that ship a binary (`@libsql/client` with its `linux-x64-gnu` build, `7zip-bin` for `x64`), to `/runtime/node_modules`.
+  2. `runtime` (`debian:forky-slim`): copies the Node 26 binary (`libatomic1`, `ca-certificates`), installs `ffmpeg` and `mkvtoolnix` via `apt`, creates user `bakasub` (`1000:1000`), and copies `/runtime/node_modules` (~13 MB), `out/server/`, `out/renderer/`, `drizzle/`, and `package.json`.
+- **Keeping it patched:** Dependabot ([`.github/dependabot.yml`](../.github/dependabot.yml)) proposes new base image digests, and [`docker-rebuild.yml`](../.github/workflows/docker-rebuild.yml) rebuilds the latest stable release every Monday without cache, so the Debian packages pick up security fixes (`debian:forky` is Testing, without Debian security team support).
 
 ## Logs
 

@@ -89,7 +89,7 @@ Accepted response shapes:
 | `{ "<id>": "<text>" }`, optionally in a code fence or prose | parsed (first balanced object)                                                                     |
 | truncated object, e.g. `{"95": "A.", "96": "B.", "97": "C`  | the complete `"id": "text"` pairs before the cut are kept (`truncated: true`); the rest is missing |
 
-Not accepted (fails with the problem in the log): empty content (`empty content`), a top-level array such as `[{"id":1,"text":"…"}]` (`top-level JSON array (expected an object)`), no `{` at all (`no JSON object`), a truncated object with no complete pair such as `{"96": "E` (`malformed or truncated JSON with no complete entry`). An object wrapped in another key (`{"translations":{…}}`) passes the shape but every id is missing (the wrapper key is logged as extra). These shapes were measured against the 2026-11-21…23 logs: only empty and truncated answers (Nemotron) occurred, so no other variant is tolerated until one shows up.
+Not accepted (fails with the problem in the log): empty content (`empty content`), a top-level array such as `[{"id":1,"text":"…"}]` (`top-level JSON array (expected an object)`), no `{` at all (`no JSON object`), a truncated object with no complete pair such as `{"96": "E` (`malformed or truncated JSON with no complete entry`). An object wrapped in another key (`{"translations":{…}}`) passes the shape but every id is missing (the wrapper key is logged as extra). Only empty and truncated answers have been seen in real use, so no other variant is tolerated until one shows up.
 
 ## Reasoning models
 

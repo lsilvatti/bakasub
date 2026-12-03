@@ -2,7 +2,7 @@
 
 Quando um vídeo não tem faixa de legenda para traduzir, o BakaSub pode buscar uma no [OpenSubtitles](https://www.opensubtitles.com/) e traduzir a partir dela. Isso é opcional: você também pode escolher um arquivo de legenda que já tem.
 
-Cada pessoa usa a própria chave de API, e ela é grátis.
+A chave é grátis, e cada pessoa usa a sua.
 
 ## Passos
 
@@ -18,7 +18,7 @@ O OpenSubtitles pode mudar nomes de botões e páginas com o tempo. A página de
 
 O OpenSubtitles limita quantas legendas você pode baixar por dia. Buscar não conta, só baixar. O BakaSub guarda o que baixou, então escolher a mesma legenda de novo não gasta nada.
 
-Se quiser um limite maior, entre com a sua conta do OpenSubtitles na mesma aba de Configurações. O limite passa a ser o da conta. Use o nome de usuário, porque o OpenSubtitles não aceita o e-mail no login.
+Para um limite maior, entre com a sua conta do OpenSubtitles na mesma aba. Use o nome de usuário, porque o OpenSubtitles não aceita o e-mail no login.
 
 ## Qual resultado escolher
 

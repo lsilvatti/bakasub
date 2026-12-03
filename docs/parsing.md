@@ -141,7 +141,7 @@ One module for both dialects: `doc.format` is `'ssa'` when `ScriptType: v4.00` (
 
 ## Cleanup before translation (`cleanup/`)
 
-`cleanDocument(doc, options)` is a pure function over the AST that returns `{ doc, report: { removedCues, changedCues } }`. Design and rules: [`superpowers/specs/2026-11-30-subtitle-cleanup-design.md`](./superpowers/specs/2026-11-30-subtitle-cleanup-design.md). `translate` and `pipeline` jobs call it when their spec has `cleanup` ([`jobs.md`](./jobs.md#subtitle-cleanup-cleanup)).
+`cleanDocument(doc, options)` is a pure function over the AST that returns `{ doc, report: { removedCues, changedCues } }`. `translate` and `pipeline` jobs call it when their spec has `cleanup` ([`jobs.md`](./jobs.md#subtitle-cleanup-cleanup)).
 
 ```ts
 const { doc: clean, report } = cleanDocument(doc, {
@@ -247,4 +247,5 @@ Errors use the same envelope as other channels: `INVALID_INPUT` (payload), `INVA
 - No style filter in the parser API (`Cue.style` is exposed; filtering belongs to a later jobs/presets iteration).
 - ASS `[Fonts]`/`[Graphics]`, `\\t` animations and `\\clip` are kept raw as trivia/tags; nothing is interpreted beyond what is listed above.
 - WebVTT `STYLE`/`REGION` contents and cue settings are kept raw; they are not validated or interpreted.
+- Cleanup covers SRT and WebVTT only and runs only before a translation. Not done: common, uppercase or OCR fixes, cleaning without translating, ASS/SSA (their positioning would be lost), a before/after list of removed text, or `seconv` as the engine (it would need an extra download and rewrites the file outside this parser).
 - Image-based subtitles (PGS, VobSub, DVB) are out of scope: OCR was evaluated and dropped for its size and complexity. Their tracks stay visible as `image-based` and cannot be selected.

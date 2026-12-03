@@ -1,10 +1,10 @@
 # Docker (Server Mode)
 
-BakaSub ships an official **`linux/amd64`** container image at [`ghcr.io/lsilvatti/bakasub`](https://github.com/lsilvatti/bakasub/pkgs/container/bakasub). It runs the same Node backend and React web UI as the desktop app ([server.md](./server.md)), plus the read-only `/api/v1` dashboard endpoints ([api.md](./api.md)), without Electron.
+BakaSub ships an official **`linux/amd64`** container image at [`ghcr.io/lsilvatti/bakasub`](https://github.com/lsilvatti/bakasub/pkgs/container/bakasub). It runs the same app as the desktop version, in the browser ([server.md](./server.md)), plus the read-only `/api/v1` dashboard endpoints ([api.md](./api.md)).
 
 - **Supported architecture:** `linux/amd64` only (`arm64` is out of scope).
 - **Container defaults:** binds `0.0.0.0:8080` inside the container (the example compose publishes it on `127.0.0.1` only), stores state in `/data` and `/config`, and runs as non-root user `bakasub` (`1000:1000`).
-- **Sidecar exception:** unlike desktop builds (which never bundle third-party binaries), the Docker image installs `ffmpeg` (≥ 9.0.2) and `mkvtoolnix` (≥ 103.0) via Debian `apt` (`debian:forky-slim`) so the server uses them from the `PATH` and never downloads anything at runtime ([sidecars.md](./sidecars.md)).
+- **Video tools:** `ffmpeg` (≥ 9.0.2) and `mkvtoolnix` (≥ 103.0) come installed in the image; the server never downloads anything ([sidecars.md](./sidecars.md)).
 
 ---
 
@@ -59,7 +59,7 @@ BakaSub serves plain HTTP. When exposing the server outside `localhost` or over 
 
 ### Hardening
 
-The example compose runs the container with a read-only root filesystem (`read_only: true`, `/tmp` as `tmpfs`), no Linux capabilities (`cap_drop: [ALL]`) and `no-new-privileges`. The app writes only to `/data`, `/config` and the media folders, and `ffmpeg` decodes media you did not make, so keep these options. The release workflow runs its smoke test with the same flags.
+The example compose runs the container with a read-only root filesystem (`read_only: true`, `/tmp` as `tmpfs`), no Linux capabilities (`cap_drop: [ALL]`) and `no-new-privileges`. The app writes only to `/data`, `/config` and the media folders, and `ffmpeg` decodes media you did not make, so keep these options.
 
 ---
 
@@ -121,7 +121,7 @@ None is required. The image bakes in `BAKASUB_HOST=0.0.0.0` and `BAKASUB_PORT=80
 
 ## Updating
 
-In-container auto-update is disabled (`AppUpdater` reports `unsupported`). Updates are performed by pulling a new image tag:
+The app does not update itself inside the container. Pull a new image instead:
 
 ```sh
 docker compose pull
@@ -130,13 +130,13 @@ docker compose up -d
 
 - Release tags `vX.Y.Z` publish `ghcr.io/lsilvatti/bakasub:X.Y.Z` and move `ghcr.io/lsilvatti/bakasub:latest`.
 - Pre-release tags (such as `v1.2.0-rc.1`) publish only `ghcr.io/lsilvatti/bakasub:1.2.0-rc.1` and do **not** update `:latest`.
-- Drizzle migrations in `drizzle/` run automatically on container startup.
+- The database is upgraded automatically when the container starts.
 
 ---
 
 ## Backup & Restore
 
-Stop the container before backing up `/data` so `ShutdownCoordinator` checkpoints and truncates the SQLite WAL cleanly (`PRAGMA wal_checkpoint(TRUNCATE)`):
+Stop the container before backing up `/data`, so the database is fully written to disk:
 
 ```sh
 docker compose stop bakasub
@@ -159,21 +159,3 @@ docker compose start bakasub
 > **Back up your master key too:** `/config/master_key`. Store it apart from the `/data` archive (in a password manager or encrypted backup). Without the matching master key, the encrypted vault (`openrouter.apiKey`, `tmdb.credential`, `opensubtitles.apiKey`, `server.apiKey`) resets on boot and keys must be re-entered. Back up `/config/auth.json` with it to keep the sign-in.
 
 To restore, stop the container, extract the archive into `/data` (preserving `1000:1000` ownership), restore the same master key into `/config`, and start the container again.
-
----
-
-## Image Build & Size
-
-- **Two-stage [`Dockerfile`](../Dockerfile)**, base images pinned by digest:
-  1. `build` (`node:26-trixie-slim`): `npm ci --ignore-scripts`, then `npm run build:web` (renderer only, no Electron main/preload) and `npm run build:server`, which bundles every JS dependency into `out/server/index.mjs`. `scripts/docker-runtime-modules.mjs` copies the only packages left external, the ones that ship a binary (`@libsql/client` with its `linux-x64-gnu` build, `7zip-bin` for `x64`), to `/runtime/node_modules`.
-  2. `runtime` (`debian:forky-slim`): copies the Node 26 binary (`libatomic1`, `ca-certificates`), installs `ffmpeg` and `mkvtoolnix` via `apt`, creates user `bakasub` (`1000:1000`), and copies `/runtime/node_modules` (~13 MB), `out/server/`, `out/renderer/`, `drizzle/`, and `package.json`.
-- **Keeping it patched:** Dependabot ([`.github/dependabot.yml`](../.github/dependabot.yml)) proposes new base image digests, and [`docker-rebuild.yml`](../.github/workflows/docker-rebuild.yml) rebuilds the latest stable release every Monday without cache, so the Debian packages pick up security fixes (`debian:forky` is Testing, without Debian security team support).
-- **Measured image size (`linux/amd64`, v1.1.0, before the server bundle; `node_modules` is now ~13 MB):**
-  - **Compressed OCI content size:** `262 MB` (`docker images`)
-  - **Uncompressed disk usage:** `1.06 GB` (`1,061,843,549` bytes via `docker image inspect`)
-  - **Layer breakdown (`docker history`):**
-    - `debian:forky-slim` base: `90.4 MB`
-    - Node.js 26 binary (`/usr/local/bin/node`): `153 MB`
-    - `apt` tools (`ffmpeg` 9.0.2, `mkvtoolnix` 104.0, `ca-certificates`, `libatomic1`): `337 MB`
-    - Production `node_modules`: `215 MB`
-    - Application bundle (`out/server`, `out/renderer`, `drizzle`, `package.json`): `~3.6 MB`

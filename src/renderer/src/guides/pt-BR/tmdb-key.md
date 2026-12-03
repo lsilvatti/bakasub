@@ -1,6 +1,6 @@
 # Como conseguir uma chave do TMDB
 
-O BakaSub usa o [The Movie Database (TMDB)](https://www.themoviedb.org/) para reconhecer o que você está traduzindo. A IA recebe o título, os gêneros e a sinopse e, em séries, a sinopse do episódio. É **opcional**. Sem a chave, a tradução funciona do mesmo jeito, só que sem esse contexto.
+O BakaSub usa o [The Movie Database (TMDB)](https://www.themoviedb.org/) para reconhecer o que você está traduzindo. A IA recebe o título, os gêneros e a sinopse e, em séries, a sinopse do episódio. É **opcional**. Sem a chave, a IA traduz sem esse contexto.
 
 A chave é grátis para uso pessoal e não comercial, e leva poucos minutos.
 

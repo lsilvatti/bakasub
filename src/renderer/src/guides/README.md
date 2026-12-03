@@ -1,6 +1,6 @@
 # In-app guides
 
-User-facing guides rendered inside BakaSub (the repository is private, so the app cannot link to it). They are bundled at build time through `import.meta.glob(..., { query: '?raw' })` in `guides.ts`.
+User-facing guides rendered inside BakaSub. They are bundled at build time through `import.meta.glob(..., { query: '?raw' })` in `guides.ts`.
 
 ```
 guides/

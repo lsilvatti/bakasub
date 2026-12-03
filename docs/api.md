@@ -1,6 +1,6 @@
 # Read-only Dashboard API (`/api/v1`)
 
-BakaSub's headless server exposes read-only `GET` endpoints under `/api/v1` for dashboards such as [Homepage](https://gethomepage.dev) (`customapi`). All payloads are flat, stable JSON objects without nested response envelopes so fields map directly in dashboard widgets.
+BakaSub's headless server exposes read-only `GET` endpoints under `/api/v1` for dashboards such as [Homepage](https://gethomepage.dev) (`customapi`). Responses are flat JSON objects, so each field maps straight to a widget.
 
 No endpoint under `/api/v1` creates, modifies, or cancels jobs.
 
@@ -10,7 +10,7 @@ No endpoint under `/api/v1` creates, modifies, or cancels jobs.
 - Pass the read-only dashboard API key (`bsk_…`), generated and rotated in **Settings → Keys**, in either:
   - `x-api-key: <key>` (recommended for Homepage)
   - `Authorization: Bearer <key>`
-- Web UI admin session cookies (`bakasub_session`) are also accepted on `/api/v1/*`, whereas the read-only API key is rejected (`403 FORBIDDEN`) on UI/control routes (`/api/invoke/*`, `/api/events`, `/api/fs/list`, `/artwork/*`) and on non-`GET` methods.
+- The web sign-in cookie (`bakasub_session`) is also accepted on `/api/v1/*`, whereas the read-only API key is rejected (`403 FORBIDDEN`) on UI/control routes (`/api/invoke/*`, `/api/events`, `/api/fs/list`, `/artwork/*`) and on non-`GET` methods.
 - `GET /healthz` stays unauthenticated for container liveness checks (`{ "status": "ok", "version": "..." }`).
 
 ## Privacy & Redaction
@@ -18,7 +18,7 @@ No endpoint under `/api/v1` creates, modifies, or cancels jobs.
 Responses under `/api/v1` never include:
 
 - Full filesystem paths (`source` contains only the file basename; `outputs` and `outputDir` are omitted).
-- API keys, admin tokens, or vault metadata.
+- API keys or vault metadata.
 - Translation prompts, glossaries, user notes, or TMDB synopses.
 - Subtitle text or `failedLines` excerpts.
 - Raw error messages that could contain local paths (`errorCode` only).
@@ -55,7 +55,7 @@ Server and database readiness without sensitive details.
 
 ### `GET /api/v1/stats`
 
-Aggregated queue counts, Job Memory hit rate, and accumulated translation cost across all persisted jobs.
+Aggregated queue counts, translation cache hit rate, and accumulated translation cost across all persisted jobs.
 
 **Response (`200 OK`)**
 
@@ -79,23 +79,23 @@ Aggregated queue counts, Job Memory hit rate, and accumulated translation cost a
 }
 ```
 
-| Field                      | Type      | Description                                                                        |
-| -------------------------- | --------- | ---------------------------------------------------------------------------------- |
-| `totalJobs`                | `number`  | Total number of jobs stored in SQLite.                                             |
-| `activeJobs`               | `number`  | Jobs currently `running`.                                                          |
-| `queuedJobs`               | `number`  | Jobs waiting in `queued`.                                                          |
-| `awaitingConfirmationJobs` | `number`  | Jobs paused in `awaiting-confirmation`.                                            |
-| `completedJobs`            | `number`  | Jobs in `completed` or `completed-with-warnings`.                                  |
-| `failedJobs`               | `number`  | Jobs in `failed`.                                                                  |
-| `interruptedJobs`          | `number`  | Jobs in `interrupted`.                                                             |
-| `cancelledJobs`            | `number`  | Jobs in `cancelled`.                                                               |
-| `translatedLines`          | `number`  | Total translated subtitle lines (plus live progress of active translation jobs).   |
-| `cacheHits`                | `number`  | Job Memory cache hits across translation jobs (excluding `memory: "skip"` runs).   |
-| `cacheMisses`              | `number`  | Job Memory cache misses across translation jobs (excluding `memory: "skip"` runs). |
-| `cacheHitRate`             | `number`  | Cache hit percentage `0..100` (rounded to 1 decimal place; `0` when no lookups).   |
-| `memoryEntries`            | `number`  | Current number of cached lines in `job_memory`.                                    |
-| `totalCostUsd`             | `number`  | Accumulated USD cost across all jobs (including line retries and active jobs).     |
-| `costIncomplete`           | `boolean` | `true` if any job had dynamic/missing OpenRouter pricing.                          |
+| Field                      | Type      | Description                                                                      |
+| -------------------------- | --------- | -------------------------------------------------------------------------------- |
+| `totalJobs`                | `number`  | Total number of jobs stored in SQLite.                                           |
+| `activeJobs`               | `number`  | Jobs currently `running`.                                                        |
+| `queuedJobs`               | `number`  | Jobs waiting in `queued`.                                                        |
+| `awaitingConfirmationJobs` | `number`  | Jobs paused in `awaiting-confirmation`.                                          |
+| `completedJobs`            | `number`  | Jobs in `completed` or `completed-with-warnings`.                                |
+| `failedJobs`               | `number`  | Jobs in `failed`.                                                                |
+| `interruptedJobs`          | `number`  | Jobs in `interrupted`.                                                           |
+| `cancelledJobs`            | `number`  | Jobs in `cancelled`.                                                             |
+| `translatedLines`          | `number`  | Total translated subtitle lines (plus live progress of active translation jobs). |
+| `cacheHits`                | `number`  | Translation cache hits (jobs that skipped the cache are not counted).            |
+| `cacheMisses`              | `number`  | Translation cache misses (jobs that skipped the cache are not counted).          |
+| `cacheHitRate`             | `number`  | Cache hit percentage `0..100` (rounded to 1 decimal place; `0` when no lookups). |
+| `memoryEntries`            | `number`  | Current number of cached lines in `job_memory`.                                  |
+| `totalCostUsd`             | `number`  | Accumulated USD cost across all jobs (including line retries and active jobs).   |
+| `costIncomplete`           | `boolean` | `true` if any job had dynamic/missing OpenRouter pricing.                        |
 
 ---
 
@@ -174,23 +174,10 @@ Add a service entry to Homepage's `services.yaml` pointing to `GET /api/v1/stats
         - field: failedJobs
           label: Failed
           format: number
-        - field: cacheHitRate
-          label: Cache Hit
-          format: percent
         - field: totalCostUsd
           label: Cost
           format: float
           prefix: '$'
 ```
 
-> Note: Homepage `customapi` displays up to 4 fields cleanly in its default compact layout; pick the 4 metrics you prefer (for example `queuedJobs`, `activeJobs`, `failedJobs`, and `totalCostUsd` or `cacheHitRate`), or use `display: list` if your Homepage version supports more rows.
-
----
-
-## Internal Extension Point
-
-Read-only routes are registered via `ReadRouteRegistry` (`src/server/http/read-route-registry.ts`) and defined in `src/server/http/api-v1.ts`:
-
-- `defineReadRoute({ path, query?, handle })` enforces `GET`-only paths and Zod query validation.
-- `ReadRouteRegistry.mount(app, '/api/v1')` attaches every registered route with `config: { auth: 'readonly' }`.
-- Adding a new `/api/v1/*` endpoint only requires appending a `defineReadRoute(...)` entry in `src/server/http/api-v1.ts` (no changes to `create-http-server.ts`, `auth.ts`, or `boot.ts`).
+> Homepage's compact layout shows up to 4 fields. Swap any of them for another field of `/stats`, such as `cacheHitRate` (`format: percent`), or use `display: list` if your Homepage version supports more rows.

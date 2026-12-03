@@ -2,7 +2,7 @@
 
 When a video has no subtitle track to translate, BakaSub can search [OpenSubtitles](https://www.opensubtitles.com/) for one and translate from it. This is optional: you can also pick a subtitle file you already have.
 
-Each person uses their own API key, and it is free.
+The key is free. Each person uses their own.
 
 ## Steps
 
@@ -18,7 +18,7 @@ OpenSubtitles may rename buttons or pages over time. The consumers page is alway
 
 OpenSubtitles limits how many subtitles you can download per day. Searching is not counted, only downloading. BakaSub keeps what it downloaded, so picking the same subtitle again costs nothing.
 
-If you want a bigger limit, sign in with your OpenSubtitles account in the same Settings tab. The limit becomes the one of your account. Use your username, because OpenSubtitles does not accept the email at sign-in.
+For a bigger limit, sign in with your OpenSubtitles account in the same tab. Use your username, because OpenSubtitles does not accept the email at sign-in.
 
 ## Which result to pick
 

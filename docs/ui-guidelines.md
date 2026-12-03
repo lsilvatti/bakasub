@@ -2,8 +2,6 @@
 
 Rules for every screen, component, style and user-facing string in the app (`src/renderer/`, native notifications) and the website (`site/`). Wording is the priority.
 
-**Status:** these are the target rules. Parts of the app and the site predate them (long and repeated texts, several radii, nested boxes) and are being migrated. Code you add or change follows the rules even when the code around it does not yet. Migrating screens you were not asked to touch is separate work.
-
 ## Colour
 
 - **The palette stays as it is:** pink and violet, the pink → violet brand gradient and purple-tinted dark surfaces. It is a deliberate choice; new screens use it.
