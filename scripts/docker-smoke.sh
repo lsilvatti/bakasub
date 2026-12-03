@@ -40,7 +40,6 @@ if [ "$READY" -ne 1 ]; then
 fi
 cat "$TMP/healthz.json"
 grep -q '"status":"ok"' "$TMP/healthz.json"
-grep -q "\"version\":\"$VERSION\"" "$TMP/healthz.json"
 
 # SQLite + migrations came up (same check as the desktop smoke test).
 docker logs "$NAME" >"$TMP/docker.log" 2>&1
@@ -88,4 +87,5 @@ curl -fsS -H "x-api-key: $API_KEY" http://127.0.0.1:8080/api/v1/health >"$TMP/ap
 cat "$TMP/api-health.json"
 grep -q '"status":"ok"' "$TMP/api-health.json"
 grep -q '"database":"ok"' "$TMP/api-health.json"
+grep -q "\"version\":\"$VERSION\"" "$TMP/api-health.json"
 echo "smoke test ok: $IMAGE"

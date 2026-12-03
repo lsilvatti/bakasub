@@ -32,7 +32,15 @@ declare module 'fastify' {
   }
 }
 
+/** Session cookie on plain HTTP, and the only name before HTTPS support was added. */
 export const SESSION_COOKIE = 'bakasub_session'
+/**
+ * Session cookie over HTTPS. The `__Host-` prefix makes the browser accept it only with `Secure`,
+ * `Path=/` and no `Domain`, and no other cookie can overwrite it. Cookies are scoped by host
+ * name, not port, so this does not isolate BakaSub from other containers on the same host name:
+ * that needs its own host name (see docs/docker.md).
+ */
+export const SECURE_SESSION_COOKIE = '__Host-bakasub_session'
 const MAX_RATE_KEYS = 10_000
 
 export class AuthRateLimiter {
@@ -240,23 +248,48 @@ export function registerAuth(
   let setupRunning = false
   let setupCode = opts.setupCode ?? null
 
+  /**
+   * Over HTTPS the cookie is `__Host-` and sign-out clears both names; over plain HTTP only the
+   * plain name can be set (browsers refuse `Secure` cookies from an `http` origin).
+   */
   const setSessionCookie = (req: FastifyRequest, reply: FastifyReply, value: string): void => {
+    const secure = req.protocol === 'https'
+    const names = !secure
+      ? [SESSION_COOKIE]
+      : value
+        ? [SECURE_SESSION_COOKIE]
+        : [SECURE_SESSION_COOKIE, SESSION_COOKIE]
     reply.header(
       'set-cookie',
-      serializeCookie(SESSION_COOKIE, value, {
-        httpOnly: true,
-        sameSite: 'Lax',
-        path: '/',
-        maxAge: value ? sessions.maxAgeSeconds : 0,
-        secure: req.protocol === 'https'
-      })
+      names.map((name) =>
+        serializeCookie(name, value, {
+          httpOnly: true,
+          sameSite: 'Lax',
+          path: '/',
+          maxAge: value ? sessions.maxAgeSeconds : 0,
+          secure
+        })
+      )
     )
   }
   const startSession = (req: FastifyRequest, reply: FastifyReply): void =>
     setSessionCookie(req, reply, sessions.issue())
 
-  const sessionCookie = (req: FastifyRequest): string | undefined =>
-    parseCookies(req.headers.cookie)[SESSION_COOKIE]
+  /** Both names are read, so a session from before HTTPS support keeps working. */
+  const sessionCookies = (req: FastifyRequest): string[] => {
+    const cookies = parseCookies(req.headers.cookie)
+    return [cookies[SECURE_SESSION_COOKIE], cookies[SESSION_COOKIE]].filter(
+      (token): token is string => token !== undefined
+    )
+  }
+
+  /** The renewed cookie of the first valid session presented, when it is past half its life. */
+  const renewedSession = (req: FastifyRequest): string | null => {
+    for (const token of sessionCookies(req)) {
+      if (sessions.verify(token)) return sessions.renewal(token)
+    }
+    return null
+  }
 
   /**
    * Is the client on the local network? Fail-closed behind a proxy: a forwarding header from a
@@ -284,7 +317,7 @@ export function registerAuth(
     if (!settings) return false
     if (settings.method === 'none') return true
     if (settings.required === 'disabledForLocalAddresses' && fromLocalNetwork(req)) return true
-    return sessions.verify(sessionCookie(req))
+    return sessionCookies(req).some((token) => sessions.verify(token))
   }
 
   const rateLimited = (
@@ -337,7 +370,7 @@ export function registerAuth(
     }
     // Sliding session: a cookie past half of its life is swapped for a fresh one.
     if (access.settings()?.method === 'forms') {
-      const renewed = sessions.renewal(sessionCookie(req))
+      const renewed = renewedSession(req)
       if (renewed) setSessionCookie(req, reply, renewed)
     }
   })
@@ -455,7 +488,7 @@ export function registerAuth(
   )
 
   api.post(AUTH_LOGOUT_PATH, { config: { auth: 'public' } }, (req, reply) => {
-    sessions.revoke(sessionCookie(req))
+    for (const token of sessionCookies(req)) sessions.revoke(token)
     setSessionCookie(req, reply, '')
     return reply.status(200).send({ ok: true, data: { authenticated: false } })
   })

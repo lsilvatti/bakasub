@@ -146,7 +146,7 @@ describe('headless server', () => {
   it('answers /healthz', async () => {
     const res = await fetch(`${server.url}/healthz`)
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ status: 'ok', version: '9.9.9' })
+    expect(await res.json()).toEqual({ status: 'ok' })
   })
 
   it('runs operations with the IPC envelope', async () => {

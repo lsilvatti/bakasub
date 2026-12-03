@@ -61,6 +61,12 @@ docker run -d \
   ghcr.io/lsilvatti/bakasub:latest
 ```
 
+### Host name & the session cookie
+
+Browsers send a cookie to every port of the host it was set on. On a home server with other containers, a `bakasub_session` cookie set at `http://nas:8080` is also sent to `http://nas:9696`, and any of those services can reuse it. Give BakaSub a host name of its own, such as `http://bakasub.lan:8080`, and point that name at the server in your router's DNS or on each device. Names ending in `.lan`, `.local`, `.home.arpa` or `.internal`, and names without a dot, are accepted without `BAKASUB_ALLOWED_HOSTS`.
+
+Over HTTPS the cookie is named `__Host-bakasub_session`. Browsers accept it only with `Secure`, `Path=/` and no `Domain`, so no other cookie can overwrite it. Over plain HTTP it keeps the name `bakasub_session`.
+
 ### Reverse proxy & TLS
 
 BakaSub serves plain HTTP. When exposing the server outside `localhost` or over the internet, place a TLS-terminating reverse proxy (Caddy, Nginx, Traefik) in front of it, forward `Host` and `X-Forwarded-Proto: https`, and disable buffering on `/api/events` (SSE). If the proxy serves a public domain, add it to `BAKASUB_ALLOWED_HOSTS` (for example `bakasub.example.com`): the server only answers to IPs, `localhost` and home names, which blocks DNS rebinding. Set `BAKASUB_TRUST_PROXY` to the proxy's IP or Docker network (for example `172.18.0.0/16`): BakaSub reads `X-Forwarded-Proto` only from that proxy, so without it the session cookie is not `Secure` and an `https` page's `Origin` fails the same-origin check (403). Otherwise every visitor shares the proxy's address, a few wrong logins lock everyone out for 5 minutes, and **Except on the local network** is ignored for proxied requests (everyone is asked to sign in, and the log explains why).
@@ -130,7 +136,7 @@ None is required. The image bakes in `BAKASUB_HOST=0.0.0.0` and `BAKASUB_PORT=80
 
 ## Healthcheck & Dashboard API
 
-- **Container healthcheck (`HEALTHCHECK`):** polls `GET /healthz` on `127.0.0.1:${BAKASUB_PORT:-8080}` every `30s` (`start-period=15s`, `timeout=5s`, `retries=3`). `/healthz` is public and returns `{ "status": "ok", "version": "<version>" }`.
+- **Container healthcheck (`HEALTHCHECK`):** polls `GET /healthz` on `127.0.0.1:${BAKASUB_PORT:-8080}` every `30s` (`start-period=15s`, `timeout=5s`, `retries=3`). `/healthz` is public and returns only `{ "status": "ok" }`; the version is on `/api/v1/health` (read-only key below).
 - **Dashboard API (`/api/v1/*`):** generate a read-only API key (`bsk_…`) in **Settings → Keys** to query `/api/v1/health`, `/api/v1/stats`, and `/api/v1/jobs` (for example from a Homepage `customapi` widget). See [api.md](./api.md).
 
 ---

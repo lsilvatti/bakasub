@@ -137,10 +137,8 @@ export function createHttpServer(o: HttpServerOptions): FastifyInstance {
 
   if (o.auth) registerAuth(app, o.auth, { trustProxy: o.trustProxy, log: o.log })
 
-  api.get('/healthz', { config: { auth: 'public' } }, () => ({
-    status: 'ok' as const,
-    version: o.version
-  }))
+  // Liveness only: the version stays out of anonymous responses (it is on `/api/v1/health`).
+  api.get('/healthz', { config: { auth: 'public' } }, () => ({ status: 'ok' as const }))
 
   api.post(
     '/api/invoke/:channel',

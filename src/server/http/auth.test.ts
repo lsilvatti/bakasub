@@ -549,6 +549,53 @@ describe('HTTP authentication, API keys, rate limit and Origin', () => {
       await app.close()
     })
 
+    it('names the cookie __Host- over HTTPS, reads both names and clears both on sign-out', async () => {
+      const app = buildServer({ trustProxy: ['172.18.0.0/16'] })
+      const invoke = (
+        cookie: string,
+        headers: Record<string, string> = HTTPS_HEADERS
+      ): Promise<LightMyRequestResponse> =>
+        app.inject({
+          method: 'POST',
+          url: '/api/invoke/jobs:list',
+          remoteAddress: PROXY,
+          headers: { ...headers, cookie }
+        })
+
+      const secure = await login(app, HTTPS_HEADERS)
+      expect(secure.statusCode).toBe(200)
+      const setCookie = String(secure.headers['set-cookie'])
+      expect(setCookie).toMatch(/^__Host-bakasub_session=/)
+      expect(setCookie).toMatch(/;\s*Secure/i)
+      expect(setCookie).toMatch(/;\s*Path=\//)
+      expect(setCookie).not.toMatch(/;\s*Domain=/i)
+      const secureCookie = sessionCookieFrom(secure)
+      expect((await invoke(secureCookie)).statusCode).toBe(200)
+
+      // Plain HTTP (no forwarded scheme): the session keeps the plain name, and HTTPS reads it.
+      const plain = await login(app, {})
+      expect(String(plain.headers['set-cookie'])).toMatch(/^bakasub_session=/)
+      const plainCookie = sessionCookieFrom(plain)
+      expect((await invoke(plainCookie)).statusCode).toBe(200)
+
+      // Sign-out over HTTPS revokes both sessions and clears both names.
+      const logout = await app.inject({
+        method: 'POST',
+        url: '/api/auth/logout',
+        remoteAddress: PROXY,
+        headers: { ...HTTPS_HEADERS, cookie: `${secureCookie}; ${plainCookie}` }
+      })
+      const cleared = logout.headers['set-cookie'] as string[]
+      expect(cleared.map((c) => c.split('=')[0])).toEqual([
+        '__Host-bakasub_session',
+        'bakasub_session'
+      ])
+      expect(cleared.every((c) => /Max-Age=0/.test(c))).toBe(true)
+      expect((await invoke(secureCookie)).statusCode).toBe(401)
+      expect((await invoke(plainCookie)).statusCode).toBe(401)
+      await app.close()
+    })
+
     it('checks Origin against the scheme the trusted proxy reports', async () => {
       const origin = { host: 'bakasub.example.com', origin: 'https://bakasub.example.com' }
       const allowedHosts = ['bakasub.example.com']
@@ -1124,9 +1171,10 @@ describe('sign out everywhere and sliding sessions', () => {
     const app = buildServer({ now: () => time })
     const cookie = await signIn(app)
     expect(
-      (await app.inject({ method: 'POST', url: '/api/auth/login', payload: CREDENTIALS })).headers[
-        'set-cookie'
-      ]
+      String(
+        (await app.inject({ method: 'POST', url: '/api/auth/login', payload: CREDENTIALS }))
+          .headers['set-cookie']
+      )
     ).toContain('Max-Age=604800')
 
     time += 3 * DAY
