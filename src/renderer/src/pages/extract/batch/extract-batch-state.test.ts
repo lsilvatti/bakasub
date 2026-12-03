@@ -166,7 +166,7 @@ describe('extract batch request', () => {
 })
 
 describe('extract counts', () => {
-  const job = (status: Job['status']): Job => ({ status }) as Job
+  const job = (status: Job['status']): Job => ({ status, progress: { step: null } }) as Job
   it('groups statuses', () => {
     expect(
       jobCounts([
