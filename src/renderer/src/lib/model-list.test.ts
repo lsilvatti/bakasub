@@ -84,8 +84,15 @@ describe('recommendedModels', () => {
     expect(ids(recommendedModels(list, rec, ['anthropic/b']))).toEqual(['anthropic/b', 'google/a'])
   })
 
-  it('a favorite outside the recommended list does not enter it', () => {
-    expect(ids(recommendedModels(list, ['google/a'], ['meta/c:free']))).toEqual(['google/a'])
+  it('lists a favorite outside the recommended list too, first', () => {
+    expect(ids(recommendedModels(list, ['google/a'], ['meta/c:free']))).toEqual([
+      'meta/c:free',
+      'google/a'
+    ])
+  })
+
+  it('skips a favorite the catalog no longer lists', () => {
+    expect(ids(recommendedModels(list, ['google/a'], ['gone/x']))).toEqual(['google/a'])
   })
 
   it('is empty without recommendations', () => {
