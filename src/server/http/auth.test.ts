@@ -467,6 +467,50 @@ describe('HTTP authentication, API keys, rate limit and Origin', () => {
 
     await app.close()
   })
+
+  describe('X-Forwarded-Proto', () => {
+    const PROXY = '172.18.0.5'
+    const HTTPS_HEADERS = { 'x-forwarded-proto': 'https' }
+    const login = (
+      app: FastifyInstance,
+      headers: Record<string, string>
+    ): Promise<LightMyRequestResponse> =>
+      app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        remoteAddress: PROXY,
+        headers,
+        payload: CREDENTIALS
+      })
+
+    it('ignores the header from a peer BAKASUB_TRUST_PROXY does not list', async () => {
+      const app = buildServer()
+      const res = await login(app, HTTPS_HEADERS)
+      expect(res.statusCode).toBe(200)
+      expect(String(res.headers['set-cookie'])).not.toMatch(/;\s*Secure/i)
+      await app.close()
+    })
+
+    it('sets Secure on the session cookie when the proxy is trusted', async () => {
+      const app = buildServer({ trustProxy: ['172.18.0.0/16'] })
+      const res = await login(app, HTTPS_HEADERS)
+      expect(res.statusCode).toBe(200)
+      expect(String(res.headers['set-cookie'])).toMatch(/;\s*Secure/i)
+      await app.close()
+    })
+
+    it('checks Origin against the scheme the trusted proxy reports', async () => {
+      const origin = { host: 'bakasub.example.com', origin: 'https://bakasub.example.com' }
+      const allowedHosts = ['bakasub.example.com']
+      const untrusted = buildServer({ allowedHosts })
+      expect((await login(untrusted, { ...origin, ...HTTPS_HEADERS })).statusCode).toBe(403)
+      await untrusted.close()
+
+      const trusted = buildServer({ allowedHosts, trustProxy: ['172.18.0.0/16'] })
+      expect((await login(trusted, { ...origin, ...HTTPS_HEADERS })).statusCode).toBe(200)
+      await trusted.close()
+    })
+  })
 })
 
 describe('Host allowlist (DNS rebinding)', () => {

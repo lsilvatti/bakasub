@@ -128,13 +128,6 @@ const PROXY_WARNING =
   'local network" is ignored for it and the sign-in is asked. If a reverse proxy is in front ' +
   'of BakaSub, set BAKASUB_TRUST_PROXY to its IP or Docker network (e.g. 172.18.0.0/16).'
 
-function forwardedProto(req: FastifyRequest): 'http' | 'https' {
-  const raw = req.headers['x-forwarded-proto']
-  const first = (Array.isArray(raw) ? raw[0] : raw)?.split(',')[0]?.trim().toLowerCase()
-  if (first === 'https' || first === 'http') return first
-  return req.protocol === 'https' ? 'https' : 'http'
-}
-
 /**
  * Extracts a presented API key from `x-api-key` or `Authorization: Bearer <token>`.
  * Returns `null` when neither header is present; returns `''` if the header is present but
@@ -175,7 +168,7 @@ function checkOrigin(req: FastifyRequest): boolean {
     return false
   }
   const host = req.headers.host?.trim()
-  return host ? `${forwardedProto(req)}://${host}` === parsed.origin : false
+  return host ? `${req.protocol}://${host}` === parsed.origin : false
 }
 
 /**
@@ -246,7 +239,7 @@ export function registerAuth(
         sameSite: 'Lax',
         path: '/',
         maxAge: value ? sessions.maxAgeSeconds : 0,
-        secure: forwardedProto(req) === 'https'
+        secure: req.protocol === 'https'
       })
     )
   }
