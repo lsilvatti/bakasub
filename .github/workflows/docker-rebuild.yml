@@ -1,0 +1,85 @@
+name: Docker rebuild
+
+# Rebuilds the image of the latest stable release every week, without cache, so the Debian
+# packages (ffmpeg, mkvtoolnix and their libraries) pick up security fixes between releases.
+# The base images stay pinned by digest in the tag's Dockerfile; Dependabot moves those on main.
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-rebuild
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    name: Rebuild (linux/amd64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Última release estável
+        id: meta
+        shell: bash
+        run: |
+          TAG="$(git tag --list 'v*' --sort=-v:refname | grep -v -- '-' | head -n1)"
+          test -n "$TAG" || { echo "::error::Nenhuma tag de release estável"; exit 1; }
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          # main's smoke test, kept before checking out the tag (older tags do not have it).
+          cp scripts/docker-smoke.sh "$RUNNER_TEMP/docker-smoke.sh"
+
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.meta.outputs.tag }}
+
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build sem cache para smoke test
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          push: false
+          no-cache: true
+          tags: bakasub-smoke:${{ steps.meta.outputs.version }}
+
+      - name: Smoke test Docker
+        shell: bash
+        run: '"$RUNNER_TEMP/docker-smoke.sh" "bakasub-smoke:${{ steps.meta.outputs.version }}" "${{ steps.meta.outputs.version }}"'
+
+      - name: Login no GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Same layers as the smoke-tested build (local builder cache), now pushed.
+      - name: Push da imagem para o GHCR
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/lsilvatti/bakasub:${{ steps.meta.outputs.version }}
+            ghcr.io/lsilvatti/bakasub:latest
+          labels: |
+            org.opencontainers.image.title=BakaSub
+            org.opencontainers.image.description=Extract, AI-translate and merge video subtitles
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.licenses=GPL-3.0-only

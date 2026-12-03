@@ -10,7 +10,7 @@ import { createHttpServer, statusFor } from './create-http-server'
 
 const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 
-function server(): FastifyInstance {
+function server(extra: { trustProxy?: string[] } = {}): FastifyInstance {
   const operations = new OperationRegistry([
     defineOperation('jobs:get', {
       input: z.object({ id: z.string() }),
@@ -31,7 +31,11 @@ function server(): FastifyInstance {
     events: createEventBus(),
     version: '1.2.3',
     log,
-    context: () => ({ files: headlessFilePicker })
+    context: () => ({ files: headlessFilePicker }),
+    ...extra,
+    routes: async (app) => {
+      app.get('/ip', (req) => ({ ip: req.ip }))
+    }
   })
 }
 
@@ -42,6 +46,16 @@ const post = (url: string, payload?: unknown): InjectOptions => ({
 })
 
 describe('createHttpServer', () => {
+  it('believes X-Forwarded-For only from a proxy in BAKASUB_TRUST_PROXY', async () => {
+    const xff = { 'x-forwarded-for': '203.0.113.9' }
+    const direct = await server().inject({ url: '/ip', headers: xff })
+    expect(direct.json()).toEqual({ ip: '127.0.0.1' })
+    const proxied = await server({ trustProxy: ['127.0.0.1'] }).inject({ url: '/ip', headers: xff })
+    expect(proxied.json()).toEqual({ ip: '203.0.113.9' })
+    const other = await server({ trustProxy: ['10.0.0.0/8'] }).inject({ url: '/ip', headers: xff })
+    expect(other.json()).toEqual({ ip: '127.0.0.1' })
+  })
+
   it('maps the envelope to HTTP status codes', async () => {
     const app = server()
     const ok = await app.inject(post('/api/invoke/jobs:get', { id: 'a' }))

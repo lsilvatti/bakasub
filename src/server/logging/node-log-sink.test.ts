@@ -98,4 +98,17 @@ describe('NodeLogSink', () => {
     })
     expect(() => sink.write('error', 'app', ['still fine'])).not.toThrow()
   })
+
+  it('writes a stdout-only line unredacted, never to the file or the live stream', () => {
+    const redactor = new Redactor()
+    redactor.add('first-boot-token-value')
+    const entries: LogEntry[][] = []
+    const sink = make({ redactor, emitEntries: (b) => void entries.push(b) })
+    sink.stream.watch(true)
+    sink.writeStdoutOnly('info', 'app', 'token: first-boot-token-value')
+    expect(out).toHaveLength(1)
+    expect((JSON.parse(out[0]) as LogEntry).msg).toBe('token: first-boot-token-value')
+    expect(existsSync(join(dir, 'logs', 'main.log')) ? file() : '').toBe('')
+    expect(entries).toEqual([])
+  })
 })

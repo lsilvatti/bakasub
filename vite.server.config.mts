@@ -3,8 +3,11 @@ import { defineConfig } from 'vite'
 
 /**
  * Headless server bundle (`node out/server/index.mjs`): the same main modules as the desktop,
- * no Electron. Dependencies stay external (installed with `npm ci --omit=dev` next to it).
+ * no Electron. The JS dependencies are bundled in; only the packages that ship a binary stay
+ * external, so the Docker image installs just those (see `SERVER_RUNTIME_PACKAGES`).
  */
+export const SERVER_RUNTIME_PACKAGES = ['@libsql/client', '7zip-bin']
+
 export default defineConfig({
   resolve: { alias: { '@shared': resolve('src/shared'), '@main': resolve('src/main') } },
   build: {
@@ -18,5 +21,5 @@ export default defineConfig({
       output: { format: 'es', entryFileNames: 'index.mjs' }
     }
   },
-  ssr: { target: 'node' }
+  ssr: { target: 'node', noExternal: true, external: SERVER_RUNTIME_PACKAGES }
 })

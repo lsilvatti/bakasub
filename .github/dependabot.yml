@@ -1,0 +1,11 @@
+version: 2
+updates:
+  # Base images are pinned by digest in the Dockerfile: this proposes the new digest when
+  # node:26-trixie-slim or debian:forky-slim move.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope

@@ -32,6 +32,11 @@ export interface HttpServerOptions {
   /** Authentication, session cookies, rate limiting, and Origin/CORS policy. */
   auth?: AuthOptions
   heartbeatMs?: number
+  /**
+   * `BAKASUB_TRUST_PROXY`: proxies whose `X-Forwarded-For` sets `req.ip` (rate limiting).
+   * Empty = trust none, `req.ip` is the socket peer.
+   */
+  trustProxy?: string[]
   /** Versioned read-only routes mounted under `/api/v1` via `ReadRouteRegistry`. */
   readRoutes?: ReadRouteRegistry
   /** Extra routes (web UI, volume browser, artwork), registered after the API. */
@@ -81,7 +86,11 @@ function parseChannels(raw: string | undefined): Set<EventChannel> | null {
  * No authentication yet (#46 hooks `onRequest`); read-only routes come as a plugin (#47).
  */
 export function createHttpServer(o: HttpServerOptions): FastifyInstance {
-  const app = Fastify({ logger: false, bodyLimit: BODY_LIMIT })
+  const app = Fastify({
+    logger: false,
+    bodyLimit: BODY_LIMIT,
+    trustProxy: o.trustProxy?.length ? o.trustProxy : false
+  })
   app.setValidatorCompiler(validatorCompiler)
   app.setSerializerCompiler(serializerCompiler)
 

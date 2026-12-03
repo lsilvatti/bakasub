@@ -167,77 +167,9 @@ jobs:
         shell: bash
         run: docker images "bakasub-smoke:${{ steps.meta.outputs.version }}"
 
-      - name: Smoke test Docker (/healthz, database ready, sidecars e /api/v1/health)
+      - name: Smoke test Docker (hardening do compose, /healthz, sidecars e /api/v1/health)
         shell: bash
-        run: |
-          set -euo pipefail
-          cleanup() {
-            rc=$?
-            if [ "$rc" -ne 0 ]; then
-              docker logs bakasub-smoke || true
-            fi
-            docker rm -f bakasub-smoke >/dev/null 2>&1 || true
-          }
-          trap cleanup EXIT
-
-          docker run -d --name bakasub-smoke \
-            -p 127.0.0.1:8080:8080 \
-            -e BAKASUB_ADMIN_TOKEN=smoke-admin-token \
-            -e BAKASUB_MASTER_KEY=smoke-master-key-123456 \
-            "bakasub-smoke:${{ steps.meta.outputs.version }}"
-
-          # Espera /healthz responder 200 (até 30 s)
-          READY=0
-          for _ in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8080/healthz >/tmp/healthz.json 2>/dev/null; then
-              READY=1
-              break
-            fi
-            sleep 1
-          done
-          if [ "$READY" -ne 1 ]; then
-            docker logs bakasub-smoke || true
-            echo "::error::Container não respondeu em /healthz dentro de 30 s"
-            exit 1
-          fi
-          cat /tmp/healthz.json
-          grep -q '"status":"ok"' /tmp/healthz.json
-          grep -q "\"version\":\"${{ steps.meta.outputs.version }}\"" /tmp/healthz.json
-
-          # Confere nos logs que o SQLite + migrations subiram (mesmo molde do smoke Linux).
-          docker logs bakasub-smoke >/tmp/docker-smoke.log
-          grep -q "database ready" /tmp/docker-smoke.log
-
-          # Login na UI web -> confere sidecars do sistema -> gera API key -> testa GET /api/v1/health.
-          curl -fsS -c /tmp/cookies.txt -X POST http://127.0.0.1:8080/api/auth/login \
-            -H 'content-type: application/json' \
-            -d '{"token":"smoke-admin-token"}' >/dev/null
-
-          curl -fsS -b /tmp/cookies.txt -X POST http://127.0.0.1:8080/api/invoke/sidecars:check \
-            >/tmp/sidecars.json
-          node -e '
-            const fs = require("node:fs");
-            const r = JSON.parse(fs.readFileSync("/tmp/sidecars.json", "utf8"));
-            if (!r.ok || !r.data?.ready) { console.error(r); process.exit(1); }
-            for (const name of ["mkvmerge", "mkvextract", "ffmpeg"]) {
-              const t = r.data.tools.find((x) => x.name === name);
-              if (!t || t.state !== "ok" || t.source !== "system") {
-                console.error("sidecar inválido:", name, t);
-                process.exit(1);
-              }
-            }
-          '
-
-          API_KEY="$(
-            curl -fsS -b /tmp/cookies.txt -X POST http://127.0.0.1:8080/api/invoke/settings:rotate-dashboard-key \
-              | node -e "const d = JSON.parse(require('fs').readFileSync(0, 'utf8')); if (!d.ok || !d.data?.key) process.exit(1); process.stdout.write(d.data.key);"
-          )"
-
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/health)" = "401"
-          curl -fsS -H "x-api-key: $API_KEY" http://127.0.0.1:8080/api/v1/health >/tmp/api-health.json
-          cat /tmp/api-health.json
-          grep -q '"status":"ok"' /tmp/api-health.json
-          grep -q '"database":"ok"' /tmp/api-health.json
+        run: scripts/docker-smoke.sh "bakasub-smoke:${{ steps.meta.outputs.version }}" "${{ steps.meta.outputs.version }}"
 
       - name: Login no GHCR
         if: startsWith(github.ref, 'refs/tags/v')

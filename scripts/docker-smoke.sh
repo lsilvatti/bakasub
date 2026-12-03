@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Smoke test of a built image, run with the same hardening as docker-compose.yml (read-only root,
+# no capabilities, no-new-privileges): /healthz, database ready, system sidecars, web login and
+# the read-only /api/v1 key. Used by the release and the weekly rebuild workflows.
+#   scripts/docker-smoke.sh <image> <expected-version>
+set -euo pipefail
+
+IMAGE="${1:?uso: scripts/docker-smoke.sh <imagem> <versão>}"
+VERSION="${2:?uso: scripts/docker-smoke.sh <imagem> <versão>}"
+NAME=bakasub-smoke
+TMP="$(mktemp -d)"
+# 64 characters: the server refuses a shorter BAKASUB_ADMIN_TOKEN.
+TOKEN="$(openssl rand -hex 32)"
+
+cleanup() {
+  rc=$?
+  if [ "$rc" -ne 0 ]; then docker logs "$NAME" || true; fi
+  docker rm -f "$NAME" >/dev/null 2>&1 || true
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
+
+docker run -d --name "$NAME" \
+  -p 127.0.0.1:8080:8080 \
+  --read-only --tmpfs /tmp \
+  --cap-drop ALL --security-opt no-new-privileges:true \
+  -e BAKASUB_ADMIN_TOKEN="$TOKEN" \
+  -e BAKASUB_MASTER_KEY=smoke-master-key-123456 \
+  "$IMAGE"
+
+# /healthz answers 200 (up to 30 s)
+READY=0
+for _ in $(seq 1 30); do
+  if curl -fsS http://127.0.0.1:8080/healthz >"$TMP/healthz.json" 2>/dev/null; then
+    READY=1
+    break
+  fi
+  sleep 1
+done
+if [ "$READY" -ne 1 ]; then
+  echo "::error::Container não respondeu em /healthz dentro de 30 s"
+  exit 1
+fi
+cat "$TMP/healthz.json"
+grep -q '"status":"ok"' "$TMP/healthz.json"
+grep -q "\"version\":\"$VERSION\"" "$TMP/healthz.json"
+
+# SQLite + migrations came up (same check as the desktop smoke test).
+docker logs "$NAME" >"$TMP/docker.log" 2>&1
+grep -q "database ready" "$TMP/docker.log"
+
+# Web login -> system sidecars -> new API key -> GET /api/v1/health.
+curl -fsS -c "$TMP/cookies.txt" -X POST http://127.0.0.1:8080/api/auth/login \
+  -H 'content-type: application/json' \
+  -d "{\"token\":\"$TOKEN\"}" >/dev/null
+
+curl -fsS -b "$TMP/cookies.txt" -X POST http://127.0.0.1:8080/api/invoke/sidecars:check \
+  >"$TMP/sidecars.json"
+node -e '
+  const r = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+  if (!r.ok || !r.data?.ready) { console.error(r); process.exit(1); }
+  for (const name of ["mkvmerge", "mkvextract", "ffmpeg"]) {
+    const t = r.data.tools.find((x) => x.name === name);
+    if (!t || t.state !== "ok" || t.source !== "system") {
+      console.error("sidecar inválido:", name, t);
+      process.exit(1);
+    }
+  }
+' "$TMP/sidecars.json"
+
+API_KEY="$(
+  curl -fsS -b "$TMP/cookies.txt" -X POST http://127.0.0.1:8080/api/invoke/settings:rotate-dashboard-key \
+    | node -e "const d = JSON.parse(require('fs').readFileSync(0, 'utf8')); if (!d.ok || !d.data?.key) process.exit(1); process.stdout.write(d.data.key);"
+)"
+
+test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/health)" = "401"
+curl -fsS -H "x-api-key: $API_KEY" http://127.0.0.1:8080/api/v1/health >"$TMP/api-health.json"
+cat "$TMP/api-health.json"
+grep -q '"status":"ok"' "$TMP/api-health.json"
+grep -q '"database":"ok"' "$TMP/api-health.json"
+echo "smoke test ok: $IMAGE"
