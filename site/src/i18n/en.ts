@@ -7,6 +7,7 @@ export const en = {
   'meta.description':
     'Extract, translate with AI and mux the subtitles of your .mkv and .mp4 videos, from a desktop app, on your own machine.',
   'nav.home': 'BakaSub home',
+  'nav.download': 'Download',
   'nav.docker': 'Docker',
   'nav.dockerLabel': 'Docker version',
   'nav.docs': 'Docs',
@@ -25,6 +26,34 @@ export const en = {
   'download.mobile':
     'BakaSub is a desktop app for Windows and Linux. Open this page on your computer to download it.',
   'download.version': 'Version {version}',
+  'downloadPage.meta.title': 'Download BakaSub for Windows and Linux',
+  'downloadPage.meta.description':
+    'Installers, portable packages and earlier versions of the BakaSub desktop app for Windows and Linux.',
+  'downloadPage.title': 'Download BakaSub',
+  'downloadPage.lead':
+    'Desktop app for Windows and Linux (x64). In-app updates work with the Windows installer and the AppImage.',
+  // Placeholders: {version}, {date}.
+  'downloadPage.released': 'Version {version}, released {date}',
+  'downloadPage.col.system': 'System',
+  'downloadPage.col.package': 'Package',
+  'downloadPage.col.file': 'File and SHA-256',
+  'downloadPage.col.size': 'Size',
+  'downloadPage.col.action': 'Download',
+  'downloadPage.kind.windowsSetup': 'Installer',
+  'downloadPage.kind.linuxAppImage': 'AppImage',
+  'downloadPage.kind.windowsZip': 'Portable (.zip)',
+  'downloadPage.kind.linuxTarGz': 'Portable (.tar.gz)',
+  'downloadPage.button': 'Download',
+  // Placeholder: {file}.
+  'downloadPage.buttonLabel': 'Download {file}',
+  'downloadPage.checksums': 'SHA-256 of every file (SHA256SUMS.txt)',
+  'downloadPage.earlierTitle': 'Earlier versions',
+  'downloadPage.col.version': 'Version',
+  'downloadPage.col.date': 'Date',
+  'downloadPage.dockerQuestion': 'Running it on a home server or NAS?',
+  'downloadPage.dockerLink': 'Use the Docker version',
+  'downloadPage.unavailable': 'The download list could not be loaded when this page was built.',
+  'downloadPage.unavailableLink': 'See the files on GitHub',
   'hero.source': 'View source',
   'hero.platforms': 'Windows x64 · Linux x64 · Free and open source',
   'screenshots.title': 'A look inside',
@@ -54,7 +83,7 @@ export const en = {
   'footer.license': 'Free and open source software, licensed under',
   'footer.docker': 'Docker',
   'footer.docs': 'Documentation',
-  'footer.releases': 'All releases',
+  'footer.releases': 'All versions',
   'footer.coffee': 'Buy me a coffee',
   'footer.source': 'Source code',
   'features.title': 'Built around the subtitle file, not just the text',
@@ -128,7 +157,7 @@ export const en = {
   'privacy.guideLink': 'Read the full privacy notes in the user guide',
   'otherVersions.title': 'Other versions and Docker',
   'otherVersions.lead':
-    'Run BakaSub on a home server or NAS in a Docker container, or grab desktop packages from GitHub.',
+    'Run BakaSub on a home server or NAS in a Docker container, or pick another desktop package.',
   'otherVersions.dockerTitle': 'Docker server (linux/amd64)',
   'otherVersions.dockerBody':
     'Runs the same web interface and translation engine without Electron. Video tools (ffmpeg and mkvtoolnix) come pre-installed, and a read-only API feeds dashboards like Homepage.',

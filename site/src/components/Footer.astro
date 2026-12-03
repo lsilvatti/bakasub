@@ -23,7 +23,7 @@ const linkClass = 'rounded-sm text-muted-foreground transition-colors hover:text
     <ul class="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
       <li><a href={localePath(locale, 'docker/')} class={linkClass}>{t('footer.docker')}</a></li>
       <li><a href={sitePath('docs/')} hreflang="en" class={linkClass}>{t('footer.docs')}</a></li>
-      <li><a href={links.releases} class={linkClass}>{t('footer.releases')}</a></li>
+      <li><a href={localePath(locale, 'download/')} class={linkClass}>{t('footer.releases')}</a></li>
       <li><a href={links.repo} class={linkClass}>{t('footer.source')}</a></li>
       <li>
         <a

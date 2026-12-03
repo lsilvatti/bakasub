@@ -1,0 +1,189 @@
+---
+/* Download page for one locale: the files of the latest version, then earlier versions. Every link is a direct
+   download of a release asset; the GitHub Releases page appears only when the build could not list them. */
+import Base from '../layouts/Base.astro'
+import Nav from './Nav.astro'
+import Footer from './Footer.astro'
+import SectionHeader from './SectionHeader.astro'
+import { getReleases, type AssetKind, type ReleaseAsset } from '../lib/release'
+import { useTranslations, format, links, localeInfo, localePath, type Locale, type TranslationKey } from '../i18n'
+
+interface Props {
+  locale: Locale
+}
+const { locale } = Astro.props
+const t = useTranslations(locale)
+const tag = localeInfo[locale].tag
+
+const releases = await getReleases()
+const [latest, ...earlier] = releases
+
+const systemOf: Record<AssetKind, string> = {
+  windowsSetup: 'Windows',
+  windowsZip: 'Windows',
+  linuxAppImage: 'Linux',
+  linuxTarGz: 'Linux'
+}
+const kindLabel = (kind: AssetKind) => t(`downloadPage.kind.${kind}` as TranslationKey)
+const isInstaller = (asset: ReleaseAsset) => asset.kind === 'windowsSetup' || asset.kind === 'linuxAppImage'
+
+const sizeFormat = new Intl.NumberFormat(tag, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 0 })
+const dateFormat = new Intl.DateTimeFormat(tag, { dateStyle: 'long', timeZone: 'UTC' })
+const shortDateFormat = new Intl.DateTimeFormat(tag, { dateStyle: 'medium', timeZone: 'UTC' })
+const formatSize = (bytes: number) => sizeFormat.format(bytes / 1_000_000)
+
+const button = 'inline-flex h-9 items-center justify-center rounded-md px-4 text-sm font-semibold transition'
+const primary = `${button} bg-brand text-primary-foreground hover:brightness-110`
+const secondary = `${button} border border-border bg-card font-medium hover:border-violet/60 hover:bg-muted`
+const linkClass =
+  'text-sm font-medium text-primary underline decoration-primary/40 underline-offset-4 transition-colors hover:decoration-primary'
+---
+
+<Base locale={locale} path="download/" title={t('downloadPage.meta.title')} description={t('downloadPage.meta.description')}>
+  <Nav locale={locale} path="download/" />
+  <main>
+    <section class="px-4 pt-14 pb-16 sm:px-6 sm:pt-20 sm:pb-20" aria-labelledby="download-page-title">
+      <div class="mx-auto max-w-6xl">
+        <div class="max-w-3xl">
+          <h1 id="download-page-title" class="text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-5xl">
+            {t('downloadPage.title')}
+          </h1>
+          <p class="mt-4 text-base leading-relaxed text-pretty text-muted-foreground sm:text-lg">{t('downloadPage.lead')}</p>
+        </div>
+
+        {
+          latest ? (
+            <div class="mt-10">
+              <h2 class="text-xl font-semibold tracking-tight">
+                {format(t('downloadPage.released'), {
+                  version: latest.version,
+                  date: dateFormat.format(new Date(latest.publishedAt))
+                })}
+              </h2>
+              <div class="mt-4 overflow-x-auto rounded-md border border-border bg-card">
+                <table class="w-full min-w-[44rem] border-collapse text-left text-sm">
+                  <thead>
+                    <tr class="border-b border-border bg-muted text-xs font-medium text-muted-foreground">
+                      <th scope="col" class="px-4 py-3">{t('downloadPage.col.system')}</th>
+                      <th scope="col" class="px-4 py-3">{t('downloadPage.col.package')}</th>
+                      <th scope="col" class="px-4 py-3">{t('downloadPage.col.file')}</th>
+                      <th scope="col" class="px-4 py-3 text-right">{t('downloadPage.col.size')}</th>
+                      <th scope="col" class="px-4 py-3">
+                        <span class="sr-only">{t('downloadPage.col.action')}</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-border/60">
+                    {latest.assets.map((asset) => (
+                      <tr>
+                        <td class="px-4 py-3 font-medium text-foreground">{systemOf[asset.kind]}</td>
+                        <td class="px-4 py-3 text-foreground">{kindLabel(asset.kind)}</td>
+                        <td class="px-4 py-3">
+                          <span class="data block text-foreground">{asset.name}</span>
+                          {asset.sha256 && <span class="data mt-1 block text-xs break-all text-muted-foreground">{asset.sha256}</span>}
+                        </td>
+                        <td class="data px-4 py-3 text-right whitespace-nowrap text-muted-foreground">{formatSize(asset.size)}</td>
+                        <td class="px-4 py-3 text-right">
+                          <a
+                            href={asset.url}
+                            class={isInstaller(asset) ? primary : secondary}
+                            aria-label={format(t('downloadPage.buttonLabel'), { file: asset.name })}
+                          >
+                            {t('downloadPage.button')}
+                          </a>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div class="mt-4 flex flex-wrap items-center gap-x-8 gap-y-3">
+                {latest.checksumsUrl && (
+                  <a href={latest.checksumsUrl} class={linkClass}>
+                    {t('downloadPage.checksums')}
+                  </a>
+                )}
+                <p class="text-sm text-muted-foreground">
+                  {t('downloadPage.dockerQuestion')}{' '}
+                  <a href={localePath(locale, 'docker/')} class={linkClass}>
+                    {t('downloadPage.dockerLink')}
+                  </a>
+                </p>
+              </div>
+            </div>
+          ) : (
+            <p class="mt-10 border-l-2 border-primary pl-4 text-sm leading-relaxed text-pretty text-muted-foreground">
+              {t('downloadPage.unavailable')}{' '}
+              <a href={links.releases} class={linkClass}>
+                {t('downloadPage.unavailableLink')}
+              </a>
+            </p>
+          )
+        }
+      </div>
+    </section>
+
+    {
+      earlier.length > 0 && (
+        <section
+          id="earlier"
+          class="scroll-mt-20 border-t border-border/60 bg-card/30 px-4 py-16 sm:px-6 sm:py-20"
+          aria-labelledby="earlier-title"
+        >
+          <div class="mx-auto max-w-6xl">
+            <SectionHeader id="earlier-title" title={t('downloadPage.earlierTitle')} />
+            <div class="mt-8 overflow-x-auto rounded-md border border-border bg-card">
+              <table class="w-full min-w-[36rem] border-collapse text-left text-sm">
+                <thead>
+                  <tr class="border-b border-border bg-muted text-xs font-medium text-muted-foreground">
+                    <th scope="col" class="px-4 py-3">{t('downloadPage.col.version')}</th>
+                    <th scope="col" class="px-4 py-3">{t('downloadPage.col.date')}</th>
+                    <th scope="col" class="px-4 py-3">Windows</th>
+                    <th scope="col" class="px-4 py-3">Linux</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border/60">
+                  {earlier.map((release) => (
+                    <tr>
+                      <th scope="row" class="data px-4 py-3 font-medium text-foreground">
+                        {release.version}
+                      </th>
+                      <td class="px-4 py-3 whitespace-nowrap text-muted-foreground">
+                        {shortDateFormat.format(new Date(release.publishedAt))}
+                      </td>
+                      {(['Windows', 'Linux'] as const).map((system) => {
+                        const assets = release.assets.filter((a) => systemOf[a.kind] === system)
+                        return (
+                          <td class="px-4 py-3">
+                            {assets.length > 0 ? (
+                              <ul class="flex flex-wrap gap-x-4 gap-y-1" role="list">
+                                {assets.map((asset) => (
+                                  <li>
+                                    <a
+                                      href={asset.url}
+                                      class={linkClass}
+                                      aria-label={format(t('downloadPage.buttonLabel'), { file: asset.name })}
+                                    >
+                                      {kindLabel(asset.kind)}
+                                    </a>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <span class="text-muted-foreground">—</span>
+                            )}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      )
+    }
+  </main>
+  <Footer locale={locale} />
+</Base>

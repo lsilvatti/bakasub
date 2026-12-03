@@ -34,7 +34,7 @@ The site has no copy of the palette, the fonts or the logos. `site/astro.config.
 ## Structure
 
 - `src/layouts/Base.astro`: `<html lang>`, `<head>` (title, description, favicon, canonical, `hreflang` alternates, Open Graph with `og:locale`), global stylesheet. Accepts `path` (e.g. `''` for home, `'docker/'` for the Docker page) so canonical and `hreflang` links stay per-page.
-- `src/components/`: `Nav`, `Hero`, `Screenshots`, `Features`, `Pipeline`, `Privacy`, `OtherVersions`, `DockerPage`, `CodeBlock`, `Footer`, `GitHubIcon`, `carousel/`; shared pieces `SectionHeader` (`<h2>` and lead, left aligned, no label above the title) and `Icon`.
+- `src/components/`: `Nav`, `Hero`, `Screenshots`, `Features`, `Pipeline`, `Privacy`, `OtherVersions`, `DockerPage`, `DownloadPage`, `CodeBlock`, `Footer`, `GitHubIcon`, `carousel/`; shared pieces `SectionHeader` (`<h2>` and lead, left aligned, no label above the title) and `Icon`.
 - `src/data/screenshots.ts`: the carousel slides (see below).
 - `src/data/features.ts`: the feature grid, the three pipeline steps and the privacy points, as `{ id, icon, title, body }` where `title`/`body` are `TranslationKey`s (no text in components). `src/data/docker.ts`: copyable `docker-compose.yml`, `docker run`, Homepage (`customapi`) widget snippet, and typed spec/volume/env/endpoint rows keyed by `TranslationKey`. `src/data/icons.ts`: the stroke icons (24×24 paths) that `Icon.astro` draws.
 - `src/styles/global.css`: Tailwind, then the shared brand files, then base rules. No token value is defined here.
@@ -114,11 +114,15 @@ Claims must match the README and the docs, never go further: the privacy copy fo
 
 ## Downloads
 
-`src/lib/release.ts` calls `GET /repos/lsilvatti/bakasub/releases/latest` once per build (memoized, 10 s timeout). That endpoint skips drafts and prereleases; the code checks it again. `GITHUB_TOKEN` is sent when present (CI) to avoid the anonymous rate limit.
+`src/lib/release.ts` calls `GET /repos/lsilvatti/bakasub/releases?per_page=20` once per build (memoized, 10 s timeout), drops drafts, prereleases and releases without a known asset, and keeps the 10 newest. `GITHUB_TOKEN` is sent when present (CI) to avoid the anonymous rate limit. `getReleases()` feeds the download page; `getLatestRelease()` derives the two hero buttons from the newest entry.
 
-Assets are matched by extension against the `artifactName` of `electron-builder.yml`: `*-setup.exe` (nsis) and `*.AppImage`. The version shown is the tag without `v`. **If the artifact names or extensions change, update the two regexes in `release.ts`.**
+Assets are matched by suffix against the `artifactName` of `electron-builder.yml` and the release workflow: `*-setup.exe` (nsis), `*.AppImage`, `*-win-x64-unpacked.zip`, `*-linux-x64-unpacked.tar.gz`, plus `SHA256SUMS.txt`. The SHA-256 shown per file is GitHub's asset `digest`. The version shown is the tag without `v`. **If the artifact names or suffixes change, update `assetPatterns` in `release.ts`.**
 
-Any failure (API down, rate limit, no release, a missing asset) logs a `[release]` warning and falls back to `https://github.com/lsilvatti/bakasub/releases` for both buttons, with no version label: the build never fails because of the API.
+Any failure (API down, rate limit, no release) logs a `[release]` warning and yields an empty list: the hero buttons fall back to `https://github.com/lsilvatti/bakasub/releases` with no version label, and the download page shows a notice with the same link. The build never fails because of the API.
+
+### Download page
+
+`/download/` and `/pt/download/` (`components/DownloadPage.astro`) list the files of the latest version (system, package, file name with SHA-256, size, direct download) and earlier versions with direct links per package. No link goes through the GitHub Releases page unless the lookup failed. The hero **Other versions** button, the footer **All versions** link, the "All desktop versions" link of the Docker section and the nav **Download** item (hidden below `sm`, where the app cannot be installed) point here. Strings: `downloadPage.*`, `nav.download`.
 
 The version is baked in at build time, which is why a release triggers a deploy (below).
 
@@ -133,7 +137,7 @@ The page is static, so the visitor's OS is detected in the browser by an inline 
 | `mobile`  | Android, iPhone/iPad, a Mac with a touch screen | **Other versions** and a desktop-only notice, no download |
 | unset     | no JS, macOS, ChromeOS, BSD, anything else      | Both buttons, the server-rendered state                   |
 
-**Other versions** points to `releases/latest` on GitHub, which lists every asset (and the Docker image once it ships). `id="download"`, `data-platform` and the version line are unchanged. Strings: `download.others`, `download.mobile`.
+**Other versions** points to the [download page](#download-page). `id="download"`, `data-platform` and the version line are unchanged. Strings: `download.others`, `download.mobile`.
 
 ## Deploy
 

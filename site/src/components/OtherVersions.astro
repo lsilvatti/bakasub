@@ -44,7 +44,7 @@ const docsHreflang = locale === 'en' ? undefined : 'en'
         <ul class="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm" role="list">
           <li>
             <a
-              href={links.releases}
+              href={localePath(locale, 'download/')}
               class="text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground"
             >
               {t('otherVersions.releasesCta')}
