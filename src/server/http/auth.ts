@@ -154,11 +154,14 @@ function checkOrigin(req: FastifyRequest): boolean {
   return host ? `${forwardedProto(req)}://${host}` === parsed.origin : false
 }
 
-function defaultScopeFor(req: FastifyRequest): AuthScope {
-  if (req.routeOptions.config?.auth) return req.routeOptions.config.auth
-  const urlPath = req.url.split('?')[0]
-  if (urlPath.startsWith('/api/') || urlPath.startsWith('/artwork/')) return 'ui'
-  return 'public'
+/**
+ * Fail-closed: the scope comes only from the matched route's config, never from `req.url`.
+ * The router matches the percent-decoded path (`/%61pi/...` hits `/api/...`), so any prefix
+ * check on the raw URL can be bypassed. Routes without `auth`, and the not-found handler,
+ * need a session.
+ */
+function scopeFor(req: FastifyRequest): AuthScope {
+  return req.routeOptions.config?.auth ?? 'ui'
 }
 
 const methodSchema = z.enum(['none', 'forms'])
@@ -242,7 +245,7 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
       return reply.status(204).send()
     }
 
-    const scope = defaultScopeFor(req)
+    const scope = scopeFor(req)
     if (scope === 'public') return
 
     const presentedKey = extractPresentedApiKey(req)

@@ -42,6 +42,9 @@ function buildServer(
         ok: true,
         data: { queue: 0 }
       }))
+      // Stand-ins for the web routes, which declare no scope (so they need a session).
+      app.get('/api/fs/list', () => ({ ok: true, data: [] }))
+      app.get('/artwork/*', () => ({ ok: true, data: 'img' }))
     }
   })
 }
@@ -145,6 +148,33 @@ describe('HTTP authentication, API keys, rate limit and Origin', () => {
       { method: 'GET' as const, url: '/api/readonly/stats' }
     ]) {
       const res = await app.inject(req)
+      expect(res.statusCode, `${req.method} ${req.url}`).toBe(401)
+      expect(res.json()).toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED' } })
+    }
+    await app.close()
+  })
+
+  it('needs a session on percent-encoded paths that the router decodes (fail-closed scope)', async () => {
+    const app = buildServer({
+      access: memoryAccess({
+        method: 'forms',
+        required: 'disabledForLocalAddresses',
+        username: CREDENTIALS.username,
+        password: CREDENTIALS.password
+      })
+    })
+    for (const req of [
+      { method: 'POST' as const, url: '/%61pi/invoke/jobs:list' },
+      { method: 'POST' as const, url: '/api/%69nvoke/jobs:list' },
+      { method: 'GET' as const, url: '/api/%65vents' },
+      { method: 'GET' as const, url: '/%61pi/events' },
+      { method: 'GET' as const, url: '/%61pi/fs/list' },
+      { method: 'GET' as const, url: '/api/%66s/list' },
+      { method: 'GET' as const, url: '/%61rtwork/tmdb/w92/a.jpg' },
+      { method: 'GET' as const, url: '/%2561pi/invoke/jobs:list' },
+      { method: 'GET' as const, url: '/no-such-route' }
+    ]) {
+      const res = await app.inject({ ...req, remoteAddress: REMOTE })
       expect(res.statusCode, `${req.method} ${req.url}`).toBe(401)
       expect(res.json()).toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED' } })
     }
