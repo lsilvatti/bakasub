@@ -3,7 +3,7 @@
 BakaSub ships an official **`linux/amd64`** container image at [`ghcr.io/lsilvatti/bakasub`](https://github.com/lsilvatti/bakasub/pkgs/container/bakasub). It runs the same app as the desktop version, in the browser ([server.md](./server.md)), plus the read-only `/api/v1` dashboard endpoints ([api.md](./api.md)).
 
 - **Supported architecture:** `linux/amd64` only (`arm64` is out of scope).
-- **Container defaults:** binds `0.0.0.0:8080` inside the container (the example compose publishes it on `127.0.0.1` only), stores state in `/data` and `/config`, and runs as non-root user `bakasub` (`1000:1000`).
+- **Container defaults:** binds `0.0.0.0:6565` inside the container (the example compose publishes it on `127.0.0.1` only), stores state in `/data` and `/config`, and runs as non-root user `bakasub` (`1000:1000`).
 - **Video tools:** `ffmpeg` (≥ 9.0.2) and `mkvtoolnix` (≥ 103.0) come installed in the image; the server never downloads anything ([sidecars.md](./sidecars.md)).
 
 ---
@@ -24,7 +24,7 @@ Use the example [`docker-compose.yml`](../docker-compose.yml) at the repository 
 
    On first boot the server generates the vault master key in `/config/master_key` and the web access settings in `/config/auth.json`.
 
-3. Open `http://localhost:8080`. The first screen asks for the **setup code** and how browsers sign in. The code is printed in the log while access is not set up:
+3. Open `http://localhost:6565`. The first screen asks for the **setup code** and how browsers sign in. The code is printed in the log while access is not set up:
 
    ```sh
    docker logs bakasub 2>&1 | grep "setup code"
@@ -38,7 +38,7 @@ Use the example [`docker-compose.yml`](../docker-compose.yml) at the repository 
 
    Change it later in **Settings → Keys → Access**. A new user name or password signs out every other browser.
 
-   The example compose publishes the port on `127.0.0.1` only. To reach it from another machine, put a reverse proxy with HTTPS in front ([below](#reverse-proxy--tls)); changing the line to `'8080:8080'` opens it to the whole network over plain HTTP, and Docker's port rules bypass ufw/firewalld.
+   The example compose publishes the port on `127.0.0.1` only. To reach it from another machine, put a reverse proxy with HTTPS in front ([below](#reverse-proxy--tls)); changing the line to `'6565:6565'` opens it to the whole network over plain HTTP, and Docker's port rules bypass ufw/firewalld.
 
 4. Back up `/config/master_key` (see [Backup & Restore](#backup--restore)).
 
@@ -51,7 +51,7 @@ docker run -d \
   --name bakasub \
   --init \
   --restart unless-stopped \
-  -p 127.0.0.1:8080:8080 \
+  -p 127.0.0.1:6565:6565 \
   --read-only --tmpfs /tmp \
   --cap-drop ALL --security-opt no-new-privileges:true \
   -v bakasub_data:/data \
@@ -62,7 +62,7 @@ docker run -d \
 
 ### Host name & the session cookie
 
-Browsers send a cookie to every port of the host it was set on. On a home server with other containers, a `bakasub_session` cookie set at `http://nas:8080` is also sent to `http://nas:9696`, and any of those services can reuse it. Give BakaSub a host name of its own, such as `http://bakasub.lan:8080`, and point that name at the server in your router's DNS or on each device. Names ending in `.lan`, `.local`, `.home.arpa` or `.internal`, and names without a dot, are accepted without `BAKASUB_ALLOWED_HOSTS`.
+Browsers send a cookie to every port of the host it was set on. On a home server with other containers, a `bakasub_session` cookie set at `http://nas:6565` is also sent to `http://nas:9696`, and any of those services can reuse it. Give BakaSub a host name of its own, such as `http://bakasub.lan:6565`, and point that name at the server in your router's DNS or on each device. Names ending in `.lan`, `.local`, `.home.arpa` or `.internal`, and names without a dot, are accepted without `BAKASUB_ALLOWED_HOSTS`.
 
 Over HTTPS the cookie is named `__Host-bakasub_session`. Browsers accept it only with `Secure`, `Path=/` and no `Domain`, so no other cookie can overwrite it. Over plain HTTP it keeps the name `bakasub_session`.
 
@@ -122,20 +122,20 @@ Back it up apart from `/data` ([Backup & Restore](#backup--restore)). Without it
 
 ## Environment Variables
 
-None is required. The image bakes in `BAKASUB_HOST=0.0.0.0` and `BAKASUB_PORT=8080`. Optionally:
+None is required. The image bakes in `BAKASUB_HOST=0.0.0.0` and `BAKASUB_PORT=6565`. Optionally:
 
 | Variable                | Container default | Description                                                                                                                                                                                                                                  |
 | ----------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `BAKASUB_TRUST_PROXY`   | –                 | Comma-separated IPs/CIDRs of the reverse proxy. Only their `X-Forwarded-For` sets the client IP used by login rate limiting and the local network check.                                                                                     |
 | `BAKASUB_ALLOWED_HOSTS` | –                 | Comma-separated host names (no scheme or port) of a reverse proxy's domain, e.g. `bakasub.example.com`. IPs, `localhost`, dotless names and `.local`/`.lan`/`.home.arpa`/`.internal` names are always accepted; any other `Host` gets `403`. |
 | `BAKASUB_LOG_LEVEL`     | `info`            | `info` or `debug`. `debug` stays verbose regardless of the in-app log level setting.                                                                                                                                                         |
-| `BAKASUB_PORT`          | `8080`            | HTTP port inside the container (`HEALTHCHECK` reads this variable too).                                                                                                                                                                      |
+| `BAKASUB_PORT`          | `6565`            | HTTP port inside the container (`HEALTHCHECK` reads this variable too).                                                                                                                                                                      |
 
 ---
 
 ## Healthcheck & Dashboard API
 
-- **Container healthcheck (`HEALTHCHECK`):** polls `GET /healthz` on `127.0.0.1:${BAKASUB_PORT:-8080}` every `30s` (`start-period=15s`, `timeout=5s`, `retries=3`). `/healthz` is public and returns only `{ "status": "ok" }`; the version is on `/api/v1/health` (read-only key below).
+- **Container healthcheck (`HEALTHCHECK`):** polls `GET /healthz` on `127.0.0.1:${BAKASUB_PORT:-6565}` every `30s` (`start-period=15s`, `timeout=5s`, `retries=3`). `/healthz` is public and returns only `{ "status": "ok" }`; the version is on `/api/v1/health` (read-only key below).
 - **Dashboard API (`/api/v1/*`):** generate a read-only API key (`bsk_…`) in **Settings → Keys** to query `/api/v1/health`, `/api/v1/stats`, and `/api/v1/jobs` (for example from a Homepage `customapi` widget). See [api.md](./api.md).
 
 ---

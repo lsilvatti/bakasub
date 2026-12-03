@@ -18,8 +18,8 @@ export const COMPOSE_YAML = `services:
       - no-new-privileges:true
     ports:
       # This machine only: put a reverse proxy with HTTPS in front to reach it from elsewhere.
-      # '8080:8080' opens it to the whole network over plain HTTP (Docker bypasses ufw/firewalld).
-      - '127.0.0.1:8080:8080'
+      # '6565:6565' opens it to the whole network over plain HTTP (Docker bypasses ufw/firewalld).
+      - '127.0.0.1:6565:6565'
     volumes:
       # Keep /data on local storage (never NFS/SMB: SQLite WAL requires POSIX file locking).
       - bakasub_data:/data
@@ -51,7 +51,7 @@ export const DOCKER_RUN_CMD = `docker run -d \\
   --name bakasub \\
   --init \\
   --restart unless-stopped \\
-  -p 127.0.0.1:8080:8080 \\
+  -p 127.0.0.1:6565:6565 \\
   --read-only --tmpfs /tmp \\
   --cap-drop ALL --security-opt no-new-privileges:true \\
   -v bakasub_data:/data \\
@@ -64,11 +64,11 @@ docker restart bakasub`
 
 export const HOMEPAGE_YAML = `- BakaSub:
     icon: mdi-subtitles-outline
-    href: http://bakasub:8080
+    href: http://bakasub:6565
     description: AI subtitle extraction, translation and muxing
     widget:
       type: customapi
-      url: http://bakasub:8080/api/v1/stats
+      url: http://bakasub:6565/api/v1/stats
       method: GET
       refreshInterval: 10000
       headers:

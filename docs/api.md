@@ -155,11 +155,11 @@ Add a service entry to Homepage's `services.yaml` pointing to `GET /api/v1/stats
 ```yaml
 - BakaSub:
     icon: mdi-subtitles-outline
-    href: http://bakasub:8080
+    href: http://bakasub:6565
     description: AI subtitle extraction, translation and muxing
     widget:
       type: customapi
-      url: http://bakasub:8080/api/v1/stats
+      url: http://bakasub:6565/api/v1/stats
       method: GET
       refreshInterval: 10000
       headers:

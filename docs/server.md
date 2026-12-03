@@ -16,7 +16,7 @@ npm run start:server -- --root ./local   # ./local/{data,config,media}
 
 Without Docker, `npm run dev:web` runs the server version on this machine with everything under `.local-server/` (`--root`: `data/`, `config/` for `master_key` and `auth.json`, plus `media/` as the volume). The video tools come from the `PATH`:
 
-It builds the server, then keeps `vite build --watch` and `node --watch` running so backend changes restart it, and serves the renderer with HMR on `http://localhost:5173` (`vite.web.config.mts`). The Vite dev server proxies `/api`, `/artwork` and `/healthz` to the backend on `:21111` (not 8080, often taken on desktops) without rewriting the Host, so the server's same-origin check still passes.
+It builds the server, then keeps `vite build --watch` and `node --watch` running so backend changes restart it, and serves the renderer with HMR on `http://localhost:5173` (`vite.web.config.mts`). The Vite dev server proxies `/api`, `/artwork` and `/healthz` to the backend on `:21111` (not the default `6565`, so it runs next to a local container) without rewriting the Host, so the server's same-origin check still passes.
 
 The first visit shows the setup screen, which asks for the setup code printed in the terminal; delete `.local-server/config/auth.json` and restart to see it again. To check the production bundle (static files, CSP, `/config`), build and run the Docker image ([docker.md](./docker.md)).
 
@@ -44,7 +44,7 @@ The artwork protocol (`bakasub-media:`) has an HTTP twin, `GET /artwork/tmdb/<si
 
 | Variable                        | Default                  | Meaning                                                                                                                                                                                                                                                   |
 | ------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BAKASUB_HOST` / `BAKASUB_PORT` | `127.0.0.1` / `8080`     | Listen address (`0.0.0.0` must be opted into explicitly; the container image sets it).                                                                                                                                                                    |
+| `BAKASUB_HOST` / `BAKASUB_PORT` | `127.0.0.1` / `6565`     | Listen address (`0.0.0.0` must be opted into explicitly; the container image sets it).                                                                                                                                                                    |
 | `BAKASUB_TRUST_PROXY`           | –                        | Comma-separated IPs/CIDRs of reverse proxies (`172.18.0.0/16`). Only their `X-Forwarded-For` sets `req.ip`, so rate limiting and the local network check see each client instead of the proxy. Invalid entries stop the boot.                             |
 | `BAKASUB_ALLOWED_HOSTS`         | –                        | Comma-separated host names (`bakasub.example.com`, no scheme or port) accepted in `Host` besides IPs, `localhost`, dotless names and `.local`/`.lan`/`.home.arpa`/`.internal`. Needed for a reverse proxy's public domain. Invalid entries stop the boot. |
 | `BAKASUB_LOG_LEVEL`             | `info`                   | `debug` keeps the server verbose whatever the `logs.level` setting says.                                                                                                                                                                                  |
@@ -122,11 +122,11 @@ All bodies are JSON. Authentication (`auth.ts`) runs in an `onRequest` hook; una
 
 ```sh
 # Sign in and keep the session cookie
-curl -c cookies.txt -X POST http://127.0.0.1:8080/api/auth/login \
+curl -c cookies.txt -X POST http://127.0.0.1:6565/api/auth/login \
   -H 'content-type: application/json' \
   -d '{"username":"admin","password":"<password>"}'
-curl -b cookies.txt -N http://127.0.0.1:8080/api/events?channels=jobs:progress &
-curl -b cookies.txt -X POST http://127.0.0.1:8080/api/invoke/jobs:create \
+curl -b cookies.txt -N http://127.0.0.1:6565/api/events?channels=jobs:progress &
+curl -b cookies.txt -X POST http://127.0.0.1:6565/api/invoke/jobs:create \
   -H 'content-type: application/json' \
   -d '{"kind":"extract","source":"/media/ep01.mkv","trackIds":[2]}'
 ```

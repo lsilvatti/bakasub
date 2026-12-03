@@ -62,7 +62,7 @@ COPY drizzle ./drizzle
 
 ENV NODE_ENV=production \
     BAKASUB_HOST=0.0.0.0 \
-    BAKASUB_PORT=8080
+    BAKASUB_PORT=6565
 
 # /data holds SQLite (WAL), logs and cache — mount on local disk, never NFS.
 # /config holds the vault master key (master_key) and the web access settings (auth.json),
@@ -71,10 +71,10 @@ ENV NODE_ENV=production \
 # Every other folder mounted into the container (e.g. /media) is offered in the web UI.
 VOLUME ["/data", "/config"]
 
-EXPOSE 8080
+EXPOSE 6565
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD ["node", "-e", "fetch('http://127.0.0.1:' + (process.env.BAKASUB_PORT || 8080) + '/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+  CMD ["node", "-e", "fetch('http://127.0.0.1:' + (process.env.BAKASUB_PORT || 6565) + '/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
 
 USER bakasub
 

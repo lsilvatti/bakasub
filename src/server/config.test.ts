@@ -19,7 +19,7 @@ describe('readServerConfig', () => {
     })
     expect(c).toMatchObject({
       host: '127.0.0.1',
-      port: 8080,
+      port: 6565,
       trustProxy: [],
       allowedHosts: [],
       mediaDirs: null
