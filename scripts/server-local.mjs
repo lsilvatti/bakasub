@@ -13,7 +13,7 @@ const local = join(root, '.local-server')
 
 for (const dir of ['data', 'config', 'media']) mkdirSync(join(local, dir), { recursive: true })
 
-// Not 8080: Steam, proxies and other dev servers often hold it on desktops.
+// Not the default 6565: keeps dev clear of a local container running on it.
 const port = process.env.BAKASUB_PORT ?? '21111'
 const webPort = process.env.BAKASUB_WEB_PORT ?? '5173'
 const env = { ...process.env, BAKASUB_PORT: port }

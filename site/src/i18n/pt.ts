@@ -188,7 +188,7 @@ export const pt = {
   'docker.specs.tools.value': 'ffmpeg e mkvtoolnix já vêm instalados na imagem.',
   'docker.specs.port.label': 'Porta e TLS',
   'docker.specs.port.value':
-    'Escuta em HTTP na porta 8080. Use Caddy, Nginx ou Traefik na frente para HTTPS.',
+    'Escuta em HTTP na porta 6565. Use Caddy, Nginx ou Traefik na frente para HTTPS.',
   'docker.specs.user.label': 'Usuário do container',
   'docker.specs.user.value': 'Executa sem root, como UID/GID 1000:1000.',
   'docker.volumesTitle': 'Volumes',
@@ -214,7 +214,7 @@ export const pt = {
     '1. Salve o docker-compose.yml apontando para suas pastas de mídia e saída.',
   'docker.composeStep1Label': 'docker-compose.yml',
   'docker.composeStep2':
-    '2. Suba o container e abra http://localhost:8080. Escolha um usuário e uma senha, ou "Sem login".',
+    '2. Suba o container e abra http://localhost:6565. Escolha um usuário e uma senha, ou "Sem login".',
   'docker.composeStep2Label': 'Subir o container',
   'docker.composeStep3':
     '3. Faça backup da chave mestra em /config. Sem ela, as chaves de API salvas se perdem.',

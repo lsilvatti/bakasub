@@ -14,8 +14,8 @@ services:
       - no-new-privileges:true
     ports:
       # This machine only: put a reverse proxy with HTTPS in front to reach it from elsewhere.
-      # '8080:8080' opens it to the whole network over plain HTTP (Docker bypasses ufw/firewalld).
-      - '127.0.0.1:8080:8080'
+      # '6565:6565' opens it to the whole network over plain HTTP (Docker bypasses ufw/firewalld).
+      - '127.0.0.1:6565:6565'
     volumes:
       # Keep /data on local storage (never NFS/SMB: SQLite WAL requires POSIX file locking).
       - bakasub_data:/data
