@@ -1042,6 +1042,17 @@ export const common: LocaleShape<typeof en> = {
       disconnect: 'Sair',
       opensubtitlesNoKeyring:
         'Seu sistema não tem chaveiro. A chave de API e a senha ficam sem proteção, e quem acessar sua conta de usuário pode lê-las.',
+      loginToken: 'Token de acesso',
+      loginTokenHint:
+        'Usado para entrar no BakaSub pelo navegador. Gerar um novo token desconecta os outros navegadores.',
+      loginTokenFixed: 'Definido por BAKASUB_ADMIN_TOKEN no servidor. Altere por lá.',
+      loginTokenShow: 'Mostrar',
+      loginTokenHide: 'Ocultar',
+      loginTokenCopy: 'Copiar',
+      loginTokenCopied: 'Copiado',
+      loginTokenRotate: 'Novo token',
+      loginTokenRotating: 'Gerando…',
+      loginTokenRotated: 'Token trocado. Os outros navegadores foram desconectados.',
       dashboard: 'Chave de API para leitura',
       dashboardHint:
         'Acesso somente leitura para painéis como o Homepage. Não controla traduções nem configurações.',
@@ -1563,7 +1574,7 @@ export const common: LocaleShape<typeof en> = {
   auth: {
     login: {
       title: 'Entrar no BakaSub',
-      body: 'Digite o token de administrador configurado no servidor ou exibido no log inicial.',
+      body: 'Digite o token de acesso. Na primeira inicialização, o servidor o mostra no log.',
       tokenLabel: 'Token de acesso',
       submit: 'Entrar',
       submitting: 'Entrando…'

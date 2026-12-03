@@ -4,6 +4,7 @@ import { createEventBus } from '../../main/events/event-bus'
 import { OperationRegistry } from '../../main/operations'
 import { defineOperation } from '../../main/operations/operation'
 import { headlessFilePicker } from '../platform/headless-ports'
+import { AdminToken, fixedAdminToken, type AdminTokenSource } from './admin-token'
 import { AuthRateLimiter, SessionStore, timingSafeEqualText } from './auth'
 import { createHttpServer } from './create-http-server'
 
@@ -11,9 +12,8 @@ const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 
 function buildServer(
   opts: {
-    adminToken?: string
+    adminToken?: string | AdminTokenSource
     readKey?: string | null
-    corsOrigins?: string[]
     now?: () => number
     loginRateLimit?: { maxAttempts: number; windowMs: number }
   } = {}
@@ -26,10 +26,12 @@ function buildServer(
     log,
     context: () => ({ files: headlessFilePicker }),
     auth: {
-      adminToken: opts.adminToken ?? 'admin-secret-token',
+      adminToken:
+        typeof opts.adminToken === 'object'
+          ? opts.adminToken
+          : fixedAdminToken(opts.adminToken ?? 'admin-secret-token'),
       getReadApiKey: async () =>
         opts.readKey === undefined ? 'bsk_read_only_1234567890' : opts.readKey,
-      corsOrigins: opts.corsOrigins,
       now: opts.now,
       loginRateLimit: opts.loginRateLimit
     },
@@ -86,7 +88,7 @@ describe('SessionStore & AuthRateLimiter', () => {
   })
 })
 
-describe('HTTP authentication, API keys, rate limit and CORS', () => {
+describe('HTTP authentication, API keys, rate limit and Origin', () => {
   it('rejects unauthenticated requests with 401 while keeping /healthz and /api/auth/session public', async () => {
     const app = buildServer()
     expect((await app.inject({ method: 'GET', url: '/healthz' })).statusCode).toBe(200)
@@ -234,46 +236,124 @@ describe('HTTP authentication, API keys, rate limit and CORS', () => {
     await app.close()
   })
 
-  it('enforces restrictive Origin/CORS checks', async () => {
-    const app = buildServer({
-      adminToken: 'tok',
-      corsOrigins: ['https://trusted.example']
-    })
+  it('accepts only same-origin browser requests and sends no CORS headers', async () => {
+    const app = buildServer({ adminToken: 'tok' })
+    const login = (origin: string): Promise<Awaited<ReturnType<FastifyInstance['inject']>>> =>
+      app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        headers: { host: '127.0.0.1:8080', origin },
+        payload: { token: 'tok' }
+      })
 
-    const evil = await app.inject({
-      method: 'POST',
-      url: '/api/auth/login',
-      headers: { host: '127.0.0.1:8080', origin: 'https://evil.example' },
-      payload: { token: 'tok' }
-    })
+    const evil = await login('https://evil.example')
     expect(evil.statusCode).toBe(403)
     expect(evil.headers['access-control-allow-origin']).toBeUndefined()
+    expect((await login('null')).statusCode).toBe(403)
 
-    const nullOrigin = await app.inject({
-      method: 'POST',
-      url: '/api/auth/login',
-      headers: { host: '127.0.0.1:8080', origin: 'null' },
-      payload: { token: 'tok' }
-    })
-    expect(nullOrigin.statusCode).toBe(403)
-
-    const sameOrigin = await app.inject({
-      method: 'POST',
-      url: '/api/auth/login',
-      headers: { host: '127.0.0.1:8080', origin: 'http://127.0.0.1:8080' },
-      payload: { token: 'tok' }
-    })
+    const sameOrigin = await login('http://127.0.0.1:8080')
     expect(sameOrigin.statusCode).toBe(200)
     expect(sameOrigin.headers['access-control-allow-origin']).toBeUndefined()
 
     const preflight = await app.inject({
       method: 'OPTIONS',
       url: '/api/readonly/stats',
-      headers: { host: '127.0.0.1:8080', origin: 'https://trusted.example' }
+      headers: { host: '127.0.0.1:8080', origin: 'https://dash.example' }
     })
-    expect(preflight.statusCode).toBe(204)
-    expect(preflight.headers['access-control-allow-origin']).toBe('https://trusted.example')
+    expect(preflight.statusCode).toBe(403)
+    expect(preflight.headers['access-control-allow-origin']).toBeUndefined()
 
+    await app.close()
+  })
+})
+
+describe('web login token routes', () => {
+  async function vaultToken(): Promise<AdminToken> {
+    const store = new Map<string, string>()
+    const { admin } = await AdminToken.open({
+      configured: null,
+      vault: {
+        get: async (k) => store.get(k) ?? null,
+        set: async (k, v) => void store.set(k, v)
+      },
+      onSecret: () => undefined
+    })
+    return admin
+  }
+
+  async function signIn(app: FastifyInstance, token: string): Promise<string> {
+    const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { token } })
+    expect(res.statusCode).toBe(200)
+    return sessionCookieFrom(res)
+  }
+
+  it('shows the token to a signed-in admin only, never to the read-only key', async () => {
+    const admin = await vaultToken()
+    const app = buildServer({ adminToken: admin })
+
+    expect((await app.inject({ method: 'GET', url: '/api/auth/token' })).statusCode).toBe(401)
+    const withKey = await app.inject({
+      method: 'GET',
+      url: '/api/auth/token',
+      headers: { 'x-api-key': 'bsk_read_only_1234567890' }
+    })
+    expect(withKey.statusCode).toBe(403)
+
+    const cookie = await signIn(app, admin.current())
+    const res = await app.inject({ method: 'GET', url: '/api/auth/token', headers: { cookie } })
+    expect(res.statusCode).toBe(200)
+    expect(res.headers['cache-control']).toBe('no-store')
+    expect(res.json()).toEqual({ ok: true, data: { token: admin.current(), fixed: false } })
+    await app.close()
+  })
+
+  it('rotates the token, signs out other browsers and keeps this one signed in', async () => {
+    const admin = await vaultToken()
+    const old = admin.current()
+    const app = buildServer({ adminToken: admin })
+    const mine = await signIn(app, old)
+    const other = await signIn(app, old)
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/auth/token/rotate',
+      headers: { cookie: mine }
+    })
+    expect(res.statusCode).toBe(200)
+    const next = res.json().data.token as string
+    expect(next).not.toBe(old)
+    const fresh = sessionCookieFrom(res)
+
+    const session = (cookie: string): Promise<unknown> =>
+      app
+        .inject({ method: 'GET', url: '/api/auth/session', headers: { cookie } })
+        .then((r) => r.json().data.authenticated)
+    expect(await session(other)).toBe(false)
+    expect(await session(mine)).toBe(false)
+    expect(await session(fresh)).toBe(true)
+
+    const withOld = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { token: old }
+    })
+    expect(withOld.statusCode).toBe(401)
+    await signIn(app, next)
+    await app.close()
+  })
+
+  it('refuses to rotate a token set by BAKASUB_ADMIN_TOKEN', async () => {
+    const app = buildServer({ adminToken: 'env-token' })
+    const cookie = await signIn(app, 'env-token')
+    const info = await app.inject({ method: 'GET', url: '/api/auth/token', headers: { cookie } })
+    expect(info.json().data).toEqual({ token: 'env-token', fixed: true })
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/auth/token/rotate',
+      headers: { cookie }
+    })
+    expect(res.statusCode).toBe(403)
+    await signIn(app, 'env-token')
     await app.close()
   })
 })

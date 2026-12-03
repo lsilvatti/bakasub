@@ -41,10 +41,11 @@ You can check a download against `SHA256SUMS.txt` from the same release.
 
 BakaSub also runs headless via [`src/server/`](./src/server/) (Fastify HTTP + SSE serving the same React UI without Electron) and ships as a `linux/amd64` image with `ffmpeg` and `mkvtoolnix` pre-installed (`BAKASUB_SIDECARS=system`):
 
-- **Volumes:** mount `/data` on **local disk** (never NFS/SMB, because SQLite WAL requires POSIX locking) and mount your media folders at `/media` and `/output` (`BAKASUB_MEDIA_DIRS`).
-- **Environment & encryption:** set `BAKASUB_ADMIN_TOKEN` for web UI login (or read the generated token from first-boot logs) and `BAKASUB_MASTER_KEY` / `BAKASUB_MASTER_KEY_FILE` (min. 16 chars) to encrypt stored API keys inside `bakasub.db`.
+- **Volumes:** mount `/data` on **local disk** (never NFS/SMB, because SQLite WAL requires POSIX locking), `/config` as a separate volume, and your media folders at `/media` and `/output` (`BAKASUB_MEDIA_DIRS`).
+- **No required environment:** on first boot the server generates the vault master key in `/config/master_key` (back it up) and an access token, printed once in `docker logs` and shown afterwards in **Settings → Keys**. `BAKASUB_ADMIN_TOKEN` (at least 64 characters: `openssl rand -hex 32`) and `BAKASUB_MASTER_KEY` remain optional overrides.
+- **Hardened by default:** the example compose publishes the port on `127.0.0.1` only (use a reverse proxy with HTTPS for remote access, and set `BAKASUB_TRUST_PROXY`) and runs read-only, without capabilities and with `no-new-privileges`.
 - **Auth & dashboard API:** web UI routes use an `HttpOnly` session cookie (`bakasub_session`), while `/api/v1/{health,stats,jobs}` accepts a read-only `bsk_…` key generated in **Settings → Keys** (for integrations such as [Homepage](https://gethomepage.dev) `customapi`). See [`docs/docker.md`](./docs/docker.md), [`docs/server.md`](./docs/server.md) and [`docs/api.md`](./docs/api.md).
-- **From source:** `npm run build && npm run build:server`, then `npm run start:server`.
+- **From source:** `npm run build:web && npm run build:server`, then `npm run start:server`.
 
 ## Getting started
 

@@ -14,6 +14,8 @@ export const qk = {
     all: () => ['settings', 'values'] as const,
     apiKey: () => ['settings', 'api-key'] as const,
     dashboardKey: () => ['settings', 'dashboard-key'] as const,
+    /** Web UI only: the server's login token. */
+    adminToken: () => ['settings', 'admin-token'] as const,
     tmdbKey: () => ['settings', 'tmdb-key'] as const,
     openSubtitles: () => ['settings', 'opensubtitles'] as const
   },

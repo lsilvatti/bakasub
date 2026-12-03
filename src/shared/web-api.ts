@@ -12,6 +12,17 @@ export const AUTH_LOGIN_PATH = '/api/auth/login'
 /** `POST /api/auth/logout`: revokes the current web session and clears the cookie. */
 export const AUTH_LOGOUT_PATH = '/api/auth/logout'
 
+/** `GET /api/auth/token`: the web login token (`AdminTokenInfo`), signed-in admins only. */
+export const AUTH_TOKEN_PATH = '/api/auth/token'
+/** `POST /api/auth/token/rotate`: new login token; signs out every other browser. */
+export const AUTH_TOKEN_ROTATE_PATH = '/api/auth/token/rotate'
+
+export interface AdminTokenInfo {
+  token: string
+  /** Set by `BAKASUB_ADMIN_TOKEN`: it can only be changed there. */
+  fixed: boolean
+}
+
 /** `POST /api/invoke/<channel>`: the operations registry, same envelope as IPC. */
 export const INVOKE_PATH = '/api/invoke/'
 /** `GET /api/events`: the event bus as Server-Sent Events. */

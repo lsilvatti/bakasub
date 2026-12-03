@@ -33,6 +33,87 @@ const openSubtitles = (): HTMLElement =>
 afterEach(() => {
   cleanup()
   resetRuntime()
+  vi.unstubAllGlobals()
+})
+
+/** Fakes the server's login token routes; `fixed` = set by BAKASUB_ADMIN_TOKEN. */
+function stubTokenRoutes(fixed = false): ReturnType<typeof vi.fn> {
+  let token = 'tok_initial_123'
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/auth/token/rotate' && init?.method === 'POST') token = 'tok_rotated_456'
+    return new Response(JSON.stringify({ ok: true, data: { token, fixed } }), { status: 200 })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+function renderWebKeys(): void {
+  markWebApp()
+  installFakeApi({
+    settings: {
+      apiKeyStatus: () => ok({ present: true, protection: 'os' }),
+      tmdbKeyStatus: () => ok({ present: false }),
+      openSubtitlesStatus: () => ok({ keyPresent: false, username: null }),
+      dashboardKeyStatus: () => ok({ present: false })
+    }
+  })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={queryClient}>
+      <KeysSection />
+    </QueryClientProvider>
+  )
+}
+
+const tokenSection = (): HTMLElement =>
+  screen.getByRole('heading', { name: 'Access token' }).closest('section')!
+
+describe('KeysSection: access token in web mode', () => {
+  it('hides the token until asked, then replaces it', async () => {
+    const fetchMock = stubTokenRoutes()
+    const user = userEvent.setup()
+    renderWebKeys()
+
+    const show = await within(tokenSection()).findByRole('button', { name: 'Show' })
+    expect(screen.queryByText('tok_initial_123')).toBeNull()
+    await user.click(show)
+    expect(screen.getByText('tok_initial_123')).toBeTruthy()
+
+    await user.click(within(tokenSection()).getByRole('button', { name: 'New token' }))
+    expect(await screen.findByText('tok_rotated_456')).toBeTruthy()
+    expect(screen.getByText('Token replaced. Other browsers were signed out.')).toBeTruthy()
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/auth/token/rotate',
+      expect.objectContaining({ method: 'POST' })
+    )
+  })
+
+  it('offers no new token when BAKASUB_ADMIN_TOKEN sets it', async () => {
+    stubTokenRoutes(true)
+    renderWebKeys()
+    expect(
+      await screen.findByText('Set by BAKASUB_ADMIN_TOKEN on the server. Change it there.')
+    ).toBeTruthy()
+    expect(within(tokenSection()).queryByRole('button', { name: 'New token' })).toBeNull()
+  })
+
+  it('is not shown on the desktop', async () => {
+    installFakeApi({
+      settings: {
+        apiKeyStatus: () => ok({ present: true, protection: 'os' }),
+        tmdbKeyStatus: () => ok({ present: false }),
+        openSubtitlesStatus: () => ok({ keyPresent: false, username: null })
+      }
+    })
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <KeysSection />
+      </QueryClientProvider>
+    )
+    await screen.findByRole('heading', { name: 'OpenSubtitles (optional)' })
+    expect(screen.queryByRole('heading', { name: 'Access token' })).toBeNull()
+  })
 })
 
 describe('KeysSection: OpenSubtitles without a system keyring', () => {
@@ -69,6 +150,7 @@ describe('KeysSection: OpenSubtitles without a system keyring', () => {
 
 describe('KeysSection: Dashboard API key in web mode', () => {
   it('generates, reveals once, rotates and removes the read-only API key', async () => {
+    stubTokenRoutes()
     markWebApp()
     const user = userEvent.setup()
     const rotate = vi

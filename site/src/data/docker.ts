@@ -2,43 +2,48 @@ import type { TranslationKey } from '../i18n'
 
 export const DOCKER_IMAGE = 'ghcr.io/lsilvatti/bakasub:latest'
 
-export const SECRET_SETUP_CMD = `mkdir -p secrets
-openssl rand -base64 32 > ./secrets/bakasub_master_key
-chmod 600 ./secrets/bakasub_master_key`
-
 export const COMPOSE_YAML = `services:
   bakasub:
     image: ghcr.io/lsilvatti/bakasub:latest
     container_name: bakasub
     restart: unless-stopped
     init: true
+    # Hardening: the app writes only to the volumes below; ffmpeg reads untrusted media.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     ports:
-      - '8080:8080'
+      # This machine only: put a reverse proxy with HTTPS in front to reach it from elsewhere.
+      # '8080:8080' opens it to the whole network over plain HTTP (Docker bypasses ufw/firewalld).
+      - '127.0.0.1:8080:8080'
     volumes:
       # Keep /data on local storage (never NFS/SMB: SQLite WAL requires POSIX file locking).
       - bakasub_data:/data
+      # Vault master key, generated on first boot (/config/master_key). Back it up: without it
+      # the saved API keys are lost. Keep it apart from /data.
+      - bakasub_config:/config
       # Mount your media folders; add :ro to /media if you always write outputs to /output.
       - ./media:/media
       - ./output:/output
-    environment:
-      # Optional: fixed admin token for the web UI login. When unset, a random token is
-      # generated on first boot and printed once in \`docker logs bakasub\`.
-      BAKASUB_ADMIN_TOKEN: \${BAKASUB_ADMIN_TOKEN:-}
-      # Optional: override media roots inside the container (default: /media,/output).
-      # BAKASUB_MEDIA_DIRS: /media,/output
-      # Optional: extra CORS origins when behind a reverse proxy on a different origin.
-      # BAKASUB_CORS_ORIGINS: https://bakasub.example.com
-    secrets:
-      - bakasub_master_key
+    # No environment is required. The access token for the web UI is printed once in
+    # \`docker logs bakasub\` on first boot and shown afterwards in Settings → Keys.
+    # environment:
+    #   BAKASUB_ADMIN_TOKEN: \${BAKASUB_ADMIN_TOKEN}   # fixed access token, 64+ chars: openssl rand -hex 32
+    #   BAKASUB_MEDIA_DIRS: /media,/output            # folders offered in the web UI
+    #   BAKASUB_TRUST_PROXY: 172.18.0.0/16            # reverse proxy IPs/CIDRs (per-client rate limit)
 
 volumes:
   bakasub_data:
+  bakasub_config:`
 
-secrets:
-  bakasub_master_key:
-    # Create this file with at least 16 characters before starting:
-    #   mkdir -p secrets && openssl rand -base64 32 > ./secrets/bakasub_master_key
-    file: ./secrets/bakasub_master_key`
+export const KEY_BACKUP_CMD = `docker run --rm \\
+  -v bakasub_config:/config:ro \\
+  -v "$PWD":/backup \\
+  alpine tar -czf /backup/bakasub-config.tar.gz -C /config .`
 
 export const COMPOSE_UP_CMD = `docker compose up -d
 docker logs bakasub | grep "initial web login token"`
@@ -47,13 +52,17 @@ export const DOCKER_RUN_CMD = `docker run -d \\
   --name bakasub \\
   --init \\
   --restart unless-stopped \\
-  -p 8080:8080 \\
-  -e BAKASUB_ADMIN_TOKEN="change-me-to-a-strong-token" \\
-  -e BAKASUB_MASTER_KEY="change-me-at-least-16-chars" \\
+  -p 127.0.0.1:8080:8080 \\
+  --read-only --tmpfs /tmp \\
+  --cap-drop ALL --security-opt no-new-privileges:true \\
   -v bakasub_data:/data \\
+  -v bakasub_config:/config \\
   -v /path/to/media:/media \\
   -v /path/to/output:/output \\
   ghcr.io/lsilvatti/bakasub:latest`
+
+export const TOKEN_GEN_CMD = `openssl rand -hex 32
+echo "BAKASUB_ADMIN_TOKEN=$(openssl rand -hex 32)" >> .env && chmod 600 .env`
 
 export const HOMEPAGE_YAML = `- BakaSub:
     icon: mdi-subtitles-outline
@@ -104,6 +113,11 @@ export interface DockerVolumeRow {
 
 export const dockerVolumes: readonly DockerVolumeRow[] = [
   { path: '/data', purpose: 'docker.volumes.data.purpose', notes: 'docker.volumes.data.notes' },
+  {
+    path: '/config',
+    purpose: 'docker.volumes.config.purpose',
+    notes: 'docker.volumes.config.notes'
+  },
   { path: '/media', purpose: 'docker.volumes.media.purpose', notes: 'docker.volumes.media.notes' },
   {
     path: '/output',
@@ -121,13 +135,8 @@ export interface DockerEnvRow {
 export const dockerEnvs: readonly DockerEnvRow[] = [
   { name: 'BAKASUB_ADMIN_TOKEN', defaultVal: '—', description: 'docker.env.adminToken' },
   { name: 'BAKASUB_MASTER_KEY', defaultVal: '—', description: 'docker.env.masterKey' },
-  {
-    name: 'BAKASUB_MASTER_KEY_FILE',
-    defaultVal: '/run/secrets/bakasub_master_key',
-    description: 'docker.env.masterKeyFile'
-  },
   { name: 'BAKASUB_MEDIA_DIRS', defaultVal: '/media,/output', description: 'docker.env.mediaDirs' },
-  { name: 'BAKASUB_CORS_ORIGINS', defaultVal: '—', description: 'docker.env.corsOrigins' }
+  { name: 'BAKASUB_TRUST_PROXY', defaultVal: '—', description: 'docker.env.trustProxy' }
 ]
 
 export interface ApiEndpointRow {

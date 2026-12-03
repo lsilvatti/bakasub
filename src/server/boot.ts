@@ -1,5 +1,4 @@
 import { sql } from 'drizzle-orm'
-import { randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { path7za } from '7zip-bin'
@@ -20,8 +19,8 @@ import { selectionOf, selectionPicker } from './files/selection-picker'
 import { VolumeRoots } from './files/volume-roots'
 import { registerWebRoutes } from './http/web-routes'
 import { headlessOpener } from './platform/headless-ports'
-import { MasterKeyStorage, resolveMasterKey } from './platform/master-key'
-import type { SecretVault } from '../main/settings/secret-vault'
+import { AdminToken } from './http/admin-token'
+import { ensureMasterKey, MasterKeyStorage } from './platform/master-key'
 
 export interface BootOptions {
   config: ServerConfig
@@ -83,12 +82,16 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
 
   for (const dir of [paths.root, paths.cache, paths.bin]) mkdirSync(dir, { recursive: true })
 
-  const master = resolveMasterKey(env)
+  const master = ensureMasterKey(env)
   redactor.add(master?.key)
-  if (master) logger.app.info(`vault master key loaded from ${master.from}`)
+  if (master?.from === 'generated')
+    logger.app.warn(
+      `vault master key generated in ${master.file}: back this file up, without it the saved API keys are lost`
+    )
+  else if (master) logger.app.info(`vault master key loaded from ${master.file ?? master.from}`)
   else
     logger.app.warn(
-      'no BAKASUB_MASTER_KEY: secrets are stored with protection "none" (readable by anyone with the database)'
+      'no vault master key (BAKASUB_MASTER_KEY or a /config volume): secrets are stored with protection "none" (readable by anyone with the database)'
     )
 
   const shutdown = new ShutdownCoordinator()
@@ -154,7 +157,24 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
       logger.app.warn(`media folder ${dir} does not exist: it is not offered in the web UI`)
     const roots = volumes.roots
 
-    const adminToken = await resolveAdminToken(config.adminToken, core.vault)
+    const { admin: adminToken, origin: tokenOrigin } = await AdminToken.open({
+      configured: config.adminToken,
+      vault: core.vault,
+      onSecret: (value) => redactor.add(value)
+    })
+    if (tokenOrigin === 'generated') {
+      // stdout only (`docker logs`), so the first sign-in is possible: a copy of /data (log file,
+      // log export) must not carry it. Afterwards the web UI shows it in Settings → Keys.
+      sink.writeStdoutOnly(
+        'info',
+        'app',
+        `initial web login token (also in Settings → Keys): ${adminToken.current()}`
+      )
+      logger.app.info('initial web login token printed on stdout only (also in Settings → Keys)')
+    } else
+      logger.app.info(
+        `admin token loaded from ${tokenOrigin === 'env' ? 'BAKASUB_ADMIN_TOKEN' : 'vault'}`
+      )
 
     const readRoutes = createApiV1Routes({
       version: o.version,
@@ -181,10 +201,10 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
       }),
       auth: {
         adminToken,
-        getReadApiKey: () => core.vault.get('server.apiKey'),
-        corsOrigins: config.corsOrigins
+        getReadApiKey: () => core.vault.get('server.apiKey')
       },
       heartbeatMs: o.heartbeatMs,
+      trustProxy: config.trustProxy,
       readRoutes,
       routes: (app) =>
         registerWebRoutes(app, {
@@ -212,24 +232,4 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
     await shutdown.run().catch(() => undefined)
     throw err
   }
-}
-
-async function resolveAdminToken(configured: string | null, vault: SecretVault): Promise<string> {
-  if (configured) {
-    redactor.add(configured)
-    logger.app.info('admin token loaded from BAKASUB_ADMIN_TOKEN')
-    return configured
-  }
-  const stored = await vault.get('server.adminToken')
-  if (stored) {
-    redactor.add(stored)
-    logger.app.info('admin token loaded from vault')
-    return stored
-  }
-  const generated = randomBytes(24).toString('base64url')
-  await vault.set('server.adminToken', generated)
-  // Emitted once on first boot so operators can retrieve it from container logs, then redacted.
-  logger.app.info(`initial web login token (set BAKASUB_ADMIN_TOKEN to override): ${generated}`)
-  redactor.add(generated)
-  return generated
 }

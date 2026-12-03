@@ -170,37 +170,42 @@ export const en = {
   'docker.volumes.colNotes': 'Notes',
   'docker.volumes.data.purpose': 'SQLite database (bakasub.db), logs and translation cache',
   'docker.volumes.data.notes': 'Local disk only (ext4, xfs, btrfs). Never put /data on NFS or SMB.',
+  'docker.volumes.config.purpose': 'Vault master key (master_key), generated on first boot',
+  'docker.volumes.config.notes':
+    'Use a named volume or folder, kept apart from /data, and back it up.',
   'docker.volumes.media.purpose': 'Source videos and subtitles',
   'docker.volumes.media.notes':
     'Mount :ro if all outputs go to /output. NFS/SMB on the host is fine.',
   'docker.volumes.output.purpose': 'Translated subtitle files and muxed MKVs',
   'docker.volumes.output.notes': 'Must be writable by UID/GID 1000.',
   'docker.installTitle': 'Install and run',
-  'docker.installLead':
-    'Docker Compose is recommended so your vault master key stays in a Docker secret.',
-  'docker.composeStep1':
-    '1. Create the master key file (at least 16 characters) and keep a backup.',
-  'docker.composeStep1Label': 'Master key secret',
-  'docker.composeStep2': '2. Save docker-compose.yml with your media and output folders.',
-  'docker.composeStep2Label': 'docker-compose.yml',
+  'docker.installLead': 'Docker Compose is recommended. No environment variable is required.',
+  'docker.composeStep1': '1. Save docker-compose.yml with your media and output folders.',
+  'docker.composeStep1Label': 'docker-compose.yml',
+  'docker.composeStep2':
+    '2. Start the container, read the access token from the log and open http://localhost:8080. Later the token is in Settings → Keys.',
+  'docker.composeStep2Label': 'Start and read the access token',
   'docker.composeStep3':
-    '3. Start the container and read the initial login token if BAKASUB_ADMIN_TOKEN is unset.',
-  'docker.composeStep3Label': 'Start & first login token',
+    '3. Back up the master key from /config. Without it, the saved API keys are lost.',
+  'docker.composeStep3Label': 'Back up the master key',
   'docker.runTitle': 'Or run with docker run',
   'docker.runLabel': 'docker run',
   'docker.proxyNote':
-    'When placing BakaSub behind a reverse proxy, forward Host and X-Forwarded-Proto: https and disable response buffering on /api/events.',
-  'docker.envTitle': 'Key environment variables',
+    'The port only answers on this machine. For other devices, use a reverse proxy with HTTPS: forward Host and X-Forwarded-Proto: https, disable buffering on /api/events and set BAKASUB_TRUST_PROXY.',
+  'docker.envTitle': 'Optional environment variables',
   'docker.env.colName': 'Variable',
   'docker.env.colDefault': 'Default',
   'docker.env.colDesc': 'What it controls',
   'docker.env.adminToken':
-    'Password for the web login. If unset, a random token is logged once on first boot.',
-  'docker.env.masterKey':
-    'Encrypts saved OpenRouter, TMDB and OpenSubtitles keys inside bakasub.db.',
-  'docker.env.masterKeyFile': 'Secret file path used when BAKASUB_MASTER_KEY is unset.',
+    'Fixed access token for the web login, at least 64 characters. If unset, one is generated on first boot.',
+  'docker.env.masterKey': 'Master key to use instead of the one generated in /config.',
   'docker.env.mediaDirs': 'Comma-separated folders visible in the file browser.',
-  'docker.env.corsOrigins': 'Extra allowed origins when behind a reverse proxy on another domain.',
+  'docker.env.trustProxy':
+    'IPs or networks of your reverse proxy, comma-separated. Keeps the login attempt limit per visitor.',
+  'docker.tokenTitle': 'Choose your own access token',
+  'docker.tokenLead':
+    'Generate it in the terminal, save it in .env next to docker-compose.yml and uncomment BAKASUB_ADMIN_TOKEN. A fixed token cannot be changed in Settings → Keys.',
+  'docker.tokenLabel': 'Generate the token',
   'docker.apiTitle': 'Homepage widget & read-only API',
   'docker.apiLead':
     'Connect dashboards like Homepage using a read-only API key generated in Settings → Keys. The key never exposes file paths, subtitle lines, prompts or saved keys, and cannot start or cancel jobs.',

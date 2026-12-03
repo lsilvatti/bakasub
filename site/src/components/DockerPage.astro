@@ -9,8 +9,9 @@ import {
   COMPOSE_YAML,
   DOCKER_IMAGE,
   DOCKER_RUN_CMD,
+  TOKEN_GEN_CMD,
   HOMEPAGE_YAML,
-  SECRET_SETUP_CMD,
+  KEY_BACKUP_CMD,
   apiEndpoints,
   dockerEnvs,
   dockerSpecs,
@@ -135,7 +136,7 @@ const linkClass =
             <div class="space-y-2.5">
               <p class="text-sm font-medium text-foreground">{t('docker.composeStep1')}</p>
               <CodeBlock
-                code={SECRET_SETUP_CMD}
+                code={COMPOSE_YAML}
                 label={t('docker.composeStep1Label')}
                 copyText={t('code.copy')}
                 copiedText={t('code.copied')}
@@ -146,7 +147,7 @@ const linkClass =
             <div class="space-y-2.5">
               <p class="text-sm font-medium text-foreground">{t('docker.composeStep2')}</p>
               <CodeBlock
-                code={COMPOSE_YAML}
+                code={COMPOSE_UP_CMD}
                 label={t('docker.composeStep2Label')}
                 copyText={t('code.copy')}
                 copiedText={t('code.copied')}
@@ -157,7 +158,7 @@ const linkClass =
             <div class="space-y-2.5">
               <p class="text-sm font-medium text-foreground">{t('docker.composeStep3')}</p>
               <CodeBlock
-                code={COMPOSE_UP_CMD}
+                code={KEY_BACKUP_CMD}
                 label={t('docker.composeStep3Label')}
                 copyText={t('code.copy')}
                 copiedText={t('code.copied')}
@@ -207,6 +208,17 @@ const linkClass =
                 }
               </tbody>
             </table>
+          </div>
+          <div class="mt-10 max-w-3xl space-y-2.5">
+            <h3 class="text-lg font-semibold tracking-tight">{t('docker.tokenTitle')}</h3>
+            <p class="text-sm leading-relaxed text-pretty text-muted-foreground">{t('docker.tokenLead')}</p>
+            <CodeBlock
+              code={TOKEN_GEN_CMD}
+              label={t('docker.tokenLabel')}
+              copyText={t('code.copy')}
+              copiedText={t('code.copied')}
+              copyAriaLabel={format(t('code.copyLabel'), { label: t('docker.tokenLabel') })}
+            />
           </div>
           <p class="mt-4">
             <a href={sitePath('docs/docker/')} hreflang={docsHreflang} class={linkClass}>

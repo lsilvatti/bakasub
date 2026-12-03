@@ -1,5 +1,7 @@
+import { isIP } from 'node:net'
 import { isAbsolute, join, resolve } from 'node:path'
 import type { LogLevel } from '../shared/ipc-contract'
+import { ADMIN_TOKEN_MIN_LENGTH } from './http/admin-token'
 
 /** Every path the server writes, all under one data directory (the Docker volume). */
 export interface ServerPaths {
@@ -16,10 +18,10 @@ export interface ServerConfig {
   paths: ServerPaths
   host: string
   port: number
-  /** `BAKASUB_ADMIN_TOKEN`: overrides the generated web login token. */
+  /** `BAKASUB_ADMIN_TOKEN`: overrides the generated web login token (64+ characters). */
   adminToken: string | null
-  /** `BAKASUB_CORS_ORIGINS`: explicit cross-origin allowlist (empty = same-origin only). */
-  corsOrigins: string[]
+  /** `BAKASUB_TRUST_PROXY`: reverse proxies (IPs or CIDRs) allowed to set the client IP. */
+  trustProxy: string[]
   /** `BAKASUB_ALLOW_SIDECAR_DOWNLOAD`: replaces the desktop's native consent dialog. */
   allowSidecarDownload: boolean
   /** `BAKASUB_LOG_LEVEL`: floor of stdout and the log file until the `logs.level` setting loads. */
@@ -62,6 +64,39 @@ function logLevel(env: NodeJS.ProcessEnv): ServerConfig['logLevel'] {
   throw new Error(`BAKASUB_LOG_LEVEL inválido: "${env['BAKASUB_LOG_LEVEL']}". Use info ou debug.`)
 }
 
+/** A short fixed token is the weak point of the login: the generated one has 64 characters. */
+function adminToken(env: NodeJS.ProcessEnv): string | null {
+  const token = env['BAKASUB_ADMIN_TOKEN']?.trim() || null
+  if (token && token.length < ADMIN_TOKEN_MIN_LENGTH)
+    throw new Error(
+      `BAKASUB_ADMIN_TOKEN: o token precisa de pelo menos ${ADMIN_TOKEN_MIN_LENGTH} caracteres. Gere um com: openssl rand -hex 32`
+    )
+  return token
+}
+
+/**
+ * Comma-separated IPs or CIDRs (`172.18.0.0/16`) of the reverse proxies in front of the server.
+ * Only their `X-Forwarded-For` is believed, so rate limiting sees each client, not the proxy.
+ */
+function trustProxy(env: NodeJS.ProcessEnv): string[] {
+  const raw = env['BAKASUB_TRUST_PROXY'] ?? ''
+  const list = raw
+    .split(',')
+    .map((d) => d.trim())
+    .filter(Boolean)
+  for (const entry of list) {
+    const [ip, bits, extra] = entry.split('/')
+    const family = isIP(ip)
+    const max = family === 6 ? 128 : 32
+    const okBits = bits === undefined || (/^\d+$/.test(bits) && Number(bits) <= max)
+    if (!family || !okBits || extra !== undefined)
+      throw new Error(
+        `BAKASUB_TRUST_PROXY inválido: "${entry}". Use IPs ou CIDRs separados por vírgula, ex.: 172.18.0.0/16.`
+      )
+  }
+  return list
+}
+
 /** Comma-separated absolute folders; `/` is refused (it would open the whole container). */
 function mediaDirs(env: NodeJS.ProcessEnv, abs: (p: string) => string): string[] {
   const raw = env['BAKASUB_MEDIA_DIRS']
@@ -74,34 +109,6 @@ function mediaDirs(env: NodeJS.ProcessEnv, abs: (p: string) => string): string[]
       `BAKASUB_MEDIA_DIRS inválido: "${raw}". Use pastas montadas, ex.: /media,/output.`
     )
   return dirs
-}
-
-function corsOrigins(env: NodeJS.ProcessEnv): string[] {
-  const raw = env['BAKASUB_CORS_ORIGINS']?.trim()
-  if (!raw) return []
-  const out: string[] = []
-  for (const item of raw.split(',')) {
-    const trimmed = item.trim()
-    if (!trimmed) continue
-    let url: URL
-    try {
-      url = new URL(trimmed)
-    } catch {
-      throw new Error(`BAKASUB_CORS_ORIGINS inválido: "${trimmed}".`)
-    }
-    if (
-      (url.protocol !== 'http:' && url.protocol !== 'https:') ||
-      url.pathname !== '/' ||
-      url.search ||
-      url.hash
-    ) {
-      throw new Error(
-        `BAKASUB_CORS_ORIGINS inválido: "${trimmed}". Use apenas origem (ex.: https://app.example.com).`
-      )
-    }
-    if (!out.includes(url.origin)) out.push(url.origin)
-  }
-  return out
 }
 
 export function serverPaths(dataDir: string, migrations: string): ServerPaths {
@@ -133,8 +140,8 @@ export function readServerConfig(
     paths: serverPaths(dataDir, migrations),
     host: env['BAKASUB_HOST']?.trim() || DEFAULT_HOST,
     port: port(env),
-    adminToken: env['BAKASUB_ADMIN_TOKEN']?.trim() || null,
-    corsOrigins: corsOrigins(env),
+    adminToken: adminToken(env),
+    trustProxy: trustProxy(env),
     allowSidecarDownload: flag(env, 'BAKASUB_ALLOW_SIDECAR_DOWNLOAD'),
     logLevel: logLevel(env),
     mediaDirs: mediaDirs(env, abs),

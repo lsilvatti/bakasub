@@ -4,30 +4,34 @@ services:
     container_name: bakasub
     restart: unless-stopped
     init: true
+    # Hardening: the app writes only to the volumes below; ffmpeg reads untrusted media.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     ports:
-      - '8080:8080'
+      # This machine only: put a reverse proxy with HTTPS in front to reach it from elsewhere.
+      # '8080:8080' opens it to the whole network over plain HTTP (Docker bypasses ufw/firewalld).
+      - '127.0.0.1:8080:8080'
     volumes:
       # Keep /data on local storage (never NFS/SMB: SQLite WAL requires POSIX file locking).
       - bakasub_data:/data
+      # Vault master key, generated on first boot (/config/master_key). Back it up: without it
+      # the saved API keys are lost. Keep it apart from /data.
+      - bakasub_config:/config
       # Mount your media folders; add :ro to /media if you always write outputs to /output.
       - ./media:/media
       - ./output:/output
-    environment:
-      # Optional: fixed admin token for the web UI login. When unset, a random token is
-      # generated on first boot and printed once in `docker logs bakasub`.
-      BAKASUB_ADMIN_TOKEN: ${BAKASUB_ADMIN_TOKEN:-}
-      # Optional: override media roots inside the container (default: /media,/output).
-      # BAKASUB_MEDIA_DIRS: /media,/output
-      # Optional: extra CORS origins when behind a reverse proxy on a different origin.
-      # BAKASUB_CORS_ORIGINS: https://bakasub.example.com
-    secrets:
-      - bakasub_master_key
+    # No environment is required. The access token for the web UI is printed once in
+    # `docker logs bakasub` on first boot and shown afterwards in Settings → Keys.
+    # environment:
+    #   BAKASUB_ADMIN_TOKEN: ${BAKASUB_ADMIN_TOKEN}   # fixed access token, 64+ chars: openssl rand -hex 32
+    #   BAKASUB_MEDIA_DIRS: /media,/output            # folders offered in the web UI
+    #   BAKASUB_TRUST_PROXY: 172.18.0.0/16            # reverse proxy IPs/CIDRs (per-client rate limit)
 
 volumes:
   bakasub_data:
-
-secrets:
-  bakasub_master_key:
-    # Create this file with at least 16 characters before starting:
-    #   mkdir -p secrets && openssl rand -base64 32 > ./secrets/bakasub_master_key
-    file: ./secrets/bakasub_master_key
+  bakasub_config:

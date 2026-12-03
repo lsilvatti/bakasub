@@ -1038,6 +1038,17 @@ export const common = {
       disconnect: 'Sign out',
       opensubtitlesNoKeyring:
         'Your system has no keyring. The API key and password are stored unprotected, so anyone with access to your user account can read them.',
+      loginToken: 'Access token',
+      loginTokenHint:
+        'Used to sign in to BakaSub from a browser. A new token signs out every other browser.',
+      loginTokenFixed: 'Set by BAKASUB_ADMIN_TOKEN on the server. Change it there.',
+      loginTokenShow: 'Show',
+      loginTokenHide: 'Hide',
+      loginTokenCopy: 'Copy',
+      loginTokenCopied: 'Copied',
+      loginTokenRotate: 'New token',
+      loginTokenRotating: 'Generating…',
+      loginTokenRotated: 'Token replaced. Other browsers were signed out.',
       dashboard: 'Dashboard API key',
       dashboardHint:
         'Read-only access for dashboards such as Homepage. Does not control translations or settings.',
@@ -1555,7 +1566,7 @@ export const common = {
   auth: {
     login: {
       title: 'Sign in to BakaSub',
-      body: 'Enter the admin token set in the server configuration or printed in its startup log.',
+      body: 'Enter the access token. On first start, the server prints it in its log.',
       tokenLabel: 'Access token',
       submit: 'Sign in',
       submitting: 'Signing in…'

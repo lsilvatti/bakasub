@@ -5,12 +5,22 @@
 ## Build and run
 
 ```sh
-npx electron-vite build         # renderer build -> out/renderer (served at /)
+npm run build:web               # typecheck + renderer build -> out/renderer (served at /)
 npm run build:server            # typecheck + vite SSR build -> out/server/index.mjs
 BAKASUB_DATA_DIR=./data BAKASUB_MEDIA_DIRS=./media,./output npm run start:server
 ```
 
-`vite.server.config.mts` bundles `src/server/index.ts` as one ESM file; dependencies stay external, so the bundle runs next to `node_modules` (`npm ci --omit=dev`) and the `drizzle/` folder. The bundle has no `electron`, `electron-log` or `electron-updater` import.
+`vite.server.config.mts` bundles `src/server/index.ts` and every JS dependency as one ESM file. Only `SERVER_RUNTIME_PACKAGES` stay external, the ones that ship a binary (`@libsql/client`, `7zip-bin`): the bundle runs next to a `node_modules` holding just those (the Docker image copies them with `scripts/docker-runtime-modules.mjs`, ~13 MB) and the `drizzle/` folder. The bundle has no `electron`, `electron-log` or `electron-updater` import. `vite.web.config.mts` builds the same `out/renderer` as `electron-vite build` without the Electron main and preload.
+
+### Run it locally
+
+Without Docker, `npm run dev:web` runs the server version on this machine with throwaway credentials (token `bakasub-dev-token000…`, padded to the 64 characters the server requires, and a fixed master key) and everything under `.local-server/` (`data/`, plus `media/` and `output/` as the volumes):
+
+It builds the server, then keeps `vite build --watch` and `node --watch` running so backend changes restart it, and serves the renderer with HMR on `http://localhost:5173` (`vite.web.config.mts`). The Vite dev server proxies `/api`, `/artwork` and `/healthz` to the backend on `:21111` (not 8080, often taken on desktops) without rewriting the Host, so the server's same-origin check still passes.
+
+The token comes from `BAKASUB_ADMIN_TOKEN`, so the web UI cannot replace it; run `BAKASUB_ADMIN_TOKEN= npm run dev:web` to get a generated one and try **New token**. To check the production bundle (static files, CSP, `/config`), build and run the Docker image ([docker.md](./docker.md)).
+
+`BAKASUB_PORT` (backend, default `21111`), `BAKASUB_WEB_PORT` (default `5173`) and any `BAKASUB_*` variable override the defaults.
 
 ## One core, two hosts
 
@@ -20,7 +30,7 @@ BAKASUB_DATA_DIR=./data BAKASUB_MEDIA_DIRS=./media,./output npm run start:server
 | ---------------- | ---------------------------------------- | --------------------------------------------------- |
 | Paths            | `userData` (`config/paths.ts`)           | `BAKASUB_DATA_DIR` (`server/config.ts`)             |
 | Log sink         | electron-log (`logging/electron-logger`) | JSON lines on stdout + log file (`NodeLogSink`)     |
-| Vault master key | OS keyring (`safeStorage`)               | `BAKASUB_MASTER_KEY` (`MasterKeyStorage`)           |
+| Vault master key | OS keyring (`safeStorage`)               | `/config/master_key` (`MasterKeyStorage`)           |
 | Sidecar consent  | native dialog                            | `BAKASUB_ALLOW_SIDECAR_DOWNLOAD` (`EnvConsentGate`) |
 | Dialogs          | Electron `dialog`                        | volume browser selection (`selectionPicker`)        |
 | OS shell         | Electron `shell`                         | `NOT_AVAILABLE_ON_SERVER` (`headless-ports.ts`)     |
@@ -32,39 +42,42 @@ The artwork protocol (`bakasub-media:`) has an HTTP twin, `GET /artwork/tmdb/<si
 
 ## Environment
 
-| Variable                         | Default                           | Meaning                                                                                                                                    |
-| -------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `BAKASUB_DATA_DIR`               | `/data`                           | Database (`bakasub.db`), `cache/`, `logs/`, `bin/`. Relative paths resolve from the cwd.                                                   |
-| `BAKASUB_HOST` / `BAKASUB_PORT`  | `127.0.0.1` / `8080`              | Listen address (`0.0.0.0` must be opted into explicitly; the container image sets it).                                                     |
-| `BAKASUB_ADMIN_TOKEN`            | –                                 | Admin token/password for web login. When unset, a random token is generated on first boot, saved in the vault and printed once in the log. |
-| `BAKASUB_CORS_ORIGINS`           | –                                 | Comma-separated extra origins (`https://host`) allowed by CORS. Empty = same-origin only.                                                  |
-| `BAKASUB_MASTER_KEY`             | –                                 | Vault master key, at least 16 characters.                                                                                                  |
-| `BAKASUB_MASTER_KEY_FILE`        | `/run/secrets/bakasub_master_key` | File holding the key (Docker secret). Read when `BAKASUB_MASTER_KEY` is unset.                                                             |
-| `BAKASUB_ALLOW_SIDECAR_DOWNLOAD` | `false`                           | Allows downloading ffmpeg/mkvtoolnix from the manifest.                                                                                    |
-| `BAKASUB_SIDECARS`               | `managed`                         | `system` = only tools on the `PATH`, never download ([sidecars.md](./sidecars.md)).                                                        |
-| `BAKASUB_LOG_LEVEL`              | `info`                            | `debug` keeps the server verbose whatever the `logs.level` setting says.                                                                   |
-| `BAKASUB_MIGRATIONS_DIR`         | `<package>/drizzle`               | Migrations folder.                                                                                                                         |
-| `BAKASUB_MEDIA_DIRS`             | `/media,/output`                  | Comma-separated folders the web UI can browse and pick from. `/` is refused. Missing ones are skipped with a warning.                      |
-| `BAKASUB_WEB_DIR`                | `<package>/out/renderer`          | Renderer build served at `/`. Missing: API only (warning).                                                                                 |
+| Variable                         | Default                                                      | Meaning                                                                                                                                                                                                                                                                                                                    |
+| -------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BAKASUB_DATA_DIR`               | `/data`                                                      | Database (`bakasub.db`), `cache/`, `logs/`, `bin/`. Relative paths resolve from the cwd.                                                                                                                                                                                                                                   |
+| `BAKASUB_HOST` / `BAKASUB_PORT`  | `127.0.0.1` / `8080`                                         | Listen address (`0.0.0.0` must be opted into explicitly; the container image sets it).                                                                                                                                                                                                                                     |
+| `BAKASUB_ADMIN_TOKEN`            | –                                                            | Optional fixed access token for the web login, **at least 64 characters** (`openssl rand -hex 32`; shorter stops the boot). When unset, a random 64-character token is generated on first boot, saved in the vault, printed once on stdout (never in the log file) and shown in Settings → Keys, where it can be replaced. |
+| `BAKASUB_TRUST_PROXY`            | –                                                            | Comma-separated IPs/CIDRs of reverse proxies (`172.18.0.0/16`). Only their `X-Forwarded-For` sets `req.ip`, so rate limiting counts each client instead of the proxy. Invalid entries stop the boot.                                                                                                                       |
+| `BAKASUB_MASTER_KEY`             | –                                                            | Vault master key, at least 16 characters. Optional: overrides the files below.                                                                                                                                                                                                                                             |
+| `BAKASUB_MASTER_KEY_FILE`        | `/run/secrets/bakasub_master_key`, then `/config/master_key` | File holding the key. When none exists and `/config` is mounted, `/config/master_key` is generated on first boot.                                                                                                                                                                                                          |
+| `BAKASUB_ALLOW_SIDECAR_DOWNLOAD` | `false`                                                      | Allows downloading ffmpeg/mkvtoolnix from the manifest.                                                                                                                                                                                                                                                                    |
+| `BAKASUB_SIDECARS`               | `managed`                                                    | `system` = only tools on the `PATH`, never download ([sidecars.md](./sidecars.md)).                                                                                                                                                                                                                                        |
+| `BAKASUB_LOG_LEVEL`              | `info`                                                       | `debug` keeps the server verbose whatever the `logs.level` setting says.                                                                                                                                                                                                                                                   |
+| `BAKASUB_MIGRATIONS_DIR`         | `<package>/drizzle`                                          | Migrations folder.                                                                                                                                                                                                                                                                                                         |
+| `BAKASUB_MEDIA_DIRS`             | `/media,/output`                                             | Comma-separated folders the web UI can browse and pick from. `/` is refused. Missing ones are skipped with a warning.                                                                                                                                                                                                      |
+| `BAKASUB_WEB_DIR`                | `<package>/out/renderer`                                     | Renderer build served at `/`. Missing: API only (warning).                                                                                                                                                                                                                                                                 |
 
 Boolean flags accept `true/false`, `1/0`, `yes/no`, `on/off`. Any other value stops the boot instead of being read as "no".
 
 ## Secrets
 
-The vault is the desktop's (`settings/secret-vault.ts`): a random 32-byte key encrypts each secret with AES-256-GCM. On the desktop the OS keyring wraps that key; on the server `MasterKeyStorage` wraps it with AES-256-GCM under a key derived from `BAKASUB_MASTER_KEY` (scrypt). The database alone then reveals nothing. The vault reports protection `os` in this case (the key lives outside the database).
+The vault is the desktop's (`settings/secret-vault.ts`): a random 32-byte key encrypts each secret with AES-256-GCM. On the desktop the OS keyring wraps that key; on the server `MasterKeyStorage` wraps it with AES-256-GCM under a key derived from the master key (scrypt). The database alone then reveals nothing. The vault reports protection `os` in this case (the key lives outside the database).
 
-- **No master key** (fallback): protection `none`, the vault key is stored raw in the database, a warning is logged at every boot and the UI shows its usual "not protected" warning. Anyone who reads the volume reads the secrets.
+`ensureMasterKey` (`platform/master-key.ts`) looks for the master key in this order: `BAKASUB_MASTER_KEY`, the file in `BAKASUB_MASTER_KEY_FILE`, the Docker secret `/run/secrets/bakasub_master_key`, then `/config/master_key`. When none exists and the `/config` folder does, it writes a random 32-byte key to `/config/master_key` (mode `600`, never overwritten) and logs a warning to back it up. So the container needs no configuration to encrypt its secrets. `/config` is a volume of its own on purpose: a key stored in `/data` would sit next to the database it protects. An unwritable `/config` stops the boot.
+
+- **No master key and no `/config`** (fallback, e.g. `npm run start:server`): protection `none`, the vault key is stored raw in the database, a warning is logged at every boot and the UI shows its usual "not protected" warning. Anyone who reads the volume reads the secrets.
 - **Key set later**: the raw key is re-wrapped on the next boot (same promotion as the desktop).
 - **Key changed or lost**: the stored key cannot be unwrapped, the vault starts over and the saved API keys must be entered again (`secret vault master key was unrecoverable`).
 
-The master key, admin token and read-only API key are registered with the log redactor. The read-only API key (`bsk_…`) is generated and rotated in **Settings → Keys**, stored in the vault, shown once in the UI, and never written to logs.
+The master key, admin token and read-only API key are registered with the log redactor. The first-boot token is the one exception the operator must read: `NodeLogSink.writeStdoutOnly` prints it on stdout only, so it never reaches `main.log`, the Logs screen or a log export. The read-only API key (`bsk_…`) is generated and rotated in **Settings → Keys**, stored in the vault, shown once in the UI, and never written to logs.
 
 ## Security & threat model
 
 BakaSub is **single-tenant**: there are no per-user accounts or fine-grained roles. Two credential classes protect the server:
 
-1. **Web UI session (admin):** `POST /api/auth/login` exchanges the admin token (`BAKASUB_ADMIN_TOKEN`, or the random token generated on first boot and printed once in stdout/log) for an `HttpOnly`, `SameSite=Lax` session cookie (`bakasub_session`).
-   - Required for `/api/invoke/*`, `/api/events`, `/api/fs/list`, `/api/presets/export`, `/api/presets/import`, `/api/logs/export`, and `/artwork/*`.
+1. **Web UI session (admin):** `POST /api/auth/login` exchanges the access token (`BAKASUB_ADMIN_TOKEN`, or the random token generated on first boot and printed once on stdout) for an `HttpOnly`, `SameSite=Lax` session cookie (`bakasub_session`). Sessions live in memory: a restart signs everyone out.
+   - **Viewing and replacing it** (`http/admin-token.ts`): `GET /api/auth/token` returns `{ token, fixed }` to a signed-in admin (`Cache-Control: no-store`; the read-only key gets `403`), which Settings → Keys shows masked until asked. `POST /api/auth/token/rotate` saves a new random token in the vault, ends every session and opens a fresh one for the caller. A token set by `BAKASUB_ADMIN_TOKEN` is `fixed` and cannot be rotated (`403`).
+   - Required for `/api/invoke/*`, `/api/events`, `/api/fs/list`, `/api/presets/export`, `/api/presets/import`, `/api/logs/export`, `/api/auth/token*`, and `/artwork/*`.
    - `GET /healthz`, `/api/auth/session`, `/api/auth/login`, `/api/auth/logout`, and the static frontend bundle (`/`, `/assets/*`) are public so health checks and the login screen work.
 2. **Read-only dashboard API key:** generated/rotated in **Settings → Keys** (`server.apiKey` in the vault). Accepted in `x-api-key` or `Authorization: Bearer <key>`.
    - Authorizes only routes explicitly tagged as `readonly` (`/api/v1/*`, see [api.md](./api.md)).
@@ -72,10 +85,11 @@ BakaSub is **single-tenant**: there are no per-user accounts or fine-grained rol
 
 ### Protections & boundaries
 
-- **Bind address:** defaults to `127.0.0.1` so accidental local runs are not exposed on the LAN. Set `BAKASUB_HOST=0.0.0.0` explicitly when exposing the server (e.g. inside Docker).
+- **Bind address:** defaults to `127.0.0.1` so accidental local runs are not exposed on the LAN. The container image sets `BAKASUB_HOST=0.0.0.0`; the published port decides the exposure.
 - **Constant-time verification:** admin tokens and API keys are compared via HMAC-SHA256 + `crypto.timingSafeEqual` so neither content nor length leaks through timing.
-- **Brute-force rate limiting:** failed logins (`10` failures / `5 min` per IP) and failed API key attempts (`30` failures / `1 min` per IP) return `429 Too Many Requests` with `Retry-After`.
-- **Origin / CORS policy:** requests carrying an `Origin` header are checked against the request's own origin (honouring `X-Forwarded-Proto`) or `BAKASUB_CORS_ORIGINS`. Disallowed cross-origin requests and `Origin: null` fail with `403 FORBIDDEN`; non-browser clients without `Origin` (e.g. `curl`, Homepage) are allowed.
+- **Token strength:** the generated token has 64 base64url characters (384 bits); a fixed `BAKASUB_ADMIN_TOKEN` shorter than 64 characters stops the boot.
+- **Brute-force rate limiting:** failed logins (`10` failures / `5 min` per IP) and failed API key attempts (`30` failures / `1 min` per IP) return `429 Too Many Requests` with `Retry-After`. Behind a reverse proxy, set `BAKASUB_TRUST_PROXY`: otherwise every client has the proxy's IP and shares one bucket.
+- **Same-origin only:** the UI is served by the server itself, so there is no CORS. Requests carrying an `Origin` header must match the request's own origin (`Host` + `X-Forwarded-Proto`); other origins, preflights included, and `Origin: null` fail with `403 FORBIDDEN` and get no `Access-Control-*` header. Clients without `Origin` (`curl`, Homepage's server-side fetch) are allowed.
 - **Filesystem confinement (`BAKASUB_MEDIA_DIRS`):** all paths sent to `dialog:*`, `media:probe`, `files:inspect`, `subtitles:search`, `jobs:create`, `jobs:start-preview`, `batches:plan`, and `batches:create` are resolved via `VolumeRoots.resolve` (`realpath`, no `..`, no symlinks escaping the roots) before execution; paths outside the configured roots return `422 INVALID_PATH` (`outside-roots`).
 
 ### Reverse proxy & TLS recommendation
@@ -85,7 +99,8 @@ BakaSub serves plain HTTP and does **not** terminate TLS itself. When exposing t
 - **Always place a TLS-terminating reverse proxy in front of BakaSub** (e.g. Caddy, Nginx, or Traefik) so admin tokens, session cookies, and API keys are never sent in cleartext.
 - Forward `Host` and `X-Forwarded-Proto: https` (Caddy sets both automatically; in Nginx set `proxy_set_header Host $http_host;` and `proxy_set_header X-Forwarded-Proto $scheme;`) so the server sets the `Secure` attribute on session cookies and validates same-origin `Origin` headers accurately.
 - Keep SSE buffering disabled on `/api/events` (`proxy_buffering off;` in Nginx).
-- Provide `BAKASUB_MASTER_KEY` (or `BAKASUB_MASTER_KEY_FILE` / Docker secret `bakasub_master_key`) so secrets in `bakasub.db` remain encrypted at rest.
+- Set `BAKASUB_TRUST_PROXY` to the proxy's address or network so login rate limiting sees each client.
+- Mount `/config` as a volume (or provide `BAKASUB_MASTER_KEY` / the Docker secret `bakasub_master_key`) so secrets in `bakasub.db` remain encrypted at rest, and back up `/config/master_key`.
 
 ## HTTP API
 
@@ -94,6 +109,7 @@ All bodies are JSON. Authentication (`auth.ts`) runs in an `onRequest` hook; una
 - `GET /healthz` → `{ "status": "ok", "version": "1.1.0" }` (public).
 - `GET /api/v1/{health,stats,jobs}` — read-only dashboard API authenticated by `x-api-key` or `Authorization: Bearer` (see [api.md](./api.md)).
 - `GET /api/auth/session` → `{ ok: true, data: { authenticated: boolean } }` (public).
+- `GET /api/auth/token` → `{ ok: true, data: { token, fixed } }`; `POST /api/auth/token/rotate` → the same with the new token (admin session only).
 - `POST /api/auth/login` — `{ token }` → sets `bakasub_session` cookie (`HttpOnly; SameSite=Lax; Path=/`) (public, rate-limited).
 - `POST /api/auth/logout` — clears the session cookie (public).
 - `POST /api/invoke/:channel` — any channel of `INVOKE_CHANNELS`, payload as the body (no body for `void` operations). The response is the same envelope as IPC, `{ ok: true, data } | { ok: false, error: { code, message } }`, validated by the same Zod schemas (`runOperation`) and path-checked against `BAKASUB_MEDIA_DIRS`. Status: `200` ok, `400` `INVALID_INPUT` (also malformed JSON), `401` `UNAUTHORIZED`, `403` `FORBIDDEN`, `404` unknown channel, `422` any domain error (`INVALID_PATH`, `JOB_NOT_FOUND`, `NOT_AVAILABLE_ON_SERVER`…), `429` `RATE_LIMITED`, `500` `INTERNAL`.

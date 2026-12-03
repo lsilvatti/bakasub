@@ -174,6 +174,9 @@ export const pt = {
   'docker.volumes.data.purpose': 'Banco SQLite (bakasub.db), logs e cache de tradução',
   'docker.volumes.data.notes':
     'Somente disco local (ext4, xfs, btrfs). Nunca coloque /data em NFS ou SMB.',
+  'docker.volumes.config.purpose': 'Chave mestra do cofre (master_key), gerada no primeiro boot',
+  'docker.volumes.config.notes':
+    'Use um volume nomeado ou uma pasta, separado do /data, e faça backup.',
   'docker.volumes.media.purpose': 'Vídeos e legendas de origem',
   'docker.volumes.media.notes':
     'Monte como :ro se todas as saídas forem para /output. NFS/SMB no host funciona.',
@@ -181,32 +184,34 @@ export const pt = {
   'docker.volumes.output.notes': 'Precisa de permissão de escrita para UID/GID 1000.',
   'docker.installTitle': 'Instalação e execução',
   'docker.installLead':
-    'O Docker Compose é recomendado para manter a chave mestra em um secret do Docker.',
+    'O Docker Compose é recomendado. Nenhuma variável de ambiente é obrigatória.',
   'docker.composeStep1':
-    '1. Crie o arquivo da chave mestra (mínimo 16 caracteres) e guarde um backup.',
-  'docker.composeStep1Label': 'Secret da chave mestra',
+    '1. Salve o docker-compose.yml apontando para suas pastas de mídia e saída.',
+  'docker.composeStep1Label': 'docker-compose.yml',
   'docker.composeStep2':
-    '2. Salve o docker-compose.yml apontando para suas pastas de mídia e saída.',
-  'docker.composeStep2Label': 'docker-compose.yml',
+    '2. Suba o container, leia o token de acesso no log e abra http://localhost:8080. Depois o token fica em Configurações → Chaves.',
+  'docker.composeStep2Label': 'Subir e ler o token de acesso',
   'docker.composeStep3':
-    '3. Suba o container e leia o token inicial de login caso não tenha definido BAKASUB_ADMIN_TOKEN.',
-  'docker.composeStep3Label': 'Subir e ler token inicial',
+    '3. Faça backup da chave mestra em /config. Sem ela, as chaves de API salvas se perdem.',
+  'docker.composeStep3Label': 'Backup da chave mestra',
   'docker.runTitle': 'Ou execute com docker run',
   'docker.runLabel': 'docker run',
   'docker.proxyNote':
-    'Atrás de um proxy reverso, encaminhe Host e X-Forwarded-Proto: https e desative o buffering em /api/events.',
-  'docker.envTitle': 'Principais variáveis de ambiente',
+    'A porta só responde nesta máquina. Para outros aparelhos, use um proxy reverso com HTTPS: encaminhe Host e X-Forwarded-Proto: https, desative o buffering em /api/events e defina BAKASUB_TRUST_PROXY.',
+  'docker.envTitle': 'Variáveis de ambiente opcionais',
   'docker.env.colName': 'Variável',
   'docker.env.colDefault': 'Padrão',
   'docker.env.colDesc': 'O que configura',
   'docker.env.adminToken':
-    'Senha para login na interface web. Sem ela, um token aleatório aparece uma vez no log inicial.',
-  'docker.env.masterKey':
-    'Criptografa as chaves do OpenRouter, TMDB e OpenSubtitles salvas no bakasub.db.',
-  'docker.env.masterKeyFile':
-    'Caminho do arquivo de secret usado quando BAKASUB_MASTER_KEY não está definida.',
+    'Token de acesso fixo para o login web, com pelo menos 64 caracteres. Se não for definida, um token é gerado no primeiro boot.',
+  'docker.env.masterKey': 'Chave mestra a usar no lugar da gerada em /config.',
   'docker.env.mediaDirs': 'Pastas separadas por vírgula visíveis no navegador de arquivos.',
-  'docker.env.corsOrigins': 'Origens extras permitidas quando o proxy reverso usa outro domínio.',
+  'docker.env.trustProxy':
+    'IPs ou redes do seu proxy reverso, separados por vírgula. Mantém o limite de tentativas de login por visitante.',
+  'docker.tokenTitle': 'Escolher seu próprio token de acesso',
+  'docker.tokenLead':
+    'Gere no terminal, salve no .env ao lado do docker-compose.yml e descomente BAKASUB_ADMIN_TOKEN. Um token fixo não pode ser trocado em Configurações → Chaves.',
+  'docker.tokenLabel': 'Gerar o token',
   'docker.apiTitle': 'Widget do Homepage e API read-only',
   'docker.apiLead':
     'Integre painéis como o Homepage usando uma chave de API gerada em Configurações → Chaves. Essa chave nunca expõe caminhos, falas, prompts ou chaves salvas, nem cria ou cancela tarefas.',

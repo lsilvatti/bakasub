@@ -23,12 +23,13 @@ npm run build:all
 ### Headless server & Docker (`linux/amd64`)
 
 ```bash
-npm run build && npm run build:server   # out/renderer/ + out/server/index.mjs
-docker build -t bakasub:local .         # multi-stage debian:forky-slim image
+npm run build:web && npm run build:server   # out/renderer/ + out/server/index.mjs
+docker build -t bakasub:local .             # two-stage debian:forky-slim image
+scripts/docker-smoke.sh bakasub:local "$(node -p "require('./package.json').version")"   # CI smoke test, hardened flags
 ```
 
 - `src/server/` is bundled via `vite.server.config.mts` into `out/server/index.mjs` (no `electron` imports).
-- The image bakes in `BAKASUB_HOST=0.0.0.0`, `BAKASUB_PORT=8080`, `BAKASUB_DATA_DIR=/data`, and `BAKASUB_SIDECARS=system` (with `ffmpeg` and `mkvtoolnix` installed via `apt`). Runtime secrets and mounts (`BAKASUB_ADMIN_TOKEN`, `BAKASUB_MASTER_KEY` / `BAKASUB_MASTER_KEY_FILE`, `BAKASUB_MEDIA_DIRS`) are configured via environment variables or `docker-compose.yml` ([`docker.md`](./docker.md), [`server.md`](./server.md), [`api.md`](./api.md)).
+- The image bakes in `BAKASUB_HOST=0.0.0.0`, `BAKASUB_PORT=8080`, `BAKASUB_DATA_DIR=/data`, and `BAKASUB_SIDECARS=system` (with `ffmpeg` and `mkvtoolnix` installed via `apt`). It declares the `/data` and `/config` volumes; the vault master key and the access token are generated on first boot, and `BAKASUB_ADMIN_TOKEN`, `BAKASUB_MASTER_KEY` and `BAKASUB_MEDIA_DIRS` stay optional ([`docker.md`](./docker.md), [`server.md`](./server.md), [`api.md`](./api.md)).
 
 ## Icons
 
@@ -37,6 +38,8 @@ docker build -t bakasub:local .         # multi-stage debian:forky-slim image
 ## CI (`.github/workflows/release.yml`)
 
 Triggers: `v*` tags and `workflow_dispatch` (artifacts only, no release).
+
+The Docker job builds the image, then runs `scripts/docker-smoke.sh` with the compose hardening (`--read-only`, `--cap-drop ALL`, `no-new-privileges`) before pushing. `.github/workflows/docker-rebuild.yml` rebuilds the latest stable tag every Monday without cache and pushes it again (`:X.Y.Z` and `:latest`) so Debian security fixes land between releases; Dependabot proposes new base image digests.
 
 1. `build` matrix (`ubuntu-latest`, `windows-latest`): verify tag == `package.json` version, `npm ci`, ESLint, `npm test` (vitest), `db:check`, `npm run dist:linux|dist:win`, smoke test, packaging.
 2. Smoke test: start the unpacked binary for ~20 s and require `database ready` in `userData/logs/main.log` (proves libsql + migrations on the real OS).

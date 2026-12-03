@@ -89,7 +89,7 @@ describe('headless server', () => {
       host: '127.0.0.1',
       port: 0,
       adminToken: null,
-      corsOrigins: [],
+      trustProxy: [],
       allowSidecarDownload: false,
       logLevel: 'info',
       mediaDirs: [join(dir, 'media'), join(dir, 'output-not-mounted')],
@@ -111,6 +111,9 @@ describe('headless server', () => {
       .find((e) => e.msg.includes('initial web login token'))
     expect(bootLine).toBeDefined()
     generatedToken = bootLine!.msg.split(': ').at(-1)!
+    expect(generatedToken).toHaveLength(64)
+    // stdout only: a copy of /data (log file, export) must not carry the login token.
+    expect(readFileSync(config.paths.logFile, 'utf8')).not.toContain(generatedToken)
     const login = await fetch(`${server.url}/api/auth/login`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -410,7 +413,7 @@ describe('headless server', () => {
         host: '127.0.0.1',
         port: 0,
         adminToken: null,
-        corsOrigins: [],
+        trustProxy: [],
         allowSidecarDownload: false,
         logLevel: 'info',
         mediaDirs: [join(dir, 'media')],

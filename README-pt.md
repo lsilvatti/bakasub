@@ -41,10 +41,11 @@ Você pode conferir o download com o `SHA256SUMS.txt` da mesma versão.
 
 O BakaSub também roda em modo servidor sem Electron via [`src/server/`](./src/server/) (Fastify HTTP + SSE servindo a mesma interface web) e é publicado como imagem `linux/amd64` com `ffmpeg` e `mkvtoolnix` já instalados (`BAKASUB_SIDECARS=system`):
 
-- **Volumes:** monte `/data` em **disco local** (nunca NFS/SMB, pois o modo WAL do SQLite exige travamento POSIX) e monte suas pastas de mídia em `/media` e `/output` (`BAKASUB_MEDIA_DIRS`).
-- **Variáveis e criptografia:** defina `BAKASUB_ADMIN_TOKEN` para o login na interface web (ou leia o token gerado nos logs do primeiro boot) e `BAKASUB_MASTER_KEY` / `BAKASUB_MASTER_KEY_FILE` (mín. 16 caracteres) para criptografar as chaves de API salvas no `bakasub.db`.
+- **Volumes:** monte `/data` em **disco local** (nunca NFS/SMB, pois o modo WAL do SQLite exige travamento POSIX), `/config` como volume separado e suas pastas de mídia em `/media` e `/output` (`BAKASUB_MEDIA_DIRS`).
+- **Nenhuma variável obrigatória:** no primeiro boot o servidor gera a chave mestra do cofre em `/config/master_key` (faça backup) e um token de acesso, mostrado uma vez no `docker logs` e depois em **Configurações → Chaves**. `BAKASUB_ADMIN_TOKEN` (pelo menos 64 caracteres: `openssl rand -hex 32`) e `BAKASUB_MASTER_KEY` continuam como opções.
+- **Protegido por padrão:** o compose de exemplo publica a porta só em `127.0.0.1` (para acesso remoto, use um proxy reverso com HTTPS e defina `BAKASUB_TRUST_PROXY`) e roda somente leitura, sem capabilities e com `no-new-privileges`.
 - **Autenticação e API:** a interface web usa um cookie de sessão `HttpOnly` (`bakasub_session`), enquanto `/api/v1/{health,stats,jobs}` aceita uma chave de leitura `bsk_…` gerada em **Configurações → Chaves** (para painéis como o `customapi` do [Homepage](https://gethomepage.dev)). Detalhes em [`docs/docker.md`](./docs/docker.md), [`docs/server.md`](./docs/server.md) e [`docs/api.md`](./docs/api.md).
-- **A partir do código-fonte:** `npm run build && npm run build:server`, depois `npm run start:server`.
+- **A partir do código-fonte:** `npm run build:web && npm run build:server`, depois `npm run start:server`.
 
 ## Primeiros passos
 

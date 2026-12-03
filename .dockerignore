@@ -16,3 +16,7 @@ docs
 site
 manifests
 secrets
+.local-server
+.env*
+*.pem
+*.key

@@ -1,3 +1,4 @@
+import { fixedAdminToken } from './admin-token'
 import type { FastifyInstance } from 'fastify'
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -58,7 +59,7 @@ beforeEach(async () => {
     log,
     context: () => ({ files: headlessFilePicker }),
     auth: {
-      adminToken: ADMIN_TOKEN,
+      adminToken: fixedAdminToken(ADMIN_TOKEN),
       getReadApiKey: async () => READ_KEY
     },
     readRoutes

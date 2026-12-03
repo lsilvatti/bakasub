@@ -3,7 +3,15 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import type { IpcError, IpcResult } from '../../shared/ipc-contract'
-import { AUTH_LOGIN_PATH, AUTH_LOGOUT_PATH, AUTH_SESSION_PATH } from '../../shared/web-api'
+import {
+  AUTH_LOGIN_PATH,
+  AUTH_LOGOUT_PATH,
+  AUTH_SESSION_PATH,
+  AUTH_TOKEN_PATH,
+  AUTH_TOKEN_ROTATE_PATH,
+  type AdminTokenInfo
+} from '../../shared/web-api'
+import type { AdminTokenSource } from './admin-token'
 import { parseCookies, serializeCookie } from './cookies'
 
 export type AuthScope = 'public' | 'ui' | 'readonly'
@@ -72,6 +80,11 @@ export class SessionStore {
     if (id) this.sessions.delete(id)
   }
 
+  /** Ends every session (the login token changed). */
+  clear(): void {
+    this.sessions.clear()
+  }
+
   get maxAgeSeconds(): number {
     return Math.floor(this.ttlMs / 1000)
   }
@@ -127,12 +140,10 @@ export class AuthRateLimiter {
 }
 
 export interface AuthOptions {
-  /** Required admin token for web UI login (`BAKASUB_ADMIN_TOKEN` or vault-generated). */
-  adminToken: string
+  /** Web login token (`BAKASUB_ADMIN_TOKEN` or vault-generated), read on every login. */
+  adminToken: AdminTokenSource
   /** Current read-only dashboard API key from the vault (`null` = none configured). */
   getReadApiKey: () => Promise<string | null>
-  /** Explicit cross-origin allowlist (`BAKASUB_CORS_ORIGINS`); empty = same-origin only. */
-  corsOrigins?: readonly string[]
   sessionTtlMs?: number
   loginRateLimit?: { maxAttempts: number; windowMs: number }
   apiRateLimit?: { maxAttempts: number; windowMs: number }
@@ -170,11 +181,11 @@ function extractPresentedApiKey(req: FastifyRequest): string | null {
   return null
 }
 
-function checkOrigin(
-  req: FastifyRequest,
-  reply: FastifyReply,
-  allowlist: readonly string[]
-): boolean {
+/**
+ * Same-origin only: the UI is served by this server, and dashboards fetch server-side (no
+ * `Origin`). Requests without `Origin` pass; `Origin: null` and other origins do not.
+ */
+function checkOrigin(req: FastifyRequest): boolean {
   const rawOrigin = req.headers.origin
   if (rawOrigin === undefined) return true
 
@@ -190,21 +201,8 @@ function checkOrigin(
   ) {
     return false
   }
-
   const host = req.headers.host?.trim()
-  const sameOrigin = host ? `${forwardedProto(req)}://${host}` === parsed.origin : false
-  const explicitCors = allowlist.includes(parsed.origin)
-  if (!sameOrigin && !explicitCors) return false
-
-  if (explicitCors) {
-    reply
-      .header('vary', 'Origin')
-      .header('access-control-allow-origin', parsed.origin)
-      .header('access-control-allow-credentials', 'true')
-      .header('access-control-allow-methods', 'GET, POST, OPTIONS')
-      .header('access-control-allow-headers', 'content-type, x-api-key, authorization')
-  }
-  return true
+  return host ? `${forwardedProto(req)}://${host}` === parsed.origin : false
 }
 
 function defaultScopeFor(req: FastifyRequest): AuthScope {
@@ -215,7 +213,7 @@ function defaultScopeFor(req: FastifyRequest): AuthScope {
 }
 
 /**
- * Installs Origin/CORS checks, brute-force rate limiting, session cookie validation, read-only
+ * Installs the same-origin check, brute-force rate limiting, session cookie validation, read-only
  * API key enforcement, and the `/api/auth/*` endpoints.
  */
 export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
@@ -230,10 +228,22 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
     windowMs: opts.apiRateLimit?.windowMs ?? 60 * 1000,
     now: opts.now
   })
-  const corsOrigins = opts.corsOrigins ?? []
+
+  const startSession = (req: FastifyRequest, reply: FastifyReply): void => {
+    reply.header(
+      'set-cookie',
+      serializeCookie(SESSION_COOKIE, sessions.create(), {
+        httpOnly: true,
+        sameSite: 'Lax',
+        path: '/',
+        maxAge: sessions.maxAgeSeconds,
+        secure: forwardedProto(req) === 'https'
+      })
+    )
+  }
 
   app.addHook('onRequest', async (req, reply) => {
-    if (!checkOrigin(req, reply, corsOrigins)) {
+    if (!checkOrigin(req)) {
       return reply.status(403).send(failure('FORBIDDEN', 'Origin not allowed'))
     }
     if (req.method === 'OPTIONS') {
@@ -291,25 +301,39 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
           .status(429)
           .send(failure('RATE_LIMITED', 'Too many login attempts'))
       }
-      if (!timingSafeEqualText(req.body.token, opts.adminToken)) {
+      if (!timingSafeEqualText(req.body.token, opts.adminToken.current())) {
         loginLimiter.recordFailure(req.ip)
         return reply.status(401).send(failure('UNAUTHORIZED', 'Invalid token'))
       }
       loginLimiter.reset(req.ip)
-      const sid = sessions.create()
-      reply.header(
-        'set-cookie',
-        serializeCookie(SESSION_COOKIE, sid, {
-          httpOnly: true,
-          sameSite: 'Lax',
-          path: '/',
-          maxAge: sessions.maxAgeSeconds,
-          secure: forwardedProto(req) === 'https'
-        })
-      )
+      startSession(req, reply)
       return reply.status(200).send({ ok: true, data: { authenticated: true } })
     }
   )
+
+  const tokenInfo = (): AdminTokenInfo => ({
+    token: opts.adminToken.current(),
+    fixed: opts.adminToken.fixed
+  })
+
+  api.get(AUTH_TOKEN_PATH, { config: { auth: 'ui' } }, (_req, reply) => {
+    reply.header('cache-control', 'no-store')
+    return { ok: true as const, data: tokenInfo() }
+  })
+
+  api.post(AUTH_TOKEN_ROTATE_PATH, { config: { auth: 'ui' } }, async (req, reply) => {
+    reply.header('cache-control', 'no-store')
+    if (opts.adminToken.fixed) {
+      return reply
+        .status(403)
+        .send(failure('FORBIDDEN', 'The login token is set by BAKASUB_ADMIN_TOKEN'))
+    }
+    await opts.adminToken.rotate()
+    // Whoever signed in with the old token is signed out; this browser keeps a fresh session.
+    sessions.clear()
+    startSession(req, reply)
+    return reply.status(200).send({ ok: true, data: tokenInfo() })
+  })
 
   api.post(AUTH_LOGOUT_PATH, { config: { auth: 'public' } }, (req, reply) => {
     const cookies = parseCookies(req.headers.cookie)

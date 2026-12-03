@@ -1,40 +1,33 @@
 # syntax=docker/dockerfile:1
 
-# ---------- Stage 1: production node_modules (linux/amd64 glibc) ----------
-FROM node:26-trixie-slim AS deps
+# Base images are pinned by digest (reproducible builds); Dependabot (.github/dependabot.yml)
+# proposes the new digest when a tag moves, and the release workflow rebuilds the image weekly.
+
+# ---------- Stage 1: build renderer + bundled headless server ----------
+FROM node:26-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS build
 
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-# --ignore-scripts skips desktop Electron download and electron-builder native rebuild;
+# --ignore-scripts skips the desktop Electron download and electron-builder native rebuild;
 # @libsql/client uses the prebuilt linux-x64-gnu Node-API binary directly on Node 26.
-RUN npm ci --omit=dev --ignore-scripts \
-  && rm -rf \
-    node_modules/7zip-bin/win \
-    node_modules/7zip-bin/mac \
-    node_modules/7zip-bin/linux/arm* \
-    node_modules/7zip-bin/linux/ia32 \
-    node_modules/@libsql/linux-x64-musl
-
-# ---------- Stage 2: build renderer + headless server ----------
-FROM node:26-trixie-slim AS build
-
-WORKDIR /app
-
-COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 
 COPY tsconfig.json tsconfig.node.json tsconfig.web.json ./
-COPY electron.vite.config.ts vite.server.config.mts drizzle.config.ts ./
+COPY vite.web.config.mts vite.server.config.mts ./
 COPY src ./src
 COPY resources ./resources
-COPY drizzle ./drizzle
+COPY scripts/docker-runtime-modules.mjs ./scripts/
 
-RUN npm run build && npm run build:server
+# build:web = renderer only (no Electron main/preload); build:server bundles every JS
+# dependency, so the runtime needs only the packages that ship a binary (/runtime).
+RUN npm run build:web && npm run build:server \
+  && node scripts/docker-runtime-modules.mjs /runtime
 
-# ---------- Stage 3: lean runtime ----------
+# ---------- Stage 2: lean runtime ----------
 # Debian Forky (Testing) ships mkvtoolnix >= 103.0 and ffmpeg >= 9.0.2 required by SystemSidecarManager.
-FROM debian:forky-slim AS runtime
+# Testing has no Debian security team support: the weekly rebuild is what picks up its fixes.
+FROM debian:forky-slim@sha256:d337dc50fa1d5493005d8356c64244e64ec221f72204033e93a62845f2358b05 AS runtime
 
 ARG BAKASUB_UID=1000
 ARG BAKASUB_GID=1000
@@ -55,12 +48,13 @@ RUN apt-get update \
 
 RUN groupadd --gid "${BAKASUB_GID}" bakasub \
   && useradd --uid "${BAKASUB_UID}" --gid "${BAKASUB_GID}" --home-dir /data --shell /usr/sbin/nologin bakasub \
-  && mkdir -p /data \
-  && chown -R bakasub:bakasub /data
+  && mkdir -p /data /config \
+  && chown -R bakasub:bakasub /data /config \
+  && chmod 700 /config
 
 WORKDIR /app
 
-COPY --from=deps /app/node_modules ./node_modules
+COPY --from=build /runtime/node_modules ./node_modules
 COPY --from=build /app/out/server ./out/server
 COPY --from=build /app/out/renderer ./out/renderer
 COPY package.json ./
@@ -73,8 +67,10 @@ ENV NODE_ENV=production \
     BAKASUB_SIDECARS=system
 
 # /data holds SQLite (WAL), logs and cache — mount on local disk, never NFS.
+# /config holds the vault master key, generated on first boot (master_key). Kept apart from
+# /data so a copy of the database alone reveals no saved API key.
 # Media roots (/media, /output) are configured via BAKASUB_MEDIA_DIRS (default: /media,/output).
-VOLUME ["/data"]
+VOLUME ["/data", "/config"]
 
 EXPOSE 8080
 
