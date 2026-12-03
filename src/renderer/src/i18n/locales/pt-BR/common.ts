@@ -133,7 +133,7 @@ export const common: LocaleShape<typeof en> = {
     selectedCount_other: '{{count, number}} idiomas'
   },
   welcome: {
-    title: 'Assistente de configuração',
+    title: 'Configuração inicial',
     next: 'Continuar',
     finish: 'Começar a traduzir',
     steps: {
@@ -172,7 +172,7 @@ export const common: LocaleShape<typeof en> = {
         downloading: 'Baixando',
         extracting: 'Descompactando',
         probing: 'Verificando',
-        done: 'Instalado'
+        done: 'Instalada'
       },
       state: {
         ok: 'Instalada',
@@ -195,7 +195,7 @@ export const common: LocaleShape<typeof en> = {
   videoTools: {
     lost: {
       'not-found': '{{name}} não foi encontrado em {{path}}.',
-      'not-running': '{{name}} em {{path}} não executa mais.',
+      'not-running': '{{name}} em {{path}} não roda mais.',
       'too-old':
         '{{name}} em {{path}} está na versão {{version}}. O BakaSub precisa da {{minimum}} ou mais nova.'
     }
@@ -278,7 +278,7 @@ export const common: LocaleShape<typeof en> = {
       useSuggestion: 'Voltar à sugestão ({{preset}})',
       noSuggestion: 'Sem obra do TMDB. Usando o preset padrão.',
       preset: 'Preset',
-      builtin: 'Embutido',
+      builtin: 'Do BakaSub',
       temperature: 'Fidelidade',
       mediaType: 'Tipo de mídia',
       glossary_one: '{{count, number}} entrada no glossário',
@@ -290,7 +290,8 @@ export const common: LocaleShape<typeof en> = {
       notes: 'Notas para o tradutor (opcional)',
       notesCount: '{{used, number}}/{{max, number}}',
       notesTooLong: 'Longo demais: {{used, number}}/{{max, number}} caracteres.',
-      notesPlaceholder: 'ex.: Frieren é uma maga elfa. Mantenha honoríficos como -san.'
+      notesPlaceholder:
+        'ex.: Mira é uma maga elfa que fala de modo formal. Mantenha honoríficos como -san.'
     },
     output: {
       heading: 'Saída',
@@ -311,6 +312,7 @@ export const common: LocaleShape<typeof en> = {
       sum: {
         setDefault: 'legenda traduzida como padrão',
         keepOriginal: 'mantém as legendas originais',
+        dropOriginal: 'apaga as legendas originais',
         includeOriginal: 'inclui a legenda original',
         none: 'Nenhuma ativa'
       },
@@ -318,7 +320,8 @@ export const common: LocaleShape<typeof en> = {
       preview_one: 'Será salvo como',
       preview_other: 'Serão salvos como',
       previewExample: 'Exemplo, a partir do primeiro arquivo',
-      replaces: 'Um arquivo com o mesmo nome é substituído.'
+      replaces: 'Um arquivo com o mesmo nome é substituído.',
+      dropsOriginal: 'As legendas que já estão no vídeo são apagadas do arquivo.'
     }
   },
   cleanup: {
@@ -439,7 +442,7 @@ export const common: LocaleShape<typeof en> = {
     },
     tracks: {
       heading: 'Confira as faixas de legenda',
-      body: 'Escolhidas pelo seu idioma de origem preferido. Troque a faixa de uma obra inteira ou de um arquivo só.',
+      body: 'Escolhidas pelos idiomas de “Traduzir de”. Troque a faixa de uma obra inteira ou de um arquivo só.',
       workTrack: 'Faixa da obra inteira',
       pick: 'Escolha a faixa',
       different_one: '{{count, number}} diferente',
@@ -490,7 +493,7 @@ export const common: LocaleShape<typeof en> = {
       source: 'Origem',
       files: 'Arquivos',
       tracks: 'Faixas',
-      tracksValue: 'Por obra, pelo seu idioma preferido',
+      tracksValue: 'Por obra, por “Traduzir de”',
       works: 'Obras',
       preset: 'Preset',
       customized_one: '{{preset}} · {{count, number}} obra personalizada',
@@ -655,7 +658,7 @@ export const common: LocaleShape<typeof en> = {
   },
   queue: {
     new: 'Nova tradução',
-    clearDone: 'Remover concluídas',
+    clearDone: 'Remover finalizadas',
     clearDoneHint:
       'Remove as tarefas concluídas e canceladas. As que falharam ou foram interrompidas ficam.',
     cleared_one: '{{count, number}} tarefa removida',
@@ -758,7 +761,7 @@ export const common: LocaleShape<typeof en> = {
   },
   promptSummary: {
     heading: 'O que a IA recebe',
-    blocks: 'Blocos no prompt de sistema',
+    blocks: 'O que entra nas instruções',
     glossary_one: 'Glossário ({{count, number}} termo)',
     glossary_other: 'Glossário ({{count, number}} termos)',
     noGlossary: 'Sem glossário',
@@ -766,17 +769,17 @@ export const common: LocaleShape<typeof en> = {
     tmdb: 'Detalhes do TMDB',
     episode: 'Sinopse do episódio',
     notes: 'Suas notas',
-    noMedia: 'Sem contexto de mídia',
+    noMedia: 'Sem detalhes do TMDB',
     unavailable: 'Não foi possível buscar os detalhes do TMDB, que não serão enviados. {{reason}}',
-    tokens: 'Prompt de sistema: {{value}} tokens, repetido em cada requisição',
-    show: 'Ver o prompt de sistema exato',
-    missing: 'Esta tarefa foi criada antes de o BakaSub registrar o prompt.'
+    tokens: 'Instruções: {{value}} tokens, enviadas em cada requisição',
+    show: 'Ver as instruções exatas',
+    missing: 'Esta tarefa foi criada antes de o BakaSub registrar as instruções.'
   },
   termConsistency: {
     heading_one: '{{count, number}} termo traduzido de formas diferentes',
     heading_other: '{{count, number}} termos traduzidos de formas diferentes',
     hint: 'Verificado no seu computador, sem usar a IA. Escolha a tradução certa de cada termo e salve no glossário para as próximas tarefas. Termos que já estão nele não aparecem.',
-    builtin: '“{{name}}” é embutido e não pode ser editado. Salve os termos num preset seu:',
+    builtin: '“{{name}}” é do BakaSub e não pode ser editado. Salve os termos num preset seu:',
     newName: 'Nome do novo preset',
     newDetails:
       'Tipo de mídia “{{type}}” e as instruções de estilo de “{{name}}”, mais o glossário dele.',
@@ -853,7 +856,7 @@ export const common: LocaleShape<typeof en> = {
     code: {
       SRT_INDEX_MISSING: 'Número da fala ausente',
       SRT_INDEX_DUPLICATE: 'Número de fala repetido',
-      SRT_INDEX_GAP: 'Falha na numeração das falas',
+      SRT_INDEX_GAP: 'Salto na numeração das falas',
       SRT_TIME_DOT_SEPARATOR: 'Tempo usa ponto em vez de vírgula',
       SRT_TIME_PADDING: 'Tempo sem zeros à esquerda',
       SRT_ARROW_SPACING: 'Espaçamento estranho em volta da seta “-->”',
@@ -895,7 +898,7 @@ export const common: LocaleShape<typeof en> = {
       SKIPPED_NO_LETTERS: 'Sem palavras (notas musicais, pontos ou só formatação)',
       SKIPPED_EMPTY_BLOCK: 'Bloco vazio',
       SKIPPED_DRAWING: 'Desenho vetorial',
-      SKIPPED_FRAGMENT: 'Fragmento de karaokê (uma letra/sílaba por evento)',
+      SKIPPED_FRAGMENT: 'Fragmento de karaokê (uma letra ou sílaba por fala)',
       UNTRANSLATED_ORPHAN_TEXT: 'Texto sem tempo depois de uma linha em branco',
       UNTRANSLATED_BAD_TIMING: 'Não foi possível ler a linha de tempo',
       UNTRANSLATED_MARKER_COLLISION: 'O texto parece um marcador usado pelo BakaSub',
@@ -939,15 +942,15 @@ export const common: LocaleShape<typeof en> = {
     remaining_other: 'Restam {{count, number}} downloads do OpenSubtitles hoje'
   },
   media: {
-    heading: 'O que é isto?',
+    heading: 'O que você está traduzindo?',
     title: 'Título',
     searchPlaceholder: 'Buscar pelo título',
     searching: 'Buscando “{{query}}” no TMDB…',
     noResults: 'Nenhum resultado para “{{query}}”. Tente o título original ou acrescente o ano.',
     identifying: 'Procurando “{{query}}” pelo nome do arquivo…',
     notFound:
-      '“{{query}}” não foi reconhecido. Busque o título acima ou continue sem contexto de mídia.',
-    offline: 'Não foi possível acessar o TMDB. Você pode continuar sem contexto de mídia.',
+      '“{{query}}” não foi reconhecido. Busque o título acima ou continue sem os detalhes do TMDB.',
+    offline: 'Não foi possível acessar o TMDB. Você pode continuar sem os detalhes dele.',
     noKey: 'Com uma chave grátis do TMDB, o BakaSub reconhece a obra e envia a sinopse à IA.',
     addKey: 'Adicionar chave do TMDB',
     recognized: 'Reconhecido pelo nome do arquivo',
@@ -966,7 +969,7 @@ export const common: LocaleShape<typeof en> = {
     enterEpisode: 'Informe a temporada e o episódio para carregar a sinopse.',
     noEpisode: 'O TMDB não tem o episódio {{code}} deste título.',
     noEpisodeSynopsis: 'Sem sinopse para {{code}} no TMDB.',
-    include: 'Incluir estes detalhes no contexto da tradução',
+    include: 'Enviar estes detalhes para a IA',
     attribution: 'Metadados e imagens do TMDB',
     inEnglish: 'Detalhes em inglês, como a IA os recebe',
     showMore: 'Ver mais',
@@ -998,10 +1001,10 @@ export const common: LocaleShape<typeof en> = {
     },
     translation: {
       languages: 'Idiomas',
-      languagesBody: 'Estas listas alimentam os seletores ao traduzir.',
-      sourceLangs: 'Traduzo de',
-      targetLangs: 'Traduzo para',
-      targetLangsHint: 'Aparecem ao traduzir. O padrão já vem selecionado.',
+      languagesBody: 'Aparecem ao traduzir.',
+      sourceLangs: 'Traduzir de',
+      targetLangs: 'Traduzir para',
+      targetLangsHint: 'O padrão já vem selecionado.',
       keepOne: 'Mantenha pelo menos um idioma de destino.',
       add: 'Adicionar idioma',
       remove: 'Remover {{name}}',
@@ -1010,7 +1013,7 @@ export const common: LocaleShape<typeof en> = {
       defaultPreset: 'Preset padrão',
       defaultPresetHint: 'Selecionado ao começar uma tradução.',
       autoConfirm: 'Traduzir sem perguntar abaixo de',
-      autoConfirmHint: 'Custo estimado. Com 0, só pula a pergunta quando a tradução é grátis.',
+      autoConfirmHint: 'Custo estimado. Com 0, só traduções grátis começam sem perguntar.',
       cache: 'Cache de tradução'
     },
     keys: {
@@ -1045,7 +1048,7 @@ export const common: LocaleShape<typeof en> = {
         'Acesso somente leitura para painéis como o Homepage. Não controla traduções nem configurações.',
       dashboardActive: 'Chave de API ativa',
       dashboardGenerate: 'Gerar chave de API',
-      dashboardRotate: 'Rotacionar chave',
+      dashboardRotate: 'Gerar nova chave',
       dashboardRotating: 'Gerando…',
       dashboardCopyHint: 'Copie esta chave agora. Ela não será exibida de novo.',
       dashboardCopy: 'Copiar',
@@ -1056,7 +1059,7 @@ export const common: LocaleShape<typeof en> = {
       size: 'Tamanho em disco',
       entries_one: '{{count, number}} fala',
       entries_other: '{{count, number}} falas',
-      oldest: 'Menos usada em {{date}}',
+      oldest: 'Uso mais antigo: {{date}}',
       empty: 'O cache está vazio.',
       prune: 'Remover falas não usadas há',
       days_one: 'mais de {{count, number}} dia',
@@ -1123,7 +1126,7 @@ export const common: LocaleShape<typeof en> = {
         'Somando todas as tarefas. Cai sozinho se o provedor pedir para diminuir o ritmo.',
       paidMaxInFlightLow: 'Limita o paralelismo quando há mais de uma tarefa em andamento.',
       paidMaxInFlightHigh:
-        'Mais chance de o provedor pedir para diminuir o ritmo e de faltar saldo reservado no OpenRouter.',
+        'Mais chance de o provedor pedir para diminuir o ritmo e de o seu saldo no OpenRouter não cobrir todas ao mesmo tempo.',
       freeMaxInFlightHint:
         'Somando todas as tarefas. O OpenRouter aceita 20 por minuto nos modelos grátis.',
       freeMaxInFlightLow: 'A tradução em sequência é bem mais lenta.',
@@ -1131,9 +1134,9 @@ export const common: LocaleShape<typeof en> = {
       requestCount_one: '{{count, number}} requisição',
       requestCount_other: '{{count, number}} requisições',
       starved_one:
-        '{{count, number}} tarefa × {{requestText}} = {{wanted, number}}, acima do limite de {{limit, number}}. Algumas requisições vão esperar vaga.',
+        '{{count, number}} tarefa × {{requestText}} = {{wanted, number}}, acima do limite de {{limit, number}}. Algumas requisições vão esperar a vez.',
       starved_other:
-        '{{count, number}} tarefas × {{requestText}} = {{wanted, number}}, acima do limite de {{limit, number}}. Algumas requisições vão esperar vaga.',
+        '{{count, number}} tarefas × {{requestText}} = {{wanted, number}}, acima do limite de {{limit, number}}. Algumas requisições vão esperar a vez.',
       restore: 'Restaurar padrões',
       restored: 'Padrões restaurados.'
     },
@@ -1201,7 +1204,7 @@ export const common: LocaleShape<typeof en> = {
   help: {
     label: 'O que é isto?',
     preset:
-      'Um preset reúne instruções de estilo, glossário e fidelidade. Os embutidos cobrem os tipos comuns de mídia. Crie os seus em Presets.',
+      'Um preset reúne instruções de estilo, glossário e fidelidade. Os do BakaSub cobrem os tipos comuns de mídia. Crie os seus em Presets.',
     model:
       'O modelo de IA que traduz. Preço, velocidade e qualidade variam bastante (veja “Como escolher um modelo”). Só os favoritos aparecem. Gerencie em Modelos.',
     language: 'Só seus idiomas aparecem. Gerencie em Configurações → Tradução.',
@@ -1210,13 +1213,13 @@ export const common: LocaleShape<typeof en> = {
     fidelity:
       'Quanto a tradução fica perto do original. Fiel é literal e consistente. Equilibrado soa mais natural. Livre adapta mais e pode improvisar. O número exato fica em Avançado.',
     temperature:
-      'O número por trás da fidelidade, de 0 a 2. Fiel é 0,2, equilibrado 0,4 e livre 0,8. Acima de 1, a IA começa a improvisar.',
+      'O número por trás da fidelidade, de 0 a 2. Fiel é 0,2, Equilibrado 0,4 e Livre 0,8. Acima de 1, a IA começa a improvisar.',
     mediaType:
       'O tipo de mídia, com suas palavras (anime, sitcom, documentário…). Também vai para a IA como contexto.',
     prompt:
       'Instruções de tom e registro, como formal, casual, manter piadas ou adaptar expressões. O BakaSub já acrescenta as regras que protegem tempo e formatação.',
     glossary:
-      'Termos que a IA deve traduzir sempre igual, como nomes e lugares. Cada um precisa de uma tradução ou de uma regra, como “manter honoríficos”. Presets embutidos não têm glossário. Duplique um ou crie o seu.',
+      'Termos que a IA deve traduzir sempre igual, como nomes e lugares. Cada um precisa de uma tradução ou de uma regra, como “manter honoríficos”. Presets do BakaSub não têm glossário. Duplique um ou crie o seu.',
     include:
       'A IA recebe o título, os gêneros e as sinopses da obra e do episódio, para acertar nomes e tom. O TMDB recebe o título e, em séries, a temporada e o episódio.',
     concurrency:
@@ -1232,16 +1235,16 @@ export const common: LocaleShape<typeof en> = {
   presets: {
     copyOf: '{{name}} (cópia)',
     copyOfN: '{{name}} (cópia {{n}})',
-    body: 'Definem o tom da tradução, o glossário de nomes e termos e a liberdade da IA.',
+    body: 'Definem o tom da tradução, o glossário de nomes e termos e o quanto a IA segue o original.',
     new: 'Novo preset',
     import: 'Importar',
     export: 'Exportar',
     exported_one: '{{count, number}} preset exportado.',
     exported_other: '{{count, number}} presets exportados.',
-    builtin: 'Embutidos',
+    builtin: 'Do BakaSub',
     custom: 'Seus presets',
-    noCustom: 'Você ainda não tem presets próprios. Crie um ou duplique um embutido.',
-    readOnly: 'Presets embutidos não podem ser alterados. Duplique para ter sua versão.',
+    noCustom: 'Você ainda não tem presets próprios. Crie um ou duplique um do BakaSub.',
+    readOnly: 'Presets do BakaSub não podem ser alterados. Duplique para ter sua versão.',
     duplicateToEdit: 'Duplicar para editar',
     advanced: 'Avançado',
     exactTemperature: 'Temperatura (número)',
@@ -1328,8 +1331,7 @@ export const common: LocaleShape<typeof en> = {
       subtitle: 'Escolha um arquivo de legenda',
       any: 'Escolha um vídeo ou arquivo de legenda',
       files: 'Escolha os arquivos',
-      folder: 'Escolha uma pasta',
-      output: 'Escolha a pasta de saída'
+      folder: 'Escolha uma pasta'
     },
     body: 'Só aparecem as pastas montadas no servidor.',
     roots: 'Pastas do servidor',
@@ -1342,7 +1344,8 @@ export const common: LocaleShape<typeof en> = {
     noRoots: 'Nenhuma pasta do servidor está disponível. Monte uma pasta como volume do container.',
     truncated_one: 'Só aparece o primeiro {{count, number}} item.',
     truncated_other: 'Só aparecem os primeiros {{count, number}} itens.',
-    readOnly: 'Esta pasta é somente leitura. Escolha outra para os resultados.',
+    readOnly:
+      'Esta pasta é somente leitura, então o BakaSub não consegue salvar ao lado destes arquivos.',
     selectAll: 'Selecionar todos os arquivos',
     selected_one: '{{count, number}} arquivo selecionado',
     selected_other: '{{count, number}} arquivos selecionados',
@@ -1517,9 +1520,10 @@ export const common: LocaleShape<typeof en> = {
     isDefault: 'Faixa padrão',
     remove: 'Remover {{name}}',
     guessed: 'Pelo nome do arquivo',
+    sameLanguage: 'O vídeo já tem uma legenda neste idioma. As duas vão ficar.',
     needLanguage: 'Escolha o idioma.',
     options: 'Opções',
-    setDefault: 'Tornar a escolhida a única legenda padrão',
+    setDefault: 'Tirar a marca de padrão das legendas que já estão no vídeo',
     keepOriginal: 'Manter as legendas que já estão no vídeo',
     start: 'Embutir legendas',
     another: 'Fazer mux de outro vídeo',
@@ -1544,7 +1548,7 @@ export const common: LocaleShape<typeof en> = {
     export: 'Exportar logs',
     exported: 'Logs exportados.',
     empty: 'Nenhuma linha de log corresponde aos filtros.',
-    jobEmpty: 'Nenhuma linha de log desta tarefa. Elas podem ter sido rotacionadas ou apagadas.',
+    jobEmpty: 'Nenhuma linha de log desta tarefa. As linhas antigas são removidas com o tempo.',
     loading: 'Lendo o log…',
     loadFailed: 'Não foi possível ler o log.',
     details: 'Detalhes',

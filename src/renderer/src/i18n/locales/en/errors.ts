@@ -27,9 +27,13 @@ const codes = {
   LLM_NO_ENDPOINT:
     'No OpenRouter provider accepted this model for your account. Check allowed providers, ignored providers and ZDR in your OpenRouter privacy settings, or pick another model.',
   LLM_REASONING_BUDGET:
-    'The model spent its whole output budget on reasoning and returned no translation. Pick another model.',
+    'The model spent its whole answer reasoning and returned no translation. Pick another model.',
   INVALID_PATH: 'This file or folder cannot be used. Choose it again.',
-  DISK_FULL: 'Not enough free disk space for the output. Free up space or pick another folder.',
+  OUTPUT_NOT_WRITABLE:
+    'BakaSub cannot write in the folder of this file. Files are saved next to the source, so allow writing to that folder.',
+  FILE_IN_USE:
+    'Another program is using the video, so it could not be replaced. Close it (a player, for example) and retry.',
+  DISK_FULL: 'Not enough free disk space next to the source file. Free up space and retry.',
   PRESET_NOT_FOUND: 'This preset no longer exists. Choose another one.',
   PRESET_IN_USE:
     'A queued or running job uses this preset. Wait for it to finish or cancel the job.',

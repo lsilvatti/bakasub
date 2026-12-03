@@ -14,7 +14,7 @@ BakaSub ships an official **`linux/amd64`** container image at [`ghcr.io/lsilvat
 
 Use the example [`docker-compose.yml`](../docker-compose.yml) at the repository root:
 
-1. Edit the volume paths in `docker-compose.yml` to point at your media and output folders. Every folder you mount appears in the web UI under the same path (`./anime:/anime` shows `/anime`). No environment variable is required.
+1. Edit the volume paths in `docker-compose.yml` to point at your media folders (writable: outputs are saved next to each video, and muxing replaces the video). Every folder you mount appears in the web UI under the same path (`./anime:/anime` shows `/anime`). No environment variable is required.
 
 2. Start the container:
 
@@ -65,19 +65,18 @@ The example compose runs the container with a read-only root filesystem (`read_o
 
 ## Volumes & Storage Rules
 
-| Container path | Purpose                                                                                        | Notes                                                                                                                                                                                   |
-| -------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/data`        | SQLite database (`bakasub.db`), logs, job cache                                                | Declared as `VOLUME /data`. Owned by UID/GID `1000:1000`. **Local disk only.**                                                                                                          |
-| `/config`      | Vault master key (`master_key`) and web access settings (`auth.json`), generated on first boot | Declared as `VOLUME /config`. Mount a **named** volume or folder: an anonymous one is lost when the container is recreated, and the saved API keys with it. Keep it apart from `/data`. |
-| `/media`       | Source videos and subtitles                                                                    | Example path: any folder you mount (other than `/data` and `/config`) is offered in the web UI. Mount `:ro` if writing to `/output`.                                                    |
-| `/output`      | Translated subtitle / muxed MKV output folder                                                  | Example path, offered like `/media`. Must be writable by UID `1000`.                                                                                                                    |
+| Container path | Purpose                                                                                        | Notes                                                                                                                                                                                                 |
+| -------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/data`        | SQLite database (`bakasub.db`), logs, job cache                                                | Declared as `VOLUME /data`. Owned by UID/GID `1000:1000`. **Local disk only.**                                                                                                                        |
+| `/config`      | Vault master key (`master_key`) and web access settings (`auth.json`), generated on first boot | Declared as `VOLUME /config`. Mount a **named** volume or folder: an anonymous one is lost when the container is recreated, and the saved API keys with it. Keep it apart from `/data`.               |
+| `/media`       | Source videos and subtitles; outputs are written next to them                                  | Example path: any folder you mount (other than `/data` and `/config`) is offered in the web UI. Must be writable by UID `1000`: subtitles are saved next to each video and muxing replaces the video. |
 
 ### Keep `/data` on local disk (never NFS/SMB)
 
 SQLite runs in **WAL mode** (`journal_mode = WAL` with `-wal` and `-shm` files). WAL relies on POSIX `fcntl` byte-range locking and shared memory mapping (`mmap` on `-shm`) that network filesystems (**NFS**, **SMB/CIFS**, **SSHFS**) either do not implement reliably or disable across hosts.
 
 - **Always mount `/data` on a local filesystem** (ext4, xfs, btrfs, or local ZFS dataset on the Docker host). Putting `bakasub.db` on NFS can cause `SQLITE_BUSY`, `SQLITE_IOERR`, or database corruption.
-- **`/media` and `/output` can live on NFS/SMB** (for example a NAS share mounted on the Docker host and bind-mounted into the container): only media reads and finished output writes happen there.
+- **`/media` can live on NFS/SMB** (for example a NAS share mounted on the Docker host and bind-mounted into the container): only media reads and finished output writes happen there.
 
 ### Permissions
 
