@@ -17,9 +17,10 @@ const showcase = (): Plugin => ({
   transformIndexHtml: (html) =>
     html
       .replace(/<meta\s+http-equiv="Content-Security-Policy"[\s\S]*?\/>/, '')
+      // After an edit to index.html, Vite serves main.tsx with a `?t=` query.
       .replace(
-        '<script type="module" src="/src/main.tsx"></script>',
-        `<script type="module" src="/@fs${mock}"></script>\n    <script type="module" src="/src/main.tsx"></script>`
+        /<script type="module" src="\/src\/main\.tsx(\?[^"]*)?"><\/script>/,
+        (tag) => `<script type="module" src="/@fs${mock}"></script>\n    ${tag}`
       )
 })
 

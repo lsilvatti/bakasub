@@ -1,4 +1,5 @@
 import type { Job } from '@shared/ipc-contract'
+import { matchesFilter } from '@renderer/data/jobs'
 
 /** What the table shows for a value the app does not know yet: never a zero. */
 export const UNKNOWN = '—'
@@ -44,4 +45,63 @@ export function formatElapsed(ms: number): string {
   return h > 0
     ? `${h}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`
     : `${Math.floor(s / 60)}:${pad(s % 60)}`
+}
+
+/** A row of the table: a job on its own, or a batch with the files the filter keeps. */
+export type QueueEntry = { kind: 'job'; job: Job } | { kind: 'batch'; id: string; jobs: Job[] }
+
+/** Jobs of one batch collapse into one entry, where the batch's first job would be. */
+export function queueEntries(list: readonly Job[]): QueueEntry[] {
+  const out: QueueEntry[] = []
+  const batches = new Map<string, Job[]>()
+  for (const job of list) {
+    if (!job.batchId) {
+      out.push({ kind: 'job', job })
+      continue
+    }
+    const group = batches.get(job.batchId)
+    if (group) group.push(job)
+    else {
+      const jobs = [job]
+      batches.set(job.batchId, jobs)
+      out.push({ kind: 'batch', id: job.batchId, jobs })
+    }
+  }
+  return out
+}
+
+/**
+ * Wall time of a batch: from its first start to its last end, or to `now` while a file runs.
+ * A file waiting for the go-ahead counts up to when it stopped. `null` before any file started.
+ */
+export function batchElapsedMs(jobs: readonly Job[], now: number): number | null {
+  const started = jobs.flatMap((j) => (j.startedAt ? [j] : []))
+  if (!started.length) return null
+  const start = Math.min(...started.map((j) => Date.parse(j.startedAt!)))
+  const end = started.some((j) => j.status === 'running')
+    ? now
+    : Math.max(...started.map((j) => Date.parse(j.finishedAt ?? j.updatedAt)))
+  return Math.max(0, end - start)
+}
+
+/** How a batch is open: closed, only the files that need the user, or every file. */
+export type BatchView = 'closed' | 'attention' | 'all'
+
+/**
+ * What a batch row shows below it. Untouched, a batch with files that need the user opens on
+ * those only; the user's choice (`chosen`) wins after that. The selected file is always in view.
+ */
+export function batchView(
+  jobs: readonly Job[],
+  chosen: 'closed' | 'all' | undefined,
+  selected: string | undefined
+): { view: BatchView; shown: Job[]; hidden: number } {
+  const attention = jobs.filter((j) => matchesFilter(j, 'attention'))
+  let view: BatchView = chosen ?? (attention.length ? 'attention' : 'closed')
+  const pick = (v: BatchView): Job[] =>
+    v === 'all' ? [...jobs] : v === 'attention' ? attention : []
+  if (selected && jobs.some((j) => j.id === selected) && !pick(view).some((j) => j.id === selected))
+    view = 'all'
+  const shown = pick(view)
+  return { view, shown, hidden: view === 'attention' ? jobs.length - shown.length : 0 }
 }

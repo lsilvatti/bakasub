@@ -2,13 +2,14 @@ import { join } from 'node:path'
 import { AppError } from '../../errors'
 import { ensureFreeSpace } from '../../media/path-guard'
 import { fileArtifact } from '../artifacts'
+import { extractionGate } from '../serial-gate'
 import type { Step } from '../step-context'
 
 const EXTRACT_FREE_BYTES = 100 * 1024 * 1024
 
 /**
  * Uma única passada para todas as faixas, dentro do diretório de trabalho: `mkvextract` num
- * Matroska, ffmpeg num MP4.
+ * Matroska, ffmpeg num MP4. Uma extração por vez no app (`extractionGate`).
  */
 export const extractStep: Step = async (ctx) => {
   const { spec } = ctx
@@ -31,20 +32,28 @@ export const extractStep: Step = async (ctx) => {
   })
   await ensureFreeSpace(ctx.workDir, EXTRACT_FREE_BYTES)
   const tool = ctx.artifacts.probe?.mp4 ? 'ffmpeg' : 'mkvextract'
-  if (tool === 'ffmpeg') {
-    await ctx.deps.ffmpeg.extractSubtitles(
-      spec.source,
-      tracks.map((t) => ({ streamId: t.streamId!, output: t.output })),
-      { signal: ctx.signal }
-    )
-  } else {
-    const { warnings } = await ctx.deps.mkv.extract(
-      spec.source,
-      tracks.map((t) => ({ trackId: t.id, output: t.output })),
-      { signal: ctx.signal, onProgress: (f) => ctx.progress({ stepFraction: f }) }
-    )
-    warnings.forEach((message) => ctx.warn({ code: 'tool', message }))
-  }
+  // Uma extração por vez no app (`extractionGate`): esperando a vez, o job aparece na fila.
+  await extractionGate.run(
+    ctx.signal,
+    async () => {
+      ctx.progress({ stepFraction: 0 })
+      if (tool === 'ffmpeg') {
+        await ctx.deps.ffmpeg.extractSubtitles(
+          spec.source,
+          tracks.map((t) => ({ streamId: t.streamId!, output: t.output })),
+          { signal: ctx.signal }
+        )
+      } else {
+        const { warnings } = await ctx.deps.mkv.extract(
+          spec.source,
+          tracks.map((t) => ({ trackId: t.id, output: t.output })),
+          { signal: ctx.signal, onProgress: (f) => ctx.progress({ stepFraction: f }) }
+        )
+        warnings.forEach((message) => ctx.warn({ code: 'tool', message }))
+      }
+    },
+    () => ctx.progress({ queued: true })
+  )
   const files: NonNullable<typeof ctx.artifacts.extract>['files'] = []
   for (const t of tracks) {
     const a = await fileArtifact(t.output).catch(() => {

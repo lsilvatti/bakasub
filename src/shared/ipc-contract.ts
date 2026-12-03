@@ -626,6 +626,11 @@ export interface JobProgress {
    * faixa; vale para todos os jobs), `backoff` (retry após erro). Ausente = trabalhando.
    */
   waiting?: { reason: 'rate-limit' | 'cooldown' | 'backoff'; untilMs: number }
+  /**
+   * `running`, mas esperando a vez de extrair (uma extração por vez no app): a tela o mostra na
+   * fila. Some no próximo evento de progresso.
+   */
+  queued?: true
 }
 
 /**

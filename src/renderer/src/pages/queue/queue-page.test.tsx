@@ -61,12 +61,27 @@ const JOBS: Job[] = [
   job('ask', 'awaiting-confirmation')
 ]
 
-function setup(path: string): {
+const BATCH = {
+  id: 'B',
+  name: 'Gurren Lagann',
+  kind: 'pipeline' as const,
+  root: '/anime',
+  createdAt: now,
+  total: 3,
+  counts: {},
+  state: 'active' as const
+}
+
+function setup(
+  path: string,
+  extra: Job[] = []
+): {
   retry: ReturnType<typeof vi.fn>
   remove: ReturnType<typeof vi.fn>
   clearCompleted: ReturnType<typeof vi.fn>
 } {
-  const byId = new Map(JOBS.map((j) => [j.id, j]))
+  const all = [...JOBS, ...extra]
+  const byId = new Map(all.map((j) => [j.id, j]))
   const retry = vi.fn(async (id: string) => ({
     ok: true as const,
     data: { ...byId.get(id)!, status: 'queued' as const, error: null }
@@ -75,12 +90,13 @@ function setup(path: string): {
   const clearCompleted = vi.fn(async () => ({ ok: true as const, data: { removed: ['done'] } }))
   installFakeApi({
     jobs: {
-      list: () => ok(JOBS),
+      list: () => ok(all),
       get: (id: string) => ok(byId.get(id)!),
       retry,
       remove,
       clearCompleted
     },
+    batches: { list: () => ok([BATCH]), get: () => ok(BATCH) },
     sidecars: {
       check: () =>
         ok({
@@ -157,6 +173,12 @@ describe('Queue', () => {
     // The table stays in view.
     expect(screen.getByRole('table', { name: 'Jobs' })).toBeTruthy()
     expect(screen.getByRole('complementary', { name: 'Job details' })).toBeTruthy()
+    // Beside the detail the list is narrow: the row itself opens the cost, no button.
+    expect(
+      within(screen.getByRole('table', { name: 'Jobs' })).queryByRole('button', {
+        name: 'See cost'
+      })
+    ).toBeNull()
   })
 
   it('arrow keys move between rows and Enter opens the job', async () => {
@@ -199,6 +221,41 @@ describe('Queue', () => {
     const table = screen.getByRole('table', { name: 'Jobs' })
     expect(within(table).queryByText('done.mkv')).toBeNull()
     expect(within(table).getAllByRole('row')).toHaveLength(5)
+  })
+
+  it('a batch is one row: it opens to its files and "See cost" leads to its cost review', async () => {
+    const inBatch = (id: string, status: Job['status']): Job =>
+      job(id, status, { batchId: 'B', source: `/anime/${id}.mkv` })
+    setup('/queue', [
+      inBatch('ep1', 'awaiting-confirmation'),
+      inBatch('ep2', 'awaiting-confirmation'),
+      inBatch('ep3', 'running')
+    ])
+    const table = await screen.findByRole('table', { name: 'Jobs' })
+    const batch = await within(table).findByRole('button', { name: /Gurren Lagann/ })
+    const rows = (): number => within(table).getAllByRole('row').length - 1
+    expect(within(table).getByText('2 to confirm')).toBeTruthy()
+    // Untouched, the batch opens on the files that need the user only.
+    expect(batch.getAttribute('aria-expanded')).toBe('true')
+    expect(within(table).getByText('ep1.mkv')).toBeTruthy()
+    expect(within(table).queryByText('ep3.mkv')).toBeNull()
+    expect(rows()).toBe(5 + 1 + 2 + 1)
+
+    await userEvent.click(within(table).getByRole('button', { name: 'See all 3 files' }))
+    expect(within(table).getByText('ep3.mkv')).toBeTruthy()
+    expect(rows()).toBe(5 + 1 + 3)
+
+    await userEvent.click(batch)
+    expect(batch.getAttribute('aria-expanded')).toBe('false')
+    expect(within(table).queryByText('ep1.mkv')).toBeNull()
+    expect(rows()).toBe(5 + 1)
+
+    const row = batch.closest('tr')!
+    await userEvent.click(within(row).getByRole('link', { name: 'See cost' }))
+    // The batch screen of Translate, with its cost review.
+    expect(await screen.findByRole('region', { name: 'Batch' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Gurren Lagann' })).toBeTruthy()
+    expect(screen.queryByRole('table', { name: 'Jobs' })).toBeNull()
   })
 
   it('interrupted jobs invite a retry', async () => {

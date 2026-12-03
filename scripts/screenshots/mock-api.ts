@@ -7,6 +7,7 @@
  */
 import type {
   BakaSubApi,
+  Batch,
   CoverageReport,
   EpisodeDetails,
   IpcResult,
@@ -336,6 +337,89 @@ const estimate: PreflightEstimate = {
   decision: 'needs-confirmation'
 }
 
+/**
+ * `?demo=batch`: a batch of eight episodes mid-way (two waiting for the go-ahead, one failed), to
+ * review the batch rows of the Queue by hand. Not used by the site screenshots.
+ */
+const DEMO_BATCH = new URLSearchParams(location.search).get('demo') === 'batch'
+const demoBatch: Batch = {
+  id: 'b-demo',
+  name: 'Starlight Courier',
+  kind: 'pipeline',
+  root: LIBRARY,
+  createdAt: ago(30),
+  total: 8,
+  counts: {},
+  state: 'active',
+  preflight: {
+    awaiting: 2,
+    toTranslate: 590,
+    repeated: 26,
+    cost: { low: 0.0761, high: 0.1142 },
+    approximate: true
+  }
+}
+if (DEMO_BATCH) {
+  const titles = [
+    'Night Mail',
+    'The Long Way Round',
+    'Sealed With Static',
+    'Lost in Transit',
+    'Signed, Sealed',
+    'Return Address',
+    'Dead Letter Office',
+    'Final Delivery'
+  ]
+  const status: Job['status'][] = [
+    'completed',
+    'completed',
+    'running',
+    'awaiting-confirmation',
+    'awaiting-confirmation',
+    'failed',
+    'queued',
+    'queued'
+  ]
+  jobs.push(
+    ...titles.map((title, i) => {
+      const n = 11 + i
+      const s = status[i]
+      const started = s === 'queued' ? null : ago(30 - i * 2)
+      return baseJob({
+        id: `b-${n}`,
+        batchId: demoBatch.id,
+        status: s,
+        step: s === 'running' ? 'translate' : s === 'awaiting-confirmation' ? 'preflight' : null,
+        source: `Starlight.Courier.S01E${n}.1080p.WEB-DL.mkv`,
+        media: mediaSummary(episodeN(n, title)),
+        createdAt: ago(30),
+        startedAt: started,
+        finishedAt: s === 'completed' || s === 'failed' ? ago(18 - i * 2) : null,
+        updatedAt: ago(s === 'awaiting-confirmation' ? 22 : 1),
+        progress:
+          s === 'running'
+            ? {
+                step: 'translate',
+                translation: { done: 120, total: 402, cached: 30 },
+                cost: 0.0071
+              }
+            : { step: null },
+        error: s === 'failed' ? { code: 'LLM_DAILY_LIMIT', message: 'free-models-per-day' } : null,
+        result:
+          s === 'completed'
+            ? {
+                outputs: [`${LIBRARY}/Starlight.Courier.S01E${n}.1080p.WEB-DL.pt-BR.mkv`],
+                warnings: [],
+                usage: usage(0.0219 + i * 0.002, 11)
+              }
+            : s === 'awaiting-confirmation'
+              ? { outputs: [], warnings: [], preflight: estimate }
+              : null
+      })
+    })
+  )
+}
+
 /** The lines with nothing to translate, behind "Show lines with nothing to translate". */
 const skippedEntries: CoverageReport['entries'] = Array.from({ length: 22 }, (_, i) => {
   const drawing = i < 14
@@ -535,8 +619,11 @@ const api: BakaSubApi = {
     plan: (() =>
       Promise.reject(new Error('not in the screenshots'))) as BakaSubApi['batches']['plan'],
     create: () => Promise.reject(new Error('not in the screenshots')),
-    list: () => ok([]),
-    get: () => Promise.reject(new Error('not in the screenshots')),
+    list: () => ok(DEMO_BATCH ? [demoBatch] : []),
+    get: (id) =>
+      DEMO_BATCH && id === demoBatch.id
+        ? ok(demoBatch)
+        : Promise.reject(new Error('not in the screenshots')),
     jobs: () => ok([]),
     cancel: () => Promise.reject(new Error('not in the screenshots')),
     remove: () => ok({ removed: true }),
