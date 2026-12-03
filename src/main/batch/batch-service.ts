@@ -12,8 +12,7 @@ import type {
   BatchPlanRequest,
   Job,
   JobCreateRequest,
-  JobStatus,
-  Range
+  JobStatus
 } from '../../shared/ipc-contract'
 import type { BatchRepository, BatchRow } from '../database/repositories/batch.repository'
 import { AppError } from '../errors'
@@ -30,6 +29,7 @@ import { MAX_USER_NOTES } from '../presets/preset.schema'
 import type { MkvToolnix } from '../media/mkvtoolnix-service'
 import { MEDIA_EXTENSIONS, SUBTITLE_EXTENSIONS, validateInputFile } from '../media/path-guard'
 import { planBatch, planMuxBatch } from './batch-planner'
+import { batchPreflight, type BatchEstimateItem } from './batch-preflight'
 import { mapPool } from './pool'
 
 /** Resolução dos itens (validação de caminho + lookup do TMDB por episódio) em paralelo. */
@@ -427,19 +427,18 @@ export class BatchService {
     }
   }
 
+  /** Total dos jobs que aguardam confirmação, cada fala repetida entre arquivos contada uma vez. */
   private async preflightTotals(id: string): Promise<Batch['preflight']> {
     const waiting = (await this.jobsOf(id)).filter((j) => j.status === 'awaiting-confirmation')
-    let cost: Range | null = { low: 0, high: 0 }
-    let toTranslate = 0
-    let approximate = false
+    const items: BatchEstimateItem[] = []
     for (const j of waiting) {
-      const e = j.result?.preflight
-      if (!e) continue
-      toTranslate += e.lines.toTranslate
-      approximate ||= e.approximate
-      cost = cost && e.cost ? sum(cost, e.cost) : null
+      const estimate = j.result?.preflight
+      if (!estimate) continue
+      // As chaves ficam só no artefato (grandes demais para `jobs:list`).
+      const repeats = (await this.deps.jobs.preflight(j.id).catch(() => null))?.repeats
+      items.push({ estimate, ...(repeats ? { repeats } : {}) })
     }
-    return { awaiting: waiting.length, toTranslate, cost, approximate }
+    return { awaiting: waiting.length, ...batchPreflight(items) }
   }
 
   private async toDto(r: BatchRow): Promise<Batch> {
@@ -459,10 +458,6 @@ export class BatchService {
       state: active ? 'active' : 'finished'
     }
   }
-}
-
-function sum(a: Range, b: Range): Range {
-  return { low: a.low + b.low, high: a.high + b.high }
 }
 
 function parse<T extends z.ZodType>(schema: T, raw: unknown): z.output<T> {

@@ -37,6 +37,12 @@ export interface Artifacts {
     prompt?: import('../../shared/ipc-contract').PromptSummary
     /** Falas de amostra da confirmação de custo (ausente em jobs anteriores a este campo). */
     sample?: import('../../shared/ipc-contract').PreflightSampleLine[]
+    /**
+     * Chaves de cache das falas que vão à IA, para o total do lote contar uma vez as repetidas
+     * entre arquivos (`batch/batch-preflight.ts`). Só jobs de lote que usam o cache, fora de nova
+     * tentativa de falas.
+     */
+    repeats?: RepeatKeys
   }
   /**
    * Preflight refeito a pedido da revisão (`jobs:set-memory`): a nova estimativa sempre para
@@ -135,4 +141,15 @@ export async function atomicCopy(src: string, finalPath: string): Promise<void> 
     await unlink(partial).catch(() => undefined)
     throw err
   }
+}
+
+/**
+ * Chave de cache das falas de um job sem cache: `group` é a chave do Job Memory sem o context
+ * hash (`cacheGroupKey`); `hashes[i]` (prefixo de 16 hex do context hash, colisão desprezível
+ * dentro de um lote) tem `tokens[i]` tokens no texto de origem.
+ */
+export interface RepeatKeys {
+  group: string
+  hashes: string[]
+  tokens: number[]
 }

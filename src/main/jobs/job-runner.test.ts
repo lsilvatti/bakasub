@@ -122,7 +122,8 @@ const runner = (): JobRunner =>
         preflightRuns++
         return {
           estimate: freeQuota ? { ...ESTIMATE, freeQuota } : ESTIMATE,
-          coverage: { totals: {} } as never
+          coverage: { totals: {} } as never,
+          misses: [{ hash: 'ab'.repeat(32), tokens: 7 }]
         }
       },
       autoConfirmBelowUsd: async () => threshold
@@ -394,7 +395,7 @@ describe('JobRunner', () => {
       ffmpeg: ffmpeg as unknown as StepDeps['ffmpeg'],
       translator: translator as unknown as SubtitleTranslator,
       preflight: {
-        run: async () => ({ estimate: ESTIMATE, coverage: { totals: {} } as never }),
+        run: async () => ({ estimate: ESTIMATE, coverage: { totals: {} } as never, misses: [] }),
         autoConfirmBelowUsd: async () => 0
       },
       log: { info }
@@ -644,6 +645,7 @@ describe('JobRunner', () => {
 
   it('arquivo de um lote: o limite vale para o total, então para e espera o lote', async () => {
     threshold = 0.05
+    const h = hooks()
     const r = await runner().run(
       {
         spec: pipeline({
@@ -653,11 +655,34 @@ describe('JobRunner', () => {
         artifacts: {},
         workDir
       },
-      hooks()
+      h
     )
     expect(r.status).toBe('awaiting-confirmation')
     expect(r.result.preflight?.decision).toBe('needs-confirmation')
     expect(translator.translate).not.toHaveBeenCalled()
+    // Chaves das falas para o total do lote contar as repetidas uma vez.
+    expect(h.saved.at(-1)?.preflight?.repeats).toMatchObject({
+      hashes: ['ab'.repeat(8)],
+      tokens: [7]
+    })
+  })
+
+  it("arquivo de lote com memory 'skip': sem chaves, cobrado por inteiro", async () => {
+    const h = hooks()
+    await runner().run(
+      {
+        spec: pipeline({
+          confirmBeforeTranslate: true,
+          deferConfirmToBatch: true,
+          memory: 'skip'
+        } as Partial<JobSpec>),
+        artifacts: {},
+        workDir
+      },
+      h
+    )
+    expect(h.saved.at(-1)?.preflight).toBeDefined()
+    expect(h.saved.at(-1)?.preflight?.repeats).toBeUndefined()
   })
 
   it('limite 0 (padrão): só custo zero segue sozinho', async () => {
@@ -667,7 +692,11 @@ describe('JobRunner', () => {
         ffmpeg: ffmpeg as unknown as StepDeps['ffmpeg'],
         translator: translator as unknown as SubtitleTranslator,
         preflight: {
-          run: async () => ({ estimate: { ...ESTIMATE, cost }, coverage: { totals: {} } as never }),
+          run: async () => ({
+            estimate: { ...ESTIMATE, cost },
+            coverage: { totals: {} } as never,
+            misses: []
+          }),
           autoConfirmBelowUsd: async () => 0
         }
       })
@@ -734,7 +763,7 @@ describe('JobRunner', () => {
       preflight: {
         run: async (input) => {
           calls.push(input.memory)
-          return { estimate: ESTIMATE, coverage: { totals: {} } as never }
+          return { estimate: ESTIMATE, coverage: { totals: {} } as never, misses: [] }
         },
         autoConfirmBelowUsd: async () => 0
       }

@@ -218,6 +218,26 @@ describe('Preflighter e translateDocument: mesma chave do Job Memory', () => {
     expect((await run('skip')).sample).toHaveLength(1)
   })
 
+  it('expõe hash e tokens das falas que vão à IA (total do lote)', async () => {
+    const run = (memoryMode?: 'skip'): ReturnType<Preflighter['run']> =>
+      pf().run({
+        doc,
+        format: srtFormat,
+        preset,
+        targetLang: 'pt-BR',
+        ...(memoryMode ? { memory: memoryMode } : {})
+      })
+    const cold = await run()
+    expect(cold.misses).toHaveLength(cold.estimate.lines.toTranslate)
+    expect(cold.misses[0].hash).toMatch(/^[0-9a-f]{64}$/)
+    expect(cold.misses[0].tokens).toBeGreaterThan(0)
+    // Determinístico: mesma chave a cada estimativa.
+    expect((await run()).misses).toEqual(cold.misses)
+    await translate()
+    expect((await run()).misses).toEqual([])
+    expect((await run('skip')).misses).toEqual(cold.misses)
+  })
+
   it("memory 'skip': 0 hits e o mesmo custo cheio de um cache vazio", async () => {
     const run = (memoryMode?: 'use' | 'skip'): ReturnType<Preflighter['run']> =>
       pf().run({

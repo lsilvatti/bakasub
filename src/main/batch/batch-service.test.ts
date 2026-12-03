@@ -331,6 +331,7 @@ describe('BatchService: estado agregado, cancel e remove', () => {
     expect(got.preflight).toEqual({
       awaiting: 2,
       toTranslate: 16,
+      repeated: 0,
       cost: { low: 0.2, high: 0.4 },
       approximate: false
     })
@@ -419,6 +420,36 @@ describe('BatchService: estado agregado, cancel e remove', () => {
       await pause(1, est(0))
       await pause(2, est(0))
       await until(async () => (await svc.get(b.id)).counts['awaiting-confirmation'] === 2)
+      await s.settleTotal((await svc.jobs(b.id))[1].id)
+      expect((await svc.get(b.id)).counts.queued).toBe(2)
+    })
+
+    it('fala repetida entre arquivos conta uma vez no total e no limite', async () => {
+      const s = withLimit(0.5)
+      const b = await create(s)
+      const keys = (from: number): object => ({
+        group: 'g',
+        hashes: Array.from({ length: 8 }, (_, i) => `h${from + i}`),
+        tokens: Array.from({ length: 8 }, () => 5)
+      })
+      const pauseWith = async (n: number, from: number): Promise<void> => {
+        await until(() => runs.length >= n)
+        const e = est(0.3)
+        await runs[n - 1].hooks.onArtifacts({
+          preflight: { estimate: e, coverage: {} as never, repeats: keys(from) as never }
+        })
+        runs[n - 1].resolve({
+          status: 'awaiting-confirmation',
+          result: { outputs: [], warnings: [], preflight: e }
+        })
+      }
+      await pauseWith(1, 0)
+      // 6 das 8 falas do 2º já vão à IA no 1º: 0,3 + 0,3 × 2/8 = 0,375, abaixo do limite.
+      await pauseWith(2, 2)
+      await until(async () => (await svc.get(b.id)).counts['awaiting-confirmation'] === 2)
+      const total = (await s.get(b.id)).preflight!
+      expect(total).toMatchObject({ awaiting: 2, toTranslate: 10, repeated: 6 })
+      expect(total.cost!.high).toBeCloseTo(0.375)
       await s.settleTotal((await svc.jobs(b.id))[1].id)
       expect((await svc.get(b.id)).counts.queued).toBe(2)
     })

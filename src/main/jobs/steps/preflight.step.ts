@@ -1,4 +1,5 @@
 import { preflightDecision } from '../../preflight/decision'
+import { cacheGroupKey } from '../warmup'
 import type { Step } from '../step-context'
 import { summarizePrompt } from './prompt-summary'
 import { translationInput } from './translation-input'
@@ -11,7 +12,7 @@ export const preflightStep: Step = async (ctx) => {
   const input = await translationInput(ctx)
   const reviewing = ctx.artifacts.reestimate === true
   const preconfirmed = ctx.artifacts.preconfirmed === true
-  const { estimate, coverage, sample } = await ctx.deps.preflight.run(
+  const { estimate, coverage, sample, misses } = await ctx.deps.preflight.run(
     {
       doc: input.doc,
       format: input.format,
@@ -40,6 +41,9 @@ export const preflightStep: Step = async (ctx) => {
       // `enough: false` is only decided with a known count.
       remaining: estimate.freeQuota!.remaining ?? 0
     })
+  // Só o total do lote usa as chaves; `cacheGroupKey` é `null` com `memory: 'skip'` (sem desconto).
+  const batched = 'deferConfirmToBatch' in ctx.spec && ctx.spec.deferConfirmToBatch === true
+  const group = batched && !input.retry ? cacheGroupKey(ctx.spec) : null
   ctx.artifacts.preflight = {
     estimate: {
       ...estimate,
@@ -50,7 +54,16 @@ export const preflightStep: Step = async (ctx) => {
     },
     coverage,
     prompt: summarizePrompt(input),
-    sample
+    sample,
+    ...(group
+      ? {
+          repeats: {
+            group,
+            hashes: misses.map((m) => m.hash.slice(0, 16)),
+            tokens: misses.map((m) => m.tokens)
+          }
+        }
+      : {})
   }
   delete ctx.artifacts.reestimate
   delete ctx.artifacts.preconfirmed

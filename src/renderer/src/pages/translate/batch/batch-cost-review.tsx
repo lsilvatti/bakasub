@@ -36,7 +36,7 @@ export function BatchCostReview({
 }): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const estimates = awaiting.flatMap((j) => j.result?.preflight ?? [])
-  const lines = totalLines(estimates)
+  const lines = totalLines(estimates, batch.preflight?.repeated ?? 0)
   const kind = totalKind(estimates)
   const already = lines.cached + lines.copies
   const total = batch.preflight?.cost
@@ -135,14 +135,25 @@ export function BatchCostReview({
   )
 }
 
-function totalLines(estimates: readonly PreflightEstimate[]): PreflightEstimate['lines'] {
+/**
+ * The lines of every file together: the ones another file of the batch already sends to the AI
+ * (`repeated`, from `Batch.preflight`) move from "to the AI" to their own part, so the parts still
+ * add up to the translatable lines.
+ */
+function totalLines(
+  estimates: readonly PreflightEstimate[],
+  repeated: number
+): PreflightEstimate['lines'] & { batchRepeats: number } {
   const sum = (of: (l: PreflightEstimate['lines']) => number): number =>
     estimates.reduce((n, e) => n + of(e.lines), 0)
+  const toTranslate = sum((l) => l.toTranslate)
+  const batchRepeats = Math.min(repeated, toTranslate)
   return {
     total: sum((l) => l.total),
     cached: sum((l) => l.cached),
     copies: sum((l) => l.copies),
-    toTranslate: sum((l) => l.toTranslate),
+    toTranslate: toTranslate - batchRepeats,
+    batchRepeats,
     chunks: sum((l) => l.chunks)
   }
 }

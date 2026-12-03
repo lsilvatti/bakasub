@@ -714,6 +714,8 @@ export const common: LocaleShape<typeof en> = {
       copies_other: '{{count, number}} repetidas',
       toAi_one: '{{count, number}} para a IA',
       toAi_other: '{{count, number}} para a IA',
+      batchRepeats_one: '{{count, number}} repetida no lote',
+      batchRepeats_other: '{{count, number}} repetidas no lote',
       changed_one: '{{count, number}} alterada pela limpeza',
       changed_other: '{{count, number}} alteradas pela limpeza'
     }
