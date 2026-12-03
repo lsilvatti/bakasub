@@ -690,6 +690,10 @@ export const common = {
     },
     list: 'Jobs',
     detail: 'Job details',
+    showAll_one: 'See the file',
+    showAll_other: 'See all {{count, number}} files',
+    batchAwaiting_one: '{{count, number}} to confirm',
+    batchAwaiting_other: '{{count, number}} to confirm',
     viewCost: 'See cost',
     columns: { episode: 'Episode', status: 'Status', lines: 'Lines', cost: 'Cost', time: 'Time' }
   },

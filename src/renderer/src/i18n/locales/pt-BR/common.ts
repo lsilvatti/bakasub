@@ -695,6 +695,10 @@ export const common: LocaleShape<typeof en> = {
     },
     list: 'Tarefas',
     detail: 'Detalhes da tarefa',
+    showAll_one: 'Ver o arquivo',
+    showAll_other: 'Ver os {{count, number}} arquivos',
+    batchAwaiting_one: '{{count, number}} para confirmar',
+    batchAwaiting_other: '{{count, number}} para confirmar',
     viewCost: 'Ver custo',
     columns: { episode: 'Episódio', status: 'Status', lines: 'Falas', cost: 'Custo', time: 'Tempo' }
   },

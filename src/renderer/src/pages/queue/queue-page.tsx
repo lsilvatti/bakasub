@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { BrushCleaning, Plus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -16,9 +16,13 @@ import {
   useJobs,
   type QueueFilter
 } from '@renderer/data/jobs'
+import { useBatches } from '@renderer/data/batches'
 import { errorMessage } from '@renderer/i18n/error-message'
+import { usePageState } from '@renderer/lib/page-state'
 import { cn } from '@renderer/lib/utils'
+import { BatchRow } from './batch-row'
 import { JobRow, ROW_BUTTON } from './job-row'
+import { batchView, queueEntries } from './queue-cells'
 
 /** Content width (px) from which the detail sits beside the list; narrower, it is a drawer. */
 const SIDE_BY_SIDE_MIN = 832
@@ -78,6 +82,17 @@ export function QueuePage(): React.JSX.Element {
   const navigate = useNavigate({ from: '/queue' })
   const [filter, setFilter] = useState<QueueFilter>('all')
   const list = jobs.filter((j) => matchesFilter(j, filter))
+  const entries = queueEntries(list)
+  const batches = useBatches()
+  // Only what the user chose; a batch never touched follows `batchView`'s default.
+  const [chosen, setChosen] = usePageState<Readonly<Record<string, 'closed' | 'all'>>>(
+    'queue.batchView',
+    {}
+  )
+  const choose = useCallback(
+    (id: string, view: 'closed' | 'all') => setChosen((m) => ({ ...m, [id]: view })),
+    [setChosen]
+  )
   const current = jobs.find((j) => j.id === selected)
   const select = useCallback(
     (id: string | undefined): void => void navigate({ search: { job: id }, replace: true }),
@@ -108,6 +123,8 @@ export function QueuePage(): React.JSX.Element {
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+  // The list beside the open detail: narrow, so rows show only what is needed.
+  const compact = !!current && wide
 
   const detail = current ? (
     <JobDetail
@@ -127,7 +144,7 @@ export function QueuePage(): React.JSX.Element {
       <section
         className={cn(
           'flex min-w-0 flex-col p-3',
-          current && wide ? 'w-[22rem] max-w-[45%] shrink-0' : 'flex-1'
+          compact ? 'w-[24rem] max-w-[45%] shrink-0' : 'flex-1'
         )}
       >
         <div className="flex max-h-full min-h-0 flex-col self-stretch overflow-hidden rounded-md border bg-card/92">
@@ -209,15 +226,63 @@ export function QueuePage(): React.JSX.Element {
                   </tr>
                 </thead>
                 <tbody onKeyDown={moveFocus}>
-                  {list.map((j) => (
-                    <JobRow
-                      key={j.id}
-                      job={j}
-                      selected={j.id === selected}
-                      onSelect={select}
-                      enter={arrived(j.id)}
-                    />
-                  ))}
+                  {entries.map((e) => {
+                    if (e.kind === 'job')
+                      return (
+                        <JobRow
+                          key={e.job.id}
+                          job={e.job}
+                          selected={e.job.id === selected}
+                          onSelect={select}
+                          enter={arrived(e.job.id)}
+                          compact={compact}
+                        />
+                      )
+                    const { view, shown, hidden } = batchView(e.jobs, chosen[e.id], selected)
+                    return (
+                      <Fragment key={e.id}>
+                        <BatchRow
+                          id={e.id}
+                          batch={batches.get(e.id)}
+                          jobs={jobs.filter((j) => j.batchId === e.id)}
+                          expanded={view !== 'closed'}
+                          onToggle={(id) => choose(id, view === 'closed' ? 'all' : 'closed')}
+                        />
+                        {shown.map((j) => (
+                          <JobRow
+                            key={j.id}
+                            job={j}
+                            nested
+                            compact={compact}
+                            selected={j.id === selected}
+                            onSelect={select}
+                            enter={arrived(j.id)}
+                          />
+                        ))}
+                        {hidden > 0 ? (
+                          <tr className="border-b">
+                            {/* One cell per column: a colspan would count the hidden ones. */}
+                            {COLUMNS.map(([key, cls], i) =>
+                              i === 0 ? (
+                                <td key={key} className="py-1 pr-3 pl-9">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-7 px-2 text-xs text-muted-foreground"
+                                    onClick={() => choose(e.id, 'all')}
+                                  >
+                                    {t('queue.showAll', { count: e.jobs.length })}
+                                  </Button>
+                                </td>
+                              ) : (
+                                <td key={key} className={cls} />
+                              )
+                            )}
+                          </tr>
+                        ) : null}
+                      </Fragment>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -227,7 +292,7 @@ export function QueuePage(): React.JSX.Element {
           )}
         </div>
       </section>
-      {current && wide ? (
+      {compact ? (
         <aside aria-label={t('queue.detail')} className="relative min-w-0 flex-1 overflow-y-auto">
           <div className="relative p-3">
             <div className="rounded-md border bg-card/92 p-4">

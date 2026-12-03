@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react'
+import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Job } from '@shared/ipc-contract'
 import { MiddleTruncate } from '@renderer/components/common/middle-truncate'
@@ -9,18 +9,9 @@ import { Progress } from '@renderer/components/ui/tabs'
 import { episodeCode } from '@renderer/lib/episode'
 import { baseName, formatInt, formatUsd } from '@renderer/lib/format'
 import { cn } from '@renderer/lib/utils'
+import { useNow } from './use-now'
 import { costOf, elapsedMs, formatElapsed, fractionOf, linesOf, UNKNOWN } from './queue-cells'
-
-/** Re-reads the clock every second, only while `active` (a running job's time keeps moving). */
-function useNow(active: boolean): number {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (!active) return
-    const id = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(id)
-  }, [active])
-  return now
-}
+import { displayStatus } from '@renderer/lib/job-status'
 
 function TimeCell({ job }: { job: Job }): React.JSX.Element {
   const now = useNow(job.status === 'running')
@@ -49,11 +40,17 @@ export const JobRow = memo(function JobRow({
   job,
   selected,
   onSelect,
-  enter = false
+  enter = false,
+  nested = false,
+  compact = false
 }: {
   job: Job
   selected: boolean
   onSelect: (id: string) => void
+  /** A file of an opened batch: indented under the batch row. */
+  nested?: boolean
+  /** The list sits beside the open detail: no "See cost" (the row opens it), less indent. */
+  compact?: boolean
   /** Created while the queue is open: the row fades in once (read at mount only). */
   enter?: boolean
 }): React.JSX.Element {
@@ -69,7 +66,8 @@ export const JobRow = memo(function JobRow({
   const lang = i18n.language
   const lines = linesOf(job)
   const cost = costOf(job)
-  const running = job.status === 'running'
+  const status = displayStatus(job)
+  const running = status === 'running'
   const fraction = running ? fractionOf(job) : undefined
   const media = job.media
   const headline = media
@@ -87,7 +85,12 @@ export const JobRow = memo(function JobRow({
         justDone && 'animate-row-done'
       )}
     >
-      <td className="min-w-0 overflow-hidden px-3 py-1">
+      <td
+        className={cn(
+          'min-w-0 overflow-hidden py-1 pr-3',
+          nested ? (compact ? 'pl-7' : 'pl-9') : 'pl-3'
+        )}
+      >
         <button
           type="button"
           {...{ [ROW_BUTTON]: '' }}
@@ -125,11 +128,11 @@ export const JobRow = memo(function JobRow({
       <td className="overflow-hidden px-2 py-1">
         <div className="grid min-w-0 gap-1">
           <div className="flex min-w-0 items-center gap-2">
-            <StatusPill status={job.status} />
+            <StatusPill status={status} />
             {running && job.progress.waiting ? (
               <WaitLabel waiting={job.progress.waiting} className="flex-1" />
             ) : null}
-            {job.status === 'awaiting-confirmation' ? (
+            {job.status === 'awaiting-confirmation' && !compact ? (
               <Button
                 size="sm"
                 className="h-6 px-2"

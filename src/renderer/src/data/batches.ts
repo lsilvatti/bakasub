@@ -131,6 +131,19 @@ export function useBatch(id: string | null): UseQueryResult<Batch> {
   })
 }
 
+/** Every batch, by id (names for the queue); refetched when a new batch shows up in the jobs. */
+export function useBatches(): ReadonlyMap<string, Batch> {
+  const jobs = useJobs().data ?? []
+  const ids = [...new Set(jobs.flatMap((j) => (j.batchId ? [j.batchId] : [])))].sort().join(',')
+  const q = useQuery({
+    queryKey: qk.batches.list(ids),
+    queryFn: () => unwrap(window.api.batches.list()),
+    enabled: ids !== '',
+    placeholderData: keepPreviousData
+  })
+  return new Map((q.data ?? []).map((b) => [b.id, b]))
+}
+
 export function useBatchAction(): UseMutationResult<
   Batch,
   Error,

@@ -43,7 +43,9 @@ export const qk = {
   batches: {
     plan: (kind: string, source: unknown) => ['batches', 'plan', kind, source] as const,
     /** `jobs`: the statuses of its jobs, so the counts and totals refetch as they change. */
-    detail: (id: string, jobs: string) => ['batches', 'detail', id, jobs] as const
+    detail: (id: string, jobs: string) => ['batches', 'detail', id, jobs] as const,
+    /** `ids`: the batches the jobs list points to, so a new batch is fetched when it appears. */
+    list: (ids: string) => ['batches', 'list', ids] as const
   },
   files: {
     inspect: (path: string) => ['files', 'inspect', path] as const,

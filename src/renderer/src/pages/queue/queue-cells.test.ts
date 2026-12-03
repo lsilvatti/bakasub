@@ -3,7 +3,15 @@ import { describe, expect, it } from 'vitest'
 import type { Job } from '@shared/ipc-contract'
 import { applyJobProgress } from '@renderer/data/jobs'
 import { qk } from '@renderer/data/query-keys'
-import { costOf, elapsedMs, formatElapsed, linesOf } from './queue-cells'
+import {
+  batchElapsedMs,
+  batchView,
+  costOf,
+  elapsedMs,
+  formatElapsed,
+  linesOf,
+  queueEntries
+} from './queue-cells'
 
 const job = (id: string, over: Partial<Job> = {}): Job => ({
   id,
@@ -67,5 +75,46 @@ describe('queue cells', () => {
     const [na, nb] = qc.getQueryData<Job[]>(qk.jobs.list())!
     expect(na).not.toBe(a)
     expect(nb).toBe(b)
+  })
+})
+
+describe('batches in the queue', () => {
+  const at = (min: number): string => new Date(Date.UTC(2026, 0, 1, 10, min)).toISOString()
+  const t0 = Date.parse(at(0))
+
+  it('groups the jobs of a batch where its first job is', () => {
+    const e = queueEntries([
+      job('a'),
+      job('b1', { batchId: 'B' }),
+      job('c'),
+      job('b2', { batchId: 'B' })
+    ])
+    expect(e.map((x) => (x.kind === 'job' ? x.job.id : x.jobs.map((j) => j.id).join('+')))).toEqual(
+      ['a', 'b1+b2', 'c']
+    )
+  })
+
+  it('time runs from the first start to the last end, or to now while a file runs', () => {
+    const done = job('d', { status: 'completed', startedAt: at(0), finishedAt: at(5) })
+    const later = job('l', { status: 'completed', startedAt: at(3), finishedAt: at(12) })
+    expect(batchElapsedMs([done, later, job('q')], 0)).toBe(12 * 60_000)
+    const run = job('r', { status: 'running', startedAt: at(4) })
+    expect(batchElapsedMs([done, run], t0 + 20 * 60_000)).toBe(20 * 60_000)
+    expect(batchElapsedMs([job('q')], t0)).toBeNull()
+  })
+
+  it('opens on the files that need the user; the choice and the selected file win', () => {
+    const jobs = [
+      job('ok', { status: 'completed' }),
+      job('ask', { status: 'awaiting-confirmation' }),
+      job('bad', { status: 'failed' })
+    ]
+    const ids = (v: ReturnType<typeof batchView>): string[] => v.shown.map((j) => j.id)
+    expect(ids(batchView(jobs, undefined, undefined))).toEqual(['ask', 'bad'])
+    expect(batchView(jobs, undefined, undefined).hidden).toBe(1)
+    expect(batchView([jobs[0]], undefined, undefined).view).toBe('closed')
+    expect(ids(batchView(jobs, 'closed', undefined))).toEqual([])
+    expect(batchView(jobs, 'closed', 'ok').view).toBe('all')
+    expect(batchView(jobs, undefined, 'ok').hidden).toBe(0)
   })
 })
