@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const local = join(root, '.local-server')
 
-for (const dir of ['data', 'config', 'media', 'output']) mkdirSync(join(local, dir), { recursive: true })
+for (const dir of ['data', 'config', 'media']) mkdirSync(join(local, dir), { recursive: true })
 
 // Not 8080: Steam, proxies and other dev servers often hold it on desktops.
 const port = process.env.BAKASUB_PORT ?? '21111'
@@ -77,7 +77,7 @@ try {
   // First build before `node --watch`, then the watcher rewrites the bundle on every change.
   await once(npx, ['vite', 'build', '--config', 'vite.server.config.mts'])
   run(npx, ['vite', 'build', '--config', 'vite.server.config.mts', '--watch'])
-  // data/, config/ (master key, auth.json), media/ and output/ all live under .local-server/.
+  // data/, config/ (master key, auth.json), and media/ all live under .local-server/.
   run(process.execPath, ['--watch', '--enable-source-maps', 'out/server/index.mjs', '--root', local])
   run(npx, ['vite', '--config', 'vite.web.config.mts']).on('exit', (code) => stop(code ?? 1))
   banner(`http://localhost:${webPort}`)

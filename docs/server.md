@@ -7,14 +7,14 @@
 ```sh
 npm run build:web               # typecheck + renderer build -> out/renderer (served at /)
 npm run build:server            # typecheck + vite SSR build -> out/server/index.mjs
-npm run start:server -- --root ./local   # ./local/{data,config,media,output}
+npm run start:server -- --root ./local   # ./local/{data,config,media}
 ```
 
 `vite.server.config.mts` bundles `src/server/index.ts` and every JS dependency as one ESM file. Only `SERVER_RUNTIME_PACKAGES` stay external, the ones that ship a binary (`@libsql/client`, `7zip-bin`): the bundle runs next to a `node_modules` holding just those (the Docker image copies them with `scripts/docker-runtime-modules.mjs`, ~13 MB) and the `drizzle/` folder. The bundle has no `electron`, `electron-log` or `electron-updater` import. `vite.web.config.mts` builds the same `out/renderer` as `electron-vite build` without the Electron main and preload.
 
 ### Run it locally
 
-Without Docker, `npm run dev:web` runs the server version on this machine with everything under `.local-server/` (`--root`: `data/`, `config/` for `master_key` and `auth.json`, plus `media/` and `output/` as the volumes). The video tools come from the `PATH`:
+Without Docker, `npm run dev:web` runs the server version on this machine with everything under `.local-server/` (`--root`: `data/`, `config/` for `master_key` and `auth.json`, plus `media/` as the volume). The video tools come from the `PATH`:
 
 It builds the server, then keeps `vite build --watch` and `node --watch` running so backend changes restart it, and serves the renderer with HMR on `http://localhost:5173` (`vite.web.config.mts`). The Vite dev server proxies `/api`, `/artwork` and `/healthz` to the backend on `:21111` (not 8080, often taken on desktops) without rewriting the Host, so the server's same-origin check still passes.
 
@@ -92,7 +92,7 @@ BakaSub is **single-tenant**: there are no per-user accounts or fine-grained rol
 - **Brute-force rate limiting:** login attempts (`10` / `5 min`) and API key attempts (`30` / `1 min`) per client return `429 Too Many Requests` with `Retry-After`. Each attempt is counted *before* the password or key is checked, so parallel requests cannot slip past the limit; a correct password or key clears the client's count. A client is an IPv4 address or an IPv6 `/64` prefix. At most `4` password checks (scrypt, 32 MiB each) run at once across all clients; the excess gets `429` with `Retry-After: 1`. Behind a reverse proxy, set `BAKASUB_TRUST_PROXY`: otherwise every client has the proxy's IP and shares one bucket.
 - **Host allowlist (DNS rebinding):** before any route, public ones and the static frontend included, the `Host` header must be an IP literal (v4, or v6 in brackets), `localhost`, a name without a dot (`nas`), a name ending in `.local`, `.lan`, `.home.arpa` or `.internal`, or one of `BAKASUB_ALLOWED_HOSTS` (exact match, case and trailing dot ignored, port ignored). Anything else, or no `Host`, gets `403 FORBIDDEN` (`http/allowed-host.ts`). Without it a site that re-points its own name at this server would pass the same-origin check below (its `Origin` matches its `Host`) and, from a browser on the LAN, skip the sign-in with method `none` or **Except on the local network**.
 - **Same-origin only:** the UI is served by the server itself, so there is no CORS. Requests carrying an `Origin` header must match the request's own origin (`Host`, and the scheme of the connection or of a proxy listed in `BAKASUB_TRUST_PROXY`); other origins, preflights included, and `Origin: null` fail with `403 FORBIDDEN` and get no `Access-Control-*` header. Clients without `Origin` (`curl`, Homepage's server-side fetch) are allowed.
-- **Filesystem confinement (mounted volumes):** the media roots are the mount points of `/proc/self/mountinfo` other than `/`, `/data`, `/config`, `/tmp`, `/app` and system trees (`files/mounted-volumes.ts`), so the folders declared as volumes are the ones offered, under the same path; with `--root`, its `media/` and `output/`. all paths sent to `dialog:*`, `media:probe`, `files:inspect`, `subtitles:search`, `jobs:create`, `jobs:start-preview`, `batches:plan`, and `batches:create` are resolved via `VolumeRoots.resolve` (`realpath`, no `..`, no symlinks escaping the roots) before execution; paths outside the configured roots return `422 INVALID_PATH` (`outside-roots`).
+- **Filesystem confinement (mounted volumes):** the media roots are the mount points of `/proc/self/mountinfo` other than `/`, `/data`, `/config`, `/tmp`, `/app` and system trees (`files/mounted-volumes.ts`), so the folders declared as volumes are the ones offered, under the same path; with `--root`, its `media/`. all paths sent to `dialog:*`, `media:probe`, `files:inspect`, `subtitles:search`, `jobs:create`, `jobs:start-preview`, `batches:plan`, and `batches:create` are resolved via `VolumeRoots.resolve` (`realpath`, no `..`, no symlinks escaping the roots) before execution; paths outside the configured roots return `422 INVALID_PATH` (`outside-roots`).
 
 ### Reverse proxy & TLS recommendation
 

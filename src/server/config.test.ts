@@ -33,7 +33,7 @@ describe('readServerConfig', () => {
     expect(c.paths.root).toBe('/work/local/data')
     expect(c.paths.database).toBe('/work/local/data/bakasub.db')
     expect(c.paths.config).toBe('/work/local/config')
-    expect(c.mediaDirs).toEqual(['/work/local/media', '/work/local/output'])
+    expect(c.mediaDirs).toEqual(['/work/local/media'])
   })
 
   it('reads every override; relative paths resolve against the cwd', () => {

@@ -57,7 +57,6 @@ docker run -d \
   -v bakasub_data:/data \
   -v bakasub_config:/config \
   -v /path/to/media:/media \
-  -v /path/to/output:/output \
   ghcr.io/lsilvatti/bakasub:latest
 ```
 
@@ -102,10 +101,10 @@ SQLite runs in **WAL mode** (`journal_mode = WAL` with `-wal` and `-shm` files).
 
 ### Permissions
 
-The container runs as `bakasub` (`UID 1000`, `GID 1000`). If you bind-mount host directories instead of a named Docker volume, ensure UID/GID `1000` can write to `/data` and `/config` (and `/output`, plus `/media` if writing outputs next to source videos):
+The container runs as `bakasub` (`UID 1000`, `GID 1000`). If you bind-mount host directories instead of a named Docker volume, ensure UID/GID `1000` can write to `/data`, `/config` and the media folders (subtitles are saved next to each video and muxing replaces it):
 
 ```sh
-chown -R 1000:1000 /path/to/bakasub-data /path/to/output
+chown -R 1000:1000 /path/to/bakasub-data /path/to/media
 ```
 
 ---

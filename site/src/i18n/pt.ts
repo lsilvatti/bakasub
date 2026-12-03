@@ -193,7 +193,7 @@ export const pt = {
   'docker.specs.user.value': 'Executa sem root, como UID/GID 1000:1000.',
   'docker.volumesTitle': 'Volumes',
   'docker.volumesLead':
-    'Mantenha /data em disco local. Apenas /media e /output devem apontar para compartilhamentos de rede.',
+    'Mantenha /data em disco local. Só as pastas de mídia podem apontar para compartilhamentos de rede.',
   'docker.volumes.colPath': 'Pasta no container',
   'docker.volumes.colPurpose': 'Função',
   'docker.volumes.colNotes': 'Observações',
@@ -206,9 +206,7 @@ export const pt = {
     'Use um volume nomeado ou uma pasta, separado do /data, e faça backup.',
   'docker.volumes.media.purpose': 'Vídeos e legendas de origem',
   'docker.volumes.media.notes':
-    'Toda pasta montada aparece no navegador de arquivos com o mesmo caminho. Monte como :ro se todas as saídas forem para /output.',
-  'docker.volumes.output.purpose': 'Legendas traduzidas e MKVs com mux',
-  'docker.volumes.output.notes': 'Precisa de permissão de escrita para UID/GID 1000.',
+    'Toda pasta montada aparece no navegador de arquivos com o mesmo caminho. Precisa de permissão de escrita para UID/GID 1000: as legendas são salvas ao lado de cada vídeo e o mux substitui o vídeo.',
   'docker.installTitle': 'Instalação e execução',
   'docker.installLead':
     'O Docker Compose é recomendado. Nenhuma variável de ambiente é obrigatória.',

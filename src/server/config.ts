@@ -118,7 +118,7 @@ export function serverPaths(dataDir: string, configDir: string, migrations: stri
 /**
  * Reads the server configuration. `appRoot` is the folder that holds `drizzle/` (the package
  * root); `BAKASUB_MIGRATIONS_DIR` overrides it. `root` (the `--root` flag) moves `/data`,
- * `/config`, `/media` and `/output` under one folder.
+ * `/config` and `/media` under one folder.
  */
 export function readServerConfig(
   env: NodeJS.ProcessEnv,
@@ -136,7 +136,7 @@ export function readServerConfig(
     trustProxy: trustProxy(env),
     allowedHosts: allowedHosts(env),
     logLevel: logLevel(env),
-    mediaDirs: root ? [under('media'), under('output')] : null,
+    mediaDirs: root ? [under('media')] : null,
     webDir: abs(env['BAKASUB_WEB_DIR']?.trim() || join(o.appRoot, 'out', 'renderer'))
   }
 }

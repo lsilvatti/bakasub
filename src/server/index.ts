@@ -9,7 +9,7 @@ import { readServerConfig } from './config'
  * Entry point of the headless server (`node out/server/index.mjs`). Built next to the desktop
  * bundles; the package root (`drizzle/`, `package.json`) is two levels up.
  *
- * `--root <dir>` puts `data/`, `config/`, `media/` and `output/` under one folder, to run it
+ * `--root <dir>` puts `data/`, `config/` and `media/` under one folder, to run it
  * outside the container (`npm run dev:web`).
  */
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')

@@ -20,7 +20,7 @@ const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 
 /**
  * The folders the web UI may browse and pick from (the volumes mounted into the container, e.g. `/media` and
- * `/output`). Every path is resolved with `realpath` before the check, so `..` segments and
+ * `/anime`). Every path is resolved with `realpath` before the check, so `..` segments and
  * symlinks that point outside the roots are refused, not followed.
  */
 export class VolumeRoots {

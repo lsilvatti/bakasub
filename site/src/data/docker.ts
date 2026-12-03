@@ -28,9 +28,9 @@ export const COMPOSE_YAML = `services:
       # Keep it apart from /data.
       - bakasub_config:/config
       # Your media folders: every folder mounted here appears in the web UI under the same path.
-      # Add :ro to /media if you always write outputs to /output.
+      # Keep them writable (no :ro): subtitles are saved next to each video and muxing replaces
+      # the video itself.
       - ./media:/media
-      - ./output:/output
     # No environment is required. On first access the web UI asks for the setup code
     # (docker logs bakasub) and how to sign in; change it later in Settings → Keys.
     # environment:
@@ -57,7 +57,6 @@ export const DOCKER_RUN_CMD = `docker run -d \\
   -v bakasub_data:/data \\
   -v bakasub_config:/config \\
   -v /path/to/media:/media \\
-  -v /path/to/output:/output \\
   ghcr.io/lsilvatti/bakasub:latest`
 
 export const SIGNIN_RESET_CMD = `docker exec bakasub rm /config/auth.json
@@ -117,12 +116,7 @@ export const dockerVolumes: readonly DockerVolumeRow[] = [
     purpose: 'docker.volumes.config.purpose',
     notes: 'docker.volumes.config.notes'
   },
-  { path: '/media', purpose: 'docker.volumes.media.purpose', notes: 'docker.volumes.media.notes' },
-  {
-    path: '/output',
-    purpose: 'docker.volumes.output.purpose',
-    notes: 'docker.volumes.output.notes'
-  }
+  { path: '/media', purpose: 'docker.volumes.media.purpose', notes: 'docker.volumes.media.notes' }
 ]
 
 export interface DockerEnvRow {

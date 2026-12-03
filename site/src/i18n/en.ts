@@ -191,7 +191,7 @@ export const en = {
   'docker.specs.user.value': 'Runs as non-root UID/GID 1000:1000.',
   'docker.volumesTitle': 'Volumes',
   'docker.volumesLead':
-    'Keep /data on a local disk. Only /media and /output should point to network shares.',
+    'Keep /data on a local disk. Only the media folders may point to network shares.',
   'docker.volumes.colPath': 'Container path',
   'docker.volumes.colPurpose': 'Purpose',
   'docker.volumes.colNotes': 'Notes',
@@ -203,9 +203,7 @@ export const en = {
     'Use a named volume or folder, kept apart from /data, and back it up.',
   'docker.volumes.media.purpose': 'Source videos and subtitles',
   'docker.volumes.media.notes':
-    'Any folder you mount appears in the file browser under the same path. Mount :ro if all outputs go to /output.',
-  'docker.volumes.output.purpose': 'Translated subtitle files and muxed MKVs',
-  'docker.volumes.output.notes': 'Must be writable by UID/GID 1000.',
+    'Any folder you mount appears in the file browser under the same path. Must be writable by UID/GID 1000: subtitles are saved next to each video and muxing replaces it.',
   'docker.installTitle': 'Install and run',
   'docker.installLead': 'Docker Compose is recommended. No environment variable is required.',
   'docker.composeStep1': '1. Save docker-compose.yml with your media and output folders.',
