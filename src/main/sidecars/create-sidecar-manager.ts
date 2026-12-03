@@ -26,6 +26,8 @@ export interface SidecarModuleOptions {
   arch?: string
   /** `system` = só as ferramentas instaladas, sem download (servidor). Padrão `managed`. */
   mode?: SidecarMode
+  /** Dev `--no-sidecar`: ignora as ferramentas do sistema, para testar o download. */
+  ignoreSystemTools?: boolean
   /** Ambiente em que as ferramentas do sistema são procuradas (`PATH`). */
   env?: NodeJS.ProcessEnv
 }
@@ -41,7 +43,13 @@ export function createSidecarModule(o: SidecarModuleOptions): {
   const platform = o.platform ?? process.platform
   const runner = new ProcessRunner(o.log)
   const inspector = new ToolInspector(runner, o.log)
-  const system = new SystemToolDetector({ platform, env, inspector, log: o.log })
+  const system = new SystemToolDetector({
+    platform,
+    env,
+    inspector,
+    log: o.log,
+    ignoreInstalled: o.ignoreSystemTools
+  })
 
   if (mode === 'system') {
     o.log.info('ferramentas de vídeo: modo system (só as instaladas no sistema, sem download)')

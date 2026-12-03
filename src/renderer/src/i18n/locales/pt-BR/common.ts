@@ -168,6 +168,19 @@ export const common: LocaleShape<typeof en> = {
       installing: 'Instalando…',
       declined: 'Instalação cancelada. Você pode instalar depois em Configurações.',
       offline: 'A lista de ferramentas não foi atualizada. Sem conexão, a instalação pode falhar.',
+      ffmpeg: {
+        option: 'Incluir o ffmpeg',
+        hint: 'Só é necessário para extrair legendas de vídeos MP4.'
+      },
+      confirm: {
+        title: 'Baixar as ferramentas de vídeo?',
+        body: 'Cada arquivo tem o SHA-256 conferido antes de ser instalado.',
+        tool: 'Ferramenta',
+        version: 'Versão',
+        from: 'Origem',
+        folder: 'Instaladas em',
+        accept: 'Baixar e instalar'
+      },
       phase: {
         downloading: 'Baixando',
         extracting: 'Descompactando',
@@ -1042,6 +1055,11 @@ export const common: LocaleShape<typeof en> = {
       accessSaving: 'Salvando…',
       accessSaved: 'Acesso salvo.',
       accessLoadError: 'Não foi possível carregar as configurações de acesso. Recarregue a página.',
+      signOutOthers: 'Desconectar os outros navegadores',
+      signOutOthersPending: 'Desconectando…',
+      signOutOthersHint:
+        'Encerra a sessão em todos os outros navegadores, mesmo depois de reiniciar o servidor. Este navegador continua conectado.',
+      signOutOthersDone: 'Outros navegadores desconectados.',
       dashboard: 'Chave de API para leitura',
       dashboardHint:
         'Acesso somente leitura para painéis como o Homepage. Não controla traduções nem configurações.',
@@ -1566,6 +1584,8 @@ export const common: LocaleShape<typeof en> = {
     setup: {
       title: 'Configurar o acesso',
       body: 'Escolha como os navegadores entram no BakaSub. Dá para mudar depois em Configurações → Chaves.',
+      code: 'Código de configuração',
+      codeHint: 'Aparece no log do servidor ao iniciar (docker logs bakasub).',
       submit: 'Salvar e continuar',
       submitting: 'Salvando…'
     },
@@ -1579,12 +1599,14 @@ export const common: LocaleShape<typeof en> = {
       requiredAlways: 'Sempre',
       requiredExceptLocal: 'Exceto na rede local',
       localProxyHint:
-        'Atrás de um proxy reverso, defina BAKASUB_TRUST_PROXY, senão todo visitante conta como local.',
+        'Não é seguro atrás de um proxy reverso, a menos que ele esteja em BAKASUB_TRUST_PROXY.',
       newPassword: 'Nova senha',
       keepPassword: 'Deixe em branco para manter a senha atual.',
       passwordHint: 'Pelo menos {{min, number}} caracteres.',
       confirmPassword: 'Confirme a senha',
-      mismatch: 'As senhas não são iguais.'
+      mismatch: 'As senhas não são iguais.',
+      currentPassword: 'Senha atual',
+      wrongCurrentPassword: 'Senha incorreta. Digite a que você usa para entrar.'
     },
     logout: 'Sair'
   }

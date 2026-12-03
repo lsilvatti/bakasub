@@ -1,6 +1,7 @@
 import { remote } from '../config/remote'
 import { AppError } from '../errors'
 import type {
+  SidecarDownloadPlan,
   SidecarInstallFailure,
   SidecarInstallResult,
   SidecarLoss,
@@ -203,9 +204,15 @@ export class SidecarManager implements VideoToolManager {
     }
   }
 
+  /** What `install` would download for these tools; empty when they are all current. */
+  async plan(requested: string[]): Promise<SidecarDownloadPlan> {
+    const { data: manifest } = await this.loadManifest()
+    return this.describe(await this.pendingUnits(manifest, requested))
+  }
+
   /**
-   * Instala ferramentas pedidas. Passa SEMPRE pelo ConsentGate (diálogo nativo no Main):
-   * o renderer não consegue disparar download sem aceite explícito do usuário.
+   * Instala ferramentas pedidas. Passa SEMPRE pelo ConsentGate: no desktop o aceite foi dado na
+   * própria UI (`sidecars:plan`); no servidor o gate recusa.
    */
   async install(requested: string[]): Promise<SidecarInstallResult> {
     if (this.active) throw new AppError('SIDECAR_BUSY', 'Já existe uma instalação em andamento')
@@ -213,29 +220,10 @@ export class SidecarManager implements VideoToolManager {
     this.active = ctrl
     try {
       const { data: manifest } = await this.loadManifest()
-      const statuses = await this.inspectTools(manifest)
-      const pending = [...new Set(requested)].filter((name) => {
-        const status = statuses.find((t) => t.name === name)
-        if (!status || !manifest.tools.some((t) => t.name === name))
-          throw new AppError('UNKNOWN_TOOL', `Ferramenta desconhecida: ${name}`)
-        if (status.state === 'unsupported') {
-          throw new AppError(
-            'UNSUPPORTED_PLATFORM',
-            `${name} não tem build para ${this.d.platform}/${this.d.arch}`
-          )
-        }
-        return status.state !== 'ok'
-      })
-      if (pending.length === 0) return { outcome: 'installed', tools: [] }
+      const units = await this.pendingUnits(manifest, requested)
+      if (units.length === 0) return { outcome: 'installed', tools: [] }
 
-      const units = this.planUnits(manifest, pending)
-      const accepted = await this.d.consent.confirmDownload({
-        installDir: this.d.dirs.root,
-        items: units.map((u) => ({
-          tools: u.tools.map((t) => ({ name: t.name, version: t.version })),
-          host: new URL(u.url).host
-        }))
-      })
+      const accepted = await this.d.consent.confirmDownload(this.describe(units))
       if (!accepted) return { outcome: 'declined' }
 
       // Cada unidade é independente: a falha de uma não impede as demais.
@@ -307,6 +295,37 @@ export class SidecarManager implements VideoToolManager {
    * irmãs entram mesmo sem terem sido pedidas (ex.: já vêm do sistema): o diretório do artefato é
    * um só, e uma cópia podada sem elas quebraria quem o usasse depois.
    */
+  /** Archives to fetch for the requested tools that are not current yet. */
+  private async pendingUnits(
+    manifest: SidecarManifest,
+    requested: string[]
+  ): Promise<InstallUnit[]> {
+    const statuses = await this.inspectTools(manifest)
+    const pending = [...new Set(requested)].filter((name) => {
+      const status = statuses.find((t) => t.name === name)
+      if (!status || !manifest.tools.some((t) => t.name === name))
+        throw new AppError('UNKNOWN_TOOL', `Ferramenta desconhecida: ${name}`)
+      if (status.state === 'unsupported') {
+        throw new AppError(
+          'UNSUPPORTED_PLATFORM',
+          `${name} não tem build para ${this.d.platform}/${this.d.arch}`
+        )
+      }
+      return status.state !== 'ok'
+    })
+    return pending.length === 0 ? [] : this.planUnits(manifest, pending)
+  }
+
+  private describe(units: InstallUnit[]): SidecarDownloadPlan {
+    return {
+      installDir: this.d.dirs.root,
+      items: units.map((u) => ({
+        tools: u.tools.map((t) => ({ name: t.name, version: t.version })),
+        host: new URL(u.url).host
+      }))
+    }
+  }
+
   private planUnits(manifest: SidecarManifest, names: string[]): InstallUnit[] {
     const bySha = new Map<string, InstallUnit>()
     for (const name of names) {

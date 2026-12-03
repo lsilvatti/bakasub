@@ -11,7 +11,7 @@ export function memoryAccess(
     username: 'admin',
     password: 'password123'
   }
-): AuthAccess & { password: string | null } {
+): AuthAccess & { password: string | null; notBefore: number } {
   let settings: AuthSettings | null = initial
     ? { method: initial.method, required: initial.required, username: initial.username }
     : null
@@ -20,6 +20,11 @@ export function memoryAccess(
     sessionSecret: randomBytes(32).toString('base64url'),
     settings: () => settings,
     credentialStamp: () => `${settings?.method}|${settings?.username}|${state.password ?? ''}`,
+    notBefore: 0,
+    sessionsNotBefore: () => state.notBefore,
+    signOutEverywhere: async (at: number): Promise<void> => {
+      state.notBefore = Math.max(at, state.notBefore)
+    },
     update: async (u: AuthUpdate): Promise<void> => {
       const username = u.username ?? settings?.username ?? null
       let password = username === settings?.username ? state.password : null

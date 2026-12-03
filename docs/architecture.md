@@ -32,7 +32,7 @@ src/
     events/        EventBus: push events emitted by the modules, consumed by each transport
     platform/      Electron implementations of the ports (FilePicker, ExternalOpener)
     logging/       host-agnostic scoped logger + sink; electron-log sink for the desktop
-    services/      shutdown-coordinator, app-info, app-update, native consent dialog
+    services/      shutdown-coordinator, app-info, app-update, UI language, sidecar consent gate
     sidecars/      sidecar module (no `electron` dependency, testable in plain Node)
     parsers/       subtitle parsing: decoder, common AST, SRT, ASS/SSA, WebVTT, segmentation, coverage (pure, testable)
     llm/           OpenRouter client (SSE), model catalog, chunking, prompts, retries, translateDocument
@@ -115,7 +115,7 @@ So a dev build and the installed app can run at the same time without sharing th
 
 ffmpeg and mkvtoolnix are **not bundled**. A recent enough copy installed on the system (`PATH`) is used first; ffmpeg is optional (only MP4 subtitle extraction uses it). For downloads the app reads [`manifests/sidecar.json`](../manifests/sidecar.json) from this repository (via `raw.githubusercontent.com`): URL, SHA-256, archive type and binary path per `tool × platform × arch`.
 
-- Never downloads automatically: `sidecars:install` requires a native dialog in the Main Process (default button: Cancel), which a compromised renderer cannot approve.
+- Never downloads automatically: the app first shows what `sidecars:plan` would fetch (tools, versions, servers, folder) in an in-app confirmation, and only then calls `sidecars:install`.
 - Streaming download with on-the-fly SHA-256, HTTP Range resume and exponential-backoff retry; a hash mismatch discards the file.
 - Every binary is executed (`--version`) before being recorded in `bin/installed.json`; system binaries are probed at every launch.
 - All external CLI execution goes through `ProcessRunner` (timeout, SIGTERM→SIGKILL, stderr captured to the log, tracked for shutdown).

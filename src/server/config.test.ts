@@ -17,7 +17,13 @@ describe('readServerConfig', () => {
       config: '/config',
       migrations: '/app/drizzle'
     })
-    expect(c).toMatchObject({ host: '127.0.0.1', port: 8080, trustProxy: [], mediaDirs: null })
+    expect(c).toMatchObject({
+      host: '127.0.0.1',
+      port: 8080,
+      trustProxy: [],
+      allowedHosts: [],
+      mediaDirs: null
+    })
     expect(c.logLevel).toBe('info')
     expect(c.webDir).toBe('/app/out/renderer')
   })
@@ -36,6 +42,7 @@ describe('readServerConfig', () => {
       BAKASUB_HOST: '0.0.0.0',
       BAKASUB_PORT: '9000',
       BAKASUB_TRUST_PROXY: ' 172.18.0.0/16 , 10.0.0.1,fd00::/8 ',
+      BAKASUB_ALLOWED_HOSTS: ' BakaSub.Example.com ,media.example.org.',
       BAKASUB_LOG_LEVEL: 'debug',
       BAKASUB_WEB_DIR: 'ui'
     })
@@ -44,6 +51,7 @@ describe('readServerConfig', () => {
       host: '0.0.0.0',
       port: 9000,
       trustProxy: ['172.18.0.0/16', '10.0.0.1', 'fd00::/8'],
+      allowedHosts: ['bakasub.example.com', 'media.example.org'],
       webDir: '/work/ui'
     })
     expect(c.logLevel).toBe('debug')
@@ -65,5 +73,7 @@ describe('readServerConfig', () => {
     expect(() => read({ BAKASUB_LOG_LEVEL: 'trace' })).toThrow(/BAKASUB_LOG_LEVEL/)
     for (const bad of ['proxy', '10.0.0.0/33', 'fd00::/129', '10.0.0.0/8/1', '10.0.0.0/x'])
       expect(() => read({ BAKASUB_TRUST_PROXY: bad })).toThrow(/BAKASUB_TRUST_PROXY/)
+    for (const bad of ['https://bakasub.example.com', 'bakasub.example.com:443', '*.example.com'])
+      expect(() => read({ BAKASUB_ALLOWED_HOSTS: bad })).toThrow(/BAKASUB_ALLOWED_HOSTS/)
   })
 })

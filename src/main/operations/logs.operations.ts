@@ -6,7 +6,7 @@ import { readLogTail, readLogsForExport } from '../logging/log-files'
 import { RateLimiter } from '../logging/log-stream'
 import { redactor } from '../logging/secrets'
 import { dialogText } from '../services/dialog-texts'
-import type { ConsentLanguage } from '../services/sidecar-consent-text'
+import type { UiLanguage } from '../services/ui-language'
 import { defineOperation, type AnyOperation } from './operation'
 import type { ExternalOpener } from './ports'
 
@@ -39,7 +39,7 @@ export async function exportLogsText(logs: Pick<LogAccess, 'file' | 'keep'>): Pr
 export function logOperations(deps: {
   logs: LogAccess
   opener: Pick<ExternalOpener, 'openPath'>
-  language: () => Promise<ConsentLanguage>
+  language: () => Promise<UiLanguage>
 }): AnyOperation[] {
   const { logs } = deps
   // A render loop throwing on every frame must not fill the disk.

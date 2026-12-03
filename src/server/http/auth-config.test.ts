@@ -57,6 +57,23 @@ describe('AuthConfigStore', () => {
     expect(await reopened.verify('root', 'password123')).toBe(false)
   })
 
+  it('saves "sign out everywhere" and reads files written before it', async () => {
+    const { store } = await AuthConfigStore.open(file)
+    expect(store.sessionsNotBefore()).toBe(0)
+    const legacy = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
+    delete legacy.sessionsNotBefore
+    writeFileSync(file, JSON.stringify(legacy))
+    const { store: old } = await AuthConfigStore.open(file)
+    expect(old.sessionsNotBefore()).toBe(0)
+
+    await old.signOutEverywhere(1_700_000_000_000)
+    // Never moves back: a clock that went backwards must not revive older sessions.
+    await old.signOutEverywhere(1_600_000_000_000)
+    const { store: reopened } = await AuthConfigStore.open(file)
+    expect(reopened.sessionsNotBefore()).toBe(1_700_000_000_000)
+    expect(reopened.sessionSecret).toBe(store.sessionSecret)
+  })
+
   it('keeps the password when only the method changes, and drops it with a new user', async () => {
     const { store } = await AuthConfigStore.open(file)
     await store.update({

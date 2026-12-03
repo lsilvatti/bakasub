@@ -17,6 +17,7 @@ import type {
 import { App } from '@renderer/app/app'
 import { createAppRouter } from '@renderer/app/router'
 import { JobResult } from '@renderer/components/jobs/job-result'
+import { answerToolDownload } from '@renderer/test/tool-download'
 import { installFakeApi, ok } from '@renderer/test/fake-api'
 import { onboardedSettings } from '@renderer/test/fixtures'
 
@@ -159,6 +160,7 @@ describe('Extract from an MP4', () => {
     expect(await screen.findByText(NEEDS_FFMPEG)).toBeTruthy()
     expect(button('Extract').disabled).toBe(true)
     await userEvent.click(button('Download ffmpeg'))
+    await answerToolDownload()
     expect(install).toHaveBeenCalledWith(['ffmpeg'])
     await waitFor(() => expect(button('Extract').disabled).toBe(false))
     expect(screen.queryByText(NEEDS_FFMPEG)).toBeNull()
@@ -230,6 +232,7 @@ describe('Translate an MP4', () => {
     expect(screen.getByText(EXTRACTION)).toBeTruthy()
     expect(button('Continue').disabled).toBe(true)
     await userEvent.click(button('Download ffmpeg'))
+    await answerToolDownload()
     await waitFor(() => expect(button('Continue').disabled).toBe(false))
   })
 
@@ -269,6 +272,7 @@ describe('Several MP4 files', () => {
     expect(screen.getByText(EXTRACTION)).toBeTruthy()
     expect(button('Continue').disabled).toBe(true)
     await userEvent.click(button('Download ffmpeg'))
+    await answerToolDownload()
     await waitFor(() => expect(button('Continue').disabled).toBe(false))
   })
 
@@ -333,6 +337,7 @@ describe('The result of an MP4 job', () => {
       })
     )
     await userEvent.click(await screen.findByRole('button', { name: 'Download ffmpeg' }))
+    await answerToolDownload()
     expect(install).toHaveBeenCalledWith(['ffmpeg'])
   })
 })

@@ -85,7 +85,7 @@ describe('createHttpServer', () => {
   it('serves /healthz and a JSON 404 elsewhere', async () => {
     const app = server()
     const health = await app.inject({ method: 'GET', url: '/healthz' })
-    expect(health.json()).toEqual({ status: 'ok', version: '1.2.3' })
+    expect(health.json()).toEqual({ status: 'ok' })
     const missing = await app.inject({ method: 'GET', url: '/nothing' })
     expect([missing.statusCode, missing.json().ok]).toEqual([404, false])
     const broken = await app.inject({

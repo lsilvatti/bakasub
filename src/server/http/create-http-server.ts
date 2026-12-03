@@ -15,6 +15,7 @@ import {
   type IpcResult
 } from '../../shared/ipc-contract'
 import { EventStreams } from './event-stream'
+import { createHostPolicy } from './allowed-host'
 import { registerAuth, type AuthOptions } from './auth'
 import type { ReadRouteRegistry } from './read-route-registry'
 
@@ -33,10 +34,16 @@ export interface HttpServerOptions {
   auth?: AuthOptions
   heartbeatMs?: number
   /**
-   * `BAKASUB_TRUST_PROXY`: proxies whose `X-Forwarded-For` sets `req.ip` (rate limiting).
-   * Empty = trust none, `req.ip` is the socket peer.
+   * `BAKASUB_TRUST_PROXY`: proxies whose `X-Forwarded-For` sets `req.ip` (rate limiting, local
+   * network check). Empty = trust none, `req.ip` is the socket peer, and a forwarding header
+   * turns the local network exception off (`registerAuth`).
    */
   trustProxy?: string[]
+  /**
+   * `BAKASUB_ALLOWED_HOSTS`: extra `Host` names accepted (a reverse proxy's domain). IPs,
+   * `localhost`, dotless names and home suffixes are always accepted (`allowed-host.ts`).
+   */
+  allowedHosts?: string[]
   /** Versioned read-only routes mounted under `/api/v1` via `ReadRouteRegistry`. */
   readRoutes?: ReadRouteRegistry
   /** Extra routes (web UI, volume browser, artwork), registered after the API. */
@@ -117,14 +124,21 @@ export function createHttpServer(o: HttpServerOptions): FastifyInstance {
     reply.status(404).send(failure('INVALID_INPUT', `Not found: ${req.method} ${req.url}`))
   )
 
+  // DNS rebinding: before any route, public ones and the static frontend included.
+  const hostAllowed = createHostPolicy(o.allowedHosts)
+  app.addHook('onRequest', async (req, reply) => {
+    if (!hostAllowed(req.headers.host)) {
+      o.log.warn(`rejected Host header: ${JSON.stringify(req.headers.host ?? null)}`)
+      return reply.status(403).send(failure('FORBIDDEN', 'Host not allowed'))
+    }
+  })
+
   const api = app.withTypeProvider<ZodTypeProvider>()
 
-  if (o.auth) registerAuth(app, o.auth)
+  if (o.auth) registerAuth(app, o.auth, { trustProxy: o.trustProxy, log: o.log })
 
-  api.get('/healthz', { config: { auth: 'public' } }, () => ({
-    status: 'ok' as const,
-    version: o.version
-  }))
+  // Liveness only: the version stays out of anonymous responses (it is on `/api/v1/health`).
+  api.get('/healthz', { config: { auth: 'public' } }, () => ({ status: 'ok' as const }))
 
   api.post(
     '/api/invoke/:channel',

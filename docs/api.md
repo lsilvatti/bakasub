@@ -10,8 +10,8 @@ No endpoint under `/api/v1` creates, modifies, or cancels jobs.
 - Pass the read-only dashboard API key (`bsk_…`), generated and rotated in **Settings → Keys**, in either:
   - `x-api-key: <key>` (recommended for Homepage)
   - `Authorization: Bearer <key>`
-- The web sign-in cookie (`bakasub_session`) is also accepted on `/api/v1/*`, whereas the read-only API key is rejected (`403 FORBIDDEN`) on UI/control routes (`/api/invoke/*`, `/api/events`, `/api/fs/list`, `/artwork/*`) and on non-`GET` methods.
-- `GET /healthz` stays unauthenticated for container liveness checks (`{ "status": "ok", "version": "..." }`).
+- The web sign-in cookie (`bakasub_session`, or `__Host-bakasub_session` over HTTPS) is also accepted on `/api/v1/*`, whereas the read-only API key is rejected (`403 FORBIDDEN`) on UI/control routes (`/api/invoke/*`, `/api/events`, `/api/fs/list`, `/artwork/*`) and on non-`GET` methods.
+- `GET /healthz` stays unauthenticated for container liveness checks (`{ "status": "ok" }`).
 
 ## Privacy & Redaction
 

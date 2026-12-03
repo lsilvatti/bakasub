@@ -1,14 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import type { Job } from '@shared/ipc-contract'
 import { FfmpegMissing } from '@renderer/components/sidecars/ffmpeg-missing'
+import { useConfirmedInstall } from '@renderer/components/sidecars/use-confirmed-install'
 import { Button } from '@renderer/components/ui/button'
-import {
-  installableTools,
-  useInstallingSidecars,
-  useInstallSidecars,
-  useMissingFfmpeg,
-  useSidecarReport
-} from '@renderer/data/sidecars'
+import { installableTools, useMissingFfmpeg, useSidecarReport } from '@renderer/data/sidecars'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { IpcCallError } from '@renderer/lib/ipc'
 import { nextUtcMidnight } from '@renderer/lib/utc-reset'
@@ -17,8 +12,7 @@ import { nextUtcMidnight } from '@renderer/lib/utc-reset'
 export function JobError({ job }: { job: Job }): React.JSX.Element | null {
   const { t, i18n } = useTranslation()
   const report = useSidecarReport()
-  const install = useInstallSidecars()
-  const installing = useInstallingSidecars()
+  const confirmed = useConfirmedInstall()
   const ffmpeg = useMissingFfmpeg()
   if (job.status === 'interrupted')
     return <p className="text-sm text-muted-foreground">{t('jobs.hint.interrupted')}</p>
@@ -67,12 +61,13 @@ export function JobError({ job }: { job: Job }): React.JSX.Element | null {
         <Button
           size="sm"
           className="justify-self-start"
-          disabled={installing}
-          onClick={() => install.mutate(missing)}
+          disabled={confirmed.busy}
+          onClick={() => confirmed.request(missing)}
         >
           {t('jobs.hint.sidecar')}
         </Button>
       ) : null}
+      {confirmed.dialog}
     </div>
   )
 }

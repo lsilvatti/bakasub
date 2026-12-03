@@ -20,6 +20,7 @@ import { VolumeRoots } from './files/volume-roots'
 import { registerWebRoutes } from './http/web-routes'
 import { headlessOpener, refuseDownloads } from './platform/headless-ports'
 import { AUTH_CONFIG_FILE, AuthConfigStore } from './http/auth-config'
+import { generateSetupCode } from './http/setup-code'
 import { ensureMasterKey, MasterKeyStorage } from './platform/master-key'
 import { detectMountedVolumes } from './files/mounted-volumes'
 
@@ -112,7 +113,7 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
       sevenZipPath: path7za,
       // The image ships ffmpeg and mkvtoolnix: the server only uses the installed ones.
       sidecarMode: 'system',
-      consent: () => refuseDownloads,
+      consent: refuseDownloads,
       // The env floor wins over the setting: `BAKASUB_LOG_LEVEL=debug` stays verbose.
       setLogLevel: (level) => sink.setLevel(config.logLevel === 'debug' ? 'debug' : level),
       env
@@ -169,8 +170,12 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
     redactor.add(access.sessionSecret)
     if (created) logger.app.info(`web access settings created in ${authFile}`)
     const settings = access.settings()
+    // Only in memory and in the log: a restart before setup prints a new one.
+    const setupCode = settings ? null : generateSetupCode()
     if (!settings)
-      logger.app.warn('web access not set up: open the web UI to choose how to sign in')
+      logger.app.warn(
+        `web access not set up: open the web UI and enter the setup code ${setupCode}`
+      )
     else
       logger.app.info(
         `web access: ${settings.method}${settings.method === 'forms' && settings.required === 'disabledForLocalAddresses' ? ' (not asked from local addresses)' : ''}`
@@ -201,10 +206,12 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
       }),
       auth: {
         access,
-        getReadApiKey: () => core.vault.get('server.apiKey')
+        getReadApiKey: () => core.vault.get('server.apiKey'),
+        setupCode
       },
       heartbeatMs: o.heartbeatMs,
       trustProxy: config.trustProxy,
+      allowedHosts: config.allowedHosts,
       readRoutes,
       routes: (app) =>
         registerWebRoutes(app, {

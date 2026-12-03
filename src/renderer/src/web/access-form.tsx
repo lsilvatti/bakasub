@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   AUTH_PASSWORD_MIN_LENGTH,
@@ -18,6 +18,7 @@ import {
   SelectValue
 } from '@renderer/components/ui/select'
 import { errorMessage } from '@renderer/i18n/error-message'
+import { IpcCallError } from '@renderer/lib/ipc'
 
 /**
  * How the browser signs in: no sign-in, or a user name and a password that may be skipped on
@@ -26,6 +27,9 @@ import { errorMessage } from '@renderer/i18n/error-message'
 export function AccessForm({
   initial,
   hasPassword,
+  askCurrentPassword = false,
+  leading,
+  canSubmit = true,
   submitLabel,
   pendingLabel,
   pending,
@@ -35,6 +39,12 @@ export function AccessForm({
   initial: AuthSettings | null
   /** A password is saved: the field may stay empty to keep it (same user only). */
   hasPassword: boolean
+  /** Sign-in is on: the server only accepts a change with the saved password. */
+  askCurrentPassword?: boolean
+  /** Fields of the caller shown first (the setup code). */
+  leading?: ReactNode
+  /** The caller's own fields are filled in. */
+  canSubmit?: boolean
   submitLabel: string
   pendingLabel: string
   pending: boolean
@@ -47,6 +57,7 @@ export function AccessForm({
   const [username, setUsername] = useState(initial?.username ?? '')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
+  const [currentPassword, setCurrentPassword] = useState('')
 
   const forms = method === 'forms'
   const user = username.trim()
@@ -54,24 +65,29 @@ export function AccessForm({
   const passwordShort = !!password && password.length < AUTH_PASSWORD_MIN_LENGTH
   const mismatch = !!confirm && confirm !== password
   const ready =
-    !forms ||
-    (!!user &&
-      !passwordShort &&
-      confirm === password &&
-      (keepsPassword || password.length >= AUTH_PASSWORD_MIN_LENGTH))
+    canSubmit &&
+    (!askCurrentPassword || !!currentPassword) &&
+    (!forms ||
+      (!!user &&
+        !passwordShort &&
+        confirm === password &&
+        (keepsPassword || password.length >= AUTH_PASSWORD_MIN_LENGTH)))
+  const wrongCurrent = error instanceof IpcCallError && error.code === 'INVALID_CREDENTIALS'
 
   const submit = (e: FormEvent): void => {
     e.preventDefault()
     if (!ready || pending) return
-    onSubmit(
-      forms
+    onSubmit({
+      ...(forms
         ? { method, required, username: user, ...(password ? { password } : {}) }
-        : { method, required }
-    )
+        : { method, required }),
+      ...(askCurrentPassword ? { currentPassword } : {})
+    })
   }
 
   return (
     <form onSubmit={submit} className="grid gap-4">
+      {leading}
       <Field label={t('auth.access.method')}>
         <Select value={method} onValueChange={(v) => setMethod(v as AuthMethod)}>
           <SelectTrigger aria-label={t('auth.access.method')}>
@@ -151,7 +167,21 @@ export function AccessForm({
           {t('auth.access.noneWarning')}
         </p>
       )}
-      {error ? (
+      {askCurrentPassword ? (
+        <Field
+          label={t('auth.access.currentPassword')}
+          error={wrongCurrent ? t('auth.access.wrongCurrentPassword') : undefined}
+        >
+          <Input
+            type="password"
+            autoComplete="current-password"
+            maxLength={256}
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+          />
+        </Field>
+      ) : null}
+      {error && !wrongCurrent ? (
         <p role="alert" className="text-xs text-destructive">
           {errorMessage(error)}
         </p>

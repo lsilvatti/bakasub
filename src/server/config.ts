@@ -1,6 +1,7 @@
 import { isIP } from 'node:net'
 import { isAbsolute, join, resolve } from 'node:path'
 import type { LogLevel } from '../shared/ipc-contract'
+import { normalizeHostName } from './http/allowed-host'
 
 /**
  * Every path the server uses. The layout is fixed: `/data` (database, cache, logs), `/config`
@@ -26,6 +27,11 @@ export interface ServerConfig {
   port: number
   /** `BAKASUB_TRUST_PROXY`: reverse proxies (IPs or CIDRs) allowed to set the client IP. */
   trustProxy: string[]
+  /**
+   * `BAKASUB_ALLOWED_HOSTS`: host names accepted in `Host` besides IPs, `localhost`, dotless
+   * names and home suffixes (a reverse proxy's domain). Guards against DNS rebinding.
+   */
+  allowedHosts: string[]
   /** `BAKASUB_LOG_LEVEL`: floor of stdout and the log file until the `logs.level` setting loads. */
   logLevel: Extract<LogLevel, 'info' | 'debug'>
   /**
@@ -79,6 +85,22 @@ function trustProxy(env: NodeJS.ProcessEnv): string[] {
   return list
 }
 
+/** Comma-separated host names (`bakasub.example.com`), without scheme or port. */
+function allowedHosts(env: NodeJS.ProcessEnv): string[] {
+  const list = (env['BAKASUB_ALLOWED_HOSTS'] ?? '')
+    .split(',')
+    .map((h) => h.trim())
+    .filter(Boolean)
+  return list.map((entry) => {
+    const name = normalizeHostName(entry)
+    if (!name)
+      throw new Error(
+        `BAKASUB_ALLOWED_HOSTS inválido: "${entry}". Use nomes de host separados por vírgula, sem porta, ex.: bakasub.example.com.`
+      )
+    return name
+  })
+}
+
 export function serverPaths(dataDir: string, configDir: string, migrations: string): ServerPaths {
   const logs = join(dataDir, 'logs')
   return {
@@ -112,6 +134,7 @@ export function readServerConfig(
     host: env['BAKASUB_HOST']?.trim() || DEFAULT_HOST,
     port: port(env),
     trustProxy: trustProxy(env),
+    allowedHosts: allowedHosts(env),
     logLevel: logLevel(env),
     mediaDirs: root ? [under('media'), under('output')] : null,
     webDir: abs(env['BAKASUB_WEB_DIR']?.trim() || join(o.appRoot, 'out', 'renderer'))

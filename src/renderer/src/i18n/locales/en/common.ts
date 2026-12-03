@@ -165,6 +165,19 @@ export const common = {
       installing: 'Installing…',
       declined: 'Installation cancelled. You can install the tools later in Settings.',
       offline: 'The tool list could not be updated. Installing may fail while you are offline.',
+      ffmpeg: {
+        option: 'Include ffmpeg',
+        hint: 'Only needed to extract subtitles from MP4 videos.'
+      },
+      confirm: {
+        title: 'Download video tools?',
+        body: 'Each file is checked against its SHA-256 before it is installed.',
+        tool: 'Tool',
+        version: 'Version',
+        from: 'From',
+        folder: 'Installed in',
+        accept: 'Download and install'
+      },
       phase: {
         downloading: 'Downloading',
         extracting: 'Unpacking',
@@ -1038,6 +1051,11 @@ export const common = {
       accessSaving: 'Saving…',
       accessSaved: 'Access saved.',
       accessLoadError: 'Could not load the access settings. Reload the page.',
+      signOutOthers: 'Sign out other browsers',
+      signOutOthersPending: 'Signing out…',
+      signOutOthersHint:
+        'Ends the session on every other browser, even after a restart. This browser stays signed in.',
+      signOutOthersDone: 'Other browsers signed out.',
       dashboard: 'Dashboard API key',
       dashboardHint:
         'Read-only access for dashboards such as Homepage. Does not control translations or settings.',
@@ -1559,6 +1577,8 @@ export const common = {
     setup: {
       title: 'Set up access',
       body: 'Choose how browsers sign in to BakaSub. You can change it later in Settings → Keys.',
+      code: 'Setup code',
+      codeHint: 'Printed in the server log at startup (docker logs bakasub).',
       submit: 'Save and continue',
       submitting: 'Saving…'
     },
@@ -1572,12 +1592,14 @@ export const common = {
       requiredAlways: 'Always',
       requiredExceptLocal: 'Except on the local network',
       localProxyHint:
-        'Behind a reverse proxy, set BAKASUB_TRUST_PROXY, or every visitor counts as local.',
+        'Not safe behind a reverse proxy unless BAKASUB_TRUST_PROXY lists it.',
       newPassword: 'New password',
       keepPassword: 'Leave empty to keep the current password.',
       passwordHint: 'At least {{min, number}} characters.',
       confirmPassword: 'Confirm password',
-      mismatch: 'The passwords do not match.'
+      mismatch: 'The passwords do not match.',
+      currentPassword: 'Current password',
+      wrongCurrentPassword: 'Wrong password. Enter the one you use to sign in.'
     },
     logout: 'Sign out'
   }

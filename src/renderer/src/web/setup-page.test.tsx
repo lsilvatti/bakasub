@@ -15,6 +15,10 @@ describe('WebSetupPage', () => {
     render(<WebSetupPage onSubmit={onSubmit} />)
 
     const save = screen.getByRole('button', { name: 'Save and continue' })
+    expect(
+      screen.getByText('Printed in the server log at startup (docker logs bakasub).')
+    ).toBeTruthy()
+    await user.type(screen.getByLabelText('Setup code'), ' ABCD-EFGH ')
     await user.type(screen.getByLabelText('User name'), 'admin')
     await user.type(screen.getByLabelText('Password'), 'short')
     expect(screen.getByText('At least 8 characters.')).toBeTruthy()
@@ -28,7 +32,8 @@ describe('WebSetupPage', () => {
         method: 'forms',
         required: 'enabled',
         username: 'admin',
-        password: 'short-enough'
+        password: 'short-enough',
+        setupCode: 'ABCD-EFGH'
       })
     )
   })
@@ -47,12 +52,34 @@ describe('WebSetupPage', () => {
     ).toBeTruthy()
     expect(screen.queryByLabelText('User name')).toBeNull()
 
-    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
+    const save = screen.getByRole('button', { name: 'Save and continue' }) as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    await user.type(screen.getByLabelText('Setup code'), 'abcd-efgh')
+    await user.click(save)
     await waitFor(() =>
-      expect(onSubmit).toHaveBeenCalledWith({ method: 'none', required: 'enabled' })
+      expect(onSubmit).toHaveBeenCalledWith({
+        method: 'none',
+        required: 'enabled',
+        setupCode: 'abcd-efgh'
+      })
     )
     expect(
       await screen.findByText('Access is already set up. Reload the page to sign in.')
     ).toBeTruthy()
+  })
+
+  it('shows a wrong code on the code field', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn().mockRejectedValueOnce(new IpcCallError('INVALID_SETUP_CODE', 'wrong'))
+    render(<WebSetupPage onSubmit={onSubmit} />)
+
+    await user.click(screen.getByRole('combobox', { name: 'Sign-in' }))
+    await user.click(await screen.findByRole('option', { name: 'No sign-in' }))
+    await user.type(screen.getByLabelText('Setup code'), 'AAAA-AAAA')
+    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
+    expect(
+      await screen.findByText('Wrong setup code. Copy it again from the server log.')
+    ).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

@@ -125,6 +125,19 @@ export interface SidecarInstallFailure {
   message: string
 }
 
+/** One archive the download would fetch: the tools it carries and the server it comes from. */
+export interface SidecarDownloadItem {
+  tools: Array<{ name: string; version: string }>
+  host: string
+}
+
+/** What `sidecars:install` would fetch for the same tools; shown in the app before it starts. */
+export interface SidecarDownloadPlan {
+  /** Where the archives are unpacked after their SHA-256 is checked. */
+  installDir: string
+  items: SidecarDownloadItem[]
+}
+
 export type SidecarInstallResult =
   | { outcome: 'installed'; tools: string[]; failures?: SidecarInstallFailure[] }
   | { outcome: 'declined' }
@@ -1239,7 +1252,9 @@ export interface IpcInvokeContract {
    */
   'app:onboarding-finished': { req: void; res: { acknowledged: true } }
   'sidecars:check': { req: void; res: SidecarReport }
-  /** O Main exibe diálogo nativo de consentimento; sem aceite, nada é baixado. */
+  /** O que `sidecars:install` baixaria; a UI mostra antes de pedir o aceite. Vazio = nada a baixar. */
+  'sidecars:plan': { req: { tools: string[] }; res: SidecarDownloadPlan }
+  /** Chamado só depois do aceite na própria UI (`sidecars:plan`). */
   'sidecars:install': { req: { tools: string[] }; res: SidecarInstallResult }
   'sidecars:cancel': { req: void; res: { cancelled: boolean } }
   'memory:stats': { req: void; res: MemoryStats }
@@ -1428,6 +1443,7 @@ export const INVOKE_CHANNELS = [
   'app:open-external',
   'app:onboarding-finished',
   'sidecars:check',
+  'sidecars:plan',
   'sidecars:install',
   'sidecars:cancel',
   'memory:stats',
@@ -1520,6 +1536,7 @@ export interface BakaSubApi {
   }
   sidecars: {
     check(): Promise<IpcResult<SidecarReport>>
+    plan(tools: string[]): Promise<IpcResult<SidecarDownloadPlan>>
     install(tools: string[]): Promise<IpcResult<SidecarInstallResult>>
     cancel(): Promise<IpcResult<{ cancelled: boolean }>>
   }

@@ -1,10 +1,12 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
+import type { ScopedLogger } from '../../main/logging/logger'
 import type { IpcError, IpcResult } from '../../shared/ipc-contract'
 import {
   AUTH_CONFIG_PATH,
   AUTH_LOGIN_PATH,
+  AUTH_LOGOUT_ALL_PATH,
   AUTH_LOGOUT_PATH,
   AUTH_PASSWORD_MIN_LENGTH,
   AUTH_SESSION_PATH,
@@ -14,9 +16,11 @@ import {
 } from '../../shared/web-api'
 import { AuthConfigError, type AuthUpdate } from './auth-config'
 import { parseCookies, serializeCookie } from './cookies'
-import { isLocalAddress } from './local-address'
+import { createAddressMatcher, isLocalAddress } from './local-address'
+import { rateLimitKey } from './rate-key'
 import { timingSafeEqualText } from './secret-compare'
 import { SignedSessions } from './session-token'
+import { setupCodeMatches } from './setup-code'
 
 export { timingSafeEqualText }
 
@@ -28,7 +32,15 @@ declare module 'fastify' {
   }
 }
 
+/** Session cookie on plain HTTP, and the only name before HTTPS support was added. */
 export const SESSION_COOKIE = 'bakasub_session'
+/**
+ * Session cookie over HTTPS. The `__Host-` prefix makes the browser accept it only with `Secure`,
+ * `Path=/` and no `Domain`, and no other cookie can overwrite it. Cookies are scoped by host
+ * name, not port, so this does not isolate BakaSub from other containers on the same host name:
+ * that needs its own host name (see docs/docker.md).
+ */
+export const SECURE_SESSION_COOKIE = '__Host-bakasub_session'
 const MAX_RATE_KEYS = 10_000
 
 export class AuthRateLimiter {
@@ -85,6 +97,10 @@ export interface AuthAccess {
   settings(): AuthSettings | null
   readonly sessionSecret: string
   credentialStamp(): string
+  /** Epoch ms: session cookies issued before it are refused (`0` = none). */
+  sessionsNotBefore(): number
+  /** Saves `at` as the new `sessionsNotBefore`, so it survives a restart. */
+  signOutEverywhere(at: number): Promise<void>
   update(u: AuthUpdate): Promise<void>
   verify(username: string, password: string): Promise<boolean>
 }
@@ -93,10 +109,24 @@ export interface AuthOptions {
   access: AuthAccess
   /** Current read-only dashboard API key from the vault (`null` = none configured). */
   getReadApiKey: () => Promise<string | null>
+  /**
+   * One-time code printed in the server log while access is not set up (`generateSetupCode`).
+   * `POST /api/auth/setup` needs it; `null` or omitted = setup is refused.
+   */
+  setupCode?: string | null
   sessionTtlMs?: number
   loginRateLimit?: { maxAttempts: number; windowMs: number }
   apiRateLimit?: { maxAttempts: number; windowMs: number }
+  /** Password checks (scrypt, 32 MiB each) allowed at once across all clients; excess gets 429. */
+  maxConcurrentLogins?: number
   now?: () => number
+}
+
+/** What `registerAuth` takes from the HTTP server it is installed on. */
+export interface AuthTransport {
+  /** `BAKASUB_TRUST_PROXY` entries, the same list Fastify uses to set `req.ip`. */
+  trustProxy?: readonly string[]
+  log?: Pick<ScopedLogger, 'warn'>
 }
 
 const failure = (code: IpcError['code'], message: string): IpcResult<never> => ({
@@ -104,12 +134,12 @@ const failure = (code: IpcError['code'], message: string): IpcResult<never> => (
   error: { code, message }
 })
 
-function forwardedProto(req: FastifyRequest): 'http' | 'https' {
-  const raw = req.headers['x-forwarded-proto']
-  const first = (Array.isArray(raw) ? raw[0] : raw)?.split(',')[0]?.trim().toLowerCase()
-  if (first === 'https' || first === 'http') return first
-  return req.protocol === 'https' ? 'https' : 'http'
-}
+const FORWARDING_HEADERS = ['x-forwarded-for', 'forwarded', 'x-real-ip'] as const
+
+const PROXY_WARNING =
+  'A request arrived through a proxy that BAKASUB_TRUST_PROXY does not list: "Except on the ' +
+  'local network" is ignored for it and the sign-in is asked. If a reverse proxy is in front ' +
+  'of BakaSub, set BAKASUB_TRUST_PROXY to its IP or Docker network (e.g. 172.18.0.0/16).'
 
 /**
  * Extracts a presented API key from `x-api-key` or `Authorization: Bearer <token>`.
@@ -151,14 +181,17 @@ function checkOrigin(req: FastifyRequest): boolean {
     return false
   }
   const host = req.headers.host?.trim()
-  return host ? `${forwardedProto(req)}://${host}` === parsed.origin : false
+  return host ? `${req.protocol}://${host}` === parsed.origin : false
 }
 
-function defaultScopeFor(req: FastifyRequest): AuthScope {
-  if (req.routeOptions.config?.auth) return req.routeOptions.config.auth
-  const urlPath = req.url.split('?')[0]
-  if (urlPath.startsWith('/api/') || urlPath.startsWith('/artwork/')) return 'ui'
-  return 'public'
+/**
+ * Fail-closed: the scope comes only from the matched route's config, never from `req.url`.
+ * The router matches the percent-decoded path (`/%61pi/...` hits `/api/...`), so any prefix
+ * check on the raw URL can be bypassed. Routes without `auth`, and the not-found handler,
+ * need a session.
+ */
+function scopeFor(req: FastifyRequest): AuthScope {
+  return req.routeOptions.config?.auth ?? 'ui'
 }
 
 const methodSchema = z.enum(['none', 'forms'])
@@ -169,6 +202,14 @@ const configBody = z.object({
   username: z.string().trim().min(1).max(64).optional(),
   password: z.string().min(AUTH_PASSWORD_MIN_LENGTH).max(256).optional()
 })
+/** Settings also proves who is changing access: the saved password while sign-in is on. */
+const configUpdateBody = configBody.extend({
+  currentPassword: z.string().min(1).max(256).optional()
+})
+/** Setup also proves the caller can read the server log: the one-time setup code. */
+const setupBody = configBody.extend({
+  setupCode: z.string().max(64).optional()
+})
 
 /**
  * Installs the same-origin check, brute-force rate limiting, the session check, read-only API
@@ -176,10 +217,20 @@ const configBody = z.object({
  * (user and password), optionally not asked from local addresses. Until someone finishes setup,
  * only the public routes answer.
  */
-export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
+export function registerAuth(
+  app: FastifyInstance,
+  opts: AuthOptions,
+  transport: AuthTransport = {}
+): void {
   const { access } = opts
+  const trustedProxy = createAddressMatcher(transport.trustProxy)
+  let proxyWarned = false
   const sessions = new SignedSessions(
-    { secret: () => access.sessionSecret, stamp: () => access.credentialStamp() },
+    {
+      secret: () => access.sessionSecret,
+      stamp: () => access.credentialStamp(),
+      notBefore: () => access.sessionsNotBefore()
+    },
     { ttlMs: opts.sessionTtlMs, now: opts.now }
   )
   const loginLimiter = new AuthRateLimiter({
@@ -192,33 +243,81 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
     windowMs: opts.apiRateLimit?.windowMs ?? 60 * 1000,
     now: opts.now
   })
+  const maxConcurrentLogins = opts.maxConcurrentLogins ?? 4
+  let loginsRunning = 0
   let setupRunning = false
+  let setupCode = opts.setupCode ?? null
 
+  /**
+   * Over HTTPS the cookie is `__Host-` and sign-out clears both names; over plain HTTP only the
+   * plain name can be set (browsers refuse `Secure` cookies from an `http` origin).
+   */
   const setSessionCookie = (req: FastifyRequest, reply: FastifyReply, value: string): void => {
+    const secure = req.protocol === 'https'
+    const names = !secure
+      ? [SESSION_COOKIE]
+      : value
+        ? [SECURE_SESSION_COOKIE]
+        : [SECURE_SESSION_COOKIE, SESSION_COOKIE]
     reply.header(
       'set-cookie',
-      serializeCookie(SESSION_COOKIE, value, {
-        httpOnly: true,
-        sameSite: 'Lax',
-        path: '/',
-        maxAge: value ? sessions.maxAgeSeconds : 0,
-        secure: forwardedProto(req) === 'https'
-      })
+      names.map((name) =>
+        serializeCookie(name, value, {
+          httpOnly: true,
+          sameSite: 'Lax',
+          path: '/',
+          maxAge: value ? sessions.maxAgeSeconds : 0,
+          secure
+        })
+      )
     )
   }
   const startSession = (req: FastifyRequest, reply: FastifyReply): void =>
     setSessionCookie(req, reply, sessions.issue())
 
-  const sessionCookie = (req: FastifyRequest): string | undefined =>
-    parseCookies(req.headers.cookie)[SESSION_COOKIE]
+  /** Both names are read, so a session from before HTTPS support keeps working. */
+  const sessionCookies = (req: FastifyRequest): string[] => {
+    const cookies = parseCookies(req.headers.cookie)
+    return [cookies[SECURE_SESSION_COOKIE], cookies[SESSION_COOKIE]].filter(
+      (token): token is string => token !== undefined
+    )
+  }
+
+  /** The renewed cookie of the first valid session presented, when it is past half its life. */
+  const renewedSession = (req: FastifyRequest): string | null => {
+    for (const token of sessionCookies(req)) {
+      if (sessions.verify(token)) return sessions.renewal(token)
+    }
+    return null
+  }
+
+  /**
+   * Is the client on the local network? Fail-closed behind a proxy: a forwarding header from a
+   * peer outside `BAKASUB_TRUST_PROXY` means `req.ip` is the proxy's (private) address, not the
+   * visitor's; a trusted peer must say who the client is through `X-Forwarded-For` (the only
+   * header Fastify reads into `req.ip`).
+   */
+  const fromLocalNetwork = (req: FastifyRequest): boolean => {
+    const forwarded = FORWARDING_HEADERS.some((h) => req.headers[h] !== undefined)
+    if (!forwarded) return isLocalAddress(req.ip)
+    if (!trustedProxy(req.socket.remoteAddress)) {
+      if (!proxyWarned) {
+        proxyWarned = true
+        transport.log?.warn(PROXY_WARNING)
+      }
+      return false
+    }
+    if (req.headers['x-forwarded-for'] === undefined) return false
+    return isLocalAddress(req.ip)
+  }
 
   /** May this browser use the UI right now? */
   const allowed = (req: FastifyRequest): boolean => {
     const settings = access.settings()
     if (!settings) return false
     if (settings.method === 'none') return true
-    if (settings.required === 'disabledForLocalAddresses' && isLocalAddress(req.ip)) return true
-    return sessions.verify(sessionCookie(req))
+    if (settings.required === 'disabledForLocalAddresses' && fromLocalNetwork(req)) return true
+    return sessionCookies(req).some((token) => sessions.verify(token))
   }
 
   const rateLimited = (
@@ -226,13 +325,16 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
     req: FastifyRequest,
     reply: FastifyReply
   ): FastifyReply | null => {
-    const wait = limiter.retryAfterSeconds(req.ip)
+    const wait = limiter.retryAfterSeconds(rateLimitKey(req.ip))
     if (wait === null) return null
-    return reply
+    return tooManyAttempts(reply, wait)
+  }
+
+  const tooManyAttempts = (reply: FastifyReply, wait: number): FastifyReply =>
+    reply
       .header('retry-after', String(wait))
       .status(429)
       .send(failure('RATE_LIMITED', 'Too many authentication attempts'))
-  }
 
   app.addHook('onRequest', async (req, reply) => {
     if (!checkOrigin(req)) {
@@ -242,19 +344,21 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
       return reply.status(204).send()
     }
 
-    const scope = defaultScopeFor(req)
+    const scope = scopeFor(req)
     if (scope === 'public') return
 
     const presentedKey = extractPresentedApiKey(req)
     if (presentedKey !== null) {
       const limited = rateLimited(apiLimiter, req, reply)
       if (limited) return limited
+      // Counted before the (async) check so parallel requests cannot all pass the limit.
+      const key = rateLimitKey(req.ip)
+      apiLimiter.recordFailure(key)
       const storedKey = await opts.getReadApiKey()
       if (!storedKey || !presentedKey || !timingSafeEqualText(presentedKey, storedKey)) {
-        apiLimiter.recordFailure(req.ip)
         return reply.status(401).send(failure('UNAUTHORIZED', 'Invalid API key'))
       }
-      apiLimiter.reset(req.ip)
+      apiLimiter.reset(key)
       if (scope === 'ui') {
         return reply.status(403).send(failure('FORBIDDEN', 'API key is read-only'))
       }
@@ -263,6 +367,11 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
 
     if (!allowed(req)) {
       return reply.status(401).send(failure('UNAUTHORIZED', 'Authentication required'))
+    }
+    // Sliding session: a cookie past half of its life is swapped for a fresh one.
+    if (access.settings()?.method === 'forms') {
+      const renewed = renewedSession(req)
+      if (renewed) setSessionCookie(req, reply, renewed)
     }
   })
 
@@ -277,6 +386,41 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
     }
   }
 
+  /**
+   * User and password check shared by sign-in and Settings, behind the same per-IP limit.
+   * `false` = the error reply is already sent. A boolean, not the reply: `FastifyReply` is
+   * thenable, so awaiting a promise of it would resolve to `undefined`.
+   */
+  const checkPassword = async (
+    req: FastifyRequest,
+    reply: FastifyReply,
+    username: string,
+    password: string
+  ): Promise<boolean> => {
+    if (rateLimited(loginLimiter, req, reply)) return false
+    if (loginsRunning >= maxConcurrentLogins) {
+      tooManyAttempts(reply, 1)
+      return false
+    }
+    // Counted before the slow check so parallel attempts cannot all pass the limit; a correct
+    // password clears the bucket.
+    const key = rateLimitKey(req.ip)
+    loginLimiter.recordFailure(key)
+    loginsRunning++
+    let valid: boolean
+    try {
+      valid = await access.verify(username, password)
+    } finally {
+      loginsRunning--
+    }
+    if (!valid) {
+      reply.status(401).send(failure('INVALID_CREDENTIALS', 'Invalid user name or password'))
+      return false
+    }
+    loginLimiter.reset(key)
+    return true
+  }
+
   api.get(AUTH_SESSION_PATH, { config: { auth: 'public' } }, (req, reply) => {
     reply.header('cache-control', 'no-store')
     return { ok: true as const, data: sessionInfo(req) }
@@ -286,12 +430,21 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
     AUTH_SETUP_PATH,
     {
       config: { auth: 'public' },
-      schema: { body: configBody }
+      schema: { body: setupBody }
     },
     async (req, reply) => {
       if (access.settings() || setupRunning)
         return reply.status(409).send(failure('SETUP_DONE', 'Access is already set up'))
-      const { method, required, username, password } = req.body
+      // Whoever reaches the port first must not choose the access: the code is only in the log.
+      const limited = rateLimited(loginLimiter, req, reply)
+      if (limited) return limited
+      const key = rateLimitKey(req.ip)
+      const { method, required, username, password, setupCode: typed } = req.body
+      if (!setupCode || !typed || !setupCodeMatches(typed, setupCode)) {
+        loginLimiter.recordFailure(key)
+        return reply.status(401).send(failure('INVALID_SETUP_CODE', 'Wrong or missing setup code'))
+      }
+      loginLimiter.reset(key)
       if (method === 'forms' && (!username || !password))
         return reply
           .status(400)
@@ -302,6 +455,7 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
       } finally {
         setupRunning = false
       }
+      setupCode = null
       if (method === 'forms') startSession(req, reply)
       // The new cookie is not on this request yet: whoever set up access is signed in.
       return reply
@@ -322,26 +476,32 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
       }
     },
     async (req, reply) => {
-      const limited = rateLimited(loginLimiter, req, reply)
-      if (limited) return limited
-      if (access.settings()?.method !== 'forms')
+      if (access.settings()?.method !== 'forms') {
+        const limited = rateLimited(loginLimiter, req, reply)
+        if (limited) return limited
         return reply.status(409).send(failure('INVALID_INPUT', 'Sign-in is not enabled'))
-      if (!(await access.verify(req.body.username, req.body.password))) {
-        loginLimiter.recordFailure(req.ip)
-        return reply
-          .status(401)
-          .send(failure('INVALID_CREDENTIALS', 'Invalid user name or password'))
       }
-      loginLimiter.reset(req.ip)
+      if (!(await checkPassword(req, reply, req.body.username, req.body.password))) return reply
       startSession(req, reply)
       return reply.status(200).send({ ok: true, data: { authenticated: true } })
     }
   )
 
   api.post(AUTH_LOGOUT_PATH, { config: { auth: 'public' } }, (req, reply) => {
-    sessions.revoke(sessionCookie(req))
+    for (const token of sessionCookies(req)) sessions.revoke(token)
     setSessionCookie(req, reply, '')
     return reply.status(200).send({ ok: true, data: { authenticated: false } })
+  })
+
+  api.post(AUTH_LOGOUT_ALL_PATH, { config: { auth: 'ui' } }, async (req, reply) => {
+    reply.header('cache-control', 'no-store')
+    if (access.settings()?.method !== 'forms')
+      return reply.status(409).send(failure('INVALID_INPUT', 'Sign-in is not enabled'))
+    const now = opts.now?.() ?? Date.now()
+    await access.signOutEverywhere(now)
+    // Issued at `now`, not before it: whoever clicked stays signed in.
+    startSession(req, reply)
+    return reply.status(200).send({ ok: true, data: { authenticated: true } })
   })
 
   api.get(AUTH_CONFIG_PATH, { config: { auth: 'ui' } }, (_req, reply) => {
@@ -351,18 +511,30 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
 
   api.put(
     AUTH_CONFIG_PATH,
-    { config: { auth: 'ui' }, schema: { body: configBody } },
+    { config: { auth: 'ui' }, schema: { body: configUpdateBody } },
     async (req, reply) => {
       reply.header('cache-control', 'no-store')
+      const { currentPassword, ...input } = req.body
+      // A stolen cookie or the local-network exception must not lock the owner out or turn
+      // sign-in off: while sign-in is on, every change needs the saved password.
+      const current = access.settings()
+      if (current?.method === 'forms') {
+        if (!currentPassword)
+          return reply
+            .status(401)
+            .send(failure('INVALID_CREDENTIALS', 'The current password is required'))
+        if (!(await checkPassword(req, reply, current.username ?? '', currentPassword)))
+          return reply
+      }
       try {
-        await access.update(req.body)
+        await access.update(input)
       } catch (err) {
         if (err instanceof AuthConfigError)
           return reply.status(400).send(failure('INVALID_INPUT', err.message))
         throw err
       }
       // A new user or password signs every browser out; this one gets a fresh session.
-      if (req.body.method === 'forms') startSession(req, reply)
+      if (input.method === 'forms') startSession(req, reply)
       return reply.status(200).send({ ok: true, data: access.settings() })
     }
   )

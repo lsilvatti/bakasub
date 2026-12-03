@@ -12,7 +12,7 @@ import {
 } from '../media/path-guard'
 import { episodeCost } from '../preflight/episode-cost'
 import { dialogText } from '../services/dialog-texts'
-import type { ConsentLanguage } from '../services/sidecar-consent-text'
+import type { UiLanguage } from '../services/ui-language'
 import { defineOperation, type AnyOperation } from './operation'
 import type { FileFilter } from './ports'
 
@@ -22,7 +22,7 @@ const EXTENSIONS: Readonly<Record<OpenDialogKind, readonly string[]>> = {
   any: [...MEDIA_EXTENSIONS, ...SUBTITLE_EXTENSIONS]
 }
 
-function filters(kind: OpenDialogKind, lang: ConsentLanguage): FileFilter[] {
+function filters(kind: OpenDialogKind, lang: UiLanguage): FileFilter[] {
   const t = dialogText(lang)
   const names = { media: t.videoFiles, subtitle: t.subtitleFiles, any: t.videoAndSubtitleFiles }
   return [{ name: names[kind], extensions: EXTENSIONS[kind].map((e) => e.slice(1)) }]
@@ -32,7 +32,7 @@ export function mediaOperations(deps: {
   mkv: Pick<MkvToolnix, 'probe'>
   models: ModelCatalog
   freeQuota: Pick<FreeQuota, 'status'>
-  language: () => Promise<ConsentLanguage>
+  language: () => Promise<UiLanguage>
 }): AnyOperation[] {
   return [
     defineOperation('media:probe', {

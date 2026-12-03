@@ -37,6 +37,7 @@ export function createApiSurface(invoke: Invoke, host: ApiHostParts): BakaSubApi
     },
     sidecars: {
       check: () => invoke('sidecars:check'),
+      plan: (tools) => invoke('sidecars:plan', { tools }),
       install: (tools) => invoke('sidecars:install', { tools }),
       cancel: () => invoke('sidecars:cancel')
     },

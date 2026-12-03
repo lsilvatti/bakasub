@@ -13,6 +13,11 @@ export const AUTH_SETUP_PATH = '/api/auth/setup'
 export const AUTH_LOGIN_PATH = '/api/auth/login'
 /** `POST /api/auth/logout`: revokes the current web session and clears the cookie. */
 export const AUTH_LOGOUT_PATH = '/api/auth/logout'
+/**
+ * `POST /api/auth/logout-all`: signs every browser out (saved in `auth.json`, so a restart keeps
+ * it) and gives the caller a new session. UI session only; `409` without sign-in.
+ */
+export const AUTH_LOGOUT_ALL_PATH = '/api/auth/logout-all'
 /** `GET` / `PUT /api/auth/config`: the access settings (`AuthSettings` / `AuthConfigInput`). */
 export const AUTH_CONFIG_PATH = '/api/auth/config'
 
@@ -47,10 +52,19 @@ export interface AuthConfigInput {
   username?: string
   /** Omitted = keep the saved password. */
   password?: string
+  /**
+   * The saved password, required by `PUT /api/auth/config` while the method is `forms` (wrong or
+   * missing: 401 `INVALID_CREDENTIALS`, counted in the sign-in limit). Not sent by setup.
+   */
+  currentPassword?: string
 }
 
-/** What the setup screen sends: the same as Settings. */
-export type AuthSetupInput = AuthConfigInput
+/**
+ * What the setup screen sends: the same as Settings, with no current password, plus the
+ * one-time code the server prints in its log (wrong or missing: 401 `INVALID_SETUP_CODE`,
+ * counted in the sign-in limit).
+ */
+export type AuthSetupInput = Omit<AuthConfigInput, 'currentPassword'> & { setupCode: string }
 
 /** Shortest password accepted by setup and Settings. */
 export const AUTH_PASSWORD_MIN_LENGTH = 8

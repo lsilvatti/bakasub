@@ -40,17 +40,24 @@ if [ "$READY" -ne 1 ]; then
 fi
 cat "$TMP/healthz.json"
 grep -q '"status":"ok"' "$TMP/healthz.json"
-grep -q "\"version\":\"$VERSION\"" "$TMP/healthz.json"
 
 # SQLite + migrations came up (same check as the desktop smoke test).
 docker logs "$NAME" >"$TMP/docker.log" 2>&1
 grep -q "database ready" "$TMP/docker.log"
 
-# Setup (first access) -> web login -> system sidecars -> new API key -> GET /api/v1/health.
+# Setup (first access, with the one-time code from the log) -> web login -> system sidecars -> new API key -> GET /api/v1/health.
 test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8080/api/invoke/sidecars:check)" = "401"
+SETUP_CODE="$(grep -oE 'setup code [A-Z2-7]{4}-[A-Z2-7]{4}' "$TMP/docker.log" | head -n1 | cut -d' ' -f3)"
+if [ -z "$SETUP_CODE" ]; then
+  echo "::error::Código de configuração não encontrado no log do contêiner"
+  exit 1
+fi
+SETUP_BODY="{\"method\":\"forms\",\"username\":\"smoke\",\"password\":\"$PASSWORD\""
+test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8080/api/auth/setup \
+  -H 'content-type: application/json' -d "$SETUP_BODY}")" = "401"
 curl -fsS -X POST http://127.0.0.1:8080/api/auth/setup \
   -H 'content-type: application/json' \
-  -d "{\"method\":\"forms\",\"username\":\"smoke\",\"password\":\"$PASSWORD\"}" >/dev/null
+  -d "$SETUP_BODY,\"setupCode\":\"$SETUP_CODE\"}" >/dev/null
 docker exec "$NAME" test -f /config/auth.json
 curl -fsS -c "$TMP/cookies.txt" -X POST http://127.0.0.1:8080/api/auth/login \
   -H 'content-type: application/json' \
@@ -80,4 +87,5 @@ curl -fsS -H "x-api-key: $API_KEY" http://127.0.0.1:8080/api/v1/health >"$TMP/ap
 cat "$TMP/api-health.json"
 grep -q '"status":"ok"' "$TMP/api-health.json"
 grep -q '"database":"ok"' "$TMP/api-health.json"
+grep -q "\"version\":\"$VERSION\"" "$TMP/api-health.json"
 echo "smoke test ok: $IMAGE"

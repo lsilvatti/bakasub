@@ -74,7 +74,7 @@ describe('GET /api/v1/* read-only dashboard API', () => {
   it('enforces x-api-key auth on /api/v1/* while keeping /healthz public', async () => {
     const healthz = await app.inject({ method: 'GET', url: '/healthz' })
     expect(healthz.statusCode).toBe(200)
-    expect(healthz.json()).toEqual({ status: 'ok', version: '1.1.0' })
+    expect(healthz.json()).toEqual({ status: 'ok' })
 
     for (const url of ['/api/v1/health', '/api/v1/stats', '/api/v1/jobs']) {
       const unauth = await app.inject({ method: 'GET', url })

@@ -35,6 +35,8 @@ export class SystemToolDetector {
       env: NodeJS.ProcessEnv
       inspector: ToolInspector
       log: Log
+      /** Dev `--no-sidecar`: act as if no tool were installed, to exercise the download. */
+      ignoreInstalled?: boolean
     }
   ) {}
 
@@ -44,6 +46,7 @@ export class SystemToolDetector {
    */
   async detect(name: string, opts: InspectOptions = {}): Promise<SystemDetection> {
     const tool = findVideoTool(name)
+    if (this.d.ignoreInstalled) return this.reject('not-found', tool?.minSystemVersion)
     const installDirs = tool?.windowsInstallDir
       ? programFilesDirs(tool.windowsInstallDir, this.d)
       : []

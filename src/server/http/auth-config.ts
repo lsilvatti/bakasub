@@ -17,7 +17,9 @@ const fileSchema = z.object({
   method: z.enum(['none', 'forms']).nullable(),
   required: z.enum(['enabled', 'disabledForLocalAddresses']),
   username: z.string().min(1).nullable(),
-  passwordHash: z.string().min(1).nullable()
+  passwordHash: z.string().min(1).nullable(),
+  /** Epoch ms of the last "sign out everywhere": session cookies issued before it are refused. */
+  sessionsNotBefore: z.number().int().nonnegative().default(0)
 })
 type AuthFile = z.infer<typeof fileSchema>
 
@@ -62,7 +64,8 @@ export class AuthConfigStore {
         method: null,
         required: 'enabled',
         username: null,
-        passwordHash: null
+        passwordHash: null,
+        sessionsNotBefore: 0
       })
       await store.write()
       return { store, created: true }
@@ -93,6 +96,19 @@ export class AuthConfigStore {
     return this.data.sessionSecret
   }
 
+  /** Epoch ms: session cookies issued before it are refused (`0` = none). */
+  sessionsNotBefore(): number {
+    return this.data.sessionsNotBefore
+  }
+
+  /** Refuses every session cookie issued before `at` (epoch ms), across restarts. */
+  async signOutEverywhere(at: number): Promise<void> {
+    await this.commit({
+      ...this.data,
+      sessionsNotBefore: Math.max(at, this.data.sessionsNotBefore)
+    })
+  }
+
   /**
    * Changes whenever the method, the user or the password changes: it is part of every session
    * signature, so those changes sign out every browser.
@@ -117,6 +133,11 @@ export class AuthConfigStore {
     if (u.password) next.passwordHash = await hashPassword(u.password)
     if (next.method === 'forms' && (!next.username || !next.passwordHash))
       throw new AuthConfigError('A user name and a password are required')
+    await this.commit(next)
+  }
+
+  /** Swaps the data and writes it; a failed write keeps the previous data. */
+  private async commit(next: AuthFile): Promise<void> {
     const previous = this.data
     this.data = next
     try {

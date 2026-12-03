@@ -98,6 +98,7 @@ describe('headless server', () => {
       host: '127.0.0.1',
       port: 0,
       trustProxy: [],
+      allowedHosts: [],
       logLevel: 'info',
       mediaDirs: [join(dir, 'media'), join(dir, 'output-not-mounted')],
       webDir: join(dir, 'web')
@@ -111,14 +112,20 @@ describe('headless server', () => {
       },
       stdout: (line) => void lines.push(line)
     })
-    expect(lines.join('')).toContain('web access not set up')
+    const setupCode = /enter the setup code ([A-Z2-7]{4}-[A-Z2-7]{4})/.exec(lines.join(''))?.[1]
+    expect(setupCode).toBeDefined()
     // Until setup, the UI answers nothing but the public routes.
     const blocked = await fetch(`${server.url}/api/invoke/jobs:list`, { method: 'POST' })
     expect(blocked.status).toBe(401)
     const login = await fetch(`${server.url}/api/auth/setup`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ method: 'forms', username: 'admin', password: 'password123' })
+      body: JSON.stringify({
+        method: 'forms',
+        username: 'admin',
+        password: 'password123',
+        setupCode
+      })
     })
     expect(login.status).toBe(200)
     const authFile = readFileSync(join(dir, 'config', 'auth.json'), 'utf8')
@@ -139,7 +146,7 @@ describe('headless server', () => {
   it('answers /healthz', async () => {
     const res = await fetch(`${server.url}/healthz`)
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ status: 'ok', version: '9.9.9' })
+    expect(await res.json()).toEqual({ status: 'ok' })
   })
 
   it('runs operations with the IPC envelope', async () => {
@@ -412,6 +419,7 @@ describe('headless server', () => {
         host: '127.0.0.1',
         port: 0,
         trustProxy: [],
+        allowedHosts: [],
         logLevel: 'info',
         mediaDirs: [join(dir, 'media')],
         webDir: join(dir, 'web')

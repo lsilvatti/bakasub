@@ -31,8 +31,8 @@ export const COMPOSE_YAML = `services:
       # Add :ro to /media if you always write outputs to /output.
       - ./media:/media
       - ./output:/output
-    # No environment is required. On first access the web UI asks how to sign in (user and
-    # password, or none); change it later in Settings → Keys.
+    # No environment is required. On first access the web UI asks for the setup code
+    # (docker logs bakasub) and how to sign in; change it later in Settings → Keys.
     # environment:
     #   BAKASUB_TRUST_PROXY: 172.18.0.0/16            # reverse proxy IPs/CIDRs (per-client rate limit)
 

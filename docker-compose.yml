@@ -31,6 +31,7 @@ services:
     # password, or none); change it later in Settings → Keys.
     # environment:
     #   BAKASUB_TRUST_PROXY: 172.18.0.0/16            # reverse proxy IPs/CIDRs (per-client rate limit)
+    #   BAKASUB_ALLOWED_HOSTS: bakasub.example.com    # reverse proxy's public domain (Host allowlist)
 
 volumes:
   bakasub_data:

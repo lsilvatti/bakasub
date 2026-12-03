@@ -56,3 +56,19 @@ describe('SidecarManager.install', () => {
     expect(installUnit).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('SidecarManager.plan', () => {
+  it('describes what install would fetch, without downloading', async () => {
+    const installUnit = vi.fn()
+    const plan = await make(installUnit).plan(['mkvmerge', 'mkvmerge'])
+    expect(plan).toEqual({
+      installDir: 'r',
+      items: [{ tools: [{ name: 'mkvmerge', version: '1' }], host: 'h' }]
+    })
+    expect(installUnit).not.toHaveBeenCalled()
+  })
+
+  it('refuses a tool the manifest does not know', async () => {
+    await expect(make(vi.fn()).plan(['nope'])).rejects.toMatchObject({ code: 'UNKNOWN_TOOL' })
+  })
+})

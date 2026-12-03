@@ -1,4 +1,4 @@
-import type { ConsentLanguage } from './sidecar-consent-text'
+import type { UiLanguage } from './ui-language'
 
 /** Text the Main puts in the native file dialogs. */
 const TEXT = {
@@ -16,6 +16,6 @@ const TEXT = {
     videoFiles: 'Vídeo (MKV, MP4)',
     videoAndSubtitleFiles: 'Vídeos e legendas'
   }
-} as const satisfies Record<ConsentLanguage, Record<string, string>>
+} as const satisfies Record<UiLanguage, Record<string, string>>
 
-export const dialogText = (lang: ConsentLanguage): (typeof TEXT)[ConsentLanguage] => TEXT[lang]
+export const dialogText = (lang: UiLanguage): (typeof TEXT)[UiLanguage] => TEXT[lang]

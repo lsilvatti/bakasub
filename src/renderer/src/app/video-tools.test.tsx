@@ -7,6 +7,7 @@ import { act } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Job, PublicSettings, SidecarReport, SidecarToolStatus } from '@shared/ipc-contract'
 import { i18n } from '@renderer/i18n'
+import { answerToolDownload } from '@renderer/test/tool-download'
 import { installFakeApi, ok, type FakeApi } from '@renderer/test/fake-api'
 import { App } from './app'
 import { createAppRouter } from './router'
@@ -149,7 +150,70 @@ describe('Settings → Advanced → Video tools', () => {
       report([absent('ffmpeg'), tool('mkvextract'), absent('mkvmerge')])
     )
     await userEvent.click(await screen.findByRole('button', { name: 'Install tools' }))
+    expect(install).not.toHaveBeenCalled()
+    await answerToolDownload()
     expect(install).toHaveBeenCalledWith(['mkvmerge'])
+  })
+
+  it('offers ffmpeg in the confirmation, off by default, with what it is for', async () => {
+    const { install } = setup('/settings?tab=advanced', missingMerge)
+    await userEvent.click(await screen.findByRole('button', { name: 'Install tools' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Download video tools?' })
+    const box = within(dialog).getByRole('checkbox', { name: 'Include ffmpeg' })
+    expect(box.getAttribute('aria-checked')).toBe('false')
+    expect(
+      within(dialog).getByText('Only needed to extract subtitles from MP4 videos.')
+    ).toBeTruthy()
+    // Its row shows only once it is included.
+    expect(dialog.textContent).not.toContain('ffmpeg.martin-riedl.de')
+    await answerToolDownload()
+    expect(install).toHaveBeenCalledWith(['mkvmerge'])
+  })
+
+  it('downloads ffmpeg too when it is included in the confirmation', async () => {
+    const { install } = setup('/settings?tab=advanced', missingMerge)
+    await userEvent.click(await screen.findByRole('button', { name: 'Install tools' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Download video tools?' })
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Include ffmpeg' }))
+    expect(dialog.textContent).toContain('ffmpeg.martin-riedl.de')
+    await answerToolDownload()
+    expect(install).toHaveBeenCalledWith(['mkvmerge', 'ffmpeg'])
+  })
+
+  it('does not offer ffmpeg when it has no download for this system', async () => {
+    setup(
+      '/settings?tab=advanced',
+      report([absent('ffmpeg', { state: 'unsupported' }), tool('mkvextract'), absent('mkvmerge')])
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Install tools' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Download video tools?' })
+    expect(within(dialog).queryByRole('checkbox')).toBeNull()
+  })
+
+  it('offers ffmpeg in Portuguese', async () => {
+    setup('/settings?tab=advanced', missingMerge, { language: 'pt-BR' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Instalar ferramentas' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Baixar as ferramentas de vídeo?' })
+    expect(within(dialog).getByRole('checkbox', { name: 'Incluir o ffmpeg' })).toBeTruthy()
+    expect(
+      within(dialog).getByText('Só é necessário para extrair legendas de vídeos MP4.')
+    ).toBeTruthy()
+  })
+
+  it('asks in the app first: which tool, version, server and folder; Cancel downloads nothing', async () => {
+    const { install } = setup(
+      '/settings?tab=advanced',
+      report([tool('mkvextract'), absent('mkvmerge')])
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Install tools' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Download video tools?' })
+    expect(dialog.textContent).toContain('mkvmerge')
+    expect(dialog.textContent).toContain('103.0')
+    expect(dialog.textContent).toContain('mkvtoolnix.download')
+    expect(dialog.textContent).toContain('/data/bin')
+    await answerToolDownload(false)
+    expect(await screen.findByText(/Installation cancelled/)).toBeTruthy()
+    expect(install).not.toHaveBeenCalled()
   })
 })
 
@@ -202,6 +266,7 @@ describe('lost tool notice', () => {
     expect(notice.textContent).toContain('mkvmerge was not found at /usr/bin/mkvmerge.')
     expect(install).not.toHaveBeenCalled()
     await userEvent.click(within(notice).getByRole('button', { name: 'Install tools' }))
+    await answerToolDownload()
     expect(install).toHaveBeenCalledWith(['mkvmerge'])
   })
 

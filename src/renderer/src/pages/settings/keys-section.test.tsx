@@ -41,7 +41,14 @@ function stubAccessRoutes(): ReturnType<typeof vi.fn> {
   let settings = { method: 'forms', required: 'enabled', username: 'admin' }
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/auth/config' && init?.method === 'PUT') {
-      const body = JSON.parse(String(init.body)) as typeof settings
+      const { currentPassword, ...body } = JSON.parse(String(init.body)) as typeof settings & {
+        currentPassword?: string
+      }
+      if (currentPassword !== 'password123')
+        return new Response(
+          JSON.stringify({ ok: false, error: { code: 'INVALID_CREDENTIALS', message: 'no' } }),
+          { status: 401 }
+        )
       settings = { ...settings, ...body, username: body.username ?? settings.username }
     }
     const data =
@@ -98,6 +105,8 @@ describe('KeysSection: access in web mode', () => {
 
     await user.clear(within(section).getByLabelText('Confirm password'))
     await user.type(within(section).getByLabelText('Confirm password'), 'new-password-1')
+    expect((save as HTMLButtonElement).disabled).toBe(true)
+    await user.type(within(section).getByLabelText('Current password'), 'password123')
     await user.click(save)
     expect(await screen.findByText('Access saved.')).toBeTruthy()
     const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
@@ -105,8 +114,24 @@ describe('KeysSection: access in web mode', () => {
       method: 'forms',
       required: 'enabled',
       username: 'admin',
-      password: 'new-password-1'
+      password: 'new-password-1',
+      currentPassword: 'password123'
     })
+  })
+
+  it('says the current password is wrong and keeps the person signed in', async () => {
+    const fetchMock = stubAccessRoutes()
+    const user = userEvent.setup()
+    renderWebKeys()
+    const section = accessSection()
+    await within(section).findByLabelText('User name')
+    await user.type(within(section).getByLabelText('Current password'), 'not-it')
+    await user.click(within(section).getByRole('button', { name: 'Save access' }))
+    expect(
+      await within(section).findByText('Wrong password. Enter the one you use to sign in.')
+    ).toBeTruthy()
+    // A wrong current password is not a lost session: no new session check.
+    expect(fetchMock.mock.calls.some(([url]) => url === '/api/auth/session')).toBe(false)
   })
 
   it('asks for a password when the user name changes', async () => {

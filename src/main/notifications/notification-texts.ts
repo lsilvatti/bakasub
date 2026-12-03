@@ -1,8 +1,8 @@
 import type { JobStatus } from '../../shared/ipc-contract'
-import type { ConsentLanguage } from '../services/sidecar-consent-text'
+import type { UiLanguage } from '../services/ui-language'
 
-/** Idiomas da UI; a resolução (`ui.language` → locale do SO) é a mesma do consentimento. */
-export type NotificationLanguage = ConsentLanguage
+/** Idiomas da UI; a resolução (`ui.language` → locale do SO) está em `services/ui-language.ts`. */
+export type NotificationLanguage = UiLanguage
 
 export type JobNotifyStatus = Extract<
   JobStatus,

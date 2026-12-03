@@ -53,7 +53,7 @@ const INSTALL_KEY = ['sidecars', 'install'] as const
 /** True while any screen has an installation going: the Main runs one at a time. */
 export const useInstallingSidecars = (): boolean => useIsMutating({ mutationKey: INSTALL_KEY }) > 0
 
-/** The consent dialog is native (Main); this only sends the request. */
+/** Sends the install; call it through `useConfirmedInstall`, which asks first. */
 export function useInstallSidecars(): UseMutationResult<SidecarInstallResult, Error, string[]> {
   const qc = useQueryClient()
   return useMutation({

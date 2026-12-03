@@ -8,7 +8,7 @@ The Main process emits OS notifications (`electron.Notification`) for events tha
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `notification.service.ts` | `NotificationService`: `isSupported()`, `notify({ kind, title, body, target })`. Gating (focus → settings → platform support), click handling, references kept alive. No Electron import. |
 | `activity-notifier.ts`    | `ActivityNotifier`: turns `jobs:progress` events and `AppUpdateStatus` transitions into requests. Detects state transitions, aggregates batches, dedupes versions.                        |
-| `notification-texts.ts`   | The only notification copy, in `en` and `pt-BR` (language = `ui.language`, else the OS locale, same rule as the sidecar consent dialog).                                                  |
+| `notification-texts.ts`   | The only notification copy, in `en` and `pt-BR` (language = `ui.language`, else the OS locale, `services/ui-language.ts`).                                                                |
 | `create-notifications.ts` | Electron adapter (composition root only): `Notification`, the main window port (`isFocused` / `reveal`), the Linux icon.                                                                  |
 
 Wiring lives in `src/main/index.ts`: the job module's `emit` forwards each event to the event bus (`events.emit('jobs:progress')`, see [`ipc.md`](./ipc.md#push-events-main--renderer)) **and** `notifier.onJobEvent`; `createAppUpdater({ onStatus })` forwards each updater transition to `notifier.onUpdateStatus`.
