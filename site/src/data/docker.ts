@@ -27,13 +27,13 @@ export const COMPOSE_YAML = `services:
       # generated on first boot. Back it up: without master_key the saved API keys are lost.
       # Keep it apart from /data.
       - bakasub_config:/config
-      # Mount your media folders; add :ro to /media if you always write outputs to /output.
+      # Your media folders: every folder mounted here appears in the web UI under the same path.
+      # Add :ro to /media if you always write outputs to /output.
       - ./media:/media
       - ./output:/output
     # No environment is required. On first access the web UI asks how to sign in (user and
     # password, or none); change it later in Settings → Keys.
     # environment:
-    #   BAKASUB_MEDIA_DIRS: /media,/output            # folders offered in the web UI
     #   BAKASUB_TRUST_PROXY: 172.18.0.0/16            # reverse proxy IPs/CIDRs (per-client rate limit)
 
 volumes:
@@ -132,8 +132,6 @@ export interface DockerEnvRow {
 }
 
 export const dockerEnvs: readonly DockerEnvRow[] = [
-  { name: 'BAKASUB_MASTER_KEY', defaultVal: '—', description: 'docker.env.masterKey' },
-  { name: 'BAKASUB_MEDIA_DIRS', defaultVal: '/media,/output', description: 'docker.env.mediaDirs' },
   { name: 'BAKASUB_TRUST_PROXY', defaultVal: '—', description: 'docker.env.trustProxy' }
 ]
 

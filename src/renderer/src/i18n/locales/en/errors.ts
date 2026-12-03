@@ -66,7 +66,6 @@ const codes = {
   NOT_AVAILABLE_ON_SERVER: 'This is only available in the desktop app.',
   UNAUTHORIZED: 'Your session ended. Sign in again.',
   INVALID_CREDENTIALS: 'Wrong user name or password.',
-  INVALID_TOKEN: 'The access token was not accepted. Check it and try again.',
   SETUP_DONE: 'Access is already set up. Reload the page to sign in.',
   FORBIDDEN: 'The request was blocked. Reload BakaSub.',
   RATE_LIMITED: 'Too many failed attempts. Wait a moment and try again.',

@@ -16,8 +16,6 @@ export type SecretKey =
   | 'tmdb.credential'
   | 'opensubtitles.apiKey'
   | 'opensubtitles.login'
-  /** Access token of the server before user/password sign-in; deleted once setup is done. */
-  | 'server.adminToken'
   | 'server.apiKey'
 
 /** `os`: chave mestra protegida pelo cofre do SO. `none`: guardada crua no banco. */

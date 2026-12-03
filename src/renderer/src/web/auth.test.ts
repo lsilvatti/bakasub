@@ -31,7 +31,6 @@ describe('AuthSessionStore', () => {
   const info = (o: Partial<Record<string, unknown>> = {}): Record<string, unknown> => ({
     authenticated: false,
     setupRequired: false,
-    legacyTokenRequired: false,
     method: 'forms',
     ...o
   })
@@ -57,19 +56,15 @@ describe('AuthSessionStore', () => {
   })
 
   it('shows setup until it is done, then the app', async () => {
-    const server = fakeServer(
-      info({ setupRequired: true, legacyTokenRequired: true, method: null })
-    )
+    const server = fakeServer(info({ setupRequired: true, method: null }))
     const store = new AuthSessionStore(() => server.fetch as unknown as typeof fetch)
     expect(await store.check()).toBe('setup')
-    expect(store.legacyTokenRequired()).toBe(true)
 
     await store.setup({
       method: 'forms',
       required: 'enabled',
       username: 'admin',
-      password: 'password123',
-      legacyToken: 'old'
+      password: 'password123'
     })
     expect(store.current()).toBe('authenticated')
     expect(store.currentMethod()).toBe('forms')

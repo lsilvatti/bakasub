@@ -89,19 +89,8 @@ export interface AuthAccess {
   verify(username: string, password: string): Promise<boolean>
 }
 
-/**
- * The access token of a version before user/password sign-in. While setup is pending it must be
- * typed once, so whoever reaches an upgraded server first cannot take it over.
- */
-export interface LegacyAccessToken {
-  current(): string | null
-  /** Forgets it once setup is done. */
-  consume(): Promise<void>
-}
-
 export interface AuthOptions {
   access: AuthAccess
-  legacyToken?: LegacyAccessToken
   /** Current read-only dashboard API key from the vault (`null` = none configured). */
   getReadApiKey: () => Promise<string | null>
   sessionTtlMs?: number
@@ -183,9 +172,9 @@ const configBody = z.object({
 
 /**
  * Installs the same-origin check, brute-force rate limiting, the session check, read-only API
- * key enforcement, and the `/api/auth/*` endpoints. Access works like Sonarr/Radarr: method
- * `none` (open) or `forms` (user and password), optionally not asked from local addresses.
- * Until someone finishes setup, only the public routes answer.
+ * key enforcement, and the `/api/auth/*` endpoints. Access is method `none` (open) or `forms`
+ * (user and password), optionally not asked from local addresses. Until someone finishes setup,
+ * only the public routes answer.
  */
 export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
   const { access } = opts
@@ -284,7 +273,6 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
     return {
       authenticated: allowed(req),
       setupRequired: settings === null,
-      legacyTokenRequired: settings === null && !!opts.legacyToken?.current(),
       method: settings?.method ?? null
     }
   }
@@ -298,21 +286,11 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
     AUTH_SETUP_PATH,
     {
       config: { auth: 'public' },
-      schema: { body: configBody.extend({ legacyToken: z.string().max(512).optional() }) }
+      schema: { body: configBody }
     },
     async (req, reply) => {
       if (access.settings() || setupRunning)
         return reply.status(409).send(failure('SETUP_DONE', 'Access is already set up'))
-      const legacy = opts.legacyToken?.current()
-      if (legacy) {
-        const limited = rateLimited(loginLimiter, req, reply)
-        if (limited) return limited
-        if (!req.body.legacyToken || !timingSafeEqualText(req.body.legacyToken.trim(), legacy)) {
-          loginLimiter.recordFailure(req.ip)
-          return reply.status(401).send(failure('INVALID_TOKEN', 'Invalid access token'))
-        }
-        loginLimiter.reset(req.ip)
-      }
       const { method, required, username, password } = req.body
       if (method === 'forms' && (!username || !password))
         return reply
@@ -324,7 +302,6 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
       } finally {
         setupRunning = false
       }
-      await opts.legacyToken?.consume().catch(() => undefined)
       if (method === 'forms') startSession(req, reply)
       // The new cookie is not on this request yet: whoever set up access is signed in.
       return reply

@@ -4,12 +4,7 @@ import { createEventBus } from '../../main/events/event-bus'
 import { OperationRegistry } from '../../main/operations'
 import { defineOperation } from '../../main/operations/operation'
 import { headlessFilePicker } from '../platform/headless-ports'
-import {
-  AuthRateLimiter,
-  timingSafeEqualText,
-  type AuthAccess,
-  type LegacyAccessToken
-} from './auth'
+import { AuthRateLimiter, timingSafeEqualText, type AuthAccess } from './auth'
 import { memoryAccess } from './auth-test-support'
 import { createHttpServer } from './create-http-server'
 import { isLocalAddress } from './local-address'
@@ -23,7 +18,6 @@ const CREDENTIALS = { username: 'admin', password: 'password123' }
 function buildServer(
   opts: {
     access?: AuthAccess
-    legacyToken?: LegacyAccessToken
     readKey?: string | null
     now?: () => number
     loginRateLimit?: { maxAttempts: number; windowMs: number }
@@ -38,7 +32,6 @@ function buildServer(
     context: () => ({ files: headlessFilePicker }),
     auth: {
       access: opts.access ?? memoryAccess(),
-      legacyToken: opts.legacyToken,
       getReadApiKey: async () =>
         opts.readKey === undefined ? 'bsk_read_only_1234567890' : opts.readKey,
       now: opts.now,
@@ -140,7 +133,6 @@ describe('HTTP authentication, API keys, rate limit and Origin', () => {
       data: {
         authenticated: false,
         setupRequired: false,
-        legacyTokenRequired: false,
         method: 'forms'
       }
     })
@@ -341,7 +333,6 @@ describe('first access setup', () => {
     expect(await sessionOf(app)).toEqual({
       authenticated: false,
       setupRequired: true,
-      legacyTokenRequired: false,
       method: null
     })
     expect((await app.inject({ method: 'POST', url: '/api/invoke/jobs:list' })).statusCode).toBe(
@@ -407,53 +398,6 @@ describe('first access setup', () => {
     expect(await sessionOf(app)).toMatchObject({ authenticated: false })
     expect(await access.verify('admin', 'password123')).toBe(true)
     await app.close()
-  })
-
-  it('asks for the previous access token after an upgrade and forgets it afterwards', async () => {
-    let token: string | null = 'old-access-token'
-    const consume = vi.fn(async () => void (token = null))
-    const app = buildServer({
-      access: memoryAccess(null),
-      legacyToken: { current: () => token, consume },
-      loginRateLimit: { maxAttempts: 2, windowMs: 60_000 }
-    })
-    expect(await sessionOf(app)).toMatchObject({ setupRequired: true, legacyTokenRequired: true })
-
-    const wrong = await app.inject({
-      method: 'POST',
-      url: '/api/auth/setup',
-      payload: { method: 'none', legacyToken: 'guess' }
-    })
-    expect(wrong.statusCode).toBe(401)
-    expect(wrong.json()).toMatchObject({ error: { code: 'INVALID_TOKEN' } })
-    const none = await app.inject({
-      method: 'POST',
-      url: '/api/auth/setup',
-      payload: { method: 'none' }
-    })
-    expect(none.statusCode).toBe(401)
-    const blocked = await app.inject({
-      method: 'POST',
-      url: '/api/auth/setup',
-      payload: { method: 'none', legacyToken: 'old-access-token' }
-    })
-    expect(blocked.statusCode).toBe(429)
-    await app.close()
-
-    token = 'old-access-token'
-    const fresh = buildServer({
-      access: memoryAccess(null),
-      legacyToken: { current: () => token, consume }
-    })
-    const ok = await fresh.inject({
-      method: 'POST',
-      url: '/api/auth/setup',
-      payload: { method: 'forms', ...CREDENTIALS, legacyToken: ' old-access-token ' }
-    })
-    expect(ok.statusCode).toBe(200)
-    expect(consume).toHaveBeenCalledOnce()
-    expect(await sessionOf(fresh)).toMatchObject({ legacyTokenRequired: false })
-    await fresh.close()
   })
 })
 

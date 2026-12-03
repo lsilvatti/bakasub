@@ -1348,7 +1348,7 @@ export const common: LocaleShape<typeof en> = {
     loading: 'Abrindo a pasta…',
     emptyFiles: 'Esta pasta não tem subpastas nem arquivos que você possa escolher.',
     emptyFolders: 'Esta pasta não tem subpastas.',
-    noRoots: 'Nenhuma pasta do servidor está disponível. Monte uma e inclua em BAKASUB_MEDIA_DIRS.',
+    noRoots: 'Nenhuma pasta do servidor está disponível. Monte uma pasta como volume do container.',
     truncated_one: 'Só aparece o primeiro {{count, number}} item.',
     truncated_other: 'Só aparecem os primeiros {{count, number}} itens.',
     readOnly: 'Esta pasta é somente leitura. Escolha outra para os resultados.',
@@ -1579,9 +1579,6 @@ export const common: LocaleShape<typeof en> = {
     setup: {
       title: 'Configurar o acesso',
       body: 'Escolha como os navegadores entram no BakaSub. Dá para mudar depois em Configurações → Chaves.',
-      legacyToken: 'Token de acesso da versão anterior',
-      legacyTokenHint:
-        'Confirma que o servidor é seu. Ele está em BAKASUB_ADMIN_TOKEN ou nos primeiros logs do docker.',
       submit: 'Salvar e continuar',
       submitting: 'Salvando…'
     },

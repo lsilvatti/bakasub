@@ -59,6 +59,7 @@ async function readFrames(
 }
 
 describe('headless server', () => {
+  const masterKey = (): string => readFileSync(join(dir, 'config', 'master_key'), 'utf8').trim()
   let dir: string
   let server: RunningServer
   let cookie: string
@@ -86,19 +87,17 @@ describe('headless server', () => {
     mkdirSync(join(dir, 'media', 'Show'), { recursive: true })
     mkdirSync(join(dir, 'outside'), { recursive: true })
     mkdirSync(join(dir, 'web'))
+    mkdirSync(join(dir, 'config'))
     writeFileSync(join(dir, 'media', 'Show', 'ep01.mkv'), 'x')
     writeFileSync(join(dir, 'outside', 'secret.mkv'), 'x')
     writeFileSync(join(dir, 'outside', 'secret.srt'), '1\n00:00:01,000 --> 00:00:02,000\nhi\n')
     symlinkSync(join(dir, 'outside', 'secret.mkv'), join(dir, 'media', 'escape.mkv'))
     writeFileSync(join(dir, 'web', 'index.html'), '<!doctype html><div id="root"></div>')
     const config: ServerConfig = {
-      paths: serverPaths(join(dir, 'data'), resolve('drizzle')),
+      paths: serverPaths(join(dir, 'data'), join(dir, 'config'), resolve('drizzle')),
       host: '127.0.0.1',
       port: 0,
-      configDir: join(dir, 'config'),
-      legacyAdminToken: null,
       trustProxy: [],
-      allowSidecarDownload: false,
       logLevel: 'info',
       mediaDirs: [join(dir, 'media'), join(dir, 'output-not-mounted')],
       webDir: join(dir, 'web')
@@ -108,9 +107,7 @@ describe('headless server', () => {
       version: '9.9.9',
       // System tools only, and none on the PATH: nothing is downloaded or found.
       env: {
-        BAKASUB_SIDECARS: 'system',
-        PATH: join(dir, 'empty'),
-        BAKASUB_MASTER_KEY: 'k'.repeat(32)
+        PATH: join(dir, 'empty')
       },
       stdout: (line) => void lines.push(line)
     })
@@ -150,7 +147,7 @@ describe('headless server', () => {
     expect(status).toBe(200)
     expect(info).toMatchObject({ ok: true, data: { version: '9.9.9', isDev: false } })
 
-    // The vault is keyed by BAKASUB_MASTER_KEY, not stored raw.
+    // The vault is keyed by the generated config/master_key, not stored raw.
     const [, key] = await invoke('settings:api-key-status')
     expect(key).toEqual({ ok: true, data: { present: false, protection: 'os' } })
 
@@ -258,7 +255,7 @@ describe('headless server', () => {
     expect(logsRes.headers.get('content-disposition')).toContain('bakasub-logs-')
     const logText = await logsRes.text()
     expect(logText).toContain('database ready at')
-    expect(logText).not.toContain('k'.repeat(32))
+    expect(logText).not.toContain(masterKey())
     expect(logText).not.toContain(readKey)
   })
 
@@ -297,7 +294,7 @@ describe('headless server', () => {
     expect(download).toMatchObject({ ok: false, error: { code: 'UPDATE_UNSUPPORTED' } })
   })
 
-  it('rejects paths outside BAKASUB_MEDIA_DIRS and symlinks escaping roots on all channels', async () => {
+  it('rejects paths outside the media volumes and symlinks escaping roots on all channels', async () => {
     const outsideMkv = join(dir, 'outside', 'secret.mkv')
     const outsideSrt = join(dir, 'outside', 'secret.srt')
     const escapeSymlink = join(dir, 'media', 'escape.mkv')
@@ -409,7 +406,7 @@ describe('headless server', () => {
     const file = readFileSync(join(dir, 'data', 'logs', 'main.log'), 'utf8')
     expect(file).toContain('"msg":"database ready at')
     // The master key never reaches a log line.
-    expect(lines.join('')).not.toContain('k'.repeat(32))
+    expect(lines.join('')).not.toContain(masterKey())
   })
 
   it('keeps the access settings and the session after a restart', async () => {
@@ -417,22 +414,17 @@ describe('headless server', () => {
     const rebootLines: string[] = []
     server = await bootServer({
       config: {
-        paths: serverPaths(join(dir, 'data'), resolve('drizzle')),
+        paths: serverPaths(join(dir, 'data'), join(dir, 'config'), resolve('drizzle')),
         host: '127.0.0.1',
         port: 0,
-        configDir: join(dir, 'config'),
-        legacyAdminToken: null,
         trustProxy: [],
-        allowSidecarDownload: false,
         logLevel: 'info',
         mediaDirs: [join(dir, 'media')],
         webDir: join(dir, 'web')
       },
       version: '9.9.9',
       env: {
-        BAKASUB_SIDECARS: 'system',
-        PATH: join(dir, 'empty'),
-        BAKASUB_MASTER_KEY: 'k'.repeat(32)
+        PATH: join(dir, 'empty')
       },
       stdout: (line) => void rebootLines.push(line)
     })

@@ -3,8 +3,8 @@
 BakaSub ships an official **`linux/amd64`** container image at [`ghcr.io/lsilvatti/bakasub`](https://github.com/lsilvatti/bakasub/pkgs/container/bakasub). It runs the same Node backend and React web UI as the desktop app ([server.md](./server.md)), plus the read-only `/api/v1` dashboard endpoints ([api.md](./api.md)), without Electron.
 
 - **Supported architecture:** `linux/amd64` only (`arm64` is out of scope).
-- **Container defaults:** binds `0.0.0.0:8080` inside the container (the example compose publishes it on `127.0.0.1` only), stores state in `/data`, sets `BAKASUB_SIDECARS=system`, and runs as non-root user `bakasub` (`1000:1000`).
-- **Sidecar exception:** unlike desktop builds (which never bundle third-party binaries), the Docker image installs `ffmpeg` (≥ 9.0.2) and `mkvtoolnix` (≥ 103.0) via Debian `apt` (`debian:forky-slim`) so `SystemSidecarManager` finds them on `PATH` without downloading anything at runtime ([sidecars.md](./sidecars.md)).
+- **Container defaults:** binds `0.0.0.0:8080` inside the container (the example compose publishes it on `127.0.0.1` only), stores state in `/data` and `/config`, and runs as non-root user `bakasub` (`1000:1000`).
+- **Sidecar exception:** unlike desktop builds (which never bundle third-party binaries), the Docker image installs `ffmpeg` (≥ 9.0.2) and `mkvtoolnix` (≥ 103.0) via Debian `apt` (`debian:forky-slim`) so the server uses them from the `PATH` and never downloads anything at runtime ([sidecars.md](./sidecars.md)).
 
 ---
 
@@ -14,7 +14,7 @@ BakaSub ships an official **`linux/amd64`** container image at [`ghcr.io/lsilvat
 
 Use the example [`docker-compose.yml`](../docker-compose.yml) at the repository root:
 
-1. Edit the volume paths in `docker-compose.yml` to point at your media and output folders. No environment variable is required.
+1. Edit the volume paths in `docker-compose.yml` to point at your media and output folders. Every folder you mount appears in the web UI under the same path (`./anime:/anime` shows `/anime`). No environment variable is required.
 
 2. Start the container:
 
@@ -24,7 +24,7 @@ Use the example [`docker-compose.yml`](../docker-compose.yml) at the repository 
 
    On first boot the server generates the vault master key in `/config/master_key` and the web access settings in `/config/auth.json`.
 
-3. Open `http://localhost:8080`. The first screen asks how browsers sign in, like Sonarr and Radarr:
+3. Open `http://localhost:8080`. The first screen asks how browsers sign in:
    - **User name and password** (recommended): a sign-in page. **Ask to sign in** can be **Always** or **Except on the local network** (loopback, `10/8`, `172.16/12`, `192.168/16`, link-local and their IPv6 twins skip the sign-in).
    - **No sign-in**: anyone who reaches the address can use BakaSub. Only for a server reachable from this machine alone.
 
@@ -35,10 +35,6 @@ Use the example [`docker-compose.yml`](../docker-compose.yml) at the repository 
 4. Back up `/config/master_key` (see [Backup & Restore](#backup--restore)).
 
 > **Forgot the password?** Delete `/config/auth.json` and restart the container: the setup screen comes back and every browser is signed out. Setting `"method": "none"` in the file instead opens the UI without a sign-in. Example: `docker exec bakasub rm /config/auth.json && docker restart bakasub`.
-
-> **Upgrading from a version with an access token:** the server keeps the old token (`BAKASUB_ADMIN_TOKEN` or the one it generated) only to confirm setup: the setup screen asks for it once, so nobody else can take over a server that was already exposed. Afterwards the generated token is deleted; remove `BAKASUB_ADMIN_TOKEN` from your environment.
-
-> **Upgrading from the Docker secret setup:** if your compose file mounts the `bakasub_master_key` secret, keep it. The secret is read before `/config/master_key`; dropping it makes the server generate a different key, and the saved API keys must be entered again.
 
 ### `docker run`
 
@@ -73,8 +69,8 @@ The example compose runs the container with a read-only root filesystem (`read_o
 | -------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/data`        | SQLite database (`bakasub.db`), logs, job cache                                                | Declared as `VOLUME /data`. Owned by UID/GID `1000:1000`. **Local disk only.**                                                                                                          |
 | `/config`      | Vault master key (`master_key`) and web access settings (`auth.json`), generated on first boot | Declared as `VOLUME /config`. Mount a **named** volume or folder: an anonymous one is lost when the container is recreated, and the saved API keys with it. Keep it apart from `/data`. |
-| `/media`       | Source videos and subtitles                                                                    | Included in default `BAKASUB_MEDIA_DIRS`. Mount `:ro` if writing to `/output`.                                                                                                          |
-| `/output`      | Translated subtitle / muxed MKV output folder                                                  | Included in default `BAKASUB_MEDIA_DIRS`. Must be writable by UID `1000`.                                                                                                               |
+| `/media`       | Source videos and subtitles                                                                    | Example path: any folder you mount (other than `/data` and `/config`) is offered in the web UI. Mount `:ro` if writing to `/output`.                                                    |
+| `/output`      | Translated subtitle / muxed MKV output folder                                                  | Example path, offered like `/media`. Must be writable by UID `1000`.                                                                                                                    |
 
 ### Keep `/data` on local disk (never NFS/SMB)
 
@@ -93,20 +89,26 @@ chown -R 1000:1000 /path/to/bakasub-data /path/to/output
 
 ---
 
-## Environment Variables & Secrets
+## Master key
 
-None is required. The image bakes in the server defaults (`BAKASUB_HOST=0.0.0.0`, `BAKASUB_PORT=8080`, `BAKASUB_DATA_DIR=/data`, `BAKASUB_SIDECARS=system`). Override or configure behavior with:
+The saved API keys are encrypted with the key in `/config/master_key`. The server generates it on first boot (32 random bytes, mode `600`) and never overwrites it. To use a key of your own, write it to that file (at least 16 characters) before the first boot:
 
-| Variable                  | Container default                 | Description                                                                                                                                              |
-| ------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BAKASUB_TRUST_PROXY`     | –                                 | Comma-separated IPs/CIDRs of the reverse proxy. Only their `X-Forwarded-For` sets the client IP used by login rate limiting and the local network check. |
-| `BAKASUB_MASTER_KEY`      | –                                 | Optional vault master key (min. 16 chars). Overrides `/config/master_key`.                                                                               |
-| `BAKASUB_MASTER_KEY_FILE` | `/run/secrets/bakasub_master_key` | Optional file with the master key (Docker secret). Read before `/config/master_key`.                                                                     |
-| `BAKASUB_MEDIA_DIRS`      | `/media,/output`                  | Comma-separated folders exposed in the web UI file browser. `/` is rejected; missing folders are skipped.                                                |
-| `BAKASUB_LOG_LEVEL`       | `info`                            | `info` or `debug`. `debug` stays verbose regardless of the in-app log level setting.                                                                     |
-| `BAKASUB_PORT`            | `8080`                            | HTTP port inside the container (`HEALTHCHECK` reads this variable too).                                                                                  |
-| `BAKASUB_DATA_DIR`        | `/data`                           | Data directory path inside the container.                                                                                                                |
-| `BAKASUB_SIDECARS`        | `system`                          | Uses `ffmpeg`/`mkvtoolnix` installed in the image; never downloads external sidecar archives.                                                            |
+```sh
+docker run --rm -v bakasub_config:/config alpine sh -c \
+  'umask 077 && head -c 32 /dev/urandom | base64 > /config/master_key && chown -R 1000:1000 /config && chmod 700 /config'
+```
+
+Back it up apart from `/data` ([Backup & Restore](#backup--restore)). Without it the vault resets and the API keys must be entered again.
+
+## Environment Variables
+
+None is required. The image bakes in `BAKASUB_HOST=0.0.0.0` and `BAKASUB_PORT=8080`. Optionally:
+
+| Variable              | Container default | Description                                                                                                                                              |
+| --------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BAKASUB_TRUST_PROXY` | –                 | Comma-separated IPs/CIDRs of the reverse proxy. Only their `X-Forwarded-For` sets the client IP used by login rate limiting and the local network check. |
+| `BAKASUB_LOG_LEVEL`   | `info`            | `info` or `debug`. `debug` stays verbose regardless of the in-app log level setting.                                                                     |
+| `BAKASUB_PORT`        | `8080`            | HTTP port inside the container (`HEALTHCHECK` reads this variable too).                                                                                  |
 
 ---
 
@@ -154,7 +156,7 @@ docker run --rm \
 docker compose start bakasub
 ```
 
-> **Back up your master key too:** `/config/master_key` (or `BAKASUB_MASTER_KEY` / the `bakasub_master_key` secret if you use one). Store it apart from the `/data` archive (in a password manager or encrypted backup). Without the matching master key, the encrypted vault (`openrouter.apiKey`, `tmdb.credential`, `opensubtitles.apiKey`, `server.apiKey`) resets on boot and keys must be re-entered. Back up `/config/auth.json` with it to keep the sign-in.
+> **Back up your master key too:** `/config/master_key`. Store it apart from the `/data` archive (in a password manager or encrypted backup). Without the matching master key, the encrypted vault (`openrouter.apiKey`, `tmdb.credential`, `opensubtitles.apiKey`, `server.apiKey`) resets on boot and keys must be re-entered. Back up `/config/auth.json` with it to keep the sign-in.
 
 To restore, stop the container, extract the archive into `/data` (preserving `1000:1000` ownership), restore the same master key into `/config`, and start the container again.
 

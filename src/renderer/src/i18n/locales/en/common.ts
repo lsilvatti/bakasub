@@ -1341,7 +1341,7 @@ export const common = {
     loading: 'Opening the folder…',
     emptyFiles: 'This folder has no subfolders or files you can choose.',
     emptyFolders: 'This folder has no subfolders.',
-    noRoots: 'No server folders are available. Mount one and list it in BAKASUB_MEDIA_DIRS.',
+    noRoots: 'No server folders are available. Mount a folder as a volume of the container.',
     truncated_one: 'Only the first {{count, number}} item is listed.',
     truncated_other: 'Only the first {{count, number}} items are listed.',
     readOnly: 'This folder is read-only. Choose another one for the results.',
@@ -1572,9 +1572,6 @@ export const common = {
     setup: {
       title: 'Set up access',
       body: 'Choose how browsers sign in to BakaSub. You can change it later in Settings → Keys.',
-      legacyToken: 'Access token from the previous version',
-      legacyTokenHint:
-        'Confirms this server is yours. It is in BAKASUB_ADMIN_TOKEN or in the first docker logs.',
       submit: 'Save and continue',
       submitting: 'Saving…'
     },

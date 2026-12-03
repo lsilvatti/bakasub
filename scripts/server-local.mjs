@@ -16,17 +16,7 @@ for (const dir of ['data', 'config', 'media', 'output']) mkdirSync(join(local, d
 // Not 8080: Steam, proxies and other dev servers often hold it on desktops.
 const port = process.env.BAKASUB_PORT ?? '21111'
 const webPort = process.env.BAKASUB_WEB_PORT ?? '5173'
-const env = {
-  ...process.env,
-  BAKASUB_PORT: port,
-  BAKASUB_DATA_DIR: process.env.BAKASUB_DATA_DIR ?? join(local, 'data'),
-  BAKASUB_MEDIA_DIRS:
-    process.env.BAKASUB_MEDIA_DIRS ?? `${join(local, 'media')},${join(local, 'output')}`,
-  // auth.json (sign-in settings): delete it to see the setup screen again.
-  BAKASUB_CONFIG_DIR: process.env.BAKASUB_CONFIG_DIR ?? join(local, 'config'),
-  // Throwaway key so the vault is encrypted like in Docker; never reuse it for real data.
-  BAKASUB_MASTER_KEY: process.env.BAKASUB_MASTER_KEY ?? 'bakasub-dev-master-key'
-}
+const env = { ...process.env, BAKASUB_PORT: port }
 
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx'
 const children = new Set()
@@ -87,7 +77,8 @@ try {
   // First build before `node --watch`, then the watcher rewrites the bundle on every change.
   await once(npx, ['vite', 'build', '--config', 'vite.server.config.mts'])
   run(npx, ['vite', 'build', '--config', 'vite.server.config.mts', '--watch'])
-  run(process.execPath, ['--watch', '--enable-source-maps', 'out/server/index.mjs'])
+  // data/, config/ (master key, auth.json), media/ and output/ all live under .local-server/.
+  run(process.execPath, ['--watch', '--enable-source-maps', 'out/server/index.mjs', '--root', local])
   run(npx, ['vite', '--config', 'vite.web.config.mts']).on('exit', (code) => stop(code ?? 1))
   banner(`http://localhost:${webPort}`)
 } catch (err) {

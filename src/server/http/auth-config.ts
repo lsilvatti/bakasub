@@ -35,7 +35,7 @@ let dummyHash: Promise<string> | null = null
 const dummy = (): Promise<string> => (dummyHash ??= hashPassword(randomBytes(16).toString('hex')))
 
 /**
- * The web access settings, the Sonarr/Radarr way: one file the operator can read and edit
+ * The web access settings: one file the operator can read and edit
  * (`/config/auth.json`, mode 600) with the method, the user, the scrypt hash of the password and
  * the secret that signs session cookies. Deleting the file resets access to the setup screen and
  * signs everyone out; setting `"method": "none"` in it opens the UI without a login.

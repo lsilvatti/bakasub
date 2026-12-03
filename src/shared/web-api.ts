@@ -32,8 +32,6 @@ export interface AuthSessionInfo {
   authenticated: boolean
   /** Nobody chose the method yet: the UI shows the setup screen. */
   setupRequired: boolean
-  /** Setup must be confirmed with the access token of a previous version (upgrades only). */
-  legacyTokenRequired: boolean
   /** `null` while setup is required. */
   method: AuthMethod | null
 }
@@ -51,10 +49,8 @@ export interface AuthConfigInput {
   password?: string
 }
 
-export interface AuthSetupInput extends AuthConfigInput {
-  /** The old access token, when `legacyTokenRequired`. */
-  legacyToken?: string
-}
+/** What the setup screen sends: the same as Settings. */
+export type AuthSetupInput = AuthConfigInput
 
 /** Shortest password accepted by setup and Settings. */
 export const AUTH_PASSWORD_MIN_LENGTH = 8
@@ -99,7 +95,7 @@ export interface VolumeEntry {
 }
 
 export interface VolumeListing {
-  /** `null` = the list of roots (`BAKASUB_MEDIA_DIRS`). */
+  /** `null` = the list of roots (the mounted media volumes). */
   path: string | null
   /** Folder above, `null` at a root (going up leads to the roots). */
   parent: string | null

@@ -204,7 +204,7 @@ Translated lines are saved locally, so reprocessing a file (or another file with
 
 Settings, cache, logs and downloaded tools live in your user data folder (Linux: `~/.config/bakasub`, Windows: `%APPDATA%\bakasub`). Uninstalling or updating the app does not delete it. Settings → About shows the exact path. Development versions use a separate `bakasub-dev` folder (see [`development.md`](./development.md#dev-data-folder)). Output files go where you chose in the Output step.
 
-In Docker / headless server mode, data lives in `/data` (`BAKASUB_DATA_DIR`), media folders are mounted into the container (`BAKASUB_MEDIA_DIRS`, default `/media,/output`), and a read-only dashboard key (`bsk_…`) can be generated in Settings → Keys. See [`docker.md`](./docker.md) and [`api.md`](./api.md).
+In Docker / headless server mode, data lives in `/data`, the folders mounted into the container are the ones you pick files from (under the same path), and a read-only dashboard key (`bsk_…`) can be generated in Settings → Keys. See [`docker.md`](./docker.md) and [`api.md`](./api.md).
 
 ## Troubleshooting
 

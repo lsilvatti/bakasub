@@ -23,11 +23,11 @@ Windows x64, Linux x64 and Docker (`linux/amd64`) · [GPL-3.0](./LICENSE) · [We
 - **Knows what you are watching**: it reads the file name and can pull the synopsis and episode details from TMDB to improve the translation.
 - **Keeps your terms consistent** with presets (Movie, Series, Anime, Documentary, or your own) and a glossary for names, honorifics and jargon.
 - **Works in bulk**: translate, extract or mux a whole folder or season at once.
-- English and Brazilian Portuguese interface. No account, no telemetry; your key and your files stay on your computer.
+- English and Brazilian Portuguese interface. No account, no telemetry; your key and your videos stay on your computer.
 
 ## Install
 
-Download the latest version from the [Releases page](https://github.com/lsilvatti/bakasub/releases):
+Download the latest version from the [download page](https://github.com/lsilvatti/bakasub/releases):
 
 | System  | File / Image                                                                               | Notes                                                                                                                                                                                                                              |
 | ------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -39,21 +39,21 @@ You can check a download against `SHA256SUMS.txt` from the same release.
 
 ### Docker & server mode
 
-BakaSub also runs headless via [`src/server/`](./src/server/) (Fastify HTTP + SSE serving the same React UI without Electron) and ships as a `linux/amd64` image with `ffmpeg` and `mkvtoolnix` pre-installed (`BAKASUB_SIDECARS=system`):
+BakaSub also runs headless via [`src/server/`](./src/server/) (Fastify HTTP + SSE serving the same React UI without Electron) and ships as a `linux/amd64` image with `ffmpeg` and `mkvtoolnix` pre-installed (it never downloads them):
 
-- **Volumes:** mount `/data` on **local disk** (never NFS/SMB, because SQLite WAL requires POSIX locking), `/config` as a separate volume, and your media folders at `/media` and `/output` (`BAKASUB_MEDIA_DIRS`).
-- **No required environment:** on first boot the server generates the vault master key in `/config/master_key` (back it up) On first access the web UI asks how to sign in, like Sonarr and Radarr: a user name and password (optionally not asked on the local network) or no sign-in. The choice lives in `/config/auth.json` and can be changed in **Settings → Keys**. `BAKASUB_MASTER_KEY` remains an optional override.
+- **Volumes:** mount `/data` on **local disk** (never NFS/SMB, because SQLite WAL requires POSIX locking), `/config` as a separate volume, and your media folders (e.g. `/media`, `/output`): every folder you mount appears in the web UI under the same path.
+- **No required environment:** on first boot the server generates the vault master key in `/config/master_key` (back it up). On first access the web UI asks how to sign in: a user name and password (optionally not asked on the local network) or no sign-in. The choice lives in `/config/auth.json` and can be changed in **Settings → Keys**.
 - **Hardened by default:** the example compose publishes the port on `127.0.0.1` only (use a reverse proxy with HTTPS for remote access, and set `BAKASUB_TRUST_PROXY`) and runs read-only, without capabilities and with `no-new-privileges`.
 - **Auth & dashboard API:** web UI routes use an `HttpOnly` session cookie (`bakasub_session`), while `/api/v1/{health,stats,jobs}` accepts a read-only `bsk_…` key generated in **Settings → Keys** (for integrations such as [Homepage](https://gethomepage.dev) `customapi`). See [`docs/docker.md`](./docs/docker.md), [`docs/server.md`](./docs/server.md) and [`docs/api.md`](./docs/api.md).
-- **From source:** `npm run build:web && npm run build:server`, then `npm run start:server`.
+- **From source:** `npm run build:web && npm run build:server`, then `npm run start:server -- --root ./local` (`./local/{data,config,media,output}`).
 
 ## Getting started
 
 You need an **OpenRouter API key**: create one at [openrouter.ai/keys](https://openrouter.ai/keys). Some models are free (with a daily limit); others are paid per use.
 
 1. Open BakaSub. The first-run guide asks for your OpenRouter key, then confirms a default model and language it picked for you.
-2. BakaSub uses the **mkvtoolnix** on your system (103.0 or later). Without it, let the app download it when asked (it only downloads with your consent). mkvtoolnix is what reads videos and writes `.mkv`. Extracting subtitles from MP4 also takes **ffmpeg**, offered the same way. Subtitle files alone need neither.
-3. Optionally add a free [TMDB](https://www.themoviedb.org/settings/api) key to enrich translations with synopses.
+2. BakaSub uses the **mkvtoolnix** on your system (103.0 or later). Without it, let the app download it when asked. mkvtoolnix is what reads videos and writes `.mkv`. Extracting subtitles from MP4 also takes **ffmpeg**, offered the same way. Subtitle files alone need neither.
+3. Optionally add a free [TMDB](https://www.themoviedb.org/settings/api) key so the AI gets the synopsis as context.
 4. Go to **Translate**, drop a video or a subtitle file, pick a preset, review the cost and confirm.
 
 Progress, cost and results are in the **Queue**. A full walkthrough is in the [user guide](./docs/user-guide.md).

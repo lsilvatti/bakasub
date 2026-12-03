@@ -13,7 +13,7 @@ import type { ShutdownCoordinator } from '../services/shutdown-coordinator'
 import { consentLanguage, type ConsentLanguage } from '../services/sidecar-consent-text'
 import { SecretVault, type SafeStorageLike } from '../settings/secret-vault'
 import { createSidecarModule } from '../sidecars/create-sidecar-manager'
-import type { ConsentGate } from '../sidecars/types'
+import type { ConsentGate, SidecarMode } from '../sidecars/types'
 import { createSubtitleSourceModule } from '../subtitle-sources/create-subtitle-source-module'
 
 export interface AppCorePaths {
@@ -27,18 +27,20 @@ export interface AppCoreOptions {
   paths: AppCorePaths
   events: EventBus
   shutdown: ShutdownCoordinator
-  /** Wraps the vault's master key: the OS keyring (desktop) or `BAKASUB_MASTER_KEY` (server). */
+  /** Wraps the vault's master key: the OS keyring (desktop) or `/config/master_key` (server). */
   safeStorage: SafeStorageLike | null
   appVersion: string
   /** Fallback language of the text the host shows itself, before the setting is read. */
   systemLocale: () => string
   /** Bundled 7za, used to unpack the sidecar archives. */
   sevenZipPath: string
-  /** Approves a sidecar download: native dialog (desktop) or an env flag (server). */
+  /** Approves a sidecar download: native dialog (desktop); the server never downloads. */
   consent: (language: () => Promise<ConsentLanguage>) => ConsentGate
   /** Every job event, besides the bus (e.g. native notifications). */
   onJobEvent?: (event: JobProgressEvent) => void
   setLogLevel: (level: 'info' | 'debug') => void
+  /** `system` = only the installed video tools, never a download (server). Default `managed`. */
+  sidecarMode?: SidecarMode
   env?: NodeJS.ProcessEnv
 }
 
@@ -92,7 +94,6 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
   redactor.add(await vault.get('tmdb.credential'))
   redactor.add(await vault.get('opensubtitles.apiKey'))
   redactor.add(await vault.get('server.apiKey'))
-  redactor.add(await vault.get('server.adminToken'))
 
   const subtitleSources = createSubtitleSourceModule({
     vault,
@@ -120,6 +121,7 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     emitProgress: (p) => events.emit('sidecars:progress', p),
     emitChanged: () => events.emit('sidecars:changed', null),
     log: logger.sidecar,
+    mode: o.sidecarMode,
     env: o.env
   })
   // Remove `.partial-*` e artefatos órfãos de instalações anteriores (best-effort, não bloqueia o boot).

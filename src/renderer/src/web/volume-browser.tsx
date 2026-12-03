@@ -28,7 +28,7 @@ export function VolumeBrowserHost(): React.JSX.Element | null {
 
 /**
  * The web UI's stand-in for the native open dialogs: a browser of the folders mounted on the
- * server (`BAKASUB_MEDIA_DIRS`). The server lists only what lies inside them and checks the
+ * server (its mounted volumes). The server lists only what lies inside them and checks the
  * selection again when it arrives.
  */
 export function VolumeBrowser({

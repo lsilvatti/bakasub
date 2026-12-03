@@ -23,7 +23,6 @@ docker run -d --name "$NAME" \
   -p 127.0.0.1:8080:8080 \
   --read-only --tmpfs /tmp \
   --cap-drop ALL --security-opt no-new-privileges:true \
-  -e BAKASUB_MASTER_KEY=smoke-master-key-123456 \
   "$IMAGE"
 
 # /healthz answers 200 (up to 30 s)

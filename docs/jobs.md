@@ -148,7 +148,7 @@ translate (scope) → merge into base → write / mux replace the previous outpu
 
 ## Paths and security
 
-Paths only come from the native dialogs (`dialog:open-files`, `dialog:choose-output-dir`) or drag & drop (`window.api.files.pathFor(file)` = `webUtils.getPathForFile`); in the server version, from the volume browser, checked against `BAKASUB_MEDIA_DIRS` ([server.md](./server.md#web-ui)). Main revalidates every path in `jobs:create` / `media:probe` (`media/path-guard.ts`): absolute, resolved symlinks, regular file, extension allowlist (`.mkv .mp4` / `.srt .ass .ssa .vtt`) checked on both the given and the real path, readable, subtitles ≤ 50 MB; output dirs must be writable directories. Errors: `INVALID_PATH` with a stable reason (`relative`, `not-found`, `not-a-file`, `extension`, `too-large`, `not-writable`…).
+Paths only come from the native dialogs (`dialog:open-files`, `dialog:choose-output-dir`) or drag & drop (`window.api.files.pathFor(file)` = `webUtils.getPathForFile`); in the server version, from the volume browser, checked against the mounted media volumes ([server.md](./server.md#web-ui)). Main revalidates every path in `jobs:create` / `media:probe` (`media/path-guard.ts`): absolute, resolved symlinks, regular file, extension allowlist (`.mkv .mp4` / `.srt .ass .ssa .vtt`) checked on both the given and the real path, readable, subtitles ≤ 50 MB; output dirs must be writable directories. Errors: `INVALID_PATH` with a stable reason (`relative`, `not-found`, `not-a-file`, `extension`, `too-large`, `not-writable`…).
 
 ## Batch mode (`src/main/batch/`)
 

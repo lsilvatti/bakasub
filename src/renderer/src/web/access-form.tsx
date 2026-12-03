@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   AUTH_PASSWORD_MIN_LENGTH,
@@ -20,8 +20,8 @@ import {
 import { errorMessage } from '@renderer/i18n/error-message'
 
 /**
- * How the browser signs in, the Sonarr/Radarr way: no sign-in, or a user name and a password
- * that may be skipped on the local network. Shared by the setup screen and Settings → Keys.
+ * How the browser signs in: no sign-in, or a user name and a password that may be skipped on
+ * the local network. Shared by the setup screen and Settings → Keys.
  */
 export function AccessForm({
   initial,
@@ -30,7 +30,6 @@ export function AccessForm({
   pendingLabel,
   pending,
   error,
-  extra,
   onSubmit
 }: {
   initial: AuthSettings | null
@@ -40,8 +39,6 @@ export function AccessForm({
   pendingLabel: string
   pending: boolean
   error: unknown
-  /** Fields shown above the submit button (the old access token on setup). */
-  extra?: ReactNode
   onSubmit: (input: AuthConfigInput) => void
 }): React.JSX.Element {
   const { t } = useTranslation()
@@ -154,7 +151,6 @@ export function AccessForm({
           {t('auth.access.noneWarning')}
         </p>
       )}
-      {extra}
       {error ? (
         <p role="alert" className="text-xs text-destructive">
           {errorMessage(error)}

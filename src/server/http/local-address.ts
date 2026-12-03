@@ -1,7 +1,7 @@
 import { BlockList, isIP } from 'node:net'
 
 /**
- * What Sonarr/Radarr call "local addresses": loopback, private ranges (RFC 1918, CGNAT is not one)
+ * "Local addresses" for the sign-in exception: loopback, private ranges (RFC 1918, CGNAT is not one)
  * and link-local, in IPv4 and IPv6 (an IPv4-mapped IPv6 address counts as its IPv4).
  */
 const LOCAL = new BlockList()

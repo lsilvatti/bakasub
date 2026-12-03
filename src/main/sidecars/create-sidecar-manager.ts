@@ -24,16 +24,10 @@ export interface SidecarModuleOptions {
   log: Log
   platform?: string
   arch?: string
-  /** Ambiente em que as ferramentas do sistema são procuradas (`PATH`) e lido `BAKASUB_SIDECARS`. */
+  /** `system` = só as ferramentas instaladas, sem download (servidor). Padrão `managed`. */
+  mode?: SidecarMode
+  /** Ambiente em que as ferramentas do sistema são procuradas (`PATH`). */
   env?: NodeJS.ProcessEnv
-}
-
-/** `BAKASUB_SIDECARS`: ausente ou vazio é `managed`; um valor desconhecido impede o boot. */
-export function sidecarMode(env: NodeJS.ProcessEnv): SidecarMode {
-  const value = env['BAKASUB_SIDECARS']?.trim() ?? ''
-  if (value === '' || value === 'managed') return 'managed'
-  if (value === 'system') return 'system'
-  throw new Error(`BAKASUB_SIDECARS inválido: "${value}". Use "managed" ou "system".`)
 }
 
 /** Composition root do módulo de sidecars — livre de `electron`, portanto testável em Node puro. */
@@ -43,7 +37,7 @@ export function createSidecarModule(o: SidecarModuleOptions): {
   mode: SidecarMode
 } {
   const env = o.env ?? process.env
-  const mode = sidecarMode(env)
+  const mode = o.mode ?? 'managed'
   const platform = o.platform ?? process.platform
   const runner = new ProcessRunner(o.log)
   const inspector = new ToolInspector(runner, o.log)

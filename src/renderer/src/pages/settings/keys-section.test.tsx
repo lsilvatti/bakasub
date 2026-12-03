@@ -49,7 +49,6 @@ function stubAccessRoutes(): ReturnType<typeof vi.fn> {
         ? {
             authenticated: true,
             setupRequired: false,
-            legacyTokenRequired: false,
             method: settings.method
           }
         : settings

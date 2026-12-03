@@ -9,7 +9,7 @@ import { findVideoTool, VIDEO_TOOLS } from './tool-catalog'
 import type { Log, ResolvedSidecar, VideoToolManager } from './types'
 
 /**
- * `BAKASUB_SIDECARS=system` (container): the video tools come only from the system. No manifest,
+ * Mode `system` (the server container): the video tools come only from the system. No manifest,
  * no download, no extraction, no prune and no consent: the image is what provides them.
  */
 export class SystemSidecarManager implements VideoToolManager {
@@ -55,7 +55,7 @@ export class SystemSidecarManager implements VideoToolManager {
     return Promise.reject(
       new AppError(
         'UNSUPPORTED_PLATFORM',
-        `BAKASUB_SIDECARS=system: o app não baixa ferramentas; instale ${requested.join(', ')} na imagem ou no PATH`
+        `modo system: o app não baixa ferramentas; instale ${requested.join(', ')} na imagem ou no PATH`
       )
     )
   }
@@ -99,7 +99,7 @@ export class SystemSidecarManager implements VideoToolManager {
 export function systemToolError(name: string, rejected: SystemToolRejected): AppError {
   const pkg = findVideoTool(name)?.package ?? name
   const minimum = rejected.minimumVersion ? ` ${rejected.minimumVersion} ou mais recente` : ''
-  const fix = `Instale o ${pkg}${minimum} na imagem ou no PATH (BAKASUB_SIDECARS=system não baixa ferramentas).`
+  const fix = `Instale o ${pkg}${minimum} na imagem ou no PATH (o servidor não baixa ferramentas).`
   const problem =
     rejected.reason === 'too-old'
       ? `${name} ${rejected.version} em ${rejected.path} é anterior à versão mínima ${rejected.minimumVersion}.`

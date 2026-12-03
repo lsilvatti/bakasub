@@ -22,7 +22,6 @@ type Listener = (status: AuthStatus) => void
 export class AuthSessionStore {
   private status: AuthStatus = 'unknown'
   private method: AuthMethod | null = null
-  private legacyToken = false
   private checking: Promise<AuthStatus> | null = null
   private readonly listeners = new Set<Listener>()
   private readonly fetchImpl: () => typeof fetch
@@ -35,9 +34,6 @@ export class AuthSessionStore {
 
   /** `forms` = there is a sign-in to leave; `none` = the UI is open to everyone. */
   currentMethod = (): AuthMethod | null => this.method
-
-  /** Setup must be confirmed with the access token of the previous version. */
-  legacyTokenRequired = (): boolean => this.legacyToken
 
   subscribe = (listener: Listener): (() => void) => {
     this.listeners.add(listener)
@@ -75,7 +71,6 @@ export class AuthSessionStore {
   reset(status: AuthStatus = 'unknown', method: AuthMethod | null = null): void {
     this.status = status
     this.method = method
-    this.legacyToken = false
   }
 
   private async fetchSession(): Promise<AuthStatus> {
@@ -93,7 +88,6 @@ export class AuthSessionStore {
   private apply(info: AuthSessionInfo): void {
     const methodChanged = this.method !== info.method
     this.method = info.method
-    this.legacyToken = info.legacyTokenRequired
     const next = info.setupRequired
       ? 'setup'
       : info.authenticated

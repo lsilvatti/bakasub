@@ -24,7 +24,12 @@ const MAX_VERSIONS = 10
 export type AssetKind = 'windowsSetup' | 'linuxAppImage' | 'windowsZip' | 'linuxTarGz'
 
 /** Display order on the download page: installers first, then the portable packages. */
-export const assetKinds: readonly AssetKind[] = ['windowsSetup', 'linuxAppImage', 'windowsZip', 'linuxTarGz']
+export const assetKinds: readonly AssetKind[] = [
+  'windowsSetup',
+  'linuxAppImage',
+  'windowsZip',
+  'linuxTarGz'
+]
 
 const assetPatterns: Record<AssetKind, RegExp> = {
   windowsSetup: /-setup\.exe$/i,
@@ -144,7 +149,10 @@ export async function getLatestRelease(): Promise<ReleaseInfo> {
   const windows = latest?.assets.find((a) => a.kind === 'windowsSetup')
   const linux = latest?.assets.find((a) => a.kind === 'linuxAppImage')
   if (!latest || !windows || !linux) {
-    if (latest) console.warn('[release] latest release has no Windows or Linux installer, linking to /releases')
+    if (latest)
+      console.warn(
+        '[release] latest release has no Windows or Linux installer, linking to /releases'
+      )
     return { version: null, windows: links.releases, linux: links.releases, resolved: false }
   }
   return { version: latest.version, windows: windows.url, linux: linux.url, resolved: true }

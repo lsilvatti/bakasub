@@ -12,7 +12,7 @@ describe('WebSetupPage', () => {
   it('creates the user with a confirmed password', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn(async () => undefined)
-    render(<WebSetupPage legacyTokenRequired={false} onSubmit={onSubmit} />)
+    render(<WebSetupPage onSubmit={onSubmit} />)
 
     const save = screen.getByRole('button', { name: 'Save and continue' })
     await user.type(screen.getByLabelText('User name'), 'admin')
@@ -31,27 +31,28 @@ describe('WebSetupPage', () => {
         password: 'short-enough'
       })
     )
-    expect(screen.queryByLabelText('Access token from the previous version')).toBeNull()
   })
 
-  it('sends the previous access token after an upgrade and shows a refusal', async () => {
+  it('opens without sign-in after a warning, and shows a refusal', async () => {
     const user = userEvent.setup()
-    const onSubmit = vi.fn().mockRejectedValueOnce(new IpcCallError('INVALID_TOKEN', 'bad token'))
-    render(<WebSetupPage legacyTokenRequired onSubmit={onSubmit} />)
+    const onSubmit = vi.fn().mockRejectedValueOnce(new IpcCallError('SETUP_DONE', 'done'))
+    render(<WebSetupPage onSubmit={onSubmit} />)
 
-    await user.type(screen.getByLabelText('User name'), 'admin')
-    await user.type(screen.getByLabelText('Password'), 'password123')
-    await user.type(screen.getByLabelText('Confirm password'), 'password123')
-    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
-    expect(onSubmit).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('combobox', { name: 'Sign-in' }))
+    await user.click(await screen.findByRole('option', { name: 'No sign-in' }))
+    expect(
+      screen.getByText(
+        'Anyone who can reach this address can use BakaSub and spend your OpenRouter credits.'
+      )
+    ).toBeTruthy()
+    expect(screen.queryByLabelText('User name')).toBeNull()
 
-    await user.type(screen.getByLabelText('Access token from the previous version'), ' old ')
     await user.click(screen.getByRole('button', { name: 'Save and continue' }))
     await waitFor(() =>
-      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ legacyToken: 'old' }))
+      expect(onSubmit).toHaveBeenCalledWith({ method: 'none', required: 'enabled' })
     )
     expect(
-      await screen.findByText('The access token was not accepted. Check it and try again.')
+      await screen.findByText('Access is already set up. Reload the page to sign in.')
     ).toBeTruthy()
   })
 })

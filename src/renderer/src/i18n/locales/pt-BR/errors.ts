@@ -72,7 +72,6 @@ export const errors: LocaleShape<typeof en> = {
   NOT_AVAILABLE_ON_SERVER: 'Isso só está disponível no app para desktop.',
   UNAUTHORIZED: 'Sua sessão terminou. Entre de novo.',
   INVALID_CREDENTIALS: 'Usuário ou senha incorretos.',
-  INVALID_TOKEN: 'O token de acesso não foi aceito. Confira e tente de novo.',
   SETUP_DONE: 'O acesso já foi configurado. Recarregue a página para entrar.',
   FORBIDDEN: 'A requisição foi bloqueada. Recarregue o BakaSub.',
   RATE_LIMITED: 'Muitas tentativas inválidas. Aguarde um instante e tente de novo.',

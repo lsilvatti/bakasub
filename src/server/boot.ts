@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { mkdirSync, statSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { path7za } from '7zip-bin'
@@ -14,15 +14,14 @@ import type { ServerConfig } from './config'
 import { createHttpServer } from './http/create-http-server'
 import { createApiV1Routes } from './http/api-v1'
 import { NodeLogSink } from './logging/node-log-sink'
-import { EnvConsentGate } from './platform/env-consent'
 import { assertAllowedPaths } from './files/path-policy'
 import { selectionOf, selectionPicker } from './files/selection-picker'
 import { VolumeRoots } from './files/volume-roots'
 import { registerWebRoutes } from './http/web-routes'
-import { headlessOpener } from './platform/headless-ports'
+import { headlessOpener, refuseDownloads } from './platform/headless-ports'
 import { AUTH_CONFIG_FILE, AuthConfigStore } from './http/auth-config'
-import { openLegacyAccessToken } from './http/legacy-access-token'
-import { DEFAULT_CONFIG_DIR, ensureMasterKey, MasterKeyStorage } from './platform/master-key'
+import { ensureMasterKey, MasterKeyStorage } from './platform/master-key'
+import { detectMountedVolumes } from './files/mounted-volumes'
 
 export interface BootOptions {
   config: ServerConfig
@@ -59,7 +58,7 @@ const inertUpdater: UpdaterLike = {
 /**
  * Composition root of the headless server: the same core as the desktop (`createAppCore`),
  * with server ports in place of Electron's — JSON logs on stdout, the vault keyed by
- * `BAKASUB_MASTER_KEY`, sidecar consent from an env flag, no auto-update, no native
+ * `/config/master_key`, only the video tools installed in the image, no auto-update, no native
  * notifications — exposed over HTTP + SSE.
  */
 export async function bootServer(o: BootOptions): Promise<RunningServer> {
@@ -84,16 +83,16 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
 
   for (const dir of [paths.root, paths.cache, paths.bin]) mkdirSync(dir, { recursive: true })
 
-  const master = ensureMasterKey(env)
+  const master = ensureMasterKey(paths.config)
   redactor.add(master?.key)
   if (master?.from === 'generated')
     logger.app.warn(
       `vault master key generated in ${master.file}: back this file up, without it the saved API keys are lost`
     )
-  else if (master) logger.app.info(`vault master key loaded from ${master.file ?? master.from}`)
+  else if (master) logger.app.info(`vault master key loaded from ${master.file}`)
   else
     logger.app.warn(
-      'no vault master key (BAKASUB_MASTER_KEY or a /config volume): secrets are stored with protection "none" (readable by anyone with the database)'
+      `no ${paths.config} folder: secrets are stored with protection "none" (readable by anyone with the database)`
     )
 
   const shutdown = new ShutdownCoordinator()
@@ -111,7 +110,9 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
       appVersion: o.version,
       systemLocale: () => env['LANG'] ?? 'en',
       sevenZipPath: path7za,
-      consent: () => new EnvConsentGate(config.allowSidecarDownload, logger.sidecar),
+      // The image ships ffmpeg and mkvtoolnix: the server only uses the installed ones.
+      sidecarMode: 'system',
+      consent: () => refuseDownloads,
       // The env floor wins over the setting: `BAKASUB_LOG_LEVEL=debug` stays verbose.
       setLogLevel: (level) => sink.setLevel(config.logLevel === 'debug' ? 'debug' : level),
       env
@@ -154,33 +155,26 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
       opener: headlessOpener
     })
 
-    const volumes = await VolumeRoots.open(config.mediaDirs)
+    const mediaDirs = config.mediaDirs ?? (await detectMountedVolumes())
+    if (!mediaDirs.length)
+      logger.app.warn('no media volume mounted: mount a folder into the container to pick files')
+    else logger.app.info(`media volumes: ${mediaDirs.join(', ')}`)
+    const volumes = await VolumeRoots.open(mediaDirs)
     for (const dir of volumes.missing)
       logger.app.warn(`media folder ${dir} does not exist: it is not offered in the web UI`)
     const roots = volumes.roots
 
-    const authFile = join(config.configDir ?? configDirFallback(paths.root), AUTH_CONFIG_FILE)
+    const authFile = join(paths.config, AUTH_CONFIG_FILE)
     const { store: access, created } = await AuthConfigStore.open(authFile)
     redactor.add(access.sessionSecret)
-    const legacyToken = await openLegacyAccessToken({
-      configured: config.legacyAdminToken,
-      vault: core.vault
-    })
-    redactor.add(legacyToken.current())
     if (created) logger.app.info(`web access settings created in ${authFile}`)
     const settings = access.settings()
     if (!settings)
-      logger.app.warn(
-        legacyToken.current()
-          ? 'web access not set up: open the web UI and confirm with the previous access token'
-          : 'web access not set up: open the web UI to choose how to sign in'
-      )
+      logger.app.warn('web access not set up: open the web UI to choose how to sign in')
     else
       logger.app.info(
         `web access: ${settings.method}${settings.method === 'forms' && settings.required === 'disabledForLocalAddresses' ? ' (not asked from local addresses)' : ''}`
       )
-    if (config.legacyAdminToken && settings)
-      logger.app.warn('BAKASUB_ADMIN_TOKEN is no longer used: remove it from the environment')
 
     const readRoutes = createApiV1Routes({
       version: o.version,
@@ -207,7 +201,6 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
       }),
       auth: {
         access,
-        legacyToken,
         getReadApiKey: () => core.vault.get('server.apiKey')
       },
       heartbeatMs: o.heartbeatMs,
@@ -239,14 +232,4 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
     await shutdown.run().catch(() => undefined)
     throw err
   }
-}
-
-/** `/config` when the volume is mounted (the container), else the data directory. */
-function configDirFallback(dataDir: string): string {
-  try {
-    if (statSync(DEFAULT_CONFIG_DIR).isDirectory()) return DEFAULT_CONFIG_DIR
-  } catch {
-    // not mounted
-  }
-  return dataDir
 }
