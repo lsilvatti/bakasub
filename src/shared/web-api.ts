@@ -54,8 +54,12 @@ export interface AuthConfigInput {
   currentPassword?: string
 }
 
-/** What the setup screen sends: the same as Settings, with no current password. */
-export type AuthSetupInput = Omit<AuthConfigInput, 'currentPassword'>
+/**
+ * What the setup screen sends: the same as Settings, with no current password, plus the
+ * one-time code the server prints in its log (wrong or missing: 401 `INVALID_SETUP_CODE`,
+ * counted in the sign-in limit).
+ */
+export type AuthSetupInput = Omit<AuthConfigInput, 'currentPassword'> & { setupCode: string }
 
 /** Shortest password accepted by setup and Settings. */
 export const AUTH_PASSWORD_MIN_LENGTH = 8

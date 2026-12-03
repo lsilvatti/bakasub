@@ -64,7 +64,8 @@ describe('AuthSessionStore', () => {
       method: 'forms',
       required: 'enabled',
       username: 'admin',
-      password: 'password123'
+      password: 'password123',
+      setupCode: 'ABCD-EFGH'
     })
     expect(store.current()).toBe('authenticated')
     expect(store.currentMethod()).toBe('forms')

@@ -78,6 +78,7 @@ export const errors: LocaleShape<typeof en> = {
   UNAUTHORIZED: 'Sua sessão terminou. Entre de novo.',
   INVALID_CREDENTIALS: 'Usuário ou senha incorretos.',
   SETUP_DONE: 'O acesso já foi configurado. Recarregue a página para entrar.',
+  INVALID_SETUP_CODE: 'Código de configuração incorreto. Copie de novo do log do servidor.',
   FORBIDDEN: 'A requisição foi bloqueada. Recarregue o BakaSub.',
   RATE_LIMITED: 'Muitas tentativas inválidas. Aguarde um instante e tente de novo.',
   INTERNAL: 'Algo deu errado dentro do BakaSub. Os detalhes estão nos logs.',

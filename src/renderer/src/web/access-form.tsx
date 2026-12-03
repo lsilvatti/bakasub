@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   AUTH_PASSWORD_MIN_LENGTH,
@@ -28,6 +28,8 @@ export function AccessForm({
   initial,
   hasPassword,
   askCurrentPassword = false,
+  leading,
+  canSubmit = true,
   submitLabel,
   pendingLabel,
   pending,
@@ -39,6 +41,10 @@ export function AccessForm({
   hasPassword: boolean
   /** Sign-in is on: the server only accepts a change with the saved password. */
   askCurrentPassword?: boolean
+  /** Fields of the caller shown first (the setup code). */
+  leading?: ReactNode
+  /** The caller's own fields are filled in. */
+  canSubmit?: boolean
   submitLabel: string
   pendingLabel: string
   pending: boolean
@@ -59,6 +65,7 @@ export function AccessForm({
   const passwordShort = !!password && password.length < AUTH_PASSWORD_MIN_LENGTH
   const mismatch = !!confirm && confirm !== password
   const ready =
+    canSubmit &&
     (!askCurrentPassword || !!currentPassword) &&
     (!forms ||
       (!!user &&
@@ -80,6 +87,7 @@ export function AccessForm({
 
   return (
     <form onSubmit={submit} className="grid gap-4">
+      {leading}
       <Field label={t('auth.access.method')}>
         <Select value={method} onValueChange={(v) => setMethod(v as AuthMethod)}>
           <SelectTrigger aria-label={t('auth.access.method')}>

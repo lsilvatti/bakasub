@@ -19,6 +19,7 @@ import { createAddressMatcher, isLocalAddress } from './local-address'
 import { rateLimitKey } from './rate-key'
 import { timingSafeEqualText } from './secret-compare'
 import { SignedSessions } from './session-token'
+import { setupCodeMatches } from './setup-code'
 
 export { timingSafeEqualText }
 
@@ -95,6 +96,11 @@ export interface AuthOptions {
   access: AuthAccess
   /** Current read-only dashboard API key from the vault (`null` = none configured). */
   getReadApiKey: () => Promise<string | null>
+  /**
+   * One-time code printed in the server log while access is not set up (`generateSetupCode`).
+   * `POST /api/auth/setup` needs it; `null` or omitted = setup is refused.
+   */
+  setupCode?: string | null
   sessionTtlMs?: number
   loginRateLimit?: { maxAttempts: number; windowMs: number }
   apiRateLimit?: { maxAttempts: number; windowMs: number }
@@ -194,6 +200,10 @@ const configBody = z.object({
 const configUpdateBody = configBody.extend({
   currentPassword: z.string().min(1).max(256).optional()
 })
+/** Setup also proves the caller can read the server log: the one-time setup code. */
+const setupBody = configBody.extend({
+  setupCode: z.string().max(64).optional()
+})
 
 /**
  * Installs the same-origin check, brute-force rate limiting, the session check, read-only API
@@ -226,6 +236,7 @@ export function registerAuth(
   const maxConcurrentLogins = opts.maxConcurrentLogins ?? 4
   let loginsRunning = 0
   let setupRunning = false
+  let setupCode = opts.setupCode ?? null
 
   const setSessionCookie = (req: FastifyRequest, reply: FastifyReply, value: string): void => {
     reply.header(
@@ -379,12 +390,21 @@ export function registerAuth(
     AUTH_SETUP_PATH,
     {
       config: { auth: 'public' },
-      schema: { body: configBody }
+      schema: { body: setupBody }
     },
     async (req, reply) => {
       if (access.settings() || setupRunning)
         return reply.status(409).send(failure('SETUP_DONE', 'Access is already set up'))
-      const { method, required, username, password } = req.body
+      // Whoever reaches the port first must not choose the access: the code is only in the log.
+      const limited = rateLimited(loginLimiter, req, reply)
+      if (limited) return limited
+      const key = rateLimitKey(req.ip)
+      const { method, required, username, password, setupCode: typed } = req.body
+      if (!setupCode || !typed || !setupCodeMatches(typed, setupCode)) {
+        loginLimiter.recordFailure(key)
+        return reply.status(401).send(failure('INVALID_SETUP_CODE', 'Wrong or missing setup code'))
+      }
+      loginLimiter.reset(key)
       if (method === 'forms' && (!username || !password))
         return reply
           .status(400)
@@ -395,6 +415,7 @@ export function registerAuth(
       } finally {
         setupRunning = false
       }
+      setupCode = null
       if (method === 'forms') startSession(req, reply)
       // The new cookie is not on this request yet: whoever set up access is signed in.
       return reply

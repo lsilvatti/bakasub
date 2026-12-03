@@ -71,6 +71,7 @@ const codes = {
   UNAUTHORIZED: 'Your session ended. Sign in again.',
   INVALID_CREDENTIALS: 'Wrong user name or password.',
   SETUP_DONE: 'Access is already set up. Reload the page to sign in.',
+  INVALID_SETUP_CODE: 'Wrong setup code. Copy it again from the server log.',
   FORBIDDEN: 'The request was blocked. Reload BakaSub.',
   RATE_LIMITED: 'Too many failed attempts. Wait a moment and try again.',
   INTERNAL: 'Something went wrong inside BakaSub. Details are in the logs.',

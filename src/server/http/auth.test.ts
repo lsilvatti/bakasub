@@ -16,6 +16,8 @@ const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 const REMOTE = '203.0.113.7'
 const CREDENTIALS = { username: 'admin', password: 'password123' }
 
+const SETUP_CODE = 'ABCD-EFGH'
+
 function buildServer(
   opts: {
     access?: AuthAccess
@@ -25,6 +27,7 @@ function buildServer(
     maxConcurrentLogins?: number
     allowedHosts?: string[]
     trustProxy?: string[]
+    setupCode?: string | null
   } = {}
 ): FastifyInstance {
   const operations = new OperationRegistry([defineOperation('jobs:list', { handle: () => [] })])
@@ -41,6 +44,7 @@ function buildServer(
       getReadApiKey: async () =>
         opts.readKey === undefined ? 'bsk_read_only_1234567890' : opts.readKey,
       now: opts.now,
+      setupCode: opts.setupCode === undefined ? SETUP_CODE : opts.setupCode,
       loginRateLimit: opts.loginRateLimit,
       maxConcurrentLogins: opts.maxConcurrentLogins
     },
@@ -558,7 +562,7 @@ describe('first access setup', () => {
       method: 'POST',
       url: '/api/auth/setup',
       remoteAddress: REMOTE,
-      payload: { method: 'none' }
+      payload: { method: 'none', setupCode: SETUP_CODE }
     })
     expect(setup.statusCode).toBe(200)
     expect(setup.headers['set-cookie']).toBeUndefined()
@@ -570,7 +574,7 @@ describe('first access setup', () => {
     const again = await app.inject({
       method: 'POST',
       url: '/api/auth/setup',
-      payload: { method: 'none' }
+      payload: { method: 'none', setupCode: SETUP_CODE }
     })
     expect(again.statusCode).toBe(409)
     expect(again.json()).toMatchObject({ error: { code: 'SETUP_DONE' } })
@@ -583,13 +587,13 @@ describe('first access setup', () => {
     const missing = await app.inject({
       method: 'POST',
       url: '/api/auth/setup',
-      payload: { method: 'forms', username: 'admin' }
+      payload: { method: 'forms', username: 'admin', setupCode: SETUP_CODE }
     })
     expect(missing.statusCode).toBe(400)
     const short = await app.inject({
       method: 'POST',
       url: '/api/auth/setup',
-      payload: { method: 'forms', username: 'admin', password: 'short' }
+      payload: { method: 'forms', username: 'admin', password: 'short', setupCode: SETUP_CODE }
     })
     expect(short.statusCode).toBe(400)
 
@@ -597,7 +601,7 @@ describe('first access setup', () => {
       method: 'POST',
       url: '/api/auth/setup',
       remoteAddress: REMOTE,
-      payload: { method: 'forms', ...CREDENTIALS }
+      payload: { method: 'forms', ...CREDENTIALS, setupCode: 'abcd efgh' }
     })
     expect(setup.statusCode).toBe(200)
     expect(setup.json().data).toMatchObject({
@@ -608,6 +612,78 @@ describe('first access setup', () => {
     expect(await sessionOf(app, sessionCookieFrom(setup))).toMatchObject({ authenticated: true })
     expect(await sessionOf(app)).toMatchObject({ authenticated: false })
     expect(await access.verify('admin', 'password123')).toBe(true)
+    await app.close()
+  })
+
+  it('needs the one-time code from the log, counts wrong codes and kills it after use', async () => {
+    const access = memoryAccess(null)
+    const app = buildServer({ access, loginRateLimit: { maxAttempts: 3, windowMs: 60_000 } })
+    const setup = (setupCode?: string): Promise<LightMyRequestResponse> =>
+      app.inject({
+        method: 'POST',
+        url: '/api/auth/setup',
+        remoteAddress: REMOTE,
+        payload: { method: 'forms', ...CREDENTIALS, ...(setupCode ? { setupCode } : {}) }
+      })
+
+    const missing = await setup()
+    expect(missing.statusCode).toBe(401)
+    expect(missing.json()).toMatchObject({ error: { code: 'INVALID_SETUP_CODE' } })
+    const wrong = await setup('ABCD-EFGX')
+    expect(wrong.statusCode).toBe(401)
+    expect(wrong.json()).toMatchObject({ error: { code: 'INVALID_SETUP_CODE' } })
+    expect(access.settings()).toBeNull()
+
+    // A correct code clears the failures; the right one sets up access.
+    const ok = await setup(SETUP_CODE)
+    expect(ok.statusCode).toBe(200)
+    expect(await access.verify('admin', 'password123')).toBe(true)
+
+    const reused = await setup(SETUP_CODE)
+    expect(reused.statusCode).toBe(409)
+    expect(reused.json()).toMatchObject({ error: { code: 'SETUP_DONE' } })
+    await app.close()
+  })
+
+  it('locks out an address that keeps guessing the code', async () => {
+    const app = buildServer({
+      access: memoryAccess(null),
+      loginRateLimit: { maxAttempts: 2, windowMs: 60_000 }
+    })
+    const setup = (setupCode: string): Promise<LightMyRequestResponse> =>
+      app.inject({
+        method: 'POST',
+        url: '/api/auth/setup',
+        remoteAddress: REMOTE,
+        payload: { method: 'none', setupCode }
+      })
+    expect((await setup('AAAA-AAAA')).statusCode).toBe(401)
+    expect((await setup('BBBB-BBBB')).statusCode).toBe(401)
+    const limited = await setup(SETUP_CODE)
+    expect(limited.statusCode).toBe(429)
+    expect(limited.headers['retry-after']).toBeDefined()
+    // The same limit guards the sign-in.
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/api/auth/login',
+          remoteAddress: REMOTE,
+          payload: CREDENTIALS
+        })
+      ).statusCode
+    ).toBe(429)
+    await app.close()
+  })
+
+  it('refuses setup when the server has no code', async () => {
+    const app = buildServer({ access: memoryAccess(null), setupCode: null })
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/auth/setup',
+      payload: { method: 'none', setupCode: SETUP_CODE }
+    })
+    expect(res.statusCode).toBe(401)
     await app.close()
   })
 })

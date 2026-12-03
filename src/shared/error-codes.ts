@@ -70,6 +70,8 @@ export const IPC_ERROR_CODES = [
   'INVALID_CREDENTIALS',
   /** Web setup was already finished (another browser got there first). */
   'SETUP_DONE',
+  /** Web setup: the one-time code from the server log is wrong or missing. */
+  'INVALID_SETUP_CODE',
   'FORBIDDEN',
   'RATE_LIMITED',
   'INTERNAL',

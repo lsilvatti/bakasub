@@ -24,7 +24,15 @@ Use the example [`docker-compose.yml`](../docker-compose.yml) at the repository 
 
    On first boot the server generates the vault master key in `/config/master_key` and the web access settings in `/config/auth.json`.
 
-3. Open `http://localhost:8080`. The first screen asks how browsers sign in:
+3. Open `http://localhost:8080`. The first screen asks for the **setup code** and how browsers sign in. The code is printed in the log while access is not set up:
+
+   ```sh
+   docker logs bakasub 2>&1 | grep "setup code"
+   ```
+
+   It works once and only until access is set up, so whoever reaches the port before you cannot choose the sign-in for you. A restart before setup prints a new code; wrong codes count toward the sign-in attempt limit.
+
+   Then choose:
    - **User name and password** (recommended): a sign-in page. **Ask to sign in** can be **Always** or **Except on the local network** (loopback, `10/8`, `172.16/12`, `192.168/16`, link-local and their IPv6 twins skip the sign-in).
    - **No sign-in**: anyone who reaches the address can use BakaSub. Only for a server reachable from this machine alone.
 
@@ -34,7 +42,7 @@ Use the example [`docker-compose.yml`](../docker-compose.yml) at the repository 
 
 4. Back up `/config/master_key` (see [Backup & Restore](#backup--restore)).
 
-> **Forgot the password?** Delete `/config/auth.json` and restart the container: the setup screen comes back and every browser is signed out. Setting `"method": "none"` in the file instead opens the UI without a sign-in. Example: `docker exec bakasub rm /config/auth.json && docker restart bakasub`.
+> **Forgot the password?** Delete `/config/auth.json` and restart the container: the setup screen comes back with a new setup code in the log, and every browser is signed out. Setting `"method": "none"` in the file instead opens the UI without a sign-in. Example: `docker exec bakasub rm /config/auth.json && docker restart bakasub`.
 
 ### `docker run`
 
