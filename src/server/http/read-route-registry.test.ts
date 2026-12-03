@@ -1,4 +1,4 @@
-import { fixedAdminToken } from './admin-token'
+import { memoryAccess } from './auth-test-support'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { createEventBus } from '../../main/events/event-bus'
@@ -41,7 +41,7 @@ describe('ReadRouteRegistry', () => {
       log,
       context: () => ({ files: headlessFilePicker }),
       auth: {
-        adminToken: fixedAdminToken('admin-tok'),
+        access: memoryAccess(),
         getReadApiKey: async () => 'bsk_ro_test_key'
       },
       readRoutes: registry

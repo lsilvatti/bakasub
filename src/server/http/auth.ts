@@ -1,18 +1,24 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import type { IpcError, IpcResult } from '../../shared/ipc-contract'
 import {
+  AUTH_CONFIG_PATH,
   AUTH_LOGIN_PATH,
   AUTH_LOGOUT_PATH,
+  AUTH_PASSWORD_MIN_LENGTH,
   AUTH_SESSION_PATH,
-  AUTH_TOKEN_PATH,
-  AUTH_TOKEN_ROTATE_PATH,
-  type AdminTokenInfo
+  AUTH_SETUP_PATH,
+  type AuthSessionInfo,
+  type AuthSettings
 } from '../../shared/web-api'
-import type { AdminTokenSource } from './admin-token'
+import { AuthConfigError, type AuthUpdate } from './auth-config'
 import { parseCookies, serializeCookie } from './cookies'
+import { isLocalAddress } from './local-address'
+import { timingSafeEqualText } from './secret-compare'
+import { SignedSessions } from './session-token'
+
+export { timingSafeEqualText }
 
 export type AuthScope = 'public' | 'ui' | 'readonly'
 
@@ -23,72 +29,7 @@ declare module 'fastify' {
 }
 
 export const SESSION_COOKIE = 'bakasub_session'
-const DEFAULT_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000
-const MAX_SESSIONS = 256
 const MAX_RATE_KEYS = 10_000
-
-/** Per-process HMAC key so constant-time comparisons never leak token length. */
-const COMPARE_KEY = randomBytes(32)
-
-/** Constant-time equality for arbitrary-length secrets via fixed-size HMAC-SHA256 digests. */
-export function timingSafeEqualText(a: string, b: string): boolean {
-  const da = createHmac('sha256', COMPARE_KEY).update(a, 'utf8').digest()
-  const db = createHmac('sha256', COMPARE_KEY).update(b, 'utf8').digest()
-  return timingSafeEqual(da, db)
-}
-
-export class SessionStore {
-  private readonly sessions = new Map<string, { expiresAt: number }>()
-  private readonly ttlMs: number
-  private readonly now: () => number
-
-  constructor(opts: { ttlMs?: number; now?: () => number } = {}) {
-    this.ttlMs = opts.ttlMs ?? DEFAULT_SESSION_TTL_MS
-    this.now = opts.now ?? (() => Date.now())
-  }
-
-  create(): string {
-    const now = this.now()
-    if (this.sessions.size >= MAX_SESSIONS) {
-      for (const [k, v] of this.sessions) {
-        if (v.expiresAt <= now) this.sessions.delete(k)
-      }
-      while (this.sessions.size >= MAX_SESSIONS) {
-        const oldest = this.sessions.keys().next().value
-        if (oldest === undefined) break
-        this.sessions.delete(oldest)
-      }
-    }
-    const id = randomBytes(32).toString('base64url')
-    this.sessions.set(id, { expiresAt: now + this.ttlMs })
-    return id
-  }
-
-  verify(id: string | undefined): boolean {
-    if (!id) return false
-    const entry = this.sessions.get(id)
-    if (!entry) return false
-    const now = this.now()
-    if (entry.expiresAt <= now) {
-      this.sessions.delete(id)
-      return false
-    }
-    return true
-  }
-
-  delete(id: string | undefined): void {
-    if (id) this.sessions.delete(id)
-  }
-
-  /** Ends every session (the login token changed). */
-  clear(): void {
-    this.sessions.clear()
-  }
-
-  get maxAgeSeconds(): number {
-    return Math.floor(this.ttlMs / 1000)
-  }
-}
 
 export class AuthRateLimiter {
   private readonly buckets = new Map<string, number[]>()
@@ -139,9 +80,28 @@ export class AuthRateLimiter {
   }
 }
 
+/** The access settings `registerAuth` reads and changes (`AuthConfigStore` on the server). */
+export interface AuthAccess {
+  settings(): AuthSettings | null
+  readonly sessionSecret: string
+  credentialStamp(): string
+  update(u: AuthUpdate): Promise<void>
+  verify(username: string, password: string): Promise<boolean>
+}
+
+/**
+ * The access token of a version before user/password sign-in. While setup is pending it must be
+ * typed once, so whoever reaches an upgraded server first cannot take it over.
+ */
+export interface LegacyAccessToken {
+  current(): string | null
+  /** Forgets it once setup is done. */
+  consume(): Promise<void>
+}
+
 export interface AuthOptions {
-  /** Web login token (`BAKASUB_ADMIN_TOKEN` or vault-generated), read on every login. */
-  adminToken: AdminTokenSource
+  access: AuthAccess
+  legacyToken?: LegacyAccessToken
   /** Current read-only dashboard API key from the vault (`null` = none configured). */
   getReadApiKey: () => Promise<string | null>
   sessionTtlMs?: number
@@ -212,12 +172,27 @@ function defaultScopeFor(req: FastifyRequest): AuthScope {
   return 'public'
 }
 
+const methodSchema = z.enum(['none', 'forms'])
+const requiredSchema = z.enum(['enabled', 'disabledForLocalAddresses'])
+const configBody = z.object({
+  method: methodSchema,
+  required: requiredSchema.default('enabled'),
+  username: z.string().trim().min(1).max(64).optional(),
+  password: z.string().min(AUTH_PASSWORD_MIN_LENGTH).max(256).optional()
+})
+
 /**
- * Installs the same-origin check, brute-force rate limiting, session cookie validation, read-only
- * API key enforcement, and the `/api/auth/*` endpoints.
+ * Installs the same-origin check, brute-force rate limiting, the session check, read-only API
+ * key enforcement, and the `/api/auth/*` endpoints. Access works like Sonarr/Radarr: method
+ * `none` (open) or `forms` (user and password), optionally not asked from local addresses.
+ * Until someone finishes setup, only the public routes answer.
  */
 export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
-  const sessions = new SessionStore({ ttlMs: opts.sessionTtlMs, now: opts.now })
+  const { access } = opts
+  const sessions = new SignedSessions(
+    { secret: () => access.sessionSecret, stamp: () => access.credentialStamp() },
+    { ttlMs: opts.sessionTtlMs, now: opts.now }
+  )
   const loginLimiter = new AuthRateLimiter({
     maxAttempts: opts.loginRateLimit?.maxAttempts ?? 10,
     windowMs: opts.loginRateLimit?.windowMs ?? 5 * 60 * 1000,
@@ -228,18 +203,46 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
     windowMs: opts.apiRateLimit?.windowMs ?? 60 * 1000,
     now: opts.now
   })
+  let setupRunning = false
 
-  const startSession = (req: FastifyRequest, reply: FastifyReply): void => {
+  const setSessionCookie = (req: FastifyRequest, reply: FastifyReply, value: string): void => {
     reply.header(
       'set-cookie',
-      serializeCookie(SESSION_COOKIE, sessions.create(), {
+      serializeCookie(SESSION_COOKIE, value, {
         httpOnly: true,
         sameSite: 'Lax',
         path: '/',
-        maxAge: sessions.maxAgeSeconds,
+        maxAge: value ? sessions.maxAgeSeconds : 0,
         secure: forwardedProto(req) === 'https'
       })
     )
+  }
+  const startSession = (req: FastifyRequest, reply: FastifyReply): void =>
+    setSessionCookie(req, reply, sessions.issue())
+
+  const sessionCookie = (req: FastifyRequest): string | undefined =>
+    parseCookies(req.headers.cookie)[SESSION_COOKIE]
+
+  /** May this browser use the UI right now? */
+  const allowed = (req: FastifyRequest): boolean => {
+    const settings = access.settings()
+    if (!settings) return false
+    if (settings.method === 'none') return true
+    if (settings.required === 'disabledForLocalAddresses' && isLocalAddress(req.ip)) return true
+    return sessions.verify(sessionCookie(req))
+  }
+
+  const rateLimited = (
+    limiter: AuthRateLimiter,
+    req: FastifyRequest,
+    reply: FastifyReply
+  ): FastifyReply | null => {
+    const wait = limiter.retryAfterSeconds(req.ip)
+    if (wait === null) return null
+    return reply
+      .header('retry-after', String(wait))
+      .status(429)
+      .send(failure('RATE_LIMITED', 'Too many authentication attempts'))
   }
 
   app.addHook('onRequest', async (req, reply) => {
@@ -255,13 +258,8 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
 
     const presentedKey = extractPresentedApiKey(req)
     if (presentedKey !== null) {
-      const wait = apiLimiter.retryAfterSeconds(req.ip)
-      if (wait !== null) {
-        return reply
-          .header('retry-after', String(wait))
-          .status(429)
-          .send(failure('RATE_LIMITED', 'Too many authentication attempts'))
-      }
+      const limited = rateLimited(apiLimiter, req, reply)
+      if (limited) return limited
       const storedKey = await opts.getReadApiKey()
       if (!storedKey || !presentedKey || !timingSafeEqualText(presentedKey, storedKey)) {
         apiLimiter.recordFailure(req.ip)
@@ -274,36 +272,88 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
       return
     }
 
-    const cookies = parseCookies(req.headers.cookie)
-    if (!sessions.verify(cookies[SESSION_COOKIE])) {
+    if (!allowed(req)) {
       return reply.status(401).send(failure('UNAUTHORIZED', 'Authentication required'))
     }
   })
 
   const api = app.withTypeProvider<ZodTypeProvider>()
 
-  api.get(AUTH_SESSION_PATH, { config: { auth: 'public' } }, (req) => {
-    const cookies = parseCookies(req.headers.cookie)
-    return { ok: true as const, data: { authenticated: sessions.verify(cookies[SESSION_COOKIE]) } }
+  const sessionInfo = (req: FastifyRequest): AuthSessionInfo => {
+    const settings = access.settings()
+    return {
+      authenticated: allowed(req),
+      setupRequired: settings === null,
+      legacyTokenRequired: settings === null && !!opts.legacyToken?.current(),
+      method: settings?.method ?? null
+    }
+  }
+
+  api.get(AUTH_SESSION_PATH, { config: { auth: 'public' } }, (req, reply) => {
+    reply.header('cache-control', 'no-store')
+    return { ok: true as const, data: sessionInfo(req) }
   })
+
+  api.post(
+    AUTH_SETUP_PATH,
+    {
+      config: { auth: 'public' },
+      schema: { body: configBody.extend({ legacyToken: z.string().max(512).optional() }) }
+    },
+    async (req, reply) => {
+      if (access.settings() || setupRunning)
+        return reply.status(409).send(failure('SETUP_DONE', 'Access is already set up'))
+      const legacy = opts.legacyToken?.current()
+      if (legacy) {
+        const limited = rateLimited(loginLimiter, req, reply)
+        if (limited) return limited
+        if (!req.body.legacyToken || !timingSafeEqualText(req.body.legacyToken.trim(), legacy)) {
+          loginLimiter.recordFailure(req.ip)
+          return reply.status(401).send(failure('INVALID_TOKEN', 'Invalid access token'))
+        }
+        loginLimiter.reset(req.ip)
+      }
+      const { method, required, username, password } = req.body
+      if (method === 'forms' && (!username || !password))
+        return reply
+          .status(400)
+          .send(failure('INVALID_INPUT', 'A user name and a password are required'))
+      setupRunning = true
+      try {
+        await access.update({ method, required, username, password })
+      } finally {
+        setupRunning = false
+      }
+      await opts.legacyToken?.consume().catch(() => undefined)
+      if (method === 'forms') startSession(req, reply)
+      // The new cookie is not on this request yet: whoever set up access is signed in.
+      return reply
+        .status(200)
+        .send({ ok: true, data: { ...sessionInfo(req), authenticated: true } })
+    }
+  )
 
   api.post(
     AUTH_LOGIN_PATH,
     {
       config: { auth: 'public' },
-      schema: { body: z.object({ token: z.string().min(1).max(512) }) }
-    },
-    (req, reply) => {
-      const wait = loginLimiter.retryAfterSeconds(req.ip)
-      if (wait !== null) {
-        return reply
-          .header('retry-after', String(wait))
-          .status(429)
-          .send(failure('RATE_LIMITED', 'Too many login attempts'))
+      schema: {
+        body: z.object({
+          username: z.string().min(1).max(64),
+          password: z.string().min(1).max(256)
+        })
       }
-      if (!timingSafeEqualText(req.body.token, opts.adminToken.current())) {
+    },
+    async (req, reply) => {
+      const limited = rateLimited(loginLimiter, req, reply)
+      if (limited) return limited
+      if (access.settings()?.method !== 'forms')
+        return reply.status(409).send(failure('INVALID_INPUT', 'Sign-in is not enabled'))
+      if (!(await access.verify(req.body.username, req.body.password))) {
         loginLimiter.recordFailure(req.ip)
-        return reply.status(401).send(failure('UNAUTHORIZED', 'Invalid token'))
+        return reply
+          .status(401)
+          .send(failure('INVALID_CREDENTIALS', 'Invalid user name or password'))
       }
       loginLimiter.reset(req.ip)
       startSession(req, reply)
@@ -311,43 +361,32 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
     }
   )
 
-  const tokenInfo = (): AdminTokenInfo => ({
-    token: opts.adminToken.current(),
-    fixed: opts.adminToken.fixed
-  })
-
-  api.get(AUTH_TOKEN_PATH, { config: { auth: 'ui' } }, (_req, reply) => {
-    reply.header('cache-control', 'no-store')
-    return { ok: true as const, data: tokenInfo() }
-  })
-
-  api.post(AUTH_TOKEN_ROTATE_PATH, { config: { auth: 'ui' } }, async (req, reply) => {
-    reply.header('cache-control', 'no-store')
-    if (opts.adminToken.fixed) {
-      return reply
-        .status(403)
-        .send(failure('FORBIDDEN', 'The login token is set by BAKASUB_ADMIN_TOKEN'))
-    }
-    await opts.adminToken.rotate()
-    // Whoever signed in with the old token is signed out; this browser keeps a fresh session.
-    sessions.clear()
-    startSession(req, reply)
-    return reply.status(200).send({ ok: true, data: tokenInfo() })
-  })
-
   api.post(AUTH_LOGOUT_PATH, { config: { auth: 'public' } }, (req, reply) => {
-    const cookies = parseCookies(req.headers.cookie)
-    sessions.delete(cookies[SESSION_COOKIE])
-    reply.header(
-      'set-cookie',
-      serializeCookie(SESSION_COOKIE, '', {
-        httpOnly: true,
-        sameSite: 'Lax',
-        path: '/',
-        maxAge: 0,
-        secure: forwardedProto(req) === 'https'
-      })
-    )
+    sessions.revoke(sessionCookie(req))
+    setSessionCookie(req, reply, '')
     return reply.status(200).send({ ok: true, data: { authenticated: false } })
   })
+
+  api.get(AUTH_CONFIG_PATH, { config: { auth: 'ui' } }, (_req, reply) => {
+    reply.header('cache-control', 'no-store')
+    return { ok: true as const, data: access.settings() }
+  })
+
+  api.put(
+    AUTH_CONFIG_PATH,
+    { config: { auth: 'ui' }, schema: { body: configBody } },
+    async (req, reply) => {
+      reply.header('cache-control', 'no-store')
+      try {
+        await access.update(req.body)
+      } catch (err) {
+        if (err instanceof AuthConfigError)
+          return reply.status(400).send(failure('INVALID_INPUT', err.message))
+        throw err
+      }
+      // A new user or password signs every browser out; this one gets a fresh session.
+      if (req.body.method === 'forms') startSession(req, reply)
+      return reply.status(200).send({ ok: true, data: access.settings() })
+    }
+  )
 }

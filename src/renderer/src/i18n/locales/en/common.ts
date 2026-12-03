@@ -1038,17 +1038,13 @@ export const common = {
       disconnect: 'Sign out',
       opensubtitlesNoKeyring:
         'Your system has no keyring. The API key and password are stored unprotected, so anyone with access to your user account can read them.',
-      loginToken: 'Access token',
-      loginTokenHint:
-        'Used to sign in to BakaSub from a browser. A new token signs out every other browser.',
-      loginTokenFixed: 'Set by BAKASUB_ADMIN_TOKEN on the server. Change it there.',
-      loginTokenShow: 'Show',
-      loginTokenHide: 'Hide',
-      loginTokenCopy: 'Copy',
-      loginTokenCopied: 'Copied',
-      loginTokenRotate: 'New token',
-      loginTokenRotating: 'Generating…',
-      loginTokenRotated: 'Token replaced. Other browsers were signed out.',
+      access: 'Access',
+      accessHint:
+        'How browsers sign in to BakaSub. A new user name or password signs out the other browsers.',
+      accessSave: 'Save access',
+      accessSaving: 'Saving…',
+      accessSaved: 'Access saved.',
+      accessLoadError: 'Could not load the access settings. Reload the page.',
       dashboard: 'Dashboard API key',
       dashboardHint:
         'Read-only access for dashboards such as Homepage. Does not control translations or settings.',
@@ -1564,12 +1560,40 @@ export const common = {
     count_other: '{{shown, number}} of {{count, number}} lines'
   },
   auth: {
+    username: 'User name',
+    password: 'Password',
     login: {
       title: 'Sign in to BakaSub',
-      body: 'Enter the access token. On first start, the server prints it in its log.',
-      tokenLabel: 'Access token',
       submit: 'Sign in',
-      submitting: 'Signing in…'
+      submitting: 'Signing in…',
+      forgot:
+        'Forgot the password? Delete auth.json from the /config volume and restart the server.'
+    },
+    setup: {
+      title: 'Set up access',
+      body: 'Choose how browsers sign in to BakaSub. You can change it later in Settings → Keys.',
+      legacyToken: 'Access token from the previous version',
+      legacyTokenHint:
+        'Confirms this server is yours. It is in BAKASUB_ADMIN_TOKEN or in the first docker logs.',
+      submit: 'Save and continue',
+      submitting: 'Saving…'
+    },
+    access: {
+      method: 'Sign-in',
+      methodForms: 'User name and password',
+      methodNone: 'No sign-in',
+      noneWarning:
+        'Anyone who can reach this address can use BakaSub and spend your OpenRouter credits.',
+      required: 'Ask to sign in',
+      requiredAlways: 'Always',
+      requiredExceptLocal: 'Except on the local network',
+      localProxyHint:
+        'Behind a reverse proxy, set BAKASUB_TRUST_PROXY, or every visitor counts as local.',
+      newPassword: 'New password',
+      keepPassword: 'Leave empty to keep the current password.',
+      passwordHint: 'At least {{min, number}} characters.',
+      confirmPassword: 'Confirm password',
+      mismatch: 'The passwords do not match.'
     },
     logout: 'Sign out'
   }

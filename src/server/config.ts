@@ -1,7 +1,6 @@
 import { isIP } from 'node:net'
 import { isAbsolute, join, resolve } from 'node:path'
 import type { LogLevel } from '../shared/ipc-contract'
-import { ADMIN_TOKEN_MIN_LENGTH } from './http/admin-token'
 
 /** Every path the server writes, all under one data directory (the Docker volume). */
 export interface ServerPaths {
@@ -18,8 +17,10 @@ export interface ServerConfig {
   paths: ServerPaths
   host: string
   port: number
-  /** `BAKASUB_ADMIN_TOKEN`: overrides the generated web login token (64+ characters). */
-  adminToken: string | null
+  /** `BAKASUB_CONFIG_DIR`: where `auth.json` lives; `null` = `/config` if mounted, else the data dir. */
+  configDir: string | null
+  /** `BAKASUB_ADMIN_TOKEN` of previous versions: only confirms setup after an upgrade. */
+  legacyAdminToken: string | null
   /** `BAKASUB_TRUST_PROXY`: reverse proxies (IPs or CIDRs) allowed to set the client IP. */
   trustProxy: string[]
   /** `BAKASUB_ALLOW_SIDECAR_DOWNLOAD`: replaces the desktop's native consent dialog. */
@@ -62,16 +63,6 @@ function logLevel(env: NodeJS.ProcessEnv): ServerConfig['logLevel'] {
   if (v === '' || v === 'info') return 'info'
   if (v === 'debug') return 'debug'
   throw new Error(`BAKASUB_LOG_LEVEL inválido: "${env['BAKASUB_LOG_LEVEL']}". Use info ou debug.`)
-}
-
-/** A short fixed token is the weak point of the login: the generated one has 64 characters. */
-function adminToken(env: NodeJS.ProcessEnv): string | null {
-  const token = env['BAKASUB_ADMIN_TOKEN']?.trim() || null
-  if (token && token.length < ADMIN_TOKEN_MIN_LENGTH)
-    throw new Error(
-      `BAKASUB_ADMIN_TOKEN: o token precisa de pelo menos ${ADMIN_TOKEN_MIN_LENGTH} caracteres. Gere um com: openssl rand -hex 32`
-    )
-  return token
 }
 
 /**
@@ -140,7 +131,8 @@ export function readServerConfig(
     paths: serverPaths(dataDir, migrations),
     host: env['BAKASUB_HOST']?.trim() || DEFAULT_HOST,
     port: port(env),
-    adminToken: adminToken(env),
+    configDir: env['BAKASUB_CONFIG_DIR']?.trim() ? abs(env['BAKASUB_CONFIG_DIR'].trim()) : null,
+    legacyAdminToken: env['BAKASUB_ADMIN_TOKEN']?.trim() || null,
     trustProxy: trustProxy(env),
     allowSidecarDownload: flag(env, 'BAKASUB_ALLOW_SIDECAR_DOWNLOAD'),
     logLevel: logLevel(env),

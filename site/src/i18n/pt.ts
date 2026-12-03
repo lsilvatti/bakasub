@@ -183,7 +183,7 @@ export const pt = {
   'docker.apiDocsCta': 'Documentação da API (em inglês)',
   'docker.audienceTitle': 'Para quem é',
   'docker.audienceBody':
-    'Use o Docker quando seus vídeos já estiverem em um servidor ou NAS e você quiser abrir o BakaSub pelo navegador da rede. Uso individual: um token de administrador protege a interface web, e os arquivos vêm das pastas montadas (sem upload pelo navegador).',
+    'Use o Docker quando seus vídeos já estiverem em um servidor ou NAS e você quiser abrir o BakaSub pelo navegador da rede. Uso individual: um usuário e uma senha protegem a interface web, e os arquivos vêm das pastas montadas (sem upload pelo navegador).',
   'docker.specsTitle': 'Requisitos',
   'docker.specs.arch.label': 'Arquitetura',
   'docker.specs.arch.value': 'Somente linux/amd64 (sem imagem arm64).',
@@ -203,7 +203,8 @@ export const pt = {
   'docker.volumes.data.purpose': 'Banco SQLite (bakasub.db), logs e cache de tradução',
   'docker.volumes.data.notes':
     'Somente disco local (ext4, xfs, btrfs). Nunca coloque /data em NFS ou SMB.',
-  'docker.volumes.config.purpose': 'Chave mestra do cofre (master_key), gerada no primeiro boot',
+  'docker.volumes.config.purpose':
+    'Chave mestra do cofre (master_key) e configuração de login (auth.json), geradas no primeiro boot',
   'docker.volumes.config.notes':
     'Use um volume nomeado ou uma pasta, separado do /data, e faça backup.',
   'docker.volumes.media.purpose': 'Vídeos e legendas de origem',
@@ -218,8 +219,8 @@ export const pt = {
     '1. Salve o docker-compose.yml apontando para suas pastas de mídia e saída.',
   'docker.composeStep1Label': 'docker-compose.yml',
   'docker.composeStep2':
-    '2. Suba o container, leia o token de acesso no log e abra http://localhost:8080. Depois o token fica em Configurações → Chaves.',
-  'docker.composeStep2Label': 'Subir e ler o token de acesso',
+    '2. Suba o container e abra http://localhost:8080. Escolha um usuário e uma senha, ou sem login.',
+  'docker.composeStep2Label': 'Subir o container',
   'docker.composeStep3':
     '3. Faça backup da chave mestra em /config. Sem ela, as chaves de API salvas se perdem.',
   'docker.composeStep3Label': 'Backup da chave mestra',
@@ -231,16 +232,14 @@ export const pt = {
   'docker.env.colName': 'Variável',
   'docker.env.colDefault': 'Padrão',
   'docker.env.colDesc': 'O que configura',
-  'docker.env.adminToken':
-    'Token de acesso fixo para o login web, com pelo menos 64 caracteres. Se não for definida, um token é gerado no primeiro boot.',
   'docker.env.masterKey': 'Chave mestra a usar no lugar da gerada em /config.',
   'docker.env.mediaDirs': 'Pastas separadas por vírgula visíveis no navegador de arquivos.',
   'docker.env.trustProxy':
-    'IPs ou redes do seu proxy reverso, separados por vírgula. Mantém o limite de tentativas de login por visitante.',
-  'docker.tokenTitle': 'Escolher seu próprio token de acesso',
-  'docker.tokenLead':
-    'Gere no terminal, salve no .env ao lado do docker-compose.yml e descomente BAKASUB_ADMIN_TOKEN. Um token fixo não pode ser trocado em Configurações → Chaves.',
-  'docker.tokenLabel': 'Gerar o token',
+    'IPs ou redes do seu proxy reverso, separados por vírgula. Mantém por visitante o limite de tentativas de login e a verificação de rede local.',
+  'docker.signInTitle': 'Esqueceu a senha',
+  'docker.signInLead':
+    'Apague o auth.json do /config e reinicie o container. O BakaSub pergunta de novo como entrar, e todos os navegadores são desconectados.',
+  'docker.signInLabel': 'Redefinir o login',
   'docker.apiTitle': 'Widget do Homepage e API read-only',
   'docker.apiLead':
     'Integre painéis como o Homepage usando uma chave de API gerada em Configurações → Chaves. Essa chave nunca expõe caminhos, falas, prompts ou chaves salvas, nem cria ou cancela tarefas.',

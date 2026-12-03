@@ -67,8 +67,9 @@ ENV NODE_ENV=production \
     BAKASUB_SIDECARS=system
 
 # /data holds SQLite (WAL), logs and cache — mount on local disk, never NFS.
-# /config holds the vault master key, generated on first boot (master_key). Kept apart from
-# /data so a copy of the database alone reveals no saved API key.
+# /config holds the vault master key (master_key) and the web access settings (auth.json),
+# both generated on first boot. Kept apart from /data so a copy of the database alone reveals
+# no saved API key.
 # Media roots (/media, /output) are configured via BAKASUB_MEDIA_DIRS (default: /media,/output).
 VOLUME ["/data", "/config"]
 

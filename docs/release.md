@@ -29,7 +29,7 @@ scripts/docker-smoke.sh bakasub:local "$(node -p "require('./package.json').vers
 ```
 
 - `src/server/` is bundled via `vite.server.config.mts` into `out/server/index.mjs` (no `electron` imports).
-- The image bakes in `BAKASUB_HOST=0.0.0.0`, `BAKASUB_PORT=8080`, `BAKASUB_DATA_DIR=/data`, and `BAKASUB_SIDECARS=system` (with `ffmpeg` and `mkvtoolnix` installed via `apt`). It declares the `/data` and `/config` volumes; the vault master key and the access token are generated on first boot, and `BAKASUB_ADMIN_TOKEN`, `BAKASUB_MASTER_KEY` and `BAKASUB_MEDIA_DIRS` stay optional ([`docker.md`](./docker.md), [`server.md`](./server.md), [`api.md`](./api.md)).
+- The image bakes in `BAKASUB_HOST=0.0.0.0`, `BAKASUB_PORT=8080`, `BAKASUB_DATA_DIR=/data`, and `BAKASUB_SIDECARS=system` (with `ffmpeg` and `mkvtoolnix` installed via `apt`). It declares the `/data` and `/config` volumes; the vault master key and `auth.json` (web sign-in settings, chosen on first access) are generated on first boot, and `BAKASUB_MASTER_KEY` and `BAKASUB_MEDIA_DIRS` stay optional ([`docker.md`](./docker.md), [`server.md`](./server.md), [`api.md`](./api.md)).
 
 ## Icons
 

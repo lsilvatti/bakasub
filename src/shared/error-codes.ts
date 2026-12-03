@@ -62,6 +62,12 @@ export type AppErrorCode = (typeof APP_ERROR_CODES)[number]
  */
 export const IPC_ERROR_CODES = [
   'UNAUTHORIZED',
+  /** Web sign-in: wrong user name or password. */
+  'INVALID_CREDENTIALS',
+  /** Web setup after an upgrade: the access token of the previous version did not match. */
+  'INVALID_TOKEN',
+  /** Web setup was already finished (another browser got there first). */
+  'SETUP_DONE',
   'FORBIDDEN',
   'RATE_LIMITED',
   'INTERNAL',

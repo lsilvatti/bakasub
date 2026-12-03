@@ -181,7 +181,7 @@ export const en = {
   'docker.apiDocsCta': 'API documentation',
   'docker.audienceTitle': 'Who it is for',
   'docker.audienceBody':
-    'Use Docker when your videos sit on a server or NAS and you want to open BakaSub from any browser on your network. Single-tenant: one admin token guards the web interface, and files are picked from mounted folders (no browser upload).',
+    'Use Docker when your videos sit on a server or NAS and you want to open BakaSub from any browser on your network. Single-tenant: one user name and password guard the web interface, and files are picked from mounted folders (no browser upload).',
   'docker.specsTitle': 'Requirements',
   'docker.specs.arch.label': 'Architecture',
   'docker.specs.arch.value': 'linux/amd64 only (no arm64 image).',
@@ -200,7 +200,8 @@ export const en = {
   'docker.volumes.colNotes': 'Notes',
   'docker.volumes.data.purpose': 'SQLite database (bakasub.db), logs and translation cache',
   'docker.volumes.data.notes': 'Local disk only (ext4, xfs, btrfs). Never put /data on NFS or SMB.',
-  'docker.volumes.config.purpose': 'Vault master key (master_key), generated on first boot',
+  'docker.volumes.config.purpose':
+    'Vault master key (master_key) and sign-in settings (auth.json), generated on first boot',
   'docker.volumes.config.notes':
     'Use a named volume or folder, kept apart from /data, and back it up.',
   'docker.volumes.media.purpose': 'Source videos and subtitles',
@@ -213,8 +214,8 @@ export const en = {
   'docker.composeStep1': '1. Save docker-compose.yml with your media and output folders.',
   'docker.composeStep1Label': 'docker-compose.yml',
   'docker.composeStep2':
-    '2. Start the container, read the access token from the log and open http://localhost:8080. Later the token is in Settings → Keys.',
-  'docker.composeStep2Label': 'Start and read the access token',
+    '2. Start the container and open http://localhost:8080. Choose a user name and password, or no sign-in.',
+  'docker.composeStep2Label': 'Start the container',
   'docker.composeStep3':
     '3. Back up the master key from /config. Without it, the saved API keys are lost.',
   'docker.composeStep3Label': 'Back up the master key',
@@ -226,16 +227,14 @@ export const en = {
   'docker.env.colName': 'Variable',
   'docker.env.colDefault': 'Default',
   'docker.env.colDesc': 'What it controls',
-  'docker.env.adminToken':
-    'Fixed access token for the web login, at least 64 characters. If unset, one is generated on first boot.',
   'docker.env.masterKey': 'Master key to use instead of the one generated in /config.',
   'docker.env.mediaDirs': 'Comma-separated folders visible in the file browser.',
   'docker.env.trustProxy':
-    'IPs or networks of your reverse proxy, comma-separated. Keeps the login attempt limit per visitor.',
-  'docker.tokenTitle': 'Choose your own access token',
-  'docker.tokenLead':
-    'Generate it in the terminal, save it in .env next to docker-compose.yml and uncomment BAKASUB_ADMIN_TOKEN. A fixed token cannot be changed in Settings → Keys.',
-  'docker.tokenLabel': 'Generate the token',
+    'IPs or networks of your reverse proxy, comma-separated. Keeps the sign-in limits and the local network check per visitor.',
+  'docker.signInTitle': 'Forgot the password',
+  'docker.signInLead':
+    'Delete auth.json from /config and restart the container. BakaSub asks how to sign in again, and every browser is signed out.',
+  'docker.signInLabel': 'Reset the sign-in',
   'docker.apiTitle': 'Homepage widget & read-only API',
   'docker.apiLead':
     'Connect dashboards like Homepage using a read-only API key generated in Settings → Keys. The key never exposes file paths, subtitle lines, prompts or saved keys, and cannot start or cancel jobs.',

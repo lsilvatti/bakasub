@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -54,7 +62,6 @@ describe('headless server', () => {
   let dir: string
   let server: RunningServer
   let cookie: string
-  let generatedToken: string
   let readKey: string
   const lines: string[] = []
 
@@ -88,7 +95,8 @@ describe('headless server', () => {
       paths: serverPaths(join(dir, 'data'), resolve('drizzle')),
       host: '127.0.0.1',
       port: 0,
-      adminToken: null,
+      configDir: join(dir, 'config'),
+      legacyAdminToken: null,
       trustProxy: [],
       allowSidecarDownload: false,
       logLevel: 'info',
@@ -106,20 +114,20 @@ describe('headless server', () => {
       },
       stdout: (line) => void lines.push(line)
     })
-    const bootLine = lines
-      .map((l) => JSON.parse(l) as { msg: string })
-      .find((e) => e.msg.includes('initial web login token'))
-    expect(bootLine).toBeDefined()
-    generatedToken = bootLine!.msg.split(': ').at(-1)!
-    expect(generatedToken).toHaveLength(64)
-    // stdout only: a copy of /data (log file, export) must not carry the login token.
-    expect(readFileSync(config.paths.logFile, 'utf8')).not.toContain(generatedToken)
-    const login = await fetch(`${server.url}/api/auth/login`, {
+    expect(lines.join('')).toContain('web access not set up')
+    // Until setup, the UI answers nothing but the public routes.
+    const blocked = await fetch(`${server.url}/api/invoke/jobs:list`, { method: 'POST' })
+    expect(blocked.status).toBe(401)
+    const login = await fetch(`${server.url}/api/auth/setup`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token: generatedToken })
+      body: JSON.stringify({ method: 'forms', username: 'admin', password: 'password123' })
     })
     expect(login.status).toBe(200)
+    const authFile = readFileSync(join(dir, 'config', 'auth.json'), 'utf8')
+    expect(authFile).not.toContain('password123')
+    if (process.platform !== 'win32')
+      expect(statSync(join(dir, 'config', 'auth.json')).mode & 0o777).toBe(0o600)
     const setCookie = login.headers.get('set-cookie') ?? ''
     expect(setCookie).toContain('HttpOnly')
     expect(setCookie).toContain('SameSite=Lax')
@@ -404,7 +412,7 @@ describe('headless server', () => {
     expect(lines.join('')).not.toContain('k'.repeat(32))
   })
 
-  it('reuses the stored admin token on subsequent boots without logging it again', async () => {
+  it('keeps the access settings and the session after a restart', async () => {
     await server.close()
     const rebootLines: string[] = []
     server = await bootServer({
@@ -412,7 +420,8 @@ describe('headless server', () => {
         paths: serverPaths(join(dir, 'data'), resolve('drizzle')),
         host: '127.0.0.1',
         port: 0,
-        adminToken: null,
+        configDir: join(dir, 'config'),
+        legacyAdminToken: null,
         trustProxy: [],
         allowSidecarDownload: false,
         logLevel: 'info',
@@ -427,12 +436,13 @@ describe('headless server', () => {
       },
       stdout: (line) => void rebootLines.push(line)
     })
-    expect(rebootLines.join('')).not.toContain(generatedToken)
-    expect(rebootLines.join('')).toContain('admin token loaded from vault')
+    expect(rebootLines.join('')).toContain('web access: forms')
+    const [status] = await invoke('jobs:list')
+    expect(status).toBe(200)
     const login = await fetch(`${server.url}/api/auth/login`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token: generatedToken })
+      body: JSON.stringify({ username: 'admin', password: 'password123' })
     })
     expect(login.status).toBe(200)
   })

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { path7za } from '7zip-bin'
 import type { FastifyInstance } from 'fastify'
@@ -19,8 +20,9 @@ import { selectionOf, selectionPicker } from './files/selection-picker'
 import { VolumeRoots } from './files/volume-roots'
 import { registerWebRoutes } from './http/web-routes'
 import { headlessOpener } from './platform/headless-ports'
-import { AdminToken } from './http/admin-token'
-import { ensureMasterKey, MasterKeyStorage } from './platform/master-key'
+import { AUTH_CONFIG_FILE, AuthConfigStore } from './http/auth-config'
+import { openLegacyAccessToken } from './http/legacy-access-token'
+import { DEFAULT_CONFIG_DIR, ensureMasterKey, MasterKeyStorage } from './platform/master-key'
 
 export interface BootOptions {
   config: ServerConfig
@@ -157,24 +159,28 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
       logger.app.warn(`media folder ${dir} does not exist: it is not offered in the web UI`)
     const roots = volumes.roots
 
-    const { admin: adminToken, origin: tokenOrigin } = await AdminToken.open({
-      configured: config.adminToken,
-      vault: core.vault,
-      onSecret: (value) => redactor.add(value)
+    const authFile = join(config.configDir ?? configDirFallback(paths.root), AUTH_CONFIG_FILE)
+    const { store: access, created } = await AuthConfigStore.open(authFile)
+    redactor.add(access.sessionSecret)
+    const legacyToken = await openLegacyAccessToken({
+      configured: config.legacyAdminToken,
+      vault: core.vault
     })
-    if (tokenOrigin === 'generated') {
-      // stdout only (`docker logs`), so the first sign-in is possible: a copy of /data (log file,
-      // log export) must not carry it. Afterwards the web UI shows it in Settings → Keys.
-      sink.writeStdoutOnly(
-        'info',
-        'app',
-        `initial web login token (also in Settings → Keys): ${adminToken.current()}`
+    redactor.add(legacyToken.current())
+    if (created) logger.app.info(`web access settings created in ${authFile}`)
+    const settings = access.settings()
+    if (!settings)
+      logger.app.warn(
+        legacyToken.current()
+          ? 'web access not set up: open the web UI and confirm with the previous access token'
+          : 'web access not set up: open the web UI to choose how to sign in'
       )
-      logger.app.info('initial web login token printed on stdout only (also in Settings → Keys)')
-    } else
+    else
       logger.app.info(
-        `admin token loaded from ${tokenOrigin === 'env' ? 'BAKASUB_ADMIN_TOKEN' : 'vault'}`
+        `web access: ${settings.method}${settings.method === 'forms' && settings.required === 'disabledForLocalAddresses' ? ' (not asked from local addresses)' : ''}`
       )
+    if (config.legacyAdminToken && settings)
+      logger.app.warn('BAKASUB_ADMIN_TOKEN is no longer used: remove it from the environment')
 
     const readRoutes = createApiV1Routes({
       version: o.version,
@@ -200,7 +206,8 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
         checkPaths: (channel, payload) => assertAllowedPaths(channel, payload, roots)
       }),
       auth: {
-        adminToken,
+        access,
+        legacyToken,
         getReadApiKey: () => core.vault.get('server.apiKey')
       },
       heartbeatMs: o.heartbeatMs,
@@ -232,4 +239,14 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
     await shutdown.run().catch(() => undefined)
     throw err
   }
+}
+
+/** `/config` when the volume is mounted (the container), else the data directory. */
+function configDirFallback(dataDir: string): string {
+  try {
+    if (statSync(DEFAULT_CONFIG_DIR).isDirectory()) return DEFAULT_CONFIG_DIR
+  } catch {
+    // not mounted
+  }
+  return dataDir
 }

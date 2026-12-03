@@ -23,16 +23,16 @@ export const COMPOSE_YAML = `services:
     volumes:
       # Keep /data on local storage (never NFS/SMB: SQLite WAL requires POSIX file locking).
       - bakasub_data:/data
-      # Vault master key, generated on first boot (/config/master_key). Back it up: without it
-      # the saved API keys are lost. Keep it apart from /data.
+      # Vault master key (/config/master_key) and web access settings (/config/auth.json), both
+      # generated on first boot. Back it up: without master_key the saved API keys are lost.
+      # Keep it apart from /data.
       - bakasub_config:/config
       # Mount your media folders; add :ro to /media if you always write outputs to /output.
       - ./media:/media
       - ./output:/output
-    # No environment is required. The access token for the web UI is printed once in
-    # \`docker logs bakasub\` on first boot and shown afterwards in Settings → Keys.
+    # No environment is required. On first access the web UI asks how to sign in (user and
+    # password, or none); change it later in Settings → Keys.
     # environment:
-    #   BAKASUB_ADMIN_TOKEN: \${BAKASUB_ADMIN_TOKEN}   # fixed access token, 64+ chars: openssl rand -hex 32
     #   BAKASUB_MEDIA_DIRS: /media,/output            # folders offered in the web UI
     #   BAKASUB_TRUST_PROXY: 172.18.0.0/16            # reverse proxy IPs/CIDRs (per-client rate limit)
 
@@ -45,8 +45,7 @@ export const KEY_BACKUP_CMD = `docker run --rm \\
   -v "$PWD":/backup \\
   alpine tar -czf /backup/bakasub-config.tar.gz -C /config .`
 
-export const COMPOSE_UP_CMD = `docker compose up -d
-docker logs bakasub | grep "initial web login token"`
+export const COMPOSE_UP_CMD = `docker compose up -d`
 
 export const DOCKER_RUN_CMD = `docker run -d \\
   --name bakasub \\
@@ -61,8 +60,8 @@ export const DOCKER_RUN_CMD = `docker run -d \\
   -v /path/to/output:/output \\
   ghcr.io/lsilvatti/bakasub:latest`
 
-export const TOKEN_GEN_CMD = `openssl rand -hex 32
-echo "BAKASUB_ADMIN_TOKEN=$(openssl rand -hex 32)" >> .env && chmod 600 .env`
+export const SIGNIN_RESET_CMD = `docker exec bakasub rm /config/auth.json
+docker restart bakasub`
 
 export const HOMEPAGE_YAML = `- BakaSub:
     icon: mdi-subtitles-outline
@@ -133,7 +132,6 @@ export interface DockerEnvRow {
 }
 
 export const dockerEnvs: readonly DockerEnvRow[] = [
-  { name: 'BAKASUB_ADMIN_TOKEN', defaultVal: '—', description: 'docker.env.adminToken' },
   { name: 'BAKASUB_MASTER_KEY', defaultVal: '—', description: 'docker.env.masterKey' },
   { name: 'BAKASUB_MEDIA_DIRS', defaultVal: '/media,/output', description: 'docker.env.mediaDirs' },
   { name: 'BAKASUB_TRUST_PROXY', defaultVal: '—', description: 'docker.env.trustProxy' }

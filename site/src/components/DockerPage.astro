@@ -9,7 +9,7 @@ import {
   COMPOSE_YAML,
   DOCKER_IMAGE,
   DOCKER_RUN_CMD,
-  TOKEN_GEN_CMD,
+  SIGNIN_RESET_CMD,
   HOMEPAGE_YAML,
   KEY_BACKUP_CMD,
   apiEndpoints,
@@ -210,14 +210,14 @@ const linkClass =
             </table>
           </div>
           <div class="mt-10 max-w-3xl space-y-2.5">
-            <h3 class="text-lg font-semibold tracking-tight">{t('docker.tokenTitle')}</h3>
-            <p class="text-sm leading-relaxed text-pretty text-muted-foreground">{t('docker.tokenLead')}</p>
+            <h3 class="text-lg font-semibold tracking-tight">{t('docker.signInTitle')}</h3>
+            <p class="text-sm leading-relaxed text-pretty text-muted-foreground">{t('docker.signInLead')}</p>
             <CodeBlock
-              code={TOKEN_GEN_CMD}
-              label={t('docker.tokenLabel')}
+              code={SIGNIN_RESET_CMD}
+              label={t('docker.signInLabel')}
               copyText={t('code.copy')}
               copiedText={t('code.copied')}
-              copyAriaLabel={format(t('code.copyLabel'), { label: t('docker.tokenLabel') })}
+              copyAriaLabel={format(t('code.copyLabel'), { label: t('docker.signInLabel') })}
             />
           </div>
           <p class="mt-4">

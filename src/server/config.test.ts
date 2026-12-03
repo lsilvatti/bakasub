@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readServerConfig, type ServerConfig } from './config'
 
-const TOKEN = 'a'.repeat(64)
+const TOKEN = 'old-access-token'
 
 const read = (env: NodeJS.ProcessEnv): ServerConfig =>
   readServerConfig(env, { appRoot: '/app', cwd: '/work' })
@@ -21,7 +21,8 @@ describe('readServerConfig', () => {
     expect(c).toMatchObject({
       host: '127.0.0.1',
       port: 8080,
-      adminToken: null,
+      configDir: null,
+      legacyAdminToken: null,
       trustProxy: [],
       allowSidecarDownload: false
     })
@@ -48,6 +49,7 @@ describe('readServerConfig', () => {
       BAKASUB_HOST: '0.0.0.0',
       BAKASUB_PORT: '9000',
       BAKASUB_ADMIN_TOKEN: TOKEN,
+      BAKASUB_CONFIG_DIR: 'conf',
       BAKASUB_TRUST_PROXY: ' 172.18.0.0/16 , 10.0.0.1,fd00::/8 ',
       BAKASUB_ALLOW_SIDECAR_DOWNLOAD: 'TRUE',
       BAKASUB_LOG_LEVEL: 'debug'
@@ -58,7 +60,8 @@ describe('readServerConfig', () => {
     expect(c).toMatchObject({
       host: '0.0.0.0',
       port: 9000,
-      adminToken: TOKEN,
+      configDir: '/work/conf',
+      legacyAdminToken: TOKEN,
       trustProxy: ['172.18.0.0/16', '10.0.0.1', 'fd00::/8'],
       allowSidecarDownload: true
     })
@@ -76,8 +79,8 @@ describe('readServerConfig', () => {
       expect(() => read({ BAKASUB_TRUST_PROXY: bad })).toThrow(/BAKASUB_TRUST_PROXY/)
   })
 
-  it('refuses a fixed admin token shorter than 64 characters', () => {
-    expect(() => read({ BAKASUB_ADMIN_TOKEN: 'a'.repeat(63) })).toThrow(/64 caracteres/)
-    expect(read({ BAKASUB_ADMIN_TOKEN: ` ${TOKEN} ` }).adminToken).toBe(TOKEN)
+  it('keeps BAKASUB_ADMIN_TOKEN of previous versions only to confirm setup', () => {
+    expect(read({ BAKASUB_ADMIN_TOKEN: ` ${TOKEN} ` }).legacyAdminToken).toBe(TOKEN)
+    expect(read({ BAKASUB_ADMIN_TOKEN: '  ' }).legacyAdminToken).toBeNull()
   })
 })

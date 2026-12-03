@@ -9,8 +9,7 @@ IMAGE="${1:?uso: scripts/docker-smoke.sh <imagem> <versão>}"
 VERSION="${2:?uso: scripts/docker-smoke.sh <imagem> <versão>}"
 NAME=bakasub-smoke
 TMP="$(mktemp -d)"
-# 64 characters: the server refuses a shorter BAKASUB_ADMIN_TOKEN.
-TOKEN="$(openssl rand -hex 32)"
+PASSWORD="$(openssl rand -hex 16)"
 
 cleanup() {
   rc=$?
@@ -24,7 +23,6 @@ docker run -d --name "$NAME" \
   -p 127.0.0.1:8080:8080 \
   --read-only --tmpfs /tmp \
   --cap-drop ALL --security-opt no-new-privileges:true \
-  -e BAKASUB_ADMIN_TOKEN="$TOKEN" \
   -e BAKASUB_MASTER_KEY=smoke-master-key-123456 \
   "$IMAGE"
 
@@ -49,10 +47,15 @@ grep -q "\"version\":\"$VERSION\"" "$TMP/healthz.json"
 docker logs "$NAME" >"$TMP/docker.log" 2>&1
 grep -q "database ready" "$TMP/docker.log"
 
-# Web login -> system sidecars -> new API key -> GET /api/v1/health.
+# Setup (first access) -> web login -> system sidecars -> new API key -> GET /api/v1/health.
+test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8080/api/invoke/sidecars:check)" = "401"
+curl -fsS -X POST http://127.0.0.1:8080/api/auth/setup \
+  -H 'content-type: application/json' \
+  -d "{\"method\":\"forms\",\"username\":\"smoke\",\"password\":\"$PASSWORD\"}" >/dev/null
+docker exec "$NAME" test -f /config/auth.json
 curl -fsS -c "$TMP/cookies.txt" -X POST http://127.0.0.1:8080/api/auth/login \
   -H 'content-type: application/json' \
-  -d "{\"token\":\"$TOKEN\"}" >/dev/null
+  -d "{\"username\":\"smoke\",\"password\":\"$PASSWORD\"}" >/dev/null
 
 curl -fsS -b "$TMP/cookies.txt" -X POST http://127.0.0.1:8080/api/invoke/sidecars:check \
   >"$TMP/sidecars.json"

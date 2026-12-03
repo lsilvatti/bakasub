@@ -5,23 +5,59 @@
  * No dependencies: the renderer and the server both import it.
  */
 
-/** `GET /api/auth/session`: current web session state (`{ authenticated: boolean }`). */
+/** `GET /api/auth/session`: what the browser must show (`AuthSessionInfo`). */
 export const AUTH_SESSION_PATH = '/api/auth/session'
-/** `POST /api/auth/login`: exchanges the admin token for an httpOnly session cookie. */
+/** `POST /api/auth/setup`: first access only, chooses the method (`AuthSetupInput`). */
+export const AUTH_SETUP_PATH = '/api/auth/setup'
+/** `POST /api/auth/login`: exchanges user and password (`AuthLoginInput`) for a session cookie. */
 export const AUTH_LOGIN_PATH = '/api/auth/login'
 /** `POST /api/auth/logout`: revokes the current web session and clears the cookie. */
 export const AUTH_LOGOUT_PATH = '/api/auth/logout'
+/** `GET` / `PUT /api/auth/config`: the access settings (`AuthSettings` / `AuthConfigInput`). */
+export const AUTH_CONFIG_PATH = '/api/auth/config'
 
-/** `GET /api/auth/token`: the web login token (`AdminTokenInfo`), signed-in admins only. */
-export const AUTH_TOKEN_PATH = '/api/auth/token'
-/** `POST /api/auth/token/rotate`: new login token; signs out every other browser. */
-export const AUTH_TOKEN_ROTATE_PATH = '/api/auth/token/rotate'
+/** `none` = no sign-in; `forms` = sign-in page with a user name and a password. */
+export type AuthMethod = 'none' | 'forms'
+/** `disabledForLocalAddresses` = no sign-in from the home network (private and loopback IPs). */
+export type AuthRequired = 'enabled' | 'disabledForLocalAddresses'
 
-export interface AdminTokenInfo {
-  token: string
-  /** Set by `BAKASUB_ADMIN_TOKEN`: it can only be changed there. */
-  fixed: boolean
+export interface AuthSettings {
+  method: AuthMethod
+  required: AuthRequired
+  username: string | null
 }
+
+export interface AuthSessionInfo {
+  /** This browser may use the UI (signed in, method `none`, or a local address when allowed). */
+  authenticated: boolean
+  /** Nobody chose the method yet: the UI shows the setup screen. */
+  setupRequired: boolean
+  /** Setup must be confirmed with the access token of a previous version (upgrades only). */
+  legacyTokenRequired: boolean
+  /** `null` while setup is required. */
+  method: AuthMethod | null
+}
+
+export interface AuthLoginInput {
+  username: string
+  password: string
+}
+
+export interface AuthConfigInput {
+  method: AuthMethod
+  required: AuthRequired
+  username?: string
+  /** Omitted = keep the saved password. */
+  password?: string
+}
+
+export interface AuthSetupInput extends AuthConfigInput {
+  /** The old access token, when `legacyTokenRequired`. */
+  legacyToken?: string
+}
+
+/** Shortest password accepted by setup and Settings. */
+export const AUTH_PASSWORD_MIN_LENGTH = 8
 
 /** `POST /api/invoke/<channel>`: the operations registry, same envelope as IPC. */
 export const INVOKE_PATH = '/api/invoke/'

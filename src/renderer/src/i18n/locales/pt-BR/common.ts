@@ -1042,17 +1042,13 @@ export const common: LocaleShape<typeof en> = {
       disconnect: 'Sair',
       opensubtitlesNoKeyring:
         'Seu sistema não tem chaveiro. A chave de API e a senha ficam sem proteção, e quem acessar sua conta de usuário pode lê-las.',
-      loginToken: 'Token de acesso',
-      loginTokenHint:
-        'Usado para entrar no BakaSub pelo navegador. Gerar um novo token desconecta os outros navegadores.',
-      loginTokenFixed: 'Definido por BAKASUB_ADMIN_TOKEN no servidor. Altere por lá.',
-      loginTokenShow: 'Mostrar',
-      loginTokenHide: 'Ocultar',
-      loginTokenCopy: 'Copiar',
-      loginTokenCopied: 'Copiado',
-      loginTokenRotate: 'Novo token',
-      loginTokenRotating: 'Gerando…',
-      loginTokenRotated: 'Token trocado. Os outros navegadores foram desconectados.',
+      access: 'Acesso',
+      accessHint:
+        'Como os navegadores entram no BakaSub. Trocar o usuário ou a senha desconecta os outros navegadores.',
+      accessSave: 'Salvar acesso',
+      accessSaving: 'Salvando…',
+      accessSaved: 'Acesso salvo.',
+      accessLoadError: 'Não foi possível carregar as configurações de acesso. Recarregue a página.',
       dashboard: 'Chave de API para leitura',
       dashboardHint:
         'Acesso somente leitura para painéis como o Homepage. Não controla traduções nem configurações.',
@@ -1572,12 +1568,39 @@ export const common: LocaleShape<typeof en> = {
     count_other: '{{shown, number}} de {{count, number}} linhas'
   },
   auth: {
+    username: 'Usuário',
+    password: 'Senha',
     login: {
       title: 'Entrar no BakaSub',
-      body: 'Digite o token de acesso. Na primeira inicialização, o servidor o mostra no log.',
-      tokenLabel: 'Token de acesso',
       submit: 'Entrar',
-      submitting: 'Entrando…'
+      submitting: 'Entrando…',
+      forgot: 'Esqueceu a senha? Apague o auth.json do volume /config e reinicie o servidor.'
+    },
+    setup: {
+      title: 'Configurar o acesso',
+      body: 'Escolha como os navegadores entram no BakaSub. Dá para mudar depois em Configurações → Chaves.',
+      legacyToken: 'Token de acesso da versão anterior',
+      legacyTokenHint:
+        'Confirma que o servidor é seu. Ele está em BAKASUB_ADMIN_TOKEN ou nos primeiros logs do docker.',
+      submit: 'Salvar e continuar',
+      submitting: 'Salvando…'
+    },
+    access: {
+      method: 'Login',
+      methodForms: 'Usuário e senha',
+      methodNone: 'Sem login',
+      noneWarning:
+        'Qualquer pessoa que chegue a este endereço pode usar o BakaSub e gastar seus créditos do OpenRouter.',
+      required: 'Pedir login',
+      requiredAlways: 'Sempre',
+      requiredExceptLocal: 'Exceto na rede local',
+      localProxyHint:
+        'Atrás de um proxy reverso, defina BAKASUB_TRUST_PROXY, senão todo visitante conta como local.',
+      newPassword: 'Nova senha',
+      keepPassword: 'Deixe em branco para manter a senha atual.',
+      passwordHint: 'Pelo menos {{min, number}} caracteres.',
+      confirmPassword: 'Confirme a senha',
+      mismatch: 'As senhas não são iguais.'
     },
     logout: 'Sair'
   }

@@ -36,12 +36,24 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** Fakes the server's login token routes; `fixed` = set by BAKASUB_ADMIN_TOKEN. */
-function stubTokenRoutes(fixed = false): ReturnType<typeof vi.fn> {
-  let token = 'tok_initial_123'
+/** Fakes `GET` / `PUT /api/auth/config` of the server. */
+function stubAccessRoutes(): ReturnType<typeof vi.fn> {
+  let settings = { method: 'forms', required: 'enabled', username: 'admin' }
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-    if (url === '/api/auth/token/rotate' && init?.method === 'POST') token = 'tok_rotated_456'
-    return new Response(JSON.stringify({ ok: true, data: { token, fixed } }), { status: 200 })
+    if (url === '/api/auth/config' && init?.method === 'PUT') {
+      const body = JSON.parse(String(init.body)) as typeof settings
+      settings = { ...settings, ...body, username: body.username ?? settings.username }
+    }
+    const data =
+      url === '/api/auth/session'
+        ? {
+            authenticated: true,
+            setupRequired: false,
+            legacyTokenRequired: false,
+            method: settings.method
+          }
+        : settings
+    return new Response(JSON.stringify({ ok: true, data }), { status: 200 })
   })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
@@ -65,36 +77,51 @@ function renderWebKeys(): void {
   )
 }
 
-const tokenSection = (): HTMLElement =>
-  screen.getByRole('heading', { name: 'Access token' }).closest('section')!
+const accessSection = (): HTMLElement =>
+  screen.getByRole('heading', { name: 'Access' }).closest('section')!
 
-describe('KeysSection: access token in web mode', () => {
-  it('hides the token until asked, then replaces it', async () => {
-    const fetchMock = stubTokenRoutes()
+describe('KeysSection: access in web mode', () => {
+  it('shows the saved user and changes the password', async () => {
+    const fetchMock = stubAccessRoutes()
     const user = userEvent.setup()
     renderWebKeys()
 
-    const show = await within(tokenSection()).findByRole('button', { name: 'Show' })
-    expect(screen.queryByText('tok_initial_123')).toBeNull()
-    await user.click(show)
-    expect(screen.getByText('tok_initial_123')).toBeTruthy()
+    const section = accessSection()
+    const name = await within(section).findByLabelText('User name')
+    expect((name as HTMLInputElement).value).toBe('admin')
+    expect(within(section).getByText('Leave empty to keep the current password.')).toBeTruthy()
 
-    await user.click(within(tokenSection()).getByRole('button', { name: 'New token' }))
-    expect(await screen.findByText('tok_rotated_456')).toBeTruthy()
-    expect(screen.getByText('Token replaced. Other browsers were signed out.')).toBeTruthy()
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/auth/token/rotate',
-      expect.objectContaining({ method: 'POST' })
-    )
+    await user.type(within(section).getByLabelText('New password'), 'new-password-1')
+    await user.type(within(section).getByLabelText('Confirm password'), 'new-password-2')
+    expect(within(section).getByText('The passwords do not match.')).toBeTruthy()
+    const save = within(section).getByRole('button', { name: 'Save access' })
+    expect((save as HTMLButtonElement).disabled).toBe(true)
+
+    await user.clear(within(section).getByLabelText('Confirm password'))
+    await user.type(within(section).getByLabelText('Confirm password'), 'new-password-1')
+    await user.click(save)
+    expect(await screen.findByText('Access saved.')).toBeTruthy()
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({
+      method: 'forms',
+      required: 'enabled',
+      username: 'admin',
+      password: 'new-password-1'
+    })
   })
 
-  it('offers no new token when BAKASUB_ADMIN_TOKEN sets it', async () => {
-    stubTokenRoutes(true)
+  it('asks for a password when the user name changes', async () => {
+    stubAccessRoutes()
+    const user = userEvent.setup()
     renderWebKeys()
+    const section = accessSection()
+    const name = await within(section).findByLabelText('User name')
+    await user.clear(name)
+    await user.type(name, 'someone')
     expect(
-      await screen.findByText('Set by BAKASUB_ADMIN_TOKEN on the server. Change it there.')
-    ).toBeTruthy()
-    expect(within(tokenSection()).queryByRole('button', { name: 'New token' })).toBeNull()
+      (within(section).getByRole('button', { name: 'Save access' }) as HTMLButtonElement).disabled
+    ).toBe(true)
+    expect(within(section).getByText('At least 8 characters.')).toBeTruthy()
   })
 
   it('is not shown on the desktop', async () => {
@@ -112,7 +139,7 @@ describe('KeysSection: access token in web mode', () => {
       </QueryClientProvider>
     )
     await screen.findByRole('heading', { name: 'OpenSubtitles (optional)' })
-    expect(screen.queryByRole('heading', { name: 'Access token' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Access' })).toBeNull()
   })
 })
 
@@ -150,7 +177,7 @@ describe('KeysSection: OpenSubtitles without a system keyring', () => {
 
 describe('KeysSection: Dashboard API key in web mode', () => {
   it('generates, reveals once, rotates and removes the read-only API key', async () => {
-    stubTokenRoutes()
+    stubAccessRoutes()
     markWebApp()
     const user = userEvent.setup()
     const rotate = vi

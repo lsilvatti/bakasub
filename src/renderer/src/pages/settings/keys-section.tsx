@@ -18,7 +18,7 @@ import {
 } from '@renderer/data/settings'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { isWebApp } from '@renderer/lib/runtime'
-import { LoginTokenSection } from './login-token-section'
+import { AccessSection } from './access-section'
 import { OpenSubtitlesAccount } from './opensubtitles-account'
 
 /** The OpenRouter key cannot be removed here: the app needs it (onboarding would open again). */
@@ -92,7 +92,7 @@ export function KeysSection(): React.JSX.Element {
       </section>
       {isWebApp() ? (
         <>
-          <LoginTokenSection />
+          <AccessSection />
           <DashboardKeySection />
         </>
       ) : null}

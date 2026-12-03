@@ -1,4 +1,4 @@
-import { fixedAdminToken } from './admin-token'
+import { memoryAccess } from './auth-test-support'
 import type { FastifyInstance } from 'fastify'
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -15,7 +15,6 @@ import { createHttpServer } from './create-http-server'
 
 const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 const READ_KEY = 'bsk_dashboard_test_key_123456'
-const ADMIN_TOKEN = 'admin-secret-token'
 
 let dbHandle: Awaited<ReturnType<typeof openTestDatabase>>
 let jobRepo: JobRepository
@@ -59,7 +58,7 @@ beforeEach(async () => {
     log,
     context: () => ({ files: headlessFilePicker }),
     auth: {
-      adminToken: fixedAdminToken(ADMIN_TOKEN),
+      access: memoryAccess(),
       getReadApiKey: async () => READ_KEY
     },
     readRoutes
@@ -524,8 +523,7 @@ describe('GET /api/v1/* read-only dashboard API', () => {
       'SECRET_TMDB_SYNOPSIS',
       'Secret subtitle dialogue line!',
       'error leaked path /etc/shadow',
-      READ_KEY,
-      ADMIN_TOKEN
+      READ_KEY
     ]
 
     await jobRepo.insert({
