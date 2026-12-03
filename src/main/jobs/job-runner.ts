@@ -13,10 +13,15 @@ export interface RunHooks {
   /** Persistir os artefatos após cada etapa concluída (base do retry). */
   onArtifacts(artifacts: Artifacts): Promise<void>
   onProgress(progress: JobProgress): void
+  /**
+   * Consultado antes da tradução: `true` = o 1º arquivo do grupo de cache do lote ainda não gravou
+   * a dele (ver `warmup.ts`). O job para ali, com as etapas anteriores salvas, e volta à fila.
+   */
+  holdBeforeTranslate?(): Promise<boolean>
 }
 
 export interface RunOutcome {
-  readonly status: 'completed' | 'completed-with-warnings' | 'awaiting-confirmation'
+  readonly status: 'completed' | 'completed-with-warnings' | 'awaiting-confirmation' | 'held'
   readonly result: JobResult
 }
 
@@ -60,6 +65,9 @@ export class JobRunner {
       // Preflight pediu confirmação: encerra aqui (libera o slot); `jobs:confirm` retoma.
       if (step === 'translate' && artifacts.preflight?.estimate.decision === 'needs-confirmation')
         return { status: 'awaiting-confirmation', result: partial() }
+      // Aquecimento do lote: libera o slot e espera na fila o 1º arquivo do grupo.
+      if (step === 'translate' && (await hooks.holdBeforeTranslate?.()))
+        return { status: 'held', result: partial() }
       await hooks.onStep(step)
       hooks.onProgress({ step })
       try {

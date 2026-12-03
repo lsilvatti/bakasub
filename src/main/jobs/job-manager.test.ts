@@ -23,7 +23,8 @@ import { fileArtifact, type Artifacts } from './artifacts'
 import { currentJobId } from '../logging/job-context'
 import { JobManager, type JobManagerDeps } from './job-manager'
 import { StepFailure, type RunHooks, type RunOutcome } from './job-runner'
-import type { JobSpec } from './job-spec'
+import { resolveJobSpec, type JobSpec } from './job-spec'
+import { BatchRepository } from '../database/repositories/batch.repository'
 
 interface Pending {
   id: string
@@ -623,6 +624,188 @@ describe('JobManager', () => {
     await m2.init()
     expect((await m2.get('job-1')).status).toBe('awaiting-confirmation')
     expect((await m2.cancel('job-1')).status).toBe('cancelled')
+    await m2.dispose(10)
+  })
+})
+
+describe('JobManager: aquecimento do cache no lote', () => {
+  const SRT = '1\n00:00:01,000 --> 00:00:02,000\nHi\n'
+  const PREFLIGHT = {
+    preflight: { estimate: { decision: 'auto' }, coverage: {} }
+  } as unknown as Artifacts
+  const TRANSLATED = { ...PREFLIGHT, translate: {} } as unknown as Artifacts
+
+  /** Lote de tradução com os arquivos na ordem dada; ids `b-1`, `b-2`… */
+  async function batchOf(
+    files: string[],
+    over: Partial<Extract<JobCreateRequest, { kind: 'translate' }>> = {}
+  ): Promise<void> {
+    const specs = await Promise.all(
+      files.map((f) => {
+        writeFileSync(join(root, f), SRT)
+        return resolveJobSpec(
+          { kind: 'translate', source: join(root, f), presetId: 'p-test', ...over },
+          testPresetSource()
+        )
+      })
+    )
+    await new BatchRepository(t.db).insertWithJobs(
+      { id: 'b', name: '', kind: 'translate', root: null, options: {} },
+      specs.map((spec, i) => ({ id: `b-${i + 1}`, kind: spec.kind, spec, status: 'queued' }))
+    )
+    manager.kick()
+  }
+  const run = (id: string): Pending => pending.filter((p) => p.id === id).at(-1)!
+  const runs = (id: string): number => pending.filter((p) => p.id === id).length
+  const status = (id: string, s: string): Promise<void> =>
+    until(async () => (await manager.get(id)).status === s)
+
+  /** Runner falso até a tradução: grava o preflight e respeita a espera. */
+  async function toTranslate(p: Pending): Promise<boolean> {
+    await p.hooks.onArtifacts(PREFLIGHT)
+    const held = (await p.hooks.holdBeforeTranslate?.()) ?? false
+    if (held) p.resolve({ status: 'held', result: { outputs: [], warnings: [] } })
+    return held
+  }
+
+  it('o 2º espera na fila e é liberado quando o 1º grava a tradução, antes do fim dele', async () => {
+    await batchOf(['Show - 01.srt', 'Show - 02.srt'])
+    await until(() => runs('b-1') === 1 && runs('b-2') === 1)
+    expect(await toTranslate(run('b-2'))).toBe(true)
+    await status('b-2', 'queued')
+    expect(events.at(-1)).toMatchObject({ id: 'b-2', status: 'queued' })
+    expect((await manager.get('b-2')).startedAt).toBeNull()
+    await tick()
+    // Com slot livre, continua na fila: o preflight já está feito e o 1º não traduziu.
+    expect(runs('b-2')).toBe(1)
+
+    expect(await toTranslate(run('b-1'))).toBe(false)
+    await run('b-1').hooks.onArtifacts(TRANSLATED)
+    await until(() => runs('b-2') === 2)
+    // Liberado com o 1º ainda rodando (gravação/mux).
+    expect((await manager.get('b-1')).status).toBe('running')
+    expect(run('b-2').input.artifacts.preflight).toBeDefined()
+    expect(await toTranslate(run('b-2'))).toBe(false)
+    done(run('b-1'))
+    done(run('b-2'))
+    await status('b-2', 'completed')
+  })
+
+  it('o 1º falha ou é cancelado: os demais do grupo seguem', async () => {
+    await batchOf(['Show - 01.srt', 'Show - 02.srt', 'Show - 03.srt'])
+    await until(() => runs('b-1') === 1 && runs('b-2') === 1)
+    expect(await toTranslate(run('b-2'))).toBe(true)
+    await until(() => runs('b-3') === 1)
+    expect(await toTranslate(run('b-3'))).toBe(true)
+    await status('b-3', 'queued')
+    run('b-1').reject(
+      new StepFailure('translate', new AppError('LLM_UNAVAILABLE', 'down'), {
+        outputs: [],
+        warnings: []
+      })
+    )
+    await status('b-1', 'failed')
+    await until(() => runs('b-2') === 2 && runs('b-3') === 2)
+    expect(await toTranslate(run('b-2'))).toBe(false)
+    expect(await toTranslate(run('b-3'))).toBe(false)
+    await manager.cancel('b-2')
+    await manager.cancel('b-3')
+  })
+
+  it('cancelar o 1º também libera', async () => {
+    await batchOf(['Show - 01.srt', 'Show - 02.srt'])
+    await until(() => runs('b-1') === 1 && runs('b-2') === 1)
+    expect(await toTranslate(run('b-2'))).toBe(true)
+    await status('b-2', 'queued')
+    await manager.cancel('b-1')
+    await until(() => runs('b-2') === 2)
+    expect(await toTranslate(run('b-2'))).toBe(false)
+    await manager.cancel('b-2')
+  })
+
+  it('memory skip: sem espera', async () => {
+    await batchOf(['Show - 01.srt', 'Show - 02.srt'], { memory: 'skip' })
+    await until(() => runs('b-1') === 1 && runs('b-2') === 1)
+    expect(await toTranslate(run('b-2'))).toBe(false)
+    await manager.cancel('b-1')
+    await manager.cancel('b-2')
+  })
+
+  it('obras ou modelos diferentes no mesmo lote não se esperam', async () => {
+    writeFileSync(join(root, 'Other - 01.srt'), SRT)
+    await batchOf(['Show - 01.srt', 'Show - 02.srt'])
+    const other = await resolveJobSpec(
+      { kind: 'translate', source: join(root, 'Other - 01.srt'), presetId: 'p-test', model: 'c/d' },
+      testPresetSource()
+    )
+    await new BatchRepository(t.db).insertWithJobs(
+      { id: 'b2', name: '', kind: 'translate', root: null, options: {} },
+      [{ id: 'o-1', kind: other.kind, spec: other, status: 'queued' }]
+    )
+    await until(() => runs('b-1') === 1 && runs('b-2') === 1)
+    expect(await toTranslate(run('b-2'))).toBe(true)
+    await until(() => runs('o-1') === 1)
+    expect(await toTranslate(run('o-1'))).toBe(false)
+    for (const id of ['b-1', 'b-2', 'o-1']) await manager.cancel(id)
+  })
+
+  it('confirmar o lote não solta o 2º antes de o 1º voltar à fila', async () => {
+    await batchOf(['Show - 01.srt', 'Show - 02.srt'])
+    await until(() => runs('b-1') === 1 && runs('b-2') === 1)
+    for (const id of ['b-1', 'b-2']) {
+      await run(id).hooks.onArtifacts(PREFLIGHT)
+      run(id).resolve({ status: 'awaiting-confirmation', result: { outputs: [], warnings: [] } })
+      await status(id, 'awaiting-confirmation')
+    }
+    await manager.confirmMany(['b-2', 'b-1'])
+    await until(() => runs('b-1') === 2)
+    await tick()
+    expect(runs('b-2')).toBe(1)
+    expect((await manager.get('b-2')).status).toBe('queued')
+    await manager.cancel('b-1')
+    await until(() => runs('b-2') === 2)
+    await manager.cancel('b-2')
+  })
+
+  it('reinício com o 1º interrompido: os demais seguem, sem ficar presos', async () => {
+    await batchOf(['Show - 01.srt', 'Show - 02.srt'])
+    await until(() => runs('b-1') === 1 && runs('b-2') === 1)
+    expect(await toTranslate(run('b-2'))).toBe(true)
+    await status('b-2', 'queued')
+    await manager.dispose(50)
+    expect((await manager.get('b-1')).status).toBe('interrupted')
+
+    const started: Pending[] = []
+    const m2 = new JobManager({
+      repo,
+      runner: {
+        run: (input, hooks) =>
+          new Promise<RunOutcome>((resolve, reject) =>
+            started.push({
+              id: basename(input.workDir),
+              input,
+              hooks,
+              resolve,
+              reject,
+              logJobId: undefined
+            })
+          )
+      },
+      presets: testPresetSource(),
+      workRoot,
+      concurrency: async () => 2,
+      emit: () => undefined
+    })
+    await m2.init()
+    await until(() => started.some((p) => p.id === 'b-2'))
+    const b2 = started.find((p) => p.id === 'b-2')!
+    expect(await b2.hooks.holdBeforeTranslate?.()).toBe(false)
+    b2.resolve({ status: 'completed', result: { outputs: [], warnings: [] } })
+
+    // Retomar o 1º não o faz esperar ninguém.
+    await m2.retry('b-1')
+    await until(() => started.some((p) => p.id === 'b-1'))
+    expect(await started.find((p) => p.id === 'b-1')!.hooks.holdBeforeTranslate?.()).toBe(false)
     await m2.dispose(10)
   })
 })

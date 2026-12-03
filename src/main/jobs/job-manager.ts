@@ -27,6 +27,7 @@ import {
 } from './job-spec'
 import { cancelledLineRetryResult } from './line-retry'
 import { createThrottle, type Throttle } from './throttle'
+import { heldForWarmup } from './warmup'
 
 const TERMINAL: ReadonlySet<JobStatus> = new Set([
   'completed',
@@ -210,6 +211,8 @@ export class JobManager {
       if (await this.restoreLineRetry(id, undefined)) return this.get(id)
       await this.deps.repo.update(id, { status: 'cancelled', finishedAt: new Date(this.now()) })
       this.emitNow(id, 'cancelled', row.progress)
+      // O 1º arquivo de um grupo de cache cancelado na fila libera os demais (`warmup.ts`).
+      this.pump()
     } else throw new AppError('JOB_INVALID_STATE', `Job ${id} is ${row.status}`)
     return this.get(id)
   }
@@ -219,14 +222,31 @@ export class JobManager {
     const row = await this.row(id)
     if (row.status !== 'awaiting-confirmation')
       throw new AppError('JOB_INVALID_STATE', `Job ${id} is ${row.status}`)
+    await this.markConfirmed(row)
+    this.pump()
+    return this.get(id)
+  }
+
+  /**
+   * Confirma vários de uma vez (lote) e só então consome a fila: confirmando um a um, a fila podia
+   * pegar um arquivo do lote antes de o 1º do grupo voltar à fila e soltá-lo sem aquecimento.
+   * Os que já não aguardam confirmação são ignorados.
+   */
+  async confirmMany(ids: readonly string[]): Promise<void> {
+    for (const id of ids) {
+      const row = await this.deps.repo.get(id)
+      if (row?.status === 'awaiting-confirmation') await this.markConfirmed(row)
+    }
+    this.pump()
+  }
+
+  private async markConfirmed(row: JobRow): Promise<void> {
     const artifacts = structuredClone(row.artifacts) as Artifacts
     if (artifacts.preflight) artifacts.preflight.estimate.decision = 'confirmed'
-    await this.deps.repo.update(id, {
+    await this.deps.repo.update(row.id, {
       status: 'queued',
       artifacts: artifacts as Record<string, unknown>
     })
-    this.pump()
-    return this.get(id)
   }
 
   /**
@@ -513,10 +533,28 @@ export class JobManager {
     if (this.disposed) return
     const limit = await this.deps.concurrency()
     if (this.running.size >= limit) return
+    // Esperas do aquecimento, uma passada por lote neste consumo (`warmup.ts`).
+    const held = new Map<string, Promise<Set<string>>>()
     for (const row of await this.deps.repo.queued()) {
       if (this.disposed || this.running.size >= limit) break
-      if (!this.running.has(row.id)) await this.start(row)
+      if (this.running.has(row.id)) continue
+      // Esperando o 1º arquivo do grupo e sem nada a fazer antes da tradução: fica na fila. Sem o
+      // preflight, roda até a tradução (a estimativa do lote precisa dele) e volta (`hold`).
+      if (row.batchId && (row.artifacts as Artifacts | null)?.preflight) {
+        const batchId = row.batchId
+        if (!held.has(batchId))
+          held.set(batchId, this.deps.repo.byBatch(batchId).then(heldForWarmup))
+        if ((await held.get(batchId)!).has(row.id)) continue
+      }
+      await this.start(row)
     }
+  }
+
+  /** O job deve esperar o 1º arquivo do seu grupo de cache antes de traduzir (`warmup.ts`). */
+  private async isHeld(id: string): Promise<boolean> {
+    const row = await this.deps.repo.get(id)
+    if (!row?.batchId) return false
+    return heldForWarmup(await this.deps.repo.byBatch(row.batchId)).has(id)
   }
 
   private async start(row: JobRow): Promise<void> {
@@ -534,14 +572,22 @@ export class JobManager {
 
     let progress: JobProgress = { step: null }
     let lastChunk = -1
+    let translated = false
     const hooks: RunHooks = {
       signal: controller.signal,
       onStep: async (step) => {
         progress = { step }
         await this.deps.repo.update(id, { step, progress })
       },
-      onArtifacts: (artifacts) =>
-        this.deps.repo.update(id, { artifacts: artifacts as Record<string, unknown> }),
+      onArtifacts: async (artifacts) => {
+        await this.deps.repo.update(id, { artifacts: artifacts as Record<string, unknown> })
+        // Tradução gravada (cache incluído): libera os demais do grupo sem esperar gravação nem mux.
+        if (row.batchId && artifacts.translate && !translated) {
+          translated = true
+          this.pump()
+        }
+      },
+      holdBeforeTranslate: () => this.isHeld(id),
       onProgress: (p) => {
         progress = p
         throttle.push({ id, status: 'running', progress: p })
@@ -568,10 +614,12 @@ export class JobManager {
           runWithJob(id, () =>
             outcome.status === 'awaiting-confirmation'
               ? this.pause(id, progress, outcome.result)
-              : this.finish(id, outcome.status, progress, {
-                  result: outcome.result,
-                  keepWorkDir: keepsTranslation(row.kind, outcome.result)
-                })
+              : outcome.status === 'held'
+                ? this.hold(id)
+                : this.finish(id, outcome.status, progress, {
+                    result: outcome.result,
+                    keepWorkDir: keepsTranslation(row.kind, outcome.result)
+                  })
           ),
         (err) => runWithJob(id, () => this.fail(id, err, progress, controller.signal.aborted))
       )
@@ -595,6 +643,14 @@ export class JobManager {
     })
     this.running.get(id)?.throttle.cancel()
     this.emitNow(id, 'awaiting-confirmation', p)
+  }
+
+  /** Aquecimento: volta à fila com as etapas anteriores salvas; o `fill` só o pega liberado. */
+  private async hold(id: string): Promise<void> {
+    const progress: JobProgress = { step: null }
+    await this.deps.repo.update(id, { status: 'queued', step: null, progress, startedAt: null })
+    this.running.get(id)?.throttle.cancel()
+    this.emitNow(id, 'queued', progress)
   }
 
   private async fail(

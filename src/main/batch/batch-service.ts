@@ -284,8 +284,8 @@ export class BatchService {
 
   /** Confirma todos os jobs do batch que aguardam a estimativa. */
   async confirm(id: string): Promise<Batch> {
-    for (const j of await this.jobs(id))
-      if (j.status === 'awaiting-confirmation') await this.deps.jobs.confirm(j.id)
+    const waiting = (await this.jobs(id)).filter((j) => j.status === 'awaiting-confirmation')
+    await this.deps.jobs.confirmMany(waiting.map((j) => j.id))
     return this.get(id)
   }
 
@@ -311,10 +311,7 @@ export class BatchService {
     const cost = (await this.preflightTotals(batchId))?.cost ?? null
     const threshold = await limit()
     if (!cost || !(cost.high < threshold || cost.high === 0)) return
-    for (const j of waiting)
-      await this.deps.jobs.confirm(j.id).catch((err: unknown) => {
-        if (!(err instanceof AppError && err.code === 'JOB_INVALID_STATE')) throw err
-      })
+    await this.deps.jobs.confirmMany(waiting.map((j) => j.id))
   }
 
   /** Só quando todos os jobs terminaram: remove os jobs (e seus diretórios) e o batch. */
