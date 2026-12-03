@@ -1007,8 +1007,19 @@ export interface Batch {
   counts: Partial<Record<JobStatus, number>>
   /** `active` enquanto algum job não é terminal. */
   state: 'active' | 'finished'
-  /** Soma das estimativas dos jobs em `awaiting-confirmation` (`cost: null` se algum preço é dinâmico). */
-  preflight?: { awaiting: number; toTranslate: number; cost: Range | null; approximate: boolean }
+  /**
+   * Total das estimativas dos jobs em `awaiting-confirmation` (`cost: null` se algum preço é
+   * dinâmico). Cada fala que vai à IA em mais de um arquivo do mesmo grupo de cache conta uma vez:
+   * `toTranslate` sem as repetidas, que ficam em `repeated` (a soma de `lines.toTranslate` dos
+   * arquivos é `toTranslate + repeated`).
+   */
+  preflight?: {
+    awaiting: number
+    toTranslate: number
+    repeated: number
+    cost: Range | null
+    approximate: boolean
+  }
 }
 
 export interface Range {

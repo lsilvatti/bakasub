@@ -17,6 +17,7 @@ import {
   type SubtitleDocument
 } from '../parsers'
 import { estimatePreflight } from './estimate'
+import { countTokens } from './token-counter'
 import { pickSample } from './sample'
 
 export interface PreflightInput {
@@ -47,6 +48,11 @@ export interface PreflightOutput {
   readonly coverage: CoverageReport
   /** 3 a 4 falas entre as que vão à IA; vazio quando nada vai. */
   readonly sample?: PreflightSampleLine[]
+  /**
+   * As falas que vão à IA (representantes sem cache, em ordem): context hash e tokens do texto
+   * de origem. O total do lote conta uma vez as que se repetem entre arquivos (`batch-preflight.ts`).
+   */
+  readonly misses: readonly { readonly hash: string; readonly tokens: number }[]
 }
 
 /** Liga catálogo (preço e capacidades), Job Memory em `peek` e o estimador. Sem rede de LLM. */
@@ -133,7 +139,8 @@ export class Preflighter {
       sample: pickSample(
         input.doc,
         lookup.misses.map((m) => m.cueId)
-      )
+      ),
+      misses: lookup.misses.map((m) => ({ hash: m.hash, tokens: countTokens(m.unit.payload) }))
     }
   }
 }

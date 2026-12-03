@@ -158,7 +158,13 @@ function setup(tracksPlan: BatchPlan = plan): {
     total: 3,
     counts: { 'awaiting-confirmation': 3 },
     state: 'active',
-    preflight: { awaiting: 3, toTranslate: 900, cost: { low: 0.1, high: 0.12 }, approximate: false }
+    preflight: {
+      awaiting: 3,
+      toTranslate: 900,
+      repeated: 0,
+      cost: { low: 0.1, high: 0.12 },
+      approximate: false
+    }
   }
   const create = vi.fn(async (req: BatchCreateRequest) => {
     jobs = req.items.map((it, i) =>

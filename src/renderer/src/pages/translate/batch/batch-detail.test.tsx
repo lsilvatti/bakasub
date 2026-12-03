@@ -74,7 +74,8 @@ const job = (
 const show = (
   jobs: Job[],
   name: string | null = 'anime',
-  cost: { low: number; high: number } | null = { low: 0.1, high: 1234.5 }
+  cost: { low: number; high: number } | null = { low: 0.1, high: 1234.5 },
+  repeated = 0
 ): void => {
   state.batch = {
     id: 'b1',
@@ -88,6 +89,7 @@ const show = (
     preflight: {
       awaiting: jobs.length,
       toTranslate: 0,
+      repeated,
       cost,
       approximate: false
     }
@@ -143,6 +145,22 @@ describe('batch cost review', () => {
     // Nothing is translating yet: no progress to show, and each file appears once.
     expect(screen.queryByRole('progressbar')).toBeNull()
     expect(screen.getAllByTitle('/anime/ep1.srt')).toHaveLength(1)
+  })
+
+  it('lines another file already sends are their own part of the total, once', async () => {
+    const files = [
+      job('ep1', { total: 100, toTranslate: 100, chunks: 4 }),
+      job('ep2', { total: 100, toTranslate: 100, chunks: 4 })
+    ]
+    show(files, 'anime', { low: 0.1, high: 0.2 }, 30)
+    // 100 + 100 = 170 to the AI + 30 repeated in the batch.
+    expect(screen.getByText('170 lines go to the AI · 30 repeated in the batch')).toBeTruthy()
+    // Each file alone is unchanged.
+    expect(screen.getAllByText(/100 sent to the AI/)).toHaveLength(2)
+    cleanup()
+    await i18n.changeLanguage('pt-BR')
+    show(files, 'anime', { low: 0.1, high: 0.2 }, 30)
+    expect(screen.getByText('170 falas vão para a IA · 30 repetidas no lote')).toBeTruthy()
   })
 
   it('everything cached: no cost, and the button creates the subtitles', () => {

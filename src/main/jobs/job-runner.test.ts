@@ -122,7 +122,8 @@ const runner = (): JobRunner =>
         preflightRuns++
         return {
           estimate: freeQuota ? { ...ESTIMATE, freeQuota } : ESTIMATE,
-          coverage: { totals: {} } as never
+          coverage: { totals: {} } as never,
+          misses: [{ hash: 'ab'.repeat(32), tokens: 7 }]
         }
       },
       autoConfirmBelowUsd: async () => threshold
@@ -364,6 +365,27 @@ describe('JobRunner', () => {
     expect(readFileSync(r.result.outputs[0], 'utf8')).toBe(SRT)
   })
 
+  it('vagas extras do aquecimento chegam ao tradutor; sem o hook, nada muda', async () => {
+    writeFileSync(join(root, 'ep01.en.srt'), SRT)
+    const spec = {
+      kind: 'translate',
+      source: join(root, 'ep01.en.srt'),
+      sourceSize: 1,
+      outputDir: outDir,
+      preset,
+      targetLang: 'pt-BR',
+      sourceLang: 'en',
+      confirmBeforeTranslate: false
+    } as JobSpec
+    const laneShare = vi.fn(async () => 3)
+    await runner().run({ spec, artifacts: {}, workDir }, { ...hooks(), laneShare })
+    expect(laneShare).toHaveBeenCalledTimes(1)
+    expect(translator.translate.mock.calls[0][1]).toMatchObject({ laneShare: 3 })
+    translator.translate.mockClear()
+    await runner().run({ spec, artifacts: {}, workDir }, hooks())
+    expect(translator.translate.mock.calls[0][1]).not.toHaveProperty('laneShare')
+  })
+
   it('translate: relatório de consistência de termos no resultado e no log, sem virar aviso', async () => {
     const lines = (texts: string[]): string =>
       texts.map((t, i) => `${i + 1}\n00:00:0${i},000 --> 00:00:0${i},900\n${t}\n`).join('\n')
@@ -394,7 +416,7 @@ describe('JobRunner', () => {
       ffmpeg: ffmpeg as unknown as StepDeps['ffmpeg'],
       translator: translator as unknown as SubtitleTranslator,
       preflight: {
-        run: async () => ({ estimate: ESTIMATE, coverage: { totals: {} } as never }),
+        run: async () => ({ estimate: ESTIMATE, coverage: { totals: {} } as never, misses: [] }),
         autoConfirmBelowUsd: async () => 0
       },
       log: { info }
@@ -644,6 +666,7 @@ describe('JobRunner', () => {
 
   it('arquivo de um lote: o limite vale para o total, então para e espera o lote', async () => {
     threshold = 0.05
+    const h = hooks()
     const r = await runner().run(
       {
         spec: pipeline({
@@ -653,11 +676,34 @@ describe('JobRunner', () => {
         artifacts: {},
         workDir
       },
-      hooks()
+      h
     )
     expect(r.status).toBe('awaiting-confirmation')
     expect(r.result.preflight?.decision).toBe('needs-confirmation')
     expect(translator.translate).not.toHaveBeenCalled()
+    // Chaves das falas para o total do lote contar as repetidas uma vez.
+    expect(h.saved.at(-1)?.preflight?.repeats).toMatchObject({
+      hashes: ['ab'.repeat(8)],
+      tokens: [7]
+    })
+  })
+
+  it("arquivo de lote com memory 'skip': sem chaves, cobrado por inteiro", async () => {
+    const h = hooks()
+    await runner().run(
+      {
+        spec: pipeline({
+          confirmBeforeTranslate: true,
+          deferConfirmToBatch: true,
+          memory: 'skip'
+        } as Partial<JobSpec>),
+        artifacts: {},
+        workDir
+      },
+      h
+    )
+    expect(h.saved.at(-1)?.preflight).toBeDefined()
+    expect(h.saved.at(-1)?.preflight?.repeats).toBeUndefined()
   })
 
   it('limite 0 (padrão): só custo zero segue sozinho', async () => {
@@ -667,7 +713,11 @@ describe('JobRunner', () => {
         ffmpeg: ffmpeg as unknown as StepDeps['ffmpeg'],
         translator: translator as unknown as SubtitleTranslator,
         preflight: {
-          run: async () => ({ estimate: { ...ESTIMATE, cost }, coverage: { totals: {} } as never }),
+          run: async () => ({
+            estimate: { ...ESTIMATE, cost },
+            coverage: { totals: {} } as never,
+            misses: []
+          }),
           autoConfirmBelowUsd: async () => 0
         }
       })
@@ -734,7 +784,7 @@ describe('JobRunner', () => {
       preflight: {
         run: async (input) => {
           calls.push(input.memory)
-          return { estimate: ESTIMATE, coverage: { totals: {} } as never }
+          return { estimate: ESTIMATE, coverage: { totals: {} } as never, misses: [] }
         },
         autoConfirmBelowUsd: async () => 0
       }

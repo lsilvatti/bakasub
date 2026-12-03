@@ -12,8 +12,7 @@ import type {
   BatchPlanRequest,
   Job,
   JobCreateRequest,
-  JobStatus,
-  Range
+  JobStatus
 } from '../../shared/ipc-contract'
 import type { BatchRepository, BatchRow } from '../database/repositories/batch.repository'
 import { AppError } from '../errors'
@@ -30,6 +29,7 @@ import { MAX_USER_NOTES } from '../presets/preset.schema'
 import type { MkvToolnix } from '../media/mkvtoolnix-service'
 import { MEDIA_EXTENSIONS, SUBTITLE_EXTENSIONS, validateInputFile } from '../media/path-guard'
 import { planBatch, planMuxBatch } from './batch-planner'
+import { batchPreflight, type BatchEstimateItem } from './batch-preflight'
 import { mapPool } from './pool'
 
 /** Resolução dos itens (validação de caminho + lookup do TMDB por episódio) em paralelo. */
@@ -284,8 +284,8 @@ export class BatchService {
 
   /** Confirma todos os jobs do batch que aguardam a estimativa. */
   async confirm(id: string): Promise<Batch> {
-    for (const j of await this.jobs(id))
-      if (j.status === 'awaiting-confirmation') await this.deps.jobs.confirm(j.id)
+    const waiting = (await this.jobs(id)).filter((j) => j.status === 'awaiting-confirmation')
+    await this.deps.jobs.confirmMany(waiting.map((j) => j.id))
     return this.get(id)
   }
 
@@ -311,10 +311,7 @@ export class BatchService {
     const cost = (await this.preflightTotals(batchId))?.cost ?? null
     const threshold = await limit()
     if (!cost || !(cost.high < threshold || cost.high === 0)) return
-    for (const j of waiting)
-      await this.deps.jobs.confirm(j.id).catch((err: unknown) => {
-        if (!(err instanceof AppError && err.code === 'JOB_INVALID_STATE')) throw err
-      })
+    await this.deps.jobs.confirmMany(waiting.map((j) => j.id))
   }
 
   /** Só quando todos os jobs terminaram: remove os jobs (e seus diretórios) e o batch. */
@@ -430,19 +427,18 @@ export class BatchService {
     }
   }
 
+  /** Total dos jobs que aguardam confirmação, cada fala repetida entre arquivos contada uma vez. */
   private async preflightTotals(id: string): Promise<Batch['preflight']> {
     const waiting = (await this.jobsOf(id)).filter((j) => j.status === 'awaiting-confirmation')
-    let cost: Range | null = { low: 0, high: 0 }
-    let toTranslate = 0
-    let approximate = false
+    const items: BatchEstimateItem[] = []
     for (const j of waiting) {
-      const e = j.result?.preflight
-      if (!e) continue
-      toTranslate += e.lines.toTranslate
-      approximate ||= e.approximate
-      cost = cost && e.cost ? sum(cost, e.cost) : null
+      const estimate = j.result?.preflight
+      if (!estimate) continue
+      // As chaves ficam só no artefato (grandes demais para `jobs:list`).
+      const repeats = (await this.deps.jobs.preflight(j.id).catch(() => null))?.repeats
+      items.push({ estimate, ...(repeats ? { repeats } : {}) })
     }
-    return { awaiting: waiting.length, toTranslate, cost, approximate }
+    return { awaiting: waiting.length, ...batchPreflight(items) }
   }
 
   private async toDto(r: BatchRow): Promise<Batch> {
@@ -462,10 +458,6 @@ export class BatchService {
       state: active ? 'active' : 'finished'
     }
   }
-}
-
-function sum(a: Range, b: Range): Range {
-  return { low: a.low + b.low, high: a.high + b.high }
 }
 
 function parse<T extends z.ZodType>(schema: T, raw: unknown): z.output<T> {

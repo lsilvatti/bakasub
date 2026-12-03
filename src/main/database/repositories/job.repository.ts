@@ -80,6 +80,11 @@ export class JobRepository {
       .orderBy(asc(jobs.createdAt), asc(jobs.id))
   }
 
+  /** Jobs de um lote (aquecimento do cache: grupo e 1º arquivo de cada um). */
+  byBatch(batchId: string): Promise<JobRow[]> {
+    return this.db.select().from(jobs).where(eq(jobs.batchId, batchId))
+  }
+
   async update(id: string, patch: JobPatch): Promise<void> {
     await this.db
       .update(jobs)

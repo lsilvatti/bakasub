@@ -60,6 +60,10 @@ with speaker: hash = sha256_hex("v2" + "\x01" + speaker + "\0" + prev + "\0" + n
 - Shutdown: the `job-memory` disposer (registered after `database`, LIFO) refuses new writes and awaits in-flight ones before the database closes.
 - Hits update `last_used_at` in one batched `UPDATE` per lookup, except with `{ peek: true }` (the preflight): a cancelled preflight must not keep stale entries alive.
 
+## Batches: first file of each work first
+
+Two jobs running at the same time both miss on the lines they share, and both send them to the LLM. In a batch, the queue avoids it for lines repeated across files (opening, ending, signs, recurring lines): jobs with the same key except `context_hash` (`target_lang`, `model`, `prompt_hash`, `media_scope`; `''` included) form a cache group, and the first file of the group translates before the others start their translate step. They then look up the cache as usual and get those lines as hits. Files of the same batch with another model, preset or work are separate groups and do not wait for each other. Jobs with `memory: 'skip'` do not wait (they would not read the cache). Lines are not deduplicated between jobs that do run at the same time. Queue details: [`jobs.md`](./jobs.md#batch-mode-srcmainbatch).
+
 ## Ignoring saved translations (`memory: 'skip'`)
 
 A cached translation can be wrong (gender, a term, the style) and the key cannot tell: same file, same model, same prompt. Pruning everything would be destructive for every other file and is refused while a job runs, so each `translate` / `pipeline` job has `memory: 'use' | 'skip'` (`JobCreateRequest`, `BatchCreateRequest` for the whole batch), frozen in the spec (`spec.memory`; absent on older jobs = `use`, read with `jobMemoryMode`).

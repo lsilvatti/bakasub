@@ -21,14 +21,23 @@ export const costRange = (
 ): string =>
   t('preflight.costRange', { low: formatUsd(cost.low, lang), high: formatUsd(cost.high, lang) })
 
-/** The funnel in one line, from the part that costs money: to the AI, cached, repeats. */
+/**
+ * The funnel in one line, from the part that costs money: to the AI, cached, repeats and, in a
+ * batch total, the lines another file of the batch already sends (`batchRepeats`).
+ */
 export function aiFunnelLine(
-  { toTranslate, cached, copies }: PreflightEstimate['lines'],
+  {
+    toTranslate,
+    cached,
+    copies,
+    batchRepeats = 0
+  }: PreflightEstimate['lines'] & { batchRepeats?: number },
   t: TFunction
 ): string {
   return [
     t('preflight.toAi', { count: toTranslate }),
     ...(cached ? [t('lineCount.inline.cached', { count: cached })] : []),
-    ...(copies ? [t('lineCount.inline.copies', { count: copies })] : [])
+    ...(copies ? [t('lineCount.inline.copies', { count: copies })] : []),
+    ...(batchRepeats ? [t('lineCount.inline.batchRepeats', { count: batchRepeats })] : [])
   ].join(' · ')
 }

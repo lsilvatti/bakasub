@@ -26,7 +26,12 @@ export interface SubtitleTranslator {
       /** Nova tentativa de algumas falas: só elas vão ao LLM. */
       scope?: LookupScope
     },
-    opts: { signal: AbortSignal; onProgress: (p: TranslateProgress) => void }
+    opts: {
+      signal: AbortSignal
+      onProgress: (p: TranslateProgress) => void
+      /** Vagas da fila que esta tradução usa (`warmupLaneShare`). Ausente = 1. */
+      laneShare?: number
+    }
   ): Promise<TranslateResult<F>>
 }
 
@@ -54,6 +59,8 @@ export interface StepContext {
   readonly artifacts: Artifacts
   readonly signal: AbortSignal
   readonly deps: StepDeps
+  /** Só na tradução: vagas da fila que ela pode usar (aquecimento do lote). Ausente = 1. */
+  readonly laneShare?: number
   progress(p: Omit<JobProgress, 'step'>): void
   warn(warning: JobWarning): void
   /** Uso do LLM mesmo quando a etapa termina por cancelamento. */

@@ -88,7 +88,7 @@ Before anything is billed, each translation stops at **awaiting confirmation** a
 - **Retrying some lines**: one line says that only those lines go to the AI and the rest of the file stays as it is. The cost covers only them. **Cancel** returns to the result; there is no **Back to adjust**.
 - **Back to adjust**, when you came from the wizard: drops the job, which had sent nothing, and returns to the wizard with your choices.
 
-A batch has the same screen, once for the whole batch: the total cost and **Translate all** first, then the files. A season is confirmed once, on the total.
+A batch has the same screen, once for the whole batch: the total cost and **Translate all** first, then the files. A season is confirmed once, on the total. A line sent to the AI by more than one file of the batch (same title, model, preset and language) is counted once in the total, as **repeated in the batch**: the first file translates it and the others take it from the cache. Each file's own line count stays as if it were alone. With **Translate again without the cache**, every file pays in full.
 
 By default only a translation that costs nothing starts without asking. In Settings → Translation you can set a cost below which it starts without asking (for a batch, the total of all its files). Jobs awaiting confirmation survive restarts.
 

@@ -722,6 +722,8 @@ export const common = {
       copies_other: '{{count, number}} repeats',
       toAi_one: '{{count, number}} sent to the AI',
       toAi_other: '{{count, number}} sent to the AI',
+      batchRepeats_one: '{{count, number}} repeated in the batch',
+      batchRepeats_other: '{{count, number}} repeated in the batch',
       changed_one: '{{count, number}} line changed by cleanup',
       changed_other: '{{count, number}} lines changed by cleanup'
     }
