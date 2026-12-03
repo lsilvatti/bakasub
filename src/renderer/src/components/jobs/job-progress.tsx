@@ -5,7 +5,6 @@ import { WaitLabel } from '@renderer/components/common/wait-label'
 import { Progress } from '@renderer/components/ui/tabs'
 import { formatUsd } from '@renderer/lib/format'
 import { etaText, remainingMs } from './eta'
-import { displayStatus } from '@renderer/lib/job-status'
 
 /**
  * How much is left: step, lines done and time remaining, cost so far, one continuous bar, and
@@ -22,7 +21,7 @@ export function JobProgress({ job, now }: { job: Job; now?: number }): React.JSX
   }, [now])
   const p = job.progress
   const tr = p.translation
-  const queued = displayStatus(job) === 'queued'
+  const queued = job.status === 'queued'
   const fraction = tr && tr.total > 0 ? tr.done / tr.total : p.stepFraction
   const left = tr && !queued ? remainingMs(tr, job.startedAt, now ?? tick) : null
   const eta = left === null ? null : etaText(left)

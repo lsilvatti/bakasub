@@ -17,7 +17,6 @@ import type {
 } from '@shared/ipc-contract'
 import { IpcCallError, unwrap } from '@renderer/lib/ipc'
 import { qk } from './query-keys'
-import { displayStatus } from '@renderer/lib/job-status'
 
 export const useJobs = (): UseQueryResult<Job[]> =>
   useQuery({ queryKey: qk.jobs.list(), queryFn: () => unwrap(window.api.jobs.list()) })
@@ -191,8 +190,7 @@ export function applyJobProgress(qc: QueryClient, e: JobProgressEvent): boolean 
     ...j,
     status: e.status,
     step: e.progress.step,
-    progress: e.progress,
-    ...(e.startedAt ? { startedAt: e.startedAt } : {})
+    progress: e.progress
   })
   let found = false
   qc.setQueryData<Job[]>(qk.jobs.list(), (list) =>
@@ -233,7 +231,7 @@ export function jobCounts(jobs: readonly Job[] | undefined): {
 } {
   const c = { running: 0, queued: 0, awaiting: 0 }
   for (const j of jobs ?? []) {
-    const status = displayStatus(j)
+    const status = j.status
     if (status === 'running') c.running++
     else if (status === 'queued') c.queued++
     else if (status === 'awaiting-confirmation') c.awaiting++

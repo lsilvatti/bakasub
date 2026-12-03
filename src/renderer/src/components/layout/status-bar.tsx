@@ -15,7 +15,6 @@ import { formatUsd } from '@renderer/lib/format'
 import { useCountdown } from '@renderer/lib/use-countdown'
 import { Tooltip } from '@renderer/components/ui/popover'
 import { cn } from '@renderer/lib/utils'
-import { displayStatus } from '@renderer/lib/job-status'
 
 /** One floating group of the status bar: same surface as the floating sidebar. */
 const PILL =
@@ -45,7 +44,7 @@ export function StatusBar(): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const jobs = useJobs().data
   const counts = jobCounts(jobs)
-  const running = jobs?.filter((j) => displayStatus(j) === 'running') ?? []
+  const running = jobs?.filter((j) => j.status === 'running') ?? []
   const avg = running.length ? running.reduce((s, j) => s + jobFraction(j), 0) / running.length : 0
   const tools = useSidecarReport().data
   const apiKey = useApiKeyStatus().data

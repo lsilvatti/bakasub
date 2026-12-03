@@ -21,7 +21,6 @@ import {
   fileFraction,
   type BatchPhase
 } from './batch-progress'
-import { displayStatus } from '@renderer/lib/job-status'
 
 const baseName = (p: string): string => p.split(/[\\/]/).pop() ?? p
 const pct = (f: number): number => Math.round(f * 100)
@@ -199,7 +198,7 @@ export function BatchDetail({
 /** One file: name, work, and either its live step + progress or its final state. */
 function FileRow({ job: j }: { job: Job }): React.JSX.Element {
   const { t, i18n } = useTranslation()
-  const status = displayStatus(j)
+  const status = j.status
   const running = status === 'running'
   const f = fileFraction(j)
   const failed = j.result?.failedLines?.length ?? 0

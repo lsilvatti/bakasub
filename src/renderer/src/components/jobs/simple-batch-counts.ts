@@ -1,5 +1,4 @@
 import type { Job } from '@shared/ipc-contract'
-import { displayStatus } from '@renderer/lib/job-status'
 
 export interface JobCounts {
   queued: number
@@ -13,7 +12,7 @@ export interface JobCounts {
 export function jobCounts(jobs: readonly Job[]): JobCounts {
   const c: JobCounts = { queued: 0, running: 0, done: 0, failed: 0, cancelled: 0 }
   for (const j of jobs) {
-    const status = displayStatus(j)
+    const status = j.status
     if (status === 'queued' || status === 'awaiting-confirmation') c.queued++
     else if (status === 'running') c.running++
     else if (status === 'completed' || status === 'completed-with-warnings') c.done++

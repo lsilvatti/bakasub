@@ -333,25 +333,6 @@ describe('JobManager', () => {
     expect(events.filter((e) => e.status === 'running').length).toBeLessThanOrEqual(2)
   })
 
-  it('espera pela vez de extrair: gravada na hora; ao sair, o início passa a contar dali', async () => {
-    await manager.create(req())
-    await tick()
-    const h = pending[0].hooks
-    h.onProgress({ step: 'extract', queued: true })
-    await tick()
-    // Uma releitura da lista (outro job terminou) ainda vê a espera.
-    expect((await manager.get('job-1')).progress.queued).toBe(true)
-    const waitedFrom = (await manager.get('job-1')).startedAt!
-    await new Promise((r) => setTimeout(r, 5))
-    h.onProgress({ step: 'extract', stepFraction: 0 })
-    await tick()
-    const j = await manager.get('job-1')
-    expect(j.progress.queued).toBeUndefined()
-    expect(Date.parse(j.startedAt!)).toBeGreaterThan(Date.parse(waitedFrom))
-    const last = events.filter((e) => e.id === 'job-1').at(-1)!
-    expect(last.startedAt).toBe(j.startedAt)
-  })
-
   it('awaiting-confirmation libera o slot; confirm retoma com a decisão confirmada', async () => {
     concurrency = 1
     await manager.create(req())

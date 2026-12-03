@@ -19,7 +19,6 @@ import {
 } from '@renderer/pages/translate/batch/batch-progress'
 import { jobCounts } from './simple-batch-counts'
 import { FileName } from '@renderer/components/common/file-name'
-import { displayStatus } from '@renderer/lib/job-status'
 
 const baseName = (p: string): string => p.split(/[\\/]/).pop() ?? p
 const pct = (f: number): number => Math.round(f * 100)
@@ -122,7 +121,7 @@ export function SimpleBatchRun({
 
 function FileRow({ job: j }: { job: Job }): React.JSX.Element {
   const { t } = useTranslation()
-  const status = displayStatus(j)
+  const status = j.status
   const running = status === 'running'
   const f = fileFraction(j)
   return (

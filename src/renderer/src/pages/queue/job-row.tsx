@@ -11,10 +11,9 @@ import { baseName, formatInt, formatUsd } from '@renderer/lib/format'
 import { cn } from '@renderer/lib/utils'
 import { useNow } from './use-now'
 import { costOf, elapsedMs, formatElapsed, fractionOf, linesOf, UNKNOWN } from './queue-cells'
-import { displayStatus } from '@renderer/lib/job-status'
 
 function TimeCell({ job }: { job: Job }): React.JSX.Element {
-  const now = useNow(displayStatus(job) === 'running')
+  const now = useNow(job.status === 'running')
   const ms = elapsedMs(job, now)
   return <>{ms === null ? UNKNOWN : formatElapsed(ms)}</>
 }
@@ -66,7 +65,7 @@ export const JobRow = memo(function JobRow({
   const lang = i18n.language
   const lines = linesOf(job)
   const cost = costOf(job)
-  const status = displayStatus(job)
+  const status = job.status
   const running = status === 'running'
   const fraction = running ? fractionOf(job) : undefined
   const media = job.media

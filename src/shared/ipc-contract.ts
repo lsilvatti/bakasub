@@ -626,11 +626,6 @@ export interface JobProgress {
    * faixa; vale para todos os jobs), `backoff` (retry após erro). Ausente = trabalhando.
    */
   waiting?: { reason: 'rate-limit' | 'cooldown' | 'backoff'; untilMs: number }
-  /**
-   * `running`, mas esperando a vez de extrair (uma extração por vez no app): a tela o mostra na
-   * fila, sem tempo nem barra. Some no próximo evento de progresso, que reinicia `startedAt`.
-   */
-  queued?: true
 }
 
 /**
@@ -812,8 +807,6 @@ export interface JobProgressEvent {
   id: string
   status: JobStatus
   progress: JobProgress
-  /** Novo início do trabalho: o job saiu da espera pela vez de extrair. */
-  startedAt?: string
 }
 
 export interface SubtitleTrackInfo {

@@ -1,6 +1,5 @@
 import type { Job } from '@shared/ipc-contract'
 import { matchesFilter } from '@renderer/data/jobs'
-import { displayStatus } from '@renderer/lib/job-status'
 
 /** What the table shows for a value the app does not know yet: never a zero. */
 export const UNKNOWN = '—'
@@ -32,7 +31,7 @@ export function fractionOf(j: Job): number | undefined {
  * cell shows "—").
  */
 export function elapsedMs(j: Job, now: number): number | null {
-  if (!j.startedAt || displayStatus(j) === 'queued') return null
+  if (!j.startedAt || j.status === 'queued') return null
   const start = Date.parse(j.startedAt)
   if (j.status === 'running') return Math.max(0, now - start)
   if (!j.finishedAt) return null

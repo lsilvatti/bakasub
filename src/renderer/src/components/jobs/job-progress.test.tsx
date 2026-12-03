@@ -32,20 +32,6 @@ const job: Job = {
 }
 
 describe('JobProgress', () => {
-  it('a job waiting for its turn to extract shows as queued', () => {
-    render(
-      <JobProgress
-        job={{
-          ...job,
-          step: 'extract',
-          progress: { step: 'extract', queued: true }
-        }}
-      />
-    )
-    expect(screen.getByText('Waiting in the queue')).toBeTruthy()
-    expect(screen.queryByText('Extracting the subtitle')).toBeNull()
-  })
-
   it('uses the line names of the review', () => {
     render(<JobProgress job={job} />)
     expect(screen.getByText('1,058 of 1,200 lines')).toBeTruthy()
