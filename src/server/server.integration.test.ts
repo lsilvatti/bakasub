@@ -98,6 +98,7 @@ describe('headless server', () => {
       host: '127.0.0.1',
       port: 0,
       trustProxy: [],
+      allowedHosts: [],
       logLevel: 'info',
       mediaDirs: [join(dir, 'media'), join(dir, 'output-not-mounted')],
       webDir: join(dir, 'web')
@@ -412,6 +413,7 @@ describe('headless server', () => {
         host: '127.0.0.1',
         port: 0,
         trustProxy: [],
+      allowedHosts: [],
         logLevel: 'info',
         mediaDirs: [join(dir, 'media')],
         webDir: join(dir, 'web')

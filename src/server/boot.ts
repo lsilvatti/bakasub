@@ -205,6 +205,7 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
       },
       heartbeatMs: o.heartbeatMs,
       trustProxy: config.trustProxy,
+      allowedHosts: config.allowedHosts,
       readRoutes,
       routes: (app) =>
         registerWebRoutes(app, {

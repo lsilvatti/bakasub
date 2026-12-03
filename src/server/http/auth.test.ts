@@ -21,6 +21,7 @@ function buildServer(
     readKey?: string | null
     now?: () => number
     loginRateLimit?: { maxAttempts: number; windowMs: number }
+    allowedHosts?: string[]
   } = {}
 ): FastifyInstance {
   const operations = new OperationRegistry([defineOperation('jobs:list', { handle: () => [] })])
@@ -30,6 +31,7 @@ function buildServer(
     version: '1.0.0',
     log,
     context: () => ({ files: headlessFilePicker }),
+    allowedHosts: opts.allowedHosts,
     auth: {
       access: opts.access ?? memoryAccess(),
       getReadApiKey: async () =>
@@ -333,6 +335,59 @@ describe('HTTP authentication, API keys, rate limit and Origin', () => {
     expect(preflight.statusCode).toBe(403)
     expect(preflight.headers['access-control-allow-origin']).toBeUndefined()
 
+    await app.close()
+  })
+})
+
+describe('Host allowlist (DNS rebinding)', () => {
+  const LAN = '192.168.1.20'
+  const invoke = (
+    app: FastifyInstance,
+    host: string
+  ): Promise<Awaited<ReturnType<FastifyInstance['inject']>>> =>
+    app.inject({
+      method: 'POST',
+      url: '/api/invoke/jobs:list',
+      remoteAddress: LAN,
+      headers: { host, origin: `http://${host}` },
+      payload: {}
+    })
+
+  it('refuses a rebound public name even where local addresses skip the sign-in', async () => {
+    const access = memoryAccess()
+    await access.update({ method: 'forms', required: 'disabledForLocalAddresses' })
+    const app = buildServer({ access })
+
+    const evil = await invoke(app, 'evil.example:8080')
+    expect(evil.statusCode).toBe(403)
+    expect(evil.json()).toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } })
+
+    for (const host of [
+      '192.168.1.10:8080',
+      'localhost:8080',
+      'nas:8080',
+      'bakasub.lan',
+      'nas.local',
+      'box.home.arpa',
+      'svc.internal:8080',
+      '[::1]:8080'
+    ])
+      expect((await invoke(app, host)).statusCode, host).toBe(200)
+    await app.close()
+  })
+
+  it('guards public routes and accepts the names in BAKASUB_ALLOWED_HOSTS', async () => {
+    const app = buildServer({ allowedHosts: ['bakasub.example.com'] })
+    const health = (host: string): Promise<number> =>
+      app.inject({ url: '/healthz', headers: { host } }).then((r) => r.statusCode)
+
+    expect(await health('evil.example')).toBe(403)
+    expect(await health('bakasub.example.com.evil.example')).toBe(403)
+    expect(await health('127.0.0.1:8080')).toBe(200)
+    expect(await health('BakaSub.Example.com:443')).toBe(200)
+    expect(
+      (await app.inject({ url: '/api/auth/session', headers: { host: 'evil.example' } })).statusCode
+    ).toBe(403)
     await app.close()
   })
 })

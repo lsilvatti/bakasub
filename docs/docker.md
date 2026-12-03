@@ -55,7 +55,7 @@ docker run -d \
 
 ### Reverse proxy & TLS
 
-BakaSub serves plain HTTP. When exposing the server outside `localhost` or over the internet, place a TLS-terminating reverse proxy (Caddy, Nginx, Traefik) in front of it, forward `Host` and `X-Forwarded-Proto: https`, and disable buffering on `/api/events` (SSE). Set `BAKASUB_TRUST_PROXY` to the proxy's IP or Docker network (for example `172.18.0.0/16`): otherwise every visitor shares the proxy's address, a few wrong logins lock everyone out for 5 minutes, and with **Except on the local network** every visitor counts as local (the proxy's address is private) and skips the sign-in. See [server.md](./server.md#reverse-proxy--tls-recommendation).
+BakaSub serves plain HTTP. When exposing the server outside `localhost` or over the internet, place a TLS-terminating reverse proxy (Caddy, Nginx, Traefik) in front of it, forward `Host` and `X-Forwarded-Proto: https`, and disable buffering on `/api/events` (SSE). If the proxy serves a public domain, add it to `BAKASUB_ALLOWED_HOSTS` (for example `bakasub.example.com`): the server only answers to IPs, `localhost` and home names, which blocks DNS rebinding. Set `BAKASUB_TRUST_PROXY` to the proxy's IP or Docker network (for example `172.18.0.0/16`): otherwise every visitor shares the proxy's address, a few wrong logins lock everyone out for 5 minutes, and with **Except on the local network** every visitor counts as local (the proxy's address is private) and skips the sign-in. See [server.md](./server.md#reverse-proxy--tls-recommendation).
 
 ### Hardening
 
@@ -103,11 +103,12 @@ Back it up apart from `/data` ([Backup & Restore](#backup--restore)). Without it
 
 None is required. The image bakes in `BAKASUB_HOST=0.0.0.0` and `BAKASUB_PORT=8080`. Optionally:
 
-| Variable              | Container default | Description                                                                                                                                              |
-| --------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BAKASUB_TRUST_PROXY` | –                 | Comma-separated IPs/CIDRs of the reverse proxy. Only their `X-Forwarded-For` sets the client IP used by login rate limiting and the local network check. |
-| `BAKASUB_LOG_LEVEL`   | `info`            | `info` or `debug`. `debug` stays verbose regardless of the in-app log level setting.                                                                     |
-| `BAKASUB_PORT`        | `8080`            | HTTP port inside the container (`HEALTHCHECK` reads this variable too).                                                                                  |
+| Variable                | Container default | Description                                                                                                                                                                                                                                  |
+| ----------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BAKASUB_TRUST_PROXY`   | –                 | Comma-separated IPs/CIDRs of the reverse proxy. Only their `X-Forwarded-For` sets the client IP used by login rate limiting and the local network check.                                                                                     |
+| `BAKASUB_ALLOWED_HOSTS` | –                 | Comma-separated host names (no scheme or port) of a reverse proxy's domain, e.g. `bakasub.example.com`. IPs, `localhost`, dotless names and `.local`/`.lan`/`.home.arpa`/`.internal` names are always accepted; any other `Host` gets `403`. |
+| `BAKASUB_LOG_LEVEL`     | `info`            | `info` or `debug`. `debug` stays verbose regardless of the in-app log level setting.                                                                                                                                                         |
+| `BAKASUB_PORT`          | `8080`            | HTTP port inside the container (`HEALTHCHECK` reads this variable too).                                                                                                                                                                      |
 
 ---
 

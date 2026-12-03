@@ -15,6 +15,7 @@ import {
   type IpcResult
 } from '../../shared/ipc-contract'
 import { EventStreams } from './event-stream'
+import { createHostPolicy } from './allowed-host'
 import { registerAuth, type AuthOptions } from './auth'
 import type { ReadRouteRegistry } from './read-route-registry'
 
@@ -37,6 +38,11 @@ export interface HttpServerOptions {
    * Empty = trust none, `req.ip` is the socket peer.
    */
   trustProxy?: string[]
+  /**
+   * `BAKASUB_ALLOWED_HOSTS`: extra `Host` names accepted (a reverse proxy's domain). IPs,
+   * `localhost`, dotless names and home suffixes are always accepted (`allowed-host.ts`).
+   */
+  allowedHosts?: string[]
   /** Versioned read-only routes mounted under `/api/v1` via `ReadRouteRegistry`. */
   readRoutes?: ReadRouteRegistry
   /** Extra routes (web UI, volume browser, artwork), registered after the API. */
@@ -116,6 +122,15 @@ export function createHttpServer(o: HttpServerOptions): FastifyInstance {
   app.setNotFoundHandler((req, reply) =>
     reply.status(404).send(failure('INVALID_INPUT', `Not found: ${req.method} ${req.url}`))
   )
+
+  // DNS rebinding: before any route, public ones and the static frontend included.
+  const hostAllowed = createHostPolicy(o.allowedHosts)
+  app.addHook('onRequest', async (req, reply) => {
+    if (!hostAllowed(req.headers.host)) {
+      o.log.warn(`rejected Host header: ${JSON.stringify(req.headers.host ?? null)}`)
+      return reply.status(403).send(failure('FORBIDDEN', 'Host not allowed'))
+    }
+  })
 
   const api = app.withTypeProvider<ZodTypeProvider>()
 
