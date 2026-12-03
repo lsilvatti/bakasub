@@ -1,6 +1,6 @@
 {
   "name": "bakasub",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "BakaSub - extract, AI-translate and merge MKV subtitles",
   "main": "./out/main/index.js",
   "author": "BakaSub",
