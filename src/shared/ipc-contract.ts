@@ -465,12 +465,6 @@ export type OutputMode = 'mux' | 'subtitle' | 'both'
  */
 export type ExtractNaming = 'player' | 'track'
 
-/** Opções de saída comuns às legendas gravadas (extract/translate/pipeline). */
-export interface WriteOptions {
-  /** Colisão de nome: `true` substitui o arquivo existente; padrão `false` (` (2)`, ` (3)`…). */
-  overwrite?: boolean
-}
-
 /**
  * Job Memory num job de tradução: `use` (padrão) consulta e grava o cache; `skip` ("ignorar
  * traduções salvas") trata todas as linhas como misses, mas continua gravando: as traduções novas
@@ -511,8 +505,7 @@ export type JobCreateRequest =
       kind: 'extract'
       source: string
       trackIds: number[]
-      outputDir?: string
-      options?: WriteOptions & {
+      options?: {
         /** Padrão: `player` com uma só faixa, `track` com várias. */
         naming?: ExtractNaming
       }
@@ -534,9 +527,7 @@ export type JobCreateRequest =
       /** Padrão: `translation.defaultTargetLang`. */
       targetLang?: string
       sourceLang?: string
-      outputDir?: string
       /** Para em `awaiting-confirmation` com a estimativa de custo. Padrão `true`. */
-      options?: WriteOptions
       confirmBeforeTranslate?: boolean
       /** Só o Main (lotes) usa: a decisão do custo fica com o total do lote. */
       deferConfirmToBatch?: boolean
@@ -548,7 +539,6 @@ export type JobCreateRequest =
       kind: 'mux'
       source: string
       subtitles: { path: string; language: string; name?: string; default?: boolean }[]
-      outputDir?: string
       options?: MuxOptions
     }
   | {
@@ -571,15 +561,13 @@ export type JobCreateRequest =
       /** Padrão: `translation.defaultTargetLang`. */
       targetLang?: string
       sourceLang?: string
-      outputDir?: string
-      options?: MuxOptions &
-        WriteOptions & {
-          /** Padrão `mux`. */
-          outputMode?: OutputMode
-          /** @deprecated Use `outputMode`: `true` = `both`. Ignorado se `outputMode` vier. */
-          alsoWriteSubtitle?: boolean
-          includeSourceSubtitle?: boolean
-        }
+      options?: MuxOptions & {
+        /** Padrão `mux`. */
+        outputMode?: OutputMode
+        /** @deprecated Use `outputMode`: `true` = `both`. Ignorado se `outputMode` vier. */
+        alsoWriteSubtitle?: boolean
+        includeSourceSubtitle?: boolean
+      }
       /** Para em `awaiting-confirmation` com a estimativa de custo. Padrão `true`. */
       confirmBeforeTranslate?: boolean
       /** Só o Main (lotes) usa: a decisão do custo fica com o total do lote. */
@@ -967,7 +955,7 @@ export interface BatchMuxCreateItem {
 export interface BatchCreateRequest {
   kind: BatchKind
   name?: string
-  /** `plan.root`: revalidado; base do espelhamento quando há `outputDir`. */
+  /** `plan.root`: revalidado. */
   root: string | null
   /** `BatchMuxCreateItem` se e somente se `kind: 'mux'`. */
   items: (BatchCreateItem | BatchMuxCreateItem)[]
@@ -979,17 +967,15 @@ export interface BatchCreateRequest {
   notes?: string
   targetLang?: string
   sourceLang?: string
-  /** Sem `outputDir`: saída ao lado de cada arquivo. Com `outputDir` e `root`: estrutura espelhada. */
-  outputDir?: string
-  options?: MuxOptions &
-    WriteOptions & {
-      /** `pipeline`. Padrão `mux`. */
-      outputMode?: OutputMode
-      /** @deprecated Use `outputMode`. */
-      alsoWriteSubtitle?: boolean
-      /** `extract`. Padrão: `player` com uma só faixa por item, `track` com várias. */
-      extractNaming?: ExtractNaming
-    }
+  /** A saída fica sempre ao lado de cada arquivo e substitui o que já existe. */
+  options?: MuxOptions & {
+    /** `pipeline`. Padrão `mux`. */
+    outputMode?: OutputMode
+    /** @deprecated Use `outputMode`. */
+    alsoWriteSubtitle?: boolean
+    /** `extract`. Padrão: `player` com uma só faixa por item, `track` com várias. */
+    extractNaming?: ExtractNaming
+  }
   confirmBeforeTranslate?: boolean
   /** `translate`/`pipeline`: vale para todos os jobs do batch. Padrão `use`. */
   memory?: JobMemoryMode

@@ -133,7 +133,7 @@ export const pt = {
     'As falas vão para o modelo do OpenRouter que você escolheu, com as falas vizinhas como contexto. As que já estão no cache não são enviadas de novo.',
   'pipeline.remux.title': 'Mux',
   'pipeline.remux.body':
-    'Embuta a faixa traduzida num novo MKV, mantendo as outras faixas e as fontes anexadas. Ou salve só o arquivo de legenda.',
+    'Embuta a faixa traduzida no próprio MKV, mantendo as outras faixas e as fontes anexadas. Ou salve só o arquivo de legenda.',
   'pipeline.stepLabel': 'Etapa',
   'privacy.title': 'Roda no seu computador',
   'privacy.account.title': 'Sem conta',

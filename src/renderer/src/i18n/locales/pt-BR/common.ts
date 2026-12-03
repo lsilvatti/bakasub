@@ -293,18 +293,14 @@ export const common: LocaleShape<typeof en> = {
       notesPlaceholder: 'ex.: Frieren é uma maga elfa. Mantenha honoríficos como -san.'
     },
     output: {
-      heading: 'Onde salvar',
-      folder: 'Pasta de saída',
-      nextToSource: 'Ao lado do arquivo de origem',
-      choose: 'Escolher pasta',
-      reset: 'Usar a pasta do vídeo',
+      heading: 'Saída',
       setDefault: 'Tornar a legenda traduzida a faixa padrão',
       keepOriginal: 'Manter as legendas originais no vídeo',
       includeOriginal: 'Incluir também a legenda original no vídeo',
       mode: {
         label: 'O que salvar',
-        mux: 'Embutir em um novo vídeo',
-        muxHint: 'O vídeo original não muda.',
+        mux: 'Embutir no vídeo',
+        muxHint: 'Vai para o próprio arquivo de vídeo, sem cópia. Um MP4 é salvo como MKV ao lado.',
         subtitle: 'Só o arquivo de legenda',
         subtitleHint:
           'Fica ao lado do vídeo, sem ocupar espaço extra. Com o mesmo nome e na mesma pasta do vídeo, o player carrega sozinho (ex.: Episodio.mkv e Episodio.pt-BR.ass).',
@@ -316,16 +312,13 @@ export const common: LocaleShape<typeof en> = {
         setDefault: 'legenda traduzida como padrão',
         keepOriginal: 'mantém as legendas originais',
         includeOriginal: 'inclui a legenda original',
-        overwrite: 'substitui arquivos existentes',
         none: 'Nenhuma ativa'
       },
       previewLabel: 'Arquivos que serão gravados',
       preview_one: 'Será salvo como',
       preview_other: 'Serão salvos como',
       previewExample: 'Exemplo, a partir do primeiro arquivo',
-      overwrite: 'Substituir arquivos que já existem',
-      overwriteOff: 'Se já existir um arquivo com esse nome, o novo é salvo como “nome (2)”.',
-      overwriteOn: 'Arquivos com o mesmo nome são substituídos, exceto o de origem.'
+      replaces: 'Um arquivo com o mesmo nome é substituído.'
     }
   },
   cleanup: {
@@ -489,8 +482,7 @@ export const common: LocaleShape<typeof en> = {
       noMedia: 'Sem obra do TMDB, só as notas vão como contexto. Escolha a obra em Obras.'
     },
     output: {
-      heading: 'Onde salvar',
-      mirror: 'As subpastas de {{root}} são recriadas dentro da pasta de saída.',
+      heading: 'Saída',
       review: 'Revisão'
     },
     summary: {
@@ -507,7 +499,6 @@ export const common: LocaleShape<typeof en> = {
       language: 'Para',
       output: 'Saída',
       write: 'Gravar',
-      nextToEach: 'Ao lado de cada arquivo',
       included_one: '{{count, number}} incluído',
       included_other: '{{count, number}} incluídos',
       includedOut_one: '{{count, number}} incluído · {{out, number}} de fora',
@@ -1370,7 +1361,6 @@ export const common: LocaleShape<typeof en> = {
     body: 'Salve faixas de legenda de um vídeo como arquivos separados, sem traduzir.',
     video: 'Vídeo',
     tracks: 'Faixas para salvar',
-    output: 'Pasta de saída',
     start: 'Extrair',
     another: 'Extrair de outro vídeo',
     naming: {
@@ -1403,8 +1393,7 @@ export const common: LocaleShape<typeof en> = {
       count_other: '{{selected, number}} de {{count, number}} faixas'
     },
     output: {
-      heading: 'Onde salvar',
-      next: 'Sem pasta de saída, cada arquivo é salvo ao lado do seu vídeo.',
+      heading: 'Saída',
       review_one: '{{count, number}} faixa de {{fileText}} será salva.',
       review_other: '{{count, number}} faixas de {{fileText}} serão salvas.'
     },
@@ -1465,9 +1454,9 @@ export const common: LocaleShape<typeof en> = {
       pickVideo: 'Escolha o vídeo',
       ignore: 'Ignorar',
       restore: 'Restaurar',
-      videos_one: '{{count, number}} vídeo será criado',
-      videos_other: '{{count, number}} vídeos serão criados',
-      noneIncluded: 'Nenhum vídeo com legendas para criar.',
+      videos_one: '{{count, number}} vídeo vai receber legendas',
+      videos_other: '{{count, number}} vídeos vão receber legendas',
+      noneIncluded: 'Nenhum vídeo com legendas.',
       count_one: '{{count, number}} legenda',
       count_other: '{{count, number}} legendas',
       max: 'Mais de 32 legendas',
@@ -1481,25 +1470,20 @@ export const common: LocaleShape<typeof en> = {
       blocked_other: 'Resolva {{count, number}} legendas para continuar.'
     },
     output: {
-      heading: 'Onde salvar',
-      next: 'Sem pasta de saída, cada vídeo novo é salvo ao lado do original.',
-      collision_one:
-        '{{count, number}} nome se repete na pasta de saída. Os seguintes ganham um número:',
-      collision_other:
-        '{{count, number}} nomes se repetem na pasta de saída. Os seguintes ganham um número:',
+      heading: 'Saída',
       space:
-        'Cada vídeo é copiado por inteiro. Você precisa de espaço livre igual ao tamanho de todos eles.',
+        'Cada vídeo é regravado antes de substituir o original, então é preciso espaço livre do tamanho dele.',
       subs_one: '{{count, number}} legenda',
       subs_other: '{{count, number}} legendas',
-      review_one: '{{count, number}} vídeo com {{subText}} será criado.',
-      review_other: '{{count, number}} vídeos com {{subText}} serão criados.'
+      review_one: '{{count, number}} vídeo vai receber {{subText}}.',
+      review_other: '{{count, number}} vídeos vão receber {{subText}}.'
     },
     error: {
       item: 'O lote não foi criado. Corrija {{file}}.',
       fix: 'Ir para o pareamento'
     },
-    start_one: 'Criar {{count, number}} vídeo',
-    start_other: 'Criar {{count, number}} vídeos',
+    start_one: 'Embutir em {{count, number}} vídeo',
+    start_other: 'Embutir em {{count, number}} vídeos',
     starting: 'Iniciando…',
     run: {
       running: 'Fazendo mux…',
@@ -1522,7 +1506,7 @@ export const common: LocaleShape<typeof en> = {
     }
   },
   muxPage: {
-    body: 'Adicione legendas a um vídeo. O resultado é uma cópia, e o original não muda.',
+    body: 'Adicione legendas a um vídeo. As faixas novas vão para o próprio arquivo de vídeo.',
     video: 'Vídeo',
     subtitles: 'Legendas para adicionar',
     add: 'Adicionar arquivos de legenda',
@@ -1537,7 +1521,7 @@ export const common: LocaleShape<typeof en> = {
     options: 'Opções',
     setDefault: 'Tornar a escolhida a única legenda padrão',
     keepOriginal: 'Manter as legendas que já estão no vídeo',
-    start: 'Criar vídeo',
+    start: 'Embutir legendas',
     another: 'Fazer mux de outro vídeo',
     max: 'No máximo 32 legendas.'
   },

@@ -47,11 +47,8 @@ export const batchSteps = (flavor: BatchFlavor | null, skipWorks = false): Batch
   ).filter((s) => !(skipWorks && s === 'works'))
 
 export interface BatchOptions extends WorkSettings {
-  /** `null` = next to each file (with a folder and an output dir: the structure is mirrored). */
-  outputDir: string | null
   /** `null` = the last choice remembered in Settings, else `mux`. Videos only. */
   outputMode: OutputMode | null
-  overwrite: boolean
   mux: { setDefault: boolean; keepOriginalSubtitles: boolean }
   /** `skip` = "Ignore the cache" for every job of the batch. */
   memory: JobMemoryMode
@@ -84,9 +81,7 @@ export const initialBatchWizard: BatchWizardState = {
     model: null,
     targetLang: null,
     notes: '',
-    outputDir: null,
     outputMode: null,
-    overwrite: false,
     mux: { setDefault: true, keepOriginalSubtitles: true },
     memory: 'use',
     cleanup: null
@@ -283,23 +278,19 @@ export function buildBatchRequest(
     ...(o.model ? { model: o.model } : {}),
     ...(o.targetLang ? { targetLang: o.targetLang } : {}),
     ...(notes ? { notes } : {}),
-    ...(o.outputDir ? { outputDir: o.outputDir } : {}),
     ...writeOptions(plan.kind, o, defaultMode),
     ...(o.memory === 'skip' ? { memory: 'skip' as const } : {}),
     ...(cleanup ? { cleanup } : {})
   }
 }
 
-/** `options` of the request: the output mode and mux options (videos), `overwrite` (any). */
+/** `options` of the request: the output mode and mux options (videos only). */
 function writeOptions(
   kind: BatchKind,
   o: BatchOptions,
   defaultMode: OutputMode
 ): Pick<BatchCreateRequest, 'options'> {
-  const overwrite = o.overwrite ? { overwrite: true } : {}
-  if (kind !== 'pipeline') return o.overwrite ? { options: overwrite } : {}
+  if (kind !== 'pipeline') return {}
   const outputMode = o.outputMode ?? defaultMode
-  return {
-    options: { outputMode, ...(outputMode === 'subtitle' ? {} : { ...o.mux }), ...overwrite }
-  }
+  return { options: { outputMode, ...(outputMode === 'subtitle' ? {} : { ...o.mux }) } }
 }

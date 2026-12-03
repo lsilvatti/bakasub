@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { TEST_PRESET, testPresetSource } from '../presets/test-presets'
 import { AppError } from '../errors'
+import type { JobCreateRequest } from '../../shared/ipc-contract'
 import { jobMemoryMode, resolveJobSpec } from './job-spec'
 
 let dir: string
@@ -127,8 +128,7 @@ describe('resolveJobSpec', () => {
         trackId: 2,
         presetId: 'p-test',
         targetLang: 'es-419',
-        sourceLang: 'EN',
-        outputDir: join(dir, 'out')
+        sourceLang: 'EN'
       },
       presets
     )
@@ -137,7 +137,7 @@ describe('resolveJobSpec', () => {
       trackId: 2,
       targetLang: 'es-419',
       sourceLang: 'en',
-      outputDir: join(dir, 'out'),
+      outputDir: dir,
       setDefault: true,
       keepOriginalSubtitles: true,
       outputMode: 'mux',
@@ -146,7 +146,7 @@ describe('resolveJobSpec', () => {
     })
   })
 
-  it('pipeline: outputMode, migração de alsoWriteSubtitle e overwrite', async () => {
+  it('pipeline: outputMode, migração de alsoWriteSubtitle; overwrite antigo é ignorado', async () => {
     const req = {
       kind: 'pipeline' as const,
       source: join(dir, 'ep01.mkv'),
@@ -164,8 +164,7 @@ describe('resolveJobSpec', () => {
     expect(await mode({ outputMode: 'subtitle', alsoWriteSubtitle: true })).toMatchObject({
       outputMode: 'subtitle'
     })
-    expect(await mode({ overwrite: true })).toMatchObject({ overwrite: true })
-    expect(await mode()).not.toHaveProperty('overwrite')
+    expect(await mode({ overwrite: true })).not.toHaveProperty('overwrite')
     await expect(mode({ outputMode: 'nope' })).rejects.toMatchObject({ code: 'INVALID_INPUT' })
   })
 
@@ -174,10 +173,7 @@ describe('resolveJobSpec', () => {
       resolveJobSpec({ kind: 'extract', source: join(dir, 'ep01.mkv'), trackIds, options }, presets)
     expect(await ex([2])).toMatchObject({ naming: 'player' })
     expect(await ex([2, 3])).toMatchObject({ naming: 'track' })
-    expect(await ex([2, 3], { naming: 'player', overwrite: true })).toMatchObject({
-      naming: 'player',
-      overwrite: true
-    })
+    expect(await ex([2, 3], { naming: 'player' })).toMatchObject({ naming: 'player' })
     expect(await ex([2], { naming: 'track' })).toMatchObject({ naming: 'track' })
   })
 
@@ -225,17 +221,18 @@ describe('resolveJobSpec', () => {
     await expect(
       resolveJobSpec({ kind: 'extract', source: 'ep01.mkv', trackIds: [1] }, presets)
     ).rejects.toMatchObject({ code: 'INVALID_PATH' })
-    await expect(
-      resolveJobSpec(
+    // Uma pasta de saída pedida (cliente antigo) é ignorada: a saída fica ao lado da origem.
+    expect(
+      await resolveJobSpec(
         {
           kind: 'extract',
           source: join(dir, 'ep01.mkv'),
           trackIds: [1],
           outputDir: join(dir, 'nope')
-        },
+        } as JobCreateRequest,
         presets
       )
-    ).rejects.toMatchObject({ code: 'INVALID_PATH' })
+    ).toMatchObject({ outputDir: dir })
   })
 
   it('forma inválida e idioma inválido => INVALID_INPUT', async () => {

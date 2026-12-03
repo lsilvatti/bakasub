@@ -323,7 +323,7 @@ describe('Translate several files', () => {
     )
     await next()
 
-    expect(await screen.findByRole('heading', { name: 'Where to save' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Output' })).toBeTruthy()
     expect(summaryRows()).toEqual([
       'Source',
       'Files',
@@ -332,8 +332,7 @@ describe('Translate several files', () => {
       'Preset',
       'Model',
       'Into',
-      'Write',
-      'Output'
+      'Write'
     ])
     main.scrollTop = 500
     await userEvent.click(screen.getByRole('button', { name: 'Translate 3 files' }))
@@ -384,7 +383,7 @@ describe('Translate several files', () => {
       'Check the subtitle tracks',
       'Check the titles',
       'How to translate each title',
-      'Where to save'
+      'Output'
     ]) {
       await next()
       await screen.findByRole('heading', { name: heading })
@@ -409,7 +408,7 @@ describe('Translate several files', () => {
     expect(screen.getByText(/Cleanup: not available for ASS and SSA subtitles/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Change' })).toBeNull()
     await next()
-    await screen.findByRole('heading', { name: 'Where to save' })
+    await screen.findByRole('heading', { name: 'Output' })
     expect(screen.queryByRole('group', { name: 'Subtitle cleanup' })).toBeNull()
     expect(screen.queryByRole('checkbox', { name: 'Ignore the cache' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Translate 3 files' }))
@@ -424,7 +423,7 @@ describe('Translate several files', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Remove style tags' }))
     expect(screen.getByText('Cleanup: remove style tags')).toBeTruthy()
     await next()
-    await screen.findByRole('heading', { name: 'Where to save' })
+    await screen.findByRole('heading', { name: 'Output' })
     await userEvent.click(screen.getByRole('button', { name: 'Translate 3 files' }))
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -465,7 +464,7 @@ describe('Translate several files', () => {
       await userEvent.type(screen.getByLabelText('Notes for the translator (optional)'), 'Hi')
       await next()
 
-      await screen.findByRole('heading', { name: 'Where to save' })
+      await screen.findByRole('heading', { name: 'Output' })
       expect(screen.queryByRole('checkbox', { name: /confirmation/ })).toBeNull()
       expect(screen.queryByRole('button', { name: /^Titles/ })).toBeNull()
       await userEvent.click(screen.getByRole('button', { name: 'Translate 2 files' }))

@@ -22,10 +22,8 @@ export interface ExtractBatchState {
   furthest: number
   source: BatchSource | null
   edits: Record<string, ExtractEdit>
-  outputDir: string | null
   /** `null` = the last choice remembered in Settings, else `player`. */
   naming: ExtractNaming | null
-  overwrite: boolean
 }
 
 export const initialExtractBatch: ExtractBatchState = {
@@ -33,17 +31,13 @@ export const initialExtractBatch: ExtractBatchState = {
   furthest: 0,
   source: null,
   edits: {},
-  outputDir: null,
-  naming: null,
-  overwrite: false
+  naming: null
 }
 
 export type ExtractBatchAction =
   | { type: 'source'; source: BatchSource }
   | { type: 'edit'; edits: Record<string, ExtractEdit> }
-  | { type: 'outputDir'; dir: string | null }
   | { type: 'naming'; naming: ExtractNaming }
-  | { type: 'overwrite'; overwrite: boolean }
   | { type: 'go'; step: ExtractBatchStep }
   | { type: 'reset' }
 
@@ -53,25 +47,15 @@ export function extractBatchReducer(
 ): ExtractBatchState {
   switch (a.type) {
     case 'source':
-      // Another set of files: edits no longer apply; the output folder stays.
-      return {
-        ...initialExtractBatch,
-        source: a.source,
-        outputDir: s.outputDir,
-        naming: s.naming,
-        overwrite: s.overwrite
-      }
+      // Another set of files: edits no longer apply; the naming stays.
+      return { ...initialExtractBatch, source: a.source, naming: s.naming }
     case 'edit': {
       const edits = { ...s.edits }
       for (const [path, e] of Object.entries(a.edits)) edits[path] = { ...edits[path], ...e }
       return { ...s, edits }
     }
-    case 'outputDir':
-      return { ...s, outputDir: a.dir }
     case 'naming':
       return { ...s, naming: a.naming }
-    case 'overwrite':
-      return { ...s, overwrite: a.overwrite }
     case 'go':
       return {
         ...s,
@@ -180,16 +164,13 @@ export function signatureEdits(
 export function buildExtractRequest(
   plan: BatchPlan,
   rows: readonly ExtractRow[],
-  outputDir: string | null,
-  naming: ExtractNaming = 'player',
-  overwrite = false
+  naming: ExtractNaming = 'player'
 ): BatchCreateRequest {
   return {
     kind: 'extract',
     root: plan.root,
     items: rows.filter((r) => r.include).map((r) => ({ path: r.item.path, trackIds: r.trackIds })),
-    ...(outputDir ? { outputDir } : {}),
-    options: { extractNaming: naming, ...(overwrite ? { overwrite: true } : {}) }
+    options: { extractNaming: naming }
   }
 }
 

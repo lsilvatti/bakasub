@@ -1,4 +1,5 @@
 import { AppError } from '../../errors'
+import { bakasubTrackName } from '../bakasub-track'
 import type { Step } from '../step-context'
 
 /**
@@ -18,6 +19,10 @@ export const probeStep: Step = async (ctx) => {
     if (!t) throw new AppError('INVALID_INPUT', `No subtitle track with id ${id}`)
     if (!t.format)
       throw new AppError('INVALID_INPUT', `Track ${id} is not supported (${t.unsupported})`)
+    // O MKV é substituído no lugar: sem as legendas originais, os ids mudam e uma nova tradução
+    // poderia cair na própria tradução do BakaSub.
+    if (ctx.spec.kind === 'pipeline' && t.name === bakasubTrackName(ctx.spec.targetLang))
+      throw new AppError('INVALID_INPUT', `Track ${id} is already the BakaSub translation`)
   }
   if (info.mp4 && wanted.length) await ctx.deps.ffmpeg.ensureAvailable()
   ctx.artifacts.probe = { tracks: [...info.subtitles], ...(info.mp4 ? { mp4: info.mp4 } : {}) }

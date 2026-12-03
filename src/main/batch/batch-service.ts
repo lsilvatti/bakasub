@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, realpath, stat } from 'node:fs/promises'
-import { basename, dirname, isAbsolute, join, relative } from 'node:path'
+import { realpath, stat } from 'node:fs/promises'
+import { basename, isAbsolute } from 'node:path'
 import { z } from 'zod'
 import type {
   Batch,
@@ -28,12 +28,7 @@ import {
 } from '../jobs/job-spec'
 import { MAX_USER_NOTES } from '../presets/preset.schema'
 import type { MkvToolnix } from '../media/mkvtoolnix-service'
-import {
-  MEDIA_EXTENSIONS,
-  SUBTITLE_EXTENSIONS,
-  validateInputFile,
-  validateOutputDir
-} from '../media/path-guard'
+import { MEDIA_EXTENSIONS, SUBTITLE_EXTENSIONS, validateInputFile } from '../media/path-guard'
 import { planBatch, planMuxBatch } from './batch-planner'
 import { mapPool } from './pool'
 
@@ -120,14 +115,12 @@ export const BatchCreateRequestSchema = z
     notes: z.string().max(MAX_USER_NOTES).optional(),
     targetLang: z.string().min(1).max(64).optional(),
     sourceLang: z.string().min(1).max(64).optional(),
-    outputDir: path.optional(),
     options: z
       .object({
         setDefault: z.boolean().optional(),
         keepOriginalSubtitles: z.boolean().optional(),
         outputMode: z.enum(['mux', 'subtitle', 'both']).optional(),
         alsoWriteSubtitle: z.boolean().optional(),
-        overwrite: z.boolean().optional(),
         extractNaming: z.enum(['player', 'track']).optional()
       })
       .optional(),
@@ -204,7 +197,6 @@ export class BatchService {
     const req = parse(BatchCreateRequestSchema, raw)
 
     const realRoot = req.root ? await directory(req.root) : null
-    const outRoot = req.outputDir ? await validateOutputDir(req.outputDir) : null
     const exts = req.kind === 'translate' ? SUBTITLE_EXTENSIONS : MEDIA_EXTENSIONS
     const videos = new Set<string>()
     if (req.kind === 'mux')
@@ -219,7 +211,7 @@ export class BatchService {
     // erro reportado é o do primeiro item, em ordem, independente do paralelismo).
     const resolved = await mapPool(req.items, RESOLVE_CONCURRENCY, async (item, i) => {
       try {
-        return { spec: await this.resolveItem(req, item, i, exts, realRoot, outRoot) }
+        return { spec: await this.resolveItem(req, item, i, exts) }
       } catch (err) {
         return { err }
       }
@@ -243,7 +235,6 @@ export class BatchService {
           targetLang: req.targetLang,
           sourceLang: req.sourceLang,
           groups: req.groups,
-          outputDir: outRoot,
           options: req.options,
           confirmBeforeTranslate: req.confirmBeforeTranslate,
           ...(req.memory ? { memory: req.memory } : {}),
@@ -339,25 +330,15 @@ export class BatchService {
     req: ParsedCreate,
     item: ParsedItem,
     i: number,
-    exts: readonly string[],
-    realRoot: string | null,
-    outRoot: string | null
+    exts: readonly string[]
   ): Promise<JobSpec> {
     const src = await validateInputFile(isMuxItem(item) ? item.video : item.path, exts).catch(
       (err: AppError) => {
         throw new AppError('INVALID_INPUT', `item ${i}: ${err.message}`)
       }
     )
-    let outputDir: string | undefined
-    if (outRoot) {
-      const relDir = realRoot ? relative(realRoot, dirname(src.path)) : ''
-      if (relDir.startsWith('..') || isAbsolute(relDir))
-        throw new AppError('INVALID_INPUT', `item ${i}: outside the batch folder`)
-      outputDir = join(outRoot, relDir)
-      await mkdir(outputDir, { recursive: true })
-    }
     return resolveJobSpec(
-      this.jobRequest(req, item, src.path, outputDir, i),
+      this.jobRequest(req, item, src.path, i),
       this.deps.presets,
       this.deps.media
     ).catch((err: unknown) => {
@@ -371,7 +352,7 @@ export class BatchService {
   private translation(
     req: ParsedCreate,
     item: ParsedPathItem
-  ): Omit<Extract<JobCreateRequest, { kind: 'translate' }>, 'kind' | 'source' | 'outputDir'> {
+  ): Omit<Extract<JobCreateRequest, { kind: 'translate' }>, 'kind' | 'source'> {
     const g = item.group === undefined ? undefined : req.groups?.[item.group]
     return {
       presetId: g?.presetId ?? req.presetId,
@@ -400,10 +381,9 @@ export class BatchService {
     req: ParsedCreate,
     item: ParsedItem,
     source: string,
-    outputDir: string | undefined,
     index: number
   ): JobCreateRequest {
-    const common = { source, ...(outputDir ? { outputDir } : {}) }
+    const common = { source }
     if (isMuxItem(item))
       return {
         kind: 'mux',
@@ -422,14 +402,13 @@ export class BatchService {
           kind: 'extract',
           ...common,
           trackIds: item.trackIds ?? [],
-          options: { overwrite: req.options?.overwrite, naming: req.options?.extractNaming }
+          options: { naming: req.options?.extractNaming }
         }
       case 'translate':
         return {
           kind: 'translate',
           ...common,
-          ...this.translation(req, item),
-          options: { overwrite: req.options?.overwrite }
+          ...this.translation(req, item)
         }
       case 'pipeline': {
         const [trackId] = item.trackIds ?? []
@@ -444,8 +423,7 @@ export class BatchService {
             setDefault: req.options?.setDefault,
             keepOriginalSubtitles: req.options?.keepOriginalSubtitles,
             outputMode: req.options?.outputMode,
-            alsoWriteSubtitle: req.options?.alsoWriteSubtitle,
-            overwrite: req.options?.overwrite
+            alsoWriteSubtitle: req.options?.alsoWriteSubtitle
           }
         }
       }

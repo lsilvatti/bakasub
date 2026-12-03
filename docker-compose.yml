@@ -24,9 +24,9 @@ services:
       # Keep it apart from /data.
       - bakasub_config:/config
       # Your media folders: every folder mounted here appears in the web UI under the same path.
-      # Add :ro to /media if you always write outputs to /output.
+      # Keep them writable (no :ro): subtitles are saved next to each video and muxing replaces
+      # the video itself.
       - ./media:/media
-      - ./output:/output
     # No environment is required. On first access the web UI asks how to sign in (user and
     # password, or none); change it later in Settings → Keys.
     # environment:

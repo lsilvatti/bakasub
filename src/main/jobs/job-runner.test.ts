@@ -174,23 +174,24 @@ function hooks(signal = new AbortController().signal): RunHooks & {
 }
 
 describe('JobRunner', () => {
-  it('pipeline completo: MKV novo ao lado, faixa com idioma/nome, avisos do mux', async () => {
+  it('pipeline completo: substitui o MKV de origem, faixa com idioma/nome, avisos do mux', async () => {
     const h = hooks()
     const r = await runner().run({ spec: pipeline(), artifacts: {}, workDir }, h)
     expect(h.steps).toEqual(['probe', 'extract', 'preflight', 'translate', 'mux'])
     expect(r.result.preflight?.decision).toBe('auto-confirmed')
     expect(r.status).toBe('completed-with-warnings')
-    expect(r.result.outputs).toEqual([join(outDir, 'ep01.pt-BR.mkv')])
+    expect(r.result.outputs).toEqual([join(root, 'ep01.mkv')])
     expect(r.result.warnings).toEqual([{ code: 'tool', message: 'odd timestamps' }])
     expect(r.result.usage).toEqual(usage)
-    expect(readFileSync(join(outDir, 'ep01.pt-BR.mkv'), 'utf8')).toContain(
-      'Brazilian Portuguese (BakaSub)'
-    )
+    expect(readFileSync(join(root, 'ep01.mkv'), 'utf8')).toContain('Brazilian Portuguese (BakaSub)')
     expect(mkv.mux.mock.calls[0][0]).toMatchObject({
+      source: join(root, 'ep01.mkv'),
       sourceSubtitleTrackIds: [2, 4],
+      dropSubtitleTrackIds: [],
       setDefault: true
     })
-    expect(readdirSync(outDir)).toEqual(['ep01.pt-BR.mkv']) // nada de .partial
+    expect(readdirSync(root).filter((f) => f.includes('partial'))).toEqual([])
+    expect(readdirSync(outDir)).toEqual([])
     expect(translator.translate.mock.calls[0][0]).toMatchObject({
       sourceLang: 'en',
       targetLang: 'pt-BR'
@@ -216,10 +217,7 @@ describe('JobRunner', () => {
       { spec: pipeline({ alsoWriteSubtitle: true } as Partial<JobSpec>), artifacts: {}, workDir },
       hooks()
     )
-    expect(r.result.outputs).toEqual([
-      join(outDir, 'ep01.pt-BR.ass'),
-      join(outDir, 'ep01.pt-BR.mkv')
-    ])
+    expect(r.result.outputs).toEqual([join(outDir, 'ep01.pt-BR.ass'), join(root, 'ep01.mkv')])
   })
 
   it('pipeline subtitle: só a legenda ao lado, sem mux nem checagem de espaço do remux', async () => {
@@ -236,18 +234,13 @@ describe('JobRunner', () => {
     expect(readFileSync(join(root, 'ep01.mkv'), 'utf8')).toBe('MKV-SOURCE')
   })
 
-  it('pipeline subtitle: colisão vira (2); overwrite substitui', async () => {
+  it('pipeline subtitle: um arquivo com o mesmo nome é substituído', async () => {
     writeFileSync(join(outDir, 'ep01.pt-BR.ass'), 'antiga')
     const spec = { outputMode: 'subtitle' } as Partial<JobSpec>
     const a = await runner().run({ spec: pipeline(spec), artifacts: {}, workDir }, hooks())
-    expect(a.result.subtitle).toBe(join(outDir, 'ep01.pt-BR (2).ass'))
-    expect(readFileSync(join(outDir, 'ep01.pt-BR.ass'), 'utf8')).toBe('antiga')
-    const b = await runner().run(
-      { spec: pipeline({ ...spec, overwrite: true } as Partial<JobSpec>), artifacts: {}, workDir },
-      hooks()
-    )
-    expect(b.result.subtitle).toBe(join(outDir, 'ep01.pt-BR.ass'))
+    expect(a.result.subtitle).toBe(join(outDir, 'ep01.pt-BR.ass'))
     expect(readFileSync(join(outDir, 'ep01.pt-BR.ass'), 'utf8')).not.toBe('antiga')
+    expect(readdirSync(outDir)).toEqual(['ep01.pt-BR.ass'])
   })
 
   it('pipeline subtitle: retomada reaproveita extract/translate e só regrava a legenda', async () => {
@@ -262,7 +255,8 @@ describe('JobRunner', () => {
     expect(mkv.extract).not.toHaveBeenCalled()
     expect(translator.translate).not.toHaveBeenCalled()
     expect(h.steps).toEqual(['write'])
-    expect(r.result.subtitle).toBe(join(outDir, 'ep01.pt-BR (2).ass'))
+    expect(r.result.subtitle).toBe(join(outDir, 'ep01.pt-BR.ass'))
+    expect(readdirSync(outDir)).toEqual(['ep01.pt-BR.ass'])
   })
 
   it('pipeline subtitle: cancelar não deixa .partial nem toca o MKV', async () => {
@@ -325,10 +319,10 @@ describe('JobRunner', () => {
       join(outDir, 'ep01.en.2.ass'),
       join(outDir, 'ep01.pt-BR.ass')
     ])
-    // reextrair: não sobrescreve as anteriores
+    // reextrair: substitui as anteriores
     const again = await runner().run({ spec, artifacts: {}, workDir }, hooks())
-    expect(again.result.outputs).toContain(join(outDir, 'ep01.pt-BR (2).ass'))
-    expect(readdirSync(outDir)).toHaveLength(6)
+    expect(again.result.outputs).toEqual(r.result.outputs)
+    expect(readdirSync(outDir)).toHaveLength(3)
   })
 
   it('faixa de imagem: falha no probe', async () => {
@@ -353,7 +347,7 @@ describe('JobRunner', () => {
     expect(r.status).toBe('completed')
   })
 
-  it('translate de .srt solto: <base>.<lang>.srt; colisão vira (2)', async () => {
+  it('translate de .srt solto: <base>.<lang>.srt substitui o que existir', async () => {
     writeFileSync(join(outDir, 'ep01.pt-BR.srt'), 'já existe')
     const spec = {
       kind: 'translate',
@@ -366,7 +360,7 @@ describe('JobRunner', () => {
       confirmBeforeTranslate: false
     } as JobSpec
     const r = await runner().run({ spec, artifacts: {}, workDir }, hooks())
-    expect(r.result.outputs).toEqual([join(outDir, 'ep01.pt-BR (2).srt')])
+    expect(r.result.outputs).toEqual([join(outDir, 'ep01.pt-BR.srt')])
     expect(readFileSync(r.result.outputs[0], 'utf8')).toBe(SRT)
   })
 
@@ -578,7 +572,9 @@ describe('JobRunner', () => {
     expect(translator.translate.mock.calls[1][0].scope).toMatchObject({ cueIds: new Set([1]) })
     // Mesmos caminhos: nada de ` (2)` nem `.partial` sobrando.
     expect(r.result.outputs).toEqual([subtitle, mkvOut])
-    expect(readdirSync(outDir).sort()).toEqual(['ep01.pt-BR.ass', 'ep01.pt-BR.mkv'])
+    expect(mkvOut).toBe(join(root, 'ep01.mkv'))
+    expect(readdirSync(outDir)).toEqual(['ep01.pt-BR.ass'])
+    expect(readdirSync(root).filter((f) => f.includes('partial'))).toEqual([])
     expect(mkv.mux.mock.calls[1][0].output).toContain('bakasub-partial')
     expect(readFileSync(subtitle, 'utf8')).toContain(',,Olá')
     expect(r.status).toBe('completed-with-warnings') // o aviso do mux continua
@@ -912,7 +908,8 @@ describe('JobRunner with an MP4 source', () => {
       [{ streamId: 3, output: join(workDir, 'track-2.srt') }],
       { signal: expect.any(AbortSignal) }
     )
-    expect(r.result.outputs).toEqual([join(outDir, 'ep03.pt-BR.mkv')])
+    // De MP4 o vídeo vira MKV ao lado; o MP4 fica intacto.
+    expect(r.result.outputs).toEqual([join(root, 'ep03.mkv')])
     expect(r.result.warnings).toEqual([EXTRACTED, ORIGINALS])
     expect(r.status).toBe('completed-with-warnings')
     expect(readFileSync(source(), 'utf8')).toBe('MP4-SOURCE')
@@ -977,7 +974,7 @@ describe('JobRunner with an MP4 source', () => {
     } as JobSpec
     const r = await runner().run({ spec, artifacts: {}, workDir }, hooks())
     expect(ffmpeg.ensureAvailable).not.toHaveBeenCalled()
-    expect(r.result.outputs).toEqual([join(outDir, 'ep03.en.mkv')])
+    expect(r.result.outputs).toEqual([join(root, 'ep03.mkv')])
     expect(r.result.warnings).toEqual([])
     const keeping = await runner().run(
       { spec: { ...spec, keepOriginalSubtitles: true } as JobSpec, artifacts: {}, workDir },

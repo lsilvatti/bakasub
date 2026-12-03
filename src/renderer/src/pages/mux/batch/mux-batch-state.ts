@@ -38,7 +38,6 @@ export interface MuxBatchState {
   /** Video → its default subtitle (`null`: none). No key: its first subtitle. */
   defaults: Record<string, string | null>
   options: MuxBatchOptions
-  outputDir: string | null
 }
 
 export const initialMuxBatch: MuxBatchState = {
@@ -49,8 +48,7 @@ export const initialMuxBatch: MuxBatchState = {
   excluded: {},
   subs: {},
   defaults: {},
-  options: { setDefault: true, keepOriginalSubtitles: true },
-  outputDir: null
+  options: { setDefault: true, keepOriginalSubtitles: true }
 }
 
 export type MuxBatchAction =
@@ -61,15 +59,14 @@ export type MuxBatchAction =
   | { type: 'sub'; path: string; patch: MuxSubEdit }
   | { type: 'default'; video: string; sub: string | null }
   | { type: 'options'; patch: Partial<MuxBatchOptions> }
-  | { type: 'outputDir'; dir: string | null }
   | { type: 'go'; step: MuxBatchStep }
   | { type: 'reset' }
 
 export function muxBatchReducer(s: MuxBatchState, a: MuxBatchAction): MuxBatchState {
   switch (a.type) {
     case 'source':
-      // Another set of files: the edits no longer apply; options and output folder stay.
-      return { ...initialMuxBatch, source: a.source, options: s.options, outputDir: s.outputDir }
+      // Another set of files: the edits no longer apply; the options stay.
+      return { ...initialMuxBatch, source: a.source, options: s.options }
     case 'assign': {
       const assign = { ...s.assign }
       if (a.video === undefined) delete assign[a.sub]
@@ -88,8 +85,6 @@ export function muxBatchReducer(s: MuxBatchState, a: MuxBatchAction): MuxBatchSt
       return { ...s, defaults: { ...s.defaults, [a.video]: a.sub } }
     case 'options':
       return { ...s, options: { ...s.options, ...a.patch } }
-    case 'outputDir':
-      return { ...s, outputDir: a.dir }
     case 'go':
       return {
         ...s,
@@ -212,35 +207,11 @@ export function muxCanGo(
   return t <= s.furthest + 1 && MUX_BATCH_STEPS.slice(0, t).every(valid)
 }
 
-/**
- * With an output folder the Main keeps the folder structure (mirrored from the batch folder;
- * flat for loose files). Videos that land on the same name get a number appended: not an error,
- * but worth telling. Returns the names that repeat.
- */
-export function outputCollisions(
-  rows: readonly MuxRow[],
-  root: string | null,
-  outputDir: string | null
-): string[] {
-  if (!outputDir) return []
-  const seen = new Map<string, number>()
-  const name = new Map<string, string>()
-  for (const r of rows) {
-    if (!r.include) continue
-    const rel = r.video.relPath.replace(/\\/g, '/')
-    const dest = root ? rel : (rel.split('/').pop() ?? rel)
-    const key = dest.toLowerCase()
-    seen.set(key, (seen.get(key) ?? 0) + 1)
-    name.set(key, dest)
-  }
-  return [...seen].filter(([, n]) => n > 1).map(([k]) => name.get(k)!)
-}
-
 /** The `batches:create` request: included videos in plan order, each with its subtitles. */
 export function buildMuxBatchRequest(
   plan: BatchMuxPlan,
   rows: readonly MuxRow[],
-  s: Pick<MuxBatchState, 'options' | 'outputDir'>
+  s: Pick<MuxBatchState, 'options'>
 ): BatchCreateRequest {
   return {
     kind: 'mux',
@@ -256,7 +227,6 @@ export function buildMuxBatchRequest(
           ...(x.isDefault ? { default: true } : {})
         }))
       })),
-    ...(s.outputDir ? { outputDir: s.outputDir } : {}),
     options: { ...s.options }
   }
 }

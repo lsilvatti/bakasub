@@ -139,11 +139,11 @@ describe('Mux several files', () => {
   it('opens on the single-file form, which still works; the first step switches back', async () => {
     setup()
     expect(await screen.findByRole('button', { name: 'Browse files' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Create video' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Embed subtitles' })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Select several files' }))
     expect(screen.getByRole('heading', { name: 'Choose the videos and subtitles' })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Mux a single video' }))
-    expect(await screen.findByRole('button', { name: 'Create video' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Embed subtitles' })).toBeTruthy()
   })
 
   it('folder → pairing (an unpaired subtitle blocks) → output → batch with a failed job', async () => {
@@ -165,7 +165,7 @@ describe('Mux several files', () => {
     expect(screen.getByRole('button', { name: 'Continue' }).hasAttribute('disabled')).toBe(true)
     await pick('Video for Show - 03.srt', 'NCOP.mkv')
     expect(screen.getByRole('button', { name: 'Continue' }).hasAttribute('disabled')).toBe(false)
-    expect(screen.getByText('3 videos will be created')).toBeTruthy()
+    expect(screen.getByText('3 videos will get subtitles')).toBeTruthy()
 
     // Language, name and default of a subtitle.
     const card = screen.getByRole('button', { name: /Show - 01\.mkv/ }).closest('article')!
@@ -183,10 +183,10 @@ describe('Mux several files', () => {
     await userEvent.click(within(card2).getByRole('button', { name: 'Leave out' }))
     await next()
 
-    expect(await screen.findByRole('heading', { name: 'Where to save' })).toBeTruthy()
-    expect(screen.getByText('2 videos with 3 subtitles will be created.')).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Output' })).toBeTruthy()
+    expect(screen.getByText('2 videos will get 3 subtitles.')).toBeTruthy()
     await userEvent.click(screen.getByRole('checkbox', { name: /Keep the subtitles/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Create 2 videos' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Embed in 2 videos' }))
     expect(create).toHaveBeenCalledWith({
       kind: 'mux',
       root: '/anime',
@@ -241,7 +241,7 @@ describe('Mux several files', () => {
     await next()
     await userEvent.click(await screen.findByRole('button', { name: 'Ignore' }))
     await next()
-    await userEvent.click(await screen.findByRole('button', { name: 'Create 2 videos' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Embed in 2 videos' }))
     const alert = await screen.findByRole('alert')
     expect(within(alert).getByText('The batch was not created. Fix Show - 02.mkv.')).toBeTruthy()
     await userEvent.click(within(alert).getByRole('button', { name: 'Go to the pairing' }))

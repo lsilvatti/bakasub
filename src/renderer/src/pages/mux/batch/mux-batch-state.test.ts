@@ -10,7 +10,6 @@ import {
   muxBatchReducer,
   muxCanGo,
   muxStepValid,
-  outputCollisions,
   type MuxBatchAction,
   type MuxBatchState
 } from './mux-batch-state'
@@ -162,10 +161,9 @@ describe('mux batch validation', () => {
 })
 
 describe('mux batch reducer', () => {
-  it('a new source clears the edits but keeps options and output folder', () => {
+  it('a new source clears the edits but keeps the options', () => {
     const s = run(
       { type: 'options', patch: { keepOriginalSubtitles: false } },
-      { type: 'outputDir', dir: '/out' },
       { type: 'assign', sub: '/s/a.srt', video: null },
       { type: 'go', step: 'pairing' },
       { type: 'source', source: { type: 'folder', path: '/other' } }
@@ -173,7 +171,6 @@ describe('mux batch reducer', () => {
     expect(s).toMatchObject({
       step: 'files',
       assign: {},
-      outputDir: '/out',
       options: { setDefault: true, keepOriginalSubtitles: false }
     })
   })
@@ -184,8 +181,7 @@ describe('mux batch request', () => {
     const s = run(
       { type: 'assign', sub: '/s/extra.srt', video: '/s/ep3.mkv' },
       { type: 'sub', path: '/s/ep1.en.srt', patch: { name: ' English ' } },
-      { type: 'include', video: '/s/ep2.mkv', include: false },
-      { type: 'outputDir', dir: '/out' }
+      { type: 'include', video: '/s/ep2.mkv', include: false }
     )
     const v = buildView(plan, s)
     expect(buildMuxBatchRequest(plan, v.rows, s)).toEqual({
@@ -204,7 +200,6 @@ describe('mux batch request', () => {
           subtitles: [{ path: '/s/extra.srt', language: 'und', default: true }]
         }
       ],
-      outputDir: '/out',
       options: { setDefault: true, keepOriginalSubtitles: true }
     })
   })
@@ -217,29 +212,5 @@ describe('mux batch request', () => {
     expect(hit?.sub).toBe('/s/ep2.srt')
     expect(failedItem('item 5: x', rows)).toBeNull()
     expect(failedItem('nope', rows)).toBeNull()
-  })
-})
-
-describe('output collisions', () => {
-  it('only with an output folder; mirrors the structure for a folder, flat for loose files', () => {
-    const rows = buildView(
-      {
-        ...plan,
-        items: [
-          {
-            video: { path: '/s/a/ep1.mkv', relPath: 'a/ep1.mkv' },
-            subtitles: plan.items[0].subtitles
-          },
-          {
-            video: { path: '/s/b/ep1.mkv', relPath: 'b/ep1.mkv' },
-            subtitles: plan.items[1].subtitles
-          }
-        ]
-      },
-      initialMuxBatch
-    ).rows
-    expect(outputCollisions(rows, '/s', null)).toEqual([])
-    expect(outputCollisions(rows, '/s', '/out')).toEqual([])
-    expect(outputCollisions(rows, null, '/out')).toEqual(['ep1.mkv'])
   })
 })

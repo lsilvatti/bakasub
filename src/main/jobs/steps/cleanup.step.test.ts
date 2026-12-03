@@ -169,7 +169,6 @@ function translateSpec(file: string, content: string, cleanup?: SubtitleCleanupO
     preset,
     targetLang: 'pt-BR',
     sourceLang: 'en',
-    overwrite: true,
     confirmBeforeTranslate: false,
     ...(cleanup ? { cleanup } : {})
   }

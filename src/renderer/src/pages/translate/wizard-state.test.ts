@@ -77,7 +77,7 @@ describe('wizard', () => {
         run(
           { type: 'file', path: '/a/x.mkv' },
           { type: 'track', trackId: 4 },
-          { type: 'set', patch: { model: 'a/b', targetLang: 'es', outputDir: '/out' } },
+          { type: 'set', patch: { model: 'a/b', targetLang: 'es' } },
           { type: 'mux', patch: { setDefault: false } }
         )
       )
@@ -87,7 +87,6 @@ describe('wizard', () => {
       trackId: 4,
       model: 'a/b',
       targetLang: 'es',
-      outputDir: '/out',
       confirmBeforeTranslate: true,
       options: { outputMode: 'mux', setDefault: false, keepOriginalSubtitles: true }
     })
@@ -122,17 +121,7 @@ describe('wizard', () => {
       expect(options(s)).toEqual({ outputMode: 'subtitle' })
     })
 
-    it('overwrite goes in the options only when on, for videos and subtitle files', () => {
-      const on = wizardReducer(video, { type: 'set', patch: { overwrite: true } })
-      expect(options(on)).toMatchObject({ outputMode: 'mux', overwrite: true })
-      const srt = run(
-        { type: 'file', path: '/a/x.srt' },
-        { type: 'set', patch: { overwrite: true } }
-      )
-      expect(buildJobRequest(srt)).toMatchObject({
-        kind: 'translate',
-        options: { overwrite: true }
-      })
+    it('subtitle files send no output options', () => {
       expect(buildJobRequest(run({ type: 'file', path: '/a/x.srt' }))).not.toHaveProperty('options')
     })
   })

@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { OutputFolder } from '@renderer/components/files/output-folder'
 import { Mp4Notice } from '@renderer/components/media/mp4-notice'
 import { SimpleBatchRun } from '@renderer/components/jobs/simple-batch-run'
 import { StickyActions } from '@renderer/components/common/sticky-actions'
@@ -23,7 +22,6 @@ import {
   muxBatchReducer,
   muxCanGo,
   muxStepValid,
-  outputCollisions,
   type MuxBatchStep
 } from './mux-batch-state'
 import { MuxFilesStep } from './mux-files-step'
@@ -55,7 +53,6 @@ export function MuxBatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): 
   const valid = (s: MuxBatchStep): boolean => muxStepValid(s, view)
   const go = (s: MuxBatchStep): void => dispatch({ type: 'go', step: s })
   const included = view?.rows.filter((r) => r.include) ?? []
-  const collisions = view ? outputCollisions(view.rows, plan?.root ?? null, state.outputDir) : []
 
   const edit = (a: Parameters<typeof dispatch>[0]): void => {
     setFailure(null)
@@ -148,13 +145,6 @@ export function MuxBatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): 
             ) : null}
             {step === 'output' ? (
               <div className="grid gap-4">
-                <div className="grid gap-1.5">
-                  <span className="text-sm font-medium">{t('extractPage.output')}</span>
-                  <OutputFolder
-                    value={state.outputDir}
-                    onChange={(dir) => dispatch({ type: 'outputDir', dir })}
-                  />
-                </div>
                 <div className="grid gap-2">
                   <h3 className="text-sm font-medium">{t('muxPage.options')}</h3>
                   <label className="flex items-center gap-2.5 text-sm">
@@ -182,23 +172,6 @@ export function MuxBatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): 
                     }
                   />
                 </div>
-                {plan?.root && state.outputDir ? (
-                  <p className="text-xs text-muted-foreground">
-                    {t('batch.output.mirror', { root: plan.root })}
-                  </p>
-                ) : (
-                  <p className="text-xs text-muted-foreground">{t('muxBatch.output.next')}</p>
-                )}
-                {collisions.length ? (
-                  <div role="status" className="grid gap-1 text-xs text-warning">
-                    <p>{t('muxBatch.output.collision', { count: collisions.length })}</p>
-                    <ul className="grid gap-0.5 break-all text-muted-foreground">
-                      {collisions.slice(0, 5).map((c) => (
-                        <li key={c}>{c}</li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
                 <p className="text-xs text-muted-foreground">{t('muxBatch.output.space')}</p>
                 <p className="text-sm text-muted-foreground">
                   {t('muxBatch.output.review', {

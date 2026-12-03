@@ -306,10 +306,6 @@ describe('headless server', () => {
       ['files:inspect', { path: outsideSrt }],
       ['jobs:create', { kind: 'extract', source: outsideMkv, trackIds: [0] }],
       ['jobs:create', { kind: 'extract', source: escapeSymlink, trackIds: [0] }],
-      [
-        'jobs:create',
-        { kind: 'extract', source: inRootMkv, outputDir: join(dir, 'outside'), trackIds: [0] }
-      ],
       ['jobs:create', { kind: 'pipeline', source: inRootMkv, subtitle: { path: outsideSrt } }],
       ['jobs:start-preview', { kind: 'extract', source: outsideMkv, trackIds: [0] }],
       ['batches:plan', { kind: 'extract', source: { type: 'folder', path: join(dir, 'outside') } }],

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -152,7 +152,7 @@ describe('BatchService.plan', () => {
 })
 
 describe('BatchService.create', () => {
-  it('cria batch + jobs atomicamente, espelhando a estrutura na pasta de saída', async () => {
+  it('cria batch + jobs atomicamente; a saída fica ao lado de cada arquivo', async () => {
     const b = await svc.create({
       kind: 'pipeline',
       root: join(root, 'show'),
@@ -160,8 +160,7 @@ describe('BatchService.create', () => {
         { path: join(root, 'show', 'ep1.mkv'), trackIds: [3] },
         { path: join(root, 'show', 'S02', 'ep1.mkv'), trackIds: [2] }
       ],
-      presetId: 'p-test',
-      outputDir: out
+      presetId: 'p-test'
     })
     expect(b).toMatchObject({
       id: 'batch-1',
@@ -171,23 +170,22 @@ describe('BatchService.create', () => {
       state: 'active'
     })
     await until(() => runs.length === 1)
-    expect(runs[0].spec).toMatchObject({ trackId: 3, outputDir: out })
-    expect(existsSync(join(out, 'S02'))).toBe(true)
+    expect(runs[0].spec).toMatchObject({ trackId: 3, outputDir: join(root, 'show') })
     runs[0].resolve({ status: 'completed', result: { outputs: [], warnings: [] } })
     await until(() => runs.length === 2)
-    expect(runs[1].spec).toMatchObject({ trackId: 2, outputDir: join(out, 'S02') })
+    expect(runs[1].spec).toMatchObject({ trackId: 2, outputDir: join(root, 'show', 'S02') })
   })
 
-  it('repassa outputMode (e o legado alsoWriteSubtitle) ao job do pipeline, e naming/overwrite ao extract', async () => {
+  it('repassa outputMode (e o legado alsoWriteSubtitle) ao job do pipeline, e naming ao extract', async () => {
     await svc.create({
       kind: 'pipeline',
       root: null,
       items: [{ path: join(root, 'show', 'ep1.mkv'), trackIds: [3] }],
       presetId: 'p-test',
-      options: { outputMode: 'subtitle', overwrite: true }
+      options: { outputMode: 'subtitle' }
     })
     await until(() => runs.length === 1)
-    expect(runs[0].spec).toMatchObject({ outputMode: 'subtitle', overwrite: true })
+    expect(runs[0].spec).toMatchObject({ outputMode: 'subtitle' })
     runs[0].resolve({ status: 'completed', result: { outputs: [], warnings: [] } })
 
     await svc.create({
@@ -211,7 +209,7 @@ describe('BatchService.create', () => {
     expect(runs[2].spec).toMatchObject({ kind: 'extract', naming: 'player' })
   })
 
-  it('sem outputDir: saída ao lado de cada arquivo; arquivos avulsos ficam sem nome', async () => {
+  it('saída ao lado de cada arquivo; arquivos avulsos ficam sem nome', async () => {
     const b = await svc.create({
       kind: 'extract',
       root: null,
@@ -228,19 +226,7 @@ describe('BatchService.create', () => {
     })
   })
 
-  it('item fora da pasta raiz ou inválido: nada é criado', async () => {
-    await expect(
-      svc.create({
-        kind: 'pipeline',
-        root: join(root, 'show', 'S02'),
-        items: [
-          { path: join(root, 'show', 'S02', 'ep1.mkv'), trackIds: [3] },
-          { path: join(root, 'show', 'ep1.mkv'), trackIds: [3] }
-        ],
-        presetId: 'p-test',
-        outputDir: out
-      })
-    ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  it('item inválido: nada é criado', async () => {
     await expect(
       svc.create({
         kind: 'pipeline',
@@ -622,7 +608,7 @@ describe('BatchService: mux', () => {
     expect(plan.rejected).toEqual([{ path: show('notes.txt'), reason: 'extension' }])
   })
 
-  it('create: um job mux por MKV, opções do batch, FIFO, `und` aceito, estrutura espelhada', async () => {
+  it('create: um job mux por MKV, opções do batch, FIFO, `und` aceito, saída ao lado', async () => {
     const b = await svc.create({
       kind: 'mux',
       root: join(root, 'show'),
@@ -636,14 +622,13 @@ describe('BatchService: mux', () => {
           subtitles: [{ ...sub(show('ep1.en.srt'), 'pt-BR'), name: 'PT', default: true }]
         }
       ],
-      options: { keepOriginalSubtitles: false, setDefault: false },
-      outputDir: out
+      options: { keepOriginalSubtitles: false, setDefault: false }
     })
     expect(b).toMatchObject({ kind: 'mux', total: 2, state: 'active', name: 'show' })
     await until(() => runs.length === 1)
     expect(runs[0].spec).toMatchObject({
       kind: 'mux',
-      outputDir: out,
+      outputDir: join(root, 'show'),
       keepOriginalSubtitles: false,
       setDefault: false,
       subtitles: [
@@ -654,7 +639,7 @@ describe('BatchService: mux', () => {
     runs[0].resolve({ status: 'completed', result: { outputs: [], warnings: [] } })
     await until(() => runs.length === 2)
     expect(runs[1].spec).toMatchObject({
-      outputDir: join(out, 'S02'),
+      outputDir: join(root, 'show', 'S02'),
       subtitles: [{ language: 'pt-BR', name: 'PT', default: true }]
     })
   })

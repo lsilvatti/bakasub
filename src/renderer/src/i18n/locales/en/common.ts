@@ -289,18 +289,15 @@ export const common = {
       notesPlaceholder: 'e.g. Frieren is an elf mage. Keep honorifics like -san.'
     },
     output: {
-      heading: 'Where to save',
-      folder: 'Output folder',
-      nextToSource: 'Next to the source file',
-      choose: 'Choose folder',
-      reset: 'Use the video folder',
+      heading: 'Output',
       setDefault: 'Make the translated subtitle the default track',
       keepOriginal: 'Keep the original subtitles in the video',
       includeOriginal: 'Also add the original subtitle to the video',
       mode: {
         label: 'What to save',
-        mux: 'Embed in a new video',
-        muxHint: 'The original video is not changed.',
+        mux: 'Embed in the video',
+        muxHint:
+          'Goes into the video file itself, with no copy. An MP4 is saved as an MKV next to it.',
         subtitle: 'Subtitle file only',
         subtitleHint:
           'Just the subtitle file, next to the video, with no extra disk space. If it shares the video’s name and folder, players load it on their own (e.g. Episode.mkv and Episode.pt-BR.ass).',
@@ -312,16 +309,13 @@ export const common = {
         setDefault: 'translated subtitle is the default',
         keepOriginal: 'keeps the original subtitles',
         includeOriginal: 'adds the original subtitle',
-        overwrite: 'replaces existing files',
         none: 'None selected'
       },
       previewLabel: 'Files that will be written',
       preview_one: 'Will be saved as',
       preview_other: 'Will be saved as',
       previewExample: 'Example, from the first file',
-      overwrite: 'Replace files that already exist',
-      overwriteOff: 'If a file with that name exists, the new one is saved as “name (2)”.',
-      overwriteOn: 'Files with the same name are replaced, except the source file.'
+      replaces: 'A file with the same name is replaced.'
     }
   },
   cleanup: {
@@ -485,8 +479,7 @@ export const common = {
       noMedia: 'No TMDB title, so only the notes go as context. Pick one in Titles.'
     },
     output: {
-      heading: 'Where to save',
-      mirror: 'The subfolders of {{root}} are recreated inside the output folder.',
+      heading: 'Output',
       review: 'Review'
     },
     summary: {
@@ -503,7 +496,6 @@ export const common = {
       language: 'Into',
       output: 'Output',
       write: 'Write',
-      nextToEach: 'Next to each file',
       included_one: '{{count, number}} included',
       included_other: '{{count, number}} included',
       includedOut_one: '{{count, number}} included · {{out, number}} out',
@@ -1363,7 +1355,6 @@ export const common = {
     body: 'Save subtitle tracks from a video as separate files, without translating.',
     video: 'Video',
     tracks: 'Tracks to save',
-    output: 'Output folder',
     start: 'Extract',
     another: 'Extract from another video',
     naming: {
@@ -1396,8 +1387,7 @@ export const common = {
       count_other: '{{selected, number}} of {{count, number}} tracks'
     },
     output: {
-      heading: 'Where to save',
-      next: 'Without an output folder, each file is saved next to its video.',
+      heading: 'Output',
       review_one: '{{count, number}} track from {{fileText}} will be saved.',
       review_other: '{{count, number}} tracks from {{fileText}} will be saved.'
     },
@@ -1458,9 +1448,9 @@ export const common = {
       pickVideo: 'Choose the video',
       ignore: 'Ignore',
       restore: 'Restore',
-      videos_one: '{{count, number}} video will be created',
-      videos_other: '{{count, number}} videos will be created',
-      noneIncluded: 'No video with subtitles to create.',
+      videos_one: '{{count, number}} video will get subtitles',
+      videos_other: '{{count, number}} videos will get subtitles',
+      noneIncluded: 'No video with subtitles.',
       count_one: '{{count, number}} subtitle',
       count_other: '{{count, number}} subtitles',
       max: 'Over 32 subtitles',
@@ -1474,24 +1464,20 @@ export const common = {
       blocked_other: 'Resolve {{count, number}} subtitles to continue.'
     },
     output: {
-      heading: 'Where to save',
-      next: 'Without an output folder, each new video is saved next to its original.',
-      collision_one:
-        '{{count, number}} name repeats in the output folder. The later ones get a number:',
-      collision_other:
-        '{{count, number}} names repeat in the output folder. The later ones get a number:',
-      space: 'Each video is copied in full. You need free space about the size of all of them.',
+      heading: 'Output',
+      space:
+        'Each video is rewritten before it replaces the original, so you need free space about its size.',
       subs_one: '{{count, number}} subtitle',
       subs_other: '{{count, number}} subtitles',
-      review_one: '{{count, number}} video with {{subText}} will be created.',
-      review_other: '{{count, number}} videos with {{subText}} will be created.'
+      review_one: '{{count, number}} video will get {{subText}}.',
+      review_other: '{{count, number}} videos will get {{subText}}.'
     },
     error: {
       item: 'The batch was not created. Fix {{file}}.',
       fix: 'Go to the pairing'
     },
-    start_one: 'Create {{count, number}} video',
-    start_other: 'Create {{count, number}} videos',
+    start_one: 'Embed in {{count, number}} video',
+    start_other: 'Embed in {{count, number}} videos',
     starting: 'Starting…',
     run: {
       running: 'Muxing…',
@@ -1514,7 +1500,7 @@ export const common = {
     }
   },
   muxPage: {
-    body: 'Add subtitles to a video. The result is a copy, and the original is not changed.',
+    body: 'Add subtitles to a video. The new tracks go into the video file itself.',
     video: 'Video',
     subtitles: 'Subtitles to add',
     add: 'Add subtitle files',
@@ -1529,7 +1515,7 @@ export const common = {
     options: 'Options',
     setDefault: 'Make the chosen default the only default subtitle',
     keepOriginal: 'Keep the subtitles already in the video',
-    start: 'Create video',
+    start: 'Embed subtitles',
     another: 'Mux another video',
     max: 'At most 32 subtitles.'
   },

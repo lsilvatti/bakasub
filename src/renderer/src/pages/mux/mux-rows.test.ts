@@ -24,11 +24,7 @@ describe('mux rows', () => {
       i === 1 ? { ...r, name: ' Español ' } : r
     )
     expect(
-      buildMuxRequest('/v.mkv', rows, {
-        outputDir: null,
-        setDefault: true,
-        keepOriginalSubtitles: false
-      })
+      buildMuxRequest('/v.mkv', rows, { setDefault: true, keepOriginalSubtitles: false })
     ).toEqual({
       kind: 'mux',
       source: '/v.mkv',

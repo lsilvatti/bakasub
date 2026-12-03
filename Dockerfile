@@ -68,7 +68,7 @@ ENV NODE_ENV=production \
 # /config holds the vault master key (master_key) and the web access settings (auth.json),
 # both generated on first boot. Kept apart from /data so a copy of the database alone reveals
 # no saved API key.
-# Every other folder mounted into the container (e.g. /media, /output) is offered in the web UI.
+# Every other folder mounted into the container (e.g. /media) is offered in the web UI.
 VOLUME ["/data", "/config"]
 
 EXPOSE 8080

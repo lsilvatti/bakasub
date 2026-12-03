@@ -4,6 +4,7 @@ import { useModels } from '@renderer/data/models'
 import { episodeCode } from '@renderer/lib/episode'
 import type { ExistingTarget } from '@renderer/lib/existing-subtitle'
 import { languageName } from '@renderer/lib/languages'
+import { outputFolder } from '@renderer/lib/output-names'
 import { presetLabel } from '@renderer/lib/preset-labels'
 import { SummaryList } from './summary-list'
 import type { SummaryRow } from './summary-rows'
@@ -94,7 +95,7 @@ export function WizardSummary({
     {
       step: 'output',
       label: t('translate.summary.output'),
-      value: state.outputDir ?? t('translate.output.nextToSource'),
+      value: state.file ? outputFolder(state.file.path) : null,
       detail: outputNames.join(' · '),
       mono: true
     }

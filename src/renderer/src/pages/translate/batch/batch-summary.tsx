@@ -109,12 +109,7 @@ export function BatchSummary({
             value: t(`translate.output.mode.${o?.outputMode ?? prefs.mode}`)
           }
         ]
-      : []),
-    {
-      step: 'output',
-      label: t('batch.summary.output'),
-      value: o?.outputDir ?? t('batch.summary.nextToEach')
-    }
+      : [])
   ]
 
   return (

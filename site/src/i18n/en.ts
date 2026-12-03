@@ -131,7 +131,7 @@ export const en = {
     'The lines go to the OpenRouter model you chose, with neighboring lines as context. Lines already in the cache are not sent again.',
   'pipeline.remux.title': 'Mux',
   'pipeline.remux.body':
-    'Embed the translated track in a new MKV, keeping the other tracks and the attached fonts. Or just save the subtitle file.',
+    'Embed the translated track in the MKV itself, keeping the other tracks and the attached fonts. Or just save the subtitle file.',
   'pipeline.stepLabel': 'Step',
   'privacy.title': 'Runs on your computer',
   'privacy.account.title': 'No account',

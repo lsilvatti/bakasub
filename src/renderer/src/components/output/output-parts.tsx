@@ -1,6 +1,5 @@
 import { FileText, FolderOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Checkbox } from '@renderer/components/ui/checkbox'
 import { FileName } from '@renderer/components/common/file-name'
 import { cn } from '@renderer/lib/utils'
 
@@ -44,29 +43,10 @@ export function RadioChoice<T extends string>({
   )
 }
 
-/** "Replace an existing file" instead of the default ` (2)` suffix. */
-export function OverwriteOption({
-  value,
-  onChange
-}: {
-  value: boolean
-  onChange: (v: boolean) => void
-}): React.JSX.Element {
-  const { t } = useTranslation()
-  return (
-    <div className="grid gap-1">
-      <label className="flex items-center gap-2.5 text-sm">
-        <Checkbox checked={value} onCheckedChange={(v) => onChange(v === true)} />
-        {t('translate.output.overwrite')}
-      </label>
-      <p className="pl-6.5 text-xs text-muted-foreground">
-        {value ? t('translate.output.overwriteOn') : t('translate.output.overwriteOff')}
-      </p>
-    </div>
-  )
-}
-
-/** File name(s) the job will write and where. `example`: a batch shows the first file only. */
+/**
+ * File name(s) the job will write and where: always next to the source, replacing a file with the
+ * same name. `example`: a batch shows the first file only.
+ */
 export function NamePreview({
   names,
   folder,
@@ -80,7 +60,7 @@ export function NamePreview({
   example?: boolean
   warning?: string | null
   className?: string
-  /** Folder controls, shown under the path. */
+  /** Shown under the path. */
   children?: React.ReactNode
 }): React.JSX.Element | null {
   const { t } = useTranslation()
@@ -107,6 +87,7 @@ export function NamePreview({
         <FolderOpen className="size-3.5 shrink-0" />
         <FileName text={folder} className="min-w-0" />
       </span>
+      <span className="text-xs text-muted-foreground">{t('translate.output.replaces')}</span>
       {children}
       {warning ? <span className="text-xs text-warning">{warning}</span> : null}
     </section>

@@ -118,13 +118,15 @@ describe('extract batch validation', () => {
 })
 
 describe('extract batch reducer', () => {
-  it('a new source clears the edits but keeps the output folder', () => {
-    let s = extractBatchReducer(initialExtractBatch, { type: 'outputDir', dir: '/out' })
-    s = extractBatchReducer(s, { type: 'edit', edits: { '/a/x.mkv': { include: false } } })
+  it('a new source clears the edits', () => {
+    let s = extractBatchReducer(initialExtractBatch, {
+      type: 'edit',
+      edits: { '/a/x.mkv': { include: false } }
+    })
     s = extractBatchReducer(s, { type: 'go', step: 'tracks' })
     expect(s.furthest).toBe(1)
     s = extractBatchReducer(s, { type: 'source', source: { type: 'files', paths: ['/b.mkv'] } })
-    expect(s).toMatchObject({ step: 'files', furthest: 0, edits: {}, outputDir: '/out' })
+    expect(s).toMatchObject({ step: 'files', furthest: 0, edits: {} })
     expect(extractBatchReducer(s, { type: 'reset' })).toBe(initialExtractBatch)
   })
 
@@ -140,9 +142,9 @@ describe('extract batch reducer', () => {
 })
 
 describe('extract batch request', () => {
-  it('included files in plan order with their tracks; root and outputDir only when set', () => {
+  it('included files in plan order with their tracks', () => {
     const rows = buildRows(plan, { '/a/s01.mkv': { trackIds: [3] } })
-    expect(buildExtractRequest(plan, rows, null, 'player')).toEqual({
+    expect(buildExtractRequest(plan, rows, 'player')).toEqual({
       kind: 'extract',
       root: '/a',
       items: [
@@ -151,10 +153,7 @@ describe('extract batch request', () => {
       ],
       options: { extractNaming: 'player' }
     })
-    expect(buildExtractRequest({ ...plan, root: null }, rows, '/out')).toMatchObject({
-      root: null,
-      outputDir: '/out'
-    })
+    expect(buildExtractRequest({ ...plan, root: null }, rows)).toMatchObject({ root: null })
   })
 
   it('"item N: …" points at the Nth included file (0-based)', () => {
@@ -183,21 +182,14 @@ describe('extract counts', () => {
 })
 
 describe('extract naming', () => {
-  it('the request carries the naming and overwrite only when on', () => {
+  it('the request carries the naming', () => {
     const rows = buildRows(plan, {})
-    expect(buildExtractRequest(plan, rows, null, 'track').options).toEqual({
-      extractNaming: 'track'
-    })
-    expect(buildExtractRequest(plan, rows, null, 'player', true).options).toEqual({
-      extractNaming: 'player',
-      overwrite: true
-    })
+    expect(buildExtractRequest(plan, rows, 'track').options).toEqual({ extractNaming: 'track' })
   })
 
-  it('the reducer keeps naming and overwrite when the files change', () => {
+  it('the reducer keeps the naming when the files change', () => {
     let s = extractBatchReducer(initialExtractBatch, { type: 'naming', naming: 'track' })
-    s = extractBatchReducer(s, { type: 'overwrite', overwrite: true })
     s = extractBatchReducer(s, { type: 'source', source: { type: 'files', paths: ['/a/x.mkv'] } })
-    expect(s).toMatchObject({ naming: 'track', overwrite: true })
+    expect(s).toMatchObject({ naming: 'track' })
   })
 })
