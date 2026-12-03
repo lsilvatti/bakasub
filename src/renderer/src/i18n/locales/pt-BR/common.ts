@@ -168,6 +168,15 @@ export const common: LocaleShape<typeof en> = {
       installing: 'Instalando…',
       declined: 'Instalação cancelada. Você pode instalar depois em Configurações.',
       offline: 'A lista de ferramentas não foi atualizada. Sem conexão, a instalação pode falhar.',
+      confirm: {
+        title: 'Baixar as ferramentas de vídeo?',
+        body: 'Cada arquivo tem o SHA-256 conferido antes de ser instalado.',
+        tool: 'Ferramenta',
+        version: 'Versão',
+        from: 'Origem',
+        folder: 'Instaladas em',
+        accept: 'Baixar e instalar'
+      },
       phase: {
         downloading: 'Baixando',
         extracting: 'Descompactando',
@@ -1579,7 +1588,7 @@ export const common: LocaleShape<typeof en> = {
       requiredAlways: 'Sempre',
       requiredExceptLocal: 'Exceto na rede local',
       localProxyHint:
-        'Atrás de um proxy reverso, defina BAKASUB_TRUST_PROXY, senão todo visitante conta como local.',
+        'Não é seguro atrás de um proxy reverso, a menos que ele esteja em BAKASUB_TRUST_PROXY.',
       newPassword: 'Nova senha',
       keepPassword: 'Deixe em branco para manter a senha atual.',
       passwordHint: 'Pelo menos {{min, number}} caracteres.',

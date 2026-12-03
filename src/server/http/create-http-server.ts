@@ -34,8 +34,9 @@ export interface HttpServerOptions {
   auth?: AuthOptions
   heartbeatMs?: number
   /**
-   * `BAKASUB_TRUST_PROXY`: proxies whose `X-Forwarded-For` sets `req.ip` (rate limiting).
-   * Empty = trust none, `req.ip` is the socket peer.
+   * `BAKASUB_TRUST_PROXY`: proxies whose `X-Forwarded-For` sets `req.ip` (rate limiting, local
+   * network check). Empty = trust none, `req.ip` is the socket peer, and a forwarding header
+   * turns the local network exception off (`registerAuth`).
    */
   trustProxy?: string[]
   /**
@@ -134,7 +135,7 @@ export function createHttpServer(o: HttpServerOptions): FastifyInstance {
 
   const api = app.withTypeProvider<ZodTypeProvider>()
 
-  if (o.auth) registerAuth(app, o.auth)
+  if (o.auth) registerAuth(app, o.auth, { trustProxy: o.trustProxy, log: o.log })
 
   api.get('/healthz', { config: { auth: 'public' } }, () => ({
     status: 'ok' as const,

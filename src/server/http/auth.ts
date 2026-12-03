@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
+import type { ScopedLogger } from '../../main/logging/logger'
 import type { IpcError, IpcResult } from '../../shared/ipc-contract'
 import {
   AUTH_CONFIG_PATH,
@@ -14,7 +15,7 @@ import {
 } from '../../shared/web-api'
 import { AuthConfigError, type AuthUpdate } from './auth-config'
 import { parseCookies, serializeCookie } from './cookies'
-import { isLocalAddress } from './local-address'
+import { createAddressMatcher, isLocalAddress } from './local-address'
 import { timingSafeEqualText } from './secret-compare'
 import { SignedSessions } from './session-token'
 
@@ -99,10 +100,24 @@ export interface AuthOptions {
   now?: () => number
 }
 
+/** What `registerAuth` takes from the HTTP server it is installed on. */
+export interface AuthTransport {
+  /** `BAKASUB_TRUST_PROXY` entries, the same list Fastify uses to set `req.ip`. */
+  trustProxy?: readonly string[]
+  log?: Pick<ScopedLogger, 'warn'>
+}
+
 const failure = (code: IpcError['code'], message: string): IpcResult<never> => ({
   ok: false,
   error: { code, message }
 })
+
+const FORWARDING_HEADERS = ['x-forwarded-for', 'forwarded', 'x-real-ip'] as const
+
+const PROXY_WARNING =
+  'A request arrived through a proxy that BAKASUB_TRUST_PROXY does not list: "Except on the ' +
+  'local network" is ignored for it and the sign-in is asked. If a reverse proxy is in front ' +
+  'of BakaSub, set BAKASUB_TRUST_PROXY to its IP or Docker network (e.g. 172.18.0.0/16).'
 
 function forwardedProto(req: FastifyRequest): 'http' | 'https' {
   const raw = req.headers['x-forwarded-proto']
@@ -179,8 +194,14 @@ const configBody = z.object({
  * (user and password), optionally not asked from local addresses. Until someone finishes setup,
  * only the public routes answer.
  */
-export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
+export function registerAuth(
+  app: FastifyInstance,
+  opts: AuthOptions,
+  transport: AuthTransport = {}
+): void {
   const { access } = opts
+  const trustedProxy = createAddressMatcher(transport.trustProxy)
+  let proxyWarned = false
   const sessions = new SignedSessions(
     { secret: () => access.sessionSecret, stamp: () => access.credentialStamp() },
     { ttlMs: opts.sessionTtlMs, now: opts.now }
@@ -215,12 +236,32 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
   const sessionCookie = (req: FastifyRequest): string | undefined =>
     parseCookies(req.headers.cookie)[SESSION_COOKIE]
 
+  /**
+   * Is the client on the local network? Fail-closed behind a proxy: a forwarding header from a
+   * peer outside `BAKASUB_TRUST_PROXY` means `req.ip` is the proxy's (private) address, not the
+   * visitor's; a trusted peer must say who the client is through `X-Forwarded-For` (the only
+   * header Fastify reads into `req.ip`).
+   */
+  const fromLocalNetwork = (req: FastifyRequest): boolean => {
+    const forwarded = FORWARDING_HEADERS.some((h) => req.headers[h] !== undefined)
+    if (!forwarded) return isLocalAddress(req.ip)
+    if (!trustedProxy(req.socket.remoteAddress)) {
+      if (!proxyWarned) {
+        proxyWarned = true
+        transport.log?.warn(PROXY_WARNING)
+      }
+      return false
+    }
+    if (req.headers['x-forwarded-for'] === undefined) return false
+    return isLocalAddress(req.ip)
+  }
+
   /** May this browser use the UI right now? */
   const allowed = (req: FastifyRequest): boolean => {
     const settings = access.settings()
     if (!settings) return false
     if (settings.method === 'none') return true
-    if (settings.required === 'disabledForLocalAddresses' && isLocalAddress(req.ip)) return true
+    if (settings.required === 'disabledForLocalAddresses' && fromLocalNetwork(req)) return true
     return sessions.verify(sessionCookie(req))
   }
 

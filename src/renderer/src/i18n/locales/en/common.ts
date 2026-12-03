@@ -165,6 +165,15 @@ export const common = {
       installing: 'Installing…',
       declined: 'Installation cancelled. You can install the tools later in Settings.',
       offline: 'The tool list could not be updated. Installing may fail while you are offline.',
+      confirm: {
+        title: 'Download video tools?',
+        body: 'Each file is checked against its SHA-256 before it is installed.',
+        tool: 'Tool',
+        version: 'Version',
+        from: 'From',
+        folder: 'Installed in',
+        accept: 'Download and install'
+      },
       phase: {
         downloading: 'Downloading',
         extracting: 'Unpacking',
@@ -1572,7 +1581,7 @@ export const common = {
       requiredAlways: 'Always',
       requiredExceptLocal: 'Except on the local network',
       localProxyHint:
-        'Behind a reverse proxy, set BAKASUB_TRUST_PROXY, or every visitor counts as local.',
+        'Not safe behind a reverse proxy unless BAKASUB_TRUST_PROXY lists it.',
       newPassword: 'New password',
       keepPassword: 'Leave empty to keep the current password.',
       passwordHint: 'At least {{min, number}} characters.',

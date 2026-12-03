@@ -55,7 +55,15 @@ docker run -d \
 
 ### Reverse proxy & TLS
 
-BakaSub serves plain HTTP. When exposing the server outside `localhost` or over the internet, place a TLS-terminating reverse proxy (Caddy, Nginx, Traefik) in front of it, forward `Host` and `X-Forwarded-Proto: https`, and disable buffering on `/api/events` (SSE). If the proxy serves a public domain, add it to `BAKASUB_ALLOWED_HOSTS` (for example `bakasub.example.com`): the server only answers to IPs, `localhost` and home names, which blocks DNS rebinding. Set `BAKASUB_TRUST_PROXY` to the proxy's IP or Docker network (for example `172.18.0.0/16`): otherwise every visitor shares the proxy's address, a few wrong logins lock everyone out for 5 minutes, and with **Except on the local network** every visitor counts as local (the proxy's address is private) and skips the sign-in. See [server.md](./server.md#reverse-proxy--tls-recommendation).
+BakaSub serves plain HTTP. When exposing the server outside `localhost` or over the internet, place a TLS-terminating reverse proxy (Caddy, Nginx, Traefik) in front of it, forward `Host` and `X-Forwarded-Proto: https`, and disable buffering on `/api/events` (SSE). If the proxy serves a public domain, add it to `BAKASUB_ALLOWED_HOSTS` (for example `bakasub.example.com`): the server only answers to IPs, `localhost` and home names, which blocks DNS rebinding. Set `BAKASUB_TRUST_PROXY` to the proxy's IP or Docker network (for example `172.18.0.0/16`): otherwise every visitor shares the proxy's address, a few wrong logins lock everyone out for 5 minutes, and **Except on the local network** is ignored for proxied requests (everyone is asked to sign in, and the log explains why).
+
+**Except on the local network** trusts the address the connection comes from, so it is only as reliable as that address. BakaSub turns it off for a request that carries `X-Forwarded-For`, `Forwarded` or `X-Real-IP` from a peer that `BAKASUB_TRUST_PROXY` does not list, but some setups hide the real client without any such header, and then every visitor looks local:
+
+- **Rootless Docker and Podman** (rootlesskit/slirp4netns port forwarding) do not keep the client's IP: connections arrive from the network gateway or `10.0.2.2`.
+- **IPv6 to a published port** goes through `docker-proxy`, which connects from the bridge gateway (for example `172.17.0.1`).
+- **A proxy that sends no forwarding header** (a plain TCP or TLS passthrough) looks like the proxy itself.
+
+In those setups choose **Always**. See [server.md](./server.md#reverse-proxy--tls-recommendation).
 
 ### Hardening
 

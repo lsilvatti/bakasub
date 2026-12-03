@@ -22,6 +22,7 @@ function buildServer(
     now?: () => number
     loginRateLimit?: { maxAttempts: number; windowMs: number }
     allowedHosts?: string[]
+    trustProxy?: string[]
   } = {}
 ): FastifyInstance {
   const operations = new OperationRegistry([defineOperation('jobs:list', { handle: () => [] })])
@@ -32,6 +33,7 @@ function buildServer(
     log,
     context: () => ({ files: headlessFilePicker }),
     allowedHosts: opts.allowedHosts,
+    trustProxy: opts.trustProxy,
     auth: {
       access: opts.access ?? memoryAccess(),
       getReadApiKey: async () =>
@@ -504,6 +506,63 @@ describe('access settings', () => {
     expect(await call('127.0.0.1')).toBe(200)
     expect(await call(REMOTE)).toBe(401)
     await app.close()
+  })
+
+  describe('local exception behind a reverse proxy', () => {
+    const localOnly = (): AuthAccess =>
+      memoryAccess({
+        method: 'forms',
+        required: 'disabledForLocalAddresses',
+        username: 'admin',
+        password: 'password123'
+      })
+    const call = (
+      app: FastifyInstance,
+      remoteAddress: string,
+      headers: Record<string, string> = {}
+    ): Promise<number> =>
+      app
+        .inject({ method: 'POST', url: '/api/invoke/jobs:list', remoteAddress, headers })
+        .then((r) => r.statusCode)
+
+    it('asks an untrusted proxy for a session and warns once', async () => {
+      log.warn.mockClear()
+      const app = buildServer({ access: localOnly() })
+      expect(await call(app, '172.18.0.5', { 'x-forwarded-for': REMOTE })).toBe(401)
+      expect(await call(app, '172.18.0.5', { forwarded: `for=${REMOTE}` })).toBe(401)
+      expect(await call(app, '172.18.0.5', { 'x-real-ip': REMOTE })).toBe(401)
+      expect(await call(app, '172.18.0.5')).toBe(200)
+      const warnings = log.warn.mock.calls.filter(([m]) =>
+        String(m).includes('BAKASUB_TRUST_PROXY')
+      )
+      expect(warnings).toHaveLength(1)
+      await app.close()
+    })
+
+    it('decides on the forwarded address when the proxy is trusted', async () => {
+      const app = buildServer({ access: localOnly(), trustProxy: ['172.18.0.0/16'] })
+      expect(await call(app, '172.18.0.5', { 'x-forwarded-for': REMOTE })).toBe(401)
+      expect(await call(app, '172.18.0.5', { 'x-forwarded-for': '192.168.1.20' })).toBe(200)
+      // A trusted proxy that does not say who the client is (no X-Forwarded-For).
+      expect(await call(app, '172.18.0.5', { 'x-real-ip': '192.168.1.20' })).toBe(401)
+      // A proxy outside the trusted range is still not believed.
+      expect(await call(app, '10.0.0.9', { 'x-forwarded-for': '192.168.1.20' })).toBe(401)
+      await app.close()
+    })
+
+    it('keeps sessions working behind any proxy', async () => {
+      const app = buildServer({ access: localOnly() })
+      const login = await app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        payload: CREDENTIALS,
+        remoteAddress: '172.18.0.5',
+        headers: { 'x-forwarded-for': REMOTE }
+      })
+      const cookie = sessionCookieFrom(login)
+      expect(await call(app, '172.18.0.5', { 'x-forwarded-for': REMOTE, cookie })).toBe(200)
+      await app.close()
+    })
   })
 
   it('shows the settings to the UI only, never to the read-only key', async () => {
