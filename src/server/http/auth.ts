@@ -6,6 +6,7 @@ import type { IpcError, IpcResult } from '../../shared/ipc-contract'
 import {
   AUTH_CONFIG_PATH,
   AUTH_LOGIN_PATH,
+  AUTH_LOGOUT_ALL_PATH,
   AUTH_LOGOUT_PATH,
   AUTH_PASSWORD_MIN_LENGTH,
   AUTH_SESSION_PATH,
@@ -88,6 +89,10 @@ export interface AuthAccess {
   settings(): AuthSettings | null
   readonly sessionSecret: string
   credentialStamp(): string
+  /** Epoch ms: session cookies issued before it are refused (`0` = none). */
+  sessionsNotBefore(): number
+  /** Saves `at` as the new `sessionsNotBefore`, so it survives a restart. */
+  signOutEverywhere(at: number): Promise<void>
   update(u: AuthUpdate): Promise<void>
   verify(username: string, password: string): Promise<boolean>
 }
@@ -213,7 +218,11 @@ export function registerAuth(
   const trustedProxy = createAddressMatcher(transport.trustProxy)
   let proxyWarned = false
   const sessions = new SignedSessions(
-    { secret: () => access.sessionSecret, stamp: () => access.credentialStamp() },
+    {
+      secret: () => access.sessionSecret,
+      stamp: () => access.credentialStamp(),
+      notBefore: () => access.sessionsNotBefore()
+    },
     { ttlMs: opts.sessionTtlMs, now: opts.now }
   )
   const loginLimiter = new AuthRateLimiter({
@@ -325,6 +334,11 @@ export function registerAuth(
 
     if (!allowed(req)) {
       return reply.status(401).send(failure('UNAUTHORIZED', 'Authentication required'))
+    }
+    // Sliding session: a cookie past half of its life is swapped for a fresh one.
+    if (access.settings()?.method === 'forms') {
+      const renewed = sessions.renewal(sessionCookie(req))
+      if (renewed) setSessionCookie(req, reply, renewed)
     }
   })
 
@@ -444,6 +458,17 @@ export function registerAuth(
     sessions.revoke(sessionCookie(req))
     setSessionCookie(req, reply, '')
     return reply.status(200).send({ ok: true, data: { authenticated: false } })
+  })
+
+  api.post(AUTH_LOGOUT_ALL_PATH, { config: { auth: 'ui' } }, async (req, reply) => {
+    reply.header('cache-control', 'no-store')
+    if (access.settings()?.method !== 'forms')
+      return reply.status(409).send(failure('INVALID_INPUT', 'Sign-in is not enabled'))
+    const now = opts.now?.() ?? Date.now()
+    await access.signOutEverywhere(now)
+    // Issued at `now`, not before it: whoever clicked stays signed in.
+    startSession(req, reply)
+    return reply.status(200).send({ ok: true, data: { authenticated: true } })
   })
 
   api.get(AUTH_CONFIG_PATH, { config: { auth: 'ui' } }, (_req, reply) => {

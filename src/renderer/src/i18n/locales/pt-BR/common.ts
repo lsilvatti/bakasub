@@ -1055,6 +1055,11 @@ export const common: LocaleShape<typeof en> = {
       accessSaving: 'Salvando…',
       accessSaved: 'Acesso salvo.',
       accessLoadError: 'Não foi possível carregar as configurações de acesso. Recarregue a página.',
+      signOutOthers: 'Desconectar os outros navegadores',
+      signOutOthersPending: 'Desconectando…',
+      signOutOthersHint:
+        'Encerra a sessão em todos os outros navegadores, mesmo depois de reiniciar o servidor. Este navegador continua conectado.',
+      signOutOthersDone: 'Outros navegadores desconectados.',
       dashboard: 'Chave de API para leitura',
       dashboardHint:
         'Acesso somente leitura para painéis como o Homepage. Não controla traduções nem configurações.',

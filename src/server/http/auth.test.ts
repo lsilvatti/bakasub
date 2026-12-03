@@ -1,10 +1,14 @@
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { createEventBus } from '../../main/events/event-bus'
 import { OperationRegistry } from '../../main/operations'
 import { defineOperation } from '../../main/operations/operation'
 import { headlessFilePicker } from '../platform/headless-ports'
 import { AuthRateLimiter, timingSafeEqualText, type AuthAccess } from './auth'
+import { AuthConfigStore } from './auth-config'
 import { memoryAccess } from './auth-test-support'
 import { createHttpServer } from './create-http-server'
 import { isLocalAddress } from './local-address'
@@ -81,13 +85,13 @@ describe('SignedSessions, AuthRateLimiter and local addresses', () => {
     let time = 1_000
     let stamp = 'a'
     const sessions = new SignedSessions(
-      { secret: () => 's'.repeat(32), stamp: () => stamp },
+      { secret: () => 's'.repeat(32), stamp: () => stamp, notBefore: () => 0 },
       { ttlMs: 5_000, now: () => time }
     )
     const sid = sessions.issue()
     expect(sessions.verify(sid)).toBe(true)
     expect(sessions.verify(`${sid.slice(0, -2)}xx`)).toBe(false)
-    expect(sessions.verify('v1.zzzz.nonce')).toBe(false)
+    expect(sessions.verify('v2.zzzz.nonce')).toBe(false)
     time = 6_000
     expect(sessions.verify(sid)).toBe(false)
 
@@ -98,6 +102,52 @@ describe('SignedSessions, AuthRateLimiter and local addresses', () => {
     const third = sessions.issue()
     stamp = 'b'
     expect(sessions.verify(third)).toBe(false)
+  })
+
+  it('refuses sessions issued before notBefore and the old v1 format', () => {
+    let time = 10_000
+    let notBefore = 0
+    const sessions = new SignedSessions(
+      { secret: () => 's'.repeat(32), stamp: () => 'a', notBefore: () => notBefore },
+      { ttlMs: 60_000, now: () => time }
+    )
+    const old = sessions.issue()
+    time = 20_000
+    notBefore = 20_000
+    expect(sessions.verify(old)).toBe(false)
+    // Issued in the same millisecond as "sign out everywhere": the caller's new session.
+    expect(sessions.verify(sessions.issue())).toBe(true)
+    const [, , nonce, signature] = old.split('.')
+    expect(sessions.verify(`v1.${(time + 1_000).toString(36)}.${nonce}.${signature}`)).toBe(false)
+  })
+
+  it('renews a session past half of its life, keeping it revocable', () => {
+    let time = 0
+    const sessions = new SignedSessions(
+      { secret: () => 's'.repeat(32), stamp: () => 'a', notBefore: () => 0 },
+      { ttlMs: 10_000, now: () => time }
+    )
+    const first = sessions.issue()
+    time = 4_999
+    expect(sessions.renewal(first)).toBeNull()
+    time = 5_000
+    const renewed = sessions.renewal(first)
+    expect(renewed).not.toBeNull()
+    expect(renewed).not.toBe(first)
+    expect(renewed?.split('.')[2]).toBe(first.split('.')[2])
+    time = 12_000
+    expect(sessions.verify(first)).toBe(false)
+    expect(sessions.verify(renewed ?? '')).toBe(true)
+    expect(sessions.renewal('v2.0.x.y')).toBeNull()
+
+    // Signing out with the older copy also refuses the renewed one.
+    const other = sessions.issue()
+    time = 17_000
+    const otherRenewed = sessions.renewal(other) ?? ''
+    sessions.revoke(other)
+    expect(sessions.verify(otherRenewed)).toBe(false)
+    time = 26_000
+    expect(sessions.verify(otherRenewed)).toBe(false)
   })
 
   it('treats loopback, private and link-local addresses as local', () => {
@@ -995,5 +1045,104 @@ describe('access settings', () => {
       })
       await app.close()
     })
+  })
+})
+
+describe('sign out everywhere and sliding sessions', () => {
+  const post = (app: FastifyInstance, cookie?: string): Promise<LightMyRequestResponse> =>
+    app.inject({
+      method: 'POST',
+      url: '/api/auth/logout-all',
+      remoteAddress: REMOTE,
+      headers: cookie ? { cookie } : {}
+    })
+  const invoke = (app: FastifyInstance, cookie: string): Promise<LightMyRequestResponse> =>
+    app.inject({
+      method: 'POST',
+      url: '/api/invoke/jobs:list',
+      remoteAddress: REMOTE,
+      headers: { cookie }
+    })
+
+  it('refuses older sessions after a restart and keeps the caller signed in', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bakasub-auth-'))
+    const file = join(dir, 'auth.json')
+    try {
+      let time = 1_000_000
+      const now = (): number => time
+      const { store } = await AuthConfigStore.open(file)
+      await store.update({ method: 'forms', required: 'enabled', ...CREDENTIALS })
+      const app = buildServer({ access: store, now })
+      const other = await signIn(app)
+      const mine = await signIn(app)
+      time += 1_000
+
+      expect((await post(app)).statusCode).toBe(401)
+      const res = await post(app, mine)
+      expect(res.statusCode).toBe(200)
+      expect(res.headers['cache-control']).toBe('no-store')
+      const fresh = sessionCookieFrom(res)
+      expect((await invoke(app, other)).statusCode).toBe(401)
+      expect((await invoke(app, mine)).statusCode).toBe(401)
+      expect((await invoke(app, fresh)).statusCode).toBe(200)
+      await app.close()
+
+      // Restart: a new store read from the file, a new server with empty memory.
+      const { store: reopened } = await AuthConfigStore.open(file)
+      expect(reopened.sessionsNotBefore()).toBe(time)
+      const restarted = buildServer({ access: reopened, now })
+      expect((await invoke(restarted, other)).statusCode).toBe(401)
+      expect((await invoke(restarted, mine)).statusCode).toBe(401)
+      expect((await invoke(restarted, fresh)).statusCode).toBe(200)
+      await restarted.close()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('is refused without sign-in and to the read-only API key', async () => {
+    const open = buildServer({
+      access: memoryAccess({ method: 'none', required: 'enabled', username: null })
+    })
+    expect((await post(open)).statusCode).toBe(409)
+    await open.close()
+
+    const app = buildServer()
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/auth/logout-all',
+      remoteAddress: REMOTE,
+      headers: { authorization: 'Bearer bsk_read_only_1234567890' }
+    })
+    expect(res.statusCode).toBe(403)
+    await app.close()
+  })
+
+  it('sends a new cookie once a session is past half of its 7 days', async () => {
+    const DAY = 24 * 60 * 60 * 1000
+    let time = 50 * DAY
+    const app = buildServer({ now: () => time })
+    const cookie = await signIn(app)
+    expect(
+      (await app.inject({ method: 'POST', url: '/api/auth/login', payload: CREDENTIALS })).headers[
+        'set-cookie'
+      ]
+    ).toContain('Max-Age=604800')
+
+    time += 3 * DAY
+    const young = await invoke(app, cookie)
+    expect(young.statusCode).toBe(200)
+    expect(young.headers['set-cookie']).toBeUndefined()
+
+    time += DAY
+    const old = await invoke(app, cookie)
+    expect(old.statusCode).toBe(200)
+    const renewed = sessionCookieFrom(old)
+    expect(renewed).not.toBe(cookie)
+
+    time += 4 * DAY
+    expect((await invoke(app, cookie)).statusCode).toBe(401)
+    expect((await invoke(app, renewed)).statusCode).toBe(200)
+    await app.close()
   })
 })

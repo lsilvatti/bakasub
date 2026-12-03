@@ -1051,6 +1051,11 @@ export const common = {
       accessSaving: 'Saving…',
       accessSaved: 'Access saved.',
       accessLoadError: 'Could not load the access settings. Reload the page.',
+      signOutOthers: 'Sign out other browsers',
+      signOutOthersPending: 'Signing out…',
+      signOutOthersHint:
+        'Ends the session on every other browser, even after a restart. This browser stays signed in.',
+      signOutOthersDone: 'Other browsers signed out.',
       dashboard: 'Dashboard API key',
       dashboardHint:
         'Read-only access for dashboards such as Homepage. Does not control translations or settings.',

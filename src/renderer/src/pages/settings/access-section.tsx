@@ -1,7 +1,13 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@renderer/components/ui/button'
+import { errorMessage } from '@renderer/i18n/error-message'
 import { AccessForm } from '@renderer/web/access-form'
-import { useAccessConfig, useSaveAccessConfig } from '@renderer/web/access-config'
+import {
+  useAccessConfig,
+  useSaveAccessConfig,
+  useSignOutEverywhere
+} from '@renderer/web/access-config'
 
 /** Web UI only: how browsers sign in (no sign-in, or user and password). */
 export function AccessSection(): React.JSX.Element {
@@ -45,6 +51,42 @@ export function AccessSection(): React.JSX.Element {
           {t('settings.keys.accessLoadError')}
         </p>
       ) : null}
+      {settings?.method === 'forms' ? <SignOutEverywhere /> : null}
     </section>
+  )
+}
+
+/** Sign-in on: ends every other browser's session (also after a restart); this one stays in. */
+function SignOutEverywhere(): React.JSX.Element {
+  const { t } = useTranslation()
+  const signOut = useSignOutEverywhere()
+
+  return (
+    <div className="mt-2 grid gap-2">
+      <p className="text-xs text-muted-foreground">{t('settings.keys.signOutOthersHint')}</p>
+      <div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={signOut.isPending}
+          onClick={() => signOut.mutate()}
+        >
+          {signOut.isPending
+            ? t('settings.keys.signOutOthersPending')
+            : t('settings.keys.signOutOthers')}
+        </Button>
+      </div>
+      {signOut.isSuccess ? (
+        <p role="status" className="text-xs text-muted-foreground">
+          {t('settings.keys.signOutOthersDone')}
+        </p>
+      ) : null}
+      {signOut.error ? (
+        <p role="alert" className="text-xs text-destructive">
+          {errorMessage(signOut.error)}
+        </p>
+      ) : null}
+    </div>
   )
 }
