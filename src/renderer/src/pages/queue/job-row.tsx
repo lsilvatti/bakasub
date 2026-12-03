@@ -14,7 +14,7 @@ import { costOf, elapsedMs, formatElapsed, fractionOf, linesOf, UNKNOWN } from '
 import { displayStatus } from '@renderer/lib/job-status'
 
 function TimeCell({ job }: { job: Job }): React.JSX.Element {
-  const now = useNow(job.status === 'running')
+  const now = useNow(displayStatus(job) === 'running')
   const ms = elapsedMs(job, now)
   return <>{ms === null ? UNKNOWN : formatElapsed(ms)}</>
 }

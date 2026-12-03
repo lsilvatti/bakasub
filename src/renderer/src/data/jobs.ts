@@ -191,7 +191,8 @@ export function applyJobProgress(qc: QueryClient, e: JobProgressEvent): boolean 
     ...j,
     status: e.status,
     step: e.progress.step,
-    progress: e.progress
+    progress: e.progress,
+    ...(e.startedAt ? { startedAt: e.startedAt } : {})
   })
   let found = false
   qc.setQueryData<Job[]>(qk.jobs.list(), (list) =>

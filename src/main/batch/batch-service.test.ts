@@ -528,7 +528,7 @@ describe('BatchService: obras (groups)', () => {
     })
 
   it('cada obra substitui os padrões do batch; mídia e episódio só vêm da obra', async () => {
-    await withGroups().create({
+    const created = await withGroups().create({
       kind: 'pipeline',
       root: null,
       presetId: 'p-test',
@@ -544,6 +544,8 @@ describe('BatchService: obras (groups)', () => {
         { path: join(root, 'show', 'S02', 'ep1.mkv'), trackIds: [3] }
       ]
     })
+    // Só as obras do TMDB dão nome ao batch.
+    expect(created.works).toEqual(['Show'])
     const specs = (await jobs.list()).map((j) => j.source)
     expect(specs).toHaveLength(3)
     await until(() => runs.length === 1)

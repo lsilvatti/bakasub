@@ -455,9 +455,19 @@ export class BatchService {
       createdAt: r.createdAt.toISOString(),
       total,
       counts,
-      state: active ? 'active' : 'finished'
+      state: active ? 'active' : 'finished',
+      ...worksOf(r.options)
     }
   }
+}
+
+/** Rótulos das obras com mídia do TMDB, sem repetir (`groups` congelado nas opções do batch). */
+function worksOf(options: Record<string, unknown>): { works?: string[] } {
+  const groups = Array.isArray(options.groups) ? (options.groups as BatchGroup[]) : []
+  const works = [
+    ...new Set(groups.flatMap((g) => (g?.media && g.name?.trim() ? [g.name.trim()] : [])))
+  ]
+  return works.length ? { works } : {}
 }
 
 function parse<T extends z.ZodType>(schema: T, raw: unknown): z.output<T> {

@@ -604,7 +604,24 @@ export class JobManager {
       holdBeforeTranslate: () => this.isHeld(id),
       laneShare: () => this.laneShare(id),
       onProgress: (p) => {
+        const wasQueued = !!progress.queued
         progress = p
+        // Entrou ou saiu da espera pela vez de extrair: gravado na hora (uma releitura da lista não
+        // pode perder a espera). Ao sair, o tempo de trabalho passa a contar daqui.
+        if (!!p.queued !== wasQueued) {
+          const startedAt = wasQueued ? new Date(this.now()) : undefined
+          throttle.cancel()
+          void this.deps.repo
+            .update(id, { progress: p, ...(startedAt ? { startedAt } : {}) })
+            .catch(() => undefined)
+          this.deps.emit({
+            id,
+            status: 'running',
+            progress: p,
+            ...(startedAt ? { startedAt: startedAt.toISOString() } : {})
+          })
+          return
+        }
         throttle.push({ id, status: 'running', progress: p })
         // Persistido por chunk de tradução (não a cada evento): o evento IPC é efêmero.
         const done = p.translation?.done ?? -1

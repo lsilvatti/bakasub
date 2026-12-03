@@ -66,6 +66,28 @@ describe('queue cells', () => {
     expect(elapsedMs({ ...done, finishedAt: null }, Date.now())).toBeNull()
   })
 
+  it('no time while a running job waits for its turn to extract', () => {
+    const start = '2026-01-01T00:00:00.000Z'
+    const waiting = job('a', {
+      status: 'running',
+      startedAt: start,
+      progress: { step: 'extract', queued: true }
+    })
+    expect(elapsedMs(waiting, Date.parse(start) + 30_000)).toBeNull()
+  })
+
+  it('a progress event that restarts the work moves the start', () => {
+    const qc = new QueryClient()
+    qc.setQueryData(qk.jobs.list(), [job('a', { status: 'running', startedAt: 'old' })])
+    applyJobProgress(qc, {
+      id: 'a',
+      status: 'running',
+      progress: { step: 'extract', stepFraction: 0 },
+      startedAt: 'new'
+    })
+    expect(qc.getQueryData<Job[]>(qk.jobs.list())![0].startedAt).toBe('new')
+  })
+
   it('a progress event replaces only its own job, so the other rows keep their reference', () => {
     const qc = new QueryClient()
     const a = job('a', { status: 'running' })

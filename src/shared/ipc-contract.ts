@@ -628,7 +628,7 @@ export interface JobProgress {
   waiting?: { reason: 'rate-limit' | 'cooldown' | 'backoff'; untilMs: number }
   /**
    * `running`, mas esperando a vez de extrair (uma extração por vez no app): a tela o mostra na
-   * fila. Some no próximo evento de progresso.
+   * fila, sem tempo nem barra. Some no próximo evento de progresso, que reinicia `startedAt`.
    */
   queued?: true
 }
@@ -812,6 +812,8 @@ export interface JobProgressEvent {
   id: string
   status: JobStatus
   progress: JobProgress
+  /** Novo início do trabalho: o job saiu da espera pela vez de extrair. */
+  startedAt?: string
 }
 
 export interface SubtitleTrackInfo {
@@ -1012,6 +1014,8 @@ export interface Batch {
   counts: Partial<Record<JobStatus, number>>
   /** `active` enquanto algum job não é terminal. */
   state: 'active' | 'finished'
+  /** Obras identificadas no TMDB (rótulo de cada grupo com `media`), na ordem dos grupos. */
+  works?: string[]
   /**
    * Total das estimativas dos jobs em `awaiting-confirmation` (`cost: null` se algum preço é
    * dinâmico). Cada fala que vai à IA em mais de um arquivo do mesmo grupo de cache conta uma vez:
