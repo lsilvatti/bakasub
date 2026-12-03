@@ -6,6 +6,7 @@ import { PresetRepository } from '../database/repositories/preset.repository'
 import { SettingsRepository } from '../database/repositories/settings.repository'
 import type { LlmLog } from '../llm/llm-session'
 import { ModelCatalog } from '../llm/model-catalog'
+import { ModelEndpoints, withRouting } from '../llm/model-endpoints'
 import { FreeQuota } from '../llm/free-quota'
 import { realSleep } from '../llm/llm-session'
 import { OpenRouterClient, type KeyInfo } from '../llm/openrouter-client'
@@ -72,6 +73,14 @@ export function createJobModule(o: JobModuleOptions): {
   )
   const client = new OpenRouterClient({ apiKey: () => o.vault.get('openrouter.apiKey') })
   const models = new ModelCatalog(client, settings)
+  // Estimativa e tradução veem o preço por provedor e roteiam pelo mais barato.
+  const routedModels = withRouting(
+    models,
+    new ModelEndpoints(client, {
+      onError: (id, err) =>
+        o.log.jobs.warn(`provider prices for ${id} unavailable; using the catalog price`, err)
+    })
+  )
   const mkv = new MkvToolnix(o.runner, o.tools)
   // Um limitador para o processo inteiro: os limites do OpenRouter são por conta, não por job.
   const limiter = new RateLimiter({
@@ -95,7 +104,12 @@ export function createJobModule(o: JobModuleOptions): {
     tierSetting: () => settings.get('llm.rateLimit.freeTier')
   })
   const lanes = (): Promise<number> => settings.get('llm.concurrency.perJob')
-  const preflighter = new Preflighter({ models, memory: o.memory, freeQuota, lanes })
+  const preflighter = new Preflighter({
+    models: routedModels,
+    memory: o.memory,
+    freeQuota,
+    lanes
+  })
 
   const translator: SubtitleTranslator = {
     translate: (input, opts) =>
@@ -116,7 +130,15 @@ export function createJobModule(o: JobModuleOptions): {
           sourceLang: input.sourceLang,
           ...(input.scope ? { scope: input.scope } : {})
         },
-        { llm: client, memory: o.memory, models, log: o.log.llm, limiter, retrySettings, lanes },
+        {
+          llm: client,
+          memory: o.memory,
+          models: routedModels,
+          log: o.log.llm,
+          limiter,
+          retrySettings,
+          lanes
+        },
         opts
       )
   }

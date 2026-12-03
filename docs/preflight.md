@@ -18,7 +18,7 @@ It simulates the real requests with the **same production code**: Job Memory loo
 - **Output tokens**: target payload tokens × 1.2 + 8 per line (JSON keys/quotes).
 - **Range**: `high = base × 1.15` (repairs and retries). The provider's prompt-cache discount is **not** subtracted (conservative).
 - **Tokenizer** (`token-counter.ts`): `js-tiktoken` `o200k_base` (pure JS, lazily loaded). Exact only for models whose `architecture.tokenizer` is `GPT`; for every other family the result is `approximate: true` and the range widens to `low × 0.8 … base × 1.15 × 1.2`.
-- **Cost**: tokens × `pricing` from the model catalog (USD per token, refreshed when older than 24 h). `pricing: null` (dynamic price) → `cost: null`; auto-confirm never applies then. The estimate records the price used and the catalog date.
+- **Cost**: tokens × price. A model is served by several OpenRouter providers at different prices (the catalog `pricing` is only the model's list price), and translation requests ask for the cheapest first (`provider.sort: 'price'`, see [`llm.md`](./llm.md#provider-routing)). So `low` uses the cheapest provider the requests can reach (`ModelInfo.routing.floorPricing`, from `/models/{id}/endpoints`) and `high` uses, per token kind, the higher of that and the list price (where a fallback may go). Without provider prices (request failed) both ends use the list price. `pricing: null` (dynamic price) → `cost: null`; auto-confirm never applies then. The estimate records the list price and the catalog date.
 
 ## Subtitle cleanup
 

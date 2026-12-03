@@ -102,6 +102,14 @@ export interface ChatRequest {
   readonly responseFormat?: ResponseFormat
   /** Só provedores que suportam todos os parâmetros (ex.: `structured_outputs`). */
   readonly requireParameters?: boolean
+  /**
+   * Roteamento entre provedores: `sort: 'price'` tenta o mais barato primeiro (e cai para o
+   * próximo se ele falhar); `quantizations` limita aos endpoints dessas quantizações.
+   */
+  readonly routing?: {
+    readonly sort?: 'price'
+    readonly quantizations?: readonly string[]
+  }
   /** `session_id`: sticky routing para o mesmo provedor (preserva o cache do prefixo). */
   readonly sessionId?: string
   /** `reasoning` unificado do OpenRouter (ver `planReasoning`). Ausente = não enviado. */
@@ -259,6 +267,16 @@ interface StreamChunk {
   }
 }
 
+/** Objeto `provider` do corpo; ausente quando não há preferência nenhuma. */
+function providerPreferences(req: ChatRequest): { provider?: Record<string, unknown> } {
+  const provider = {
+    ...(req.requireParameters ? { require_parameters: true } : {}),
+    ...(req.routing?.sort ? { sort: req.routing.sort } : {}),
+    ...(req.routing?.quantizations?.length ? { quantizations: req.routing.quantizations } : {})
+  }
+  return Object.keys(provider).length ? { provider } : {}
+}
+
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
 const optNum = (v: unknown): number | null =>
   typeof v === 'number' && Number.isFinite(v) ? v : null
@@ -304,7 +322,7 @@ export class OpenRouterClient {
                 : { type: 'json_object' }
           }
         : {}),
-      ...(req.requireParameters ? { provider: { require_parameters: true } } : {}),
+      ...providerPreferences(req),
       ...(req.sessionId ? { session_id: req.sessionId } : {}),
       ...(req.reasoning ? { reasoning: req.reasoning } : {})
     }
@@ -486,6 +504,31 @@ export class OpenRouterClient {
     const json = (await res.json()) as { data?: unknown }
     if (!Array.isArray(json.data)) throw new LlmError('server', 'Invalid /models response')
     return json.data
+  }
+
+  /** `GET /models/{id}/endpoints` cru (`data.endpoints[]`): preço e capacidades por provedor. */
+  async listEndpoints(modelId: string, signal?: AbortSignal): Promise<unknown[]> {
+    const key = await this.options.apiKey()
+    let res: Response
+    try {
+      res = await this.fetchImpl(
+        `${this.baseUrl}/models/${modelId.split('/').map(encodeURIComponent).join('/')}/endpoints`,
+        {
+          headers: key ? this.headers(key) : { 'X-OpenRouter-Title': 'BakaSub' },
+          signal
+        }
+      )
+    } catch (err) {
+      throw this.toError(err, key, signal, null)
+    }
+    if (!res.ok)
+      throw new LlmError(kindForStatus(res.status, null), `HTTP ${res.status}`, {
+        status: res.status
+      })
+    const json = (await res.json()) as { data?: { endpoints?: unknown } }
+    const endpoints = json.data?.endpoints
+    if (!Array.isArray(endpoints)) throw new LlmError('server', 'Invalid /endpoints response')
+    return endpoints
   }
 
   private headers(key: string): Record<string, string> {

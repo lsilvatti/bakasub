@@ -117,6 +117,31 @@ describe('OpenRouterClient.chat', () => {
     })
   })
 
+  it('roteamento: sort e quantizations no mesmo `provider` do require_parameters', async () => {
+    const f = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
+      streamResponse([sse(chunk('x', 'stop'), '[DONE]')])
+    )
+    await client(f as unknown as typeof fetch).chat({
+      ...req,
+      requireParameters: true,
+      routing: { sort: 'price', quantizations: ['fp8', 'unknown'] }
+    })
+    expect(JSON.parse(f.mock.calls[0][1].body as string).provider).toEqual({
+      require_parameters: true,
+      sort: 'price',
+      quantizations: ['fp8', 'unknown']
+    })
+  })
+
+  it('listEndpoints lê data.endpoints da rota do modelo', async () => {
+    const f = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(
+      async () => new Response(JSON.stringify({ data: { endpoints: [{ tag: 'x' }] } }))
+    )
+    const r = await client(f as unknown as typeof fetch).listEndpoints('deepseek/v4')
+    expect(f.mock.calls[0][0]).toBe('https://openrouter.ai/api/v1/models/deepseek/v4/endpoints')
+    expect(r).toEqual([{ tag: 'x' }])
+  })
+
   it('reasoning vai no corpo quando pedido; reasoning_tokens lido do usage', async () => {
     const f = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
       streamResponse([

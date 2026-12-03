@@ -192,6 +192,12 @@ export class LlmSession {
             temperature: this.params.temperature,
             maxTokens,
             ...requestFormat(mode, ids),
+            routing: {
+              sort: 'price',
+              ...(this.params.model.routing?.quantizations
+                ? { quantizations: this.params.model.routing.quantizations }
+                : {})
+            },
             ...(this.params.sessionId ? { sessionId: this.params.sessionId } : {}),
             ...(this.reasoning ? { reasoning: this.reasoning } : {})
           },

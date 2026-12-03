@@ -99,6 +99,25 @@ describe('estimatePreflight', () => {
     expect(e.tokens.input.high).toBe(Math.ceil(exact.tokens.input.low * 1.15 * 1.2))
   })
 
+  it('preço por provedor: piso no mais barato, teto no maior entre ele e o de vitrine', () => {
+    const floorPricing = { prompt: 0.0000005, completion: 0.000005 }
+    const e = estimatePreflight({
+      ...base,
+      model: { ...GPT, routing: { floorPricing } },
+      lookup: allMisses()
+    })
+    expect(e.cost!.low).toBeCloseTo(
+      e.tokens.input.low * 0.0000005 + e.tokens.output.low * 0.000005,
+      12
+    )
+    // Entrada: vitrine (mais cara); saída: o provedor (mais cara que a vitrine).
+    expect(e.cost!.high).toBeCloseTo(
+      e.tokens.input.high * 0.000001 + e.tokens.output.high * 0.000005,
+      12
+    )
+    expect(e.model.pricing).toEqual(GPT.pricing)
+  })
+
   it('preço dinâmico: tokens sem custo', () => {
     const e = estimatePreflight({ ...base, model: { ...GPT, pricing: null }, lookup: allMisses() })
     expect(e.cost).toBeNull()

@@ -30,6 +30,18 @@ export interface ModelInfo {
    * traz `reasoning`. Ausente = não mandar nada (ver `reasoning.ts`).
    */
   readonly reasoning?: ReasoningSupport
+  /**
+   * Preços por provedor (`/endpoints`, ver `model-endpoints.ts`). Só em tempo de execução: o
+   * cache do catálogo não o guarda. Ausente = sem dados (vale o preço de vitrine).
+   */
+  readonly routing?: ModelRouting
+}
+
+export interface ModelRouting {
+  /** USD por token do provedor mais barato que o pedido alcança (`provider.sort: 'price'`). */
+  readonly floorPricing?: { readonly prompt: number; readonly completion: number }
+  /** `provider.quantizations`: sem fp4/int4 quando o modelo tem alternativa. */
+  readonly quantizations?: readonly string[]
 }
 
 const price = z.union([z.string(), z.number()]).transform(Number)

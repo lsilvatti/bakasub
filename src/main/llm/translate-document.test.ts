@@ -735,10 +735,13 @@ describe('translateDocument com modelos de raciocínio', () => {
         "model",
         "requireParameters",
         "responseFormat",
+        "routing",
         "sessionId",
         "temperature",
       ]
     `)
+    // Provedor mais barato primeiro; sem dados de `/endpoints`, nenhuma restrição de quantização.
+    expect(plain.calls[0].routing).toEqual({ sort: 'price' })
   })
 
   it('length + vazio: o chunk de 40 linhas repete inteiro com orçamento maior, sem dividir', async () => {

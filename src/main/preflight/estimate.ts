@@ -107,6 +107,17 @@ export function estimatePreflight(input: EstimateInput): Omit<PreflightEstimate,
   }
   const tokens = { input: range(inputTokens), output: range(outputTokens) }
   const p = model.pricing
+  // Pedidos vão primeiro ao provedor mais barato (`provider.sort: 'price'`): o piso é o preço
+  // dele; o teto, o maior entre ele e o de vitrine (para onde o fallback pode ir).
+  const floor = model.routing?.floorPricing
+  const low = p && floor ? floor : p
+  const high =
+    p && floor
+      ? {
+          prompt: Math.max(p.prompt, floor.prompt),
+          completion: Math.max(p.completion, floor.completion)
+        }
+      : p
   return {
     model: {
       id: model.id,
@@ -123,11 +134,12 @@ export function estimatePreflight(input: EstimateInput): Omit<PreflightEstimate,
       chunks: chunks.length
     },
     tokens,
-    cost: p
-      ? {
-          low: tokens.input.low * p.prompt + tokens.output.low * p.completion,
-          high: tokens.input.high * p.prompt + tokens.output.high * p.completion
-        }
-      : null
+    cost:
+      low && high
+        ? {
+            low: tokens.input.low * low.prompt + tokens.output.low * low.completion,
+            high: tokens.input.high * high.prompt + tokens.output.high * high.completion
+          }
+        : null
   }
 }
