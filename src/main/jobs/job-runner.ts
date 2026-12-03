@@ -18,6 +18,11 @@ export interface RunHooks {
    * a dele (ver `warmup.ts`). O job para ali, com as etapas anteriores salvas, e volta à fila.
    */
   holdBeforeTranslate?(): Promise<boolean>
+  /**
+   * Consultado quando a tradução vai começar: vagas da fila que ela pode usar (`warmupLaneShare`).
+   * Ausente = 1.
+   */
+  laneShare?(): Promise<number>
 }
 
 export interface RunOutcome {
@@ -68,6 +73,7 @@ export class JobRunner {
       // Aquecimento do lote: libera o slot e espera na fila o 1º arquivo do grupo.
       if (step === 'translate' && (await hooks.holdBeforeTranslate?.()))
         return { status: 'held', result: partial() }
+      const laneShare = step === 'translate' ? await hooks.laneShare?.() : undefined
       await hooks.onStep(step)
       hooks.onProgress({ step })
       try {
@@ -77,6 +83,7 @@ export class JobRunner {
           artifacts,
           signal: hooks.signal,
           deps: this.deps,
+          ...(laneShare && laneShare > 1 ? { laneShare } : {}),
           progress: (p) => hooks.onProgress({ step, ...p }),
           warn: (m) => warnings.push(m),
           recordUsage: (u) => {

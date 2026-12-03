@@ -68,6 +68,14 @@ describe('planLanes', () => {
     expect(planLanes([], { maxLanes: 4, limits: LIMITS })).toEqual([])
   })
 
+  it('minChunksPerLane 1: uma lane por chunk, mesmos chunks do sequencial', () => {
+    const us = units(300)
+    const lanes = planLanes(us, { maxLanes: 8, limits: LIMITS, minChunksPerLane: 1 })
+    expect(lanes).toHaveLength(8)
+    expect(chunkTotal(lanes)).toBe(planChunks(us, LIMITS).length)
+    expect(planLanes(us, { maxLanes: 8, limits: LIMITS })).toHaveLength(4)
+  })
+
   it('perJob 1: exatamente o plano sequencial', () => {
     const us = units(400)
     expect(planLanes(us, { maxLanes: 1, limits: LIMITS })).toEqual([planChunks(us, LIMITS)])

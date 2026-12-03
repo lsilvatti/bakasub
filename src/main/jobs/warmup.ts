@@ -109,3 +109,29 @@ export function isHeldForWarmup(row: WarmupRow, batch: readonly WarmupRow[]): bo
   const rows = [...batch.filter((r) => r.id !== row.id), row]
   return heldForWarmup(rows).has(row.id)
 }
+
+/**
+ * Vagas da fila que o 1º arquivo de um grupo pode usar na tradução: a dele mais uma por arquivo
+ * do grupo esperando por ele, até `concurrency` (`jobs.concurrency`). Essas vagas ficariam com os
+ * arquivos que esperam; o tradutor as converte em lanes (`translateDocument`, `laneShare`), que
+ * passam pelo mesmo `RateLimiter` das outras. 1 = fora de grupo, sem ninguém esperando, ou
+ * `row` não é o 1º do grupo.
+ */
+export function warmupLaneShare(
+  row: WarmupRow,
+  batch: readonly WarmupRow[],
+  concurrency: number
+): number {
+  if (!row.batchId || (row.artifacts as Artifacts | null)?.patch) return 1
+  const rows = [...batch.filter((r) => r.id !== row.id), row]
+  const key = cacheGroupKey(row.spec)
+  if (!key || warmupLeader(row, rows)?.id !== row.id) return 1
+  let waiting = 0
+  for (const id of heldForWarmup(rows)) {
+    const r = rows.find((x) => x.id === id)!
+    // Só quem vai traduzir quando ele liberar (na fila ou até a tradução, antes de voltar a ela).
+    if ((r.status === 'queued' || r.status === 'running') && cacheGroupKey(r.spec) === key)
+      waiting++
+  }
+  return Math.max(1, Math.min(Math.floor(concurrency), 1 + waiting))
+}

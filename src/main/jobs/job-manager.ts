@@ -27,7 +27,7 @@ import {
 } from './job-spec'
 import { cancelledLineRetryResult } from './line-retry'
 import { createThrottle, type Throttle } from './throttle'
-import { heldForWarmup } from './warmup'
+import { heldForWarmup, warmupLaneShare } from './warmup'
 
 const TERMINAL: ReadonlySet<JobStatus> = new Set([
   'completed',
@@ -557,6 +557,20 @@ export class JobManager {
     return heldForWarmup(await this.deps.repo.byBatch(row.batchId)).has(id)
   }
 
+  /** Vagas que a tradução do job pode usar: mais de 1 só no 1º arquivo de um grupo com espera. */
+  private async laneShare(id: string): Promise<number> {
+    const row = await this.deps.repo.get(id)
+    if (!row?.batchId) return 1
+    const share = warmupLaneShare(
+      row,
+      await this.deps.repo.byBatch(row.batchId),
+      await this.deps.concurrency()
+    )
+    if (share > 1)
+      this.log.info(`warm-up: first file of its cache group, ${share} queue slots for translation`)
+    return share
+  }
+
   private async start(row: JobRow): Promise<void> {
     const id = row.id
     const controller = new AbortController()
@@ -588,6 +602,7 @@ export class JobManager {
         }
       },
       holdBeforeTranslate: () => this.isHeld(id),
+      laneShare: () => this.laneShare(id),
       onProgress: (p) => {
         progress = p
         throttle.push({ id, status: 'running', progress: p })

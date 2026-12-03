@@ -35,6 +35,7 @@ export const translateStep: Step = async (ctx) => {
       },
       {
         signal: ctx.signal,
+        ...(ctx.laneShare ? { laneShare: ctx.laneShare } : {}),
         onProgress: (p) =>
           ctx.progress({
             stepFraction: p.total ? p.done / p.total : undefined,

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { JobStatus } from '../../shared/ipc-contract'
-import { cacheGroupKey, isHeldForWarmup, warmupLeader, type WarmupRow } from './warmup'
+import {
+  cacheGroupKey,
+  isHeldForWarmup,
+  warmupLaneShare,
+  warmupLeader,
+  type WarmupRow
+} from './warmup'
 
 const spec = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
   kind: 'translate',
@@ -110,5 +116,49 @@ describe('isHeldForWarmup', () => {
     expect(isHeldForWarmup({ ...follower, batchId: null }, batch)).toBe(false)
     expect(isHeldForWarmup({ ...follower, spec: spec({ memory: 'skip' }) }, batch)).toBe(false)
     expect(isHeldForWarmup({ ...follower, artifacts: { patch: {} } }, batch)).toBe(false)
+  })
+})
+
+describe('warmupLaneShare', () => {
+  const group = (
+    followers: number,
+    status: JobStatus = 'queued'
+  ): { leader: WarmupRow; rest: WarmupRow[] } => {
+    const leader = row(spec({ source: '/m/Show - 01.srt' }), 'running')
+    const rest = Array.from({ length: followers }, (_, i) =>
+      row(spec({ source: `/m/Show - ${String(i + 2).padStart(2, '0')}.srt` }), status)
+    )
+    return { leader, rest }
+  }
+
+  it('o 1º: a vaga dele mais uma por arquivo do grupo esperando, até jobs.concurrency', () => {
+    const { leader, rest } = group(5)
+    expect(warmupLaneShare(leader, [leader, ...rest], 2)).toBe(2)
+    expect(warmupLaneShare(leader, [leader, ...rest], 4)).toBe(4)
+    const two = group(2)
+    expect(warmupLaneShare(two.leader, [two.leader, ...two.rest], 4)).toBe(3)
+  })
+
+  it('1: quem espera, o 1º sem ninguém esperando, job avulso, memory skip, nova tentativa', () => {
+    const { leader, rest } = group(3)
+    const batch = [leader, ...rest]
+    expect(warmupLaneShare(rest[0], batch, 4)).toBe(1)
+    expect(warmupLaneShare(leader, [leader], 4)).toBe(1)
+    expect(warmupLaneShare({ ...leader, batchId: null }, batch, 4)).toBe(1)
+    expect(warmupLaneShare({ ...leader, artifacts: { patch: {} } }, batch, 4)).toBe(1)
+    const skip = { ...leader, spec: spec({ source: '/m/Show - 01.srt', memory: 'skip' }) }
+    expect(warmupLaneShare(skip, [skip, ...rest], 4)).toBe(1)
+    // Os que não vão traduzir agora não contam (aguardando confirmação, concluídos).
+    const idle = group(3, 'awaiting-confirmation')
+    expect(warmupLaneShare(idle.leader, [idle.leader, ...idle.rest], 4)).toBe(1)
+  })
+
+  it('outro grupo esperando o 1º dele não conta', () => {
+    const { leader, rest } = group(1)
+    const otherLeader = row(spec({ source: '/m/A - 01.srt', media: series(2) }), 'running')
+    const otherFollower = row(spec({ source: '/m/A - 02.srt', media: series(2) }))
+    const batch = [leader, ...rest, otherLeader, otherFollower]
+    expect(warmupLaneShare(leader, batch, 4)).toBe(2)
+    expect(warmupLaneShare(otherLeader, batch, 4)).toBe(2)
   })
 })

@@ -691,6 +691,47 @@ describe('JobManager: aquecimento do cache no lote', () => {
     await status('b-2', 'completed')
   })
 
+  it('o 1º traduz com as vagas dos que esperam por ele (até jobs.concurrency)', async () => {
+    concurrency = 4
+    await batchOf(['Show - 01.srt', 'Show - 02.srt', 'Show - 03.srt'])
+    await until(() => runs('b-1') === 1 && runs('b-2') === 1 && runs('b-3') === 1)
+    expect(await toTranslate(run('b-2'))).toBe(true)
+    expect(await toTranslate(run('b-3'))).toBe(true)
+    await status('b-3', 'queued')
+    expect(await toTranslate(run('b-1'))).toBe(false)
+    // Ele mais os 2 que esperam: 3 vagas (há 4).
+    expect(await run('b-1').hooks.laneShare?.()).toBe(3)
+    expect(logged.some((l) => l.msg.includes('3 queue slots'))).toBe(true)
+    // Os demais do grupo nunca ganham vagas extras.
+    await run('b-1').hooks.onArtifacts(TRANSLATED)
+    await until(() => runs('b-2') === 2 && runs('b-3') === 2)
+    expect(await run('b-2').hooks.laneShare?.()).toBe(1)
+    // Ninguém mais esperando: o 1º volta a 1.
+    expect(await run('b-1').hooks.laneShare?.()).toBe(1)
+    for (const id of ['b-1', 'b-2', 'b-3']) await manager.cancel(id)
+  })
+
+  it('job avulso: 1 vaga', async () => {
+    writeFileSync(join(root, 'a.srt'), SRT)
+    const single = await manager.create(req())
+    await until(() => pending.some((p) => p.id === single.id))
+    expect(await run(single.id).hooks.laneShare?.()).toBe(1)
+    await manager.cancel(single.id)
+  })
+
+  it('vagas extras limitadas por jobs.concurrency', async () => {
+    await batchOf(['Show - 01.srt', 'Show - 02.srt', 'Show - 03.srt'])
+    await until(() => runs('b-1') === 1 && runs('b-2') === 1)
+    expect(await toTranslate(run('b-2'))).toBe(true)
+    await until(() => runs('b-3') === 1)
+    expect(await toTranslate(run('b-3'))).toBe(true)
+    await status('b-3', 'queued')
+    expect(await run('b-1').hooks.laneShare?.()).toBe(2)
+    await manager.cancel('b-1')
+    await manager.cancel('b-2')
+    await manager.cancel('b-3')
+  })
+
   it('o 1º falha ou é cancelado: os demais do grupo seguem', async () => {
     await batchOf(['Show - 01.srt', 'Show - 02.srt', 'Show - 03.srt'])
     await until(() => runs('b-1') === 1 && runs('b-2') === 1)

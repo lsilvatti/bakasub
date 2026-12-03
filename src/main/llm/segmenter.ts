@@ -18,6 +18,8 @@ export interface LanePlanOptions {
   /** Teto de lanes (setting `llm.concurrency.perJob`). */
   readonly maxLanes: number
   readonly limits: ChunkLimits
+  /** Padrão `MIN_CHUNKS_PER_LANE`. 1 só quando o tempo vale mais que o `before` traduzido. */
+  readonly minChunksPerLane?: number
 }
 
 /**
@@ -46,7 +48,10 @@ export function planLanes(misses: readonly HashedUnit[], o: LanePlanOptions): La
   const n = ordered.length
   const k = Math.max(
     1,
-    Math.min(Math.floor(o.maxLanes), Math.floor(count(0, n) / MIN_CHUNKS_PER_LANE))
+    Math.min(
+      Math.floor(o.maxLanes),
+      Math.floor(count(0, n) / Math.max(1, o.minChunksPerLane ?? MIN_CHUNKS_PER_LANE))
+    )
   )
   if (k === 1) return [planChunks(ordered, o.limits)]
 

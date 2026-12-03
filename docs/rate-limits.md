@@ -42,19 +42,19 @@ translateDocument
 
 ## Settings (Settings → Advanced, not in the wizard)
 
-| Key                               | Default | Range                     | Meaning                                                                                |
-| --------------------------------- | ------- | ------------------------- | -------------------------------------------------------------------------------------- |
-| `llm.rateLimit.freeRpm`           | 20      | 1–60                      | requests per minute, free lane                                                         |
-| `llm.rateLimit.paidRpm`           | `null`  | 1–1000 or null            | requests per minute, paid lane (`null` = no cap)                                       |
-| `llm.rateLimit.freeTier`          | `auto`  | auto / under-10 / over-10 | daily quota tier; `auto` reads `GET /key`                                              |
-| `llm.retry.maxThrottled`          | 5       | 1–10                      | attempts on 429/502/503                                                                |
-| `llm.retry.maxTransient`          | 3       | 1–10                      | attempts on 5xx, timeout, stream error, network                                        |
-| `llm.retry.baseDelayMs`           | 1000    | 250–10000                 | first backoff (then ×2 per attempt, jitter 50–100%)                                    |
-| `llm.retry.maxDelayMs`            | 30000   | 1000–120000               | backoff cap (`baseDelayMs > maxDelayMs` → `SETTINGS_CONFLICT`)                         |
-| `llm.retry.chunkRounds`           | 2       | 0–5                       | extra rounds per chunk after transport retries are exhausted                           |
-| `llm.concurrency.perJob`          | 4       | 1–8 (recommended 2–4)     | lanes per file (`1` = sequential); see [`llm.md`](./llm.md#lanes-parallel-translation) |
-| `llm.concurrency.paidMaxInFlight` | 8       | 1–32 (recommended 4–12)   | requests in flight at once on the paid lane, all jobs                                  |
-| `llm.concurrency.freeMaxInFlight` | 3       | 1–10 (recommended 2–3)    | same for the free lane (20 req/min makes more pointless)                               |
+| Key                               | Default | Range                     | Meaning                                                                                                                                                                |
+| --------------------------------- | ------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `llm.rateLimit.freeRpm`           | 20      | 1–60                      | requests per minute, free lane                                                                                                                                         |
+| `llm.rateLimit.paidRpm`           | `null`  | 1–1000 or null            | requests per minute, paid lane (`null` = no cap)                                                                                                                       |
+| `llm.rateLimit.freeTier`          | `auto`  | auto / under-10 / over-10 | daily quota tier; `auto` reads `GET /key`                                                                                                                              |
+| `llm.retry.maxThrottled`          | 5       | 1–10                      | attempts on 429/502/503                                                                                                                                                |
+| `llm.retry.maxTransient`          | 3       | 1–10                      | attempts on 5xx, timeout, stream error, network                                                                                                                        |
+| `llm.retry.baseDelayMs`           | 1000    | 250–10000                 | first backoff (then ×2 per attempt, jitter 50–100%)                                                                                                                    |
+| `llm.retry.maxDelayMs`            | 30000   | 1000–120000               | backoff cap (`baseDelayMs > maxDelayMs` → `SETTINGS_CONFLICT`)                                                                                                         |
+| `llm.retry.chunkRounds`           | 2       | 0–5                       | extra rounds per chunk after transport retries are exhausted                                                                                                           |
+| `llm.concurrency.perJob`          | 4       | 1–8 (recommended 2–4)     | lanes per file (`1` = sequential); the first file of a batch cache group can get up to 8 while others wait for it; see [`llm.md`](./llm.md#lanes-parallel-translation) |
+| `llm.concurrency.paidMaxInFlight` | 8       | 1–32 (recommended 4–12)   | requests in flight at once on the paid lane, all jobs                                                                                                                  |
+| `llm.concurrency.freeMaxInFlight` | 3       | 1–10 (recommended 2–3)    | same for the free lane (20 req/min makes more pointless)                                                                                                               |
 
 The recommended bands live in `CONCURRENCY_RECOMMENDED` (`shared/ipc-contract.ts`). The UI draws them on a small track under each field and warns, without blocking, when a value leaves the band (below: slower; above: more cuts, 429s or 402s). It also warns when `jobs.concurrency × perJob` exceeds `paidMaxInFlight` (lanes would wait for a slot).
 

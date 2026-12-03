@@ -116,7 +116,16 @@ export interface TranslateProgress {
 export interface TranslateOptions {
   readonly signal?: AbortSignal
   readonly onProgress?: (p: TranslateProgress) => void
+  /**
+   * Vagas da fila que esta tradução pode usar (1º arquivo de um grupo de cache do lote, com
+   * outros esperando; ver `jobs/warmup.ts`). Acima de 1: até `lanes × laneShare` lanes, no máximo
+   * `MAX_LANES`. Ausente = 1.
+   */
+  readonly laneShare?: number
 }
+
+/** Teto de lanes de um arquivo, mesmo com `laneShare` (igual ao máximo de `llm.concurrency.perJob`). */
+export const MAX_LANES = 8
 
 export interface TranslateResult<F> {
   /** Cues traduzidos via `applyTranslation`; tudo o mais intacto. */
@@ -203,8 +212,14 @@ export async function translateDocument<F>(
     deps.limiter ??
     new RateLimiter({ config: async () => ({ freeRpm: Infinity, paidRpm: null }), sleep, now })
 
+  const perJob = Math.max(1, (await deps.lanes?.()) ?? 1)
+  const share = Math.max(1, Math.floor(options.laneShare ?? 1))
+  const boosted = share > 1 && perJob > 1
   const lanes = planLanes(lookup.misses, {
-    maxLanes: Math.max(1, (await deps.lanes?.()) ?? 1),
+    maxLanes: boosted ? Math.max(perJob, Math.min(MAX_LANES, perJob * share)) : perJob,
+    // Os outros arquivos do grupo esperam este: o tempo vale mais que o `before` traduzido na
+    // cabeça de cada lane. Os cortes continuam livres (mesmos chunks, mesmo custo).
+    ...(boosted ? { minChunksPerLane: 1 } : {}),
     limits: { ...DEFAULT_CHUNK_LIMITS, ...input.limits }
   })
   const chunkCount = lanes.reduce((n, l) => n + l.length, 0)

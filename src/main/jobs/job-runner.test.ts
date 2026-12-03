@@ -365,6 +365,27 @@ describe('JobRunner', () => {
     expect(readFileSync(r.result.outputs[0], 'utf8')).toBe(SRT)
   })
 
+  it('vagas extras do aquecimento chegam ao tradutor; sem o hook, nada muda', async () => {
+    writeFileSync(join(root, 'ep01.en.srt'), SRT)
+    const spec = {
+      kind: 'translate',
+      source: join(root, 'ep01.en.srt'),
+      sourceSize: 1,
+      outputDir: outDir,
+      preset,
+      targetLang: 'pt-BR',
+      sourceLang: 'en',
+      confirmBeforeTranslate: false
+    } as JobSpec
+    const laneShare = vi.fn(async () => 3)
+    await runner().run({ spec, artifacts: {}, workDir }, { ...hooks(), laneShare })
+    expect(laneShare).toHaveBeenCalledTimes(1)
+    expect(translator.translate.mock.calls[0][1]).toMatchObject({ laneShare: 3 })
+    translator.translate.mockClear()
+    await runner().run({ spec, artifacts: {}, workDir }, hooks())
+    expect(translator.translate.mock.calls[0][1]).not.toHaveProperty('laneShare')
+  })
+
   it('translate: relatório de consistência de termos no resultado e no log, sem virar aviso', async () => {
     const lines = (texts: string[]): string =>
       texts.map((t, i) => `${i + 1}\n00:00:0${i},000 --> 00:00:0${i},900\n${t}\n`).join('\n')

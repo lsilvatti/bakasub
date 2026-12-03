@@ -11,6 +11,7 @@ import { RateLimiter } from './rate-limiter'
 import {
   DEFAULT_RETRY_SETTINGS,
   TranslationCancelled,
+  MAX_LANES,
   translateDocument,
   type TranslateDeps,
   type TranslateProgress
@@ -817,6 +818,57 @@ describe('translateDocument em lanes', () => {
     expect(r.failed).toEqual([])
     expect(peak).toBe(4)
     expect(new Set(d.calls.map((c) => c.sessionId))).toEqual(new Set(['sess-1']))
+  })
+
+  it('laneShare: até perJob × vagas lanes (teto MAX_LANES), mesmas requisições', async () => {
+    const peakOf = async (lanes: number, laneShare?: number): Promise<[number, number]> => {
+      let inFlight = 0
+      let peak = 0
+      const d = deps(
+        async (req) => {
+          inFlight++
+          peak = Math.max(peak, inFlight)
+          await new Promise((r) => setTimeout(r, 1))
+          inFlight--
+          return echo(req)
+        },
+        { lanes: async () => lanes }
+      )
+      await t.close()
+      t = await openTestDatabase()
+      memory = new JobMemoryService(new JobMemoryRepository(t.db))
+      // 300 linhas = 8 chunks: sem vagas extras, 4 lanes de 2 chunks.
+      await translateDocument(input(longSrt(300)), { ...d, memory }, laneShare ? { laneShare } : {})
+      return [peak, d.calls.length]
+    }
+    expect(await peakOf(4)).toEqual([4, 8])
+    expect(await peakOf(4, 2)).toEqual([MAX_LANES, 8])
+    expect(await peakOf(2, 3)).toEqual([6, 8])
+    expect(await peakOf(4, 1)).toEqual([4, 8])
+    // perJob 1 é escolha do usuário (sequencial): as vagas extras não mudam isso.
+    expect(await peakOf(1, 4)).toEqual([1, 8])
+  })
+
+  it('laneShare: as lanes extras passam pelo mesmo limitador (teto de requisições em voo)', async () => {
+    let inFlight = 0
+    let peak = 0
+    const limiter = new RateLimiter({
+      config: async () => ({ freeRpm: 1000, paidRpm: null, freeMaxInFlight: 3 }),
+      sleep: async () => undefined
+    })
+    const d = deps(
+      async (req) => {
+        inFlight++
+        peak = Math.max(peak, inFlight)
+        await new Promise((r) => setTimeout(r, 2))
+        inFlight--
+        return echo(req)
+      },
+      { lanes: async () => 4, limiter }
+    )
+    const r = await translateDocument(input(longSrt(300)), d, { laneShare: 2 })
+    expect(r.failed).toEqual([])
+    expect(peak).toBe(3)
   })
 
   it('só a cabeça de cada lane sai sem <translation> no contexto', async () => {
