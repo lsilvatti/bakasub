@@ -10,7 +10,7 @@ import { createMediaContextModule } from '../media-context/create-media-context-
 import { JobMemoryService } from '../memory/job-memory.service'
 import { createOperations, type OperationDependencies, type OperationRegistry } from '../operations'
 import type { ShutdownCoordinator } from '../services/shutdown-coordinator'
-import { consentLanguage, type ConsentLanguage } from '../services/sidecar-consent-text'
+import { uiLanguage, type UiLanguage } from '../services/ui-language'
 import { SecretVault, type SafeStorageLike } from '../settings/secret-vault'
 import { createSidecarModule } from '../sidecars/create-sidecar-manager'
 import type { ConsentGate, SidecarMode } from '../sidecars/types'
@@ -34,13 +34,15 @@ export interface AppCoreOptions {
   systemLocale: () => string
   /** Bundled 7za, used to unpack the sidecar archives. */
   sevenZipPath: string
-  /** Approves a sidecar download: native dialog (desktop); the server never downloads. */
-  consent: (language: () => Promise<ConsentLanguage>) => ConsentGate
+  /** Last check before a sidecar download: the desktop asked in the app; the server refuses. */
+  consent: ConsentGate
   /** Every job event, besides the bus (e.g. native notifications). */
   onJobEvent?: (event: JobProgressEvent) => void
   setLogLevel: (level: 'info' | 'debug') => void
   /** `system` = only the installed video tools, never a download (server). Default `managed`. */
   sidecarMode?: SidecarMode
+  /** Dev `--no-sidecar`: the system tools are ignored, so the download can be tested. */
+  ignoreSystemTools?: boolean
   env?: NodeJS.ProcessEnv
 }
 
@@ -59,7 +61,7 @@ export interface AppCore {
   sidecars: ReturnType<typeof createSidecarModule>
   jobs: ReturnType<typeof createJobModule>
   /** App language for the text the host shows itself (setting, else the system locale). */
-  language: () => Promise<ConsentLanguage>
+  language: () => Promise<UiLanguage>
   /** Registers the job disposer last and starts the queue (resumes or fails stale jobs). */
   start(): Promise<void>
   operations(host: HostOperationDependencies): OperationRegistry
@@ -110,18 +112,19 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
 
   // Language of the text the host shows itself. `jobModule` is created below; every caller
   // only runs later (a user action or a job event).
-  const language = async (): Promise<ConsentLanguage> =>
-    consentLanguage(await jobModule.settings.get('ui.language'), o.systemLocale())
+  const language = async (): Promise<UiLanguage> =>
+    uiLanguage(await jobModule.settings.get('ui.language'), o.systemLocale())
 
   const sidecarModule = createSidecarModule({
     binDir: o.paths.bin,
     cacheDir: o.paths.cache,
     sevenZipPath: o.sevenZipPath,
-    consent: o.consent(language),
+    consent: o.consent,
     emitProgress: (p) => events.emit('sidecars:progress', p),
     emitChanged: () => events.emit('sidecars:changed', null),
     log: logger.sidecar,
     mode: o.sidecarMode,
+    ignoreSystemTools: o.ignoreSystemTools,
     env: o.env
   })
   // Remove `.partial-*` e artefatos órfãos de instalações anteriores (best-effort, não bloqueia o boot).

@@ -3,13 +3,9 @@ import { useTranslation } from 'react-i18next'
 import type { SidecarState, SidecarToolStatus } from '@shared/ipc-contract'
 import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
-import {
-  installableTools,
-  useInstallingSidecars,
-  useInstallSidecars,
-  useSidecarReport
-} from '@renderer/data/sidecars'
+import { installableTools, useSidecarReport } from '@renderer/data/sidecars'
 import { errorMessage } from '@renderer/i18n/error-message'
+import { useConfirmedInstall } from './use-confirmed-install'
 import { InstallProgress } from './install-progress'
 
 const badgeTone = (tool: SidecarToolStatus): 'success' | 'warning' | 'muted' => {
@@ -23,12 +19,12 @@ const badgeKey = (tool: SidecarToolStatus): SidecarState | 'optional' => {
   return tool.source ? 'ok' : 'optional'
 }
 
-/** Tool list with origin and state, installer (native consent in the Main) and progress. */
+/** Tool list with origin and state, installer (confirmed in the app) and progress. */
 export function ToolsPanel(): React.JSX.Element {
   const { t } = useTranslation()
   const report = useSidecarReport()
-  const install = useInstallSidecars()
-  const installing = useInstallingSidecars()
+  const confirmed = useConfirmedInstall()
+  const install = confirmed.install
   const tools = report.data?.tools ?? []
   const missing = installableTools(tools)
 
@@ -76,19 +72,20 @@ export function ToolsPanel(): React.JSX.Element {
           <Button
             variant="default"
             className="justify-self-start"
-            disabled={installing}
-            onClick={() => install.mutate(missing)}
+            disabled={confirmed.busy}
+            onClick={() => confirmed.request(missing)}
           >
             <Download />
-            {installing ? t('welcome.tools.installing') : t('welcome.tools.install')}
+            {confirmed.busy ? t('welcome.tools.installing') : t('welcome.tools.install')}
           </Button>
+          {confirmed.dialog}
           <InstallProgress active={install.isPending} />
-          {install.data?.outcome === 'declined' || install.data?.outcome === 'cancelled' ? (
+          {confirmed.declined ? (
             <p className="text-xs text-muted-foreground">{t('welcome.tools.declined')}</p>
           ) : null}
-          {install.error ? (
+          {confirmed.error ? (
             <p role="alert" className="text-xs text-destructive">
-              {errorMessage(install.error)}
+              {errorMessage(confirmed.error)}
             </p>
           ) : null}
         </div>

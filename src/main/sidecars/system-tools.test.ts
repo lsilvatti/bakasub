@@ -146,6 +146,19 @@ describe.each(platforms)('SystemToolDetector (%s)', (platform) => {
     )
   })
 
+  it('--no-sidecar: ignora a ferramenta válida do PATH sem executá-la', async () => {
+    await put('bin', file('mkvmerge'), banner('mkvmerge', '103.0'))
+    const ignoring = new SystemToolDetector({
+      platform,
+      env: { PATH: join(root, 'bin') },
+      inspector: new ToolInspector(fakeRunner, log),
+      log,
+      ignoreInstalled: true
+    })
+    expect(await ignoring.detect('mkvmerge')).toMatchObject({ found: false, reason: 'not-found' })
+    expect(fakeRunner.run).not.toHaveBeenCalled()
+  })
+
   it('recusa versão abaixo da mínima, informando qual achou', async () => {
     const path = await put('bin', file('mkvmerge'), banner('mkvmerge', '102.0'))
     expect(await detector(['bin']).detect('mkvmerge')).toEqual({

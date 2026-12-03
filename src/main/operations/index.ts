@@ -10,7 +10,7 @@ import type { StartPreviewService } from '../preflight/start-preview'
 import type { PresetService } from '../presets/preset.service'
 import type { AppInfoService } from '../services/app-info.service'
 import type { AppUpdater, AutoCheckHandle } from '../services/app-updater'
-import type { ConsentLanguage } from '../services/sidecar-consent-text'
+import type { UiLanguage } from '../services/ui-language'
 import type { PreferencesService } from '../settings/preferences.service'
 import type { SecretVault } from '../settings/secret-vault'
 import type { VideoToolManager } from '../sidecars/types'
@@ -39,7 +39,7 @@ export interface OperationDependencies {
   appInfo: Pick<AppInfoService, 'get'>
   appUpdate: AppUpdater
   autoCheck: Pick<AutoCheckHandle, 'onboardingFinished'>
-  sidecars: Pick<VideoToolManager, 'check' | 'install' | 'cancel'>
+  sidecars: Pick<VideoToolManager, 'check' | 'plan' | 'install' | 'cancel'>
   memory: JobMemoryService
   vault: SecretVault
   preferences: PreferencesService
@@ -57,7 +57,7 @@ export interface OperationDependencies {
   logs: LogAccess
   opener: ExternalOpener
   /** App language for the text of native dialogs. */
-  language: () => Promise<ConsentLanguage>
+  language: () => Promise<UiLanguage>
 }
 
 /** Composition root of the operations. One file per domain; no transport, no `electron`. */

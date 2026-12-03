@@ -1,5 +1,11 @@
 import { vi } from 'vitest'
-import type { BakaSubApi, EventChannel, IpcEventContract, IpcResult } from '@shared/ipc-contract'
+import type {
+  BakaSubApi,
+  EventChannel,
+  IpcEventContract,
+  IpcResult,
+  SidecarDownloadPlan
+} from '@shared/ipc-contract'
 
 type Impl = {
   [NS in Exclude<keyof BakaSubApi, 'events'>]?: {
@@ -15,9 +21,22 @@ export interface FakeApi {
 
 export const ok = <T>(data: T): Promise<IpcResult<T>> => Promise.resolve({ ok: true, data })
 
+/** Default `sidecars.plan`: one archive per requested tool, so the confirmation lists them all. */
+export const fakeDownloadPlan = (tools: string[]): Promise<IpcResult<SidecarDownloadPlan>> =>
+  ok({
+    installDir: '/data/bin',
+    items: tools.map((name) => ({
+      tools: [{ name, version: name === 'ffmpeg' ? '9.0.2' : '103.0' }],
+      host: name === 'ffmpeg' ? 'ffmpeg.martin-riedl.de' : 'mkvtoolnix.download'
+    }))
+  })
+
+/** Read-only channels every screen may touch; a test overrides them like any other method. */
+const DEFAULTS: Impl = { sidecars: { plan: fakeDownloadPlan } }
+
 /**
- * Typed fake of `window.api`. Calls without an implementation reject loudly, so a test never
- * passes by accident on an unmocked channel.
+ * Typed fake of `window.api`. Calls without an implementation (or a default above) reject loudly,
+ * so a test never passes by accident on an unmocked channel.
  */
 export function installFakeApi(impl: Impl = {}): FakeApi {
   const listeners = new Map<string, Set<(p: unknown) => void>>()
@@ -26,7 +45,9 @@ export function installFakeApi(impl: Impl = {}): FakeApi {
       {},
       {
         get: (_t, method: string) => {
-          const fn = (impl as Record<string, Record<string, unknown> | undefined>)[name]?.[method]
+          const pick = (source: Impl): unknown =>
+            (source as Record<string, Record<string, unknown> | undefined>)[name]?.[method]
+          const fn = pick(impl) ?? pick(DEFAULTS)
           return (
             fn ??
             vi.fn(() => Promise.reject(new Error(`window.api.${name}.${method} is not mocked`)))

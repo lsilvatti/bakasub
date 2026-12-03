@@ -10,10 +10,14 @@ const installInput = z.object({
 })
 
 export function sidecarOperations(deps: {
-  sidecars: Pick<VideoToolManager, 'check' | 'install' | 'cancel'>
+  sidecars: Pick<VideoToolManager, 'check' | 'plan' | 'install' | 'cancel'>
 }): AnyOperation[] {
   return [
     defineOperation('sidecars:check', { handle: () => deps.sidecars.check() }),
+    defineOperation('sidecars:plan', {
+      input: installInput,
+      handle: ({ tools }) => deps.sidecars.plan(tools)
+    }),
     defineOperation('sidecars:install', {
       input: installInput,
       handle: ({ tools }) => deps.sidecars.install(tools)

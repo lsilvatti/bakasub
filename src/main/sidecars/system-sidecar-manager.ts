@@ -1,5 +1,6 @@
 import { AppError } from '../errors'
 import type {
+  SidecarDownloadPlan,
   SidecarInstallResult,
   SidecarReport,
   SidecarToolStatus
@@ -49,6 +50,11 @@ export class SystemSidecarManager implements VideoToolManager {
     }
     this.d.emitChanged?.()
     throw systemToolError(name, system)
+  }
+
+  /** Nothing is ever downloaded in this mode. */
+  plan(): Promise<SidecarDownloadPlan> {
+    return Promise.resolve({ installDir: '', items: [] })
   }
 
   install(requested: string[]): Promise<SidecarInstallResult> {

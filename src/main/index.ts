@@ -21,9 +21,11 @@ import { createAppCore } from './bootstrap/create-app-core'
 import { scheduleAutoCheck } from './services/app-updater'
 import { isOnboarded } from '../shared/onboarding'
 import { createAppUpdater } from './services/create-app-updater'
-import { NativeConsentGate } from './services/sidecar-consent'
-import { consentLanguage } from './services/sidecar-consent-text'
+import { inAppConsent } from './services/sidecar-consent'
+import { uiLanguage } from './services/ui-language'
+import { rm } from 'node:fs/promises'
 import { path7za } from '7zip-bin'
+import { noSidecarBinDir, wantsNoSidecar } from './config/no-sidecar'
 import { AppInfoService } from './services/app-info.service'
 import { bootFailureMessage } from './services/boot-failure'
 import { shutdown } from './services/shutdown-coordinator'
@@ -45,6 +47,11 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'bakasub-media', privileges: { standard: true, secure: true, supportFetchAPI: true } }
 ])
 
+// Dev only (`npm run dev:no-sidecar`): no system tool and an empty tools folder, so the download
+// flow can be tested on a machine that already has mkvtoolnix and ffmpeg.
+const noSidecar = wantsNoSidecar(process.argv, app.isPackaged)
+if (noSidecar) logger.app.warn('--no-sidecar: system video tools ignored, temporary tools folder')
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
@@ -56,12 +63,16 @@ if (!app.requestSingleInstanceLock()) {
       let mainWindow: BrowserWindow | null = null
       const openMainWindow = (): BrowserWindow => (mainWindow = createMainWindow())
 
+      const binDir = noSidecar ? noSidecarBinDir() : paths.bin()
+      // Registered before the core => disposed after the sidecars stop using it.
+      if (noSidecar)
+        shutdown.register('no-sidecar-bin', () => rm(binDir, { recursive: true, force: true }))
       const core = await createAppCore({
         paths: {
           database: paths.database(),
           migrations: paths.migrations(),
           cache: paths.cache(),
-          bin: paths.bin()
+          bin: binDir
         },
         events,
         shutdown,
@@ -70,7 +81,8 @@ if (!app.requestSingleInstanceLock()) {
         systemLocale: () => app.getLocale(),
         // 7za precisa estar fora do asar (ver asarUnpack).
         sevenZipPath: path7za.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1'),
-        consent: (language) => new NativeConsentGate(language),
+        consent: inAppConsent,
+        ignoreSystemTools: noSidecar,
         // Os eventos de job só começam no `core.start()` abaixo: `notifier` já existe quando chegam.
         onJobEvent: (e) => notifier.onJobEvent(e),
         setLogLevel
@@ -134,7 +146,7 @@ if (!app.requestSingleInstanceLock()) {
       const m = bootFailureMessage(err, {
         packaged: app.isPackaged,
         // The database may be what failed: the system locale, not the saved setting.
-        lang: consentLanguage(null, app.getLocale()),
+        lang: uiLanguage(null, app.getLocale()),
         dbPath: paths.database(),
         logPath: logFile()
       })

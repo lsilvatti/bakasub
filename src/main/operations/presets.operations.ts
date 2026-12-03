@@ -5,12 +5,12 @@ import { MAX_PRESET_FILE_BYTES } from '../presets/preset-file'
 import type { PresetService } from '../presets/preset.service'
 import { PresetInputSchema } from '../presets/preset.schema'
 import { dialogText } from '../services/dialog-texts'
-import type { ConsentLanguage } from '../services/sidecar-consent-text'
+import type { UiLanguage } from '../services/ui-language'
 import { defineOperation, type AnyOperation } from './operation'
 import type { FileFilter } from './ports'
 
 const id = z.string().min(1).max(64)
-const jsonFilter = (lang: ConsentLanguage): FileFilter[] => [
+const jsonFilter = (lang: UiLanguage): FileFilter[] => [
   { name: dialogText(lang).presetFiles, extensions: ['json'] }
 ]
 
@@ -47,7 +47,7 @@ export async function importPresetsText(
 
 export function presetOperations(deps: {
   presets: PresetService
-  language: () => Promise<ConsentLanguage>
+  language: () => Promise<UiLanguage>
 }): AnyOperation[] {
   return [
     defineOperation('presets:list', { handle: () => deps.presets.list() }),

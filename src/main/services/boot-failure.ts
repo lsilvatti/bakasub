@@ -1,5 +1,5 @@
 import { DatabaseSchemaMismatchError } from '../database/init'
-import type { ConsentLanguage } from './sidecar-consent-text'
+import type { UiLanguage } from './ui-language'
 
 interface Paths {
   dbPath: string
@@ -7,7 +7,7 @@ interface Paths {
 }
 
 const TEXT: Record<
-  ConsentLanguage,
+  UiLanguage,
   {
     title: string
     newerDatabase: (p: Paths) => string
@@ -38,7 +38,7 @@ const TEXT: Record<
 /** Text of the native dialog shown when startup fails (no window exists yet). */
 export function bootFailureMessage(
   err: unknown,
-  o: Paths & { packaged: boolean; lang: ConsentLanguage }
+  o: Paths & { packaged: boolean; lang: UiLanguage }
 ): { title: string; body: string } {
   const t = TEXT[o.lang]
   if (err instanceof DatabaseSchemaMismatchError) {

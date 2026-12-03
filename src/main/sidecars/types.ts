@@ -1,4 +1,9 @@
-import type { SidecarInstallResult, SidecarReport, SidecarSource } from '../../shared/ipc-contract'
+import type {
+  SidecarDownloadPlan,
+  SidecarInstallResult,
+  SidecarReport,
+  SidecarSource
+} from '../../shared/ipc-contract'
 
 export interface Log {
   info(...args: unknown[]): void
@@ -33,12 +38,12 @@ export interface InstallUnit {
   tools: ToolInstall[]
 }
 
-export interface ConsentRequest {
-  installDir: string
-  items: Array<{ tools: Array<{ name: string; version: string }>; host: string }>
-}
+export type ConsentRequest = SidecarDownloadPlan
 
-/** Gate de consentimento: implementação concreta usa diálogo nativo no Main. */
+/**
+ * Last check before a download. The desktop asks in the app first (`sidecars:plan`) and approves
+ * here; the server refuses every download.
+ */
 export interface ConsentGate {
   confirmDownload(request: ConsentRequest): Promise<boolean>
 }
@@ -61,6 +66,8 @@ export type SidecarMode = 'managed' | 'system'
 /** What the rest of the Main (IPC, jobs, shutdown) uses, whatever the mode. */
 export interface VideoToolManager {
   check(): Promise<SidecarReport>
+  /** What `install` would fetch for these tools, without downloading anything. */
+  plan(requested: string[]): Promise<SidecarDownloadPlan>
   resolve(name: string): Promise<ResolvedSidecar>
   install(requested: string[]): Promise<SidecarInstallResult>
   cancel(): boolean

@@ -16,6 +16,7 @@ import type {
 import { App } from '@renderer/app/app'
 import { createAppRouter } from '@renderer/app/router'
 import { i18n } from '@renderer/i18n'
+import { answerToolDownload } from '@renderer/test/tool-download'
 import { installFakeApi, ok } from '@renderer/test/fake-api'
 import { onboardedSettings } from '@renderer/test/fixtures'
 
@@ -377,6 +378,7 @@ describe('Setup, video tools', () => {
     await openToolsStep()
     expect(install).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Install tools' }))
+    await answerToolDownload()
     expect(install).toHaveBeenCalledExactlyOnceWith(['mkvextract', 'mkvmerge'])
     expect(await screen.findByText('The tools BakaSub needs for videos are ready.')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Video tools' })).toBeTruthy()
@@ -386,18 +388,14 @@ describe('Setup, video tools', () => {
     expect(onboardingFinished).toHaveBeenCalledOnce()
   })
 
-  it('declining the consent says so on the screen, and is not asked again', async () => {
+  it('declining the download says so on the screen and installs nothing', async () => {
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['pt-BR'])
-    const { install } = setup({
-      key: true,
-      settings: fresh,
-      toolsMissing: true,
-      install: async () => ({ ok: true, data: { outcome: 'declined' } })
-    })
+    const { install } = setup({ key: true, settings: fresh, toolsMissing: true })
     await openToolsStep()
     await userEvent.click(screen.getByRole('button', { name: 'Install tools' }))
+    await answerToolDownload(false)
     expect(await screen.findByText(/Installation cancelled/)).toBeTruthy()
-    expect(install).toHaveBeenCalledOnce()
+    expect(install).not.toHaveBeenCalled()
     expect(stepItems()).toHaveLength(3)
   })
 
@@ -411,6 +409,7 @@ describe('Setup, video tools', () => {
     })
     await openToolsStep()
     await userEvent.click(screen.getByRole('button', { name: 'Install tools' }))
+    await answerToolDownload()
     expect(await screen.findByRole('alert')).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Start translating' }))
     expect(onboardingFinished).toHaveBeenCalledOnce()

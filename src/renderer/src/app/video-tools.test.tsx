@@ -7,6 +7,7 @@ import { act } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Job, PublicSettings, SidecarReport, SidecarToolStatus } from '@shared/ipc-contract'
 import { i18n } from '@renderer/i18n'
+import { answerToolDownload } from '@renderer/test/tool-download'
 import { installFakeApi, ok, type FakeApi } from '@renderer/test/fake-api'
 import { App } from './app'
 import { createAppRouter } from './router'
@@ -149,7 +150,25 @@ describe('Settings → Advanced → Video tools', () => {
       report([absent('ffmpeg'), tool('mkvextract'), absent('mkvmerge')])
     )
     await userEvent.click(await screen.findByRole('button', { name: 'Install tools' }))
+    expect(install).not.toHaveBeenCalled()
+    await answerToolDownload()
     expect(install).toHaveBeenCalledWith(['mkvmerge'])
+  })
+
+  it('asks in the app first: which tool, version, server and folder; Cancel downloads nothing', async () => {
+    const { install } = setup(
+      '/settings?tab=advanced',
+      report([tool('mkvextract'), absent('mkvmerge')])
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Install tools' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Download video tools?' })
+    expect(dialog.textContent).toContain('mkvmerge')
+    expect(dialog.textContent).toContain('103.0')
+    expect(dialog.textContent).toContain('mkvtoolnix.download')
+    expect(dialog.textContent).toContain('/data/bin')
+    await answerToolDownload(false)
+    expect(await screen.findByText(/Installation cancelled/)).toBeTruthy()
+    expect(install).not.toHaveBeenCalled()
   })
 })
 
@@ -202,6 +221,7 @@ describe('lost tool notice', () => {
     expect(notice.textContent).toContain('mkvmerge was not found at /usr/bin/mkvmerge.')
     expect(install).not.toHaveBeenCalled()
     await userEvent.click(within(notice).getByRole('button', { name: 'Install tools' }))
+    await answerToolDownload()
     expect(install).toHaveBeenCalledWith(['mkvmerge'])
   })
 

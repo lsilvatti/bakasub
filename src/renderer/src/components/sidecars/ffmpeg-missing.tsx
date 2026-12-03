@@ -2,18 +2,17 @@ import { Download } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { SidecarToolStatus } from '@shared/ipc-contract'
 import { Button } from '@renderer/components/ui/button'
-import { useInstallingSidecars, useInstallSidecars } from '@renderer/data/sidecars'
 import { errorMessage } from '@renderer/i18n/error-message'
+import { useConfirmedInstall } from './use-confirmed-install'
 import { InstallProgress } from './install-progress'
 
 /**
- * ffmpeg is optional, so its download is offered only where an MP4 needs it. The request still
- * goes through the native consent dialog.
+ * ffmpeg is optional, so its download is offered only where an MP4 needs it. The download is
+ * confirmed in the app first.
  */
 export function FfmpegMissing({ tool }: { tool: SidecarToolStatus }): React.JSX.Element {
   const { t } = useTranslation()
-  const install = useInstallSidecars()
-  const installing = useInstallingSidecars()
+  const confirmed = useConfirmedInstall()
   if (tool.state === 'unsupported')
     return <p className="text-sm">{t('mp4.ffmpegManual', { version: tool.requiredVersion })}</p>
   return (
@@ -21,18 +20,19 @@ export function FfmpegMissing({ tool }: { tool: SidecarToolStatus }): React.JSX.
       <Button
         size="sm"
         className="justify-self-start"
-        disabled={installing}
-        onClick={() => install.mutate([tool.name])}
+        disabled={confirmed.busy}
+        onClick={() => confirmed.request([tool.name])}
       >
         <Download />
-        {installing ? t('welcome.tools.installing') : t('mp4.ffmpegDownload')}
+        {confirmed.busy ? t('welcome.tools.installing') : t('mp4.ffmpegDownload')}
       </Button>
-      <InstallProgress active={install.isPending} />
-      {install.data?.outcome === 'declined' || install.data?.outcome === 'cancelled' ? (
+      {confirmed.dialog}
+      <InstallProgress active={confirmed.install.isPending} />
+      {confirmed.declined ? (
         <p className="text-xs text-muted-foreground">{t('mp4.ffmpegDeclined')}</p>
       ) : null}
-      {install.error ? (
-        <p className="text-xs text-destructive">{errorMessage(install.error)}</p>
+      {confirmed.error ? (
+        <p className="text-xs text-destructive">{errorMessage(confirmed.error)}</p>
       ) : null}
     </div>
   )

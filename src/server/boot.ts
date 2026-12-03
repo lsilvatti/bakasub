@@ -112,7 +112,7 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
       sevenZipPath: path7za,
       // The image ships ffmpeg and mkvtoolnix: the server only uses the installed ones.
       sidecarMode: 'system',
-      consent: () => refuseDownloads,
+      consent: refuseDownloads,
       // The env floor wins over the setting: `BAKASUB_LOG_LEVEL=debug` stays verbose.
       setLogLevel: (level) => sink.setLevel(config.logLevel === 'debug' ? 'debug' : level),
       env
