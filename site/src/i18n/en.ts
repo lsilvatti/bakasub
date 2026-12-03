@@ -72,7 +72,8 @@ export const en = {
   'screenshots.wizard.caption': 'Translation wizard',
   'screenshots.wizard.alt': 'The translation wizard picking a subtitle track from an .mkv file.',
   'screenshots.cost.caption': 'Cost estimate',
-  'screenshots.cost.alt': 'Cost review with the line and token counts and the estimated cost.',
+  'screenshots.cost.alt':
+    'Cost review with the estimated cost and how many lines go to the AI or come from the cache.',
   'screenshots.queue.caption': 'Job queue',
   'screenshots.queue.alt': 'The job queue with translations running, waiting and finished.',
   'screenshots.tmdb.caption': 'TMDB context',

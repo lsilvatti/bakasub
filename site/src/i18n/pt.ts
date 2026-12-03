@@ -52,7 +52,8 @@ export const pt = {
   'downloadPage.col.date': 'Data',
   'downloadPage.dockerQuestion': 'Vai rodar num servidor doméstico ou NAS?',
   'downloadPage.dockerLink': 'Use a versão Docker',
-  'downloadPage.unavailable': 'Não foi possível carregar a lista de downloads ao gerar esta página.',
+  'downloadPage.unavailable':
+    'Não foi possível carregar a lista de downloads ao gerar esta página.',
   'downloadPage.unavailableLink': 'Ver os arquivos no GitHub',
   'hero.source': 'Ver código-fonte',
   'hero.platforms': 'Windows x64 · Linux x64 · Software livre e de código aberto',
@@ -72,7 +73,8 @@ export const pt = {
   'screenshots.wizard.alt':
     'O assistente de tradução escolhendo uma faixa de legenda de um arquivo .mkv.',
   'screenshots.cost.caption': 'Estimativa de custo',
-  'screenshots.cost.alt': 'Revisão de custo com a contagem de falas e tokens e o custo estimado.',
+  'screenshots.cost.alt':
+    'Revisão de custo com o custo estimado e quantas falas vão para a IA ou vêm do cache.',
   'screenshots.queue.caption': 'Fila de tarefas',
   'screenshots.queue.alt': 'A fila de tarefas com traduções em andamento, aguardando e concluídas.',
   'screenshots.tmdb.caption': 'Contexto do TMDB',

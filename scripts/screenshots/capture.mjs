@@ -50,7 +50,10 @@ const SCENES = {
   },
   queue: async (page) => {
     await page.goto('#/queue?job=j-08')
-    await page.getByText('Letters from the Ninth Moon').first().waitFor()
+    await page.getByText('Translating', { exact: true }).waitFor()
+    // Opens the setup (model, preset, languages) under the progress.
+    await page.getByText('Details', { exact: true }).click()
+    await page.getByText('Starlight Courier', { exact: true }).last().waitFor()
   },
   tmdb: async (page) => {
     await page.goto('#/translate')
