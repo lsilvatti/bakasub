@@ -6,7 +6,9 @@ import { App } from './app/app'
 import { createAppRouter } from './app/router'
 import { queryClient } from './lib/query-client'
 import { installGlobalErrorReporting } from './lib/report-error'
+import { installWebApiIfNeeded } from './web/install'
 
+installWebApiIfNeeded()
 installGlobalErrorReporting()
 
 const router = createAppRouter({ queryClient })

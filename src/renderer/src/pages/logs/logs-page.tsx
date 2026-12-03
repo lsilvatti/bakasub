@@ -18,6 +18,7 @@ import { useJob } from '@renderer/data/jobs'
 import { LOG_LEVELS, matchesLog, useLiveLogs } from '@renderer/data/logs'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { unwrap } from '@renderer/lib/ipc'
+import { isWebApp } from '@renderer/lib/runtime'
 
 const TONE: Record<LogLevel, 'muted' | 'primary' | 'warning' | 'destructive'> = {
   debug: 'muted',
@@ -41,11 +42,18 @@ export function LogsPage(): React.JSX.Element {
   const { job } = useSearch({ from: '/shell/logs' })
   const navigate = useNavigate({ from: '/logs' })
   const [live, setLive] = useState(true)
-  // Opened for a job ("Show logs"): what went wrong in it first; the general view starts at info.
-  const [minLevel, setMinLevel] = useState<LogLevel>(job ? 'warn' : 'info')
+  const [minLevel, setMinLevel] = useState<LogLevel>('info')
   const [scope, setScope] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
   const jobId = job ?? null
   const { entries, loading, error } = useLiveLogs(live, jobId)
+  // Opened for a job ("Show logs"): its warnings and errors first, once its history is in. A job
+  // that went fine has none, and a warning-only view would hide all of its lines.
+  const [levelSetFor, setLevelSetFor] = useState<string | null>(null)
+  if (jobId && !loading && levelSetFor !== jobId) {
+    setLevelSetFor(jobId)
+    setMinLevel(entries.some((e) => e.level === 'warn' || e.level === 'error') ? 'warn' : 'info')
+  }
   const shown = entries.filter((e) => matchesLog(e, { minLevel, scope, jobId }))
   const scopes = [...new Set(entries.map((e) => e.scope))].sort()
   const bottom = useRef<HTMLDivElement>(null)
@@ -64,21 +72,27 @@ export function LogsPage(): React.JSX.Element {
           <h1 className="text-xl font-semibold tracking-tight">{t('pages.logs.title')}</h1>
           <p className="text-sm text-muted-foreground">{t('logsPage.body')}</p>
         </div>
-        <Button onClick={() => unwrap(window.api.logs.openFolder()).catch(fail)}>
-          <FolderOpen />
-          {t('logsPage.openFolder')}
-        </Button>
-        <Button
-          onClick={() =>
-            unwrap(window.api.logs.export()).then(
-              (r) => r.path && toast.success(t('logsPage.exported')),
-              fail
-            )
-          }
-        >
-          <Download />
-          {t('logsPage.export')}
-        </Button>
+        {/* The log folder only exists on the desktop; export downloads in the browser on the web. */}
+        <div className="flex flex-wrap items-center gap-2">
+          {isWebApp() ? null : (
+            <Button onClick={() => unwrap(window.api.logs.openFolder()).catch(fail)}>
+              <FolderOpen aria-hidden />
+              {t('logsPage.openFolder')}
+            </Button>
+          )}
+          <Button
+            disabled={exporting}
+            onClick={() => {
+              setExporting(true)
+              void unwrap(window.api.logs.export())
+                .then((r) => r.path && toast.success(t('logsPage.exported')), fail)
+                .finally(() => setExporting(false))
+            }}
+          >
+            <Download aria-hidden />
+            {t('logsPage.export')}
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3 text-sm">

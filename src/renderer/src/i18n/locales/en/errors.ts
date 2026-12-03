@@ -63,8 +63,12 @@ const codes = {
     'Updates are only installed on an AppImage or the Windows installer. Get the new version from the download page.',
   UPDATE_NOT_READY: 'No update is ready to install. Check for updates in Settings → About.',
   UPDATE_JOBS_ACTIVE: 'Jobs are running. Confirm to interrupt them and install the update.',
+  NOT_AVAILABLE_ON_SERVER: 'This is only available in the desktop app.',
+  UNAUTHORIZED: 'The token was not accepted. Check it and sign in again.',
   FORBIDDEN: 'The request was blocked. Reload BakaSub.',
-  INTERNAL: 'Something went wrong inside BakaSub. Details are in the logs.'
+  RATE_LIMITED: 'Too many failed attempts. Wait a moment and try again.',
+  INTERNAL: 'Something went wrong inside BakaSub. Details are in the logs.',
+  SERVER_UNREACHABLE: 'The BakaSub server did not answer. Check that it is running and try again.'
 } satisfies Record<ErrorCode, string>
 
 export const errors = {

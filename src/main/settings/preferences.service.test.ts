@@ -43,6 +43,7 @@ describe('PreferencesService', () => {
       'notifications.batch': true,
       'notifications.update': true,
       'tmdb.inviteDismissed': false,
+      'ui.historyBackdrop': true,
       'ui.language': null,
       'output.mode': 'mux',
       'output.extractNaming': 'player',

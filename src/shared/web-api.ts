@@ -1,0 +1,87 @@
+/**
+ * Contract between the web adapter of `window.api` (`src/renderer/src/web/`) and the headless
+ * server (`src/server/http/`), for what the desktop does without a transport: native dialogs
+ * become a browser of the mounted folders, and `bakasub-media:` artwork becomes an HTTP route.
+ * No dependencies: the renderer and the server both import it.
+ */
+
+/** `GET /api/auth/session`: current web session state (`{ authenticated: boolean }`). */
+export const AUTH_SESSION_PATH = '/api/auth/session'
+/** `POST /api/auth/login`: exchanges the admin token for an httpOnly session cookie. */
+export const AUTH_LOGIN_PATH = '/api/auth/login'
+/** `POST /api/auth/logout`: revokes the current web session and clears the cookie. */
+export const AUTH_LOGOUT_PATH = '/api/auth/logout'
+
+/** `GET /api/auth/token`: the web login token (`AdminTokenInfo`), signed-in admins only. */
+export const AUTH_TOKEN_PATH = '/api/auth/token'
+/** `POST /api/auth/token/rotate`: new login token; signs out every other browser. */
+export const AUTH_TOKEN_ROTATE_PATH = '/api/auth/token/rotate'
+
+export interface AdminTokenInfo {
+  token: string
+  /** Set by `BAKASUB_ADMIN_TOKEN`: it can only be changed there. */
+  fixed: boolean
+}
+
+/** `POST /api/invoke/<channel>`: the operations registry, same envelope as IPC. */
+export const INVOKE_PATH = '/api/invoke/'
+/** `GET /api/events`: the event bus as Server-Sent Events. */
+export const EVENTS_PATH = '/api/events'
+/** `GET /api/fs/list[?path=&show=]`: one folder of the mounted roots (`VolumeListing`). */
+export const FS_LIST_PATH = '/api/fs/list'
+/** `GET /artwork/tmdb/<size>/<file>`: the web twin of `bakasub-media://tmdb/<size>/<file>`. */
+export const ARTWORK_PATH = '/artwork/'
+/** `POST /api/presets/export`: downloads the exported preset JSON without writing on the server. */
+export const PRESETS_EXPORT_PATH = '/api/presets/export'
+/** `POST /api/presets/import`: imports uploaded preset JSON validated by `PresetService`. */
+export const PRESETS_IMPORT_PATH = '/api/presets/import'
+/** `GET /api/logs/export`: downloads the redacted log files without writing on the server. */
+export const LOGS_EXPORT_PATH = '/api/logs/export'
+
+/** Size limit (1 MiB) shared between the desktop file guard, browser check and upload route. */
+export const MAX_PRESET_FILE_BYTES = 1024 * 1024
+
+const ARTWORK_SCHEME = 'bakasub-media://'
+
+/**
+ * Body field the web adapter adds to `dialog:open-files` (paths), `dialog:open-folder` and
+ * `dialog:choose-output-dir` (one path): what the person picked in the volume browser. The
+ * server's picker re-checks it against the roots; the operation then validates it as usual.
+ */
+export const SELECTION_FIELD = 'selection'
+
+/** Which files a listing shows besides folders. `none` = folders only. */
+export type VolumeShow = 'media' | 'subtitle' | 'any' | 'none'
+
+export interface VolumeEntry {
+  name: string
+  /** Absolute path on the server, as the operations expect it. */
+  path: string
+  kind: 'folder' | 'file'
+  /** Bytes; files only. */
+  size?: number
+}
+
+export interface VolumeListing {
+  /** `null` = the list of roots (`BAKASUB_MEDIA_DIRS`). */
+  path: string | null
+  /** Folder above, `null` at a root (going up leads to the roots). */
+  parent: string | null
+  /** Root this folder belongs to. */
+  root: string | null
+  entries: VolumeEntry[]
+  /** More entries than the server lists in one folder. */
+  truncated: boolean
+  /** The folder accepts new files (output folder). */
+  writable: boolean
+}
+
+/** `bakasub-media://tmdb/w342/x.jpg` -> `/artwork/tmdb/w342/x.jpg`; anything else unchanged. */
+export function webArtworkUrl(url: string): string {
+  return url.startsWith(ARTWORK_SCHEME) ? ARTWORK_PATH + url.slice(ARTWORK_SCHEME.length) : url
+}
+
+/** `/artwork/tmdb/w342/x.jpg` -> `bakasub-media://tmdb/w342/x.jpg` (the server's parser). */
+export function artworkUrlFromPath(path: string): string {
+  return ARTWORK_SCHEME + path.slice(ARTWORK_PATH.length)
+}

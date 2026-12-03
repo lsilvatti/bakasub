@@ -1,6 +1,6 @@
 ---
 import { getLatestRelease } from '../lib/release'
-import { useTranslations, format, links, type Locale } from '../i18n'
+import { useTranslations, format, links, localePath, type Locale } from '../i18n'
 import GitHubIcon from './GitHubIcon.astro'
 import CoffeeIcon from './CoffeeIcon.astro'
 
@@ -19,8 +19,8 @@ const targets = [
   { id: 'windows', href: release.windows, label: t('download.windows') },
   { id: 'linux', href: release.linux, label: t('download.linux') }
 ]
-// The latest release lists every published asset (and, once it ships, the Docker image).
-const otherVersions = `${links.releases}/latest`
+// Every desktop package and earlier version, as direct downloads (components/DownloadPage.astro).
+const otherVersions = localePath(locale, 'download/')
 ---
 
 {/*

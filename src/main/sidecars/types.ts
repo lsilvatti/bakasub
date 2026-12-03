@@ -1,4 +1,4 @@
-import type { SidecarSource } from '../../shared/ipc-contract'
+import type { SidecarInstallResult, SidecarReport, SidecarSource } from '../../shared/ipc-contract'
 
 export interface Log {
   info(...args: unknown[]): void
@@ -50,4 +50,20 @@ export interface ResolvedSidecar {
   path: string
   /** Variáveis extras para spawn (ex.: LD_LIBRARY_PATH em AppImage extraído). */
   env: Record<string, string>
+}
+
+/**
+ * Where the video tools may come from. `managed` (desktop): system copy, then downloaded copy,
+ * then download on request. `system` (container): only what is installed; nothing is downloaded.
+ */
+export type SidecarMode = 'managed' | 'system'
+
+/** What the rest of the Main (IPC, jobs, shutdown) uses, whatever the mode. */
+export interface VideoToolManager {
+  check(): Promise<SidecarReport>
+  resolve(name: string): Promise<ResolvedSidecar>
+  install(requested: string[]): Promise<SidecarInstallResult>
+  cancel(): boolean
+  collectGarbage(): Promise<void>
+  dispose(): void
 }

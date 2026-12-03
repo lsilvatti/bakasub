@@ -6,6 +6,7 @@ import { sourceKindOf, type SourceKind } from '@shared/file-types'
 import { Button } from '@renderer/components/ui/button'
 import { pickFile } from '@renderer/data/media'
 import { errorMessage } from '@renderer/i18n/error-message'
+import { isWebApp } from '@renderer/lib/runtime'
 import { cn } from '@renderer/lib/utils'
 import { FileName } from '@renderer/components/common/file-name'
 
@@ -13,7 +14,9 @@ const DIALOG: Record<string, OpenDialogKind> = { video: 'media', subtitle: 'subt
 
 /**
  * Drop zone + native dialog for one file. Paths come from the dialog or `files.pathFor`
- * (never typed). `accept` limits the kinds; the Main revalidates every path anyway.
+ * (never typed). `accept` limits the kinds; the Main revalidates every path anyway. In the
+ * browser (server version) a dropped file has no server path: the zone only says so, and the
+ * button opens the volume browser.
  */
 export function FileDrop({
   path,
@@ -27,6 +30,7 @@ export function FileDrop({
   const { t } = useTranslation()
   const [over, setOver] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const web = isWebApp()
   const kind = path ? sourceKindOf(path) : null
   const dialogKind = DIALOG[accept.length === 1 ? accept[0] : 'any']
   const unsupported =
@@ -44,6 +48,7 @@ export function FileDrop({
   const onDrop = (e: DragEvent): void => {
     e.preventDefault()
     setOver(false)
+    if (web) return setProblem(t('volumes.noDrop'))
     const dropped = e.dataTransfer.files[0]
     if (dropped) take(window.api.files.pathFor(dropped))
   }
@@ -56,7 +61,7 @@ export function FileDrop({
       <div
         onDragOver={(e) => {
           e.preventDefault()
-          setOver(true)
+          if (!web) setOver(true)
         }}
         onDragLeave={() => setOver(false)}
         onDrop={onDrop}
@@ -84,8 +89,14 @@ export function FileDrop({
         ) : (
           <>
             <Upload aria-hidden className="size-8 text-muted-foreground" />
-            <span className="text-sm">{t('translate.file.drop')}</span>
-            <span className="text-xs text-muted-foreground">{t('translate.file.or')}</span>
+            {web ? (
+              <span className="text-sm">{t('volumes.pick')}</span>
+            ) : (
+              <>
+                <span className="text-sm">{t('translate.file.drop')}</span>
+                <span className="text-xs text-muted-foreground">{t('translate.file.or')}</span>
+              </>
+            )}
             <Button variant="default" onClick={browse}>
               {t('translate.file.browse')}
             </Button>

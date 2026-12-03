@@ -53,7 +53,7 @@ A file is cut into **K contiguous lanes** that run at the same time. Each lane i
 - **One `LlmSession` per lane** (usage summed at the end), so waits are tracked per lane.
 - **Failure drains**: the first fatal error (or `LLM_TOO_MANY_FAILURES`) is recorded and a `drain` signal goes up. `LlmSession` treats it as "no new requests and no more waiting": the next `acquire`, backoff or extra round throws `DrainRequested` and the lane leaves quietly. A stream already in flight is **never** aborted by a drain (it is being paid for): its valid lines are committed. The job then fails with the first error.
 - **Cancellation** by the caller still aborts every stream immediately (`signal` reaches `chat`), as before.
-- **Progress** (`TranslateProgress`): `chunk { completed, count, inFlight }`, `timeline { total, cached, translated, failed, active, lanes }` as compact `[from, to)` ranges of timeline positions (rendered as the episode map in the job detail), and `waiting` only when **every** running lane waits (the earliest resume time); one lane in backoff while others work is not "waiting".
+- **Progress** (`TranslateProgress`): `chunk { completed, count, inFlight }`, `timeline { total, cached, translated, failed, active, lanes }` as compact `[from, to)` ranges of timeline positions (not drawn by the renderer, which shows one continuous bar), and `waiting` only when **every** running lane waits (the earliest resume time); one lane in backoff while others work is not "waiting".
 
 ## Prompt
 

@@ -39,7 +39,7 @@ Statuses: `matched`, `not-found` (the user searches in the title field), `no-key
 
 ## Artwork (`artwork-cache.ts`, `artwork-protocol.ts`)
 
-The renderer never touches the network. Media DTOs carry `bakasub-media://tmdb/<size>/<file>` URLs (`w92` search thumbnails, `w342` posters, `w1280` backdrops). The `bakasub-media:` scheme is registered as privileged before `ready` and handled by `protocol.handle`: the URL is parsed strictly (host `tmdb`, known size, plain `name.jpg|jpeg|png|webp`; anything else is 404), the image is downloaded on demand from `image.tmdb.org/t/p/…` (image content type only, ≤ 10 MB, written atomically), kept in `userData/cache/artwork/` with an LRU cap of 200 MB, and served with a long `cache-control`. Concurrent requests for the same image share one download. CSP: `img-src 'self' data: bakasub-media:`.
+The renderer never touches the network. Media DTOs carry `bakasub-media://tmdb/<size>/<file>` URLs (`w92` search thumbnails, `w342` posters, `w1280` backdrops). The `bakasub-media:` scheme is registered as privileged before `ready` and handled by `protocol.handle`: the URL is parsed strictly (host `tmdb`, known size, plain `name.jpg|jpeg|png|webp`; anything else is 404), the image is downloaded on demand from `image.tmdb.org/t/p/…` (image content type only, ≤ 10 MB, written atomically), kept in `userData/cache/artwork/` with an LRU cap of 200 MB, and served with a long `cache-control`. Concurrent requests for the same image share one download. CSP: `img-src 'self' data: bakasub-media:`. In the server version the same cache is served at `GET /artwork/tmdb/<size>/<file>` (same parser), and the web adapter rewrites `bakasub-media://` URLs to that route ([server.md](./server.md#web-ui)).
 
 ## In the job
 
@@ -47,6 +47,7 @@ The renderer never touches the network. Media DTOs carry `bakasub-media://tmdb/<
 - `buildMediaContext` writes plain labeled lines (title, year, kind, original title, genres, synopsis, episode code/title/synopsis) followed by `Notes from the user:` and the notes. Artwork URLs never reach the prompt.
 - The media context **text** (synopsis, episode, notes) is not part of the Job Memory key, but the **work** is: `media_scope = tmdb:<kind>:<id>` of `spec.media.details` (no season/episode), so a line translated for one show is never reused for another. Without `spec.media` (no key, no match, "Include these details" off, lookup failed) the scope is `''` and only matches other jobs without a work. See [`job-memory.md`](./job-memory.md#key).
 - `Job.media` (`JobMediaSummary`) exposes title, kind, year, artwork URLs and the episode code/title of the frozen context to the queue (`src/main/jobs/media-summary.ts`); the synopsis stays in the spec.
+- The renderer reuses those backdrops behind screens without artwork of their own (`components/media/history-backdrop.ts`, setting `ui.historyBackdrop`, default on): one distinct backdrop from the queue is drawn per launch and kept while its job stays in the queue. No new TMDB lookup; the images come from the artwork cache.
 - Batch mode: identification is per work (a group of files), with its own context and settings; see [renderer](renderer.md#translate-several-files-batch).
 
 ## IPC

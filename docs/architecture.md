@@ -6,28 +6,32 @@ Entry point for developers. Each area links to the document that holds the detai
 
 | Layer             | Technology                                                                                             |
 | ----------------- | ------------------------------------------------------------------------------------------------------ |
-| Wrapper / backend | Electron (Main Process as a Node.js + TypeScript backend)                                              |
+| Wrapper / backend | Electron (Main Process) or headless Node server (`src/server/`, Fastify)                               |
 | Frontend          | React 19 (Vite) + Tailwind CSS v4 + TanStack Query + TanStack Router                                   |
 | Communication     | Strict native IPC: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, preload bridge |
 | Database          | SQLite (WAL) via Drizzle ORM + LibSQL driver                                                           |
 | Validation        | Zod (IPC payloads and remote manifests)                                                                |
 | LLM               | OpenRouter over SSE (native `fetch`)                                                                   |
 | Sidecars          | mkvtoolnix (`mkvextract`/`mkvmerge`) and ffmpeg via `child_process`                                    |
-| Logging           | `electron-log`, rotating file in `userData/logs`                                                       |
+| Logging           | `electron-log` (desktop) or JSON on stdout (server), rotating file in `<data>/logs`                    |
 
 Tooling runs on Node **26** (`.nvmrc`). The Main Process runs on Electron 44's embedded Node (24.x), so `@types/node` stays at `^24`.
 
-Supported platforms: **Linux x64** and **Windows x64**. There is no macOS build.
+Supported platforms: **Linux x64**, **Windows x64** (desktop), and **Docker `linux/amd64`** (`ghcr.io/lsilvatti/bakasub`, see [`docker.md`](./docker.md)). There is no macOS or `arm64` build.
 
 ## Layout
 
 ```
 src/
   main/
+    bootstrap/     createAppCore: composition root shared by the desktop and the server
     config/        paths (userData), remote URLs
     database/      client (WAL, migrate on boot), schema/, repositories/
-    ipc/           create-handler (sender check + Zod), register, per-domain handlers/
-    logging/       electron-log (scopes: app, db, ipc, sidecar, llm, jobs, renderer)
+    operations/    transport-free operations, one file per domain; registry, runner (Zod + envelope), ports
+    ipc/           IPC adapter: create-handler (sender check), register, events (bus -> windows)
+    events/        EventBus: push events emitted by the modules, consumed by each transport
+    platform/      Electron implementations of the ports (FilePicker, ExternalOpener)
+    logging/       host-agnostic scoped logger + sink; electron-log sink for the desktop
     services/      shutdown-coordinator, app-info, app-update, native consent dialog
     sidecars/      sidecar module (no `electron` dependency, testable in plain Node)
     parsers/       subtitle parsing: decoder, common AST, SRT, ASS/SSA, WebVTT, segmentation, coverage (pure, testable)
@@ -42,6 +46,14 @@ src/
     presets/       built-in (immutable) and custom translation presets
     settings/      typed settings registry and the encrypted secret vault
     window/        BrowserWindow factory
+  server/          headless host: Fastify (HTTP + SSE), env config, auth, volume confinement (see docs/server.md)
+    index.ts       server entrypoint (boot + signal handlers)
+    boot.ts        server composition root wrapping createAppCore
+    config.ts      BAKASUB_* env parsing and validation
+    http/          Fastify app, cookie/API-key auth, /api/invoke, /api/events SSE, /api/v1, web routes
+    files/         VolumeRoots confinement, path policy, selection picker
+    logging/       NodeLogSink (JSON lines to stdout and rotating log file)
+    platform/      MasterKeyStorage, EnvConsentGate, headless OS/updater ports
   preload/         the only surface exposed to the renderer (window.api), allowlisted
   renderer/        React + Tailwind + TanStack Query + TanStack Router + i18next
     src/guides/    in-app user guides, one folder per language (en, pt-BR)
@@ -53,7 +65,7 @@ docs/              detailed system flows
 
 ## Main flows
 
-- **IPC**: `src/shared/ipc-contract.ts` is the single source of truth for channels, payloads and `window.api`. The preload only exposes channels listed in `INVOKE_CHANNELS`/`EVENT_CHANNELS` and never the raw `ipcRenderer`. Every handler goes through `createHandler`, which rejects untrusted `senderFrame`s, validates input with Zod and returns a `{ ok, data } | { ok: false, error }` envelope. See [`ipc.md`](./ipc.md).
+- **IPC**: `src/shared/ipc-contract.ts` is the single source of truth for channels, payloads and `window.api`. The preload only exposes channels listed in `INVOKE_CHANNELS`/`EVENT_CHANNELS` and never the raw `ipcRenderer`. The logic of each channel is an operation in `src/main/operations/` (`(payload, ctx) => result` with a Zod schema, no `electron` import); native dialogs and the OS shell come through injected ports (`FilePicker`, `ExternalOpener`). IPC is a thin adapter: `createHandler` rejects untrusted `senderFrame`s and hands the payload to `runOperation`, which validates it and returns a `{ ok, data } | { ok: false, error }` envelope. Push events go through an `EventBus` that the Electron adapter forwards to the windows. This split is what lets the headless server (`src/server/`) expose the same operations over HTTP + SSE. See [`ipc.md`](./ipc.md) and [`server.md`](./server.md).
 - **Graceful shutdown**: `ShutdownCoordinator` runs disposers in LIFO order with a global timeout on `before-quit` and on `SIGINT`/`SIGTERM`. It aborts running jobs first (marking them `interrupted`), then releases sidecar child processes (SIGTERM → SIGKILL), the Job Memory writes and the database (`wal_checkpoint(TRUNCATE)`).
 - **Subtitle parsing**: lossless AST per format; only text nodes go to the LLM. See [`parsing.md`](./parsing.md).
 - **Translation**: chunking, structured JSON, validation, retries, termbase. See [`llm.md`](./llm.md), [`rate-limits.md`](./rate-limits.md) and [`presets.md`](./presets.md).
@@ -61,9 +73,10 @@ docs/              detailed system flows
 - **Jobs and batches**: queue, runner, steps, cancellation. See [`jobs.md`](./jobs.md).
 - **Media context (TMDB)**: [`media-context.md`](./media-context.md).
 - **External subtitles** (file from disk or OpenSubtitles, for videos with no usable track): [`subtitle-sources.md`](./subtitle-sources.md).
-- **Sidecars**: remote manifest, verified download, pruning. See [`sidecars.md`](./sidecars.md).
+- **Sidecars**: remote manifest, verified download, pruning (desktop); system-only `apt` tools in Docker (`BAKASUB_SIDECARS=system`). See [`sidecars.md`](./sidecars.md) and [`docker.md`](./docker.md).
 - **Database**: SQLite in WAL mode (`synchronous=NORMAL`, `foreign_keys=ON`, `busy_timeout=5000`), Drizzle migrations applied on boot (`drizzle/` ships in `resources/`). See [`database.md`](./database.md).
 - **Native notifications**: emitted by the Main, only in the background, per-category settings. See [`notifications.md`](./notifications.md).
+- **Headless server & Docker**: `src/server/` boots `createAppCore` without Electron, configured via `BAKASUB_*` env vars (`BAKASUB_DATA_DIR`, `BAKASUB_HOST`/`BAKASUB_PORT`, `BAKASUB_MEDIA_DIRS`, `BAKASUB_SIDECARS=system`; the optional `BAKASUB_ADMIN_TOKEN` and `BAKASUB_MASTER_KEY`). The vault master key is generated in the `/config` volume on first boot. Requests are protected by dual auth: `bakasub_session` admin cookie for UI/SSE/invoke routes (`/api/invoke/*`, `/api/events`, `/api/fs/list`, `/artwork/*`) and a read-only `bsk_…` API key for `/api/v1/*`, with all file paths confined to `BAKASUB_MEDIA_DIRS`. Packaged as a `linux/amd64` container (`ghcr.io/lsilvatti/bakasub`). See [`server.md`](./server.md), [`docker.md`](./docker.md), and [`api.md`](./api.md).
 - **Renderer**: [`renderer.md`](./renderer.md). **Brand tokens** (shared with the site): [`brand-tokens.md`](./brand-tokens.md). **Website** (`site/`): [`site.md`](./site.md). **Logging**: [`logging.md`](./logging.md). **Build and release**: [`release.md`](./release.md).
 
 ## User data

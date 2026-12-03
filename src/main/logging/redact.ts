@@ -1,5 +1,6 @@
 const PATTERNS: readonly [RegExp, string][] = [
   [/sk-or-[\w-]{8,}/g, 'sk-or-***'],
+  [/bsk_[\w-]{16,}/g, 'bsk_***'],
   [/(Bearer\s+)[\w.~+/-]+=*/gi, '$1***'],
   [/eyJ[\w-]{4,}\.[\w-]{4,}\.[\w-]{4,}/g, 'eyJ***'],
   [/([?&](?:api_key|apikey|key|token)=)[^&\s#]+/gi, '$1***']

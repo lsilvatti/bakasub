@@ -1,4 +1,4 @@
-import { asc, desc, eq, inArray } from 'drizzle-orm'
+import { asc, count, desc, eq, inArray } from 'drizzle-orm'
 import type { Database } from '../init'
 import { jobs } from '../schema'
 
@@ -44,6 +44,31 @@ export class JobRepository {
 
   list(limit = 200): Promise<JobRow[]> {
     return this.db.select().from(jobs).orderBy(desc(jobs.createdAt), desc(jobs.id)).limit(limit)
+  }
+
+  /** Colunas leves para métricas agregadas, sem carregar `spec` nem `artifacts`. */
+  statsRows(): Promise<Pick<JobRow, 'status' | 'progress' | 'result'>[]> {
+    return this.db
+      .select({ status: jobs.status, progress: jobs.progress, result: jobs.result })
+      .from(jobs)
+  }
+
+  /** Página de jobs mais recentes com total exato para paginação. */
+  async listPage(opts: {
+    limit: number
+    offset: number
+    status?: JobRow['status']
+  }): Promise<{ total: number; rows: JobRow[] }> {
+    const where = opts.status ? eq(jobs.status, opts.status) : undefined
+    const [agg] = await this.db.select({ total: count() }).from(jobs).where(where)
+    const rows = await this.db
+      .select()
+      .from(jobs)
+      .where(where)
+      .orderBy(desc(jobs.createdAt), desc(jobs.id))
+      .limit(opts.limit)
+      .offset(opts.offset)
+    return { total: agg.total, rows }
   }
 
   /** Fila em FIFO. */

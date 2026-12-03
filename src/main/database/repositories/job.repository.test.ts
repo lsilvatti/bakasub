@@ -59,4 +59,35 @@ describe('JobRepository', () => {
     await repo.delete('a')
     expect(await repo.get('a')).toBeNull()
   })
+
+  it('statsRows e listPage com paginação e filtro por status', async () => {
+    await repo.insert({ ...job('j1'), status: 'completed' })
+    now += 10
+    await repo.insert({ ...job('j2'), status: 'failed' })
+    now += 10
+    await repo.insert({ ...job('j3'), status: 'completed' })
+    now += 10
+    await repo.insert({ ...job('j4'), status: 'queued' })
+
+    const stats = await repo.statsRows()
+    expect(stats).toHaveLength(4)
+    expect(stats.map((s) => s.status).sort()).toEqual([
+      'completed',
+      'completed',
+      'failed',
+      'queued'
+    ])
+
+    const page1 = await repo.listPage({ limit: 2, offset: 0 })
+    expect(page1.total).toBe(4)
+    expect(page1.rows.map((r) => r.id)).toEqual(['j4', 'j3'])
+
+    const page2 = await repo.listPage({ limit: 2, offset: 2 })
+    expect(page2.total).toBe(4)
+    expect(page2.rows.map((r) => r.id)).toEqual(['j2', 'j1'])
+
+    const filtered = await repo.listPage({ limit: 10, offset: 0, status: 'completed' })
+    expect(filtered.total).toBe(2)
+    expect(filtered.rows.map((r) => r.id)).toEqual(['j3', 'j1'])
+  })
 })

@@ -1,6 +1,8 @@
 /** What the app knows about each video tool, independently of the download manifest. */
 export interface VideoTool {
   name: string
+  /** Package that ships the tool, named in the "install it" messages. */
+  package: string
   /** Optional tools never block `ready`, are not offered for download and raise no notice. */
   required: boolean
   /** Oldest system installation the app accepts. The downloaded copy stays pinned by the manifest. */
@@ -13,6 +15,7 @@ export interface VideoTool {
 
 const mkvtoolnix = (name: string): VideoTool => ({
   name,
+  package: 'mkvtoolnix',
   required: true,
   minSystemVersion: '103.0',
   versionLine: new RegExp(`^${name} v(\\d+(?:\\.\\d+)*)`, 'm'),
@@ -25,6 +28,7 @@ export const VIDEO_TOOLS: readonly VideoTool[] = [
   mkvtoolnix('mkvextract'),
   {
     name: 'ffmpeg',
+    package: 'ffmpeg',
     required: false,
     minSystemVersion: '9.0.2',
     // `9.0.2`, `n9.1`, `6.1.1-3ubuntu5`. Git snapshots (`N-1180…`, `2026-01-01-git-…`) carry no

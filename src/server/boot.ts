@@ -1,0 +1,235 @@
+import { sql } from 'drizzle-orm'
+import { mkdirSync } from 'node:fs'
+import type { AddressInfo } from 'node:net'
+import { path7za } from '7zip-bin'
+import type { FastifyInstance } from 'fastify'
+import { createAppCore } from '../main/bootstrap/create-app-core'
+import { createEventBus } from '../main/events/event-bus'
+import { LOG_FILES_KEPT, MAX_LOG_BYTES, logger, redactor, setLogSink } from '../main/logging/logger'
+import { AppUpdater, type UpdaterLike } from '../main/services/app-updater'
+import { ShutdownCoordinator } from '../main/services/shutdown-coordinator'
+import type { AppInfo } from '../shared/ipc-contract'
+import type { ServerConfig } from './config'
+import { createHttpServer } from './http/create-http-server'
+import { createApiV1Routes } from './http/api-v1'
+import { NodeLogSink } from './logging/node-log-sink'
+import { EnvConsentGate } from './platform/env-consent'
+import { assertAllowedPaths } from './files/path-policy'
+import { selectionOf, selectionPicker } from './files/selection-picker'
+import { VolumeRoots } from './files/volume-roots'
+import { registerWebRoutes } from './http/web-routes'
+import { headlessOpener } from './platform/headless-ports'
+import { AdminToken } from './http/admin-token'
+import { ensureMasterKey, MasterKeyStorage } from './platform/master-key'
+
+export interface BootOptions {
+  config: ServerConfig
+  version: string
+  env?: NodeJS.ProcessEnv
+  /** Log lines; defaults to stdout. Tests capture them. */
+  stdout?: (line: string) => void
+  /** SSE heartbeat; tests shorten it. */
+  heartbeatMs?: number
+}
+
+export interface RunningServer {
+  http: FastifyInstance
+  /** `http://host:port` actually bound (port `0` picks a free one). */
+  url: string
+  shutdown: ShutdownCoordinator
+  /** Graceful stop: HTTP first, then jobs, sidecars, Job Memory and the database (WAL checkpoint). */
+  close(): Promise<void>
+}
+
+/** Never consulted: the updater is built with `disabledReason`, so every call short-circuits. */
+const inertUpdater: UpdaterLike = {
+  autoDownload: false,
+  autoInstallOnAppQuit: false,
+  allowPrerelease: false,
+  allowDowngrade: false,
+  logger: null,
+  on: () => undefined,
+  checkForUpdates: () => Promise.resolve(null),
+  downloadUpdate: () => Promise.reject(new Error('updates are disabled on the server')),
+  quitAndInstall: () => undefined
+}
+
+/**
+ * Composition root of the headless server: the same core as the desktop (`createAppCore`),
+ * with server ports in place of Electron's — JSON logs on stdout, the vault keyed by
+ * `BAKASUB_MASTER_KEY`, sidecar consent from an env flag, no auto-update, no native
+ * notifications — exposed over HTTP + SSE.
+ */
+export async function bootServer(o: BootOptions): Promise<RunningServer> {
+  const { config } = o
+  const env = o.env ?? process.env
+  const { paths } = config
+
+  const events = createEventBus({
+    onListenerError: (err, channel) => logger.http.error(`event listener failed: ${channel}`, err)
+  })
+  const sink = new NodeLogSink({
+    file: paths.logFile,
+    keep: LOG_FILES_KEPT,
+    maxBytes: MAX_LOG_BYTES,
+    level: config.logLevel,
+    redactor,
+    emitEntries: (batch) => events.emit('logs:entry', batch),
+    stdout: o.stdout
+  })
+  setLogSink(sink)
+  logger.app.info(`BakaSub server ${o.version} starting (data: ${paths.root})`)
+
+  for (const dir of [paths.root, paths.cache, paths.bin]) mkdirSync(dir, { recursive: true })
+
+  const master = ensureMasterKey(env)
+  redactor.add(master?.key)
+  if (master?.from === 'generated')
+    logger.app.warn(
+      `vault master key generated in ${master.file}: back this file up, without it the saved API keys are lost`
+    )
+  else if (master) logger.app.info(`vault master key loaded from ${master.file ?? master.from}`)
+  else
+    logger.app.warn(
+      'no vault master key (BAKASUB_MASTER_KEY or a /config volume): secrets are stored with protection "none" (readable by anyone with the database)'
+    )
+
+  const shutdown = new ShutdownCoordinator()
+  try {
+    const core = await createAppCore({
+      paths: {
+        database: paths.database,
+        migrations: paths.migrations,
+        cache: paths.cache,
+        bin: paths.bin
+      },
+      events,
+      shutdown,
+      safeStorage: master ? new MasterKeyStorage(master.key) : null,
+      appVersion: o.version,
+      systemLocale: () => env['LANG'] ?? 'en',
+      sevenZipPath: path7za,
+      consent: () => new EnvConsentGate(config.allowSidecarDownload, logger.sidecar),
+      // The env floor wins over the setting: `BAKASUB_LOG_LEVEL=debug` stays verbose.
+      setLogLevel: (level) => sink.setLevel(config.logLevel === 'debug' ? 'debug' : level),
+      env
+    })
+    await core.start()
+
+    const appUpdate = new AppUpdater({
+      updater: inertUpdater,
+      newCancelToken: () => ({ cancel: () => undefined }),
+      currentVersion: o.version,
+      isPackaged: true,
+      platform: process.platform,
+      appImagePath: undefined,
+      disabledReason: 'server mode (update the container image instead)',
+      emit: (status) => events.emit('app:update-state', status),
+      hasActiveJobs: () => core.jobs.jobs.isBusy(),
+      shutdown: () => shutdown.run(),
+      abort: () => process.exit(1),
+      log: logger.app
+    })
+    const info: AppInfo = {
+      name: 'BakaSub',
+      version: o.version,
+      isDev: false,
+      platform: process.platform,
+      arch: process.arch,
+      electron: '',
+      userDataPath: paths.root
+    }
+    const operations = core.operations({
+      appInfo: { get: () => info },
+      appUpdate,
+      autoCheck: { onboardingFinished: () => undefined },
+      logs: {
+        file: () => paths.logFile,
+        keep: LOG_FILES_KEPT,
+        watch: (on) => sink.stream.watch(on),
+        renderer: logger.renderer
+      },
+      opener: headlessOpener
+    })
+
+    const volumes = await VolumeRoots.open(config.mediaDirs)
+    for (const dir of volumes.missing)
+      logger.app.warn(`media folder ${dir} does not exist: it is not offered in the web UI`)
+    const roots = volumes.roots
+
+    const { admin: adminToken, origin: tokenOrigin } = await AdminToken.open({
+      configured: config.adminToken,
+      vault: core.vault,
+      onSecret: (value) => redactor.add(value)
+    })
+    if (tokenOrigin === 'generated') {
+      // stdout only (`docker logs`), so the first sign-in is possible: a copy of /data (log file,
+      // log export) must not carry it. Afterwards the web UI shows it in Settings → Keys.
+      sink.writeStdoutOnly(
+        'info',
+        'app',
+        `initial web login token (also in Settings → Keys): ${adminToken.current()}`
+      )
+      logger.app.info('initial web login token printed on stdout only (also in Settings → Keys)')
+    } else
+      logger.app.info(
+        `admin token loaded from ${tokenOrigin === 'env' ? 'BAKASUB_ADMIN_TOKEN' : 'vault'}`
+      )
+
+    const readRoutes = createApiV1Routes({
+      version: o.version,
+      jobs: core.jobs.jobs,
+      memory: core.memory,
+      dbPing: async () => {
+        try {
+          await core.database.db.get(sql`SELECT 1 AS ok`)
+          return true
+        } catch {
+          return false
+        }
+      }
+    })
+
+    const http = createHttpServer({
+      operations,
+      events,
+      version: o.version,
+      log: logger.http,
+      context: (body) => ({
+        files: selectionPicker(roots, selectionOf(body)),
+        checkPaths: (channel, payload) => assertAllowedPaths(channel, payload, roots)
+      }),
+      auth: {
+        adminToken,
+        getReadApiKey: () => core.vault.get('server.apiKey')
+      },
+      heartbeatMs: o.heartbeatMs,
+      trustProxy: config.trustProxy,
+      readRoutes,
+      routes: (app) =>
+        registerWebRoutes(app, {
+          webDir: config.webDir,
+          roots,
+          artwork: core.mediaContext.artwork,
+          presets: core.jobs.presets,
+          logs: { file: () => paths.logFile, keep: LOG_FILES_KEPT },
+          log: logger.http
+        })
+    })
+    // Last registered => first disposed: stop taking requests and end the SSE streams before
+    // the jobs are aborted.
+    shutdown.register('http', () => http.close())
+    await http.listen({ host: config.host, port: config.port })
+    const address = http.server.address() as AddressInfo
+    const host = address.family === 'IPv6' ? `[${address.address}]` : address.address
+    const url = `http://${host}:${address.port}`
+    logger.app.info(`listening on ${url}`)
+    core.checkTools()
+
+    return { http, url, shutdown, close: () => shutdown.run() }
+  } catch (err) {
+    // Whatever opened (database, sidecars) is released before the failure propagates.
+    await shutdown.run().catch(() => undefined)
+    throw err
+  }
+}

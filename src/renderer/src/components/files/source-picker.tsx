@@ -6,6 +6,7 @@ import { Button } from '@renderer/components/ui/button'
 import { Checkbox } from '@renderer/components/ui/checkbox'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { unwrap } from '@renderer/lib/ipc'
+import { isWebApp } from '@renderer/lib/runtime'
 import { cn } from '@renderer/lib/utils'
 
 /**
@@ -27,6 +28,7 @@ export function SourcePicker({
   const [over, setOver] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const fail = (err: unknown): void => setProblem(errorMessage(err))
+  const web = isWebApp()
 
   const folder = (): void => {
     unwrap(window.api.dialog.openFolder()).then(({ path }) => {
@@ -43,6 +45,8 @@ export function SourcePicker({
   const onDrop = (e: DragEvent): void => {
     e.preventDefault()
     setOver(false)
+    // Browser (server version): a dropped file has no path on the server.
+    if (web) return setProblem(t('volumes.noDrop'))
     const paths = [...e.dataTransfer.files].map((f) => window.api.files.pathFor(f)).filter(Boolean)
     if (paths.length) onSource({ type: 'files', paths })
   }
@@ -58,7 +62,7 @@ export function SourcePicker({
       <div
         onDragOver={(e) => {
           e.preventDefault()
-          setOver(true)
+          if (!web) setOver(true)
         }}
         onDragLeave={() => setOver(false)}
         onDrop={onDrop}
@@ -78,6 +82,8 @@ export function SourcePicker({
             />
           ) : source ? (
             t('batch.files.fromFiles', { count: source.paths.length })
+          ) : web ? (
+            t('volumes.pickBatch')
           ) : (
             t('batch.files.drop')
           )}

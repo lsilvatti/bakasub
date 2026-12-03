@@ -1,6 +1,27 @@
 # Sidecar management
 
-ffmpeg and mkvtoolnix are never bundled: the app uses the copies installed on the system when they are recent enough, and downloads its own otherwise. Everything lives in `src/main/sidecars/`, which has **no dependency on `electron`**: `createSidecarModule()` receives paths, the 7za path, a consent gate, a progress emitter and a logger. This allows running the whole flow in plain Node.
+Desktop builds never bundle `ffmpeg` or `mkvtoolnix`: the app uses the copies installed on the system when they are recent enough, and downloads its own otherwise. **Exception (Docker):** the official `linux/amd64` container image ([`Dockerfile`](../Dockerfile)) installs `ffmpeg` and `mkvtoolnix` via Debian `apt` and runs with `BAKASUB_SIDECARS=system`; desktop builds continue to embed no third-party binaries. Everything lives in `src/main/sidecars/`, which has **no dependency on `electron`**: `createSidecarModule()` receives paths, the 7za path, a consent gate, a progress emitter and a logger. This allows running the whole flow in plain Node.
+
+## Modes (`BAKASUB_SIDECARS`)
+
+`createSidecarModule()` reads `BAKASUB_SIDECARS` from its `env` (default `process.env`) and returns a `VideoToolManager` (`check`, `resolve`, `install`, `cancel`, `collectGarbage`, `dispose`), the only type the IPC handlers and jobs see.
+
+| Value                   | Manager                | Where tools come from                                            |
+| ----------------------- | ---------------------- | ---------------------------------------------------------------- |
+| unset, empty, `managed` | `SidecarManager`       | system, then downloaded copy, then download on request (desktop) |
+| `system`                | `SystemSidecarManager` | system only (container image)                                    |
+
+Any other value throws at boot (`BAKASUB_SIDECARS inválido: …`), so a typo never silently enables downloads in a container.
+
+### System-only mode (`system-sidecar-manager.ts`)
+
+Reuses `SystemToolDetector` unchanged (same `PATH` search, probe and `minSystemVersion`). The module does not build `ManifestClient`, `SidecarInstaller`, the extractors or the registry, so there is no manifest fetch, no download, no AppImage extraction (no FUSE question), no prune and no consent dialog.
+
+- `resolve()` keeps the `{ path, env }` contract; `env` is the system one (no `LD_LIBRARY_PATH` from extracted AppImages). A missing tool, one that does not run, or one below the minimum throws `SIDECAR_MISSING` with what is wrong and what to do, e.g. `mkvmerge 102.0 em /usr/bin/mkvmerge é anterior à versão mínima 103.0. Instale o mkvtoolnix 103.0 ou mais recente na imagem ou no PATH (…)`. The ffmpeg service still maps it to `FFMPEG_MISSING`.
+- `check()` reports an unusable tool as `unsupported`, the state for which the interface offers no download, with `requiredVersion` = the minimum. It logs the same message at every check, as an error for `mkvmerge`/`mkvextract` and a warning for `ffmpeg` (optional): the boot check puts it in the log. `offline` is false, `installDir` and `manifestUpdatedAt` are empty, `lost` is always `null` (no `last-used.json`).
+- `install()` rejects with `UNSUPPORTED_PLATFORM` without asking anything; `collectGarbage()` and `cancel()` do nothing.
+
+The container image is built by [`Dockerfile`](../Dockerfile) (`debian:forky-slim` + Node 26), which installs `mkvtoolnix` ≥ 103.0 and `ffmpeg` ≥ 9.0.2 via `apt` and sets `BAKASUB_SIDECARS=system` ([docker.md](./docker.md)).
 
 ## Manifests
 
@@ -37,7 +58,7 @@ Each tool resolves on its own, so the three sources can be mixed: **system copy*
 - A candidate is accepted only if the probe exits 0 within 15 s, prints a version in the expected format and that version meets the minimum. ffmpeg git snapshots (`N-…`, `2026-01-01-git-…`) carry no release number and are refused. Otherwise the next candidate is tried.
 - There is no checksum for a system binary: the version read is the only gate, and the origin and path are shown in Settings.
 - System binaries do not get the `LD_LIBRARY_PATH` of the extracted AppImages. If BakaSub itself runs as an AppImage, the entries under `$APPDIR` are also removed from the inherited variable.
-- `SystemToolDetector` depends on neither `electron` nor the manifest, so other modes (such as a container using only installed tools) can reuse it.
+- `SystemToolDetector` depends on neither `electron` nor the manifest; the [system-only mode](#system-only-mode-system-sidecar-managerts) reuses it as is.
 
 A custom install folder that is not in `PATH` is not found (choosing the path by hand is not supported).
 

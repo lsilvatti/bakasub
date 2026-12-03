@@ -81,7 +81,8 @@ export function OutputStep({
         />
       ) : null}
       {preview ? (
-        <NamePreview {...preview}>
+        // The "More options" divider right below closes the preview: no bottom border of its own.
+        <NamePreview {...preview} className="border-b-0">
           <OutputFolder hidePath value={outputDir} onChange={onFolder} />
         </NamePreview>
       ) : (

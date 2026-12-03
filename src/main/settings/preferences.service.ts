@@ -22,6 +22,7 @@ export const PUBLIC_SETTING_KEYS = [
   'notifications.batch',
   'notifications.update',
   'tmdb.inviteDismissed',
+  'ui.historyBackdrop',
   'ui.language',
   'output.mode',
   'output.extractNaming',

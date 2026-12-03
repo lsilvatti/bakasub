@@ -1,13 +1,14 @@
 import { docIdFor, docsIndexFile, listDocFiles } from './paths'
 
 /** Pages for people using the app; every other `docs/*.md` goes under "Development". */
-const guideFiles = [docsIndexFile, 'reporting-issues.md']
+const guideFiles = [docsIndexFile, 'docker.md', 'api.md', 'reporting-issues.md']
 
 /** Reading order of the developer docs; files not listed here are appended alphabetically. */
 const developmentOrder = [
   'architecture.md',
   'development.md',
   'ipc.md',
+  'server.md',
   'parsing.md',
   'llm.md',
   'rate-limits.md',

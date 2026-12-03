@@ -1,0 +1,157 @@
+import Fastify, { type FastifyInstance } from 'fastify'
+import {
+  serializerCompiler,
+  validatorCompiler,
+  type ZodTypeProvider
+} from 'fastify-type-provider-zod'
+import { z } from 'zod'
+import type { EventBus } from '../../main/events/event-bus'
+import type { ScopedLogger } from '../../main/logging/logger'
+import { runOperation, type OperationContext, type OperationRegistry } from '../../main/operations'
+import {
+  EVENT_CHANNELS,
+  type EventChannel,
+  type IpcError,
+  type IpcResult
+} from '../../shared/ipc-contract'
+import { EventStreams } from './event-stream'
+import { registerAuth, type AuthOptions } from './auth'
+import type { ReadRouteRegistry } from './read-route-registry'
+
+export interface HttpServerOptions {
+  operations: OperationRegistry
+  events: Pick<EventBus, 'subscribe'>
+  version: string
+  /** Scope of everything the HTTP layer logs. */
+  log: ScopedLogger
+  /**
+   * Per call, from the raw body: no native dialogs on a server, so the picker returns what the
+   * browser's volume browser sent (`selectionPicker`), or rejects (`headlessFilePicker`).
+   */
+  context: (body: unknown) => OperationContext
+  /** Authentication, session cookies, rate limiting, and Origin/CORS policy. */
+  auth?: AuthOptions
+  heartbeatMs?: number
+  /**
+   * `BAKASUB_TRUST_PROXY`: proxies whose `X-Forwarded-For` sets `req.ip` (rate limiting).
+   * Empty = trust none, `req.ip` is the socket peer.
+   */
+  trustProxy?: string[]
+  /** Versioned read-only routes mounted under `/api/v1` via `ReadRouteRegistry`. */
+  readRoutes?: ReadRouteRegistry
+  /** Extra routes (web UI, volume browser, artwork), registered after the API. */
+  routes?: (app: FastifyInstance) => Promise<void>
+}
+
+/** Room for the largest payloads (preset import, glossaries) without inviting abuse. */
+const BODY_LIMIT = 4 * 1024 * 1024
+
+/**
+ * HTTP status for a result envelope. The body is always the same `IpcResult` the desktop's
+ * IPC returns, so the web adapter of `window.api` (#45) only reads the body.
+ */
+export function statusFor(result: IpcResult<unknown>): number {
+  if (result.ok) return 200
+  if (result.error.code === 'INVALID_INPUT') return 400
+  if (result.error.code === 'UNAUTHORIZED') return 401
+  if (result.error.code === 'FORBIDDEN') return 403
+  if (result.error.code === 'RATE_LIMITED') return 429
+  if (result.error.code === 'INTERNAL') return 500
+  return 422
+}
+
+const failure = (code: IpcError['code'], message: string): IpcResult<never> => ({
+  ok: false,
+  error: { code, message }
+})
+
+function parseChannels(raw: string | undefined): Set<EventChannel> | null {
+  if (!raw) return null
+  const known = new Set<string>(EVENT_CHANNELS)
+  return new Set(
+    raw
+      .split(',')
+      .map((c) => c.trim())
+      .filter((c): c is EventChannel => known.has(c))
+  )
+}
+
+/**
+ * Transport adapter of the operations registry, the HTTP twin of `ipc/register.ts`:
+ *
+ * - `GET /healthz`: liveness for Docker and orchestrators.
+ * - `POST /api/invoke/:channel`: JSON payload in, `IpcResult` envelope out.
+ * - `GET /api/events[?channels=a,b]`: the event bus as Server-Sent Events.
+ *
+ * No authentication yet (#46 hooks `onRequest`); read-only routes come as a plugin (#47).
+ */
+export function createHttpServer(o: HttpServerOptions): FastifyInstance {
+  const app = Fastify({
+    logger: false,
+    bodyLimit: BODY_LIMIT,
+    trustProxy: o.trustProxy?.length ? o.trustProxy : false
+  })
+  app.setValidatorCompiler(validatorCompiler)
+  app.setSerializerCompiler(serializerCompiler)
+
+  const streams = new EventStreams(o.events, o.heartbeatMs)
+  app.addHook('preClose', async () => streams.closeAll())
+
+  app.addHook('onResponse', async (req, reply) => {
+    o.log.debug(
+      `${req.method} ${req.url} -> ${reply.statusCode} (${reply.elapsedTime.toFixed(0)} ms)`
+    )
+  })
+
+  app.setErrorHandler((err: { statusCode?: number; message: string }, _req, reply) => {
+    const status = err.statusCode ?? 500
+    if (status >= 500) o.log.error('request failed', err)
+    const body =
+      status < 500
+        ? failure('INVALID_INPUT', err.message)
+        : failure('INTERNAL', 'Internal server error')
+    return reply.status(status).send(body)
+  })
+
+  app.setNotFoundHandler((req, reply) =>
+    reply.status(404).send(failure('INVALID_INPUT', `Not found: ${req.method} ${req.url}`))
+  )
+
+  const api = app.withTypeProvider<ZodTypeProvider>()
+
+  if (o.auth) registerAuth(app, o.auth)
+
+  api.get('/healthz', { config: { auth: 'public' } }, () => ({
+    status: 'ok' as const,
+    version: o.version
+  }))
+
+  api.post(
+    '/api/invoke/:channel',
+    { schema: { params: z.object({ channel: z.string().min(1).max(64) }) } },
+    async (req, reply) => {
+      const op = o.operations.find(req.params.channel)
+      if (!op)
+        return reply
+          .status(404)
+          .send(failure('INVALID_INPUT', `Unknown operation: ${req.params.channel}`))
+      const result = await runOperation(op, req.body, o.context(req.body), o.log)
+      return reply.status(statusFor(result)).send(result)
+    }
+  )
+
+  api.get(
+    '/api/events',
+    { schema: { querystring: z.object({ channels: z.string().max(512).optional() }) } },
+    (req, reply) => {
+      reply.hijack()
+      streams.attach(reply.raw, parseChannels(req.query.channels))
+    }
+  )
+
+  if (o.readRoutes) o.readRoutes.mount(app, '/api/v1')
+
+  if (o.routes) void app.register(o.routes)
+
+  return app
+}

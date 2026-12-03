@@ -44,6 +44,8 @@ export interface AppUpdaterDeps {
   platform: NodeJS.Platform
   /** `process.env.APPIMAGE`: só existe quando rodando como AppImage. */
   appImagePath: string | undefined
+  /** Host where in-app updates never apply (the server: the image is updated instead). */
+  disabledReason?: string
   emit: (status: AppUpdateStatus) => void
   /** Há job executando? */
   hasActiveJobs: () => boolean
@@ -264,7 +266,8 @@ export class AppUpdater {
   }
 
   private unsupportedReason(): string | null {
-    const { isPackaged, platform, appImagePath } = this.d
+    const { isPackaged, platform, appImagePath, disabledReason } = this.d
+    if (disabledReason) return disabledReason
     if (!isPackaged) return 'development build'
     if (platform === 'linux') return appImagePath ? null : 'not running as an AppImage'
     if (platform === 'win32') return null

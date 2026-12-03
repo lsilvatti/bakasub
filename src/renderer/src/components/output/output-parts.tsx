@@ -2,6 +2,7 @@ import { FileText, FolderOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Checkbox } from '@renderer/components/ui/checkbox'
 import { FileName } from '@renderer/components/common/file-name'
+import { cn } from '@renderer/lib/utils'
 
 /** A fieldset of native radios: one option with a label and a one-line hint. */
 export function RadioChoice<T extends string>({
@@ -71,12 +72,14 @@ export function NamePreview({
   folder,
   example,
   warning,
+  className,
   children
 }: {
   names: readonly string[]
   folder: string
   example?: boolean
   warning?: string | null
+  className?: string
   /** Folder controls, shown under the path. */
   children?: React.ReactNode
 }): React.JSX.Element | null {
@@ -85,7 +88,7 @@ export function NamePreview({
   return (
     <section
       aria-label={t('translate.output.previewLabel')}
-      className="grid min-w-0 gap-1.5 border-y py-2"
+      className={cn('grid min-w-0 gap-1.5 border-y py-2', className)}
     >
       <span className="text-xs text-muted-foreground">
         {example

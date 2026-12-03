@@ -110,6 +110,7 @@ describe('JobProgress', () => {
     expect(screen.getByText('300 de 635 falas · cerca de 6 min')).toBeTruthy()
   })
 
+  // The Main still sends the lane map; the bar ignores it and stays one continuous fill.
   const timeline = {
     total: 635,
     cached: [[500, 600]] as [number, number][],
@@ -128,7 +129,7 @@ describe('JobProgress', () => {
     ] as [number, number][]
   }
 
-  it('while translating, the bar is split into lanes that fill on their own, with no legend', () => {
+  it('while translating, the bar is one continuous fill of done / total', () => {
     const running: Job = {
       ...job,
       progress: {
@@ -144,11 +145,17 @@ describe('JobProgress', () => {
       }
     }
     const { container } = render(<JobProgress job={running} />)
+    const bars = screen.getAllByRole('progressbar')
+    expect(bars).toHaveLength(1)
     const bar = screen.getByRole('progressbar', { name: 'Translation progress' })
     expect(bar.getAttribute('aria-valuetext')).toBe('421 of 635 lines')
-    expect(container.querySelectorAll('[data-layer="active"]')).toHaveLength(2)
-    expect(container.querySelectorAll('[data-layer="cut"]')).toHaveLength(1)
-    expect(screen.getAllByRole('progressbar')).toHaveLength(1)
+    expect(bar.getAttribute('aria-valuenow')).toBe('66')
+    // One indicator, no lanes, cuts or segments.
+    expect(bar.children).toHaveLength(1)
+    expect((bar.firstElementChild as HTMLElement).style.width).toBe('66%')
+    expect(container.querySelector('[data-layer]')).toBeNull()
+    expect(screen.getByText('421 of 635 lines')).toBeTruthy()
+    expect(screen.getByText('100 from the cache')).toBeTruthy()
     expect(screen.getByText('US$ 0.012 so far')).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/part|parallel|in progress/i)
   })
@@ -165,14 +172,15 @@ describe('JobProgress', () => {
     expect(document.body.textContent).not.toMatch(/parte|paralelo|trecho/i)
   })
 
-  it('a queued job keeps the plain bar even with a map', () => {
+  it('a queued job shows an empty bar', () => {
     const queued: Job = {
       ...job,
       status: 'queued',
       progress: { step: null, translation: { done: 0, total: 635, cached: 0, timeline } }
     }
-    const { container } = render(<JobProgress job={queued} />)
-    expect(container.querySelector('[data-layer]')).toBeNull()
-    expect(screen.getAllByRole('progressbar')).toHaveLength(1)
+    render(<JobProgress job={queued} />)
+    const bars = screen.getAllByRole('progressbar')
+    expect(bars).toHaveLength(1)
+    expect(bars[0].getAttribute('aria-valuenow')).toBe('0')
   })
 })

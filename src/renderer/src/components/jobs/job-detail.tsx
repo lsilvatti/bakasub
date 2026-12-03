@@ -30,6 +30,7 @@ import { JobReview } from './job-review'
 import { MemoryOption } from './memory-option'
 import { PromptSummary } from './prompt-summary'
 import { PhaseFrame } from '@renderer/components/common/phase-frame'
+import { isWebApp } from '@renderer/lib/runtime'
 
 /** The "do it again" label of the wizard that created the job. */
 const ANOTHER_LABEL = {
@@ -293,7 +294,7 @@ function JobActions({
           </Button>
         </Tooltip>
       ) : null}
-      {isTerminal(job.status) && job.result?.outputs.length ? (
+      {isTerminal(job.status) && job.result?.outputs.length && !isWebApp() ? (
         <Button variant="outline" disabled={reveal.isPending} onClick={showFolder}>
           {t('jobs.reveal')}
         </Button>

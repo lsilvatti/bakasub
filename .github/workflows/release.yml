@@ -18,6 +18,8 @@ jobs:
     name: Build (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
     strategy:
       fail-fast: true
       matrix:
@@ -119,9 +121,84 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  docker:
+    name: Docker (linux/amd64)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Resolver tags da imagem
+        id: meta
+        shell: bash
+        run: |
+          VERSION="${{ needs.build.outputs.version }}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          TAGS="ghcr.io/lsilvatti/bakasub:$VERSION"
+          # Pré-releases (com `-` no semver/tag) não movem a tag :latest.
+          if [[ "$VERSION" != *-* ]]; then
+            TAGS="$TAGS"$'\n'"ghcr.io/lsilvatti/bakasub:latest"
+          fi
+          {
+            echo "tags<<EOF"
+            echo "$TAGS"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker para smoke test (linux/amd64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: bakasub-smoke:${{ steps.meta.outputs.version }}
+          cache-from: type=gha,scope=docker-amd64
+          cache-to: type=gha,mode=max,scope=docker-amd64
+
+      - name: Medir tamanho da imagem
+        shell: bash
+        run: docker images "bakasub-smoke:${{ steps.meta.outputs.version }}"
+
+      - name: Smoke test Docker (hardening do compose, /healthz, sidecars e /api/v1/health)
+        shell: bash
+        run: scripts/docker-smoke.sh "bakasub-smoke:${{ steps.meta.outputs.version }}" "${{ steps.meta.outputs.version }}"
+
+      - name: Login no GHCR
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push da imagem para o GHCR
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: |
+            org.opencontainers.image.title=BakaSub
+            org.opencontainers.image.description=Extract, AI-translate and merge video subtitles
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.licenses=GPL-3.0-only
+          cache-from: type=gha,scope=docker-amd64
+          cache-to: type=gha,mode=max,scope=docker-amd64
+
   release:
     name: Publicar release
-    needs: build
+    needs: [build, docker]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:

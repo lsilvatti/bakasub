@@ -183,6 +183,8 @@ export interface PublicSettings {
   'notifications.update': boolean
   /** O convite para pôr a chave do TMDB, mostrado depois da primeira tradução, foi dispensado. */
   'tmdb.inviteDismissed': boolean
+  /** Telas sem arte própria mostram, apagada, a arte de uma obra da fila (sorteada por sessão). */
+  'ui.historyBackdrop': boolean
   /** `null` = idioma do sistema (`navigator.language`). */
   'ui.language': AppLanguage | null
   /** Último modo de saída escolhido ao traduzir um vídeo; a UI começa por ele. */
@@ -380,6 +382,16 @@ export interface ApiKeyStatus {
   present: boolean
   /** `os`: protegida pelo cofre do sistema; `none`: sem keyring disponível (a UI deve avisar). */
   protection: 'os' | 'none'
+}
+
+export interface DashboardKeyStatus {
+  present: boolean
+}
+
+export interface GeneratedDashboardKey {
+  present: true
+  /** Returned once on creation/rotation so the user can copy it; never readable again. */
+  key: string
 }
 
 export interface GlossaryEntry {
@@ -1272,6 +1284,10 @@ export interface IpcInvokeContract {
     res: MediaContextLookup
   }
   'settings:api-key-status': { req: void; res: ApiKeyStatus }
+  'settings:dashboard-key-status': { req: void; res: DashboardKeyStatus }
+  /** Generates or replaces the read-only dashboard API key; returns the plain key once. */
+  'settings:rotate-dashboard-key': { req: void; res: GeneratedDashboardKey }
+  'settings:clear-dashboard-key': { req: void; res: DashboardKeyStatus }
   'settings:get': { req: void; res: PublicSettings }
   /** Patch parcial, validado por chave; aplica as regras de favoritos/idiomas (`SETTINGS_CONFLICT`). */
   'settings:update': { req: Partial<PublicSettings>; res: PublicSettings }
@@ -1447,6 +1463,9 @@ export const INVOKE_CHANNELS = [
   'media:search',
   'media:lookup',
   'settings:api-key-status',
+  'settings:dashboard-key-status',
+  'settings:rotate-dashboard-key',
+  'settings:clear-dashboard-key',
   'settings:get',
   'settings:update',
   'settings:reset',
@@ -1528,6 +1547,9 @@ export interface BakaSubApi {
     setApiKey(apiKey: string): Promise<IpcResult<ApiKeyStatus>>
     clearApiKey(): Promise<IpcResult<ApiKeyStatus>>
     apiKeyStatus(): Promise<IpcResult<ApiKeyStatus>>
+    dashboardKeyStatus(): Promise<IpcResult<DashboardKeyStatus>>
+    rotateDashboardKey(): Promise<IpcResult<GeneratedDashboardKey>>
+    clearDashboardKey(): Promise<IpcResult<DashboardKeyStatus>>
     setTmdbKey(key: string): Promise<IpcResult<TmdbKeyStatus>>
     clearTmdbKey(): Promise<IpcResult<TmdbKeyStatus>>
     tmdbKeyStatus(): Promise<IpcResult<TmdbKeyStatus>>

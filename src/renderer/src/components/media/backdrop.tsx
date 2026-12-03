@@ -3,6 +3,8 @@ import { SetBackdrop } from './backdrop-context'
 
 /** Artwork fade, in and out (the one motion over 300 ms, see docs/ui-guidelines.md, Motion). */
 const FADE_MS = 700
+/** Opacity of the artwork: the title's own on its screens, about half for the queue history. */
+const OPACITY = { full: 0.55, dim: 0.28 }
 
 interface Layer {
   url: string
@@ -25,7 +27,14 @@ function want(layers: Layer[], url: string | undefined): Layer[] {
  * transparent. A new artwork fades in over the previous one once loaded (crossfade), so changing
  * title never flashes the dark background; a missing or failed image simply shows nothing.
  */
-export function Backdrop({ url }: { url: string | undefined }): React.JSX.Element | null {
+export function Backdrop({
+  url,
+  dim = false
+}: {
+  url: string | undefined
+  /** Artwork from the queue history on a screen without its own: kept in the background. */
+  dim?: boolean
+}): React.JSX.Element | null {
   const [layers, setLayers] = useState<Layer[]>(() => want([], url))
   const [wanted, setWanted] = useState(url)
   if (url !== wanted) {
@@ -62,7 +71,7 @@ export function Backdrop({ url }: { url: string | undefined }): React.JSX.Elemen
           alt=""
           onLoad={() => loaded(l.url)}
           className="absolute inset-0 h-full w-full object-cover transition-opacity duration-700 motion-reduce:transition-none"
-          style={{ opacity: l.loaded && !l.leaving ? 0.55 : 0 }}
+          style={{ opacity: l.loaded && !l.leaving ? OPACITY[dim ? 'dim' : 'full'] : 0 }}
         />
       ))}
       <div className="absolute inset-0 bg-linear-to-b from-background/40 via-background/75 to-background" />

@@ -182,6 +182,20 @@ export class JobManager {
     return (await this.deps.repo.list()).map(toDto)
   }
 
+  /** Colunas leves de todos os jobs para métricas da API read-only. */
+  statsRows(): Promise<Pick<JobRow, 'status' | 'progress' | 'result'>[]> {
+    return this.deps.repo.statsRows()
+  }
+
+  /** Página de jobs mais recentes (sem expor `JobManager` interno à camada HTTP). */
+  listPage(opts: {
+    limit: number
+    offset: number
+    status?: JobStatus
+  }): Promise<{ total: number; rows: JobRow[] }> {
+    return this.deps.repo.listPage(opts)
+  }
+
   async get(id: string): Promise<Job> {
     return toDto(await this.row(id))
   }
@@ -547,15 +561,19 @@ export class JobManager {
         hooks
       )
     )
+      // The callbacks are attached outside `runWithJob`: run them inside it too, so the outcome
+      // lines (`job … failed`) are filed under the job like the rest of its log.
       .then(
         (outcome) =>
-          outcome.status === 'awaiting-confirmation'
-            ? this.pause(id, progress, outcome.result)
-            : this.finish(id, outcome.status, progress, {
-                result: outcome.result,
-                keepWorkDir: keepsTranslation(row.kind, outcome.result)
-              }),
-        (err) => this.fail(id, err, progress, controller.signal.aborted)
+          runWithJob(id, () =>
+            outcome.status === 'awaiting-confirmation'
+              ? this.pause(id, progress, outcome.result)
+              : this.finish(id, outcome.status, progress, {
+                  result: outcome.result,
+                  keepWorkDir: keepsTranslation(row.kind, outcome.result)
+                })
+          ),
+        (err) => runWithJob(id, () => this.fail(id, err, progress, controller.signal.aborted))
       )
       .catch((err) => this.log.error(`job ${id} bookkeeping failed`, err))
       .finally(() => {

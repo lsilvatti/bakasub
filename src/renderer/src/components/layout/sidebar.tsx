@@ -1,10 +1,14 @@
 import { Link } from '@tanstack/react-router'
+import { LogOut } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { NAV } from '@renderer/app/pages'
 import logo from '@renderer/assets/logo.svg'
+import { Button } from '@renderer/components/ui/button'
 import { updatePending, useAppUpdateStatus } from '@renderer/data/app'
 import { matchesFilter, useJobs } from '@renderer/data/jobs'
+import { isWebApp } from '@renderer/lib/runtime'
 import { cn } from '@renderer/lib/utils'
+import { authSession } from '@renderer/web/auth'
 
 export function Sidebar(): React.JSX.Element {
   const { t } = useTranslation()
@@ -14,7 +18,8 @@ export function Sidebar(): React.JSX.Element {
   const main = NAV.find((n) => n.group === 'main')!
 
   return (
-    <aside className="flex w-56 shrink-0 flex-col border-r bg-card [view-transition-name:sidebar]">
+    // Floats over the artwork: inset from the window edges, ~90% opaque so the nav stays legible.
+    <aside className="m-2 mr-0 flex w-56 shrink-0 flex-col overflow-y-auto rounded-md border bg-card/90 shadow-lg shadow-black/30 backdrop-blur-md [view-transition-name:sidebar]">
       <div className="px-2.5 pt-4 pb-4">
         <img src={logo} alt={t('appName')} className="block h-auto w-full" draggable={false} />
       </div>
@@ -88,6 +93,20 @@ export function Sidebar(): React.JSX.Element {
           </div>
         ))}
       </nav>
+      {isWebApp() ? (
+        <div className="mt-auto px-2.5 pt-4 pb-2.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start text-muted-foreground"
+            onClick={() => void authSession.logout()}
+          >
+            <LogOut aria-hidden />
+            {t('auth.logout')}
+          </Button>
+        </div>
+      ) : null}
     </aside>
   )
 }

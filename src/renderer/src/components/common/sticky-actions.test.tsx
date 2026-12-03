@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { StickyActions } from './sticky-actions'
 
 describe('StickyActions', () => {
@@ -12,6 +12,32 @@ describe('StickyActions', () => {
     )
     const bar = screen.getByRole('button', { name: 'Extract' }).parentElement
     expect(bar?.className).toContain('sticky')
-    expect(bar?.className).toContain('bottom-0')
+    expect(bar?.className).toContain('bottom-3')
+  })
+})
+
+describe('StickyActions fade', () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ['requestAnimationFrame'] }))
+  const rect = (bottom: number): DOMRect => ({ bottom }) as DOMRect
+
+  it('fades the content above only while the card goes on below the bar', () => {
+    const { container } = render(
+      <section>
+        <StickyActions>
+          <button>Create</button>
+        </StickyActions>
+      </section>
+    )
+    const card = container.querySelector('section') as HTMLElement
+    const bar = screen.getByRole('button', { name: 'Create' }).parentElement as HTMLElement
+    expect(bar.dataset.pinned).toBeUndefined()
+
+    card.getBoundingClientRect = () => rect(900)
+    bar.getBoundingClientRect = () => rect(600)
+    act(() => {
+      document.dispatchEvent(new Event('scroll'))
+      vi.runAllTimers()
+    })
+    expect(bar.dataset.pinned).toBe('true')
   })
 })

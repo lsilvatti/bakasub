@@ -992,6 +992,8 @@ export const common = {
       system: 'Same as the system',
       notifications: 'System notifications',
       notificationsHint: 'Only shown while BakaSub is in the background.',
+      historyBackdrop: 'Artwork in the background',
+      historyBackdropHint: 'Screens without their own artwork show one from a title in the queue.',
       notifyJob: 'Jobs',
       notifyJobHint: 'A file is done, has failed or waits for the cost to be confirmed.',
       notifyBatch: 'Batches',
@@ -1035,7 +1037,28 @@ export const common = {
       connectedAs: 'Signed in as {{username}}',
       disconnect: 'Sign out',
       opensubtitlesNoKeyring:
-        'Your system has no keyring. The API key and password are stored unprotected, so anyone with access to your user account can read them.'
+        'Your system has no keyring. The API key and password are stored unprotected, so anyone with access to your user account can read them.',
+      loginToken: 'Access token',
+      loginTokenHint:
+        'Used to sign in to BakaSub from a browser. A new token signs out every other browser.',
+      loginTokenFixed: 'Set by BAKASUB_ADMIN_TOKEN on the server. Change it there.',
+      loginTokenShow: 'Show',
+      loginTokenHide: 'Hide',
+      loginTokenCopy: 'Copy',
+      loginTokenCopied: 'Copied',
+      loginTokenRotate: 'New token',
+      loginTokenRotating: 'Generating…',
+      loginTokenRotated: 'Token replaced. Other browsers were signed out.',
+      dashboard: 'Dashboard API key',
+      dashboardHint:
+        'Read-only access for dashboards such as Homepage. Does not control translations or settings.',
+      dashboardActive: 'API key active',
+      dashboardGenerate: 'Generate API key',
+      dashboardRotate: 'Rotate key',
+      dashboardRotating: 'Generating…',
+      dashboardCopyHint: 'Copy this key now. It will not be shown again.',
+      dashboardCopy: 'Copy',
+      dashboardCopied: 'Copied'
     },
     cache: {
       body: 'Translated lines are kept. Translating the same file again, or a similar one, is nearly free.',
@@ -1123,6 +1146,8 @@ export const common = {
     about: {
       version: 'Version {{version}}',
       platform: '{{platform}} {{arch}}, Electron {{electron}}',
+      platformServer: 'Server version · {{platform}} {{arch}}',
+      serverUpdate: 'To update, pull the new image and recreate the container.',
       upToDate: 'You have the latest version.',
       update: 'Version {{latest}} is available.',
       offline: 'Could not check for updates.',
@@ -1302,6 +1327,41 @@ export const common = {
   },
   files: {
     videoOnly: 'Choose a video file (.mkv, .mp4).'
+  },
+  volumes: {
+    title: {
+      media: 'Choose a video',
+      subtitle: 'Choose a subtitle file',
+      any: 'Choose a video or subtitle file',
+      files: 'Choose files',
+      folder: 'Choose a folder',
+      output: 'Choose the output folder'
+    },
+    body: 'Only the folders mounted on the server are listed.',
+    roots: 'Server folders',
+    parent: 'Parent folder',
+    name: 'Name',
+    size: 'Size',
+    loading: 'Opening the folder…',
+    emptyFiles: 'This folder has no subfolders or files you can choose.',
+    emptyFolders: 'This folder has no subfolders.',
+    noRoots: 'No server folders are available. Mount one and list it in BAKASUB_MEDIA_DIRS.',
+    truncated_one: 'Only the first {{count, number}} item is listed.',
+    truncated_other: 'Only the first {{count, number}} items are listed.',
+    readOnly: 'This folder is read-only. Choose another one for the results.',
+    selectAll: 'Select all files',
+    selected_one: '{{count, number}} file selected',
+    selected_other: '{{count, number}} files selected',
+    choose: 'Choose',
+    chooseFiles_one: 'Choose {{count, number}} file',
+    chooseFiles_other: 'Choose {{count, number}} files',
+    chooseFolder: 'Choose this folder',
+    cancel: 'Cancel',
+    open: 'Open {{name}}',
+    pick: 'Choose from the server folders',
+    pickBatch: 'Choose a folder or files on the server',
+    noDrop:
+      'Dragging files from your computer does not work in the browser. Choose them from the server folders.'
   },
   extractPage: {
     body: 'Save subtitle tracks from a video as separate files, without translating.',
@@ -1502,5 +1562,15 @@ export const common = {
     details: 'Details',
     count_one: '{{shown, number}} of {{count, number}} line',
     count_other: '{{shown, number}} of {{count, number}} lines'
+  },
+  auth: {
+    login: {
+      title: 'Sign in to BakaSub',
+      body: 'Enter the access token. On first start, the server prints it in its log.',
+      tokenLabel: 'Access token',
+      submit: 'Sign in',
+      submitting: 'Signing in…'
+    },
+    logout: 'Sign out'
   }
 }

@@ -1,0 +1,79 @@
+import type { BatchService } from '../batch/batch-service'
+import type { JobManager } from '../jobs/job-manager'
+import type { FreeQuota } from '../llm/free-quota'
+import type { ModelCatalog } from '../llm/model-catalog'
+import type { MkvToolnix } from '../media/mkvtoolnix-service'
+import type { MediaContextService } from '../media-context/media-context.service'
+import type { TmdbClient } from '../media-context/tmdb-client'
+import type { JobMemoryService } from '../memory/job-memory.service'
+import type { StartPreviewService } from '../preflight/start-preview'
+import type { PresetService } from '../presets/preset.service'
+import type { AppInfoService } from '../services/app-info.service'
+import type { AppUpdater, AutoCheckHandle } from '../services/app-updater'
+import type { ConsentLanguage } from '../services/sidecar-consent-text'
+import type { PreferencesService } from '../settings/preferences.service'
+import type { SecretVault } from '../settings/secret-vault'
+import type { VideoToolManager } from '../sidecars/types'
+import { appOperations } from './app.operations'
+import { batchOperations } from './batches.operations'
+import { fileOperations } from './files.operations'
+import { jobOperations } from './jobs.operations'
+import { logOperations, type LogAccess } from './logs.operations'
+import { mediaContextOperations } from './media-context.operations'
+import { mediaOperations } from './media.operations'
+import { memoryOperations } from './memory.operations'
+import type { ExternalOpener } from './ports'
+import { presetOperations } from './presets.operations'
+import { OperationRegistry } from './registry'
+import { settingsOperations } from './settings.operations'
+import { sidecarOperations } from './sidecars.operations'
+import { subtitleOperations, type SubtitleSourcePorts } from './subtitles.operations'
+
+export type { AnyOperation, Operation, OperationContext } from './operation'
+export type { ExternalOpener, FileFilter, FilePicker } from './ports'
+export type { LogAccess } from './logs.operations'
+export { OperationRegistry } from './registry'
+export { runOperation, type OperationLog } from './run-operation'
+
+export interface OperationDependencies {
+  appInfo: Pick<AppInfoService, 'get'>
+  appUpdate: AppUpdater
+  autoCheck: Pick<AutoCheckHandle, 'onboardingFinished'>
+  sidecars: Pick<VideoToolManager, 'check' | 'install' | 'cancel'>
+  memory: JobMemoryService
+  vault: SecretVault
+  preferences: PreferencesService
+  presets: PresetService
+  jobs: JobManager
+  startPreview: StartPreviewService
+  mkv: MkvToolnix
+  models: ModelCatalog
+  batches: BatchService
+  tmdb: TmdbClient
+  mediaContext: MediaContextService
+  freeQuota: FreeQuota
+  validateApiKey: (key: string) => Promise<unknown>
+  subtitleSources: SubtitleSourcePorts
+  logs: LogAccess
+  opener: ExternalOpener
+  /** App language for the text of native dialogs. */
+  language: () => Promise<ConsentLanguage>
+}
+
+/** Composition root of the operations. One file per domain; no transport, no `electron`. */
+export function createOperations(deps: OperationDependencies): OperationRegistry {
+  return new OperationRegistry([
+    ...appOperations(deps),
+    ...sidecarOperations(deps),
+    ...memoryOperations(deps),
+    ...settingsOperations(deps),
+    ...presetOperations(deps),
+    ...jobOperations(deps),
+    ...mediaOperations(deps),
+    ...fileOperations(),
+    ...batchOperations(deps),
+    ...logOperations(deps),
+    ...mediaContextOperations(deps),
+    ...subtitleOperations(deps)
+  ])
+}

@@ -4,9 +4,9 @@
 
 🇬🇧 [English](./README.md) · 🇧🇷 **Português**
 
-**Extraia, traduza com IA e faça o mux das legendas dos seus vídeos `.mkv` e `.mp4`**, num app desktop, na sua própria máquina.
+**Extraia, traduza com IA e faça o mux das legendas dos seus vídeos `.mkv` e `.mp4`**, num app desktop ou em container Docker, no seu próprio hardware.
 
-Windows x64 e Linux x64 · [GPL-3.0](./LICENSE) · [Site](https://bakasub.silvatti.com.br/pt/)
+Windows x64, Linux x64 e Docker (`linux/amd64`) · [GPL-3.0](./LICENSE) · [Site](https://bakasub.silvatti.com.br/pt/)
 
 <p align="center">
   <a href="https://buymeacoffee.com/leosilvatto"><img src="https://img.shields.io/badge/Me%20pague%20um%20caf%C3%A9-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Me pague um café" /></a>
@@ -29,12 +29,23 @@ Windows x64 e Linux x64 · [GPL-3.0](./LICENSE) · [Site](https://bakasub.silvat
 
 Baixe a última versão na [página de downloads](https://github.com/lsilvatti/bakasub/releases):
 
-| Sistema | Arquivo                 | Observações                                                                                                                             |
-| ------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows | `bakasub-<v>-setup.exe` | O Windows pode mostrar um aviso do SmartScreen porque o instalador não é assinado. Escolha "Mais informações" → "Executar assim mesmo". |
-| Linux   | `bakasub-<v>.AppImage`  | `chmod +x bakasub-<v>.AppImage` e execute. A atualização automática só funciona com o AppImage.                                         |
+| Sistema | Arquivo / Imagem                                                                           | Observações                                                                                                                                                                                                                           |
+| ------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows | `bakasub-<v>-setup.exe`                                                                    | O Windows pode mostrar um aviso do SmartScreen porque o instalador não é assinado. Escolha "Mais informações" → "Executar assim mesmo".                                                                                               |
+| Linux   | `bakasub-<v>.AppImage`                                                                     | `chmod +x bakasub-<v>.AppImage` e execute. A atualização automática só funciona com o AppImage.                                                                                                                                       |
+| Docker  | [`ghcr.io/lsilvatti/bakasub`](https://github.com/lsilvatti/bakasub/pkgs/container/bakasub) | Servidor headless `linux/amd64` com UI web e API read-only para dashboards. Veja o [guia do Docker](https://bakasub.silvatti.com.br/pt/docker/), [`docs/docker.md`](./docs/docker.md) e [`docker-compose.yml`](./docker-compose.yml). |
 
 Você pode conferir o download com o `SHA256SUMS.txt` da mesma versão.
+
+### Docker e modo servidor
+
+O BakaSub também roda em modo servidor sem Electron via [`src/server/`](./src/server/) (Fastify HTTP + SSE servindo a mesma interface web) e é publicado como imagem `linux/amd64` com `ffmpeg` e `mkvtoolnix` já instalados (`BAKASUB_SIDECARS=system`):
+
+- **Volumes:** monte `/data` em **disco local** (nunca NFS/SMB, pois o modo WAL do SQLite exige travamento POSIX), `/config` como volume separado e suas pastas de mídia em `/media` e `/output` (`BAKASUB_MEDIA_DIRS`).
+- **Nenhuma variável obrigatória:** no primeiro boot o servidor gera a chave mestra do cofre em `/config/master_key` (faça backup) e um token de acesso, mostrado uma vez no `docker logs` e depois em **Configurações → Chaves**. `BAKASUB_ADMIN_TOKEN` (pelo menos 64 caracteres: `openssl rand -hex 32`) e `BAKASUB_MASTER_KEY` continuam como opções.
+- **Protegido por padrão:** o compose de exemplo publica a porta só em `127.0.0.1` (para acesso remoto, use um proxy reverso com HTTPS e defina `BAKASUB_TRUST_PROXY`) e roda somente leitura, sem capabilities e com `no-new-privileges`.
+- **Autenticação e API:** a interface web usa um cookie de sessão `HttpOnly` (`bakasub_session`), enquanto `/api/v1/{health,stats,jobs}` aceita uma chave de leitura `bsk_…` gerada em **Configurações → Chaves** (para painéis como o `customapi` do [Homepage](https://gethomepage.dev)). Detalhes em [`docs/docker.md`](./docs/docker.md), [`docs/server.md`](./docs/server.md) e [`docs/api.md`](./docs/api.md).
+- **A partir do código-fonte:** `npm run build:web && npm run build:server`, depois `npm run start:server`.
 
 ## Primeiros passos
 
@@ -80,7 +91,7 @@ A documentação detalhada está em inglês.
 
 - **Usando o app**: [Guia do usuário](./docs/user-guide.md) · [Reportar um problema](./docs/reporting-issues.md)
 - **Contribuindo**: [CONTRIBUTING.md](./CONTRIBUTING.md) · [Desenvolvimento](./docs/development.md) · [Arquitetura](./docs/architecture.md)
-- **Internos**: [IPC](./docs/ipc.md) · [Sidecars](./docs/sidecars.md) · [Banco de dados](./docs/database.md) · [Parsing de legendas](./docs/parsing.md) · [Cache de tradução](./docs/job-memory.md) · [Tradução LLM](./docs/llm.md) · [Jobs](./docs/jobs.md) · [Preflight](./docs/preflight.md) · [Limites e retries](./docs/rate-limits.md) · [Presets](./docs/presets.md) · [Contexto de mídia](./docs/media-context.md) · [Legendas externas](./docs/subtitle-sources.md) · [Logging](./docs/logging.md) · [Renderer](./docs/renderer.md) · [Tokens de marca](./docs/brand-tokens.md) · [Diretrizes de interface e redação](./docs/ui-guidelines.md) · [Site](./docs/site.md) · [Build e release](./docs/release.md)
+- **Internos**: [IPC](./docs/ipc.md) · [Docker](./docs/docker.md) · [Servidor headless](./docs/server.md) · [API read-only](./docs/api.md) · [Sidecars](./docs/sidecars.md) · [Banco de dados](./docs/database.md) · [Parsing de legendas](./docs/parsing.md) · [Cache de tradução](./docs/job-memory.md) · [Tradução LLM](./docs/llm.md) · [Jobs](./docs/jobs.md) · [Preflight](./docs/preflight.md) · [Limites e retries](./docs/rate-limits.md) · [Presets](./docs/presets.md) · [Contexto de mídia](./docs/media-context.md) · [Legendas externas](./docs/subtitle-sources.md) · [Logging](./docs/logging.md) · [Renderer](./docs/renderer.md) · [Tokens de marca](./docs/brand-tokens.md) · [Diretrizes de interface e redação](./docs/ui-guidelines.md) · [Site](./docs/site.md) · [Build e release](./docs/release.md)
 
 ## Suporte e contribuição
 

@@ -29,15 +29,26 @@ export function sitePath(path = ''): string {
   return `${base}${path.replace(/^\/+/, '')}`
 }
 
+/** Path of a localized page (`''` for home, `'docker/'` for Docker), relative to the domain. */
+export function localePath(locale: Locale, path = ''): string {
+  const clean = path.replace(/^\/+/, '')
+  return sitePath(locale === defaultLocale ? clean : `${locale}/${clean}`)
+}
+
+/** Absolute URL of a localized page (canonical, hreflang). Needs `site` in the Astro config. */
+export function localeUrl(locale: Locale, site: URL | undefined, path = ''): string {
+  if (!site) throw new Error('`site` must be set in astro.config.ts to build absolute URLs')
+  return new URL(localePath(locale, path), site).href
+}
+
 /** Home page of `locale`, relative to the domain: `/` or `/pt/`. */
 export function localeHomePath(locale: Locale): string {
-  return sitePath(locale === defaultLocale ? '' : `${locale}/`)
+  return localePath(locale)
 }
 
 /** Absolute URL of the home page of `locale` (canonical, hreflang). Needs `site` in the Astro config. */
 export function localeHomeUrl(locale: Locale, site: URL | undefined): string {
-  if (!site) throw new Error('`site` must be set in astro.config.ts to build absolute URLs')
-  return new URL(localeHomePath(locale), site).href
+  return localeUrl(locale, site)
 }
 
 /** Returns a translator bound to `locale`. */

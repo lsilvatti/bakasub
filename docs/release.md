@@ -1,6 +1,6 @@
 # Build and release
 
-Targets: Linux x64 (AppImage + unpacked) and Windows x64 (NSIS installer + unpacked). No macOS.
+Targets: Linux x64 (AppImage + unpacked), Windows x64 (NSIS installer + unpacked), and Docker `linux/amd64` (`ghcr.io/lsilvatti/bakasub`). No macOS or arm64.
 
 ## Packaging configuration (`electron-builder.yml`)
 
@@ -20,6 +20,17 @@ npm run build:all
 - `scripts/ensure-native-targets.mjs` installs the other platform's `@libsql/*` package with `--no-save --force` (npm only installs the host's optional dependencies). Rerun after a clean `npm install`; it is part of the `build:*` scripts.
 - `scripts/build-win-docker.sh` runs `electron-builder --win` inside `electronuserland/builder:wine` with a cache volume (`bakasub-ebcache`).
 
+### Headless server & Docker (`linux/amd64`)
+
+```bash
+npm run build:web && npm run build:server   # out/renderer/ + out/server/index.mjs
+docker build -t bakasub:local .             # two-stage debian:forky-slim image
+scripts/docker-smoke.sh bakasub:local "$(node -p "require('./package.json').version")"   # CI smoke test, hardened flags
+```
+
+- `src/server/` is bundled via `vite.server.config.mts` into `out/server/index.mjs` (no `electron` imports).
+- The image bakes in `BAKASUB_HOST=0.0.0.0`, `BAKASUB_PORT=8080`, `BAKASUB_DATA_DIR=/data`, and `BAKASUB_SIDECARS=system` (with `ffmpeg` and `mkvtoolnix` installed via `apt`). It declares the `/data` and `/config` volumes; the vault master key and the access token are generated on first boot, and `BAKASUB_ADMIN_TOKEN`, `BAKASUB_MASTER_KEY` and `BAKASUB_MEDIA_DIRS` stay optional ([`docker.md`](./docker.md), [`server.md`](./server.md), [`api.md`](./api.md)).
+
 ## Icons
 
 `resources/icon.svg` is the only source. `npm run icons` (`scripts/build-icons.sh`, needs librsvg and ImageMagick) regenerates `resources/icon.png` (512 px, the Linux window icon: Electron's `nativeImage` cannot read SVG), `build/icon.png` (1024 px) and `build/icon.ico` (16–256 px) for electron-builder (`buildResources: build`). The renderer's sidebar logo is `src/renderer/src/assets/logo.svg`; the README banners are `docs/bakasub-logo-{en,pt}.svg`.
@@ -28,10 +39,13 @@ npm run build:all
 
 Triggers: `v*` tags and `workflow_dispatch` (artifacts only, no release).
 
+The Docker job builds the image, then runs `scripts/docker-smoke.sh` with the compose hardening (`--read-only`, `--cap-drop ALL`, `no-new-privileges`) before pushing. `.github/workflows/docker-rebuild.yml` rebuilds the latest stable tag every Monday without cache and pushes it again (`:X.Y.Z` and `:latest`) so Debian security fixes land between releases; Dependabot proposes new base image digests.
+
 1. `build` matrix (`ubuntu-latest`, `windows-latest`): verify tag == `package.json` version, `npm ci`, ESLint, `npm test` (vitest), `db:check`, `npm run dist:linux|dist:win`, smoke test, packaging.
 2. Smoke test: start the unpacked binary for ~20 s and require `database ready` in `userData/logs/main.log` (proves libsql + migrations on the real OS).
 3. A step validates `manifests/**` with the app's own Zod schema (`manifest.schema.test.ts`).
-4. `release` job: verify the artifacts (including the updater metadata) exist, generate `SHA256SUMS.txt`, `gh release create --draft` (pre-release when the tag contains `-`).
+4. `docker` job (`ubuntu-latest`, `needs: build`): builds the `linux/amd64` image (`Dockerfile`, [`docker.md`](./docker.md)) using the validated version from `build`, logs the image size, runs a container smoke test (`/healthz`, `database ready` in `docker logs`, `sidecars:check` reporting `mkvmerge`/`mkvextract`/`ffmpeg` as `system`, and `GET /api/v1/health` with a freshly rotated `bsk_…` API key), and on `v*` tags pushes `ghcr.io/lsilvatti/bakasub:<version>` plus `:latest` (omitting `:latest` for pre-releases containing `-`).
+5. `release` job (`needs: [build, docker]`): verify the artifacts (including the updater metadata) exist, generate `SHA256SUMS.txt`, `gh release create --draft` (pre-release when the tag contains `-`).
 
 Artifacts: `bakasub-<v>.AppImage`, `bakasub-<v>-linux-x64-unpacked.tar.gz`, `bakasub-<v>-setup.exe`, `bakasub-<v>-win-x64-unpacked.zip`, `SHA256SUMS.txt`, and the updater files `latest.yml` (Windows), `latest-linux.yml` and the installer's `*.blockmap` (the AppImage's blockmap is embedded, there is no separate file).
 
@@ -70,4 +84,4 @@ Limitations:
 - `linux-unpacked` needs `--no-sandbox` or a setuid `chrome-sandbox` (`chown root` + `chmod 4755`).
 - Validate the Windows NSIS update and the AppImage self-replace on real hardware before relying on them (unit tests mock `electron-updater`). Use the procedure above with a throwaway `vN+1`.
 - Binaries are unsigned. Actions are pinned by major tag, not by commit SHA.
-- Hosting sidecar binaries yourself would make you their distributor (GPL/LGPL source obligations); the current design only stores URLs and checksums.
+- Hosting sidecar binaries yourself for the desktop would make you their distributor (GPL/LGPL source obligations); desktop builds only store URLs and checksums. The Docker image is the explicit exception: it installs `ffmpeg` and `mkvtoolnix` from Debian `apt` (`BAKASUB_SIDECARS=system`) and distributes them inside the container layer under their upstream licenses ([sidecars.md](./sidecars.md)).

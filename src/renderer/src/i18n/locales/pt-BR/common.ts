@@ -996,6 +996,8 @@ export const common: LocaleShape<typeof en> = {
       system: 'Igual ao do sistema',
       notifications: 'Notificações do sistema',
       notificationsHint: 'Só aparecem com o BakaSub em segundo plano.',
+      historyBackdrop: 'Arte no fundo',
+      historyBackdropHint: 'Telas sem arte própria mostram a de uma obra da fila.',
       notifyJob: 'Tarefas',
       notifyJobHint: 'Um arquivo foi concluído, falhou ou aguarda a confirmação do custo.',
       notifyBatch: 'Lotes',
@@ -1039,7 +1041,28 @@ export const common: LocaleShape<typeof en> = {
       connectedAs: 'Conectado como {{username}}',
       disconnect: 'Sair',
       opensubtitlesNoKeyring:
-        'Seu sistema não tem chaveiro. A chave de API e a senha ficam sem proteção, e quem acessar sua conta de usuário pode lê-las.'
+        'Seu sistema não tem chaveiro. A chave de API e a senha ficam sem proteção, e quem acessar sua conta de usuário pode lê-las.',
+      loginToken: 'Token de acesso',
+      loginTokenHint:
+        'Usado para entrar no BakaSub pelo navegador. Gerar um novo token desconecta os outros navegadores.',
+      loginTokenFixed: 'Definido por BAKASUB_ADMIN_TOKEN no servidor. Altere por lá.',
+      loginTokenShow: 'Mostrar',
+      loginTokenHide: 'Ocultar',
+      loginTokenCopy: 'Copiar',
+      loginTokenCopied: 'Copiado',
+      loginTokenRotate: 'Novo token',
+      loginTokenRotating: 'Gerando…',
+      loginTokenRotated: 'Token trocado. Os outros navegadores foram desconectados.',
+      dashboard: 'Chave de API para leitura',
+      dashboardHint:
+        'Acesso somente leitura para painéis como o Homepage. Não controla traduções nem configurações.',
+      dashboardActive: 'Chave de API ativa',
+      dashboardGenerate: 'Gerar chave de API',
+      dashboardRotate: 'Rotacionar chave',
+      dashboardRotating: 'Gerando…',
+      dashboardCopyHint: 'Copie esta chave agora. Ela não será exibida de novo.',
+      dashboardCopy: 'Copiar',
+      dashboardCopied: 'Copiada'
     },
     cache: {
       body: 'As falas traduzidas ficam guardadas. Traduzir de novo o mesmo arquivo, ou um parecido, sai quase de graça.',
@@ -1130,6 +1153,8 @@ export const common: LocaleShape<typeof en> = {
     about: {
       version: 'Versão {{version}}',
       platform: '{{platform}} {{arch}}, Electron {{electron}}',
+      platformServer: 'Versão para servidor · {{platform}} {{arch}}',
+      serverUpdate: 'Para atualizar, baixe a nova imagem e recrie o container.',
       upToDate: 'Você está na versão mais recente.',
       update: 'A versão {{latest}} está disponível.',
       offline: 'Não foi possível verificar atualizações.',
@@ -1309,6 +1334,41 @@ export const common: LocaleShape<typeof en> = {
   },
   files: {
     videoOnly: 'Escolha um arquivo de vídeo (.mkv, .mp4).'
+  },
+  volumes: {
+    title: {
+      media: 'Escolha um vídeo',
+      subtitle: 'Escolha um arquivo de legenda',
+      any: 'Escolha um vídeo ou arquivo de legenda',
+      files: 'Escolha os arquivos',
+      folder: 'Escolha uma pasta',
+      output: 'Escolha a pasta de saída'
+    },
+    body: 'Só aparecem as pastas montadas no servidor.',
+    roots: 'Pastas do servidor',
+    parent: 'Pasta acima',
+    name: 'Nome',
+    size: 'Tamanho',
+    loading: 'Abrindo a pasta…',
+    emptyFiles: 'Esta pasta não tem subpastas nem arquivos que você possa escolher.',
+    emptyFolders: 'Esta pasta não tem subpastas.',
+    noRoots: 'Nenhuma pasta do servidor está disponível. Monte uma e inclua em BAKASUB_MEDIA_DIRS.',
+    truncated_one: 'Só aparece o primeiro {{count, number}} item.',
+    truncated_other: 'Só aparecem os primeiros {{count, number}} itens.',
+    readOnly: 'Esta pasta é somente leitura. Escolha outra para os resultados.',
+    selectAll: 'Selecionar todos os arquivos',
+    selected_one: '{{count, number}} arquivo selecionado',
+    selected_other: '{{count, number}} arquivos selecionados',
+    choose: 'Escolher',
+    chooseFiles_one: 'Escolher {{count, number}} arquivo',
+    chooseFiles_other: 'Escolher {{count, number}} arquivos',
+    chooseFolder: 'Escolher esta pasta',
+    cancel: 'Cancelar',
+    open: 'Abrir {{name}}',
+    pick: 'Escolha nas pastas do servidor',
+    pickBatch: 'Escolha uma pasta ou arquivos do servidor',
+    noDrop:
+      'Arrastar arquivos do computador não funciona no navegador. Escolha nas pastas do servidor.'
   },
   extractPage: {
     body: 'Salve faixas de legenda de um vídeo como arquivos separados, sem traduzir.',
@@ -1510,5 +1570,15 @@ export const common: LocaleShape<typeof en> = {
     details: 'Detalhes',
     count_one: '{{shown, number}} de {{count, number}} linha',
     count_other: '{{shown, number}} de {{count, number}} linhas'
+  },
+  auth: {
+    login: {
+      title: 'Entrar no BakaSub',
+      body: 'Digite o token de acesso. Na primeira inicialização, o servidor o mostra no log.',
+      tokenLabel: 'Token de acesso',
+      submit: 'Entrar',
+      submitting: 'Entrando…'
+    },
+    logout: 'Sair'
   }
 }

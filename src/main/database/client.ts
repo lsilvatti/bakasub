@@ -1,6 +1,5 @@
 import { createClient, type Client } from '@libsql/client'
 import { pathToFileURL } from 'node:url'
-import { paths } from '../config/paths'
 import { logger } from '../logging/logger'
 import { initDatabase, type Database } from './init'
 
@@ -11,11 +10,15 @@ export interface DatabaseHandle {
   close(): Promise<void>
 }
 
-export async function openDatabase(): Promise<DatabaseHandle> {
-  const client: Client = createClient({ url: pathToFileURL(paths.database()).href })
+/** Paths come from the host: the desktop's userData or the server's `BAKASUB_DATA_DIR`. */
+export async function openDatabase(o: {
+  file: string
+  migrations: string
+}): Promise<DatabaseHandle> {
+  const client: Client = createClient({ url: pathToFileURL(o.file).href })
 
-  const db: Database = await initDatabase(client, paths.migrations())
-  logger.db.info(`database ready at ${paths.database()}`)
+  const db: Database = await initDatabase(client, o.migrations)
+  logger.db.info(`database ready at ${o.file}`)
 
   return {
     db,

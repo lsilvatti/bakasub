@@ -69,6 +69,8 @@ export const SETTINGS_SCHEMA = {
   'notifications.update': { schema: z.boolean(), default: true },
   /** O convite para pôr a chave do TMDB (depois da primeira tradução) foi dispensado. */
   'tmdb.inviteDismissed': { schema: z.boolean(), default: false },
+  /** Arte de uma obra da fila no fundo das telas sem arte própria (só renderer). */
+  'ui.historyBackdrop': { schema: z.boolean(), default: true },
   /** Jobs executados ao mesmo tempo. */
   'jobs.concurrency': { schema: z.number().int().min(1).max(4), default: 2 },
   /**

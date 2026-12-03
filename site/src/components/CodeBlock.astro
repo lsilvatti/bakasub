@@ -1,0 +1,67 @@
+---
+interface Props {
+  code: string
+  label: string
+  copyText: string
+  copiedText: string
+  copyAriaLabel: string
+}
+
+const { code, label, copyText, copiedText, copyAriaLabel } = Astro.props
+---
+
+<div class="overflow-hidden rounded-md border border-border bg-card">
+  <div class="flex items-center justify-between gap-3 border-b border-border bg-muted px-4 py-2">
+    <span class="data text-xs text-muted-foreground">{label}</span>
+    <button
+      type="button"
+      class="inline-flex h-7 items-center gap-1.5 rounded-sm border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:border-violet/60 hover:bg-card"
+      data-copy-code
+      data-copy-text={copyText}
+      data-copied-text={copiedText}
+      aria-label={copyAriaLabel}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        class="size-3.5 text-muted-foreground"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+      </svg>
+      <span data-copy-label aria-live="polite">{copyText}</span>
+    </button>
+  </div>
+  <pre class="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-foreground sm:text-[0.8125rem]"><code>{code}</code></pre>
+</div>
+
+<script>
+  const buttons = document.querySelectorAll<HTMLButtonElement>('[data-copy-code]')
+  for (const button of buttons) {
+    if (button.dataset.copyBound === 'true') continue
+    button.dataset.copyBound = 'true'
+    button.addEventListener('click', async () => {
+      const container = button.closest('div')?.parentElement
+      const text = container?.querySelector('pre code')?.textContent ?? ''
+      const labelEl = button.querySelector<HTMLElement>('[data-copy-label]')
+      const defaultText = button.dataset.copyText ?? ''
+      const doneText = button.dataset.copiedText ?? defaultText
+      if (!text || !navigator.clipboard) return
+      try {
+        await navigator.clipboard.writeText(text)
+        if (labelEl) labelEl.textContent = doneText
+        window.setTimeout(() => {
+          if (labelEl) labelEl.textContent = defaultText
+        }, 2000)
+      } catch {
+        // Clipboard permission denied: leave text unchanged so the user can still select and copy manually.
+      }
+    })
+  }
+</script>

@@ -28,20 +28,24 @@ Unpackaged runs (`!app.isPackaged`) also look different from the installed app (
 
 ## Scripts
 
-| Script                            | Purpose                                                      |
-| --------------------------------- | ------------------------------------------------------------ |
-| `npm run dev`                     | Electron with HMR                                            |
-| `npm test` / `test:watch`         | Vitest (Main in Node, renderer in jsdom)                     |
-| `npm run typecheck`               | `tsc` for main/preload (`node`) and renderer (`web`)         |
-| `npm run lint` / `format`         | ESLint / Prettier                                            |
-| `npm run db:generate`             | Generate a Drizzle migration from `src/main/database/schema` |
-| `npm run db:check`                | Validate migration consistency                               |
-| `npm run build`                   | Typecheck + `electron-vite build`                            |
-| `npm run dist:linux` / `dist:win` | Package on a native runner (used by CI)                      |
-| `npm run build:win`               | Build the Windows installer from Linux (wine in Docker)      |
-| `npm run build:all`               | Linux + Windows locally                                      |
-| `npm run icons`                   | Regenerate icons from `resources/icon.svg`                   |
-| `npm run clean`                   | Remove `out/`, `dist/` and the ESLint cache                  |
+| Script                            | Purpose                                                                                                                                         |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                     | Electron with HMR                                                                                                                               |
+| `npm test` / `test:watch`         | Vitest (Main in Node, renderer in jsdom)                                                                                                        |
+| `npm run typecheck`               | `tsc` for main/preload (`node`) and renderer (`web`)                                                                                            |
+| `npm run lint` / `format`         | ESLint / Prettier                                                                                                                               |
+| `npm run db:generate`             | Generate a Drizzle migration from `src/main/database/schema`                                                                                    |
+| `npm run db:check`                | Validate migration consistency                                                                                                                  |
+| `npm run build`                   | Typecheck + `electron-vite build`                                                                                                               |
+| `npm run build:server`            | Headless server bundle, `out/server/index.mjs` ([server.md](./server.md))                                                                       |
+| `npm run build:web`               | Renderer only, `out/renderer`, without the Electron main/preload (used by the Docker image)                                                     |
+| `npm run start:server`            | Run it (`BAKASUB_DATA_DIR`, default `/data`)                                                                                                    |
+| `npm run dev:web`                 | Server version on this machine: backend rebuilt and restarted on change, renderer with HMR on `:5173` ([server.md](./server.md#run-it-locally)) |
+| `npm run dist:linux` / `dist:win` | Package on a native runner (used by CI)                                                                                                         |
+| `npm run build:win`               | Build the Windows installer from Linux (wine in Docker)                                                                                         |
+| `npm run build:all`               | Linux + Windows locally                                                                                                                         |
+| `npm run icons`                   | Regenerate icons from `resources/icon.svg`                                                                                                      |
+| `npm run clean`                   | Remove `out/`, `dist/` and the ESLint cache                                                                                                     |
 
 ## Before opening a pull request
 
@@ -53,7 +57,7 @@ CI (`.github/workflows/release.yml`) only runs on tags and manual dispatch, so r
 
 ## Conventions
 
-- **Process boundaries**: the renderer never touches Node or Electron. A new capability means a channel in `src/shared/ipc-contract.ts`, a handler built with `createHandler` (Zod validation), the preload allowlist and a typed hook in `src/renderer/src/data/`. See [`ipc.md`](./ipc.md).
+- **Process boundaries**: the renderer never touches Node or Electron. A new capability means a channel in `src/shared/ipc-contract.ts`, an operation in `src/main/operations/` (Zod validation, no `electron` import), the preload allowlist and a typed hook in `src/renderer/src/data/`. See [`ipc.md`](./ipc.md).
 - **Main process**: separation of concerns (repositories, services, parsers, lexers). Keep logic that does not need `electron` in plain modules so it is testable in Node.
 - **Subtitles**: only text nodes reach the LLM; the AST must reassemble the file byte for byte, preserving timestamps and tags. A parser change needs round-trip tests. See [`parsing.md`](./parsing.md).
 - **External processes**: always through `ProcessRunner` (timeout, SIGTERM → SIGKILL, tracked for shutdown). Never call `child_process` directly.
