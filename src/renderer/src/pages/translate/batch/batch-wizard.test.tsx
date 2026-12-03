@@ -143,7 +143,13 @@ const batchJob = (id: string, source: string, status: Job['status']): Job => ({
   finishedAt: null
 })
 
-function setup(tracksPlan: BatchPlan = plan): {
+function setup(
+  tracksPlan: BatchPlan = plan,
+  media: {
+    identify?: (name: string) => MediaIdentification
+    setTmdbKey?: () => ReturnType<typeof ok>
+  } = {}
+): {
   create: ReturnType<typeof vi.fn>
   confirm: ReturnType<typeof vi.fn>
   planCall: ReturnType<typeof vi.fn>
@@ -181,7 +187,7 @@ function setup(tracksPlan: BatchPlan = plan): {
     batches: { plan: planCall as never, create, get: () => ok(batch), confirm },
     dialog: { openFolder: () => ok({ path: '/anime' }) },
     media: {
-      identify: (name: string) => ok(identify(name)),
+      identify: (name: string) => ok((media.identify ?? identify)(name)),
       lookup: (ref: MediaRef) =>
         ok({
           details: {
@@ -212,7 +218,8 @@ function setup(tracksPlan: BatchPlan = plan): {
     },
     settings: {
       apiKeyStatus: () => ok({ present: true, protection: 'os' as const }),
-      get: () => ok(onboardedSettings)
+      get: () => ok(onboardedSettings),
+      ...(media.setTmdbKey ? { setTmdbKey: media.setTmdbKey as never } : {})
     },
     presets: {
       list: () =>
@@ -265,6 +272,35 @@ const next = async (): Promise<void> =>
   userEvent.click(await screen.findByRole('button', { name: 'Continue' }))
 
 describe('Translate several files', () => {
+  it('without a TMDB key, Titles offers to add one and regroups by TMDB once it is saved', async () => {
+    let saved = false
+    setup(plan, {
+      identify: (name) =>
+        saved ? identify(name) : { ...identify(name), status: 'no-key', match: null },
+      setTmdbKey: () => {
+        saved = true
+        return ok({ present: true })
+      }
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Select several files' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Choose a folder' }))
+    expect(await screen.findByText('3 ready')).toBeTruthy()
+    await next()
+    await next()
+
+    expect(await screen.findByRole('heading', { name: 'Check the titles' })).toBeTruthy()
+    expect(screen.getByText(/With a free TMDB key/)).toBeTruthy()
+    // Without a key there is nothing to search: no TMDB field on the works.
+    expect(screen.queryByText('TMDB match')).toBeNull()
+    expect(screen.queryByRole('article', { name: 'The Show' })).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add TMDB key' }))
+    await userEvent.type(screen.getByLabelText('TMDB key'), 'abc')
+    await userEvent.click(screen.getByRole('button', { name: 'Check and save' }))
+    expect(await screen.findByRole('article', { name: 'The Show' })).toBeTruthy()
+    expect(screen.queryByText(/With a free TMDB key/)).toBeNull()
+  })
+
   it('folder → works grouped by TMDB → one work customized → batch with groups → confirm all', async () => {
     const { create, confirm, planCall } = setup()
     await userEvent.click(await screen.findByRole('button', { name: 'Select several files' }))

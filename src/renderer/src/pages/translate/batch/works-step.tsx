@@ -1,5 +1,6 @@
 import { Plus, RotateCcw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { TmdbNoKey } from '@renderer/components/media/media-panel'
 import { TitleSearch } from '@renderer/components/media/title-search'
 import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
@@ -26,6 +27,7 @@ export function WorksStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
   return (
     <>
       <p className="-mt-2 text-sm text-muted-foreground">{t('batch.works.body')}</p>
+      {ctx.noTmdbKey ? <TmdbNoKey /> : null}
       {ctx.regrouped ? (
         <div>
           <Button size="sm" onClick={() => ctx.setGrouping(null)}>
@@ -82,20 +84,22 @@ function WorkCard({ ctx, work: w }: { ctx: BatchCtx; work: Work }): React.JSX.El
         ) : null}
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
-        <span className="text-xs text-muted-foreground">{t('batch.works.tmdb')}</span>
-        <TitleSearch
-          value={details?.title ?? w.name}
-          selectedId={w.ref?.id ?? null}
-          onPick={(res) => ctx.setGrouping(retitle(g, w, res, details?.title ?? w.name))}
-        />
-        {details ? (
-          <p className="line-clamp-2 text-xs text-muted-foreground">
-            {[details.year, details.genres.slice(0, 3).join(', ')].filter(Boolean).join(' · ')}
-            {details.synopsis ? ` — ${details.synopsis}` : ''}
-          </p>
-        ) : null}
-      </div>
+      {ctx.noTmdbKey ? null : (
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
+          <span className="text-xs text-muted-foreground">{t('batch.works.tmdb')}</span>
+          <TitleSearch
+            value={details?.title ?? w.name}
+            selectedId={w.ref?.id ?? null}
+            onPick={(res) => ctx.setGrouping(retitle(g, w, res, details?.title ?? w.name))}
+          />
+          {details ? (
+            <p className="line-clamp-2 text-xs text-muted-foreground">
+              {[details.year, details.genres.slice(0, 3).join(', ')].filter(Boolean).join(' · ')}
+              {details.synopsis ? ` — ${details.synopsis}` : ''}
+            </p>
+          ) : null}
+        </div>
+      )}
 
       <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5 border-t pt-3">
         {idx.map((i) => {

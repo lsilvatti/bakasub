@@ -110,6 +110,7 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
           single,
           regrouped: state.grouping !== null,
           problems,
+          noTmdbKey: !!ids?.some((x) => x?.status === 'no-key'),
           suggestions,
           options: state.options,
           edit: (edits) => dispatch({ type: 'edit', edits }),

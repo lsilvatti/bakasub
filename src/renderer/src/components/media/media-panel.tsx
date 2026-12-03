@@ -53,7 +53,7 @@ export function MediaPanel({
     })
   }, [id, value.seeded, onChange])
 
-  if (id?.status === 'no-key') return <NoKey />
+  if (id?.status === 'no-key') return <TmdbNoKey />
 
   const fileEpisode =
     release?.season !== undefined && release.episode !== undefined
@@ -182,8 +182,11 @@ export function MediaPanel({
   )
 }
 
-/** Without a TMDB key: one line, the guide, and the key form on demand. */
-function NoKey(): React.JSX.Element {
+/**
+ * Without a TMDB key: one line, the guide, and the key form on demand. Saving the key asks
+ * `media:identify` again (see `useSetTmdbKey`), so the wizard that shows it picks the titles up.
+ */
+export function TmdbNoKey(): React.JSX.Element {
   const { t } = useTranslation()
   const save = useSetTmdbKey()
   const [open, setOpen] = useState(false)

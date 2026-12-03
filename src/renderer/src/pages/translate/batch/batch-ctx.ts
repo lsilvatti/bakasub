@@ -16,6 +16,8 @@ export interface BatchCtx {
   /** The user changed the automatic grouping. */
   regrouped: boolean
   problems: (RowProblem | null)[]
+  /** Some file was identified without a TMDB key: the Titles step offers to add one. */
+  noTmdbKey: boolean
   /** Preset suggested by each work's TMDB details (see `suggestPreset`). */
   suggestions: PresetSuggestions
   options: BatchOptions
