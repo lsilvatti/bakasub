@@ -1314,7 +1314,6 @@ export interface IpcInvokeContract {
     req: { kind: OpenDialogKind; multiple?: boolean }
     res: { paths: string[] }
   }
-  'dialog:choose-output-dir': { req: void; res: { path: string | null } }
   /** Responde já com o job enfileirado; a execução é assíncrona (`jobs:progress`). */
   'jobs:create': { req: JobCreateRequest; res: Job }
   /**
@@ -1471,7 +1470,6 @@ export const INVOKE_CHANNELS = [
   'models:free-quota',
   'media:probe',
   'dialog:open-files',
-  'dialog:choose-output-dir',
   'jobs:create',
   'jobs:start-preview',
   'jobs:list',
@@ -1579,7 +1577,6 @@ export interface BakaSubApi {
   }
   dialog: {
     openFiles(kind: OpenDialogKind, multiple?: boolean): Promise<IpcResult<{ paths: string[] }>>
-    chooseOutputDir(): Promise<IpcResult<{ path: string | null }>>
     openFolder(): Promise<IpcResult<{ path: string | null }>>
   }
   batches: {

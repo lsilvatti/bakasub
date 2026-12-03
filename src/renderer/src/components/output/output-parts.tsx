@@ -44,6 +44,19 @@ export function RadioChoice<T extends string>({
 }
 
 /**
+ * Under "Keep the original subtitles" when it is off and the video is replaced in place: those
+ * subtitles leave the file for good, so it is said where the choice is made.
+ */
+export function DropOriginalNote(): React.JSX.Element {
+  const { t } = useTranslation()
+  return (
+    <p role="status" className="pl-6.5 text-xs text-warning">
+      {t('translate.output.dropsOriginal')}
+    </p>
+  )
+}
+
+/**
  * File name(s) the job will write and where: always next to the source, replacing a file with the
  * same name. `example`: a batch shows the first file only.
  */

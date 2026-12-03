@@ -123,10 +123,10 @@ describe('createWebApi', () => {
     const files = api.dialog.openFiles('subtitle')
     bridge.current()!.resolve(null)
     expect(await files).toEqual({ ok: true, data: { paths: [] } })
-    const out = api.dialog.chooseOutputDir()
+    const first = api.dialog.openFolder()
     // A second dialog replaces the first, which resolves as cancelled.
     const folder = api.dialog.openFolder()
-    expect(await out).toEqual({ ok: true, data: { path: null } })
+    expect(await first).toEqual({ ok: true, data: { path: null } })
     bridge.current()!.resolve('/media/Show')
     await folder
     expect(calls).toEqual([

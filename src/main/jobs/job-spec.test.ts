@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -234,6 +234,23 @@ describe('resolveJobSpec', () => {
       )
     ).toMatchObject({ outputDir: dir })
   })
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'pasta da origem sem escrita (ex.: volume :ro): OUTPUT_NOT_WRITABLE na criação',
+    async () => {
+      const ro = join(dir, 'read-only')
+      mkdirSync(ro)
+      writeFileSync(join(ro, 'ep.mkv'), 'MKV')
+      chmodSync(ro, 0o555)
+      try {
+        await expect(
+          resolveJobSpec({ kind: 'extract', source: join(ro, 'ep.mkv'), trackIds: [1] }, presets)
+        ).rejects.toMatchObject({ code: 'OUTPUT_NOT_WRITABLE' })
+      } finally {
+        chmodSync(ro, 0o755)
+      }
+    }
+  )
 
   it('forma inválida e idioma inválido => INVALID_INPUT', async () => {
     await expect(resolveJobSpec({ kind: 'nope' } as never, presets)).rejects.toMatchObject({

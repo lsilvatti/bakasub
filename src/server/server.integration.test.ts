@@ -279,8 +279,6 @@ describe('headless server', () => {
       selection: [episode, join(dir, 'data', 'bakasub.db'), '/etc/passwd']
     })
     expect(picked).toEqual({ ok: true, data: { paths: [episode] } })
-    const [, cancelled] = await invoke('dialog:choose-output-dir')
-    expect(cancelled).toEqual({ ok: true, data: { path: null } })
     const [status, outside] = await invoke('dialog:open-folder', { selection: dir })
     expect(status).toBe(422)
     expect(outside).toMatchObject({ ok: false, error: { code: 'INVALID_PATH' } })

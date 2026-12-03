@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Mp4Notice } from '@renderer/components/media/mp4-notice'
+import { DropOriginalNote } from '@renderer/components/output/output-parts'
 import { SimpleBatchRun } from '@renderer/components/jobs/simple-batch-run'
 import { StickyActions } from '@renderer/components/common/sticky-actions'
 import { Button } from '@renderer/components/ui/button'
@@ -165,6 +166,10 @@ export function MuxBatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): 
                     />
                     {t('muxPage.keepOriginal')}
                   </label>
+                  {!state.options.keepOriginalSubtitles &&
+                  included.some((r) => !isMp4(r.video.path)) ? (
+                    <DropOriginalNote />
+                  ) : null}
                   <Mp4Notice
                     keepsOriginals={
                       state.options.keepOriginalSubtitles &&

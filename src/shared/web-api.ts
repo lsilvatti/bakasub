@@ -76,8 +76,8 @@ export const MAX_PRESET_FILE_BYTES = 1024 * 1024
 const ARTWORK_SCHEME = 'bakasub-media://'
 
 /**
- * Body field the web adapter adds to `dialog:open-files` (paths), `dialog:open-folder` and
- * `dialog:choose-output-dir` (one path): what the person picked in the volume browser. The
+ * Body field the web adapter adds to `dialog:open-files` (paths) and `dialog:open-folder`
+ * (one path): what the person picked in the volume browser. The
  * server's picker re-checks it against the roots; the operation then validates it as usual.
  */
 export const SELECTION_FIELD = 'selection'

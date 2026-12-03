@@ -3,6 +3,7 @@ import { useOutputPrefs } from '@renderer/data/output-prefs'
 import { useSettings } from '@renderer/data/settings'
 import { outputFolder, translateOutputNames } from '@renderer/lib/output-names'
 import { episodeCode } from '@renderer/lib/episode'
+import { isMp4 } from '@shared/file-types'
 import { OutputStep } from '../output-step'
 import type { BatchCtx } from './batch-ctx'
 import { Issues, KindBadge } from './batch-parts'
@@ -40,6 +41,7 @@ export function BatchOutputStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
     <>
       <OutputStep
         video={video}
+        inPlace={ctx.rows.some((r) => r.include && !isMp4(r.item.path))}
         mode={mode}
         mux={o.mux}
         preview={preview}

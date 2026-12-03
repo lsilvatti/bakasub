@@ -92,7 +92,6 @@ export function createApiSurface(invoke: Invoke, host: ApiHostParts): BakaSubApi
     },
     dialog: {
       openFiles: (kind, multiple) => invoke('dialog:open-files', { kind, multiple }),
-      chooseOutputDir: () => invoke('dialog:choose-output-dir'),
       openFolder: () => invoke('dialog:open-folder')
     },
     batches: {

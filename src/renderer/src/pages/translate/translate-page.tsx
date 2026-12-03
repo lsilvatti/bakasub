@@ -335,6 +335,7 @@ export function TranslatePage({
                   {state.step === 'output' ? (
                     <OutputStep
                       video={isVideo}
+                      inPlace={!probe?.mp4}
                       mode={outputMode}
                       mux={state.mux}
                       includeOriginal={state.subtitle ? state.includeOriginal : undefined}

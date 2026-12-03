@@ -1,8 +1,9 @@
-import { rename, unlink } from 'node:fs/promises'
+import { unlink } from 'node:fs/promises'
 import { AppError } from '../../errors'
 import { languageName } from '../../llm/prompt-builder'
 import { outputNames } from '../../media/naming'
 import { ensureFreeSpace } from '../../media/path-guard'
+import { replaceFile } from '../../media/replace-file'
 import type { MuxSubtitle } from '../../media/mkvtoolnix'
 import { bakasubTrackName } from '../bakasub-track'
 import { withPathLock } from '../path-lock'
@@ -92,7 +93,7 @@ export const muxStep: Step = async (ctx) => {
         },
         { signal: ctx.signal, onProgress: (f) => ctx.progress({ stepFraction: f }) }
       )
-      await rename(partial, final)
+      await replaceFile(partial, final)
       warnings.forEach((message) => ctx.warn({ code: 'tool', message }))
       ctx.artifacts.mux = { output: final, warnings }
     } catch (err) {

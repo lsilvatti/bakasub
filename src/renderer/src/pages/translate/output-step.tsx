@@ -2,7 +2,11 @@ import { useTranslation } from 'react-i18next'
 import type { OutputMode } from '@shared/ipc-contract'
 import { Checkbox } from '@renderer/components/ui/checkbox'
 import { MoreOptions } from '@renderer/components/output/more-options'
-import { NamePreview, RadioChoice } from '@renderer/components/output/output-parts'
+import {
+  DropOriginalNote,
+  NamePreview,
+  RadioChoice
+} from '@renderer/components/output/output-parts'
 
 export interface MuxChoice {
   setDefault: boolean
@@ -23,6 +27,7 @@ export interface OutputPreview {
  */
 export function OutputStep({
   video,
+  inPlace = true,
   mode,
   mux,
   includeOriginal,
@@ -32,6 +37,8 @@ export function OutputStep({
   onIncludeOriginal
 }: {
   video: boolean
+  /** The video written replaces the source (an MKV); `false` for an MP4, which stays. */
+  inPlace?: boolean
   mode: OutputMode
   mux: MuxChoice
   includeOriginal?: boolean
@@ -46,10 +53,15 @@ export function OutputStep({
     { key: 'setDefault', label: t('translate.output.setDefault') },
     { key: 'keepOriginalSubtitles', label: t('translate.output.keepOriginal') }
   ]
+  const dropsOriginal = writesVideo && inPlace && !mux.keepOriginalSubtitles
   const summary = writesVideo
     ? [
         mux.setDefault ? t('translate.output.sum.setDefault') : null,
-        mux.keepOriginalSubtitles ? t('translate.output.sum.keepOriginal') : null,
+        mux.keepOriginalSubtitles
+          ? t('translate.output.sum.keepOriginal')
+          : dropsOriginal
+            ? t('translate.output.sum.dropOriginal')
+            : null,
         includeOriginal ? t('translate.output.sum.includeOriginal') : null
       ].filter(Boolean)
     : []
@@ -78,13 +90,16 @@ export function OutputStep({
         >
           <div className="grid gap-2">
             {options.map((o) => (
-              <label key={o.key} className="flex items-center gap-2.5 text-sm">
-                <Checkbox
-                  checked={mux[o.key]}
-                  onCheckedChange={(v) => onMux({ [o.key]: v === true })}
-                />
-                {o.label}
-              </label>
+              <div key={o.key} className="grid gap-1">
+                <label className="flex items-center gap-2.5 text-sm">
+                  <Checkbox
+                    checked={mux[o.key]}
+                    onCheckedChange={(v) => onMux({ [o.key]: v === true })}
+                  />
+                  {o.label}
+                </label>
+                {o.key === 'keepOriginalSubtitles' && dropsOriginal ? <DropOriginalNote /> : null}
+              </div>
             ))}
             {includeOriginal !== undefined ? (
               <label className="flex items-center gap-2.5 text-sm">

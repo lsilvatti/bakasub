@@ -24,6 +24,10 @@ export const APP_ERROR_CODES = [
   'LLM_REASONING_BUDGET',
   'LLM_NO_ENDPOINT',
   'INVALID_PATH',
+  /** A pasta da origem (onde as saídas ficam) não aceita escrita. */
+  'OUTPUT_NOT_WRITABLE',
+  /** O arquivo a substituir está aberto em outro programa (Windows). */
+  'FILE_IN_USE',
   'DISK_FULL',
   'PRESET_NOT_FOUND',
   'PRESET_IN_USE',

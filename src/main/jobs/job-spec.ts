@@ -312,8 +312,12 @@ export async function resolveJobSpec(
     sourceExts,
     req.kind === 'translate' ? MAX_SUBTITLE_BYTES : undefined
   )
-  // A saída fica sempre ao lado da origem.
-  const outputDir = await validateOutputDir(dirname(src.path))
+  // A saída fica sempre ao lado da origem: sem escrita ali (ex.: volume `:ro` no Docker), falha já.
+  const outputDir = await validateOutputDir(dirname(src.path)).catch((err: unknown) => {
+    if (err instanceof AppError && err.message === 'not-writable')
+      throw new AppError('OUTPUT_NOT_WRITABLE', 'The source folder is not writable')
+    throw err
+  })
   const base = { source: src.path, sourceSize: src.size, outputDir }
 
   switch (req.kind) {
