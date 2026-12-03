@@ -22,7 +22,9 @@ async function call(init?: RequestInit): Promise<AuthSettings | null> {
     )
   }
   const body = (await res.json().catch(() => null)) as IpcResult<AuthSettings | null> | null
-  if (res.status === 401) authSession.markUnauthenticated()
+  // A wrong current password (Settings) is also a 401, but the session is still valid.
+  if (res.status === 401 && body?.ok === false && body.error.code === 'UNAUTHORIZED')
+    authSession.markUnauthenticated()
   if (!body) throw new IpcCallError('SERVER_UNREACHABLE', `HTTP ${res.status}`)
   return unwrap(Promise.resolve(body))
 }

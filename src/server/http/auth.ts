@@ -190,6 +190,10 @@ const configBody = z.object({
   username: z.string().trim().min(1).max(64).optional(),
   password: z.string().min(AUTH_PASSWORD_MIN_LENGTH).max(256).optional()
 })
+/** Settings also proves who is changing access: the saved password while sign-in is on. */
+const configUpdateBody = configBody.extend({
+  currentPassword: z.string().min(1).max(256).optional()
+})
 
 /**
  * Installs the same-origin check, brute-force rate limiting, the session check, read-only API
@@ -331,6 +335,41 @@ export function registerAuth(
     }
   }
 
+  /**
+   * User and password check shared by sign-in and Settings, behind the same per-IP limit.
+   * `false` = the error reply is already sent. A boolean, not the reply: `FastifyReply` is
+   * thenable, so awaiting a promise of it would resolve to `undefined`.
+   */
+  const checkPassword = async (
+    req: FastifyRequest,
+    reply: FastifyReply,
+    username: string,
+    password: string
+  ): Promise<boolean> => {
+    if (rateLimited(loginLimiter, req, reply)) return false
+    if (loginsRunning >= maxConcurrentLogins) {
+      tooManyAttempts(reply, 1)
+      return false
+    }
+    // Counted before the slow check so parallel attempts cannot all pass the limit; a correct
+    // password clears the bucket.
+    const key = rateLimitKey(req.ip)
+    loginLimiter.recordFailure(key)
+    loginsRunning++
+    let valid: boolean
+    try {
+      valid = await access.verify(username, password)
+    } finally {
+      loginsRunning--
+    }
+    if (!valid) {
+      reply.status(401).send(failure('INVALID_CREDENTIALS', 'Invalid user name or password'))
+      return false
+    }
+    loginLimiter.reset(key)
+    return true
+  }
+
   api.get(AUTH_SESSION_PATH, { config: { auth: 'public' } }, (req, reply) => {
     reply.header('cache-control', 'no-store')
     return { ok: true as const, data: sessionInfo(req) }
@@ -376,28 +415,12 @@ export function registerAuth(
       }
     },
     async (req, reply) => {
-      const limited = rateLimited(loginLimiter, req, reply)
-      if (limited) return limited
-      if (access.settings()?.method !== 'forms')
+      if (access.settings()?.method !== 'forms') {
+        const limited = rateLimited(loginLimiter, req, reply)
+        if (limited) return limited
         return reply.status(409).send(failure('INVALID_INPUT', 'Sign-in is not enabled'))
-      if (loginsRunning >= maxConcurrentLogins) return tooManyAttempts(reply, 1)
-      // Counted before the slow check so parallel attempts cannot all pass the limit; a correct
-      // password clears the bucket.
-      const key = rateLimitKey(req.ip)
-      loginLimiter.recordFailure(key)
-      loginsRunning++
-      let valid: boolean
-      try {
-        valid = await access.verify(req.body.username, req.body.password)
-      } finally {
-        loginsRunning--
       }
-      if (!valid) {
-        return reply
-          .status(401)
-          .send(failure('INVALID_CREDENTIALS', 'Invalid user name or password'))
-      }
-      loginLimiter.reset(key)
+      if (!(await checkPassword(req, reply, req.body.username, req.body.password))) return reply
       startSession(req, reply)
       return reply.status(200).send({ ok: true, data: { authenticated: true } })
     }
@@ -416,18 +439,30 @@ export function registerAuth(
 
   api.put(
     AUTH_CONFIG_PATH,
-    { config: { auth: 'ui' }, schema: { body: configBody } },
+    { config: { auth: 'ui' }, schema: { body: configUpdateBody } },
     async (req, reply) => {
       reply.header('cache-control', 'no-store')
+      const { currentPassword, ...input } = req.body
+      // A stolen cookie or the local-network exception must not lock the owner out or turn
+      // sign-in off: while sign-in is on, every change needs the saved password.
+      const current = access.settings()
+      if (current?.method === 'forms') {
+        if (!currentPassword)
+          return reply
+            .status(401)
+            .send(failure('INVALID_CREDENTIALS', 'The current password is required'))
+        if (!(await checkPassword(req, reply, current.username ?? '', currentPassword)))
+          return reply
+      }
       try {
-        await access.update(req.body)
+        await access.update(input)
       } catch (err) {
         if (err instanceof AuthConfigError)
           return reply.status(400).send(failure('INVALID_INPUT', err.message))
         throw err
       }
       // A new user or password signs every browser out; this one gets a fresh session.
-      if (req.body.method === 'forms') startSession(req, reply)
+      if (input.method === 'forms') startSession(req, reply)
       return reply.status(200).send({ ok: true, data: access.settings() })
     }
   )

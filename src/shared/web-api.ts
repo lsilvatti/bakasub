@@ -47,10 +47,15 @@ export interface AuthConfigInput {
   username?: string
   /** Omitted = keep the saved password. */
   password?: string
+  /**
+   * The saved password, required by `PUT /api/auth/config` while the method is `forms` (wrong or
+   * missing: 401 `INVALID_CREDENTIALS`, counted in the sign-in limit). Not sent by setup.
+   */
+  currentPassword?: string
 }
 
-/** What the setup screen sends: the same as Settings. */
-export type AuthSetupInput = AuthConfigInput
+/** What the setup screen sends: the same as Settings, with no current password. */
+export type AuthSetupInput = Omit<AuthConfigInput, 'currentPassword'>
 
 /** Shortest password accepted by setup and Settings. */
 export const AUTH_PASSWORD_MIN_LENGTH = 8

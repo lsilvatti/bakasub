@@ -21,6 +21,7 @@ export function AccessSection(): React.JSX.Element {
           key={JSON.stringify(settings)}
           initial={settings}
           hasPassword={!!settings?.username}
+          askCurrentPassword={settings?.method === 'forms'}
           submitLabel={t('settings.keys.accessSave')}
           pendingLabel={t('settings.keys.accessSaving')}
           pending={save.isPending}

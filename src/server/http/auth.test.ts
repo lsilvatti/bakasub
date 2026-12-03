@@ -722,7 +722,8 @@ describe('access settings', () => {
         method: 'forms',
         required: 'enabled',
         username: 'admin',
-        password: 'new-password-1'
+        password: 'new-password-1',
+        currentPassword: CREDENTIALS.password
       }
     })
     expect(res.statusCode).toBe(200)
@@ -744,7 +745,12 @@ describe('access settings', () => {
       method: 'PUT',
       url: '/api/auth/config',
       headers: { cookie },
-      payload: { method: 'forms', required: 'enabled', username: 'someone' }
+      payload: {
+        method: 'forms',
+        required: 'enabled',
+        username: 'someone',
+        currentPassword: CREDENTIALS.password
+      }
     })
     expect(renamed.statusCode).toBe(400)
     expect(renamed.json()).toMatchObject({ error: { code: 'INVALID_INPUT' } })
@@ -753,10 +759,121 @@ describe('access settings', () => {
       method: 'PUT',
       url: '/api/auth/config',
       headers: { cookie },
-      payload: { method: 'none', required: 'enabled' }
+      payload: { method: 'none', required: 'enabled', currentPassword: CREDENTIALS.password }
     })
     expect(none.statusCode).toBe(200)
     expect(await sessionOf(app)).toMatchObject({ authenticated: true, method: 'none' })
     await app.close()
+  })
+
+  describe('changing access needs the current password while sign-in is on', () => {
+    const turnOff = { method: 'none', required: 'enabled' }
+    const put = (
+      app: FastifyInstance,
+      payload: Record<string, unknown>,
+      headers: Record<string, string> = {},
+      remoteAddress = REMOTE
+    ): Promise<LightMyRequestResponse> =>
+      app.inject({ method: 'PUT', url: '/api/auth/config', headers, payload, remoteAddress })
+
+    it('refuses a change without it or with a wrong one, and keeps the settings', async () => {
+      const app = buildServer()
+      const cookie = await signIn(app)
+      const missing = await put(app, turnOff, { cookie })
+      expect(missing.statusCode).toBe(401)
+      expect(missing.json()).toMatchObject({ error: { code: 'INVALID_CREDENTIALS' } })
+      expect(missing.headers['set-cookie']).toBeUndefined()
+
+      const wrong = await put(app, { ...turnOff, currentPassword: 'not-the-password' }, { cookie })
+      expect(wrong.statusCode).toBe(401)
+      expect(wrong.json()).toMatchObject({ error: { code: 'INVALID_CREDENTIALS' } })
+
+      // Still signed in (a wrong current password is not a lost session) and nothing changed.
+      expect(await sessionOf(app, cookie)).toMatchObject({ authenticated: true, method: 'forms' })
+      await app.close()
+    })
+
+    it('also guards the local-network exception, which has no session', async () => {
+      const access = memoryAccess({
+        method: 'forms',
+        required: 'disabledForLocalAddresses',
+        username: 'admin',
+        password: 'password123'
+      })
+      const app = buildServer({ access })
+      const res = await put(app, { ...turnOff }, {}, '192.168.1.10')
+      expect(res.statusCode).toBe(401)
+      expect(access.settings()).toMatchObject({ method: 'forms' })
+      const ok = await put(
+        app,
+        { ...turnOff, currentPassword: CREDENTIALS.password },
+        {},
+        '192.168.1.10'
+      )
+      expect(ok.statusCode).toBe(200)
+      expect(access.settings()).toMatchObject({ method: 'none' })
+      await app.close()
+    })
+
+    it('counts wrong current passwords in the sign-in limit, per IP', async () => {
+      const app = buildServer({ loginRateLimit: { maxAttempts: 2, windowMs: 60_000 } })
+      const cookie = await signIn(app)
+      for (let i = 0; i < 2; i++)
+        expect(
+          (await put(app, { ...turnOff, currentPassword: `wrong-${i}` }, { cookie })).statusCode
+        ).toBe(401)
+      const blocked = await put(
+        app,
+        { ...turnOff, currentPassword: CREDENTIALS.password },
+        { cookie }
+      )
+      expect(blocked.statusCode).toBe(429)
+      // Same bucket as the sign-in page.
+      const login = await app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        payload: CREDENTIALS,
+        remoteAddress: REMOTE
+      })
+      expect(login.statusCode).toBe(429)
+      await app.close()
+    })
+
+    it('accepts the right one and gives this browser a fresh session', async () => {
+      const app = buildServer()
+      const cookie = await signIn(app)
+      const res = await put(
+        app,
+        {
+          method: 'forms',
+          required: 'enabled',
+          username: 'admin',
+          password: 'new-password-1',
+          currentPassword: CREDENTIALS.password
+        },
+        { cookie }
+      )
+      expect(res.statusCode).toBe(200)
+      expect(await sessionOf(app, cookie)).toMatchObject({ authenticated: false })
+      expect(await sessionOf(app, sessionCookieFrom(res))).toMatchObject({ authenticated: true })
+      await app.close()
+    })
+
+    it('does not ask for one when turning sign-in on from method none', async () => {
+      const access = memoryAccess({ method: 'none', required: 'enabled', username: null })
+      const app = buildServer({ access })
+      const res = await put(app, {
+        method: 'forms',
+        required: 'enabled',
+        username: 'admin',
+        password: 'password123'
+      })
+      expect(res.statusCode).toBe(200)
+      expect(await sessionOf(app, sessionCookieFrom(res))).toMatchObject({
+        authenticated: true,
+        method: 'forms'
+      })
+      await app.close()
+    })
   })
 })
