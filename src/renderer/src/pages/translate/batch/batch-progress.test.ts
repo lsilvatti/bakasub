@@ -5,6 +5,7 @@ import {
   batchFraction,
   batchPhase,
   finishedCount,
+  fileFraction,
   jobFraction
 } from './batch-progress'
 
@@ -89,6 +90,24 @@ describe('jobFraction', () => {
         awaiting
       ])
     ).toBe(2)
+  })
+})
+
+describe('fileFraction', () => {
+  it('a translation file extracting follows the extraction, not the batch bar', () => {
+    expect(fileFraction(running('pipeline', 'extract', 0.4))).toBe(0.4)
+    expect(jobFraction(running('pipeline', 'extract', 0.4))).toBe(0)
+    // No amount reported (ffmpeg): indeterminate.
+    expect(fileFraction(running('pipeline', 'extract'))).toBeUndefined()
+  })
+
+  it('steps on the bar keep the job fraction', () => {
+    const j = running('pipeline', 'mux', 0.5)
+    expect(fileFraction(j)).toBe(jobFraction(j))
+    expect(fileFraction(running('extract', 'extract', 0.5))).toBe(
+      jobFraction(running('extract', 'extract', 0.5))
+    )
+    expect(fileFraction(completed)).toBe(1)
   })
 })
 

@@ -18,7 +18,7 @@ import {
   batchFraction,
   batchPhase,
   finishedCount,
-  jobFraction,
+  fileFraction,
   type BatchPhase
 } from './batch-progress'
 import { displayStatus } from '@renderer/lib/job-status'
@@ -201,7 +201,7 @@ function FileRow({ job: j }: { job: Job }): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const status = displayStatus(j)
   const running = status === 'running'
-  const f = jobFraction(j)
+  const f = fileFraction(j)
   const failed = j.result?.failedLines?.length ?? 0
   const cost = j.result?.usage?.cost ?? j.progress.cost
   return (
@@ -217,7 +217,9 @@ function FileRow({ job: j }: { job: Job }): React.JSX.Element {
           className="data flex-1 text-xs"
         />
         {running ? (
-          <span className="shrink-0 text-xs data text-primary">{pct(f)}%</span>
+          f === undefined ? null : (
+            <span className="shrink-0 text-xs data text-primary">{pct(f)}%</span>
+          )
         ) : (
           <StatusPill status={status} />
         )}

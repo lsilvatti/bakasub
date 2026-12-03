@@ -15,7 +15,7 @@ import {
   batchFraction,
   batchPhase,
   finishedCount,
-  jobFraction
+  fileFraction
 } from '@renderer/pages/translate/batch/batch-progress'
 import { jobCounts } from './simple-batch-counts'
 import { FileName } from '@renderer/components/common/file-name'
@@ -124,7 +124,7 @@ function FileRow({ job: j }: { job: Job }): React.JSX.Element {
   const { t } = useTranslation()
   const status = displayStatus(j)
   const running = status === 'running'
-  const f = jobFraction(j)
+  const f = fileFraction(j)
   return (
     <Link
       to="/queue"
@@ -138,7 +138,9 @@ function FileRow({ job: j }: { job: Job }): React.JSX.Element {
           className="data flex-1 text-xs"
         />
         {running ? (
-          <span className="shrink-0 text-xs data text-primary">{pct(f)}%</span>
+          f === undefined ? null : (
+            <span className="shrink-0 text-xs data text-primary">{pct(f)}%</span>
+          )
         ) : (
           <StatusPill status={status} />
         )}

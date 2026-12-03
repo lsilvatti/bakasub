@@ -48,6 +48,17 @@ export function jobFraction(j: Job): number {
   )
 }
 
+/**
+ * 0..1 for one file row. In a step that does not move the batch bar (extracting before the cost
+ * review), the row follows that step on its own, so the user sees it advance; `undefined` while
+ * that step reports no amount (the bar shows an indeterminate band).
+ */
+export function fileFraction(j: Job): number | undefined {
+  if (j.status === 'running' && j.step && !STEPS_OF[j.kind].some((s) => s === j.step))
+    return j.progress.stepFraction
+  return jobFraction(j)
+}
+
 export const batchFraction = (jobs: readonly Job[]): number =>
   jobs.length ? jobs.reduce((n, j) => n + jobFraction(j), 0) / jobs.length : 0
 
