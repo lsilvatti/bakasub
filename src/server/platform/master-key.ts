@@ -3,22 +3,15 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { SafeStorageLike } from '../../main/settings/secret-vault'
 
-/** Docker secret read when neither env var is set. */
-export const DEFAULT_MASTER_KEY_FILE = '/run/secrets/bakasub_master_key'
-/**
- * Volume the container image declares for the generated key. Kept apart from `/data` on
- * purpose: a key stored next to the database would protect nothing.
- */
-export const DEFAULT_CONFIG_DIR = '/config'
-export const GENERATED_MASTER_KEY_FILE = join(DEFAULT_CONFIG_DIR, 'master_key')
+/** File name of the master key inside the config folder (`/config/master_key`). */
+export const MASTER_KEY_FILE = 'master_key'
 const MIN_LENGTH = 16
 
 export interface MasterKeySource {
   key: string
-  /** `generated` = written to `/config/master_key` on this boot. */
-  from: 'env' | 'file' | 'generated'
-  /** File the key came from or was written to. */
-  file?: string
+  /** `generated` = written on this boot. */
+  from: 'file' | 'generated'
+  file: string
 }
 
 export interface MasterKeyFs {
@@ -43,57 +36,36 @@ const nodeFs: MasterKeyFs = {
 }
 
 /**
- * The secret that protects the vault: `BAKASUB_MASTER_KEY`, else the file in
- * `BAKASUB_MASTER_KEY_FILE`, else the Docker secret `bakasub_master_key`, else
- * `/config/master_key`. `null` = none set.
- */
-export function resolveMasterKey(
-  env: NodeJS.ProcessEnv,
-  fs: Pick<MasterKeyFs, 'exists' | 'read'> = nodeFs
-): MasterKeySource | null {
-  const check = (key: string, origin: string): string => {
-    if (key.length < MIN_LENGTH)
-      throw new Error(`${origin}: a chave mestra precisa de pelo menos ${MIN_LENGTH} caracteres.`)
-    return key
-  }
-  const direct = env['BAKASUB_MASTER_KEY']?.trim()
-  if (direct) return { key: check(direct, 'BAKASUB_MASTER_KEY'), from: 'env' }
-
-  const explicit = env['BAKASUB_MASTER_KEY_FILE']?.trim()
-  const file =
-    explicit ||
-    [DEFAULT_MASTER_KEY_FILE, GENERATED_MASTER_KEY_FILE].find((p) => fs.exists(p)) ||
-    null
-  if (!file) return null
-  let text: string
-  try {
-    text = fs.read(file)
-  } catch (err) {
-    throw new Error(`não foi possível ler a chave mestra em ${file}`, { cause: err })
-  }
-  return { key: check(text.trim(), file), from: 'file', file }
-}
-
-/**
- * `resolveMasterKey`, and when nothing is set but the `/config` volume is mounted, generates a
- * random key there (mode 600) so the vault is encrypted without any configuration. `null` only
- * outside the container (no `/config`): the vault then falls back to protection `none`.
+ * The secret that protects the vault: `<config>/master_key`, generated on first boot (random
+ * 32 bytes, mode 600, never overwritten). The config folder is a volume of its own: a key next to
+ * the database would protect nothing. `null` only when that folder does not exist (the server
+ * run outside the container without `--root`): the vault then falls back to protection `none`.
  */
 export function ensureMasterKey(
-  env: NodeJS.ProcessEnv,
+  configDir: string,
   fs: MasterKeyFs = nodeFs
 ): MasterKeySource | null {
-  const found = resolveMasterKey(env, fs)
-  if (found || !fs.isDir(DEFAULT_CONFIG_DIR)) return found
+  const file = join(configDir, MASTER_KEY_FILE)
+  if (fs.exists(file)) {
+    let text: string
+    try {
+      text = fs.read(file)
+    } catch (err) {
+      throw new Error(`não foi possível ler a chave mestra em ${file}`, { cause: err })
+    }
+    const key = text.trim()
+    if (key.length < MIN_LENGTH)
+      throw new Error(`${file}: a chave mestra precisa de pelo menos ${MIN_LENGTH} caracteres.`)
+    return { key, from: 'file', file }
+  }
+  if (!fs.isDir(configDir)) return null
   const key = randomBytes(32).toString('base64url')
   try {
-    fs.create(GENERATED_MASTER_KEY_FILE, `${key}\n`)
+    fs.create(file, `${key}\n`)
   } catch (err) {
-    throw new Error(`não foi possível criar a chave mestra em ${GENERATED_MASTER_KEY_FILE}`, {
-      cause: err
-    })
+    throw new Error(`não foi possível criar a chave mestra em ${file}`, { cause: err })
   }
-  return { key, from: 'generated', file: GENERATED_MASTER_KEY_FILE }
+  return { key, from: 'generated', file }
 }
 
 /**

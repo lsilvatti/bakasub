@@ -46,7 +46,7 @@ These come from how the app is designed; a pull request that breaks them will no
 - Only the _text_ of subtitles is sent to the LLM; the parser must rebuild the file with the original timestamps and tags.
 - External tools run only through `ProcessRunner`, so cancellation and shutdown never leave zombie processes.
 - Secrets never reach the renderer or the logs.
-- ffmpeg and mkvtoolnix are not bundled or hosted for the desktop app; the manifest only stores URLs and checksums. **Exception (Docker):** the official `linux/amd64` container image ([`Dockerfile`](./Dockerfile)) installs `ffmpeg` and `mkvtoolnix` from Debian's `apt` repositories (`BAKASUB_SIDECARS=system`) and distributes them inside the image under their own upstream licenses. Desktop builds continue to embed neither tool. See [`docs/sidecars.md`](./docs/sidecars.md) and [`docs/docker.md`](./docs/docker.md).
+- ffmpeg and mkvtoolnix are not bundled or hosted for the desktop app; the manifest only stores URLs and checksums. **Exception (Docker):** the official `linux/amd64` container image ([`Dockerfile`](./Dockerfile)) installs `ffmpeg` and `mkvtoolnix` from Debian's `apt` repositories and distributes them inside the image under their own upstream licenses. Desktop builds continue to embed neither tool. See [`docs/sidecars.md`](./docs/sidecars.md) and [`docs/docker.md`](./docs/docker.md).
 
 ## Licensing of contributions
 

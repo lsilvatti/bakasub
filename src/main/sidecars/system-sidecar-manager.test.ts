@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SidecarReport, SidecarToolStatus } from '../../shared/ipc-contract'
 import { AppError } from '../errors'
-import { createSidecarModule, sidecarMode } from './create-sidecar-manager'
+import { createSidecarModule } from './create-sidecar-manager'
 import { SystemSidecarManager } from './system-sidecar-manager'
 import { SystemToolDetector } from './system-tools'
 import { ToolInspector } from './tool-inspector'
@@ -82,7 +82,7 @@ const errorOf = async (p: Promise<unknown>): Promise<AppError> => {
   return err as AppError
 }
 
-describe('SystemSidecarManager (BAKASUB_SIDECARS=system)', () => {
+describe('SystemSidecarManager (modo system)', () => {
   it('ferramentas presentes: pronto, origem sistema, sem LD_LIBRARY_PATH extra', async () => {
     for (const n of NAMES) await system(n)
     const m = manager()
@@ -121,7 +121,7 @@ describe('SystemSidecarManager (BAKASUB_SIDECARS=system)', () => {
       lost: null
     })
     expect(log.error).toHaveBeenCalledWith(
-      'mkvmerge não encontrado no PATH. Instale o mkvtoolnix 103.0 ou mais recente na imagem ou no PATH (BAKASUB_SIDECARS=system não baixa ferramentas).'
+      'mkvmerge não encontrado no PATH. Instale o mkvtoolnix 103.0 ou mais recente na imagem ou no PATH (o servidor não baixa ferramentas).'
     )
 
     const err = await errorOf(m.resolve('mkvmerge'))
@@ -147,7 +147,7 @@ describe('SystemSidecarManager (BAKASUB_SIDECARS=system)', () => {
     const err = await errorOf(manager().resolve('mkvmerge'))
     expect(err.code).toBe('SIDECAR_MISSING')
     expect(err.message).toBe(
-      `mkvmerge 102.0 em ${systemPath('mkvmerge')} é anterior à versão mínima 103.0. Instale o mkvtoolnix 103.0 ou mais recente na imagem ou no PATH (BAKASUB_SIDECARS=system não baixa ferramentas).`
+      `mkvmerge 102.0 em ${systemPath('mkvmerge')} é anterior à versão mínima 103.0. Instale o mkvtoolnix 103.0 ou mais recente na imagem ou no PATH (o servidor não baixa ferramentas).`
     )
   })
 
@@ -182,9 +182,10 @@ describe('createSidecarModule', () => {
   })
 
   it('system: sem manifesto, instalador, download nem prune', async () => {
-    const { manager: m, mode } = createSidecarModule(
-      options({ BAKASUB_SIDECARS: 'system', PATH: join(root, 'system') })
-    )
+    const { manager: m, mode } = createSidecarModule({
+      ...options({ PATH: join(root, 'system') }),
+      mode: 'system'
+    })
     expect(mode).toBe('system')
     expect(m).toBeInstanceOf(SystemSidecarManager)
     await m.check()
@@ -196,25 +197,10 @@ describe('createSidecarModule', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
-  it('sem a variável: modo managed, como no desktop', () => {
+  it('sem modo: managed, como no desktop', () => {
     const { mode } = createSidecarModule(options({ PATH: '' }))
     expect(mode).toBe('managed')
     expect(manifestClient).toHaveBeenCalledOnce()
     expect(installer).toHaveBeenCalledOnce()
-  })
-
-  it.each([
-    [undefined, 'managed'],
-    ['', 'managed'],
-    ['managed', 'managed'],
-    [' system ', 'system']
-  ])('BAKASUB_SIDECARS=%j → %s', (value, mode) => {
-    expect(sidecarMode({ BAKASUB_SIDECARS: value })).toBe(mode)
-  })
-
-  it('valor desconhecido impede o boot com mensagem clara', () => {
-    expect(() => sidecarMode({ BAKASUB_SIDECARS: 'download' })).toThrow(
-      'BAKASUB_SIDECARS inválido: "download". Use "managed" ou "system".'
-    )
   })
 })

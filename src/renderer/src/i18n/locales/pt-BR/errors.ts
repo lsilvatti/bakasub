@@ -28,14 +28,19 @@ export const errors: LocaleShape<typeof en> = {
   LLM_NO_ENDPOINT:
     'Nenhum provedor do OpenRouter aceitou este modelo para a sua conta. Nas configurações de privacidade do OpenRouter, revise provedores permitidos, ignorados e ZDR. Ou escolha outro modelo.',
   LLM_REASONING_BUDGET:
-    'O modelo gastou todo o orçamento de saída em raciocínio e não devolveu a tradução. Escolha outro modelo.',
+    'O modelo gastou toda a resposta raciocinando e não devolveu a tradução. Escolha outro modelo.',
   INVALID_PATH: 'Este arquivo ou pasta não pode ser usado. Escolha de novo.',
-  DISK_FULL: 'Não há espaço livre em disco para a saída. Libere espaço ou escolha outra pasta.',
+  OUTPUT_NOT_WRITABLE:
+    'O BakaSub não consegue gravar na pasta deste arquivo. As saídas ficam ao lado da origem, então permita a escrita nessa pasta.',
+  FILE_IN_USE:
+    'Outro programa está usando o vídeo, então ele não pôde ser substituído. Feche-o (um player, por exemplo) e tente de novo.',
+  DISK_FULL:
+    'Não há espaço livre em disco ao lado do arquivo de origem. Libere espaço e tente de novo.',
   PRESET_NOT_FOUND: 'Este preset não existe mais. Escolha outro.',
   PRESET_IN_USE:
     'Uma tarefa na fila ou em andamento usa este preset. Espere terminar ou cancele a tarefa.',
   PRESET_NAME_TAKEN: 'Já existe um preset com este nome. Use outro.',
-  PRESET_READ_ONLY: 'Presets embutidos não podem ser alterados. Duplique para editar uma cópia.',
+  PRESET_READ_ONLY: 'Presets do BakaSub não podem ser alterados. Duplique para editar uma cópia.',
   MODEL_NOT_SET:
     'Escolha um modelo primeiro. Em Modelos, adicione um aos favoritos e defina como padrão.',
   INVALID_PRESET_FILE:
@@ -70,7 +75,9 @@ export const errors: LocaleShape<typeof en> = {
   UPDATE_JOBS_ACTIVE:
     'Há tarefas em andamento. Confirme para interrompê-las e instalar a atualização.',
   NOT_AVAILABLE_ON_SERVER: 'Isso só está disponível no app para desktop.',
-  UNAUTHORIZED: 'O token não foi aceito. Confira o valor e entre de novo.',
+  UNAUTHORIZED: 'Sua sessão terminou. Entre de novo.',
+  INVALID_CREDENTIALS: 'Usuário ou senha incorretos.',
+  SETUP_DONE: 'O acesso já foi configurado. Recarregue a página para entrar.',
   FORBIDDEN: 'A requisição foi bloqueada. Recarregue o BakaSub.',
   RATE_LIMITED: 'Muitas tentativas inválidas. Aguarde um instante e tente de novo.',
   INTERNAL: 'Algo deu errado dentro do BakaSub. Os detalhes estão nos logs.',

@@ -379,7 +379,7 @@ describe('Translate a file', () => {
     await userEvent.type(screen.getByLabelText('Notes for the translator (optional)'), 'Elf mage')
     await next()
 
-    expect(await screen.findByRole('heading', { name: 'Where to save' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Output' })).toBeTruthy()
     expect(screen.queryByText('Keep the original subtitles in the video')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Estimate cost' }))
     expect(create).toHaveBeenCalledWith({
@@ -489,7 +489,7 @@ describe('Translate a file', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Estimate cost' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Back to adjust' }))
 
-    expect(await screen.findByRole('heading', { name: 'Where to save' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Output' })).toBeTruthy()
     expect(cancel).toHaveBeenCalledWith('j1')
     expect(remove).toHaveBeenCalledWith('j1')
     await userEvent.click(screen.getByRole('button', { name: 'Estimate cost' }))
@@ -535,35 +535,29 @@ describe('Translate a file', () => {
     await next()
     await screen.findByRole('heading', { name: 'How to translate' })
     await next()
-    // Default: the MKV, with its mux options.
+    // Default: the MKV itself, replaced, with its mux options.
     const preview = await screen.findByRole('region', { name: 'Files that will be written' })
-    expect(within(preview).getByText('ep01.pt-BR.mkv')).toBeTruthy()
+    expect(within(preview).getByText('ep01.mkv')).toBeTruthy()
     // The mux options wait under "More options", with a line that sums them up.
     expect(screen.queryByText('Keep the original subtitles in the video')).toBeNull()
     expect(
       screen.getByText('translated subtitle is the default · keeps the original subtitles')
     ).toBeTruthy()
-    // Name and folder controls share one section; the folder is not a separate field.
-    expect(screen.queryByText('Output folder')).toBeNull()
-    expect(within(preview).getByRole('button', { name: 'Choose folder' })).toBeTruthy()
+    // Always next to the source: no folder or "replace" choice.
+    expect(screen.queryByRole('button', { name: 'Choose folder' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: /More options/ }))
     expect(screen.getByText('Keep the original subtitles in the video')).toBeTruthy()
     await userEvent.click(screen.getByRole('radio', { name: /Subtitle file only/ }))
     expect(screen.queryByText('Keep the original subtitles in the video')).toBeNull()
     expect(screen.queryByText('Make the translated subtitle the default track')).toBeNull()
-    expect(within(preview).queryByText('ep01.pt-BR.mkv')).toBeNull()
+    expect(within(preview).queryByText('ep01.mkv')).toBeNull()
     expect(within(preview).getByText(/ep01\.pt-BR\.(ass|srt)/)).toBeTruthy()
-    expect(screen.getByText(/shares the video’s name/)).toBeTruthy()
+    expect(screen.getByText(/Players load it on their own/)).toBeTruthy()
     expect(screen.queryByText(/Ignore the cache/)).toBeNull()
-    await userEvent.click(
-      screen.getByRole('checkbox', { name: /Replace files that already exist/ })
-    )
+    expect(screen.queryByText(/More options/)).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Estimate cost' }))
     expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        kind: 'pipeline',
-        options: { outputMode: 'subtitle', overwrite: true }
-      })
+      expect.objectContaining({ kind: 'pipeline', options: { outputMode: 'subtitle' } })
     )
   })
 
@@ -642,7 +636,7 @@ describe('Translate a file', () => {
     expect(summaryRows()).toEqual(['File', 'Preset', 'Model', 'Into'])
     await next()
 
-    await screen.findByRole('heading', { name: 'Where to save' })
+    await screen.findByRole('heading', { name: 'Output' })
     expect(summaryRows()).toEqual(['File', 'Preset', 'Model', 'Into', 'Output'])
     expect(within(summary()).getByText('ep01.pt-BR.srt')).toBeTruthy()
 
@@ -655,7 +649,7 @@ describe('Translate a file', () => {
     for (const b of within(summary()).getAllByRole('button'))
       expect(b.getAttribute('aria-label')).not.toContain('—')
     await userEvent.click(within(summary()).getByRole('button', { name: /^Output:/ }))
-    expect(await screen.findByRole('heading', { name: 'Where to save' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Output' })).toBeTruthy()
   })
 
   it('video: the track row comes with the track step, the media row with a TMDB work', async () => {
@@ -676,7 +670,7 @@ describe('Translate a file', () => {
     expect(summaryRows()).toEqual(['File', 'Track', 'Preset', 'Model', 'Into', 'Media'])
     await next()
 
-    await screen.findByRole('heading', { name: 'Where to save' })
+    await screen.findByRole('heading', { name: 'Output' })
     expect(summaryRows()).toEqual(['File', 'Track', 'Preset', 'Model', 'Into', 'Media', 'Output'])
   })
 
@@ -740,12 +734,12 @@ describe('Translate a file', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
     await next()
     await next()
-    expect(await screen.findByRole('heading', { name: 'Where to save' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Output' })).toBeTruthy()
     const steps = screen.getByRole('list', { name: 'Steps' })
     await userEvent.click(within(steps).getByRole('button', { name: /File/ }))
     expect(await screen.findByRole('heading', { name: 'Choose what to translate' })).toBeTruthy()
     await userEvent.click(within(steps).getByRole('button', { name: /Output/ }))
-    expect(await screen.findByRole('heading', { name: 'Where to save' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Output' })).toBeTruthy()
   })
 
   it('suggests the preset from TMDB; picking another and back follows the suggestion again', async () => {
@@ -783,11 +777,11 @@ describe('Translate a file', () => {
     await next()
     await opened(heading('How to translate'))
     await next()
-    await opened(heading('Where to save'))
+    await opened(heading('Output'))
     await userEvent.click(screen.getByRole('button', { name: 'Back' }))
     await opened(heading('How to translate'))
     await next()
-    await opened(heading('Where to save'))
+    await opened(heading('Output'))
     await userEvent.click(screen.getByRole('button', { name: 'Estimate cost' }))
     await opened(() => screen.getByRole('region', { name: 'ep01.en.srt' }))
   })
@@ -927,7 +921,7 @@ describe('a video with no subtitle to translate', () => {
     expect(await screen.findByText('Your file')).toBeTruthy()
     await next()
     await next()
-    await screen.findByRole('heading', { name: 'Where to save' })
+    await screen.findByRole('heading', { name: 'Output' })
     await userEvent.click(screen.getByRole('button', { name: 'Estimate cost' }))
     expect(create).toHaveBeenCalledWith({
       kind: 'pipeline',

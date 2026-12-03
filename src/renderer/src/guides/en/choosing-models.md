@@ -1,15 +1,15 @@
 # How to choose a model
 
-BakaSub translates through OpenRouter, which offers hundreds of models from many providers. The model decides the quality, the speed and the price of a translation. **Models** opens on **Recommended for subtitles**, a short list picked for subtitles. **See all models** opens the whole catalog. Add the ones you like to your favorites and pick one per translation.
+BakaSub translates through OpenRouter, which offers hundreds of models from many providers. The model decides the quality, the speed and the price of a translation. **Models** opens on **Recommended for subtitles**, a short list tested in BakaSub (see below). **See all models** opens the whole catalog. Add the ones you like to your favorites and pick one per translation.
 
 ## What the list shows
 
-| Item                       | What it means                                                                                                                                        |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **≈ $ per 40-min episode** | The estimated cost of translating a typical episode (about 800 lines) with that model. Hover it for the price per 1M tokens that OpenRouter charges. |
-| **Free**                   | Costs nothing, but has per-minute and daily limits. See [Limits, waits and retries](./openrouter-limits.md).                                         |
-| **Variable price**         | A router that picks a model for you, so BakaSub cannot estimate the cost in advance.                                                                 |
-| **Moderated**              | The provider filters content. Lines with violence, sex or strong language may be refused and stay in the original language.                          |
+| Item                       | What it means                                                                                                               |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **≈ $ per 40-min episode** | Estimated cost of a 40-minute episode with that model. Hover it for the price per 1M tokens.                                |
+| **Free**                   | Costs nothing, but has per-minute and daily limits. See [Limits, waits and retries](./openrouter-limits.md).                |
+| **Variable price**         | A router that picks a model for you, so BakaSub cannot estimate the cost in advance.                                        |
+| **Moderated**              | The provider filters content. Lines with violence, sex or strong language may be refused and stay in the original language. |
 
 ## How the recommended models were picked
 
@@ -25,7 +25,7 @@ None of the three left a line in English or put a line out of place. Several che
 
 ## What a translation costs
 
-The cost per episode in the list uses a reference episode of 40 minutes and 800 lines, counted the way BakaSub really sends them (context, glossary, speaker and rules) and priced with OpenRouter's current prices. Your file may cost more or less. BakaSub always shows the estimate for the actual file before translating. Lines already translated come from the translation cache for free.
+The cost per episode in the list uses a reference episode of 40 minutes and 800 lines, counted with the context and instructions BakaSub really sends, and priced with OpenRouter's current prices. Your file may cost more or less. BakaSub always shows the estimate for the actual file before translating. Lines already translated come from the translation cache for free.
 
 ## How to choose
 

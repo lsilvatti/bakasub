@@ -93,7 +93,7 @@ A hash match never gets the frame rate warning: it was made for this very file, 
 
 The video's frame rate is `MediaProbe.fps`: `1e9 / default_duration` (nanoseconds per frame) of the first video track in `mkvmerge -J`. It is absent when that property is missing or not a positive number, which is always the case for MP4. The result's frame rate is the API's `fps`, where `0` means unknown. The service drops it. The rule is `frameRatesDiffer` (`src/renderer/src/lib/frame-rate.ts`); with no frame rate on either side there is no frame rate warning. The dialog reads the probe through the same cached query as the track step.
 
-Equal frame rates prove nothing: another cut or opening also shifts the timing. The hash match is the only reliable signal, so no text promises sync because the rates agree. In the live API (2026-11-30) `fps` was filled in most results (65 of 84 hash results), but not for every title (0 of 50 for one anime).
+Equal frame rates prove nothing: another cut or opening also shifts the timing. The hash match is the only reliable signal, so no text promises sync because the rates agree. `fps` is filled in most results but missing for some titles.
 
 ### Download
 

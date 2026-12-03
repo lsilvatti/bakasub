@@ -13,6 +13,7 @@ import { Toaster } from '@renderer/components/ui/toaster'
 import { isWebApp } from '@renderer/lib/runtime'
 import { authSession } from '@renderer/web/auth'
 import { WebLoginPage } from '@renderer/web/login-page'
+import { WebSetupPage } from '@renderer/web/setup-page'
 import { VolumeBrowserHost } from '@renderer/web/volume-browser'
 import { UpdateDialog } from './update-dialog'
 import { useNavigationEvents } from './navigation-events'
@@ -44,9 +45,10 @@ function WebAuthGate({
   const status = useSyncExternalStore(authSession.subscribe, authSession.current)
   useEffect(() => {
     if (status === 'unknown') void authSession.check()
-    if (status === 'unauthenticated') queryClient.clear()
+    if (status === 'unauthenticated' || status === 'setup') queryClient.clear()
   }, [status, queryClient])
   if (status === 'unknown') return null
+  if (status === 'setup') return <WebSetupPage />
   if (status === 'unauthenticated') return <WebLoginPage />
   return <>{children}</>
 }

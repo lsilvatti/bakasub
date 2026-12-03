@@ -284,19 +284,15 @@ describe('batch output mode', () => {
     expect(options({ outputMode: 'both' }, 'subtitle')).toMatchObject({ outputMode: 'both' })
   })
 
-  it('subtitle only drops the mux options; overwrite is sent only when on', () => {
-    expect(options({ outputMode: 'subtitle', overwrite: true })).toEqual({
-      outputMode: 'subtitle',
-      overwrite: true
-    })
+  it('subtitle only drops the mux options', () => {
+    expect(options({ outputMode: 'subtitle' })).toEqual({ outputMode: 'subtitle' })
   })
 
-  it('subtitle files have no mode, only overwrite', () => {
+  it('subtitle files send no output options', () => {
     const sub: BatchPlan = { ...plan, kind: 'translate' }
-    const req = (overwrite: boolean): ReturnType<typeof buildBatchRequest> =>
-      buildBatchRequest(sub, rows, g, { ...initialBatchWizard.options, overwrite })
-    expect(req(false)).not.toHaveProperty('options')
-    expect(req(true).options).toEqual({ overwrite: true })
+    expect(buildBatchRequest(sub, rows, g, initialBatchWizard.options)).not.toHaveProperty(
+      'options'
+    )
   })
 
   it('ignore saved translations applies to the whole batch', () => {

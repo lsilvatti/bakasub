@@ -80,6 +80,5 @@ describe('native dialogs follow the app language', () => {
       skipped: []
     })
     await expect(invoke('dialog:open-files', { kind: 'any' })).resolves.toEqual({ paths: [] })
-    await expect(invoke('dialog:choose-output-dir')).resolves.toEqual({ path: null })
   })
 })

@@ -8,8 +8,7 @@ import {
   MAX_SUBTITLE_BYTES,
   MEDIA_EXTENSIONS,
   SUBTITLE_EXTENSIONS,
-  validateInputFile,
-  validateOutputDir
+  validateInputFile
 } from '../media/path-guard'
 import { episodeCost } from '../preflight/episode-cost'
 import { dialogText } from '../services/dialog-texts'
@@ -78,13 +77,6 @@ export function mediaOperations(deps: {
           if (ok) paths.push(ok.path)
         }
         return { paths }
-      }
-    }),
-    defineOperation('dialog:choose-output-dir', {
-      handle: async (_req, ctx) => {
-        const picked = await ctx.files.openDirectory({ create: true })
-        if (!picked) return { path: null }
-        return { path: await validateOutputDir(picked) }
       }
     })
   ]

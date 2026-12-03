@@ -54,23 +54,29 @@ export function repeatedLanguages(tracks: readonly { language?: string }[]): str
   return [...count].filter(([, n]) => n > 1).map(([lang]) => lang)
 }
 
-/** Files a translation writes: the MKV (`mux`), the subtitle (`subtitle`) or both. */
+/** The video a mux writes: the MKV itself (replaced), or `<base>.mkv` next to an MP4. */
+export function muxedName(source: string): string {
+  const name = baseName(source)
+  const dot = name.lastIndexOf('.')
+  if (dot > 0 && name.slice(dot).toLowerCase() === '.mkv') return name
+  return `${dot > 0 ? name.slice(0, dot) : name}.mkv`
+}
+
+/** Files a translation writes: the video (`mux`), the subtitle (`subtitle`) or both. */
 export function translateOutputNames(
   source: string,
   lang: string,
   subtitleExt: string,
   mode: OutputMode
 ): string[] {
-  const stem = stemOf(source)
   return [
-    ...(mode !== 'subtitle' ? [`${stem}.${lang}.mkv`] : []),
-    ...(mode !== 'mux' ? [`${stem}.${lang}.${subtitleExt}`] : [])
+    ...(mode !== 'subtitle' ? [muxedName(source)] : []),
+    ...(mode !== 'mux' ? [`${stemOf(source)}.${lang}.${subtitleExt}`] : [])
   ]
 }
 
-/** Folder the output goes to: the chosen one, else the source's own. */
-export function outputFolder(source: string, outputDir: string | null): string {
-  if (outputDir) return outputDir
+/** Folder the output goes to: always the source's own. */
+export function outputFolder(source: string): string {
   const i = Math.max(source.lastIndexOf('/'), source.lastIndexOf('\\'))
   return i > 0 ? source.slice(0, i) : '.'
 }

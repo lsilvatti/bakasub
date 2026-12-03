@@ -4,9 +4,9 @@ import { toast } from 'sonner'
 import { unwrap } from '@renderer/lib/ipc'
 import { isMp4 } from '@shared/file-types'
 import { FileDrop } from '@renderer/components/files/file-drop'
-import { OutputFolder } from '@renderer/components/files/output-folder'
 import { JobDetail } from '@renderer/components/jobs/job-detail'
 import { Mp4Notice } from '@renderer/components/media/mp4-notice'
+import { DropOriginalNote, NamePreview } from '@renderer/components/output/output-parts'
 import { StickyActions } from '@renderer/components/common/sticky-actions'
 import { Button } from '@renderer/components/ui/button'
 import { Checkbox } from '@renderer/components/ui/checkbox'
@@ -22,6 +22,7 @@ import { useCreateJob } from '@renderer/data/jobs'
 import { useProbe } from '@renderer/data/media'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { languageName, TARGET_LANGUAGES } from '@renderer/lib/languages'
+import { muxedName, outputFolder } from '@renderer/lib/output-names'
 import { usePageState } from '@renderer/lib/page-state'
 import {
   addRows,
@@ -32,20 +33,21 @@ import {
   type MuxRow
 } from './mux-rows'
 
-/** Put existing subtitle files into a copy of a video. Then follows the job. */
+/** Put existing subtitle files into a video, replacing it. Then follows the job. */
 export function MuxPage({ onSwitchMode }: { onSwitchMode?: () => void } = {}): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const [source, setSource] = usePageState<string | null>('mux.source', null)
   const [rows, setRows] = usePageState<MuxRow[]>('mux.rows', [])
-  const [outputDir, setOutputDir] = usePageState<string | null>('mux.outputDir', null)
   const [setDefault, setSetDefault] = usePageState('mux.setDefault', true)
   const [keepOriginal, setKeepOriginal] = usePageState('mux.keepOriginal', true)
   const [jobId, setJobId] = usePageState<string | null>('mux.jobId', null)
   const create = useCreateJob()
+  const probe = useProbe(source).data
   // Only an MP4 loses formatting when its subtitles are kept, and only if it has text ones.
-  const probe = useProbe(source && isMp4(source) ? source : null).data
   const mp4KeepsOriginals =
     keepOriginal && !!probe?.mp4 && probe.subtitles.some((tr) => tr.format !== null)
+  // Languages the video already has: adding one again keeps both tracks.
+  const present = new Set(probe?.subtitles.map((tr) => (tr.language ?? 'und').toLowerCase()))
   const name = (tag: string): string => languageName(tag, i18n.language)
   const update = (path: string, patch: Partial<MuxRow>): void =>
     setRows((rs) => rs.map((r) => (r.path === path ? { ...r, ...patch } : r)))
@@ -59,7 +61,7 @@ export function MuxPage({ onSwitchMode }: { onSwitchMode?: () => void } = {}): R
   const start = (): void => {
     if (!source) return
     create.mutate(
-      buildMuxRequest(source, rows, { outputDir, setDefault, keepOriginalSubtitles: keepOriginal }),
+      buildMuxRequest(source, rows, { setDefault, keepOriginalSubtitles: keepOriginal }),
       {
         onSuccess: (job) => setJobId(job.id),
         onError: (err) => toast.error(errorMessage(err))
@@ -155,6 +157,9 @@ export function MuxPage({ onSwitchMode }: { onSwitchMode?: () => void } = {}): R
                     </label>
                   </div>
                   {r.guessed ? <p className="text-xs text-violet">{t('muxPage.guessed')}</p> : null}
+                  {keepOriginal && r.language && present.has(r.language.toLowerCase()) ? (
+                    <p className="text-xs text-muted-foreground">{t('muxPage.sameLanguage')}</p>
+                  ) : null}
                 </li>
               )
             })}
@@ -183,13 +188,11 @@ export function MuxPage({ onSwitchMode }: { onSwitchMode?: () => void } = {}): R
             <Checkbox checked={keepOriginal} onCheckedChange={(v) => setKeepOriginal(v === true)} />
             {t('muxPage.keepOriginal')}
           </label>
+          {!keepOriginal && source && !isMp4(source) ? <DropOriginalNote /> : null}
           <Mp4Notice keepsOriginals={mp4KeepsOriginals} />
         </div>
 
-        <div className="grid gap-2">
-          <h2 className="text-sm font-medium">{t('extractPage.output')}</h2>
-          <OutputFolder value={outputDir} onChange={setOutputDir} />
-        </div>
+        {source ? <NamePreview names={[muxedName(source)]} folder={outputFolder(source)} /> : null}
 
         <StickyActions>
           {onSwitchMode ? (

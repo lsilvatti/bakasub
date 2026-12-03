@@ -11,23 +11,12 @@ import { fileURLToPath } from 'node:url'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const local = join(root, '.local-server')
 
-for (const dir of ['data', 'media', 'output']) mkdirSync(join(local, dir), { recursive: true })
+for (const dir of ['data', 'config', 'media', 'output']) mkdirSync(join(local, dir), { recursive: true })
 
 // Not 8080: Steam, proxies and other dev servers often hold it on desktops.
 const port = process.env.BAKASUB_PORT ?? '21111'
 const webPort = process.env.BAKASUB_WEB_PORT ?? '5173'
-// 64 characters: the server refuses a shorter BAKASUB_ADMIN_TOKEN.
-const token = process.env.BAKASUB_ADMIN_TOKEN ?? 'bakasub-dev-token'.padEnd(64, '0')
-const env = {
-  ...process.env,
-  BAKASUB_PORT: port,
-  BAKASUB_DATA_DIR: process.env.BAKASUB_DATA_DIR ?? join(local, 'data'),
-  BAKASUB_MEDIA_DIRS:
-    process.env.BAKASUB_MEDIA_DIRS ?? `${join(local, 'media')},${join(local, 'output')}`,
-  BAKASUB_ADMIN_TOKEN: token,
-  // Throwaway key so the vault is encrypted like in Docker; never reuse it for real data.
-  BAKASUB_MASTER_KEY: process.env.BAKASUB_MASTER_KEY ?? 'bakasub-dev-master-key'
-}
+const env = { ...process.env, BAKASUB_PORT: port }
 
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx'
 const children = new Set()
@@ -63,7 +52,8 @@ process.on('SIGINT', () => stop(0))
 process.on('SIGTERM', () => stop(0))
 
 function banner(url) {
-  console.log(`\nBakaSub (servidor local) em ${url}  token: ${token}`)
+  console.log(`\nBakaSub (servidor local) em ${url}`)
+  console.log(`Acesso: ${join(local, 'config', 'auth.json')} (apague para ver a configuração inicial)`)
   console.log(`Vídeos de teste: ${join(local, 'media')}\n`)
 }
 
@@ -87,7 +77,8 @@ try {
   // First build before `node --watch`, then the watcher rewrites the bundle on every change.
   await once(npx, ['vite', 'build', '--config', 'vite.server.config.mts'])
   run(npx, ['vite', 'build', '--config', 'vite.server.config.mts', '--watch'])
-  run(process.execPath, ['--watch', '--enable-source-maps', 'out/server/index.mjs'])
+  // data/, config/ (master key, auth.json), media/ and output/ all live under .local-server/.
+  run(process.execPath, ['--watch', '--enable-source-maps', 'out/server/index.mjs', '--root', local])
   run(npx, ['vite', '--config', 'vite.web.config.mts']).on('exit', (code) => stop(code ?? 1))
   banner(`http://localhost:${webPort}`)
 } catch (err) {

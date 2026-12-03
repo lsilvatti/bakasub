@@ -70,19 +70,6 @@ export class NodeLogSink implements LogSink {
     }
   }
 
-  /**
-   * One entry on stdout only, unredacted: never in the log file, the Logs screen or an export.
-   * For a secret the operator must read once in `docker logs` (the first-boot login token).
-   */
-  writeStdoutOnly(level: LogLevel, scope: string, message: string): void {
-    try {
-      const entry = toLogEntry({ date: this.now(), level, scope, data: [message] })
-      this.stdout(`${serializeEntry(entry)}\n`)
-    } catch {
-      // Same rule as `write`: logging never throws.
-    }
-  }
-
   private append(line: string): void {
     const bytes = Buffer.byteLength(line)
     if (this.size > 0 && this.size + bytes > this.o.maxBytes) {

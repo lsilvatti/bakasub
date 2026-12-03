@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VolumeListing } from '@shared/web-api'
@@ -102,23 +102,21 @@ describe('VolumeBrowser', () => {
     expect(await result).toBeNull()
   })
 
-  it('an output folder must be writable', async () => {
+  it('a read-only folder is flagged, since outputs are saved next to the source', async () => {
     mount()
-    const result = ask({ mode: 'output' })
+    const result = ask({ mode: 'folder' })
     fireEvent.click(await screen.findByRole('button', { name: 'Open /output' }))
     expect(
-      await screen.findByText('This folder is read-only. Choose another one for the results.')
+      await screen.findByText(
+        'This folder is read-only, so BakaSub cannot save next to these files.'
+      )
     ).toBeTruthy()
-    expect(
-      (screen.getByRole('button', { name: 'Choose this folder' }) as HTMLButtonElement).disabled
-    ).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Server folders' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Open /media' }))
-    await waitFor(() =>
-      expect(
-        (screen.getByRole('button', { name: 'Choose this folder' }) as HTMLButtonElement).disabled
-      ).toBe(false)
-    )
+    expect(await screen.findByText('1.5 MB')).toBeTruthy()
+    expect(
+      screen.queryByText('This folder is read-only, so BakaSub cannot save next to these files.')
+    ).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Choose this folder' }))
     expect(await result).toBe('/media')
   })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   extractedNames,
+  muxedName,
   outputFolder,
   repeatedLanguages,
   stemOf,
@@ -14,11 +15,11 @@ describe('output names (preview of the Main naming)', () => {
     expect(stemOf('/v/Show.S01E01.1080p.WEB.mkv')).toBe('Show.S01E01.1080p.WEB')
   })
 
-  it('translation: mkv, subtitle or both', () => {
-    expect(translateOutputNames('/v/Ep.mkv', 'pt-BR', 'ass', 'mux')).toEqual(['Ep.pt-BR.mkv'])
+  it('translation: the MKV itself, the subtitle or both', () => {
+    expect(translateOutputNames('/v/Ep.mkv', 'pt-BR', 'ass', 'mux')).toEqual(['Ep.mkv'])
     expect(translateOutputNames('/v/Ep.mkv', 'pt-BR', 'ass', 'subtitle')).toEqual(['Ep.pt-BR.ass'])
     expect(translateOutputNames('/v/Ep.mkv', 'pt-BR', 'ass', 'both')).toEqual([
-      'Ep.pt-BR.mkv',
+      'Ep.mkv',
       'Ep.pt-BR.ass'
     ])
   })
@@ -40,8 +41,17 @@ describe('output names (preview of the Main naming)', () => {
     expect(repeatedLanguages(tracks)).toEqual(['en'])
   })
 
-  it('folder: the chosen one, else the source folder', () => {
-    expect(outputFolder('/v/Ep.mkv', '/out')).toBe('/out')
-    expect(outputFolder('/v/Ep.mkv', null)).toBe('/v')
+  it('folder: always the source folder', () => {
+    expect(outputFolder('/v/Ep.mkv')).toBe('/v')
+  })
+
+  it('mux: the MKV itself, or an MKV next to an MP4', () => {
+    expect(muxedName('/v/Ep.mkv')).toBe('Ep.mkv')
+    expect(muxedName('/v/Ep.MKV')).toBe('Ep.MKV')
+    expect(muxedName('/v/Ep.mp4')).toBe('Ep.mkv')
+    expect(translateOutputNames('/v/Ep.en.mkv', 'pt-BR', 'ass', 'both')).toEqual([
+      'Ep.en.mkv',
+      'Ep.pt-BR.ass'
+    ])
   })
 })

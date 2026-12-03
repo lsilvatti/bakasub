@@ -3,6 +3,7 @@ import { useOutputPrefs } from '@renderer/data/output-prefs'
 import { useSettings } from '@renderer/data/settings'
 import { outputFolder, translateOutputNames } from '@renderer/lib/output-names'
 import { episodeCode } from '@renderer/lib/episode'
+import { isMp4 } from '@shared/file-types'
 import { OutputStep } from '../output-step'
 import type { BatchCtx } from './batch-ctx'
 import { Issues, KindBadge } from './batch-parts'
@@ -10,7 +11,7 @@ import { defaultSettings } from './batch-state'
 import { effectiveSettings, rowsOf, workPreset } from './works'
 import { useSettingsLabels } from './use-settings-labels'
 
-/** Output folder and mux options (shared by the batch), then a review. */
+/** What to save and the mux options (shared by the batch), then a review. */
 export function BatchOutputStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
   const { t } = useTranslation()
   const label = useSettingsLabels()
@@ -32,7 +33,7 @@ export function BatchOutputStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
             video ? (track?.format ?? 'srt') : (first.item.path.split('.').pop() ?? 'srt'),
             video ? mode : 'subtitle'
           ),
-          folder: outputFolder(first.item.path, o.outputDir),
+          folder: outputFolder(first.item.path),
           example: true
         }
       : null
@@ -40,14 +41,11 @@ export function BatchOutputStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
     <>
       <OutputStep
         video={video}
-        outputDir={o.outputDir}
+        inPlace={ctx.rows.some((r) => r.include && !isMp4(r.item.path))}
         mode={mode}
         mux={o.mux}
-        overwrite={o.overwrite}
         preview={preview}
-        onFolder={(outputDir) => ctx.setOptions({ outputDir })}
         onMode={(outputMode) => ctx.setOptions({ outputMode })}
-        onOverwrite={(overwrite) => ctx.setOptions({ overwrite })}
         onMux={(patch) => ctx.setOptions({ mux: { ...o.mux, ...patch } })}
       />
       <section

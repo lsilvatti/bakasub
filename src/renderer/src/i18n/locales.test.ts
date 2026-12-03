@@ -63,7 +63,7 @@ describe('locales', () => {
     )
     const subText = t('muxBatch.output.subs', { count: 1 })
     expect(t('muxBatch.output.review', { count: 1, subText })).toBe(
-      '1 vídeo com 1 legenda será criado.'
+      '1 vídeo vai receber 1 legenda.'
     )
   })
 

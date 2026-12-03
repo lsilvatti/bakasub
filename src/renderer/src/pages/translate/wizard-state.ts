@@ -25,12 +25,8 @@ export interface WizardState {
   model: string | null
   targetLang: string | null
   notes: string
-  /** `null` = next to the source file. */
-  outputDir: string | null
   /** `null` = the last choice remembered in Settings (`output.mode`), else `mux`. Videos only. */
   outputMode: OutputMode | null
-  /** Replace a file that already has the output name instead of writing ` (2)`. */
-  overwrite: boolean
   mux: { setDefault: boolean; keepOriginalSubtitles: boolean }
   /** `skip` = "Ignore the cache" (off by default). */
   memory: JobMemoryMode
@@ -55,9 +51,7 @@ export const initialWizard: WizardState = {
   model: null,
   targetLang: null,
   notes: '',
-  outputDir: null,
   outputMode: null,
-  overwrite: false,
   mux: { setDefault: true, keepOriginalSubtitles: true },
   memory: 'use',
   cleanup: null,
@@ -86,9 +80,7 @@ export type WizardAction =
           | 'model'
           | 'targetLang'
           | 'notes'
-          | 'outputDir'
           | 'outputMode'
-          | 'overwrite'
           | 'memory'
           | 'includeOriginal'
           | 'cleanup'
@@ -243,19 +235,16 @@ export function buildJobRequest(
     ...(s.model ? { model: s.model } : {}),
     ...(s.targetLang ? { targetLang: s.targetLang } : {}),
     ...(s.notes.trim() ? { notes: s.notes.trim() } : {}),
-    ...(s.outputDir ? { outputDir: s.outputDir } : {}),
     ...mediaRequest(s.media),
     confirmBeforeTranslate: true,
     ...(s.memory === 'skip' ? { memory: 'skip' as const } : {}),
     ...(cleaning ? { cleanup: cleaning } : {})
   }
-  const write = s.overwrite ? { overwrite: true } : {}
-  if (s.file.kind === 'subtitle')
-    return { kind: 'translate', ...common, ...(s.overwrite ? { options: write } : {}) }
+  if (s.file.kind === 'subtitle') return { kind: 'translate', ...common }
   const outputMode = s.outputMode ?? defaultMode
   // Only a written video has mux options: the subtitle-only mode never touches the MKV.
   const muxed = outputMode !== 'subtitle'
-  const options = { outputMode, ...(muxed ? { ...s.mux } : {}), ...write }
+  const options = { outputMode, ...(muxed ? { ...s.mux } : {}) }
   if (s.subtitle)
     return {
       kind: 'pipeline',

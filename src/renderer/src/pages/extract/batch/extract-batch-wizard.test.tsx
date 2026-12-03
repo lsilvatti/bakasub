@@ -162,7 +162,7 @@ describe('Extract several files', () => {
     expect(screen.getAllByText('0/2')).toHaveLength(1)
     await next()
 
-    expect(await screen.findByRole('heading', { name: 'Where to save' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Output' })).toBeTruthy()
     expect(screen.getByText('2 tracks from 2 files will be saved.')).toBeTruthy()
     expect(screen.getByRole('region', { name: 'Files that will be written' })).toBeTruthy()
     const naming = screen.getByRole('combobox', { name: 'File names' })

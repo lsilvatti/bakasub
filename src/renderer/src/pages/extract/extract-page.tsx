@@ -2,7 +2,6 @@ import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { FileDrop } from '@renderer/components/files/file-drop'
-import { OutputFolder } from '@renderer/components/files/output-folder'
 import { JobDetail } from '@renderer/components/jobs/job-detail'
 import { Mp4Notice } from '@renderer/components/media/mp4-notice'
 import { TrackPicker } from '@renderer/components/media/track-picker'
@@ -26,10 +25,8 @@ export function ExtractPage({
   const { t } = useTranslation()
   const [source, setSource] = usePageState<string | null>('extract.source', null)
   const [tracks, setTracks] = usePageState<number[]>('extract.tracks', [])
-  const [outputDir, setOutputDir] = usePageState<string | null>('extract.outputDir', null)
   const [jobId, setJobId] = usePageState<string | null>('extract.jobId', null)
   const [naming, setNaming] = usePageState<ExtractNaming | null>('extract.naming', null)
-  const [overwrite, setOverwrite] = usePageState('extract.overwrite', false)
   const create = useCreateJob()
   const prefs = useOutputPrefs()
   const probe = useProbe(source).data
@@ -50,8 +47,7 @@ export function ExtractPage({
         kind: 'extract',
         source,
         trackIds: tracks,
-        ...(outputDir ? { outputDir } : {}),
-        options: { naming: effectiveNaming, ...(overwrite ? { overwrite: true } : {}) }
+        options: { naming: effectiveNaming }
       },
       {
         onSuccess: (job) => {
@@ -107,18 +103,12 @@ export function ExtractPage({
             </div>
           ) : null}
           <Mp4Notice extracts={mp4Extracts} />
-          <div className="grid gap-2">
-            <h2 className="text-sm font-medium">{t('extractPage.output')}</h2>
-            <OutputFolder value={outputDir} onChange={setOutputDir} />
-          </div>
           {source && tracks.length ? (
             <ExtractNamingChoice
               naming={effectiveNaming}
               onNaming={setNaming}
-              overwrite={overwrite}
-              onOverwrite={setOverwrite}
               names={names}
-              folder={outputFolder(source, outputDir)}
+              folder={outputFolder(source)}
               ambiguous={repeatedLanguages(chosen).length ? 1 : 0}
             />
           ) : null}

@@ -1,9 +1,10 @@
 import type { SubtitleTextFormat } from '../../shared/ipc-contract'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { copyFile, rename, stat, unlink } from 'node:fs/promises'
+import { copyFile, stat, unlink } from 'node:fs/promises'
 import type { SubtitleTrack } from '../media/mkv-probe'
 import { outputNames } from '../media/naming'
+import { replaceFile } from '../media/replace-file'
 import type { JobStep } from '../../shared/ipc-contract'
 
 export interface FileArtifact {
@@ -129,7 +130,7 @@ export async function atomicCopy(src: string, finalPath: string): Promise<void> 
   const partial = outputNames.partial(finalPath)
   try {
     await copyFile(src, partial)
-    await rename(partial, finalPath)
+    await replaceFile(partial, finalPath)
   } catch (err) {
     await unlink(partial).catch(() => undefined)
     throw err

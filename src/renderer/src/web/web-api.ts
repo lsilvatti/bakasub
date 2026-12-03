@@ -259,11 +259,6 @@ export function createWebApi(deps: WebApiDeps): BakaSubApi {
         const picked = await deps.pick({ mode: 'folder' })
         if (typeof picked !== 'string') return { ok: true, data: { path: null } }
         return post('dialog:open-folder', select({}, picked))
-      },
-      chooseOutputDir: async () => {
-        const picked = await deps.pick({ mode: 'output' })
-        if (typeof picked !== 'string') return { ok: true, data: { path: null } }
-        return post('dialog:choose-output-dir', select({}, picked))
       }
     }
   }

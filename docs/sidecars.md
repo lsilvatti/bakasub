@@ -1,17 +1,17 @@
 # Sidecar management
 
-Desktop builds never bundle `ffmpeg` or `mkvtoolnix`: the app uses the copies installed on the system when they are recent enough, and downloads its own otherwise. **Exception (Docker):** the official `linux/amd64` container image ([`Dockerfile`](../Dockerfile)) installs `ffmpeg` and `mkvtoolnix` via Debian `apt` and runs with `BAKASUB_SIDECARS=system`; desktop builds continue to embed no third-party binaries. Everything lives in `src/main/sidecars/`, which has **no dependency on `electron`**: `createSidecarModule()` receives paths, the 7za path, a consent gate, a progress emitter and a logger. This allows running the whole flow in plain Node.
+Desktop builds never bundle `ffmpeg` or `mkvtoolnix`: the app uses the copies installed on the system when they are recent enough, and downloads its own otherwise. **Exception (Docker):** the official `linux/amd64` container image ([`Dockerfile`](../Dockerfile)) installs `ffmpeg` and `mkvtoolnix` via Debian `apt` and the server always runs in `system` mode; desktop builds continue to embed no third-party binaries. Everything lives in `src/main/sidecars/`, which has **no dependency on `electron`**: `createSidecarModule()` receives paths, the 7za path, a consent gate, a progress emitter and a logger. This allows running the whole flow in plain Node.
 
-## Modes (`BAKASUB_SIDECARS`)
+## Modes
 
-`createSidecarModule()` reads `BAKASUB_SIDECARS` from its `env` (default `process.env`) and returns a `VideoToolManager` (`check`, `resolve`, `install`, `cancel`, `collectGarbage`, `dispose`), the only type the IPC handlers and jobs see.
+`createSidecarModule()` takes a `mode` (default `managed`; the server passes `system` through `createAppCore({ sidecarMode })`) and returns a `VideoToolManager` (`check`, `resolve`, `install`, `cancel`, `collectGarbage`, `dispose`), the only type the IPC handlers and jobs see.
 
-| Value                   | Manager                | Where tools come from                                            |
-| ----------------------- | ---------------------- | ---------------------------------------------------------------- |
-| unset, empty, `managed` | `SidecarManager`       | system, then downloaded copy, then download on request (desktop) |
-| `system`                | `SystemSidecarManager` | system only (container image)                                    |
+| Value               | Manager                | Where tools come from                                            |
+| ------------------- | ---------------------- | ---------------------------------------------------------------- |
+| `managed` (default) | `SidecarManager`       | system, then downloaded copy, then download on request (desktop) |
+| `system`            | `SystemSidecarManager` | system only (the server, i.e. the container image)               |
 
-Any other value throws at boot (`BAKASUB_SIDECARS inválido: …`), so a typo never silently enables downloads in a container.
+There is no environment variable for it: the container image always ships the tools, so the server never downloads.
 
 ### System-only mode (`system-sidecar-manager.ts`)
 
@@ -21,7 +21,7 @@ Reuses `SystemToolDetector` unchanged (same `PATH` search, probe and `minSystemV
 - `check()` reports an unusable tool as `unsupported`, the state for which the interface offers no download, with `requiredVersion` = the minimum. It logs the same message at every check, as an error for `mkvmerge`/`mkvextract` and a warning for `ffmpeg` (optional): the boot check puts it in the log. `offline` is false, `installDir` and `manifestUpdatedAt` are empty, `lost` is always `null` (no `last-used.json`).
 - `install()` rejects with `UNSUPPORTED_PLATFORM` without asking anything; `collectGarbage()` and `cancel()` do nothing.
 
-The container image is built by [`Dockerfile`](../Dockerfile) (`debian:forky-slim` + Node 26), which installs `mkvtoolnix` ≥ 103.0 and `ffmpeg` ≥ 9.0.2 via `apt` and sets `BAKASUB_SIDECARS=system` ([docker.md](./docker.md)).
+The container image is built by [`Dockerfile`](../Dockerfile) (`debian:forky-slim` + Node 26), which installs `mkvtoolnix` ≥ 103.0 and `ffmpeg` ≥ 9.0.2 via `apt` ([docker.md](./docker.md)). Outside the container (`npm run dev:web`) the server uses whatever is on the `PATH`.
 
 ## Manifests
 

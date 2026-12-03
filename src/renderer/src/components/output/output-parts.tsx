@@ -1,6 +1,5 @@
 import { FileText, FolderOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Checkbox } from '@renderer/components/ui/checkbox'
 import { FileName } from '@renderer/components/common/file-name'
 import { cn } from '@renderer/lib/utils'
 
@@ -44,29 +43,20 @@ export function RadioChoice<T extends string>({
   )
 }
 
-/** "Replace an existing file" instead of the default ` (2)` suffix. */
-export function OverwriteOption({
-  value,
-  onChange
-}: {
-  value: boolean
-  onChange: (v: boolean) => void
-}): React.JSX.Element {
+/**
+ * Under "Keep the original subtitles" when it is off and the video is replaced in place: those
+ * subtitles leave the file for good, so it is said where the choice is made.
+ */
+export function DropOriginalNote(): React.JSX.Element {
   const { t } = useTranslation()
   return (
-    <div className="grid gap-1">
-      <label className="flex items-center gap-2.5 text-sm">
-        <Checkbox checked={value} onCheckedChange={(v) => onChange(v === true)} />
-        {t('translate.output.overwrite')}
-      </label>
-      <p className="pl-6.5 text-xs text-muted-foreground">
-        {value ? t('translate.output.overwriteOn') : t('translate.output.overwriteOff')}
-      </p>
-    </div>
+    <p role="status" className="pl-6.5 text-xs text-warning">
+      {t('translate.output.dropsOriginal')}
+    </p>
   )
 }
 
-/** File name(s) the job will write and where. `example`: a batch shows the first file only. */
+/** File name(s) the job will write and where (always next to the source). `example`: a batch shows the first file only. */
 export function NamePreview({
   names,
   folder,
@@ -80,7 +70,7 @@ export function NamePreview({
   example?: boolean
   warning?: string | null
   className?: string
-  /** Folder controls, shown under the path. */
+  /** Shown under the path. */
   children?: React.ReactNode
 }): React.JSX.Element | null {
   const { t } = useTranslation()

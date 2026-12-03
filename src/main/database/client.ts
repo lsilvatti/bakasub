@@ -10,7 +10,7 @@ export interface DatabaseHandle {
   close(): Promise<void>
 }
 
-/** Paths come from the host: the desktop's userData or the server's `BAKASUB_DATA_DIR`. */
+/** Paths come from the host: the desktop's userData or the server's `/data`. */
 export async function openDatabase(o: {
   file: string
   migrations: string

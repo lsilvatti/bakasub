@@ -21,18 +21,18 @@ Include:
 
 ### Getting the logs
 
-1. Open **Logs** in the sidebar.
+1. Open the logs from **Settings → About → Open logs**.
 2. If the problem is reproducible, turn on _Detailed logs_ in Settings → Advanced and reproduce it.
 3. Use **Export logs**. The file has your API keys hidden and your home folder replaced by `~`. If you want to be extra careful, read it before sharing.
 4. To focus on one failing job, open it in the Queue and use **Show logs**, then export.
 
 The raw files are in `logs/` inside the data folder (Linux `~/.config/bakasub`, Windows `%APPDATA%\bakasub`), which "Open log folder" in the Logs page also opens.
 
-**Never paste your OpenRouter or TMDB key** in an issue, even if you think the logs hide it.
+**Never paste any of your keys** in an issue, even if you think the logs hide it.
 
 ## Feature request
 
-Describe the problem you are trying to solve before the solution: what you were doing, what was hard, and how you would like it to work. Examples of input and output are welcome. Note that these are out of scope for now: image-based subtitles (OCR), macOS builds and code signing.
+Describe the problem you are trying to solve before the solution: what you were doing, what was hard, and how you would like it to work. Examples of input and output are welcome. Out of scope: image-based subtitles (OCR), macOS and code signing.
 
 ## Security issues
 

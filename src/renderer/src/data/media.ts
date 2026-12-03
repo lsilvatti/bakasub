@@ -27,10 +27,6 @@ export async function pickFile(kind: OpenDialogKind): Promise<string | null> {
   return paths[0] ?? null
 }
 
-export async function pickOutputDir(): Promise<string | null> {
-  return (await unwrap(window.api.dialog.chooseOutputDir())).path
-}
-
 /** Identification from the file name (nothing is read from disk). Stable: cached for the session. */
 export const useIdentify = (name: string | null): UseQueryResult<MediaIdentification> =>
   useQuery({

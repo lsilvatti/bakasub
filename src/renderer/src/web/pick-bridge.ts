@@ -2,9 +2,7 @@ import type { OpenDialogKind } from '@shared/ipc-contract'
 
 /** What a `window.api.dialog.*` call asks the volume browser for. */
 export type PickRequest =
-  | { mode: 'files'; kind: OpenDialogKind; multiple: boolean }
-  | { mode: 'folder' }
-  | { mode: 'output' }
+  { mode: 'files'; kind: OpenDialogKind; multiple: boolean } | { mode: 'folder' }
 
 /** Paths for `files`, one path for the folder modes; `null` = cancelled. */
 export type PickResult = string[] | string | null

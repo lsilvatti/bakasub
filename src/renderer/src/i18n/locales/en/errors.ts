@@ -27,9 +27,13 @@ const codes = {
   LLM_NO_ENDPOINT:
     'No OpenRouter provider accepted this model for your account. Check allowed providers, ignored providers and ZDR in your OpenRouter privacy settings, or pick another model.',
   LLM_REASONING_BUDGET:
-    'The model spent its whole output budget on reasoning and returned no translation. Pick another model.',
+    'The model spent its whole answer reasoning and returned no translation. Pick another model.',
   INVALID_PATH: 'This file or folder cannot be used. Choose it again.',
-  DISK_FULL: 'Not enough free disk space for the output. Free up space or pick another folder.',
+  OUTPUT_NOT_WRITABLE:
+    'BakaSub cannot write in the folder of this file. Files are saved next to the source, so allow writing to that folder.',
+  FILE_IN_USE:
+    'Another program is using the video, so it could not be replaced. Close it (a player, for example) and retry.',
+  DISK_FULL: 'Not enough free disk space next to the source file. Free up space and retry.',
   PRESET_NOT_FOUND: 'This preset no longer exists. Choose another one.',
   PRESET_IN_USE:
     'A queued or running job uses this preset. Wait for it to finish or cancel the job.',
@@ -64,7 +68,9 @@ const codes = {
   UPDATE_NOT_READY: 'No update is ready to install. Check for updates in Settings → About.',
   UPDATE_JOBS_ACTIVE: 'Jobs are running. Confirm to interrupt them and install the update.',
   NOT_AVAILABLE_ON_SERVER: 'This is only available in the desktop app.',
-  UNAUTHORIZED: 'The token was not accepted. Check it and sign in again.',
+  UNAUTHORIZED: 'Your session ended. Sign in again.',
+  INVALID_CREDENTIALS: 'Wrong user name or password.',
+  SETUP_DONE: 'Access is already set up. Reload the page to sign in.',
   FORBIDDEN: 'The request was blocked. Reload BakaSub.',
   RATE_LIMITED: 'Too many failed attempts. Wait a moment and try again.',
   INTERNAL: 'Something went wrong inside BakaSub. Details are in the logs.',

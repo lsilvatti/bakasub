@@ -24,23 +24,21 @@ How many requests does a file take? Roughly one per 40 lines that are not in the
 
 ## Parallel translation
 
-To go faster, BakaSub splits the file into parts and translates several at once. Each part runs in order, with the context of the previous lines. Cuts fall on pauses between lines, where context matters least. Cost stays the same, with the same lines and the same number of requests.
+To go faster, BakaSub splits the file into parts and translates several at once. Each part runs in order, with the context of the previous lines. Cuts fall on pauses between lines, where context matters least. It costs the same: same lines, same number of requests.
 
-BakaSub lowers the parallelism by itself if a provider asks to slow down. It does the same if OpenRouter's reserved balance can't cover that many requests. Later, it speeds up again.
+BakaSub lowers the parallelism by itself if a provider asks to slow down. It does the same if your OpenRouter balance can't cover that many requests at once. Later, it speeds up again.
 
 Lines that were already translated are never lost. They are saved as the job goes. Retrying a failed job continues where it stopped and doesn't pay for them again.
 
 ## When a job stops
 
-- **You reached the daily limit for free models**: wait until 00:00 UTC and retry the job. You can also use a paid model or add credits. From US$ 10, free models allow 1000 requests per day.
+- **You reached the daily limit for free models**: wait until 00:00 UTC and retry the job. You can also use a paid model or add credits.
 - **The model is unavailable right now**: the provider kept failing after every retry. Retry later or pick another model.
 - **Your OpenRouter credits ran out**: add credits and retry the job.
 
 ## Advanced settings
 
 In **Settings → Advanced** you can change how BakaSub paces and retries requests. The defaults match OpenRouter's limits. Change them only if you have a reason to.
-
-Settings for every model come first. Then come paid models and free models, each in its own group.
 
 | Group              | Setting                                    | Default    | When to change it                                                              |
 | ------------------ | ------------------------------------------ | ---------- | ------------------------------------------------------------------------------ |
@@ -55,6 +53,6 @@ Settings for every model come first. Then come paid models and free models, each
 | Free models        | Simultaneous requests                      | 3          | above 3 only causes waits at the 20-per-minute limit                           |
 | Free models        | Requests per minute                        | 20         | lower it if you use the same OpenRouter account in other apps at the same time |
 
-The three settings of parallel and simultaneous requests show their recommended range and warns when the value leaves it.
+Values outside the recommended range show a warning but are allowed.
 
 **Restore defaults** puts every value back.

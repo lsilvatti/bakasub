@@ -21,7 +21,11 @@ function stemOf(path: string): string {
 }
 
 export const outputNames = {
-  muxed: (source: string, lang: string): string => `${stemOf(source)}.${lang}.mkv`,
+  /** Vídeo com as legendas: o próprio MKV de origem (substituído) ou, de outro contêiner, `<base>.mkv`. */
+  muxed: (source: string): string =>
+    extname(source).toLowerCase() === '.mkv'
+      ? source
+      : join(dirname(source), `${basename(source, extname(source))}.mkv`),
   subtitle: (source: string, lang: string, ext = extname(source).slice(1)): string =>
     `${stemOf(source)}.${lang}.${ext}`,
   extracted: (source: string, trackId: number, lang: string | undefined, ext: string): string =>
@@ -72,15 +76,14 @@ export function playerNames(
   })
 }
 
-/** Destino da saída: com `overwrite` o nome exato (exceto se for o próprio `protect`); senão único. */
+/** Destino da saída: o nome exato (substitui o que existir), salvo se for o próprio `protect`. */
 export async function resolveOutputPath(
   dir: string,
   name: string,
-  opts: { overwrite?: boolean; protect?: string } = {}
+  opts: { protect?: string } = {}
 ): Promise<string> {
   const target = join(dir, name)
-  if (opts.overwrite && target !== opts.protect) return target
-  return uniquePath(dir, name)
+  return target === opts.protect ? uniquePath(dir, name) : target
 }
 
 /** `dir/name`, ou `name (2)`, `name (3)`… até um nome livre. */

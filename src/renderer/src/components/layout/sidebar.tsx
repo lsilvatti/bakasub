@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react'
 import { Link } from '@tanstack/react-router'
 import { LogOut } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -12,6 +13,8 @@ import { authSession } from '@renderer/web/auth'
 
 export function Sidebar(): React.JSX.Element {
   const { t } = useTranslation()
+  // Method `none` has nothing to sign out of.
+  const signOut = useSyncExternalStore(authSession.subscribe, authSession.currentMethod) === 'forms'
   // The queue counter is what needs the person (confirm, failed, interrupted), not what is busy.
   const needsYou = (useJobs().data ?? []).filter((j) => matchesFilter(j, 'attention')).length
   const updateReady = updatePending(useAppUpdateStatus().data)
@@ -93,7 +96,7 @@ export function Sidebar(): React.JSX.Element {
           </div>
         ))}
       </nav>
-      {isWebApp() ? (
+      {isWebApp() && signOut ? (
         <div className="mt-auto px-2.5 pt-4 pb-2.5">
           <Button
             type="button"

@@ -38,7 +38,7 @@ export const muxReady = (source: string | null, rows: readonly MuxRow[]): boolea
 export function buildMuxRequest(
   source: string,
   rows: readonly MuxRow[],
-  o: { outputDir: string | null; setDefault: boolean; keepOriginalSubtitles: boolean }
+  o: { setDefault: boolean; keepOriginalSubtitles: boolean }
 ): JobCreateRequest {
   return {
     kind: 'mux',
@@ -49,7 +49,6 @@ export function buildMuxRequest(
       ...(r.name.trim() ? { name: r.name.trim() } : {}),
       ...(r.isDefault ? { default: true } : {})
     })),
-    ...(o.outputDir ? { outputDir: o.outputDir } : {}),
     options: { setDefault: o.setDefault, keepOriginalSubtitles: o.keepOriginalSubtitles }
   }
 }

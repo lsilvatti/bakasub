@@ -286,42 +286,37 @@ export const common = {
       notes: 'Notes for the translator (optional)',
       notesCount: '{{used, number}}/{{max, number}}',
       notesTooLong: 'Too long: {{used, number}}/{{max, number}} characters.',
-      notesPlaceholder: 'e.g. Frieren is an elf mage. Keep honorifics like -san.'
+      notesPlaceholder: 'e.g. Mira is an elf mage who speaks formally. Keep honorifics like -san.'
     },
     output: {
-      heading: 'Where to save',
-      folder: 'Output folder',
-      nextToSource: 'Next to the source file',
-      choose: 'Choose folder',
-      reset: 'Use the video folder',
+      heading: 'Output',
       setDefault: 'Make the translated subtitle the default track',
       keepOriginal: 'Keep the original subtitles in the video',
       includeOriginal: 'Also add the original subtitle to the video',
       mode: {
         label: 'What to save',
-        mux: 'Embed in a new video',
-        muxHint: 'The original video is not changed.',
+        mux: 'Embed in the video',
+        muxHint:
+          'The translation becomes a track in the video itself. From an MP4, an MKV is saved next to it.',
         subtitle: 'Subtitle file only',
         subtitleHint:
-          'Just the subtitle file, next to the video, with no extra disk space. If it shares the video’s name and folder, players load it on their own (e.g. Episode.mkv and Episode.pt-BR.ass).',
+          'A separate file with the video’s name, next to it. Players load it on their own, and the video stays as it is.',
         both: 'Video and subtitle file',
-        bothHint: 'Embedded, plus a separate file for players.'
+        bothHint: 'Embeds it in the video and also saves the separate file.'
       },
       more: 'More options',
       sum: {
         setDefault: 'translated subtitle is the default',
         keepOriginal: 'keeps the original subtitles',
+        dropOriginal: 'deletes the original subtitles',
         includeOriginal: 'adds the original subtitle',
-        overwrite: 'replaces existing files',
         none: 'None selected'
       },
       previewLabel: 'Files that will be written',
       preview_one: 'Will be saved as',
       preview_other: 'Will be saved as',
       previewExample: 'Example, from the first file',
-      overwrite: 'Replace files that already exist',
-      overwriteOff: 'If a file with that name exists, the new one is saved as “name (2)”.',
-      overwriteOn: 'Files with the same name are replaced, except the source file.'
+      dropsOriginal: 'The subtitles already in the video are deleted from the file.'
     }
   },
   cleanup: {
@@ -442,7 +437,7 @@ export const common = {
     },
     tracks: {
       heading: 'Check the subtitle tracks',
-      body: 'Picked by your preferred source language. Change the track for a whole title or a single file.',
+      body: 'Picked from your “Translate from” languages. Change the track for a whole title or a single file.',
       workTrack: 'Track for the whole title',
       pick: 'Pick a track',
       different_one: '{{count, number}} different',
@@ -485,8 +480,7 @@ export const common = {
       noMedia: 'No TMDB title, so only the notes go as context. Pick one in Titles.'
     },
     output: {
-      heading: 'Where to save',
-      mirror: 'The subfolders of {{root}} are recreated inside the output folder.',
+      heading: 'Output',
       review: 'Review'
     },
     summary: {
@@ -494,7 +488,7 @@ export const common = {
       source: 'Source',
       files: 'Files',
       tracks: 'Tracks',
-      tracksValue: 'Per title, by your preferred language',
+      tracksValue: 'Per title, from “Translate from”',
       works: 'Titles',
       preset: 'Preset',
       customized_one: '{{preset}} · {{count, number}} title customized',
@@ -503,7 +497,6 @@ export const common = {
       language: 'Into',
       output: 'Output',
       write: 'Write',
-      nextToEach: 'Next to each file',
       included_one: '{{count, number}} included',
       included_other: '{{count, number}} included',
       includedOut_one: '{{count, number}} included · {{out, number}} out',
@@ -669,7 +662,7 @@ export const common = {
       all: 'No jobs yet. Translate a file to see it here.',
       active: 'Nothing is running.',
       attention: 'Nothing needs your attention.',
-      done: 'No finished jobs.'
+      done: 'No jobs done yet.'
     },
     select: 'Select a job to see its details.',
     pill: {
@@ -763,7 +756,7 @@ export const common = {
   },
   promptSummary: {
     heading: 'What the AI receives',
-    blocks: 'Blocks in the system prompt',
+    blocks: 'What goes into the instructions',
     glossary_one: 'Glossary ({{count, number}} term)',
     glossary_other: 'Glossary ({{count, number}} terms)',
     noGlossary: 'No glossary',
@@ -771,11 +764,11 @@ export const common = {
     tmdb: 'TMDB details',
     episode: 'Episode synopsis',
     notes: 'Your notes',
-    noMedia: 'No media context',
+    noMedia: 'No TMDB details',
     unavailable: 'The TMDB details could not be fetched and will not be sent. {{reason}}',
-    tokens: 'System prompt: {{value}} tokens, repeated in every request',
-    show: 'Show the exact system prompt',
-    missing: 'This job was created before BakaSub recorded the prompt.'
+    tokens: 'Instructions: {{value}} tokens, sent with every request',
+    show: 'Show the exact instructions',
+    missing: 'This job was created before BakaSub recorded the instructions.'
   },
   termConsistency: {
     heading_one: '{{count, number}} term translated in different ways',
@@ -900,7 +893,7 @@ export const common = {
       SKIPPED_NO_LETTERS: 'No words (music notes, dots or only formatting)',
       SKIPPED_EMPTY_BLOCK: 'Empty block',
       SKIPPED_DRAWING: 'Vector drawing',
-      SKIPPED_FRAGMENT: 'Karaoke fragment (one letter/syllable per event)',
+      SKIPPED_FRAGMENT: 'Karaoke fragment (one letter or syllable per line)',
       UNTRANSLATED_ORPHAN_TEXT: 'Text without timing after a blank line',
       UNTRANSLATED_BAD_TIMING: 'The timing line could not be read',
       UNTRANSLATED_MARKER_COLLISION: 'Text looks like a marker BakaSub uses',
@@ -944,15 +937,15 @@ export const common = {
     remaining_other: '{{count, number}} OpenSubtitles downloads left today'
   },
   media: {
-    heading: 'What is this?',
+    heading: 'What are you translating?',
     title: 'Title',
     searchPlaceholder: 'Search by title',
     searching: 'Searching TMDB for “{{query}}”…',
     noResults: 'No results for “{{query}}”. Try the original title or add the year.',
     identifying: 'Looking up “{{query}}” from the file name…',
     notFound:
-      '“{{query}}” was not recognized. Search for the title above, or continue without media context.',
-    offline: 'TMDB could not be reached. You can continue without media context.',
+      '“{{query}}” was not recognized. Search for the title above, or continue without TMDB details.',
+    offline: 'TMDB could not be reached. You can continue without its details.',
     noKey: 'With a free TMDB key, BakaSub recognizes the title and gives the AI its synopsis.',
     addKey: 'Add TMDB key',
     recognized: 'Recognized from the file name',
@@ -971,7 +964,7 @@ export const common = {
     enterEpisode: 'Enter the season and episode to load its synopsis.',
     noEpisode: 'TMDB has no episode {{code}} for this title.',
     noEpisodeSynopsis: 'No synopsis for {{code}} on TMDB.',
-    include: 'Include these details in the translation context',
+    include: 'Send these details to the AI',
     attribution: 'Metadata and images from TMDB',
     inEnglish: 'Details in English, as the AI receives them',
     showMore: 'Show more',
@@ -1003,10 +996,10 @@ export const common = {
     },
     translation: {
       languages: 'Languages',
-      languagesBody: 'These lists feed the pickers when you translate.',
+      languagesBody: 'Offered when you translate.',
       sourceLangs: 'Translate from',
       targetLangs: 'Translate into',
-      targetLangsHint: 'Offered when translating. The default comes selected.',
+      targetLangsHint: 'The default comes selected.',
       keepOne: 'Keep at least one language to translate into.',
       add: 'Add language',
       remove: 'Remove {{name}}',
@@ -1015,7 +1008,7 @@ export const common = {
       defaultPreset: 'Default preset',
       defaultPresetHint: 'Selected when you start a translation.',
       autoConfirm: 'Translate without asking below',
-      autoConfirmHint: 'Estimated cost. 0 skips the question only when the translation is free.',
+      autoConfirmHint: 'Estimated cost. At 0, only free translations start without asking.',
       cache: 'Translation cache'
     },
     keys: {
@@ -1038,23 +1031,19 @@ export const common = {
       disconnect: 'Sign out',
       opensubtitlesNoKeyring:
         'Your system has no keyring. The API key and password are stored unprotected, so anyone with access to your user account can read them.',
-      loginToken: 'Access token',
-      loginTokenHint:
-        'Used to sign in to BakaSub from a browser. A new token signs out every other browser.',
-      loginTokenFixed: 'Set by BAKASUB_ADMIN_TOKEN on the server. Change it there.',
-      loginTokenShow: 'Show',
-      loginTokenHide: 'Hide',
-      loginTokenCopy: 'Copy',
-      loginTokenCopied: 'Copied',
-      loginTokenRotate: 'New token',
-      loginTokenRotating: 'Generating…',
-      loginTokenRotated: 'Token replaced. Other browsers were signed out.',
+      access: 'Access',
+      accessHint:
+        'How browsers sign in to BakaSub. A new user name or password signs out the other browsers.',
+      accessSave: 'Save access',
+      accessSaving: 'Saving…',
+      accessSaved: 'Access saved.',
+      accessLoadError: 'Could not load the access settings. Reload the page.',
       dashboard: 'Dashboard API key',
       dashboardHint:
         'Read-only access for dashboards such as Homepage. Does not control translations or settings.',
       dashboardActive: 'API key active',
       dashboardGenerate: 'Generate API key',
-      dashboardRotate: 'Rotate key',
+      dashboardRotate: 'Generate a new key',
       dashboardRotating: 'Generating…',
       dashboardCopyHint: 'Copy this key now. It will not be shown again.',
       dashboardCopy: 'Copy',
@@ -1065,7 +1054,7 @@ export const common = {
       size: 'Size on disk',
       entries_one: '{{count, number}} line',
       entries_other: '{{count, number}} lines',
-      oldest: 'Least recently used on {{date}}',
+      oldest: 'Oldest last use: {{date}}',
       empty: 'The cache is empty.',
       prune: 'Remove lines not used for',
       days_one: 'more than {{count, number}} day',
@@ -1130,16 +1119,16 @@ export const common = {
       paidMaxInFlightHint: 'Across all jobs. Lowers itself when a provider asks to slow down.',
       paidMaxInFlightLow: 'Limits parallelism when more than one job is running.',
       paidMaxInFlightHigh:
-        'More likely that providers ask you to slow down and that OpenRouter runs out of reserved balance.',
+        'More likely that providers ask you to slow down and that your OpenRouter balance can’t cover them all at once.',
       freeMaxInFlightHint: 'Across all jobs. OpenRouter allows 20 per minute on free models.',
       freeMaxInFlightLow: 'Sequential translation is much slower.',
       freeMaxInFlightHigh: 'Will hit the 20-per-minute limit and cause waits.',
       requestCount_one: '{{count, number}} request',
       requestCount_other: '{{count, number}} requests',
       starved_one:
-        '{{count, number}} job × {{requestText}} = {{wanted, number}}, above the limit of {{limit, number}}. Some requests will wait for a slot.',
+        '{{count, number}} job × {{requestText}} = {{wanted, number}}, above the limit of {{limit, number}}. Some requests will wait their turn.',
       starved_other:
-        '{{count, number}} jobs × {{requestText}} = {{wanted, number}}, above the limit of {{limit, number}}. Some requests will wait for a slot.',
+        '{{count, number}} jobs × {{requestText}} = {{wanted, number}}, above the limit of {{limit, number}}. Some requests will wait their turn.',
       restore: 'Restore defaults',
       restored: 'Defaults restored.'
     },
@@ -1217,7 +1206,7 @@ export const common = {
     fidelity:
       'How close the translation stays to the original. Faithful is literal and consistent. Balanced reads more naturally. Free adapts more and can improvise. The exact number is under Advanced.',
     temperature:
-      'The number behind fidelity, from 0 to 2. Faithful is 0.2, balanced 0.4 and free 0.8. Above 1 the AI starts to improvise.',
+      'The number behind fidelity, from 0 to 2. Faithful is 0.2, Balanced 0.4 and Free 0.8. Above 1 the AI starts to improvise.',
     mediaType:
       'The kind of media, in your own words (anime, sitcom, documentary…). Also given to the AI as context.',
     prompt:
@@ -1238,7 +1227,7 @@ export const common = {
   presets: {
     copyOf: '{{name}} (copy)',
     copyOfN: '{{name}} (copy {{n}})',
-    body: 'Set the tone of the translation, a glossary of names and terms, and how creative the AI can be.',
+    body: 'Set the tone of the translation, a glossary of names and terms, and how closely the AI follows the original.',
     new: 'New preset',
     import: 'Import',
     export: 'Export',
@@ -1334,8 +1323,7 @@ export const common = {
       subtitle: 'Choose a subtitle file',
       any: 'Choose a video or subtitle file',
       files: 'Choose files',
-      folder: 'Choose a folder',
-      output: 'Choose the output folder'
+      folder: 'Choose a folder'
     },
     body: 'Only the folders mounted on the server are listed.',
     roots: 'Server folders',
@@ -1345,10 +1333,10 @@ export const common = {
     loading: 'Opening the folder…',
     emptyFiles: 'This folder has no subfolders or files you can choose.',
     emptyFolders: 'This folder has no subfolders.',
-    noRoots: 'No server folders are available. Mount one and list it in BAKASUB_MEDIA_DIRS.',
+    noRoots: 'No server folders are available. Mount a folder as a volume of the container.',
     truncated_one: 'Only the first {{count, number}} item is listed.',
     truncated_other: 'Only the first {{count, number}} items are listed.',
-    readOnly: 'This folder is read-only. Choose another one for the results.',
+    readOnly: 'This folder is read-only, so BakaSub cannot save next to these files.',
     selectAll: 'Select all files',
     selected_one: '{{count, number}} file selected',
     selected_other: '{{count, number}} files selected',
@@ -1367,7 +1355,6 @@ export const common = {
     body: 'Save subtitle tracks from a video as separate files, without translating.',
     video: 'Video',
     tracks: 'Tracks to save',
-    output: 'Output folder',
     start: 'Extract',
     another: 'Extract from another video',
     naming: {
@@ -1400,8 +1387,7 @@ export const common = {
       count_other: '{{selected, number}} of {{count, number}} tracks'
     },
     output: {
-      heading: 'Where to save',
-      next: 'Without an output folder, each file is saved next to its video.',
+      heading: 'Output',
       review_one: '{{count, number}} track from {{fileText}} will be saved.',
       review_other: '{{count, number}} tracks from {{fileText}} will be saved.'
     },
@@ -1462,9 +1448,9 @@ export const common = {
       pickVideo: 'Choose the video',
       ignore: 'Ignore',
       restore: 'Restore',
-      videos_one: '{{count, number}} video will be created',
-      videos_other: '{{count, number}} videos will be created',
-      noneIncluded: 'No video with subtitles to create.',
+      videos_one: '{{count, number}} video will get subtitles',
+      videos_other: '{{count, number}} videos will get subtitles',
+      noneIncluded: 'No video with subtitles.',
       count_one: '{{count, number}} subtitle',
       count_other: '{{count, number}} subtitles',
       max: 'Over 32 subtitles',
@@ -1478,24 +1464,20 @@ export const common = {
       blocked_other: 'Resolve {{count, number}} subtitles to continue.'
     },
     output: {
-      heading: 'Where to save',
-      next: 'Without an output folder, each new video is saved next to its original.',
-      collision_one:
-        '{{count, number}} name repeats in the output folder. The later ones get a number:',
-      collision_other:
-        '{{count, number}} names repeat in the output folder. The later ones get a number:',
-      space: 'Each video is copied in full. You need free space about the size of all of them.',
+      heading: 'Output',
+      space:
+        'Each video is rewritten before it replaces the original, so you need free space about its size.',
       subs_one: '{{count, number}} subtitle',
       subs_other: '{{count, number}} subtitles',
-      review_one: '{{count, number}} video with {{subText}} will be created.',
-      review_other: '{{count, number}} videos with {{subText}} will be created.'
+      review_one: '{{count, number}} video will get {{subText}}.',
+      review_other: '{{count, number}} videos will get {{subText}}.'
     },
     error: {
       item: 'The batch was not created. Fix {{file}}.',
       fix: 'Go to the pairing'
     },
-    start_one: 'Create {{count, number}} video',
-    start_other: 'Create {{count, number}} videos',
+    start_one: 'Embed in {{count, number}} video',
+    start_other: 'Embed in {{count, number}} videos',
     starting: 'Starting…',
     run: {
       running: 'Muxing…',
@@ -1518,7 +1500,7 @@ export const common = {
     }
   },
   muxPage: {
-    body: 'Add subtitles to a video. The result is a copy, and the original is not changed.',
+    body: 'Add subtitles to a video. The new tracks go into the video file itself.',
     video: 'Video',
     subtitles: 'Subtitles to add',
     add: 'Add subtitle files',
@@ -1529,11 +1511,12 @@ export const common = {
     isDefault: 'Default track',
     remove: 'Remove {{name}}',
     guessed: 'From the file name',
+    sameLanguage: 'The video already has a subtitle in this language. Both will stay.',
     needLanguage: 'Choose the language.',
     options: 'Options',
-    setDefault: 'Make the chosen default the only default subtitle',
+    setDefault: 'Remove the default mark from the subtitles already in the video',
     keepOriginal: 'Keep the subtitles already in the video',
-    start: 'Create video',
+    start: 'Embed subtitles',
     another: 'Mux another video',
     max: 'At most 32 subtitles.'
   },
@@ -1556,7 +1539,7 @@ export const common = {
     export: 'Export logs',
     exported: 'Logs exported.',
     empty: 'No log lines match the filters.',
-    jobEmpty: 'No log lines for this job. They may have been rotated out or deleted.',
+    jobEmpty: 'No log lines for this job. Older lines are removed over time.',
     loading: 'Reading the log…',
     loadFailed: 'Could not read the log.',
     details: 'Details',
@@ -1564,12 +1547,37 @@ export const common = {
     count_other: '{{shown, number}} of {{count, number}} lines'
   },
   auth: {
+    username: 'User name',
+    password: 'Password',
     login: {
       title: 'Sign in to BakaSub',
-      body: 'Enter the access token. On first start, the server prints it in its log.',
-      tokenLabel: 'Access token',
       submit: 'Sign in',
-      submitting: 'Signing in…'
+      submitting: 'Signing in…',
+      forgot:
+        'Forgot the password? Delete auth.json from the /config volume and restart the server.'
+    },
+    setup: {
+      title: 'Set up access',
+      body: 'Choose how browsers sign in to BakaSub. You can change it later in Settings → Keys.',
+      submit: 'Save and continue',
+      submitting: 'Saving…'
+    },
+    access: {
+      method: 'Sign-in',
+      methodForms: 'User name and password',
+      methodNone: 'No sign-in',
+      noneWarning:
+        'Anyone who can reach this address can use BakaSub and spend your OpenRouter credits.',
+      required: 'Ask to sign in',
+      requiredAlways: 'Always',
+      requiredExceptLocal: 'Except on the local network',
+      localProxyHint:
+        'Behind a reverse proxy, set BAKASUB_TRUST_PROXY, or every visitor counts as local.',
+      newPassword: 'New password',
+      keepPassword: 'Leave empty to keep the current password.',
+      passwordHint: 'At least {{min, number}} characters.',
+      confirmPassword: 'Confirm password',
+      mismatch: 'The passwords do not match.'
     },
     logout: 'Sign out'
   }

@@ -9,7 +9,7 @@ import { WebLoginPage } from './login-page'
 afterEach(cleanup)
 
 describe('WebLoginPage', () => {
-  it('submits the entered token and disables empty submission', async () => {
+  it('submits the user name and password and disables empty submission', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn(async () => undefined)
     render(<WebLoginPage onSubmit={onSubmit} />)
@@ -17,28 +17,28 @@ describe('WebLoginPage', () => {
     const button = screen.getByRole('button', { name: 'Sign in' })
     expect((button as HTMLButtonElement).disabled).toBe(true)
 
-    await user.type(screen.getByLabelText('Access token'), '  secret-token  ')
+    await user.type(screen.getByLabelText('User name'), '  admin  ')
+    expect((button as HTMLButtonElement).disabled).toBe(true)
+    await user.type(screen.getByLabelText('Password'), 'password123')
     expect((button as HTMLButtonElement).disabled).toBe(false)
     await user.click(button)
 
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith('secret-token'))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith('admin', 'password123'))
   })
 
   it('shows localized error messages for 401 and 429 failures', async () => {
     const user = userEvent.setup()
     const onSubmit = vi
       .fn()
-      .mockRejectedValueOnce(new IpcCallError('UNAUTHORIZED', 'bad token'))
+      .mockRejectedValueOnce(new IpcCallError('INVALID_CREDENTIALS', 'bad password'))
       .mockRejectedValueOnce(new IpcCallError('RATE_LIMITED', 'slow down'))
     render(<WebLoginPage onSubmit={onSubmit} />)
 
-    const input = screen.getByLabelText('Access token')
-    await user.type(input, 'wrong')
+    await user.type(screen.getByLabelText('User name'), 'admin')
+    await user.type(screen.getByLabelText('Password'), 'wrong')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    expect(
-      await screen.findByText('The token was not accepted. Check it and sign in again.')
-    ).toBeTruthy()
+    expect(await screen.findByText('Wrong user name or password.')).toBeTruthy()
 
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(

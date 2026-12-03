@@ -57,7 +57,6 @@ export const en = {
   'hero.source': 'View source',
   'hero.platforms': 'Windows x64 · Linux x64 · Free and open source',
   'screenshots.title': 'A look inside',
-  'screenshots.lead': 'From the first file to the final mux, every step stays in front of you.',
   'carousel.label': 'BakaSub screenshots',
   'carousel.controls': 'Choose a screenshot',
   'carousel.prev': 'Previous screenshot',
@@ -87,9 +86,9 @@ export const en = {
   'footer.releases': 'All versions',
   'footer.coffee': 'Buy me a coffee',
   'footer.source': 'Source code',
-  'features.title': 'Built around the subtitle file, not just the text',
+  'features.title': 'Made for subtitle files',
   'features.lead':
-    'Translates .srt, .ass, .ssa and .vtt with any model from OpenRouter, and handles the video around them.',
+    'Translates .srt, .ass, .ssa and .vtt with any model from OpenRouter, and also handles the video.',
   'features.cost.sample': '$0.042 · 18,240 tokens',
   'features.cost.title': 'Shows the cost before you pay',
   'features.cost.body':
@@ -132,14 +131,12 @@ export const en = {
     'The lines go to the OpenRouter model you chose, with neighboring lines as context. Lines already in the cache are not sent again.',
   'pipeline.remux.title': 'Mux',
   'pipeline.remux.body':
-    'Embed the translated track in a new MKV, keeping the other tracks and the attached fonts. Or just save the subtitle file.',
+    'Embed the translated track in the MKV itself, keeping the other tracks and the attached fonts. Or just save the subtitle file.',
   'pipeline.stepLabel': 'Step',
-  'privacy.title': 'Your machine, your key, your files',
-  'privacy.lead':
-    'BakaSub is a desktop app, not a service. There is nothing to sign up for and nothing reports back to the author.',
+  'privacy.title': 'Runs on your computer',
   'privacy.account.title': 'No account',
   'privacy.account.body':
-    'Install it and bring your own OpenRouter key. You pay OpenRouter directly for what you translate.',
+    'Install it and use your own OpenRouter key. You pay OpenRouter directly for what you translate.',
   'privacy.telemetry.title': 'No telemetry',
   'privacy.telemetry.body':
     'Logs stay on your machine. The exported log file hides your API key and replaces your home folder with ~.',
@@ -161,7 +158,7 @@ export const en = {
     'Run BakaSub on a home server or NAS in a Docker container, or pick another desktop package.',
   'otherVersions.dockerTitle': 'Docker server (linux/amd64)',
   'otherVersions.dockerBody':
-    'Runs the same web interface and translation engine without Electron. Video tools (ffmpeg and mkvtoolnix) come pre-installed, and a read-only API feeds dashboards like Homepage.',
+    'The same app, opened in the browser. Video tools (ffmpeg and mkvtoolnix) come pre-installed, and a read-only API feeds dashboards like Homepage.',
   'otherVersions.dockerCta': 'Docker & Homepage guide',
   'otherVersions.ghcrCta': 'View image on GHCR',
   'otherVersions.releasesCta': 'All desktop versions',
@@ -175,13 +172,13 @@ export const en = {
     'Run BakaSub in Docker (linux/amd64) with the web UI, local volume mounts, and a read-only API for Homepage.',
   'docker.title': 'BakaSub for Docker',
   'docker.lead':
-    'The headless server runs the same web interface, presets and translation cache as the desktop app, without Electron. Built for NAS boxes, home servers and always-on setups where your media already lives.',
+    'The BakaSub interface, presets and translation cache, running on your server and opened in the browser.',
   'docker.ghcrCta': 'View image on GHCR',
   'docker.docsCta': 'Docker documentation',
   'docker.apiDocsCta': 'API documentation',
   'docker.audienceTitle': 'Who it is for',
   'docker.audienceBody':
-    'Use Docker when your videos sit on a server or NAS and you want to open BakaSub from any browser on your network. Single-tenant: one admin token guards the web interface, and files are picked from mounted folders (no browser upload).',
+    'Use Docker when your videos sit on a server or NAS and you want to open BakaSub from any browser on your network. For one person: one user name and password guard the web interface, and files are picked from mounted folders (no browser upload).',
   'docker.specsTitle': 'Requirements',
   'docker.specs.arch.label': 'Architecture',
   'docker.specs.arch.value': 'linux/amd64 only (no arm64 image).',
@@ -200,12 +197,13 @@ export const en = {
   'docker.volumes.colNotes': 'Notes',
   'docker.volumes.data.purpose': 'SQLite database (bakasub.db), logs and translation cache',
   'docker.volumes.data.notes': 'Local disk only (ext4, xfs, btrfs). Never put /data on NFS or SMB.',
-  'docker.volumes.config.purpose': 'Vault master key (master_key), generated on first boot',
+  'docker.volumes.config.purpose':
+    'Vault master key (master_key) and sign-in settings (auth.json), generated on first boot',
   'docker.volumes.config.notes':
     'Use a named volume or folder, kept apart from /data, and back it up.',
   'docker.volumes.media.purpose': 'Source videos and subtitles',
   'docker.volumes.media.notes':
-    'Mount :ro if all outputs go to /output. NFS/SMB on the host is fine.',
+    'Any folder you mount appears in the file browser under the same path. Mount :ro if all outputs go to /output.',
   'docker.volumes.output.purpose': 'Translated subtitle files and muxed MKVs',
   'docker.volumes.output.notes': 'Must be writable by UID/GID 1000.',
   'docker.installTitle': 'Install and run',
@@ -213,8 +211,8 @@ export const en = {
   'docker.composeStep1': '1. Save docker-compose.yml with your media and output folders.',
   'docker.composeStep1Label': 'docker-compose.yml',
   'docker.composeStep2':
-    '2. Start the container, read the access token from the log and open http://localhost:8080. Later the token is in Settings → Keys.',
-  'docker.composeStep2Label': 'Start and read the access token',
+    '2. Start the container and open http://localhost:8080. Choose a user name and password, or "No sign-in".',
+  'docker.composeStep2Label': 'Start the container',
   'docker.composeStep3':
     '3. Back up the master key from /config. Without it, the saved API keys are lost.',
   'docker.composeStep3Label': 'Back up the master key',
@@ -226,16 +224,12 @@ export const en = {
   'docker.env.colName': 'Variable',
   'docker.env.colDefault': 'Default',
   'docker.env.colDesc': 'What it controls',
-  'docker.env.adminToken':
-    'Fixed access token for the web login, at least 64 characters. If unset, one is generated on first boot.',
-  'docker.env.masterKey': 'Master key to use instead of the one generated in /config.',
-  'docker.env.mediaDirs': 'Comma-separated folders visible in the file browser.',
   'docker.env.trustProxy':
-    'IPs or networks of your reverse proxy, comma-separated. Keeps the login attempt limit per visitor.',
-  'docker.tokenTitle': 'Choose your own access token',
-  'docker.tokenLead':
-    'Generate it in the terminal, save it in .env next to docker-compose.yml and uncomment BAKASUB_ADMIN_TOKEN. A fixed token cannot be changed in Settings → Keys.',
-  'docker.tokenLabel': 'Generate the token',
+    'IPs or networks of your reverse proxy, comma-separated. Keeps the sign-in limits and the local network check per visitor.',
+  'docker.signInTitle': 'Forgot the password',
+  'docker.signInLead':
+    'Delete auth.json from /config and restart the container. BakaSub asks how to sign in again, and every browser is signed out.',
+  'docker.signInLabel': 'Reset the sign-in',
   'docker.apiTitle': 'Homepage widget & read-only API',
   'docker.apiLead':
     'Connect dashboards like Homepage using a read-only API key generated in Settings → Keys. The key never exposes file paths, subtitle lines, prompts or saved keys, and cannot start or cancel jobs.',
@@ -243,8 +237,7 @@ export const en = {
   'docker.apiStep1':
     '1. Sign in to BakaSub, open Settings → Keys, and generate a read-only API key (bsk_…).',
   'docker.apiStep2': '2. Add the customapi block below to your Homepage services.yaml.',
-  'docker.apiStep3':
-    '3. Compact Homepage cards display up to 4 fields; pick the 4 metrics you prefer.',
+  'docker.apiStep3': '3. Compact Homepage cards show up to 4 fields. Pick the 4 you want.',
   'docker.apiYamlLabel': 'Homepage services.yaml (customapi)',
   'docker.apiEndpointsTitle': 'Available endpoints',
   'docker.api.endpoints.health': 'Server and database status without sensitive details.',

@@ -8,17 +8,15 @@ import {
   SelectTrigger,
   SelectValue
 } from '@renderer/components/ui/select'
-import { NamePreview, OverwriteOption } from './output-parts'
+import { NamePreview } from './output-parts'
 
 /**
- * How extracted subtitles are named (player-compatible or with the track id, in a select), with a preview and
- * the overwrite choice. `ambiguous`: how many files have several tracks of one language.
+ * How extracted subtitles are named (player-compatible or with the track id, in a select), with a
+ * preview. `ambiguous`: how many files have several tracks of one language.
  */
 export function ExtractNamingChoice({
   naming,
   onNaming,
-  overwrite,
-  onOverwrite,
   names,
   folder,
   example,
@@ -26,8 +24,6 @@ export function ExtractNamingChoice({
 }: {
   naming: ExtractNaming
   onNaming: (n: ExtractNaming) => void
-  overwrite: boolean
-  onOverwrite: (v: boolean) => void
   names: readonly string[]
   folder: string
   example?: boolean
@@ -61,7 +57,6 @@ export function ExtractNamingChoice({
         </p>
       ) : null}
       <NamePreview names={names} folder={folder} example={example} />
-      <OverwriteOption value={overwrite} onChange={onOverwrite} />
     </div>
   )
 }

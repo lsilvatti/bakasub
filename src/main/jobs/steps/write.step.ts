@@ -4,13 +4,13 @@ import { atomicCopy } from '../artifacts'
 import type { Step } from '../step-context'
 
 /**
- * Publica os arquivos do diretório de trabalho na pasta de saída (cópia atômica). Colisão de nome:
- * ` (2)`, ` (3)`… ou, com `overwrite`, substitui o arquivo existente (nunca a própria origem).
+ * Publica os arquivos do diretório de trabalho ao lado da origem (cópia atômica). Um arquivo com o
+ * mesmo nome é substituído; a própria origem nunca (aí o nome ganha ` (2)`).
  */
 export const writeStep: Step = async (ctx) => {
   const { spec } = ctx
   const outputs: string[] = []
-  const opts = { overwrite: spec.kind !== 'mux' && spec.overwrite, protect: spec.source }
+  const opts = { protect: spec.source }
   if (spec.kind === 'extract') {
     const files = ctx.artifacts.extract?.files ?? []
     const player = spec.naming === 'player'

@@ -153,9 +153,7 @@ export function TranslatePage({
           isVideo ? outputMode : 'subtitle'
         )
       : []
-  const preview = state.file
-    ? { names: outputNames, folder: outputFolder(state.file.path, state.outputDir) }
-    : null
+  const preview = state.file ? { names: outputNames, folder: outputFolder(state.file.path) } : null
   // An embedded track of an MP4 takes ffmpeg; the originals kept in the new MKV lose formatting.
   const mp4WithText = isVideo && !!probe?.mp4 && !noUsableTrack
   const mp4Extracts = mp4WithText && !state.subtitle
@@ -337,19 +335,16 @@ export function TranslatePage({
                   {state.step === 'output' ? (
                     <OutputStep
                       video={isVideo}
-                      outputDir={state.outputDir}
+                      inPlace={!probe?.mp4}
                       mode={outputMode}
                       mux={state.mux}
-                      overwrite={state.overwrite}
                       includeOriginal={state.subtitle ? state.includeOriginal : undefined}
                       onIncludeOriginal={(includeOriginal) =>
                         dispatch({ type: 'set', patch: { includeOriginal } })
                       }
                       preview={preview}
-                      onFolder={(outputDir) => dispatch({ type: 'set', patch: { outputDir } })}
                       onMode={(m) => dispatch({ type: 'set', patch: { outputMode: m } })}
                       onMux={(patch) => dispatch({ type: 'mux', patch })}
-                      onOverwrite={(overwrite) => dispatch({ type: 'set', patch: { overwrite } })}
                     />
                   ) : null}
                   {state.step === 'track' || state.step === 'output' || needsFfmpeg ? (

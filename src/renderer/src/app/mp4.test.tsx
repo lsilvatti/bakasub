@@ -217,7 +217,7 @@ describe('Mux from an MP4', () => {
     await next()
     await next()
     expect(await screen.findByText(ORIGINALS)).toBeTruthy()
-    expect(button('Create 1 video').disabled).toBe(false)
+    expect(button('Embed in 1 video').disabled).toBe(false)
   })
 })
 

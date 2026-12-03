@@ -29,7 +29,7 @@ scripts/docker-smoke.sh bakasub:local "$(node -p "require('./package.json').vers
 ```
 
 - `src/server/` is bundled via `vite.server.config.mts` into `out/server/index.mjs` (no `electron` imports).
-- The image bakes in `BAKASUB_HOST=0.0.0.0`, `BAKASUB_PORT=8080`, `BAKASUB_DATA_DIR=/data`, and `BAKASUB_SIDECARS=system` (with `ffmpeg` and `mkvtoolnix` installed via `apt`). It declares the `/data` and `/config` volumes; the vault master key and the access token are generated on first boot, and `BAKASUB_ADMIN_TOKEN`, `BAKASUB_MASTER_KEY` and `BAKASUB_MEDIA_DIRS` stay optional ([`docker.md`](./docker.md), [`server.md`](./server.md), [`api.md`](./api.md)).
+- The image bakes in `BAKASUB_HOST=0.0.0.0` and `BAKASUB_PORT=8080`, with `ffmpeg` and `mkvtoolnix` installed via `apt`. It declares the `/data` and `/config` volumes; the vault master key and `auth.json` (web sign-in settings, chosen on first access) are generated on first boot, and the folders mounted as volumes are the ones offered in the web UI ([`docker.md`](./docker.md), [`server.md`](./server.md), [`api.md`](./api.md)).
 
 ## Icons
 
@@ -84,4 +84,4 @@ Limitations:
 - `linux-unpacked` needs `--no-sandbox` or a setuid `chrome-sandbox` (`chown root` + `chmod 4755`).
 - Validate the Windows NSIS update and the AppImage self-replace on real hardware before relying on them (unit tests mock `electron-updater`). Use the procedure above with a throwaway `vN+1`.
 - Binaries are unsigned. Actions are pinned by major tag, not by commit SHA.
-- Hosting sidecar binaries yourself for the desktop would make you their distributor (GPL/LGPL source obligations); desktop builds only store URLs and checksums. The Docker image is the explicit exception: it installs `ffmpeg` and `mkvtoolnix` from Debian `apt` (`BAKASUB_SIDECARS=system`) and distributes them inside the container layer under their upstream licenses ([sidecars.md](./sidecars.md)).
+- Hosting sidecar binaries yourself for the desktop would make you their distributor (GPL/LGPL source obligations); desktop builds only store URLs and checksums. The Docker image is the explicit exception: it installs `ffmpeg` and `mkvtoolnix` from Debian `apt` and distributes them inside the container layer under their upstream licenses ([sidecars.md](./sidecars.md)).

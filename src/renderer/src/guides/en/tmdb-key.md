@@ -1,6 +1,6 @@
 # Getting a TMDB key
 
-BakaSub uses [The Movie Database (TMDB)](https://www.themoviedb.org/) to recognize what you are translating. The AI gets the title, genres and synopsis and, for series, the episode synopsis. It is **optional**. Without a key, translation works the same, just without this context.
+BakaSub uses [The Movie Database (TMDB)](https://www.themoviedb.org/) to recognize what you are translating. The AI gets the title, genres and synopsis and, for series, the episode synopsis. It is **optional**. Without a key, the AI translates without this context.
 
 The key is free for personal, non-commercial use and takes a couple of minutes.
 

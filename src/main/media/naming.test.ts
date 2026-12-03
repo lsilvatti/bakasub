@@ -17,7 +17,9 @@ describe('langFromFilename', () => {
 
 describe('outputNames', () => {
   it('mux, legenda solta e extração', () => {
-    expect(outputNames.muxed('/v/ep01.mkv', 'pt-BR')).toBe('ep01.pt-BR.mkv')
+    expect(outputNames.muxed('/v/ep01.mkv')).toBe('/v/ep01.mkv')
+    expect(outputNames.muxed('/v/ep01.MKV')).toBe('/v/ep01.MKV')
+    expect(outputNames.muxed('/v/ep01.mp4')).toBe(join('/v', 'ep01.mkv'))
     expect(outputNames.subtitle('/v/ep01.en.ass', 'pt-BR')).toBe('ep01.pt-BR.ass')
     expect(outputNames.subtitle('/v/ep01.ass', 'pt-BR', 'srt')).toBe('ep01.pt-BR.srt')
     expect(outputNames.extracted('/v/ep01.mkv', 3, 'en', 'ass')).toBe('ep01.3.en.ass')
@@ -64,14 +66,13 @@ describe('playerNames', () => {
 })
 
 describe('resolveOutputPath', () => {
-  it('colisão: (2) por padrão; overwrite usa o nome exato, menos a própria origem', async () => {
+  it('colisão: substitui pelo nome exato, menos a própria origem', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'bakasub-out-'))
     writeFileSync(join(dir, 'a.ass'), '')
-    expect(await resolveOutputPath(dir, 'a.ass')).toBe(join(dir, 'a (2).ass'))
-    expect(await resolveOutputPath(dir, 'a.ass', { overwrite: true })).toBe(join(dir, 'a.ass'))
-    expect(
-      await resolveOutputPath(dir, 'a.ass', { overwrite: true, protect: join(dir, 'a.ass') })
-    ).toBe(join(dir, 'a (2).ass'))
+    expect(await resolveOutputPath(dir, 'a.ass')).toBe(join(dir, 'a.ass'))
+    expect(await resolveOutputPath(dir, 'a.ass', { protect: join(dir, 'a.ass') })).toBe(
+      join(dir, 'a (2).ass')
+    )
     expect(await resolveOutputPath(dir, 'b.ass')).toBe(join(dir, 'b.ass'))
   })
 })

@@ -127,7 +127,7 @@ describe('Mux', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add subtitle files' }))
     expect(await screen.findByText('ep01.pt-BR.ass')).toBeTruthy()
     expect(screen.getByText('From the file name')).toBeTruthy()
-    const go = screen.getByRole('button', { name: 'Create video' }) as HTMLButtonElement
+    const go = screen.getByRole('button', { name: 'Embed subtitles' }) as HTMLButtonElement
     expect(go.disabled).toBe(true)
 
     await userEvent.click(screen.getByRole('combobox', { name: 'Language: ep01.srt' }))
@@ -151,7 +151,7 @@ describe('Mux', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add subtitle files' }))
     await userEvent.click(await screen.findByRole('combobox', { name: 'Language: ep01.srt' }))
     await userEvent.click(await screen.findByRole('option', { name: 'Japanese' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Create video' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Embed subtitles' }))
     expect(await screen.findByRole('button', { name: 'Mux another video' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Translate another file' })).toBeNull()
   })

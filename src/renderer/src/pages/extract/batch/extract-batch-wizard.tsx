@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { OutputFolder } from '@renderer/components/files/output-folder'
 import { Mp4Notice } from '@renderer/components/media/mp4-notice'
 import { ExtractNamingChoice } from '@renderer/components/output/extract-naming'
 import { StickyActions } from '@renderer/components/common/sticky-actions'
@@ -80,7 +79,7 @@ export function ExtractBatchWizard({
   const start = (): void => {
     if (!plan || !rows) return
     setFailure(null)
-    create.mutate(buildExtractRequest(plan, rows, state.outputDir, naming, state.overwrite), {
+    create.mutate(buildExtractRequest(plan, rows, naming), {
       onSuccess: (b) => {
         prefs.remember({ naming })
         setBatchId(b.id)
@@ -160,28 +159,12 @@ export function ExtractBatchWizard({
             ) : null}
             {step === 'output' ? (
               <div className="grid gap-4">
-                <div className="grid gap-1.5">
-                  <span className="text-sm font-medium">{t('extractPage.output')}</span>
-                  <OutputFolder
-                    value={state.outputDir}
-                    onChange={(dir) => dispatch({ type: 'outputDir', dir })}
-                  />
-                </div>
-                {plan?.root && state.outputDir ? (
-                  <p className="text-xs text-muted-foreground">
-                    {t('batch.output.mirror', { root: plan.root })}
-                  </p>
-                ) : (
-                  <p className="text-xs text-muted-foreground">{t('extractBatch.output.next')}</p>
-                )}
                 {first ? (
                   <ExtractNamingChoice
                     naming={naming}
                     onNaming={(n) => dispatch({ type: 'naming', naming: n })}
-                    overwrite={state.overwrite}
-                    onOverwrite={(v) => dispatch({ type: 'overwrite', overwrite: v })}
                     names={sample}
-                    folder={outputFolder(first.item.path, state.outputDir)}
+                    folder={outputFolder(first.item.path)}
                     example
                     ambiguous={rows ? ambiguousFiles(rows) : 0}
                   />

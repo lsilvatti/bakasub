@@ -160,6 +160,22 @@ describe('buildMuxArgs', () => {
     ],
     sourceSubtitleTrackIds: [2, 3]
   }
+  it('tira as faixas pedidas da origem (tradução anterior do BakaSub)', () => {
+    const args = buildMuxArgs({
+      ...base,
+      sourceSubtitleTrackIds: [2],
+      dropSubtitleTrackIds: [3, 5],
+      setDefault: true,
+      keepOriginalSubtitles: true
+    })
+    expect(args.slice(3, 8)).toEqual([
+      '--subtitle-tracks',
+      '!3,5',
+      '--default-track-flag',
+      '2:no',
+      '/v/ep.mkv'
+    ])
+  })
   it('mantém originais tirando o default delas; nova faixa default com idioma e nome', () => {
     expect(buildMuxArgs({ ...base, setDefault: true, keepOriginalSubtitles: true })).toEqual([
       '--gui-mode',

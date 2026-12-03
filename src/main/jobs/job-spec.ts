@@ -78,15 +78,12 @@ export interface PresetSource {
 interface Base {
   readonly source: string
   readonly sourceSize: number
+  /** Sempre a pasta da origem: a saída fica ao lado dela. */
   readonly outputDir: string
 }
 export interface MuxSpecOptions {
   readonly setDefault: boolean
   readonly keepOriginalSubtitles: boolean
-}
-export interface WriteSpecOptions {
-  /** Ausente em jobs antigos = nome único (` (2)`). */
-  readonly overwrite?: boolean
 }
 
 /** Modo de saída efetivo do pipeline, inclusive de specs persistidas antes de `outputMode`. */
@@ -114,38 +111,35 @@ export interface ExternalSubtitleSpec {
 }
 
 export type JobSpec =
-  | (Base &
-      WriteSpecOptions & {
-        readonly kind: 'extract'
-        readonly trackIds: readonly number[]
-        /** Ausente em jobs antigos = `track`. */
-        readonly naming?: ExtractNaming
-      })
-  | (Base &
-      WriteSpecOptions & {
-        readonly kind: 'translate'
-        readonly preset: PresetSnapshot
-        readonly targetLang: string
-        readonly sourceLang?: string
-        /** Contexto do usuário (vai no `<media>`). */
-        readonly notes?: string
-        /** Detalhes do TMDB congelados na criação (retry usa os mesmos, mesmo offline). */
-        readonly media?: MediaContextLookup
-        /** O usuário pediu o contexto do TMDB e ele não pôde ser obtido: o `ErrorCode` (o job avisa). */
-        readonly mediaUnavailable?: string
-        readonly confirmBeforeTranslate: boolean
-        /** Job de um lote: o limite de `preflight.autoConfirmBelowUsd` vale para o total, não para ele. */
-        readonly deferConfirmToBatch?: boolean
-        /** Ausente em jobs antigos = `use`. Use `jobMemoryMode`. */
-        readonly memory?: JobMemoryMode
-        /** Ausente = sem limpeza (jobs antigos inclusive). */
-        readonly cleanup?: SubtitleCleanupOptions
-      })
+  | (Base & {
+      readonly kind: 'extract'
+      readonly trackIds: readonly number[]
+      /** Ausente em jobs antigos = `track`. */
+      readonly naming?: ExtractNaming
+    })
+  | (Base & {
+      readonly kind: 'translate'
+      readonly preset: PresetSnapshot
+      readonly targetLang: string
+      readonly sourceLang?: string
+      /** Contexto do usuário (vai no `<media>`). */
+      readonly notes?: string
+      /** Detalhes do TMDB congelados na criação (retry usa os mesmos, mesmo offline). */
+      readonly media?: MediaContextLookup
+      /** O usuário pediu o contexto do TMDB e ele não pôde ser obtido: o `ErrorCode` (o job avisa). */
+      readonly mediaUnavailable?: string
+      readonly confirmBeforeTranslate: boolean
+      /** Job de um lote: o limite de `preflight.autoConfirmBelowUsd` vale para o total, não para ele. */
+      readonly deferConfirmToBatch?: boolean
+      /** Ausente em jobs antigos = `use`. Use `jobMemoryMode`. */
+      readonly memory?: JobMemoryMode
+      /** Ausente = sem limpeza (jobs antigos inclusive). */
+      readonly cleanup?: SubtitleCleanupOptions
+    })
   | (Base &
       MuxSpecOptions & { readonly kind: 'mux'; readonly subtitles: readonly MuxSubtitleSpec[] })
   | (Base &
-      MuxSpecOptions &
-      WriteSpecOptions & {
+      MuxSpecOptions & {
         readonly kind: 'pipeline'
         readonly trackId?: number
         readonly externalSubtitle?: ExternalSubtitleSpec
@@ -201,10 +195,7 @@ export const JobCreateRequestSchema = z.discriminatedUnion('kind', [
     kind: z.literal('extract'),
     source: path,
     trackIds: z.array(trackId).min(1).max(64),
-    outputDir: path.optional(),
-    options: z
-      .object({ overwrite: z.boolean().optional(), naming: z.enum(['player', 'track']).optional() })
-      .optional()
+    options: z.object({ naming: z.enum(['player', 'track']).optional() }).optional()
   }),
   z.object({
     kind: z.literal('translate'),
@@ -215,8 +206,6 @@ export const JobCreateRequestSchema = z.discriminatedUnion('kind', [
     media: mediaRequest.optional(),
     targetLang: lang.optional(),
     sourceLang: lang.optional(),
-    outputDir: path.optional(),
-    options: z.object({ overwrite: z.boolean().optional() }).optional(),
     confirmBeforeTranslate: z.boolean().optional(),
     deferConfirmToBatch: z.boolean().optional(),
     memory: jobMemoryModeSchema.optional(),
@@ -236,7 +225,6 @@ export const JobCreateRequestSchema = z.discriminatedUnion('kind', [
       )
       .min(1)
       .max(32),
-    outputDir: path.optional(),
     options: muxOptions
   }),
   z.object({
@@ -252,15 +240,13 @@ export const JobCreateRequestSchema = z.discriminatedUnion('kind', [
     media: mediaRequest.optional(),
     targetLang: lang.optional(),
     sourceLang: lang.optional(),
-    outputDir: path.optional(),
     options: z
       .object({
         setDefault: z.boolean().optional(),
         keepOriginalSubtitles: z.boolean().optional(),
         outputMode: z.enum(['mux', 'subtitle', 'both']).optional(),
         alsoWriteSubtitle: z.boolean().optional(),
-        includeSourceSubtitle: z.boolean().optional(),
-        overwrite: z.boolean().optional()
+        includeSourceSubtitle: z.boolean().optional()
       })
       .optional(),
     confirmBeforeTranslate: z.boolean().optional(),
@@ -326,7 +312,12 @@ export async function resolveJobSpec(
     sourceExts,
     req.kind === 'translate' ? MAX_SUBTITLE_BYTES : undefined
   )
-  const outputDir = await validateOutputDir(req.outputDir ?? dirname(src.path))
+  // A saída fica sempre ao lado da origem: sem escrita ali (ex.: volume `:ro` no Docker), falha já.
+  const outputDir = await validateOutputDir(dirname(src.path)).catch((err: unknown) => {
+    if (err instanceof AppError && err.message === 'not-writable')
+      throw new AppError('OUTPUT_NOT_WRITABLE', 'The source folder is not writable')
+    throw err
+  })
   const base = { source: src.path, sourceSize: src.size, outputDir }
 
   switch (req.kind) {
@@ -336,8 +327,7 @@ export async function resolveJobSpec(
         ...base,
         kind: 'extract',
         trackIds,
-        naming: req.options?.naming ?? (trackIds.length === 1 ? 'player' : 'track'),
-        ...overwrite(req.options?.overwrite)
+        naming: req.options?.naming ?? (trackIds.length === 1 ? 'player' : 'track')
       }
     }
     case 'translate': {
@@ -350,7 +340,6 @@ export async function resolveJobSpec(
         ...withNotes(req.notes),
         ...(await resolveMedia(req.media, media)),
         ...withLang(optionalLang(req.sourceLang) ?? langFromFilename(src.path)),
-        ...overwrite(req.options?.overwrite),
         confirmBeforeTranslate: req.confirmBeforeTranslate ?? true,
         ...(req.deferConfirmToBatch ? { deferConfirmToBatch: true } : {}),
         memory: req.memory ?? 'use',
@@ -397,7 +386,6 @@ export async function resolveJobSpec(
         keepOriginalSubtitles: req.options?.keepOriginalSubtitles ?? true,
         // `alsoWriteSubtitle` (legado) só vale sem `outputMode`: `true` = `both`.
         outputMode: req.options?.outputMode ?? (req.options?.alsoWriteSubtitle ? 'both' : 'mux'),
-        ...overwrite(req.options?.overwrite),
         confirmBeforeTranslate: req.confirmBeforeTranslate ?? true,
         ...(req.deferConfirmToBatch ? { deferConfirmToBatch: true } : {}),
         memory: req.memory ?? 'use',
@@ -435,8 +423,6 @@ const withCleanup = (
   c: SubtitleCleanupOptions | undefined
 ): { cleanup?: SubtitleCleanupOptions } =>
   c && (c.hearingImpaired || c.removeTags || c.removeEmoji) ? { cleanup: c } : {}
-
-const overwrite = (v: boolean | undefined): { overwrite?: true } => (v ? { overwrite: true } : {})
 
 const withLang = (sourceLang: string | undefined): { sourceLang?: string } =>
   sourceLang ? { sourceLang } : {}

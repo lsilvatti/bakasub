@@ -61,10 +61,7 @@ export function useStartPreview(request: JobCreateRequest | null): StartPreview 
 
 function withoutOutput(request: JobCreateRequest): Partial<JobCreateRequest> {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { outputDir, options, ...rest } = request as JobCreateRequest & {
-    outputDir?: unknown
-    options?: unknown
-  }
+  const { options, ...rest } = request as JobCreateRequest & { options?: unknown }
   return rest
 }
 

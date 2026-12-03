@@ -24,6 +24,10 @@ export const APP_ERROR_CODES = [
   'LLM_REASONING_BUDGET',
   'LLM_NO_ENDPOINT',
   'INVALID_PATH',
+  /** A pasta da origem (onde as saídas ficam) não aceita escrita. */
+  'OUTPUT_NOT_WRITABLE',
+  /** O arquivo a substituir está aberto em outro programa (Windows). */
+  'FILE_IN_USE',
   'DISK_FULL',
   'PRESET_NOT_FOUND',
   'PRESET_IN_USE',
@@ -62,6 +66,10 @@ export type AppErrorCode = (typeof APP_ERROR_CODES)[number]
  */
 export const IPC_ERROR_CODES = [
   'UNAUTHORIZED',
+  /** Web sign-in: wrong user name or password. */
+  'INVALID_CREDENTIALS',
+  /** Web setup was already finished (another browser got there first). */
+  'SETUP_DONE',
   'FORBIDDEN',
   'RATE_LIMITED',
   'INTERNAL',

@@ -33,7 +33,7 @@ export const pt = {
     'Instaladores, pacotes portáteis e versões anteriores do app desktop BakaSub para Windows e Linux.',
   'downloadPage.title': 'Baixar o BakaSub',
   'downloadPage.lead':
-    'App desktop para Windows e Linux (x64). A atualização pelo app funciona com o instalador do Windows e com a AppImage.',
+    'App desktop para Windows e Linux (x64). A atualização pelo app funciona com o instalador do Windows e com o AppImage.',
   'downloadPage.released': 'Versão {version}, lançada em {date}',
   'downloadPage.col.system': 'Sistema',
   'downloadPage.col.package': 'Pacote',
@@ -58,7 +58,6 @@ export const pt = {
   'hero.source': 'Ver código-fonte',
   'hero.platforms': 'Windows x64 · Linux x64 · Software livre e de código aberto',
   'screenshots.title': 'Por dentro do app',
-  'screenshots.lead': 'Do primeiro arquivo ao mux final, cada etapa fica à sua frente.',
   'carousel.label': 'Capturas de tela do BakaSub',
   'carousel.controls': 'Escolha uma captura de tela',
   'carousel.prev': 'Captura anterior',
@@ -88,9 +87,9 @@ export const pt = {
   'footer.releases': 'Todas as versões',
   'footer.coffee': 'Me pague um café',
   'footer.source': 'Código-fonte',
-  'features.title': 'Feito em torno do arquivo de legenda, não só do texto',
+  'features.title': 'Feito para arquivos de legenda',
   'features.lead':
-    'Traduz .srt, .ass, .ssa e .vtt com qualquer modelo do OpenRouter e cuida do vídeo em volta deles.',
+    'Traduz .srt, .ass, .ssa e .vtt com qualquer modelo do OpenRouter e cuida também do vídeo.',
   'features.cost.sample': 'US$ 0,042 · 18.240 tokens',
   'features.cost.title': 'Mostra o custo antes de você pagar',
   'features.cost.body':
@@ -134,11 +133,9 @@ export const pt = {
     'As falas vão para o modelo do OpenRouter que você escolheu, com as falas vizinhas como contexto. As que já estão no cache não são enviadas de novo.',
   'pipeline.remux.title': 'Mux',
   'pipeline.remux.body':
-    'Embuta a faixa traduzida num novo MKV, mantendo as outras faixas e as fontes anexadas. Ou salve só o arquivo de legenda.',
+    'Embuta a faixa traduzida no próprio MKV, mantendo as outras faixas e as fontes anexadas. Ou salve só o arquivo de legenda.',
   'pipeline.stepLabel': 'Etapa',
-  'privacy.title': 'Sua máquina, sua chave, seus arquivos',
-  'privacy.lead':
-    'O BakaSub é um app desktop, não um serviço. Não há cadastro, e nada é enviado ao autor.',
+  'privacy.title': 'Roda no seu computador',
   'privacy.account.title': 'Sem conta',
   'privacy.account.body':
     'Instale e use sua própria chave do OpenRouter. Você paga o OpenRouter diretamente pelo que traduz.',
@@ -163,27 +160,27 @@ export const pt = {
     'Rode o BakaSub em um servidor doméstico ou NAS com Docker, ou escolha outro pacote desktop.',
   'otherVersions.dockerTitle': 'Servidor Docker (linux/amd64)',
   'otherVersions.dockerBody':
-    'Executa a mesma interface web e o mesmo motor de tradução sem Electron. As ferramentas de vídeo (ffmpeg e mkvtoolnix) já vêm na imagem, e uma API read-only alimenta painéis como o Homepage.',
+    'O mesmo app, aberto no navegador. As ferramentas de vídeo (ffmpeg e mkvtoolnix) já vêm na imagem, e uma API somente leitura alimenta painéis como o Homepage.',
   'otherVersions.dockerCta': 'Guia do Docker e Homepage',
   'otherVersions.ghcrCta': 'Ver imagem no GHCR',
   'otherVersions.releasesCta': 'Todas as versões desktop',
   'otherVersions.docsLink': 'Docs do Docker (em inglês)',
-  'otherVersions.apiLink': 'Docs da API read-only (em inglês)',
+  'otherVersions.apiLink': 'Docs da API somente leitura (em inglês)',
   'code.copy': 'Copiar',
   'code.copied': 'Copiado',
   'code.copyLabel': 'Copiar {label}',
   'docker.meta.title': 'BakaSub no Docker: tradução de legendas no seu servidor',
   'docker.meta.description':
-    'Rode o BakaSub em Docker (linux/amd64) com interface web, volumes locais e API read-only para o Homepage.',
+    'Rode o BakaSub em Docker (linux/amd64) com interface web, volumes locais e API somente leitura para o Homepage.',
   'docker.title': 'BakaSub no Docker',
   'docker.lead':
-    'O servidor headless roda a mesma interface web, os mesmos presets e o mesmo cache de tradução do app desktop, sem Electron. Feito para NAS, servidores domésticos e máquinas onde seus vídeos já ficam guardados.',
+    'A interface, os presets e o cache de tradução do BakaSub, rodando no seu servidor e abertos pelo navegador.',
   'docker.ghcrCta': 'Ver imagem no GHCR',
   'docker.docsCta': 'Documentação do Docker (em inglês)',
   'docker.apiDocsCta': 'Documentação da API (em inglês)',
   'docker.audienceTitle': 'Para quem é',
   'docker.audienceBody':
-    'Use o Docker quando seus vídeos já estiverem em um servidor ou NAS e você quiser abrir o BakaSub pelo navegador da rede. Uso individual: um token de administrador protege a interface web, e os arquivos vêm das pastas montadas (sem upload pelo navegador).',
+    'Use o Docker quando seus vídeos já estiverem em um servidor ou NAS e você quiser abrir o BakaSub pelo navegador da rede. Uso individual: um usuário e uma senha protegem a interface web, e os arquivos vêm das pastas montadas (sem upload pelo navegador).',
   'docker.specsTitle': 'Requisitos',
   'docker.specs.arch.label': 'Arquitetura',
   'docker.specs.arch.value': 'Somente linux/amd64 (sem imagem arm64).',
@@ -203,12 +200,13 @@ export const pt = {
   'docker.volumes.data.purpose': 'Banco SQLite (bakasub.db), logs e cache de tradução',
   'docker.volumes.data.notes':
     'Somente disco local (ext4, xfs, btrfs). Nunca coloque /data em NFS ou SMB.',
-  'docker.volumes.config.purpose': 'Chave mestra do cofre (master_key), gerada no primeiro boot',
+  'docker.volumes.config.purpose':
+    'Chave mestra do cofre (master_key) e configuração de login (auth.json), geradas na primeira inicialização',
   'docker.volumes.config.notes':
     'Use um volume nomeado ou uma pasta, separado do /data, e faça backup.',
   'docker.volumes.media.purpose': 'Vídeos e legendas de origem',
   'docker.volumes.media.notes':
-    'Monte como :ro se todas as saídas forem para /output. NFS/SMB no host funciona.',
+    'Toda pasta montada aparece no navegador de arquivos com o mesmo caminho. Monte como :ro se todas as saídas forem para /output.',
   'docker.volumes.output.purpose': 'Legendas traduzidas e MKVs com mux',
   'docker.volumes.output.notes': 'Precisa de permissão de escrita para UID/GID 1000.',
   'docker.installTitle': 'Instalação e execução',
@@ -218,8 +216,8 @@ export const pt = {
     '1. Salve o docker-compose.yml apontando para suas pastas de mídia e saída.',
   'docker.composeStep1Label': 'docker-compose.yml',
   'docker.composeStep2':
-    '2. Suba o container, leia o token de acesso no log e abra http://localhost:8080. Depois o token fica em Configurações → Chaves.',
-  'docker.composeStep2Label': 'Subir e ler o token de acesso',
+    '2. Suba o container e abra http://localhost:8080. Escolha um usuário e uma senha, ou "Sem login".',
+  'docker.composeStep2Label': 'Subir o container',
   'docker.composeStep3':
     '3. Faça backup da chave mestra em /config. Sem ela, as chaves de API salvas se perdem.',
   'docker.composeStep3Label': 'Backup da chave mestra',
@@ -231,17 +229,13 @@ export const pt = {
   'docker.env.colName': 'Variável',
   'docker.env.colDefault': 'Padrão',
   'docker.env.colDesc': 'O que configura',
-  'docker.env.adminToken':
-    'Token de acesso fixo para o login web, com pelo menos 64 caracteres. Se não for definida, um token é gerado no primeiro boot.',
-  'docker.env.masterKey': 'Chave mestra a usar no lugar da gerada em /config.',
-  'docker.env.mediaDirs': 'Pastas separadas por vírgula visíveis no navegador de arquivos.',
   'docker.env.trustProxy':
-    'IPs ou redes do seu proxy reverso, separados por vírgula. Mantém o limite de tentativas de login por visitante.',
-  'docker.tokenTitle': 'Escolher seu próprio token de acesso',
-  'docker.tokenLead':
-    'Gere no terminal, salve no .env ao lado do docker-compose.yml e descomente BAKASUB_ADMIN_TOKEN. Um token fixo não pode ser trocado em Configurações → Chaves.',
-  'docker.tokenLabel': 'Gerar o token',
-  'docker.apiTitle': 'Widget do Homepage e API read-only',
+    'IPs ou redes do seu proxy reverso, separados por vírgula. Mantém por visitante o limite de tentativas de login e a verificação de rede local.',
+  'docker.signInTitle': 'Esqueceu a senha',
+  'docker.signInLead':
+    'Apague o auth.json do /config e reinicie o container. O BakaSub pergunta de novo como entrar, e todos os navegadores são desconectados.',
+  'docker.signInLabel': 'Redefinir o login',
+  'docker.apiTitle': 'Widget do Homepage e API somente leitura',
   'docker.apiLead':
     'Integre painéis como o Homepage usando uma chave de API gerada em Configurações → Chaves. Essa chave nunca expõe caminhos, falas, prompts ou chaves salvas, nem cria ou cancela tarefas.',
   'docker.apiStepsTitle': 'Configurar no Homepage',
@@ -249,7 +243,7 @@ export const pt = {
     '1. Entre no BakaSub, abra Configurações → Chaves e gere uma chave de leitura (bsk_…).',
   'docker.apiStep2': '2. Adicione o bloco customapi abaixo ao services.yaml do Homepage.',
   'docker.apiStep3':
-    '3. O layout compacto do Homepage mostra até 4 campos; escolha as 4 métricas que preferir.',
+    '3. O layout compacto do Homepage mostra até 4 campos. Escolha os 4 que preferir.',
   'docker.apiYamlLabel': 'Homepage services.yaml (customapi)',
   'docker.apiEndpointsTitle': 'Endpoints disponíveis',
   'docker.api.endpoints.health': 'Estado do servidor e do banco sem detalhes sensíveis.',

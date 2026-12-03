@@ -5,8 +5,8 @@ O BakaSub traduz pelo [OpenRouter](https://openrouter.ai/), um serviço que dá 
 ## Passos
 
 1. **Crie uma conta** em [openrouter.ai](https://openrouter.ai/) (e-mail, Google ou GitHub).
-2. **Adicione créditos** em [openrouter.ai/settings/credits](https://openrouter.ai/settings/credits). Com os modelos mais baratos, poucos dólares traduzem muitas legendas. O BakaSub mostra quanto cada arquivo custa antes de traduzir.
-3. **Crie uma chave** em [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys) com **Create Key**. Você pode dar um nome (`BakaSub`) e, se quiser mais segurança, um limite de créditos.
+2. **Adicione créditos** em [openrouter.ai/settings/credits](https://openrouter.ai/settings/credits). Com os modelos mais baratos, poucos dólares traduzem muitas legendas.
+3. **Crie uma chave** em [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys) com **Create Key**. Você pode dar um nome (`BakaSub`) e, se quiser, um limite de créditos.
 4. **Copie a chave na hora** (ela começa com `sk-or-`). O OpenRouter mostra a chave uma única vez. Se perder, apague e crie outra.
 5. No BakaSub, cole a chave no primeiro passo da configuração inicial ou, depois, em **Configurações → Chaves → OpenRouter**.
 
@@ -14,7 +14,7 @@ O OpenRouter pode mudar nomes de botões e páginas com o tempo. Créditos e cha
 
 ## Escolhendo modelos
 
-Depois da chave, o BakaSub pede que você adicione pelo menos um modelo aos favoritos e escolha um padrão. Modelos marcados como **Moderado** podem recusar algumas falas, que ficam no idioma original.
+Depois da chave, o BakaSub escolhe um modelo e um idioma padrão para você. Mude na hora ou depois em **Modelos** e **Configurações → Tradução**. Para comparar modelos, veja [Como escolher um modelo](./choosing-models.md).
 
 Modelos grátis (terminados em `:free`) não custam nada, mas têm limites por minuto e por dia. Veja [Limites, esperas e novas tentativas](./openrouter-limits.md).
 

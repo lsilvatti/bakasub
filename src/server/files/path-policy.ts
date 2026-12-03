@@ -95,7 +95,7 @@ function extractPaths(channel: InvokeChannel, payload: unknown): ExtractedPaths 
 }
 
 /**
- * Enforces `BAKASUB_MEDIA_DIRS` confinement for every operation that accepts filesystem paths
+ * Enforces media volume confinement for every operation that accepts filesystem paths
  * over HTTP, reusing `VolumeRoots.resolve` (`realpath`, no `..`, no symlinks leaving roots).
  */
 export async function assertAllowedPaths(

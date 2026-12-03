@@ -26,13 +26,13 @@ Quantas requisições um arquivo usa? Mais ou menos uma a cada 40 falas que não
 
 Para ir mais rápido, o BakaSub divide o arquivo em partes e traduz várias ao mesmo tempo. Cada parte segue em ordem, com o contexto das falas anteriores. Os cortes ficam nas pausas entre falas, onde o contexto pesa menos. O custo é o mesmo, porque as falas e o número de requisições não mudam.
 
-O BakaSub reduz o paralelismo sozinho se o provedor pedir para diminuir o ritmo. Faz o mesmo se o saldo reservado do OpenRouter não der para tantas requisições. Depois, volta a acelerar.
+O BakaSub reduz o paralelismo sozinho se o provedor pedir para diminuir o ritmo. Faz o mesmo se o seu saldo no OpenRouter não cobrir tantas requisições ao mesmo tempo. Depois, volta a acelerar.
 
 Falas já traduzidas nunca se perdem. Elas são salvas durante a tarefa. Tentar de novo uma tarefa que falhou continua de onde parou e não paga por elas outra vez.
 
 ## Quando uma tarefa para
 
-- **O limite diário dos modelos grátis acabou**: espere até 00:00 UTC e tente a tarefa de novo. Você também pode usar um modelo pago ou adicionar créditos. A partir de US$ 10, os modelos grátis permitem 1000 requisições por dia.
+- **O limite diário dos modelos grátis acabou**: espere até 00:00 UTC e tente a tarefa de novo. Você também pode usar um modelo pago ou adicionar créditos.
 - **O modelo está indisponível no momento**: o provedor continuou falhando depois de todas as tentativas. Tente mais tarde ou escolha outro modelo.
 - **Seus créditos do OpenRouter acabaram**: adicione créditos e tente a tarefa de novo.
 
@@ -40,21 +40,19 @@ Falas já traduzidas nunca se perdem. Elas são salvas durante a tarefa. Tentar 
 
 Em **Configurações → Avançado** você pode mudar como o BakaSub espaça e repete as requisições. Os valores padrão seguem os limites do OpenRouter. Mude só se tiver um motivo.
 
-Primeiro vêm as configurações que valem para todo modelo. Depois, modelos pagos e modelos grátis, cada um no seu grupo.
+| Grupo                | Configuração                                        | Padrão     | Quando mudar                                                                 |
+| -------------------- | --------------------------------------------------- | ---------- | ---------------------------------------------------------------------------- |
+| Tarefas              | Requisições em paralelo por arquivo                 | 4          | 1 traduz em sequência; acima de 4, mais cortes no arquivo                    |
+| Tentativas e esperas | Tentativas quando pedem para diminuir o ritmo       | 5          | aumente para modelos grátis muito concorridos                                |
+| Tentativas e esperas | Tentativas após erros                               | 3          | aumente se a conexão for instável                                            |
+| Tentativas e esperas | Primeira espera / maior espera entre tentativas     | 1 s / 30 s | aumente se a conexão for instável                                            |
+| Tentativas e esperas | Rodadas extras para uma parte do arquivo que falhou | 2          | use 0 para falhar na hora em vez de esperar minutos                          |
+| Modelos pagos        | Requisições simultâneas                             | 8          | diminua se um provedor vive pedindo para diminuir o ritmo ou o saldo é baixo |
+| Modelos pagos        | Requisições por minuto                              | sem limite | defina um valor se um provedor vive pedindo para diminuir o ritmo            |
+| Modelos grátis       | Patamar dos modelos grátis                          | automático | defina à mão só se a detecção automática estiver errada                      |
+| Modelos grátis       | Requisições simultâneas                             | 3          | acima de 3 só gera esperas pelo limite de 20 por minuto                      |
+| Modelos grátis       | Requisições por minuto                              | 20         | diminua se usar a mesma conta do OpenRouter em outros apps ao mesmo tempo    |
 
-| Grupo                | Configuração                                        | Padrão     | Quando mudar                                                              |
-| -------------------- | --------------------------------------------------- | ---------- | ------------------------------------------------------------------------- |
-| Tarefas              | Requisições em paralelo por arquivo                 | 4          | 1 traduz em sequência; acima de 4, mais cortes no arquivo                 |
-| Tentativas e esperas | Tentativas quando pedem para diminuir o ritmo       | 5          | aumente para modelos grátis muito concorridos                             |
-| Tentativas e esperas | Tentativas após erros                               | 3          | aumente se a conexão for instável                                         |
-| Tentativas e esperas | Primeira espera / maior espera entre tentativas     | 1 s / 30 s | aumente se a conexão for instável                                         |
-| Tentativas e esperas | Rodadas extras para uma parte do arquivo que falhou | 2          | use 0 para falhar na hora em vez de esperar minutos                       |
-| Modelos pagos        | Requisições simultâneas                             | 8          | diminua se o provedor vive pedindo calma ou se o seu saldo é baixo        |
-| Modelos pagos        | Requisições por minuto                              | sem limite | defina um valor se um provedor vive pedindo para diminuir o ritmo         |
-| Modelos grátis       | Patamar dos modelos grátis                          | automático | defina à mão só se a detecção automática estiver errada                   |
-| Modelos grátis       | Requisições simultâneas                             | 3          | acima de 3 só gera esperas pelo limite de 20 por minuto                   |
-| Modelos grátis       | Requisições por minuto                              | 20         | diminua se usar a mesma conta do OpenRouter em outros apps ao mesmo tempo |
-
-As três configurações de requisições em paralelo e simultâneas mostram a faixa recomendada e avisam quando o valor sai dela.
+Valores fora da faixa recomendada mostram um aviso, mas são aceitos.
 
 **Restaurar padrões** volta todos os valores.

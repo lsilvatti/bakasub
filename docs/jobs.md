@@ -27,16 +27,21 @@ A `pipeline` whose source is an **external subtitle** (a file from disk or an Op
 
 ### Pipeline output mode (`options.outputMode`)
 
-| `outputMode`    | Steps after `translate` | Result                                                                                                                    |
-| --------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `mux` (default) | `mux`                   | `<base>.<targetLang>.mkv`                                                                                                 |
-| `subtitle`      | `write`                 | `<base>.<targetLang>.<ext>` next to the video (or in `outputDir`); the MKV is never read again, no remux free-space check |
-| `both`          | `write` → `mux`         | both files                                                                                                                |
+| `outputMode`    | Steps after `translate` | Result                                                                                                |
+| --------------- | ----------------------- | ----------------------------------------------------------------------------------------------------- |
+| `mux` (default) | `mux`                   | the source MKV itself, replaced (an MP4 source: `<base>.mkv` next to it)                              |
+| `subtitle`      | `write`                 | `<base>.<targetLang>.<ext>` next to the video; the MKV is never read again, no remux free-space check |
+| `both`          | `write` → `mux`         | both files                                                                                            |
 
 - The subtitle name is `<video base>.<BCP-47 language>.<ext>` (`Episode.mkv` → `Episode.pt-BR.ass`), the convention players use to auto-load external subtitles. `JobResult.subtitle` carries its path (also the first entry of `outputs`).
 - **Compatibility**: `options.alsoWriteSubtitle` (old requests) is deprecated: when `outputMode` is absent, `true` → `both`, `false`/absent → `mux`; an explicit `outputMode` wins. New specs store `outputMode`; specs persisted before it (only `alsoWriteSubtitle`) keep working: `planFor` reads them through `pipelineOutputMode`, so queued/failed jobs resume with the same steps. The renderer's default stays `mux` (the last choice is remembered in Settings by the UI).
 - `jobs:retry`/cancel need no special case: `write` is never reused from a previous attempt, and `subtitle` mode has no step that touches the MKV. Cancel removes the `.partial` and leaves the source and any finished output alone.
-- **Name collisions** (`extract`, `translate`, `pipeline` subtitle): ` (2)`, ` (3)`… by default; `options.overwrite: true` replaces the existing file (atomic rename), except when the target is the job's own source file. The remuxed `.mkv` always gets a unique name.
+- **Where outputs go**: always next to the source (`spec.outputDir` = the source folder). Requests no longer carry `outputDir` or `options.overwrite`; Zod strips them if an old client sends them, and the `overwrite` of persisted specs is ignored.
+- **Name collisions** (`extract`, `translate`, `pipeline` subtitle): a file with the same name is replaced (atomic rename). The only exception is the job's own source file, which gets ` (2)` instead (`resolveOutputPath`).
+- **The video is replaced in place** (`mux` step): `mkvmerge` writes `.<name>.bakasub-partial.mkv` next to the source, which is renamed over it only on success. An MP4 cannot be replaced by an MKV of the same name: it gets `<base>.mkv` next to it and the MP4 stays. Jobs created before this rule wrote a separate `<base>.<lang>.mkv`; their line retry (`patch.previous.mkv`) and retranslation (`replace.mkv`) still replace that file.
+- **Replacing a file** (`media/replace-file.ts`, used by `write` and `mux`): `rename` over the target, retried while it is locked (`EBUSY` everywhere; `EPERM`/`EACCES` on Windows, where a player, the antivirus or the indexer may hold it), about 7 s in all on Windows. Still locked → `FILE_IN_USE`; a permission error outside Windows → `OUTPUT_NOT_WRITABLE`. The `.partial` is deleted and the target is untouched in both cases.
+- **Same file, several jobs**: the mux runs under an in-process lock per target path (`jobs/path-lock.ts`), so two jobs on one MKV (two languages, a translation and a mux) take turns and the second starts from the file the first wrote.
+- **No duplicate track**: when the target is the source, the mux step probes it again (the probe artifact may be stale after a retry) and drops the subtitle tracks named `<Language> (BakaSub)` in the target language (`--subtitle-tracks !ids`), so a retry or a new translation replaces the earlier one. The `probe` step refuses a pipeline whose `trackId` is that BakaSub track (`INVALID_INPUT`): with `keepOriginalSubtitles: false` the original track is gone from the file and the ids have moved. A `mux` job (subtitle files chosen by hand) drops nothing: muxing the same file twice keeps both tracks, and the single Mux screen says so when the video already has a subtitle in that language.
 - `extract` naming: `options.naming` (`player` | `track`); default `player` with a single track, `track` with several (batch: `options.extractNaming`, applied per item). Specs persisted without `naming` behave as `track`.
 
 A video is `.mkv` or `.mp4` (`MEDIA_EXTENSIONS`). Every video written is `.mkv`; see [MP4 sources](#mp4-sources).
@@ -48,7 +53,7 @@ Steps (`steps/*.step.ts`) are shared by every kind (`plan.ts`):
 - **preflight**: token/cost estimate and coverage; may stop the job in `awaiting-confirmation` (see [`preflight.md`](./preflight.md)).
 - **translate**: decode → parse → [cleanup](#subtitle-cleanup-cleanup) when asked → `translateDocument` (see [`llm.md`](./llm.md)) → `serializeRepaired` → UTF-8 (BOM if the source had one). `sourceLang`: job option, else filename suffix (`ep01.en.srt`), else the track language.
 - **validate** (mux): each subtitle must parse; nothing is repaired. Failure → `INVALID_SUBTITLE` before touching the MKV.
-- **write**: publishes work-dir files into the output dir (unique name, atomic copy).
+- **write**: publishes work-dir files next to the source (atomic copy; replaces a file of the same name, never the source).
 - **mux**: `mkvmerge` keeps every original track and attachment (fonts); the new track gets `--language`, `--track-name` (`<Language> (BakaSub)` in the pipeline) and the default flag; with `setDefault` the original subtitle tracks lose theirs; `keepOriginalSubtitles: false` → `--no-subtitles`.
 
 ### Subtitle cleanup (`cleanup`)
@@ -64,7 +69,7 @@ Steps (`steps/*.step.ts`) are shared by every kind (`plan.ts`):
 
 ## Outputs never corrupt anything
 
-- The source is never overwritten. Name collisions get ` (2)`, ` (3)`… (unless `overwrite` is requested for a subtitle output).
+- A subtitle output never overwrites the source; a muxed MKV replaces it only once the new file is complete.
 - Every final file is written as `.<name>.bakasub-partial.<ext>` in the destination directory and renamed only on success (atomic on the same filesystem); failures and cancellation delete it.
 - Free space is checked before mux (`source + subtitles × 1.05`, `DISK_FULL`) and before extraction (100 MB in the work dir).
 
@@ -92,7 +97,7 @@ queued → running(step) → [awaiting-confirmation] → completed | completed-w
 ```
 
 - `awaiting-confirmation`: the preflight is waiting for the user ([`preflight.md`](./preflight.md)); not running, the slot is free, survives restarts; `jobs:confirm` re-queues it, `jobs:cancel` discards it.
-- **Warnings** (`JobResult.warnings`, `JobWarning`): the Main records a code and its data (`free-quota`, `media-not-sent`, `auto-fixed`, `output-mode`, `mp4-extracted`, `mp4-originals`, `tool`) and the renderer words them (`lib/job-warnings.ts`), dropping repeats. `tool` carries mkvtoolnix's own message, shown in the tool's language. Jobs saved earlier hold plain sentences, which are shown as they are; `spec.mediaUnavailable` follows the same rule (error code now, sentence before).
+- **Warnings** (`JobResult.warnings`, `JobWarning`): the Main records a code and its data (`free-quota`, `media-not-sent`, `auto-fixed`, `output-mode`, `mp4-extracted`, `mp4-originals`, `tool`) and the renderer words them (`lib/job-warnings.ts`), dropping repeats. `tool` carries mkvtoolnix's own message, shown in the tool's language. Older jobs hold plain sentences instead of codes, which are shown as they are; `spec.mediaUnavailable` follows the same rule.
 - `completed-with-warnings`: translation left lines untranslated (`result.failedLines`: `cueId`, `reason`, and the source `excerpt` + `location` (line, start/end ms) built with `analyzeCoverage`, so the UI lists which lines stayed in the original language) or mkvtoolnix reported warnings (`result.warnings`). The term consistency report (`result.consistency`, see [`llm.md`](./llm.md#term-consistency-pass-qualityterm-consistencyts)) is informational and never changes the status; `jobs:dismiss-consistency` only sets `result.consistencyDismissed` on a terminal job that has one.
 - **Show in folder** (`jobs:reveal`): the Main reads `result.outputs` of the job itself (the renderer sends only the job id, never a path) and calls `shell.showItemInFolder` on one existing file per folder (`jobs/reveal-outputs.ts`), so MKV + subtitle in the same folder open it once. Outputs deleted or moved come back in `missing` and the UI shows a toast naming them. The button is secondary and appears on every finished job with outputs (translate, extract and mux, in the wizard and in the queue).
 - `failed`: `error = { code, message }` (`AppError` code, or `INTERNAL` for bugs) and `step` = where it stopped. The work dir is kept.
@@ -148,7 +153,7 @@ translate (scope) → merge into base → write / mux replace the previous outpu
 
 ## Paths and security
 
-Paths only come from the native dialogs (`dialog:open-files`, `dialog:choose-output-dir`) or drag & drop (`window.api.files.pathFor(file)` = `webUtils.getPathForFile`); in the server version, from the volume browser, checked against `BAKASUB_MEDIA_DIRS` ([server.md](./server.md#web-ui)). Main revalidates every path in `jobs:create` / `media:probe` (`media/path-guard.ts`): absolute, resolved symlinks, regular file, extension allowlist (`.mkv .mp4` / `.srt .ass .ssa .vtt`) checked on both the given and the real path, readable, subtitles ≤ 50 MB; output dirs must be writable directories. Errors: `INVALID_PATH` with a stable reason (`relative`, `not-found`, `not-a-file`, `extension`, `too-large`, `not-writable`…).
+Paths only come from the native dialogs (`dialog:open-files`, `dialog:open-folder`) or drag & drop (`window.api.files.pathFor(file)` = `webUtils.getPathForFile`); in the server version, from the volume browser, checked against the mounted media volumes ([server.md](./server.md#web-ui)). Main revalidates every path in `jobs:create` / `media:probe` (`media/path-guard.ts`): absolute, resolved symlinks, regular file, extension allowlist (`.mkv .mp4` / `.srt .ass .ssa .vtt`) checked on both the given and the real path, readable, subtitles ≤ 50 MB. The source's folder must be writable, since outputs go there: otherwise `jobs:create` fails with `OUTPUT_NOT_WRITABLE` (a read-only volume in Docker, for example). Other errors: `INVALID_PATH` with a stable reason (`relative`, `not-found`, `not-a-file`, `extension`, `too-large`…).
 
 ## Batch mode (`src/main/batch/`)
 
@@ -175,9 +180,9 @@ dialog:open-folder | dialog:open-files (multiple) | drag & drop
   3. More than one candidate video (two files with the same base name or the same episode) is **ambiguous**: never resolved here, the subtitle goes to `unmatchedSubtitles` for the UI to place. A subtitle beyond the 32nd of a video also lands there.
   - Language comes from the filename suffix (`.pt-BR`, `.en`), `und` without one; the user edits it before `create`. `und` is a valid language for the mux job.
   - `batches:create` takes `items: { video, subtitles: { path, language, name?, default? }[] }[]` plus the batch-level `options` (`setDefault`, `keepOriginalSubtitles`; `alsoWriteSubtitle`, `outputMode` and `extractNaming` are ignored). Every item is resolved before the transaction (same `resolveJobSpec` as the single mux job); a bad item, a repeated video, an item of the wrong shape for the kind, or `groups` → `INVALID_INPUT` (`item N: …`). Subtitle parsing is validated in the job (`validate` step, `INVALID_SUBTITLE`), as in the single mux. Preset/model/language/notes/media settings do not apply.
-  - Output `<base>.<lang>.mkv` (first subtitle's language) next to the source, mirrored under `outputDir` for a folder batch; collisions get ` (2)`. FIFO, cancel and remove behave as in the other kinds.
-- **Output options** (`batches:create` `options`): `outputMode` (`pipeline`, default `mux`; `alsoWriteSubtitle` is the deprecated alias), `extractNaming` (`extract`), `overwrite` (`extract`/`translate`/`pipeline` subtitles); all forwarded to every item's job.
-- **Output**: without `outputDir`, next to each source. With `outputDir` and a folder batch, the relative structure is **mirrored** (subfolders created on demand); items must be inside the batch folder. Loose-file batches with `outputDir` are flat; name collisions get ` (2)`.
+  - Output: the source MKV itself, replaced (an MP4: `<base>.mkv` next to it). FIFO, cancel and remove behave as in the other kinds.
+- **Output options** (`batches:create` `options`): `outputMode` (`pipeline`, default `mux`; `alsoWriteSubtitle` is the deprecated alias) and `extractNaming` (`extract`); both forwarded to every item's job.
+- **Output**: always next to each source, replacing a file of the same name (see [Name collisions](#pipeline-output-mode-optionsoutputmode)).
 - **Order**: jobs keep the plan order in the FIFO queue (staggered `created_at`).
 - **State**: `Batch.counts` per job status, `total`, `state: active | finished`.
 - **Cancel**: queued jobs first (so the queue cannot pick the next item of the same batch), then running ones.

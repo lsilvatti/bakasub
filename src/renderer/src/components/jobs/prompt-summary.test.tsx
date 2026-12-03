@@ -23,7 +23,7 @@ describe('PromptSummary', () => {
     expect(screen.getByText('TMDB details')).toBeTruthy()
     expect(screen.getByText('Episode synopsis')).toBeTruthy()
     expect(screen.queryByText('Your notes')).toBeNull()
-    expect(screen.getByText('System prompt: 1,234 tokens, repeated in every request')).toBeTruthy()
+    expect(screen.getByText('Instructions: 1,234 tokens, sent with every request')).toBeTruthy()
     expect(screen.getByText(/Title: Gurren Lagann/)).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
   })
@@ -46,7 +46,7 @@ describe('PromptSummary', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       'The TMDB details could not be fetched and will not be sent. Could not reach the server. Check your internet connection and try again.'
     )
-    expect(screen.getByText('No media context')).toBeTruthy()
+    expect(screen.getByText('No TMDB details')).toBeTruthy()
     expect(screen.getByText('No glossary')).toBeTruthy()
   })
 
@@ -66,7 +66,7 @@ describe('PromptSummary', () => {
   it('says so for jobs created before the prompt was recorded', () => {
     render(<PromptSummary prompt={null} />)
     expect(
-      screen.getByText('This job was created before BakaSub recorded the prompt.')
+      screen.getByText('This job was created before BakaSub recorded the instructions.')
     ).toBeTruthy()
   })
 })

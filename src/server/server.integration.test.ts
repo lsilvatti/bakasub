@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -51,10 +59,10 @@ async function readFrames(
 }
 
 describe('headless server', () => {
+  const masterKey = (): string => readFileSync(join(dir, 'config', 'master_key'), 'utf8').trim()
   let dir: string
   let server: RunningServer
   let cookie: string
-  let generatedToken: string
   let readKey: string
   const lines: string[] = []
 
@@ -79,18 +87,17 @@ describe('headless server', () => {
     mkdirSync(join(dir, 'media', 'Show'), { recursive: true })
     mkdirSync(join(dir, 'outside'), { recursive: true })
     mkdirSync(join(dir, 'web'))
+    mkdirSync(join(dir, 'config'))
     writeFileSync(join(dir, 'media', 'Show', 'ep01.mkv'), 'x')
     writeFileSync(join(dir, 'outside', 'secret.mkv'), 'x')
     writeFileSync(join(dir, 'outside', 'secret.srt'), '1\n00:00:01,000 --> 00:00:02,000\nhi\n')
     symlinkSync(join(dir, 'outside', 'secret.mkv'), join(dir, 'media', 'escape.mkv'))
     writeFileSync(join(dir, 'web', 'index.html'), '<!doctype html><div id="root"></div>')
     const config: ServerConfig = {
-      paths: serverPaths(join(dir, 'data'), resolve('drizzle')),
+      paths: serverPaths(join(dir, 'data'), join(dir, 'config'), resolve('drizzle')),
       host: '127.0.0.1',
       port: 0,
-      adminToken: null,
       trustProxy: [],
-      allowSidecarDownload: false,
       logLevel: 'info',
       mediaDirs: [join(dir, 'media'), join(dir, 'output-not-mounted')],
       webDir: join(dir, 'web')
@@ -100,26 +107,24 @@ describe('headless server', () => {
       version: '9.9.9',
       // System tools only, and none on the PATH: nothing is downloaded or found.
       env: {
-        BAKASUB_SIDECARS: 'system',
-        PATH: join(dir, 'empty'),
-        BAKASUB_MASTER_KEY: 'k'.repeat(32)
+        PATH: join(dir, 'empty')
       },
       stdout: (line) => void lines.push(line)
     })
-    const bootLine = lines
-      .map((l) => JSON.parse(l) as { msg: string })
-      .find((e) => e.msg.includes('initial web login token'))
-    expect(bootLine).toBeDefined()
-    generatedToken = bootLine!.msg.split(': ').at(-1)!
-    expect(generatedToken).toHaveLength(64)
-    // stdout only: a copy of /data (log file, export) must not carry the login token.
-    expect(readFileSync(config.paths.logFile, 'utf8')).not.toContain(generatedToken)
-    const login = await fetch(`${server.url}/api/auth/login`, {
+    expect(lines.join('')).toContain('web access not set up')
+    // Until setup, the UI answers nothing but the public routes.
+    const blocked = await fetch(`${server.url}/api/invoke/jobs:list`, { method: 'POST' })
+    expect(blocked.status).toBe(401)
+    const login = await fetch(`${server.url}/api/auth/setup`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token: generatedToken })
+      body: JSON.stringify({ method: 'forms', username: 'admin', password: 'password123' })
     })
     expect(login.status).toBe(200)
+    const authFile = readFileSync(join(dir, 'config', 'auth.json'), 'utf8')
+    expect(authFile).not.toContain('password123')
+    if (process.platform !== 'win32')
+      expect(statSync(join(dir, 'config', 'auth.json')).mode & 0o777).toBe(0o600)
     const setCookie = login.headers.get('set-cookie') ?? ''
     expect(setCookie).toContain('HttpOnly')
     expect(setCookie).toContain('SameSite=Lax')
@@ -142,7 +147,7 @@ describe('headless server', () => {
     expect(status).toBe(200)
     expect(info).toMatchObject({ ok: true, data: { version: '9.9.9', isDev: false } })
 
-    // The vault is keyed by BAKASUB_MASTER_KEY, not stored raw.
+    // The vault is keyed by the generated config/master_key, not stored raw.
     const [, key] = await invoke('settings:api-key-status')
     expect(key).toEqual({ ok: true, data: { present: false, protection: 'os' } })
 
@@ -250,7 +255,7 @@ describe('headless server', () => {
     expect(logsRes.headers.get('content-disposition')).toContain('bakasub-logs-')
     const logText = await logsRes.text()
     expect(logText).toContain('database ready at')
-    expect(logText).not.toContain('k'.repeat(32))
+    expect(logText).not.toContain(masterKey())
     expect(logText).not.toContain(readKey)
   })
 
@@ -274,8 +279,6 @@ describe('headless server', () => {
       selection: [episode, join(dir, 'data', 'bakasub.db'), '/etc/passwd']
     })
     expect(picked).toEqual({ ok: true, data: { paths: [episode] } })
-    const [, cancelled] = await invoke('dialog:choose-output-dir')
-    expect(cancelled).toEqual({ ok: true, data: { path: null } })
     const [status, outside] = await invoke('dialog:open-folder', { selection: dir })
     expect(status).toBe(422)
     expect(outside).toMatchObject({ ok: false, error: { code: 'INVALID_PATH' } })
@@ -289,7 +292,7 @@ describe('headless server', () => {
     expect(download).toMatchObject({ ok: false, error: { code: 'UPDATE_UNSUPPORTED' } })
   })
 
-  it('rejects paths outside BAKASUB_MEDIA_DIRS and symlinks escaping roots on all channels', async () => {
+  it('rejects paths outside the media volumes and symlinks escaping roots on all channels', async () => {
     const outsideMkv = join(dir, 'outside', 'secret.mkv')
     const outsideSrt = join(dir, 'outside', 'secret.srt')
     const escapeSymlink = join(dir, 'media', 'escape.mkv')
@@ -301,10 +304,6 @@ describe('headless server', () => {
       ['files:inspect', { path: outsideSrt }],
       ['jobs:create', { kind: 'extract', source: outsideMkv, trackIds: [0] }],
       ['jobs:create', { kind: 'extract', source: escapeSymlink, trackIds: [0] }],
-      [
-        'jobs:create',
-        { kind: 'extract', source: inRootMkv, outputDir: join(dir, 'outside'), trackIds: [0] }
-      ],
       ['jobs:create', { kind: 'pipeline', source: inRootMkv, subtitle: { path: outsideSrt } }],
       ['jobs:start-preview', { kind: 'extract', source: outsideMkv, trackIds: [0] }],
       ['batches:plan', { kind: 'extract', source: { type: 'folder', path: join(dir, 'outside') } }],
@@ -401,38 +400,35 @@ describe('headless server', () => {
     const file = readFileSync(join(dir, 'data', 'logs', 'main.log'), 'utf8')
     expect(file).toContain('"msg":"database ready at')
     // The master key never reaches a log line.
-    expect(lines.join('')).not.toContain('k'.repeat(32))
+    expect(lines.join('')).not.toContain(masterKey())
   })
 
-  it('reuses the stored admin token on subsequent boots without logging it again', async () => {
+  it('keeps the access settings and the session after a restart', async () => {
     await server.close()
     const rebootLines: string[] = []
     server = await bootServer({
       config: {
-        paths: serverPaths(join(dir, 'data'), resolve('drizzle')),
+        paths: serverPaths(join(dir, 'data'), join(dir, 'config'), resolve('drizzle')),
         host: '127.0.0.1',
         port: 0,
-        adminToken: null,
         trustProxy: [],
-        allowSidecarDownload: false,
         logLevel: 'info',
         mediaDirs: [join(dir, 'media')],
         webDir: join(dir, 'web')
       },
       version: '9.9.9',
       env: {
-        BAKASUB_SIDECARS: 'system',
-        PATH: join(dir, 'empty'),
-        BAKASUB_MASTER_KEY: 'k'.repeat(32)
+        PATH: join(dir, 'empty')
       },
       stdout: (line) => void rebootLines.push(line)
     })
-    expect(rebootLines.join('')).not.toContain(generatedToken)
-    expect(rebootLines.join('')).toContain('admin token loaded from vault')
+    expect(rebootLines.join('')).toContain('web access: forms')
+    const [status] = await invoke('jobs:list')
+    expect(status).toBe(200)
     const login = await fetch(`${server.url}/api/auth/login`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token: generatedToken })
+      body: JSON.stringify({ username: 'admin', password: 'password123' })
     })
     expect(login.status).toBe(200)
   })

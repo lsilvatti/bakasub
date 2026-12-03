@@ -19,7 +19,7 @@ const outside = (): AppError => new AppError('INVALID_PATH', 'outside-roots')
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 
 /**
- * The folders the web UI may browse and pick from (`BAKASUB_MEDIA_DIRS`, e.g. `/media` and
+ * The folders the web UI may browse and pick from (the volumes mounted into the container, e.g. `/media` and
  * `/output`). Every path is resolved with `realpath` before the check, so `..` segments and
  * symlinks that point outside the roots are refused, not followed.
  */

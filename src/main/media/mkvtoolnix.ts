@@ -32,6 +32,8 @@ export interface MuxPlan {
   readonly subtitles: readonly MuxSubtitle[]
   /** Ids das legendas da origem (para tirar o `default` delas). */
   readonly sourceSubtitleTrackIds: readonly number[]
+  /** Legendas da origem que não passam para a saída (tradução anterior do BakaSub). */
+  readonly dropSubtitleTrackIds?: readonly number[]
   readonly setDefault: boolean
   readonly keepOriginalSubtitles: boolean
 }
@@ -43,8 +45,12 @@ export interface MuxPlan {
 export function buildMuxArgs(p: MuxPlan): string[] {
   const args = ['--gui-mode', '-o', p.output]
   if (!p.keepOriginalSubtitles) args.push('--no-subtitles')
-  else if (p.setDefault)
-    for (const id of p.sourceSubtitleTrackIds) args.push('--default-track-flag', `${id}:no`)
+  else {
+    if (p.dropSubtitleTrackIds?.length)
+      args.push('--subtitle-tracks', `!${p.dropSubtitleTrackIds.join(',')}`)
+    if (p.setDefault)
+      for (const id of p.sourceSubtitleTrackIds) args.push('--default-track-flag', `${id}:no`)
+  }
   args.push(p.source)
   for (const s of p.subtitles)
     args.push(

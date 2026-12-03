@@ -1,16 +1,19 @@
-import { rename, unlink } from 'node:fs/promises'
+import { unlink } from 'node:fs/promises'
 import { AppError } from '../../errors'
 import { languageName } from '../../llm/prompt-builder'
-import { outputNames, uniquePath } from '../../media/naming'
+import { outputNames } from '../../media/naming'
 import { ensureFreeSpace } from '../../media/path-guard'
+import { replaceFile } from '../../media/replace-file'
 import type { MuxSubtitle } from '../../media/mkvtoolnix'
+import { bakasubTrackName } from '../bakasub-track'
+import { withPathLock } from '../path-lock'
 import type { Step } from '../step-context'
 
 const SPACE_MARGIN = 1.05
 
 /**
- * MKV novo ao lado (nunca sobrescreve a origem), gravado em `.partial` e renomeado no fim. Numa
- * nova tentativa de falas, o `.partial` substitui o MKV que o próprio job gerou antes.
+ * Junta as legendas ao vídeo e substitui o MKV de origem (troca atômica: `.partial` + rename). Uma
+ * nova tentativa de falas ou nova tradução troca a faixa do BakaSub naquele idioma.
  */
 export const muxStep: Step = async (ctx) => {
   const { spec } = ctx
@@ -25,7 +28,7 @@ export const muxStep: Step = async (ctx) => {
       {
         path: t.file.path,
         language: lang,
-        name: `${languageName(lang)} (BakaSub)`,
+        name: bakasubTrackName(lang),
         default: spec.setDefault
       }
     ]
@@ -52,36 +55,50 @@ export const muxStep: Step = async (ctx) => {
     subtitleBytes = spec.subtitles.reduce((n, s) => n + s.size, 0)
   } else throw new AppError('INVALID_INPUT', `mux step in a ${spec.kind} job`)
 
-  // Nova tentativa de falas ou nova tradução sem o cache: o MKV gerado antes é substituído no lugar
-  // (rename atômico no fim).
+  // O vídeo é substituído no lugar (de MP4, vira `<base>.mkv` ao lado): gravado em `.partial` e
+  // renomeado por cima só no fim. O lock garante que dois jobs no mesmo arquivo não se atropelem.
+  // Um job de antes desta regra gravou um MKV à parte: a nova tentativa ou retradução dele
+  // substitui esse arquivo, como antes.
   const previous =
     spec.kind === 'pipeline'
       ? (ctx.artifacts.patch?.previous.mkv ?? ctx.artifacts.replace?.mkv)
       : undefined
-  const final =
-    previous && previous !== spec.source
-      ? previous
-      : await uniquePath(spec.outputDir, outputNames.muxed(spec.source, lang))
-  const partial = outputNames.partial(final)
-  await ensureFreeSpace(spec.outputDir, Math.ceil((spec.sourceSize + subtitleBytes) * SPACE_MARGIN))
-
-  try {
-    const { warnings } = await ctx.deps.mkv.mux(
-      {
-        source: spec.source,
-        output: partial,
-        subtitles,
-        sourceSubtitleTrackIds: (ctx.artifacts.probe?.tracks ?? []).map((t) => t.id),
-        setDefault: spec.setDefault,
-        keepOriginalSubtitles: spec.keepOriginalSubtitles
-      },
-      { signal: ctx.signal, onProgress: (f) => ctx.progress({ stepFraction: f }) }
+  const final = previous ?? outputNames.muxed(spec.source)
+  await withPathLock(final, async () => {
+    const partial = outputNames.partial(final)
+    await ensureFreeSpace(
+      spec.outputDir,
+      Math.ceil((spec.sourceSize + subtitleBytes) * SPACE_MARGIN)
     )
-    await rename(partial, final)
-    warnings.forEach((message) => ctx.warn({ code: 'tool', message }))
-    ctx.artifacts.mux = { output: final, warnings }
-  } catch (err) {
-    await unlink(partial).catch(() => undefined)
-    throw err
-  }
+    // Lido agora, e não no probe: outro job (ou uma tentativa anterior deste) pode já ter
+    // substituído o arquivo. Uma tradução anterior do BakaSub no mesmo idioma sai, não duplica.
+    const tracks =
+      final === spec.source
+        ? (await ctx.deps.mkv.probe(spec.source, ctx.signal)).subtitles
+        : (ctx.artifacts.probe?.tracks ?? [])
+    const stale =
+      spec.kind === 'pipeline'
+        ? tracks.filter((t) => t.name === bakasubTrackName(lang)).map((t) => t.id)
+        : []
+    try {
+      const { warnings } = await ctx.deps.mkv.mux(
+        {
+          source: spec.source,
+          output: partial,
+          subtitles,
+          sourceSubtitleTrackIds: tracks.map((t) => t.id).filter((id) => !stale.includes(id)),
+          dropSubtitleTrackIds: stale,
+          setDefault: spec.setDefault,
+          keepOriginalSubtitles: spec.keepOriginalSubtitles
+        },
+        { signal: ctx.signal, onProgress: (f) => ctx.progress({ stepFraction: f }) }
+      )
+      await replaceFile(partial, final)
+      warnings.forEach((message) => ctx.warn({ code: 'tool', message }))
+      ctx.artifacts.mux = { output: final, warnings }
+    } catch (err) {
+      await unlink(partial).catch(() => undefined)
+      throw err
+    }
+  })
 }

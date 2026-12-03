@@ -4,15 +4,20 @@ import { createEventBus } from '../../main/events/event-bus'
 import { OperationRegistry } from '../../main/operations'
 import { defineOperation } from '../../main/operations/operation'
 import { headlessFilePicker } from '../platform/headless-ports'
-import { AdminToken, fixedAdminToken, type AdminTokenSource } from './admin-token'
-import { AuthRateLimiter, SessionStore, timingSafeEqualText } from './auth'
+import { AuthRateLimiter, timingSafeEqualText, type AuthAccess } from './auth'
+import { memoryAccess } from './auth-test-support'
 import { createHttpServer } from './create-http-server'
+import { isLocalAddress } from './local-address'
+import { SignedSessions } from './session-token'
 
 const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
+/** `inject` comes from 127.0.0.1 by default, a local address. */
+const REMOTE = '203.0.113.7'
+const CREDENTIALS = { username: 'admin', password: 'password123' }
 
 function buildServer(
   opts: {
-    adminToken?: string | AdminTokenSource
+    access?: AuthAccess
     readKey?: string | null
     now?: () => number
     loginRateLimit?: { maxAttempts: number; windowMs: number }
@@ -26,10 +31,7 @@ function buildServer(
     log,
     context: () => ({ files: headlessFilePicker }),
     auth: {
-      adminToken:
-        typeof opts.adminToken === 'object'
-          ? opts.adminToken
-          : fixedAdminToken(opts.adminToken ?? 'admin-secret-token'),
+      access: opts.access ?? memoryAccess(),
       getReadApiKey: async () =>
         opts.readKey === undefined ? 'bsk_read_only_1234567890' : opts.readKey,
       now: opts.now,
@@ -60,18 +62,52 @@ describe('timingSafeEqualText', () => {
   })
 })
 
-describe('SessionStore & AuthRateLimiter', () => {
-  it('expires sessions after TTL and deletes on logout', () => {
+describe('SignedSessions, AuthRateLimiter and local addresses', () => {
+  it('expires, revokes and drops every session when the credentials change', () => {
     let time = 1_000
-    const store = new SessionStore({ ttlMs: 5_000, now: () => time })
-    const sid = store.create()
-    expect(store.verify(sid)).toBe(true)
+    let stamp = 'a'
+    const sessions = new SignedSessions(
+      { secret: () => 's'.repeat(32), stamp: () => stamp },
+      { ttlMs: 5_000, now: () => time }
+    )
+    const sid = sessions.issue()
+    expect(sessions.verify(sid)).toBe(true)
+    expect(sessions.verify(`${sid.slice(0, -2)}xx`)).toBe(false)
+    expect(sessions.verify('v1.zzzz.nonce')).toBe(false)
     time = 6_000
-    expect(store.verify(sid)).toBe(false)
+    expect(sessions.verify(sid)).toBe(false)
 
-    const sid2 = store.create()
-    store.delete(sid2)
-    expect(store.verify(sid2)).toBe(false)
+    const other = sessions.issue()
+    sessions.revoke(other)
+    expect(sessions.verify(other)).toBe(false)
+
+    const third = sessions.issue()
+    stamp = 'b'
+    expect(sessions.verify(third)).toBe(false)
+  })
+
+  it('treats loopback, private and link-local addresses as local', () => {
+    for (const ip of [
+      '127.0.0.1',
+      '10.1.2.3',
+      '172.20.0.1',
+      '192.168.1.10',
+      '::1',
+      'fd00::1',
+      'fe80::1',
+      '::ffff:192.168.0.2'
+    ])
+      expect(isLocalAddress(ip), ip).toBe(true)
+    for (const ip of [
+      '203.0.113.7',
+      '172.32.0.1',
+      '100.64.0.1',
+      '2001:db8::1',
+      '::ffff:8.8.8.8',
+      'nope',
+      undefined
+    ])
+      expect(isLocalAddress(ip), String(ip)).toBe(false)
   })
 
   it('rate-limits after maxAttempts and recovers after windowMs', () => {
@@ -94,7 +130,11 @@ describe('HTTP authentication, API keys, rate limit and Origin', () => {
     expect((await app.inject({ method: 'GET', url: '/healthz' })).statusCode).toBe(200)
     expect((await app.inject({ method: 'GET', url: '/api/auth/session' })).json()).toEqual({
       ok: true,
-      data: { authenticated: false }
+      data: {
+        authenticated: false,
+        setupRequired: false,
+        method: 'forms'
+      }
     })
 
     for (const req of [
@@ -161,19 +201,20 @@ describe('HTTP authentication, API keys, rate limit and Origin', () => {
   })
 
   it('creates an httpOnly SameSite cookie on login and revokes it on logout', async () => {
-    const app = buildServer({ adminToken: 'my-admin-token' })
+    const app = buildServer()
 
     const wrong = await app.inject({
       method: 'POST',
       url: '/api/auth/login',
-      payload: { token: 'nope' }
+      payload: { username: 'admin', password: 'nope' }
     })
     expect(wrong.statusCode).toBe(401)
+    expect(wrong.json()).toMatchObject({ ok: false, error: { code: 'INVALID_CREDENTIALS' } })
 
     const login = await app.inject({
       method: 'POST',
       url: '/api/auth/login',
-      payload: { token: 'my-admin-token' }
+      payload: CREDENTIALS
     })
     expect(login.statusCode).toBe(200)
     const setCookie = String(login.headers['set-cookie'])
@@ -184,7 +225,7 @@ describe('HTTP authentication, API keys, rate limit and Origin', () => {
     const cookie = sessionCookieFrom(login)
     expect(
       (await app.inject({ method: 'GET', url: '/api/auth/session', headers: { cookie } })).json()
-    ).toEqual({ ok: true, data: { authenticated: true } })
+    ).toMatchObject({ ok: true, data: { authenticated: true } })
 
     const invoke = await app.inject({
       method: 'POST',
@@ -214,21 +255,20 @@ describe('HTTP authentication, API keys, rate limit and Origin', () => {
 
   it('rate-limits brute-force login attempts with 429', async () => {
     const app = buildServer({
-      adminToken: 'real-token',
       loginRateLimit: { maxAttempts: 2, windowMs: 60_000 }
     })
     for (let i = 0; i < 2; i++) {
       const res = await app.inject({
         method: 'POST',
         url: '/api/auth/login',
-        payload: { token: 'wrong' }
+        payload: { username: 'admin', password: 'wrong' }
       })
       expect(res.statusCode).toBe(401)
     }
     const blocked = await app.inject({
       method: 'POST',
       url: '/api/auth/login',
-      payload: { token: 'real-token' }
+      payload: CREDENTIALS
     })
     expect(blocked.statusCode).toBe(429)
     expect(blocked.headers['retry-after']).toBeDefined()
@@ -237,13 +277,13 @@ describe('HTTP authentication, API keys, rate limit and Origin', () => {
   })
 
   it('accepts only same-origin browser requests and sends no CORS headers', async () => {
-    const app = buildServer({ adminToken: 'tok' })
+    const app = buildServer()
     const login = (origin: string): Promise<Awaited<ReturnType<FastifyInstance['inject']>>> =>
       app.inject({
         method: 'POST',
         url: '/api/auth/login',
         headers: { host: '127.0.0.1:8080', origin },
-        payload: { token: 'tok' }
+        payload: CREDENTIALS
       })
 
     const evil = await login('https://evil.example')
@@ -267,93 +307,188 @@ describe('HTTP authentication, API keys, rate limit and Origin', () => {
   })
 })
 
-describe('web login token routes', () => {
-  async function vaultToken(): Promise<AdminToken> {
-    const store = new Map<string, string>()
-    const { admin } = await AdminToken.open({
-      configured: null,
-      vault: {
-        get: async (k) => store.get(k) ?? null,
-        set: async (k, v) => void store.set(k, v)
-      },
-      onSecret: () => undefined
+async function signIn(app: FastifyInstance, body = CREDENTIALS): Promise<string> {
+  const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: body })
+  expect(res.statusCode).toBe(200)
+  return sessionCookieFrom(res)
+}
+
+const sessionOf = (
+  app: FastifyInstance,
+  cookie?: string,
+  remoteAddress = REMOTE
+): Promise<Record<string, unknown>> =>
+  app
+    .inject({
+      method: 'GET',
+      url: '/api/auth/session',
+      remoteAddress,
+      headers: cookie ? { cookie } : {}
     })
-    return admin
-  }
+    .then((r) => r.json().data)
 
-  async function signIn(app: FastifyInstance, token: string): Promise<string> {
-    const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { token } })
-    expect(res.statusCode).toBe(200)
-    return sessionCookieFrom(res)
-  }
+describe('first access setup', () => {
+  it('blocks the UI until setup, then opens it with method none', async () => {
+    const app = buildServer({ access: memoryAccess(null) })
+    expect(await sessionOf(app)).toEqual({
+      authenticated: false,
+      setupRequired: true,
+      method: null
+    })
+    expect((await app.inject({ method: 'POST', url: '/api/invoke/jobs:list' })).statusCode).toBe(
+      401
+    )
+    expect(
+      (await app.inject({ method: 'POST', url: '/api/auth/login', payload: CREDENTIALS }))
+        .statusCode
+    ).toBe(409)
 
-  it('shows the token to a signed-in admin only, never to the read-only key', async () => {
-    const admin = await vaultToken()
-    const app = buildServer({ adminToken: admin })
+    const setup = await app.inject({
+      method: 'POST',
+      url: '/api/auth/setup',
+      remoteAddress: REMOTE,
+      payload: { method: 'none' }
+    })
+    expect(setup.statusCode).toBe(200)
+    expect(setup.headers['set-cookie']).toBeUndefined()
+    expect(
+      (await app.inject({ method: 'POST', url: '/api/invoke/jobs:list', remoteAddress: REMOTE }))
+        .statusCode
+    ).toBe(200)
 
-    expect((await app.inject({ method: 'GET', url: '/api/auth/token' })).statusCode).toBe(401)
+    const again = await app.inject({
+      method: 'POST',
+      url: '/api/auth/setup',
+      payload: { method: 'none' }
+    })
+    expect(again.statusCode).toBe(409)
+    expect(again.json()).toMatchObject({ error: { code: 'SETUP_DONE' } })
+    await app.close()
+  })
+
+  it('creates the user with method forms and signs this browser in', async () => {
+    const access = memoryAccess(null)
+    const app = buildServer({ access })
+    const missing = await app.inject({
+      method: 'POST',
+      url: '/api/auth/setup',
+      payload: { method: 'forms', username: 'admin' }
+    })
+    expect(missing.statusCode).toBe(400)
+    const short = await app.inject({
+      method: 'POST',
+      url: '/api/auth/setup',
+      payload: { method: 'forms', username: 'admin', password: 'short' }
+    })
+    expect(short.statusCode).toBe(400)
+
+    const setup = await app.inject({
+      method: 'POST',
+      url: '/api/auth/setup',
+      remoteAddress: REMOTE,
+      payload: { method: 'forms', ...CREDENTIALS }
+    })
+    expect(setup.statusCode).toBe(200)
+    expect(setup.json().data).toMatchObject({
+      authenticated: true,
+      setupRequired: false,
+      method: 'forms'
+    })
+    expect(await sessionOf(app, sessionCookieFrom(setup))).toMatchObject({ authenticated: true })
+    expect(await sessionOf(app)).toMatchObject({ authenticated: false })
+    expect(await access.verify('admin', 'password123')).toBe(true)
+    await app.close()
+  })
+})
+
+describe('access settings', () => {
+  it('skips the sign-in for local addresses only when asked', async () => {
+    const app = buildServer({
+      access: memoryAccess({
+        method: 'forms',
+        required: 'disabledForLocalAddresses',
+        username: 'admin',
+        password: 'password123'
+      })
+    })
+    const call = (remoteAddress: string): Promise<number> =>
+      app
+        .inject({ method: 'POST', url: '/api/invoke/jobs:list', remoteAddress })
+        .then((r) => r.statusCode)
+    expect(await call('192.168.1.20')).toBe(200)
+    expect(await call('127.0.0.1')).toBe(200)
+    expect(await call(REMOTE)).toBe(401)
+    await app.close()
+  })
+
+  it('shows the settings to the UI only, never to the read-only key', async () => {
+    const app = buildServer()
+    expect((await app.inject({ method: 'GET', url: '/api/auth/config' })).statusCode).toBe(401)
     const withKey = await app.inject({
       method: 'GET',
-      url: '/api/auth/token',
+      url: '/api/auth/config',
       headers: { 'x-api-key': 'bsk_read_only_1234567890' }
     })
     expect(withKey.statusCode).toBe(403)
 
-    const cookie = await signIn(app, admin.current())
-    const res = await app.inject({ method: 'GET', url: '/api/auth/token', headers: { cookie } })
-    expect(res.statusCode).toBe(200)
+    const cookie = await signIn(app)
+    const res = await app.inject({ method: 'GET', url: '/api/auth/config', headers: { cookie } })
     expect(res.headers['cache-control']).toBe('no-store')
-    expect(res.json()).toEqual({ ok: true, data: { token: admin.current(), fixed: false } })
+    expect(res.json()).toEqual({
+      ok: true,
+      data: { method: 'forms', required: 'enabled', username: 'admin' }
+    })
     await app.close()
   })
 
-  it('rotates the token, signs out other browsers and keeps this one signed in', async () => {
-    const admin = await vaultToken()
-    const old = admin.current()
-    const app = buildServer({ adminToken: admin })
-    const mine = await signIn(app, old)
-    const other = await signIn(app, old)
+  it('changing the password signs out other browsers and keeps this one signed in', async () => {
+    const app = buildServer()
+    const mine = await signIn(app)
+    const other = await signIn(app)
 
     const res = await app.inject({
-      method: 'POST',
-      url: '/api/auth/token/rotate',
-      headers: { cookie: mine }
+      method: 'PUT',
+      url: '/api/auth/config',
+      headers: { cookie: mine },
+      payload: {
+        method: 'forms',
+        required: 'enabled',
+        username: 'admin',
+        password: 'new-password-1'
+      }
     })
     expect(res.statusCode).toBe(200)
-    const next = res.json().data.token as string
-    expect(next).not.toBe(old)
     const fresh = sessionCookieFrom(res)
+    expect(await sessionOf(app, other)).toMatchObject({ authenticated: false })
+    expect(await sessionOf(app, mine)).toMatchObject({ authenticated: false })
+    expect(await sessionOf(app, fresh)).toMatchObject({ authenticated: true })
 
-    const session = (cookie: string): Promise<unknown> =>
-      app
-        .inject({ method: 'GET', url: '/api/auth/session', headers: { cookie } })
-        .then((r) => r.json().data.authenticated)
-    expect(await session(other)).toBe(false)
-    expect(await session(mine)).toBe(false)
-    expect(await session(fresh)).toBe(true)
-
-    const withOld = await app.inject({
-      method: 'POST',
-      url: '/api/auth/login',
-      payload: { token: old }
-    })
-    expect(withOld.statusCode).toBe(401)
-    await signIn(app, next)
+    const old = await app.inject({ method: 'POST', url: '/api/auth/login', payload: CREDENTIALS })
+    expect(old.statusCode).toBe(401)
+    await signIn(app, { username: 'admin', password: 'new-password-1' })
     await app.close()
   })
 
-  it('refuses to rotate a token set by BAKASUB_ADMIN_TOKEN', async () => {
-    const app = buildServer({ adminToken: 'env-token' })
-    const cookie = await signIn(app, 'env-token')
-    const info = await app.inject({ method: 'GET', url: '/api/auth/token', headers: { cookie } })
-    expect(info.json().data).toEqual({ token: 'env-token', fixed: true })
-    const res = await app.inject({
-      method: 'POST',
-      url: '/api/auth/token/rotate',
-      headers: { cookie }
+  it('refuses a new user name without a password, and opens the UI with method none', async () => {
+    const app = buildServer()
+    const cookie = await signIn(app)
+    const renamed = await app.inject({
+      method: 'PUT',
+      url: '/api/auth/config',
+      headers: { cookie },
+      payload: { method: 'forms', required: 'enabled', username: 'someone' }
     })
-    expect(res.statusCode).toBe(403)
-    await signIn(app, 'env-token')
+    expect(renamed.statusCode).toBe(400)
+    expect(renamed.json()).toMatchObject({ error: { code: 'INVALID_INPUT' } })
+
+    const none = await app.inject({
+      method: 'PUT',
+      url: '/api/auth/config',
+      headers: { cookie },
+      payload: { method: 'none', required: 'enabled' }
+    })
+    expect(none.statusCode).toBe(200)
+    expect(await sessionOf(app)).toMatchObject({ authenticated: true, method: 'none' })
     await app.close()
   })
 })

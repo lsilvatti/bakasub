@@ -62,14 +62,13 @@ COPY drizzle ./drizzle
 
 ENV NODE_ENV=production \
     BAKASUB_HOST=0.0.0.0 \
-    BAKASUB_PORT=8080 \
-    BAKASUB_DATA_DIR=/data \
-    BAKASUB_SIDECARS=system
+    BAKASUB_PORT=8080
 
 # /data holds SQLite (WAL), logs and cache — mount on local disk, never NFS.
-# /config holds the vault master key, generated on first boot (master_key). Kept apart from
-# /data so a copy of the database alone reveals no saved API key.
-# Media roots (/media, /output) are configured via BAKASUB_MEDIA_DIRS (default: /media,/output).
+# /config holds the vault master key (master_key) and the web access settings (auth.json),
+# both generated on first boot. Kept apart from /data so a copy of the database alone reveals
+# no saved API key.
+# Every other folder mounted into the container (e.g. /media) is offered in the web UI.
 VOLUME ["/data", "/config"]
 
 EXPOSE 8080

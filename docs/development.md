@@ -39,7 +39,7 @@ Unpackaged runs (`!app.isPackaged`) also look different from the installed app (
 | `npm run build`                   | Typecheck + `electron-vite build`                                                                                                               |
 | `npm run build:server`            | Headless server bundle, `out/server/index.mjs` ([server.md](./server.md))                                                                       |
 | `npm run build:web`               | Renderer only, `out/renderer`, without the Electron main/preload (used by the Docker image)                                                     |
-| `npm run start:server`            | Run it (`BAKASUB_DATA_DIR`, default `/data`)                                                                                                    |
+| `npm run start:server`            | Run it (`/data`, `/config`; `-- --root <dir>` to put them under one folder)                                                                     |
 | `npm run dev:web`                 | Server version on this machine: backend rebuilt and restarted on change, renderer with HMR on `:5173` ([server.md](./server.md#run-it-locally)) |
 | `npm run dist:linux` / `dist:win` | Package on a native runner (used by CI)                                                                                                         |
 | `npm run build:win`               | Build the Windows installer from Linux (wine in Docker)                                                                                         |

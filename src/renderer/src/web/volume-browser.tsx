@@ -28,7 +28,7 @@ export function VolumeBrowserHost(): React.JSX.Element | null {
 
 /**
  * The web UI's stand-in for the native open dialogs: a browser of the folders mounted on the
- * server (`BAKASUB_MEDIA_DIRS`). The server lists only what lies inside them and checks the
+ * server (its mounted volumes). The server lists only what lies inside them and checks the
  * selection again when it arrives.
  */
 export function VolumeBrowser({
@@ -71,11 +71,9 @@ export function VolumeBrowser({
         : t(`volumes.title.${request.kind}`)
       : t(`volumes.title.${request.mode}`)
 
-  const readOnly = request.mode === 'output' && data?.path != null && !data.writable
-  const canChoose =
-    request.mode === 'files'
-      ? selected.length > 0
-      : data?.path != null && (request.mode === 'folder' || data.writable)
+  // Outputs are saved next to the source: a read-only folder would only fail later, at the job.
+  const readOnly = data?.path != null && !data.writable
+  const canChoose = request.mode === 'files' ? selected.length > 0 : data?.path != null
   const choose = (): void => {
     if (!canChoose) return
     finish(request.mode === 'files' ? selected : data!.path)
