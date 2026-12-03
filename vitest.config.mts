@@ -17,6 +17,8 @@ export default defineConfig({
     environment: 'node',
     include: ['src/**/*.test.{ts,tsx}'],
     clearMocks: true,
+    // Above the 5s `asyncUtilTimeout` of the DOM setup, so a slow lazy screen is not cut short.
+    testTimeout: 15000,
     setupFiles: ['src/renderer/src/test/setup-dom.ts']
   }
 })
