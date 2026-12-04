@@ -463,11 +463,182 @@ describe('headless server', () => {
       await invoke('integrations:set', { id: 'sonarr', enabled: false, url: '', apiKey: null })
       await invoke('integrations:set', { id: 'radarr', enabled: false, url: '', apiKey: null })
 
+      // Unknown Sonarr/Radarr artwork IDs must answer 404 with zero upstream calls.
+      const beforeArt = seenHeaders.length
+      const unknownArr = await fetch(`${server.url}/artwork/sonarr/999/poster`, {
+        headers: { cookie }
+      })
+      expect(unknownArr.status).toBe(404)
+      expect(seenHeaders).toHaveLength(beforeArt)
+
       expect(lines.join('')).not.toContain(snKey)
       expect(lines.join('')).not.toContain(rdKey)
       const mainLog = readFileSync(join(dir, 'data', 'logs', 'main.log'), 'utf8')
       expect(mainLog).not.toContain(snKey)
       expect(mainLog).not.toContain(rdKey)
+    } finally {
+      await new Promise<void>((resolveClose) => fakeArr.close(() => resolveClose()))
+    }
+  })
+
+  it('exposes Sonarr and Radarr subtitle discovery and coverage over HTTP', async () => {
+    const showDir = join(dir, 'media', 'Frieren', 'Season 01')
+    const movieDir = join(dir, 'media', 'Akira')
+    mkdirSync(showDir, { recursive: true })
+    mkdirSync(movieDir, { recursive: true })
+    writeFileSync(join(showDir, 'Frieren.S01E01.mkv'), '')
+    writeFileSync(join(showDir, 'Frieren.S01E01.pt-BR.ass'), '')
+    writeFileSync(join(movieDir, 'Akira.mkv'), '')
+    writeFileSync(join(movieDir, 'Akira.pt-BR.forced.srt'), '')
+
+    const fakeArr = createServer((req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      if (req.url === '/sonarr/api/v3/series') {
+        res.end(
+          JSON.stringify([
+            {
+              id: 12,
+              title: 'Frieren',
+              year: 2023,
+              path: '/remote/tv/Frieren',
+              status: 'continuing',
+              originalLanguage: { name: 'Japanese' }
+            }
+          ])
+        )
+        return
+      }
+      if (req.url === '/sonarr/api/v3/episode?seriesId=12') {
+        res.end(
+          JSON.stringify([
+            {
+              id: 501,
+              seriesId: 12,
+              episodeFileId: 101,
+              seasonNumber: 1,
+              episodeNumber: 1,
+              title: 'Journey',
+              hasFile: true
+            }
+          ])
+        )
+        return
+      }
+      if (req.url === '/sonarr/api/v3/episodefile?seriesId=12') {
+        res.end(
+          JSON.stringify([
+            {
+              id: 101,
+              seriesId: 12,
+              seasonNumber: 1,
+              path: '/remote/tv/Frieren/Season 01/Frieren.S01E01.mkv',
+              mediaInfo: { subtitles: 'eng', audioLanguages: 'jpn' }
+            }
+          ])
+        )
+        return
+      }
+      if (req.url === '/radarr/api/v3/movie') {
+        res.end(
+          JSON.stringify([
+            {
+              id: 77,
+              title: 'Akira',
+              year: 1988,
+              path: '/remote/movies/Akira',
+              hasFile: true,
+              movieFile: {
+                id: 301,
+                path: '/remote/movies/Akira/Akira.mkv',
+                mediaInfo: { subtitles: 'eng', audioLanguages: 'jpn' }
+              }
+            }
+          ])
+        )
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    await new Promise<void>((resolveReady) => fakeArr.listen(0, '127.0.0.1', () => resolveReady()))
+    const arrPort = (fakeArr.address() as AddressInfo).port
+
+    try {
+      await invoke('settings:update', { 'translation.defaultTargetLang': 'pt-BR' })
+      await invoke('integrations:set', {
+        id: 'sonarr',
+        enabled: true,
+        url: `http://127.0.0.1:${arrPort}/sonarr`,
+        apiKey: 'sn_lib_test_key_1234',
+        pathMappings: [{ from: '/remote/tv', to: join(dir, 'media') }]
+      })
+      await invoke('integrations:set', {
+        id: 'radarr',
+        enabled: true,
+        url: `http://127.0.0.1:${arrPort}/radarr`,
+        apiKey: 'rd_lib_test_key_5678',
+        pathMappings: [{ from: '/remote/movies', to: join(dir, 'media') }]
+      })
+
+      const [seriesDetailStatus, seriesDetailRes] = await invoke('library:sonarr-series-detail', {
+        seriesId: 12
+      })
+      expect(seriesDetailStatus).toBe(200)
+      expect(seriesDetailRes).toMatchObject({
+        ok: true,
+        data: {
+          targetLang: 'pt-BR',
+          coverage: { covered: 1, total: 1, missingFiles: 0, warningsCount: 0 },
+          episodes: [
+            {
+              id: 501,
+              covered: true,
+              fileMissing: false,
+              subtitles: [
+                { source: 'embedded', language: 'en', forced: false, sdh: false },
+                {
+                  source: 'external',
+                  language: 'pt-BR',
+                  forced: false,
+                  sdh: false,
+                  format: 'ass',
+                  path: join(showDir, 'Frieren.S01E01.pt-BR.ass')
+                }
+              ]
+            }
+          ]
+        }
+      })
+
+      const [movieDetailStatus, movieDetailRes] = await invoke('library:radarr-movie-detail', {
+        movieId: 77
+      })
+      expect(movieDetailStatus).toBe(200)
+      expect(movieDetailRes).toMatchObject({
+        ok: true,
+        data: {
+          targetLang: 'pt-BR',
+          coverage: {
+            state: 'ready',
+            covered: false, // Akira.pt-BR.forced.srt does NOT cover pt-BR
+            fileMissing: false,
+            subtitles: [
+              { source: 'embedded', language: 'en', forced: false, sdh: false },
+              {
+                source: 'external',
+                language: 'pt-BR',
+                forced: true,
+                sdh: false,
+                format: 'srt',
+                path: join(movieDir, 'Akira.pt-BR.forced.srt')
+              }
+            ]
+          }
+        }
+      })
+
+      await invoke('integrations:set', { id: 'sonarr', enabled: false, url: '', apiKey: null })
+      await invoke('integrations:set', { id: 'radarr', enabled: false, url: '', apiKey: null })
     } finally {
       await new Promise<void>((resolveClose) => fakeArr.close(() => resolveClose()))
     }

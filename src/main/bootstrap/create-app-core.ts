@@ -6,6 +6,11 @@ import { SecretsRepository } from '../database/repositories/secrets.repository'
 import type { EventBus } from '../events/event-bus'
 import { IntegrationsService } from '../integrations/integrations.service'
 import { ArrArtworkService } from '../integrations/arr-artwork'
+import {
+  RadarrLibraryService,
+  SonarrLibraryService,
+  subscribeLibraryJobInvalidation
+} from '../integrations/arr-library'
 import { BazarrClient } from '../integrations/bazarr-client'
 import { BazarrLibraryIndex } from '../integrations/bazarr-library'
 import { JellyfinClient } from '../integrations/jellyfin-client'
@@ -77,6 +82,8 @@ export interface AppCore {
   sonarr: SonarrClient
   radarr: RadarrClient
   arrArtwork: ArrArtworkService
+  sonarrLibrary: SonarrLibraryService
+  radarrLibrary: RadarrLibraryService
   postJob: PostJobSubscription
   subtitleSources: ReturnType<typeof createSubtitleSourceModule>
   mediaContext: ReturnType<typeof createMediaContextModule>
@@ -211,6 +218,46 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     sonarr,
     radarr
   })
+  const getDefaultTargetLang = (): Promise<string | null> =>
+    jobModule.settings.get('translation.defaultTargetLang')
+  const sonarrLibrary = new SonarrLibraryService({
+    sonarr,
+    getConfig: () => integrations.getConfig('sonarr'),
+    hasApiKey: () => vault.has('integrations.sonarr.apiKey'),
+    getDefaultTargetLang,
+    events,
+    log: logger.http
+  })
+  const radarrLibrary = new RadarrLibraryService({
+    radarr,
+    getConfig: () => integrations.getConfig('radarr'),
+    hasApiKey: () => vault.has('integrations.radarr.apiKey'),
+    getDefaultTargetLang,
+    events,
+    log: logger.http
+  })
+  const unsubSonarrInvalidate = sonarr.onInvalidate((seriesId) => {
+    if (seriesId === undefined) sonarrLibrary.invalidateAll()
+    else sonarrLibrary.invalidateSeries(seriesId)
+  })
+  const unsubRadarrInvalidate = radarr.onInvalidate((movieId) => {
+    if (movieId === undefined) radarrLibrary.invalidateAll()
+    else radarrLibrary.invalidateMovie(movieId)
+  })
+  const unsubLibraryJobs = subscribeLibraryJobInvalidation({
+    events,
+    getJob: (id) => jobModule.jobs.get(id),
+    sonarrLibrary,
+    radarrLibrary,
+    log: logger.jobs
+  })
+  shutdown.register('arr-library', () => {
+    unsubSonarrInvalidate()
+    unsubRadarrInvalidate()
+    unsubLibraryJobs()
+    sonarrLibrary.dispose()
+    radarrLibrary.dispose()
+  })
   const bazarrLibrary = new BazarrLibraryIndex(bazarr)
   const bazarrNotifier = createBazarrPostJobNotifier({
     integrations,
@@ -221,11 +268,13 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
   const sonarrNotifier = createSonarrPostJobNotifier({
     integrations,
     sonarr,
+    onRescanned: (seriesId) => sonarrLibrary.invalidateSeries(seriesId),
     log: logger.http
   })
   const radarrNotifier = createRadarrPostJobNotifier({
     integrations,
     radarr,
+    onRescanned: (movieId) => radarrLibrary.invalidateMovie(movieId),
     log: logger.http
   })
   const postJob = subscribePostJobNotifiers({
@@ -246,6 +295,8 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     sonarr,
     radarr,
     arrArtwork,
+    sonarrLibrary,
+    radarrLibrary,
     postJob,
     subtitleSources,
     mediaContext,
@@ -256,6 +307,8 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     async start(): Promise<void> {
       shutdown.register('jobs', () => jobModule.jobs.dispose(5000))
       await jobModule.jobs.init()
+      void sonarrLibrary.warmup()
+      void radarrLibrary.warmup()
     },
 
     operations(host: HostOperationDependencies): OperationRegistry {
@@ -270,6 +323,8 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
         bazarr,
         sonarr,
         radarr,
+        sonarrLibrary,
+        radarrLibrary,
         postJobLastAttempt: (id) => postJob.getLastAttempt(id),
         onIntegrationChanged: (id) => {
           if (id === 'bazarr') bazarrLibrary.invalidate()

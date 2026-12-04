@@ -75,6 +75,12 @@ describe('createWebApi', () => {
     await api.integrations.radarrTest()
     await api.integrations.radarrFolders()
     await api.integrations.lastAttempt('jellyfin')
+    await api.library.sonarrSeries({ targetLang: 'pt-BR', visibleIds: [12] })
+    await api.library.sonarrSeriesDetail({ seriesId: 12 })
+    await api.library.sonarrPrioritize([12, 13])
+    await api.library.radarrMovies({ refresh: true })
+    await api.library.radarrMovieDetail({ movieId: 77 })
+    await api.library.radarrPrioritize([77])
     expect(calls).toEqual([
       { url: '/api/invoke/integrations:list', body: undefined },
       { url: '/api/invoke/integrations:get', body: { id: 'jellyfin' } },
@@ -91,7 +97,13 @@ describe('createWebApi', () => {
       { url: '/api/invoke/integrations:sonarr-folders', body: undefined },
       { url: '/api/invoke/integrations:radarr-test', body: undefined },
       { url: '/api/invoke/integrations:radarr-folders', body: undefined },
-      { url: '/api/invoke/integrations:last-attempt', body: { id: 'jellyfin' } }
+      { url: '/api/invoke/integrations:last-attempt', body: { id: 'jellyfin' } },
+      { url: '/api/invoke/library:sonarr-series', body: { targetLang: 'pt-BR', visibleIds: [12] } },
+      { url: '/api/invoke/library:sonarr-series-detail', body: { seriesId: 12 } },
+      { url: '/api/invoke/library:sonarr-prioritize', body: { seriesIds: [12, 13] } },
+      { url: '/api/invoke/library:radarr-movies', body: { refresh: true } },
+      { url: '/api/invoke/library:radarr-movie-detail', body: { movieId: 77 } },
+      { url: '/api/invoke/library:radarr-prioritize', body: { movieIds: [77] } }
     ])
   })
 
@@ -111,11 +123,23 @@ describe('createWebApi', () => {
   it('rewrites artwork URLs in results and events', async () => {
     const { api, fire } = setup(() => ({
       ok: true,
-      data: [{ media: { posterUrl: 'bakasub-media://tmdb/w92/p.jpg', title: 'X' } }]
+      data: [
+        {
+          media: { posterUrl: 'bakasub-media://tmdb/w92/p.jpg', title: 'X' },
+          arrPoster: 'bakasub-media://sonarr/12/poster',
+          arrFanart: 'bakasub-media://radarr/77/fanart'
+        }
+      ]
     }))
     expect(await api.jobs.list()).toEqual({
       ok: true,
-      data: [{ media: { posterUrl: '/artwork/tmdb/w92/p.jpg', title: 'X' } }]
+      data: [
+        {
+          media: { posterUrl: '/artwork/tmdb/w92/p.jpg', title: 'X' },
+          arrPoster: '/artwork/sonarr/12/poster',
+          arrFanart: '/artwork/radarr/77/fanart'
+        }
+      ]
     })
     const seen: unknown[] = []
     api.events.on('jobs:progress', (p) => seen.push(p))

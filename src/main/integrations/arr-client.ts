@@ -2,16 +2,29 @@ import { z } from 'zod'
 import type {
   ArrRootFolder,
   ArrServerInfo,
+  ArrTag,
   IntegrationConfig,
   IntegrationTestRequest
 } from '../../shared/ipc-contract'
 import type { AppErrorCode } from '../errors'
 import type { ScopedLogger } from '../logging/logger'
+import { MAX_ARTWORK_BYTES } from '../media-context/artwork-cache'
 import { canonicalTag, toBcp47 } from '../media/languages'
 import {
+  ArrArtworkNotFoundError,
+  arrUrlCacheHash,
+  buildMediacoverCandidates,
+  type ArrArtworkKind,
+  type ArrKnownImageMap
+} from './arr-artwork'
+import type { ArrEmbeddedSubtitleDetail } from './arr-subtitles'
+import {
   DEFAULT_INTEGRATION_TIMEOUT_MS,
+  executeIntegrationBinaryRequest,
   executeIntegrationRequest,
-  type IntegrationHttpErrorCode
+  type IntegrationBinaryResponse,
+  type IntegrationHttpErrorCode,
+  type IntegrationRequestContext
 } from './integration-http'
 
 export const ARR_TIMEOUT_MS = DEFAULT_INTEGRATION_TIMEOUT_MS
@@ -211,6 +224,83 @@ export function parseArrMediaLanguages(
   return out
 }
 
+export interface ArrSubtitleStreamInput {
+  language?: string | null
+  forced?: boolean | null
+  hearingImpaired?: boolean | null
+}
+
+const embeddedSubtitleDetailsMap = new WeakMap<object, readonly ArrEmbeddedSubtitleDetail[]>()
+
+/** Attaches parsed embedded subtitle track flags to a DTO without altering enumerable fields. */
+export function attachEmbeddedSubtitleDetails<T extends object>(
+  target: T,
+  details: readonly ArrEmbeddedSubtitleDetail[]
+): T {
+  embeddedSubtitleDetailsMap.set(target, details)
+  return target
+}
+
+/** Reads attached embedded subtitle details, falling back to `embeddedSubtitles` with `forced: false`. */
+export function getEmbeddedSubtitleDetails(
+  target: object & { embeddedSubtitles: readonly string[] }
+): readonly ArrEmbeddedSubtitleDetail[] {
+  return (
+    embeddedSubtitleDetailsMap.get(target) ??
+    target.embeddedSubtitles.map((language) => ({ language, forced: false, sdh: false }))
+  )
+}
+
+/**
+ * Normalizes embedded subtitle tracks from `mediaInfo.subtitleStreams` (preserving `forced`/`sdh`
+ * when all tracks of a language are forced) with fallback to `mediaInfo.subtitles`.
+ */
+export function parseArrEmbeddedSubtitleDetails(
+  raw: string | null | undefined,
+  streams?: readonly ArrSubtitleStreamInput[] | null
+): ArrEmbeddedSubtitleDetail[] {
+  if (streams && streams.length > 0) {
+    const byLang = new Map<
+      string,
+      { hasNonForced: boolean; allNonForcedSdh: boolean; allForcedSdh: boolean }
+    >()
+    for (const stream of streams) {
+      const lang = normalizeArrLanguage(stream.language)
+      if (!lang) continue
+      const forced = Boolean(stream.forced)
+      const sdh = Boolean(stream.hearingImpaired)
+      const prev = byLang.get(lang)
+      if (!prev) {
+        byLang.set(lang, {
+          hasNonForced: !forced,
+          allNonForcedSdh: !forced ? sdh : true,
+          allForcedSdh: forced ? sdh : true
+        })
+      } else {
+        if (!forced) {
+          prev.hasNonForced = true
+          if (!sdh) prev.allNonForcedSdh = false
+        } else if (!sdh) {
+          prev.allForcedSdh = false
+        }
+      }
+    }
+    if (byLang.size > 0) {
+      return [...byLang.entries()].map(([language, info]) => ({
+        language,
+        forced: !info.hasNonForced,
+        sdh: info.hasNonForced ? info.allNonForcedSdh : info.allForcedSdh
+      }))
+    }
+  }
+
+  return parseArrMediaLanguages(raw).map((language) => ({
+    language,
+    forced: false,
+    sdh: false
+  }))
+}
+
 export function parseArrMajorVersion(version: string): number | null {
   const match = /^\s*v?(\d+)(?:\.|$)/i.exec(version)
   if (!match) return null
@@ -303,6 +393,40 @@ const rootFoldersSchema = z.array(
   })
 )
 
+const tagsSchema = z.array(
+  z.looseObject({
+    id: z.number().int(),
+    label: z.string().nullish()
+  })
+)
+
+export const arrImageListSchema = z
+  .array(
+    z.looseObject({
+      coverType: z.string().nullish(),
+      url: z.string().nullish()
+    })
+  )
+  .nullish()
+
+/** In-memory registry of known item IDs and cover filenames for safe mediacover lookup. */
+export class ArrKnownArtworkIndex {
+  private state: { sig: string; byId: Map<number, ArrKnownImageMap> } | null = null
+
+  replace(sig: string, byId: Map<number, ArrKnownImageMap>): void {
+    this.state = { sig, byId }
+  }
+
+  get(sig: string, id: number, kind: ArrArtworkKind): string | null {
+    if (!this.state || this.state.sig !== sig) return null
+    return this.state.byId.get(id)?.[kind] ?? null
+  }
+
+  clear(): void {
+    this.state = null
+  }
+}
+
 export interface ArrBaseContext<TError extends ArrClientError> {
   serviceName: ArrServiceKind
   options: ArrClientOptions
@@ -310,6 +434,7 @@ export interface ArrBaseContext<TError extends ArrClientError> {
   log: Pick<ScopedLogger, 'error'>
   timeoutMs: number
   cache: ArrMemoryCache
+  knownArtwork?: ArrKnownArtworkIndex
   createError: (code: ArrErrorCode, message: string, options?: { status?: number }) => TError
 }
 
@@ -319,9 +444,28 @@ export async function requireEnabledArrConfig<TError extends ArrClientError>(
   const config = await ctx.options.getConfig()
   if (!config.enabled) {
     ctx.cache.clear()
+    ctx.knownArtwork?.clear()
     throw ctx.createError('DISABLED', `${ctx.serviceName} integration is disabled`)
   }
   return config
+}
+
+function buildArrRequestContext<TError extends ArrClientError>(
+  ctx: ArrBaseContext<TError>,
+  opts: { config: IntegrationConfig; urlOverride?: string; apiKeyOverride?: string }
+): IntegrationRequestContext<TError> {
+  return {
+    serviceName: ctx.serviceName,
+    config: opts.config,
+    getApiKey: ctx.options.getApiKey,
+    urlOverride: opts.urlOverride,
+    apiKeyOverride: opts.apiKeyOverride,
+    authHeaders: (apiKey: string) => ({ 'X-Api-Key': apiKey }),
+    fetch: ctx.fetch,
+    log: ctx.log,
+    timeoutMs: ctx.timeoutMs,
+    createError: (code, message, errOpts) => ctx.createError(code, message, errOpts)
+  }
 }
 
 export function executeArrRequest<TError extends ArrClientError>(
@@ -337,26 +481,59 @@ export function executeArrRequest<TError extends ArrClientError>(
     signal?: AbortSignal
   }
 ): Promise<unknown> {
-  return executeIntegrationRequest(
-    {
-      serviceName: ctx.serviceName,
-      config: opts.config,
-      getApiKey: ctx.options.getApiKey,
-      urlOverride: opts.urlOverride,
-      apiKeyOverride: opts.apiKeyOverride,
-      authHeaders: (apiKey) => ({ 'X-Api-Key': apiKey }),
-      fetch: ctx.fetch,
-      log: ctx.log,
-      timeoutMs: ctx.timeoutMs,
-      createError: (code, message, errOpts) => ctx.createError(code, message, errOpts)
-    },
-    {
-      method,
-      path,
-      body: opts.body,
-      expectJson: opts.expectJson,
-      signal: opts.signal
+  return executeIntegrationRequest(buildArrRequestContext(ctx, opts), {
+    method,
+    path,
+    body: opts.body,
+    expectJson: opts.expectJson,
+    signal: opts.signal
+  })
+}
+
+export async function getArrKnownArtwork<TError extends ArrClientError>(
+  ctx: ArrBaseContext<TError>,
+  id: number,
+  kind: ArrArtworkKind
+): Promise<{ urlHash: string; candidates: string[] } | null> {
+  if (!Number.isSafeInteger(id) || id <= 0) return null
+  const config = await ctx.options.getConfig()
+  if (!config.enabled) {
+    ctx.cache.clear()
+    ctx.knownArtwork?.clear()
+    return null
+  }
+  const baseFile = ctx.knownArtwork?.get(arrConfigSignature(config), id, kind)
+  if (!baseFile) return null
+  return {
+    urlHash: arrUrlCacheHash(config.url),
+    candidates: buildMediacoverCandidates(kind, baseFile)
+  }
+}
+
+export async function fetchArrMediacover<TError extends ArrClientError>(
+  ctx: ArrBaseContext<TError>,
+  id: number,
+  candidates: readonly string[],
+  signal?: AbortSignal
+): Promise<IntegrationBinaryResponse> {
+  const config = await requireEnabledArrConfig(ctx)
+  const reqCtx = buildArrRequestContext(ctx, { config })
+  for (const candidate of candidates) {
+    try {
+      return await executeIntegrationBinaryRequest(reqCtx, {
+        method: 'GET',
+        path: `/api/v3/mediacover/${id}/${candidate}`,
+        maxBytes: MAX_ARTWORK_BYTES,
+        signal,
+        quietStatuses: [404]
+      })
+    } catch (err) {
+      if (err instanceof ArrClientError && err.code === 'HTTP_404') continue
+      throw err
     }
+  }
+  throw new ArrArtworkNotFoundError(
+    `${ctx.serviceName} mediacover not found for id=${id} (${candidates.join(', ')})`
   )
 }
 
@@ -455,4 +632,55 @@ export async function listArrRootFolders<TError extends ArrClientError>(
       }
     ]
   })
+}
+
+export async function listArrTags<TError extends ArrClientError>(
+  ctx: ArrBaseContext<TError>,
+  overrides?: IntegrationTestRequest,
+  signal?: AbortSignal
+): Promise<ArrTag[]> {
+  const config = await requireEnabledArrConfig(ctx)
+  const body = await executeArrRequest(ctx, 'GET', '/api/v3/tag', {
+    config,
+    urlOverride: overrides?.url,
+    apiKeyOverride: overrides?.apiKey,
+    expectJson: true,
+    signal
+  })
+  const parsed = tagsSchema.safeParse(body)
+  if (!parsed.success) {
+    const msg = `${ctx.serviceName} returned an unexpected /api/v3/tag response`
+    ctx.log.error(msg)
+    throw ctx.createError('UNREACHABLE', msg)
+  }
+  return parsed.data
+    .flatMap((tag) => {
+      const label = tag.label?.trim() ?? ''
+      if (tag.id <= 0 || !label) return []
+      return [{ id: tag.id, label }]
+    })
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }))
+}
+
+/**
+ * Resolves the effective target language for a scanned Sonarr/Radarr item:
+ * 1) When tag overrides are enabled, the first rule in `tagTargetLangs` matching `itemTags`;
+ * 2) Otherwise the integration's `defaultTargetLang`;
+ * 3) Otherwise BakaSub's global `translation.defaultTargetLang`.
+ */
+export function resolveArrTargetLang(
+  config: Pick<
+    IntegrationConfig,
+    'defaultTargetLang' | 'tagTargetLangsEnabled' | 'tagTargetLangs'
+  >,
+  itemTags: readonly number[] | undefined,
+  globalDefaultTargetLang: string | null
+): string | null {
+  if (config.tagTargetLangsEnabled && config.tagTargetLangs?.length && itemTags?.length) {
+    const tagSet = new Set(itemTags)
+    for (const rule of config.tagTargetLangs) {
+      if (tagSet.has(rule.tagId)) return rule.targetLang
+    }
+  }
+  return config.defaultTargetLang ?? globalDefaultTargetLang
 }

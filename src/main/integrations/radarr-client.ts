@@ -1,17 +1,36 @@
 import { z } from 'zod'
-import type { ArrRootFolder, RadarrServerInfo, RadarrTestRequest } from '../../shared/ipc-contract'
+import type {
+  ArrRootFolder,
+  ArrTag,
+  RadarrServerInfo,
+  RadarrTestRequest
+} from '../../shared/ipc-contract'
 import { AppError, type AppErrorCode } from '../errors'
 import { logger, type ScopedLogger } from '../logging/logger'
+import {
+  arrArtworkUrl,
+  extractArrKnownImages,
+  type ArrArtworkKind,
+  type ArrArtworkSource,
+  type ArrKnownImageMap
+} from './arr-artwork'
 import {
   ARR_CACHE_TTL_MS,
   ARR_TIMEOUT_MS,
   arrConfigSignature,
   ArrClientError,
+  arrImageListSchema,
+  ArrKnownArtworkIndex,
   ArrMemoryCache,
+  attachEmbeddedSubtitleDetails,
   executeArrRequest,
+  fetchArrMediacover,
+  getArrKnownArtwork,
   listArrRootFolders,
+  listArrTags,
   mapArrAppErrorCode,
   normalizeArrLanguage,
+  parseArrEmbeddedSubtitleDetails,
   parseArrMediaLanguages,
   requireEnabledArrConfig,
   testArrConnection,
@@ -53,6 +72,9 @@ export interface RadarrMovie {
   audioLanguage: string | null
   overview: string | null
   added: string | null
+  tags: number[]
+  posterUrl: string | null
+  backdropUrl: string | null
 }
 
 const languageRefSchema = z.looseObject({
@@ -60,7 +82,9 @@ const languageRefSchema = z.looseObject({
 })
 
 const mediaInfoStreamSchema = z.looseObject({
-  language: z.string().nullish()
+  language: z.string().nullish(),
+  forced: z.boolean().nullish(),
+  hearingImpaired: z.boolean().nullish()
 })
 
 const movieFileSchema = z.looseObject({
@@ -90,7 +114,9 @@ const moviesListSchema = z.array(
     originalLanguage: languageRefSchema.nullish(),
     movieFile: movieFileSchema.nullish(),
     overview: z.string().nullish(),
-    added: z.string().nullish()
+    added: z.string().nullish(),
+    tags: z.array(z.number().int()).nullish(),
+    images: arrImageListSchema
   })
 )
 
@@ -110,8 +136,9 @@ function cacheKeyMovies(): string {
  * Authenticates via `X-Api-Key` from `SecretVault`, applies service -> BakaSub path mapping,
  * and caches movie library responses in memory with TTL and config/rescan invalidation.
  */
-export class RadarrClient {
+export class RadarrClient implements ArrArtworkSource {
   private readonly ctx: ArrBaseContext<RadarrError>
+  private readonly invalidateListeners = new Set<(movieId?: number) => void>()
 
   constructor(options: RadarrClientOptions) {
     const fetchImpl = options.fetch ?? globalThis.fetch
@@ -129,13 +156,37 @@ export class RadarrClient {
       log: logImpl,
       timeoutMs,
       cache,
+      knownArtwork: new ArrKnownArtworkIndex(),
       createError: (code, message, errOpts) => new RadarrError(code, message, errOpts)
     }
+  }
+
+  /** Registers a listener invoked when all cache (`undefined`) or one movie (`movieId`) invalidates. */
+  onInvalidate(listener: (movieId?: number) => void): () => void {
+    this.invalidateListeners.add(listener)
+    return () => this.invalidateListeners.delete(listener)
   }
 
   /** Clears all cached Radarr library responses. */
   invalidate(): void {
     this.ctx.cache.clear()
+    this.ctx.knownArtwork?.clear()
+    for (const listener of this.invalidateListeners) listener(undefined)
+  }
+
+  getKnownArtwork(
+    movieId: number,
+    kind: ArrArtworkKind
+  ): Promise<{ urlHash: string; candidates: string[] } | null> {
+    return getArrKnownArtwork(this.ctx, movieId, kind)
+  }
+
+  fetchArtwork(
+    movieId: number,
+    candidates: readonly string[],
+    signal?: AbortSignal
+  ): Promise<{ body: Uint8Array; contentType: string }> {
+    return fetchArrMediacover(this.ctx, movieId, candidates, signal)
   }
 
   /** `GET /api/v3/system/status` -> `{ appName, version }`. Rejects pre-v3 versions with `UNSUPPORTED_VERSION`. */
@@ -146,6 +197,11 @@ export class RadarrClient {
   /** `GET /api/v3/rootfolder` -> remote Radarr root folders (unmapped). */
   listRootFolders(overrides?: RadarrTestRequest, signal?: AbortSignal): Promise<ArrRootFolder[]> {
     return listArrRootFolders(this.ctx, overrides, signal)
+  }
+
+  /** `GET /api/v3/tag` -> configured Radarr tags sorted by label. */
+  listTags(overrides?: RadarrTestRequest, signal?: AbortSignal): Promise<ArrTag[]> {
+    return listArrTags(this.ctx, overrides, signal)
   }
 
   /** `GET /api/v3/movie` -> normalized movies with mapped folder/file paths and `movieFile.mediaInfo` (cached). */
@@ -167,9 +223,14 @@ export class RadarrClient {
       throw new RadarrError('UNREACHABLE', msg)
     }
 
+    const knownById = new Map<number, ArrKnownImageMap>()
     const result: RadarrMovie[] = parsed.data.flatMap((movie) => {
       const rawFolderPath = movie.path?.trim() ?? ''
       if (movie.id <= 0 || !rawFolderPath) return []
+      const knownImages = extractArrKnownImages(movie.images)
+      if (knownImages.poster || knownImages.fanart) {
+        knownById.set(movie.id, knownImages)
+      }
 
       const mf = movie.movieFile
       const rawFilePath =
@@ -186,24 +247,37 @@ export class RadarrClient {
       const audioFromFile = mf ? normalizeArrLanguage(mf.languages?.[0]?.name) : null
       const audioFromOriginal = normalizeArrLanguage(movie.originalLanguage?.name)
 
+      const dto: RadarrMovie = {
+        id: movie.id,
+        title: movie.title,
+        year: movie.year ?? 0,
+        tmdbId: movie.tmdbId && movie.tmdbId > 0 ? movie.tmdbId : null,
+        imdbId: movie.imdbId?.trim() || null,
+        hasFile: movie.hasFile ?? Boolean(rawFilePath),
+        path: mapPath(rawFolderPath, config.pathMappings),
+        filePath: rawFilePath ? mapPath(rawFilePath, config.pathMappings) : null,
+        embeddedSubtitles,
+        audioLanguage: audioFromMedia ?? audioFromFile ?? audioFromOriginal,
+        overview: movie.overview?.trim() || null,
+        added: movie.added?.trim() || null,
+        tags: movie.tags?.filter((tagId) => Number.isInteger(tagId) && tagId > 0) ?? [],
+        posterUrl: knownImages.poster ? arrArtworkUrl('radarr', movie.id, 'poster') : null,
+        backdropUrl: knownImages.fanart ? arrArtworkUrl('radarr', movie.id, 'fanart') : null
+      }
       return [
-        {
-          id: movie.id,
-          title: movie.title,
-          year: movie.year ?? 0,
-          tmdbId: movie.tmdbId && movie.tmdbId > 0 ? movie.tmdbId : null,
-          imdbId: movie.imdbId?.trim() || null,
-          hasFile: movie.hasFile ?? Boolean(rawFilePath),
-          path: mapPath(rawFolderPath, config.pathMappings),
-          filePath: rawFilePath ? mapPath(rawFilePath, config.pathMappings) : null,
-          embeddedSubtitles,
-          audioLanguage: audioFromMedia ?? audioFromFile ?? audioFromOriginal,
-          overview: movie.overview?.trim() || null,
-          added: movie.added?.trim() || null
-        }
+        attachEmbeddedSubtitleDetails(
+          dto,
+          mf
+            ? parseArrEmbeddedSubtitleDetails(
+                mf.mediaInfo?.subtitles,
+                mf.mediaInfo?.subtitleStreams
+              )
+            : []
+        )
       ]
     })
 
+    this.ctx.knownArtwork?.replace(sig, knownById)
     this.ctx.cache.set(cacheKeyMovies(), sig, result)
     return [...result]
   }
@@ -220,6 +294,8 @@ export class RadarrClient {
       expectJson: false,
       signal
     })
-    this.invalidate()
+    this.ctx.cache.clear()
+    this.ctx.knownArtwork?.clear()
+    for (const listener of this.invalidateListeners) listener(movieId)
   }
 }

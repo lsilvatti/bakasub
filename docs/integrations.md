@@ -98,18 +98,38 @@ Shared by Electron Main and the headless server via `globalThis.fetch`, built on
 - **Version check (`testConnection`):** `GET /api/v3/system/status` → `{ appName, version }`. Versions below v3 (either reported directly or detected via `/api/system/status` fallback after HTTP 404) are rejected with `UNSUPPORTED_VERSION` (`SONARR_UNSUPPORTED_VERSION` / `RADARR_UNSUPPORTED_VERSION`). Supports optional `{ url?, apiKey? }` draft overrides.
 - **Root folders (`listRootFolders`):** `GET /api/v3/rootfolder` → `{ id, path, accessible, freeSpace }[]` (remote unmapped paths, supporting optional draft overrides).
 - **Sonarr (`sonarr-client.ts`):**
-  - `listSeries()` → `GET /api/v3/series` → `SonarrSeries[]` (`id`, `title`, `year`, `tmdbId`, `tvdbId`, `imdbId`, mapped `path`, `audioLanguage`, `overview`, `added`, `posterUrl`, `backdropUrl`). Note: Sonarr v4 exposes `tmdbId` on `SeriesResource` (`0` or absent on Sonarr v3 / unmapped entries normalizes to `null`).
+  - `listSeries()` → `GET /api/v3/series` → `SonarrSeries[]` (`id`, `title`, `year`, `tmdbId`, `tvdbId`, `imdbId`, mapped `path`, `audioLanguage`, `status`, `overview`, `added`, `posterUrl`, `backdropUrl`). Note: Sonarr v4 exposes `tmdbId` on `SeriesResource` (`0` or absent on Sonarr v3 / unmapped entries normalizes to `null`).
   - `listEpisodes(seriesId)` → `GET /api/v3/episode?seriesId=<id>` → `SonarrEpisode[]` (`id`, `seriesId`, `episodeFileId`, `seasonNumber`, `episodeNumber`, `title`, `hasFile`, `airDate`, `overview`).
-  - `listEpisodeFiles(seriesId)` → `GET /api/v3/episodefile?seriesId=<id>` → `SonarrEpisodeFile[]` (`id`, `seriesId`, `seasonNumber`, mapped `path`, normalized `embeddedSubtitles[]`, `audioLanguage`).
-  - `rescanSeries(seriesId)` → `POST /api/v3/command` `{ name: 'RescanSeries', seriesId }`, then invalidates that series' cached episodes and episode files.
+  - `listEpisodeFiles(seriesId)` → `GET /api/v3/episodefile?seriesId=<id>` → `SonarrEpisodeFile[]` (`id`, `seriesId`, `seasonNumber`, mapped `path`, normalized `embeddedSubtitles[]`, `audioLanguage`, with optional `subtitleStreams` `forced`/`sdh` metadata attached via `WeakMap`).
+  - `rescanSeries(seriesId)` → `POST /api/v3/command` `{ name: 'RescanSeries', seriesId }`, then invalidates that series' cached episodes and episode files and notifies `onInvalidate(seriesId)` listeners.
 - **Radarr (`radarr-client.ts`):**
   - `listMovies()` → `GET /api/v3/movie` → `RadarrMovie[]` (`id`, `title`, `year`, `tmdbId`, `imdbId`, `hasFile`, mapped `path` folder, mapped `filePath`, normalized `embeddedSubtitles[]` from `movieFile.mediaInfo.subtitles`/`subtitleStreams`, `audioLanguage`, `overview`, `added`, `posterUrl`, `backdropUrl`).
-  - `rescanMovie(movieId)` → `POST /api/v3/command` `{ name: 'RescanMovie', movieId }`, then invalidates the cached movies list.
+  - `rescanMovie(movieId)` → `POST /api/v3/command` `{ name: 'RescanMovie', movieId }`, then invalidates the cached movies list and notifies `onInvalidate(movieId)` listeners.
 - **Proxied artwork (`arr-artwork.ts`):**
   - `listSeries()` and `listMovies()` extract only `poster` and `fanart` cover types into `bakasub-media://(sonarr|radarr)/<id>/(poster|fanart)` URLs (discarding third-party `remoteUrl` values and never exposing API keys).
   - `ArrArtworkService` validates `(service, id, kind)` against the in-memory `ArrKnownArtworkIndex` populated by `listSeries()` / `listMovies()` (unknown IDs, missing cover types, and disabled integrations return `404` with zero network calls).
   - Cache misses fetch `/api/v3/mediacover/<id>/<file>` with `X-Api-Key` via `executeIntegrationBinaryRequest`, preferring reduced variants (`poster-250`, `fanart-360`) before falling back to the base filename on `404`, and store images in the shared `cache/artwork/` LRU disk cache (`ArtworkCache.getOrFetch`, capped at 200 MB, `image/jpeg` / `image/png` / `image/webp` only, max 10 MiB). Served identically on desktop (`bakasub-media:`) and server (`/artwork/`).
 - **Cache invalidation & path mapping:** Returned `path` / `filePath` values are translated **service → BakaSub** via `mapPath`. Cached entries expire after `ARR_CACHE_TTL_MS` (5 min) and invalidate automatically whenever `url` or `pathMappings` change (`arrConfigSignature`), when `integrations:set` / `integrations:clear-key` runs (`onIntegrationChanged`), or after a rescan.
+
+---
+
+## Subtitle discovery & coverage service (`arr-subtitles.ts`, `arr-library.ts`)
+
+Computes existing embedded and external subtitles per episode/movie and evaluates target-language coverage (`translation.defaultTargetLang`, with optional UI language override) without running `ffprobe` or persisting to SQLite.
+
+- **Subtitle discovery (`arr-subtitles.ts`):**
+  - **Embedded (`source: 'embedded'`):** normalized BCP-47 languages from `mediaInfo.subtitles` (and `subtitleStreams` `forced`/`sdh` flags when provided).
+  - **External (`source: 'external'`):** lists each unique mapped video directory once via `createDirScanner` (one `readdir` reused across all episodes sharing a folder) and matches `<base>.<lang>[.forced|.sdh].srt|.ass|.ssa|.vtt` (plus language-less `<base>[.forced|.sdh].ext`), returning the mapped local file `path`.
+  - **Filesystem resilience:** missing mapped folders/files (`ENOENT`/`ENOTDIR` or file absent from listing) yield `fileMissing: true` without breaking the list; unreadable folders (`EACCES`/`EPERM`) log a warning and return empty external subtitles with a `folder-unreadable` warning rather than failing with HTTP 500.
+- **Coverage rules (`isCoveredBySubtitles`):**
+  - An episode/movie is covered when at least one non-forced subtitle (embedded or external, including BakaSub-generated tracks) matches the target language (`matchesTargetLanguage`: exact BCP-47 match, or primary subtag match when one tag omits region/script so `pt` from MKV `por` satisfies `pt-BR`). `forced` subtitles never count toward coverage.
+  - **Series (`X/Y`):** `Y` counts episodes with `hasFile === true`; `X` counts how many of them are covered. Episodes without a file are excluded.
+- **Background calculation, throttling & 6 h cache (`SonarrLibraryService`, `RadarrLibraryService`):**
+  - When enabled and configured, `warmup()` starts non-blocking background calculation on app boot and whenever library screens query the list.
+  - `PrioritySemaphore` enforces at most **4 concurrent calls** (`ARR_MAX_CONCURRENT = 4`) per service (including concurrent list, detail, and background requests).
+  - `visibleIds` / `library:*-prioritize` jump visible rows to the front of the queue ahead of remaining background items.
+  - Discovered subtitle inventories are cached in memory for **6 hours** (`ARR_COVERAGE_TTL_MS = 21_600_000` ms). Items invalidate per-series/per-movie on completed jobs (`subscribeLibraryJobInvalidation`) and post-job rescans (`onRescanned` / `onInvalidate`), and clear completely on manual refresh (`refresh: true`) or config change.
+  - Pending items return `{ state: 'pending' }` and trigger `library:coverage-updated` events on `EventBus` as results arrive or invalidate.
 
 ---
 
@@ -149,6 +169,12 @@ Generic batching layer serving all post-job notification targets (**Jellyfin**, 
 | `integrations:radarr-test`      | `{ url?, apiKey? } \| none`                      | `RadarrServerInfo`                        |
 | `integrations:radarr-folders`   | `{ url?, apiKey? } \| none`                      | `ArrRootFolder[]`                         |
 | `integrations:last-attempt`     | `{ id }`                                         | `IntegrationNotifyAttempt \| null`        |
+| `library:sonarr-series`         | `{ targetLang?, visibleIds?, refresh? } \| none` | `SonarrLibraryListResponse`               |
+| `library:sonarr-series-detail`  | `{ seriesId, targetLang?, refresh? }`            | `SonarrSeriesDetail`                      |
+| `library:sonarr-prioritize`     | `{ seriesIds }`                                  | `{ queued: number }`                      |
+| `library:radarr-movies`         | `{ targetLang?, visibleIds?, refresh? } \| none` | `RadarrLibraryListResponse`               |
+| `library:radarr-movie-detail`   | `{ movieId, targetLang?, refresh? }`             | `RadarrMovieDetail`                       |
+| `library:radarr-prioritize`     | `{ movieIds }`                                   | `{ queued: number }`                      |
 
 All operations are exposed identically over Electron IPC (`window.api.integrations.*`) and the headless server HTTP bridge (`/api/invoke/*`). `integrations:*-test`, `integrations:sonarr-folders`, and `integrations:radarr-folders` accept optional draft `url` / `apiKey` overrides so the UI can verify unsaved edits (and list `*arr` root folders) before persisting; any supplied draft key is registered with `redactor` before the request runs.
 

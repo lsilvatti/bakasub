@@ -1,6 +1,7 @@
 import type { IntegrationId, IntegrationNotifyAttempt } from '../../shared/ipc-contract'
 import type { BatchService } from '../batch/batch-service'
 import type { IntegrationsService } from '../integrations/integrations.service'
+import type { RadarrLibraryService, SonarrLibraryService } from '../integrations/arr-library'
 import type { BazarrClient } from '../integrations/bazarr-client'
 import type { JellyfinClient } from '../integrations/jellyfin-client'
 import type { RadarrClient } from '../integrations/radarr-client'
@@ -25,6 +26,7 @@ import { batchOperations } from './batches.operations'
 import { fileOperations } from './files.operations'
 import { integrationOperations } from './integrations.operations'
 import { jobOperations } from './jobs.operations'
+import { libraryOperations } from './library.operations'
 import { logOperations, type LogAccess } from './logs.operations'
 import { mediaContextOperations } from './media-context.operations'
 import { mediaOperations } from './media.operations'
@@ -53,8 +55,10 @@ export interface OperationDependencies {
   integrations: IntegrationsService
   jellyfin: JellyfinClient
   bazarr: Pick<BazarrClient, 'testConnection' | 'readEmbeddedSubsSetting'>
-  sonarr: Pick<SonarrClient, 'testConnection' | 'listRootFolders'>
-  radarr: Pick<RadarrClient, 'testConnection' | 'listRootFolders'>
+  sonarr: Pick<SonarrClient, 'testConnection' | 'listRootFolders' | 'listTags'>
+  radarr: Pick<RadarrClient, 'testConnection' | 'listRootFolders' | 'listTags'>
+  sonarrLibrary: Pick<SonarrLibraryService, 'listSeries' | 'getSeriesDetail' | 'prioritize'>
+  radarrLibrary: Pick<RadarrLibraryService, 'listMovies' | 'getMovieDetail' | 'prioritize'>
   postJobLastAttempt: (id: IntegrationId) => IntegrationNotifyAttempt | null
   onIntegrationChanged?: (id: IntegrationId) => void
   presets: PresetService
@@ -89,6 +93,7 @@ export function createOperations(deps: OperationDependencies): OperationRegistry
     ...batchOperations(deps),
     ...logOperations(deps),
     ...mediaContextOperations(deps),
-    ...subtitleOperations(deps)
+    ...subtitleOperations(deps),
+    ...libraryOperations(deps)
   ])
 }

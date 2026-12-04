@@ -163,8 +163,11 @@ describe('SonarrClient', () => {
         imdbId: 'tt22248376',
         path: "/mnt/nas/anime/Frieren Beyond Journey's End (2023)",
         audioLanguage: 'ja',
+        status: 'continuing',
         overview: 'An elf mage embarks on a journey to understand humanity.',
-        added: '2024-02-10T18:30:00Z'
+        added: '2024-02-10T18:30:00Z',
+        posterUrl: 'bakasub-media://sonarr/12/poster',
+        backdropUrl: null
       },
       {
         id: 25,
@@ -175,8 +178,11 @@ describe('SonarrClient', () => {
         imdbId: null,
         path: '/media/tv/Sample Drama Series (2019)',
         audioLanguage: 'en',
+        status: 'ended',
         overview: 'Anonymized series without TMDB mapping in Sonarr.',
-        added: '2023-06-01T10:00:00Z'
+        added: '2023-06-01T10:00:00Z',
+        posterUrl: null,
+        backdropUrl: null
       }
     ])
 

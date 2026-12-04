@@ -1,17 +1,36 @@
 import { z } from 'zod'
-import type { ArrRootFolder, SonarrServerInfo, SonarrTestRequest } from '../../shared/ipc-contract'
+import type {
+  ArrRootFolder,
+  ArrTag,
+  SonarrServerInfo,
+  SonarrTestRequest
+} from '../../shared/ipc-contract'
 import { AppError, type AppErrorCode } from '../errors'
 import { logger, type ScopedLogger } from '../logging/logger'
+import {
+  arrArtworkUrl,
+  extractArrKnownImages,
+  type ArrArtworkKind,
+  type ArrArtworkSource,
+  type ArrKnownImageMap
+} from './arr-artwork'
 import {
   ARR_CACHE_TTL_MS,
   ARR_TIMEOUT_MS,
   arrConfigSignature,
   ArrClientError,
+  arrImageListSchema,
+  ArrKnownArtworkIndex,
   ArrMemoryCache,
+  attachEmbeddedSubtitleDetails,
   executeArrRequest,
+  fetchArrMediacover,
+  getArrKnownArtwork,
   listArrRootFolders,
+  listArrTags,
   mapArrAppErrorCode,
   normalizeArrLanguage,
+  parseArrEmbeddedSubtitleDetails,
   parseArrMediaLanguages,
   requireEnabledArrConfig,
   testArrConnection,
@@ -49,8 +68,12 @@ export interface SonarrSeries {
   imdbId: string | null
   path: string
   audioLanguage: string | null
+  status: string | null
   overview: string | null
   added: string | null
+  tags: number[]
+  posterUrl: string | null
+  backdropUrl: string | null
 }
 
 export interface SonarrEpisode {
@@ -88,8 +111,11 @@ const seriesListSchema = z.array(
     imdbId: z.string().nullish(),
     path: z.string().nullish(),
     originalLanguage: languageRefSchema.nullish(),
+    status: z.string().nullish(),
     overview: z.string().nullish(),
-    added: z.string().nullish()
+    added: z.string().nullish(),
+    tags: z.array(z.number().int()).nullish(),
+    images: arrImageListSchema
   })
 )
 
@@ -107,6 +133,12 @@ const episodesListSchema = z.array(
   })
 )
 
+const subtitleStreamSchema = z.looseObject({
+  language: z.string().nullish(),
+  forced: z.boolean().nullish(),
+  hearingImpaired: z.boolean().nullish()
+})
+
 const episodeFilesListSchema = z.array(
   z.looseObject({
     id: z.number().int(),
@@ -117,7 +149,8 @@ const episodeFilesListSchema = z.array(
     mediaInfo: z
       .looseObject({
         subtitles: z.string().nullish(),
-        audioLanguages: z.string().nullish()
+        audioLanguages: z.string().nullish(),
+        subtitleStreams: z.array(subtitleStreamSchema).nullish()
       })
       .nullish()
   })
@@ -140,8 +173,9 @@ function cacheKeyEpisodeFiles(seriesId: number): string {
  * Authenticates via `X-Api-Key` from `SecretVault`, applies service -> BakaSub path mapping,
  * and caches library responses in memory with TTL and config/rescan invalidation.
  */
-export class SonarrClient {
+export class SonarrClient implements ArrArtworkSource {
   private readonly ctx: ArrBaseContext<SonarrError>
+  private readonly invalidateListeners = new Set<(seriesId?: number) => void>()
 
   constructor(options: SonarrClientOptions) {
     const fetchImpl = options.fetch ?? globalThis.fetch
@@ -159,19 +193,44 @@ export class SonarrClient {
       log: logImpl,
       timeoutMs,
       cache,
+      knownArtwork: new ArrKnownArtworkIndex(),
       createError: (code, message, errOpts) => new SonarrError(code, message, errOpts)
     }
+  }
+
+  /** Registers a listener invoked when all cache (`undefined`) or one series (`seriesId`) invalidates. */
+  onInvalidate(listener: (seriesId?: number) => void): () => void {
+    this.invalidateListeners.add(listener)
+    return () => this.invalidateListeners.delete(listener)
   }
 
   /** Clears all cached Sonarr library responses. */
   invalidate(): void {
     this.ctx.cache.clear()
+    this.ctx.knownArtwork?.clear()
+    for (const listener of this.invalidateListeners) listener(undefined)
+  }
+
+  getKnownArtwork(
+    seriesId: number,
+    kind: ArrArtworkKind
+  ): Promise<{ urlHash: string; candidates: string[] } | null> {
+    return getArrKnownArtwork(this.ctx, seriesId, kind)
+  }
+
+  fetchArtwork(
+    seriesId: number,
+    candidates: readonly string[],
+    signal?: AbortSignal
+  ): Promise<{ body: Uint8Array; contentType: string }> {
+    return fetchArrMediacover(this.ctx, seriesId, candidates, signal)
   }
 
   /** Clears cached episodes and episode files for a single series. */
   invalidateSeries(seriesId: number): void {
     this.ctx.cache.delete(cacheKeyEpisodes(seriesId))
     this.ctx.cache.delete(cacheKeyEpisodeFiles(seriesId))
+    for (const listener of this.invalidateListeners) listener(seriesId)
   }
 
   /** `GET /api/v3/system/status` -> `{ appName, version }`. Rejects pre-v3 versions with `UNSUPPORTED_VERSION`. */
@@ -182,6 +241,11 @@ export class SonarrClient {
   /** `GET /api/v3/rootfolder` -> remote Sonarr root folders (unmapped). */
   listRootFolders(overrides?: SonarrTestRequest, signal?: AbortSignal): Promise<ArrRootFolder[]> {
     return listArrRootFolders(this.ctx, overrides, signal)
+  }
+
+  /** `GET /api/v3/tag` -> configured Sonarr tags sorted by label. */
+  listTags(overrides?: SonarrTestRequest, signal?: AbortSignal): Promise<ArrTag[]> {
+    return listArrTags(this.ctx, overrides, signal)
   }
 
   /** `GET /api/v3/series` -> normalized series list with mapped paths (in-memory cached). */
@@ -203,9 +267,14 @@ export class SonarrClient {
       throw new SonarrError('UNREACHABLE', msg)
     }
 
+    const knownById = new Map<number, ArrKnownImageMap>()
     const result: SonarrSeries[] = parsed.data.flatMap((item) => {
       const rawPath = item.path?.trim() ?? ''
       if (item.id <= 0 || !rawPath) return []
+      const knownImages = extractArrKnownImages(item.images)
+      if (knownImages.poster || knownImages.fanart) {
+        knownById.set(item.id, knownImages)
+      }
       return [
         {
           id: item.id,
@@ -216,12 +285,17 @@ export class SonarrClient {
           imdbId: item.imdbId?.trim() || null,
           path: mapPath(rawPath, config.pathMappings),
           audioLanguage: normalizeArrLanguage(item.originalLanguage?.name),
+          status: item.status?.trim() || null,
           overview: item.overview?.trim() || null,
-          added: item.added?.trim() || null
+          added: item.added?.trim() || null,
+          tags: item.tags?.filter((tagId) => Number.isInteger(tagId) && tagId > 0) ?? [],
+          posterUrl: knownImages.poster ? arrArtworkUrl('sonarr', item.id, 'poster') : null,
+          backdropUrl: knownImages.fanart ? arrArtworkUrl('sonarr', item.id, 'fanart') : null
         }
       ]
     })
 
+    this.ctx.knownArtwork?.replace(sig, knownById)
     this.ctx.cache.set(cacheKeySeries(), sig, result)
     return [...result]
   }
@@ -298,15 +372,25 @@ export class SonarrClient {
       if (file.id <= 0 || !rawPath) return []
       const audioFromMedia = parseArrMediaLanguages(file.mediaInfo?.audioLanguages)[0] ?? null
       const audioFromFile = normalizeArrLanguage(file.languages?.[0]?.name)
+      const dto: SonarrEpisodeFile = {
+        id: file.id,
+        seriesId: file.seriesId,
+        seasonNumber: file.seasonNumber ?? 0,
+        path: mapPath(rawPath, config.pathMappings),
+        embeddedSubtitles: parseArrMediaLanguages(
+          file.mediaInfo?.subtitles,
+          file.mediaInfo?.subtitleStreams
+        ),
+        audioLanguage: audioFromMedia ?? audioFromFile
+      }
       return [
-        {
-          id: file.id,
-          seriesId: file.seriesId,
-          seasonNumber: file.seasonNumber ?? 0,
-          path: mapPath(rawPath, config.pathMappings),
-          embeddedSubtitles: parseArrMediaLanguages(file.mediaInfo?.subtitles),
-          audioLanguage: audioFromMedia ?? audioFromFile
-        }
+        attachEmbeddedSubtitleDetails(
+          dto,
+          parseArrEmbeddedSubtitleDetails(
+            file.mediaInfo?.subtitles,
+            file.mediaInfo?.subtitleStreams
+          )
+        )
       ]
     })
 
