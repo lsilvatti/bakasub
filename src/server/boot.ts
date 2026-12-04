@@ -218,6 +218,7 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
           webDir: config.webDir,
           roots,
           artwork: core.mediaContext.artwork,
+          arrArtwork: core.arrArtwork,
           presets: core.jobs.presets,
           logs: { file: () => paths.logFile, keep: LOG_FILES_KEPT },
           log: logger.http

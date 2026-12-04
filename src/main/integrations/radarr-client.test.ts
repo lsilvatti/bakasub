@@ -155,7 +155,9 @@ describe('RadarrClient', () => {
         embeddedSubtitles: ['en', 'pt'],
         audioLanguage: 'ja',
         overview: 'A secret military project endangers Neo-Tokyo in 2019.',
-        added: '2024-05-02T20:15:00Z'
+        added: '2024-05-02T20:15:00Z',
+        posterUrl: 'bakasub-media://radarr/77/poster',
+        backdropUrl: null
       },
       {
         id: 88,
@@ -169,7 +171,9 @@ describe('RadarrClient', () => {
         embeddedSubtitles: ['en', 'fr'],
         audioLanguage: 'en',
         overview: null,
-        added: '2024-06-15T12:00:00Z'
+        added: '2024-06-15T12:00:00Z',
+        posterUrl: null,
+        backdropUrl: null
       },
       {
         id: 99,
@@ -183,7 +187,9 @@ describe('RadarrClient', () => {
         embeddedSubtitles: [],
         audioLanguage: 'ja',
         overview: null,
-        added: '2026-01-01T00:00:00Z'
+        added: '2026-01-01T00:00:00Z',
+        posterUrl: null,
+        backdropUrl: null
       }
     ])
 

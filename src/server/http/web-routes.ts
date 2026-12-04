@@ -6,6 +6,8 @@ import { z } from 'zod'
 import { AppError } from '../../main/errors'
 import type { ScopedLogger } from '../../main/logging/logger'
 import { parseArtworkUrl } from '../../main/media-context/artwork-cache'
+import type { ArrArtworkReader } from '../../main/media-context/artwork-protocol'
+import { parseArrArtworkUrl } from '../../main/integrations/arr-artwork'
 import type { ArtworkSize } from '../../main/media-context/tmdb-client'
 import {
   exportLogsText,
@@ -64,6 +66,7 @@ export interface WebRoutesOptions {
   webDir: string | null
   roots: VolumeRoots
   artwork: { get(size: ArtworkSize, file: string): Promise<{ path: string; contentType: string }> }
+  arrArtwork?: ArrArtworkReader
   presets: Pick<PresetService, 'exportPresets' | 'importPresets'>
   logs: Pick<LogAccess, 'file' | 'keep'>
   log: ScopedLogger
@@ -192,16 +195,32 @@ export async function registerWebRoutes(app: FastifyInstance, o: WebRoutesOption
   })
 
   api.get(`${ARTWORK_PATH}*`, async (req, reply) => {
-    const ref = parseArtworkUrl(artworkUrlFromPath(req.url.split('?')[0]))
-    if (!ref) return reply.status(404).send()
+    const rawUrl = artworkUrlFromPath(req.url.split('?')[0])
+    const ref = parseArtworkUrl(rawUrl)
+    if (ref) {
+      try {
+        const { path, contentType } = await o.artwork.get(ref.size, ref.file)
+        return reply
+          .header('content-type', contentType)
+          .header('cache-control', 'public, max-age=31536000, immutable')
+          .send(await readFile(path))
+      } catch (err) {
+        o.log.warn(`artwork ${ref.size}/${ref.file} unavailable`, err)
+        return reply.status(502).send()
+      }
+    }
+
+    const arrRef = o.arrArtwork ? parseArrArtworkUrl(rawUrl) : null
+    if (!arrRef || !o.arrArtwork) return reply.status(404).send()
     try {
-      const { path, contentType } = await o.artwork.get(ref.size, ref.file)
+      const hit = await o.arrArtwork.get(arrRef.service, arrRef.id, arrRef.kind)
+      if (!hit) return reply.status(404).send()
       return reply
-        .header('content-type', contentType)
-        .header('cache-control', 'public, max-age=31536000, immutable')
-        .send(await readFile(path))
+        .header('content-type', hit.contentType)
+        .header('cache-control', 'private, max-age=86400')
+        .send(await readFile(hit.path))
     } catch (err) {
-      o.log.warn(`artwork ${ref.size}/${ref.file} unavailable`, err)
+      o.log.warn(`artwork ${arrRef.service}/${arrRef.id}/${arrRef.kind} unavailable`, err)
       return reply.status(502).send()
     }
   })

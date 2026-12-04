@@ -62,14 +62,15 @@ export function buildIntegrationEndpointUrl<TError extends Error>(
   return parsed
 }
 
-/**
- * Shared HTTP executor for external media-server integrations (Jellyfin, Bazarr, etc.):
- * handles URL validation, API-key redaction, 10 s abort timeout, and typed error mapping.
- */
-export async function executeIntegrationRequest<TError extends Error>(
+export interface IntegrationBinaryResponse {
+  body: Uint8Array
+  contentType: string
+}
+
+async function sendIntegrationRequest<TError extends Error>(
   ctx: IntegrationRequestContext<TError>,
-  opts: IntegrationRequestOptions
-): Promise<unknown> {
+  opts: IntegrationRequestOptions & { accept: string; quietStatuses?: readonly number[] }
+): Promise<Response> {
   const rawUrl = (ctx.urlOverride ?? ctx.config.url).trim()
   const apiKey = ctx.apiKeyOverride !== undefined ? ctx.apiKeyOverride : await ctx.getApiKey()
   if (!rawUrl || !apiKey) {
@@ -87,7 +88,7 @@ export async function executeIntegrationRequest<TError extends Error>(
     ctx.createError
   )
   const headers: Record<string, string> = {
-    Accept: 'application/json',
+    Accept: opts.accept,
     ...ctx.authHeaders(apiKey)
   }
 
@@ -137,9 +138,22 @@ export async function executeIntegrationRequest<TError extends Error>(
     await res.body?.cancel().catch(() => undefined)
     const code = `HTTP_${res.status}` as const
     const msg = `${ctx.serviceName} ${code} on ${opts.method} ${opts.path}`
-    ctx.log.error(msg)
+    if (!opts.quietStatuses?.includes(res.status)) ctx.log.error(msg)
     throw ctx.createError(code, msg, { status: res.status })
   }
+
+  return res
+}
+
+/**
+ * Shared HTTP executor for external media-server integrations (Jellyfin, Bazarr, etc.):
+ * handles URL validation, API-key redaction, 10 s abort timeout, and typed error mapping.
+ */
+export async function executeIntegrationRequest<TError extends Error>(
+  ctx: IntegrationRequestContext<TError>,
+  opts: IntegrationRequestOptions
+): Promise<unknown> {
+  const res = await sendIntegrationRequest(ctx, { ...opts, accept: 'application/json' })
 
   if (!opts.expectJson) {
     await res.body?.cancel().catch(() => undefined)
@@ -153,4 +167,54 @@ export async function executeIntegrationRequest<TError extends Error>(
     ctx.log.error(msg)
     throw ctx.createError('UNREACHABLE', msg)
   }
+}
+
+/**
+ * Binary image variant of `executeIntegrationRequest`: enforces `image/*` content-type and
+ * `maxBytes` cap while preserving API-key auth, redaction, timeout, and error mapping.
+ */
+export async function executeIntegrationBinaryRequest<TError extends Error>(
+  ctx: IntegrationRequestContext<TError>,
+  opts: {
+    method: 'GET'
+    path: string
+    maxBytes: number
+    signal?: AbortSignal
+    quietStatuses?: readonly number[]
+  }
+): Promise<IntegrationBinaryResponse> {
+  const res = await sendIntegrationRequest(ctx, {
+    method: opts.method,
+    path: opts.path,
+    expectJson: false,
+    signal: opts.signal,
+    accept: 'image/jpeg, image/png, image/webp, image/*',
+    quietStatuses: opts.quietStatuses
+  })
+
+  const rawType = res.headers.get('content-type') ?? ''
+  const contentType = rawType.split(';')[0].trim().toLowerCase()
+  if (!contentType.startsWith('image/')) {
+    await res.body?.cancel().catch(() => undefined)
+    const msg = `${ctx.serviceName} returned non-image response (${contentType || 'unknown'}) on ${opts.method} ${opts.path}`
+    ctx.log.error(msg)
+    throw ctx.createError('UNREACHABLE', msg)
+  }
+
+  const declaredLength = Number(res.headers.get('content-length'))
+  if (Number.isFinite(declaredLength) && declaredLength > opts.maxBytes) {
+    await res.body?.cancel().catch(() => undefined)
+    const msg = `${ctx.serviceName} image exceeded max size on ${opts.method} ${opts.path}`
+    ctx.log.error(msg)
+    throw ctx.createError('UNREACHABLE', msg)
+  }
+
+  const body = new Uint8Array(await res.arrayBuffer())
+  if (body.byteLength === 0 || body.byteLength > opts.maxBytes) {
+    const msg = `${ctx.serviceName} returned invalid image payload size (${body.byteLength} bytes) on ${opts.method} ${opts.path}`
+    ctx.log.error(msg)
+    throw ctx.createError('UNREACHABLE', msg)
+  }
+
+  return { body, contentType }
 }

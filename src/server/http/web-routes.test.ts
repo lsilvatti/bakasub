@@ -32,6 +32,19 @@ describe('web routes', () => {
       return { path, contentType: 'image/jpeg' }
     })
   }
+  const arrArtwork = {
+    get: vi.fn(async (service: string, id: number, kind: string) => {
+      if (service === 'sonarr' && id === 12 && kind === 'poster') {
+        const path = join(base, 'sonarr_12_poster.jpg')
+        writeFileSync(path, 'SONARR_IMG')
+        return { path, contentType: 'image/jpeg' }
+      }
+      if (service === 'radarr' && id === 77 && kind === 'fanart') {
+        throw new Error('radarr offline')
+      }
+      return null
+    })
+  }
 
   beforeAll(async () => {
     base = mkdtempSync(join(tmpdir(), 'bakasub-web-'))
@@ -66,6 +79,7 @@ describe('web routes', () => {
           webDir: web,
           roots,
           artwork,
+          arrArtwork,
           presets,
           logs: { file: () => logFile, keep: 3 },
           log
@@ -133,6 +147,20 @@ describe('web routes', () => {
     expect((await app.inject({ url: '/artwork/tmdb/w9999/abc.jpg' })).statusCode).toBe(404)
     expect((await app.inject({ url: '/artwork/tmdb/w342/../x.jpg' })).statusCode).toBe(404)
     expect((await app.inject({ url: '/artwork/tmdb/w342/gone.jpg' })).statusCode).toBe(502)
+  })
+
+  it('serves Sonarr/Radarr artwork via /artwork/<service>/<id>/<kind> and rejects unknown IDs', async () => {
+    const ok = await app.inject({ url: '/artwork/sonarr/12/poster' })
+    expect(ok.statusCode).toBe(200)
+    expect(ok.headers['content-type']).toBe('image/jpeg')
+    expect(ok.headers['cache-control']).toContain('max-age')
+    expect(ok.body).toBe('SONARR_IMG')
+    expect(arrArtwork.get).toHaveBeenCalledWith('sonarr', 12, 'poster')
+
+    expect((await app.inject({ url: '/artwork/sonarr/999/poster' })).statusCode).toBe(404)
+    expect((await app.inject({ url: '/artwork/sonarr/12/banner' })).statusCode).toBe(404)
+    expect((await app.inject({ url: '/artwork/sonarr/0/poster' })).statusCode).toBe(404)
+    expect((await app.inject({ url: '/artwork/radarr/77/fanart' })).statusCode).toBe(502)
   })
 
   it('exports presets as a downloadable JSON file without writing to disk', async () => {

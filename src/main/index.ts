@@ -88,7 +88,10 @@ if (!app.requestSingleInstanceLock()) {
         setLogLevel
       })
       const { jobs: jobModule, vault } = core
-      protocol.handle('bakasub-media', artworkProtocolHandler(core.mediaContext.artwork))
+      protocol.handle(
+        'bakasub-media',
+        artworkProtocolHandler(core.mediaContext.artwork, core.arrArtwork)
+      )
 
       const notifier = new ActivityNotifier({
         notify: (req) => notifications.notify(req),

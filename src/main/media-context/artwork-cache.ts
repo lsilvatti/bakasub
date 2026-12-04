@@ -5,11 +5,28 @@ import { AppError } from '../errors'
 import { ARTWORK_SIZES, type ArtworkSize } from './tmdb-client'
 
 const CDN = 'https://image.tmdb.org/t/p'
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024
+export const MAX_ARTWORK_BYTES = 10 * 1024 * 1024
 const FILE = /^[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/
+const CACHE_KEY = /^[A-Za-z0-9_-]+$/
+const IMAGE_EXTS = ['jpg', 'png', 'webp'] as const
+type ImageExt = (typeof IMAGE_EXTS)[number]
+
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp'
+}
+
+const EXT_BY_MIME: Readonly<Record<string, ImageExt>> = {
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp'
+}
+
+const MIME_BY_EXT: Readonly<Record<ImageExt, string>> = {
+  jpg: 'image/jpeg',
   png: 'image/png',
   webp: 'image/webp'
 }
@@ -34,9 +51,9 @@ export function parseArtworkUrl(raw: string): { size: ArtworkSize; file: string 
 }
 
 /**
- * Disk cache for TMDB artwork in `userData/cache/artwork`, filled on demand by the
- * `bakasub-media:` protocol. The renderer never touches the network. LRU by mtime (touched on
- * every hit), capped at `maxBytes`.
+ * Disk cache for artwork in `userData/cache/artwork`, filled on demand by the `bakasub-media:`
+ * protocol and `/artwork/` HTTP route. The renderer never touches the network. LRU by mtime
+ * (touched on every hit), capped at `maxBytes`.
  */
 export class ArtworkCache {
   private readonly inflight = new Map<string, Promise<{ path: string; contentType: string }>>()
@@ -52,23 +69,69 @@ export class ArtworkCache {
     const name = `${size}_${file}`
     const path = join(this.o.dir, name)
     const contentType = CONTENT_TYPES[file.split('.').pop()!.toLowerCase()]
-    const pending = this.inflight.get(name)
+    const inflightKey = `tmdb:${name}`
+    const pending = this.inflight.get(inflightKey)
     if (pending) return pending
     const task = (async () => {
       if (existsSync(path)) {
-        const now = new Date()
-        await utimes(path, now, now).catch(() => undefined)
+        await this.touchHit(path)
         return { path, contentType }
       }
-      await this.download(`${CDN}/${size}/${file}`, path)
-      await this.evict(name)
+      const body = await this.download(`${CDN}/${size}/${file}`)
+      await this.writeAndEvict(name, body)
       return { path, contentType }
-    })().finally(() => this.inflight.delete(name))
-    this.inflight.set(name, task)
+    })().finally(() => this.inflight.delete(inflightKey))
+    this.inflight.set(inflightKey, task)
     return task
   }
 
-  private async download(url: string, path: string): Promise<void> {
+  /**
+   * Resolves a keyed artwork entry (`[A-Za-z0-9_-]+`) stored under `<dir>/<key>.<ext>`,
+   * sharing the same disk folder, LRU budget, and in-flight deduplication as TMDB artwork.
+   */
+  getOrFetch(
+    key: string,
+    fetchBytes: () => Promise<{ body: Uint8Array; contentType: string }>
+  ): Promise<{ path: string; contentType: string }> {
+    if (!CACHE_KEY.test(key)) {
+      return Promise.reject(new AppError('INVALID_INPUT', 'Invalid artwork cache key'))
+    }
+    const inflightKey = `key:${key}`
+    const pending = this.inflight.get(inflightKey)
+    if (pending) return pending
+
+    const task = (async () => {
+      for (const ext of IMAGE_EXTS) {
+        const candidate = join(this.o.dir, `${key}.${ext}`)
+        if (existsSync(candidate)) {
+          await this.touchHit(candidate)
+          return { path: candidate, contentType: MIME_BY_EXT[ext] }
+        }
+      }
+      const { body, contentType } = await fetchBytes()
+      const mime = contentType.split(';')[0].trim().toLowerCase()
+      const ext = EXT_BY_MIME[mime]
+      if (!ext) {
+        throw new AppError('NETWORK', `Unsupported artwork content-type: ${mime || 'unknown'}`)
+      }
+      if (body.byteLength === 0 || body.byteLength > MAX_ARTWORK_BYTES) {
+        throw new AppError('NETWORK', 'Artwork payload size out of bounds')
+      }
+      const fileName = `${key}.${ext}`
+      const path = await this.writeAndEvict(fileName, body)
+      return { path, contentType: MIME_BY_EXT[ext] }
+    })().finally(() => this.inflight.delete(inflightKey))
+
+    this.inflight.set(inflightKey, task)
+    return task
+  }
+
+  private async touchHit(path: string): Promise<void> {
+    const now = new Date()
+    await utimes(path, now, now).catch(() => undefined)
+  }
+
+  private async download(url: string): Promise<Uint8Array> {
     const res = await this.fetch(url, { signal: AbortSignal.timeout(15_000) }).catch((err) => {
       throw new AppError('NETWORK', 'TMDB image CDN unreachable', { cause: err })
     })
@@ -76,24 +139,38 @@ export class ArtworkCache {
     if (!res.ok || !type.startsWith('image/'))
       throw new AppError('NETWORK', `Artwork download failed (${res.status} ${type})`)
     const body = new Uint8Array(await res.arrayBuffer())
-    if (body.byteLength > MAX_IMAGE_BYTES) throw new AppError('NETWORK', 'Artwork too large')
+    if (body.byteLength > MAX_ARTWORK_BYTES) throw new AppError('NETWORK', 'Artwork too large')
+    return body
+  }
+
+  private async writeAndEvict(fileName: string, body: Uint8Array): Promise<string> {
+    const path = join(this.o.dir, fileName)
     await mkdir(this.o.dir, { recursive: true })
     const partial = `${path}.partial`
-    await writeFile(partial, body)
-    await rename(partial, path)
+    try {
+      await writeFile(partial, body)
+      await rename(partial, path)
+    } catch (err) {
+      await rm(partial, { force: true }).catch(() => undefined)
+      throw err
+    }
+    await this.evict(fileName)
+    return path
   }
 
   /** Deletes least recently used files until the cache fits. Never deletes `keep`. */
   private async evict(keep: string): Promise<void> {
     const names = await readdir(this.o.dir).catch(() => [] as string[])
-    const files = await Promise.all(
+    const stats = await Promise.all(
       names
         .filter((n) => !n.endsWith('.partial'))
         .map(async (n) => {
-          const s = await stat(join(this.o.dir, n))
+          const s = await stat(join(this.o.dir, n)).catch(() => null)
+          if (!s || !s.isFile()) return null
           return { n, size: s.size, used: s.mtimeMs }
         })
     )
+    const files = stats.filter((f): f is { n: string; size: number; used: number } => f !== null)
     let total = files.reduce((sum, f) => sum + f.size, 0)
     for (const f of files.sort((a, b) => a.used - b.used)) {
       if (total <= this.o.maxBytes) break
