@@ -1,4 +1,7 @@
+import type { IntegrationId, IntegrationNotifyAttempt } from '../../shared/ipc-contract'
 import type { BatchService } from '../batch/batch-service'
+import type { IntegrationsService } from '../integrations/integrations.service'
+import type { JellyfinClient } from '../integrations/jellyfin-client'
 import type { JobManager } from '../jobs/job-manager'
 import type { FreeQuota } from '../llm/free-quota'
 import type { ModelCatalog } from '../llm/model-catalog'
@@ -17,6 +20,7 @@ import type { VideoToolManager } from '../sidecars/types'
 import { appOperations } from './app.operations'
 import { batchOperations } from './batches.operations'
 import { fileOperations } from './files.operations'
+import { integrationOperations } from './integrations.operations'
 import { jobOperations } from './jobs.operations'
 import { logOperations, type LogAccess } from './logs.operations'
 import { mediaContextOperations } from './media-context.operations'
@@ -43,6 +47,9 @@ export interface OperationDependencies {
   memory: JobMemoryService
   vault: SecretVault
   preferences: PreferencesService
+  integrations: IntegrationsService
+  jellyfin: JellyfinClient
+  postJobLastAttempt: (id: IntegrationId) => IntegrationNotifyAttempt | null
   presets: PresetService
   jobs: JobManager
   startPreview: StartPreviewService
@@ -67,6 +74,7 @@ export function createOperations(deps: OperationDependencies): OperationRegistry
     ...sidecarOperations(deps),
     ...memoryOperations(deps),
     ...settingsOperations(deps),
+    ...integrationOperations(deps),
     ...presetOperations(deps),
     ...jobOperations(deps),
     ...mediaOperations(deps),

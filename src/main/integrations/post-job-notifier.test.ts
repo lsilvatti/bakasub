@@ -1,0 +1,543 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Job, JobKind, JobStatus } from '../../shared/ipc-contract'
+import { JobRepository } from '../database/repositories/job.repository'
+import { SecretsRepository } from '../database/repositories/secrets.repository'
+import { SettingsRepository } from '../database/repositories/settings.repository'
+import { openTestDatabase } from '../database/test-db'
+import { AppError } from '../errors'
+import { createEventBus, type EventBus } from '../events/event-bus'
+import { JobManager } from '../jobs/job-manager'
+import { testPresetSource } from '../presets/test-presets'
+import { ShutdownCoordinator } from '../services/shutdown-coordinator'
+import { SecretVault } from '../settings/secret-vault'
+import { SettingsService } from '../settings/settings.service'
+import { IntegrationsService } from './integrations.service'
+import { JellyfinClient, JellyfinError } from './jellyfin-client'
+import {
+  createJellyfinPostJobNotifier,
+  POST_JOB_DEBOUNCE_MS,
+  POST_JOB_MAX_WAIT_MS,
+  PostJobNotifier,
+  subscribePostJobNotifiers
+} from './post-job-notifier'
+
+async function flushMicrotasks(): Promise<void> {
+  for (let i = 0; i < 6; i++) await Promise.resolve()
+}
+
+function makeJob(
+  id: string,
+  status: JobStatus,
+  outputs: string[],
+  kind: JobKind = 'translate'
+): Pick<Job, 'id' | 'kind' | 'status' | 'result'> {
+  return {
+    id,
+    kind,
+    status,
+    result: outputs.length > 0 ? { outputs, warnings: [] } : { outputs: [], warnings: [] }
+  }
+}
+
+describe('PostJobNotifier (generic & Jellyfin)', () => {
+  let t: Awaited<ReturnType<typeof openTestDatabase>>
+  let integrations: IntegrationsService
+  let events: EventBus
+  let jobsById: Map<string, Pick<Job, 'id' | 'kind' | 'status' | 'result'>>
+  let notifyPathsUpdated: ReturnType<
+    typeof vi.fn<(paths: readonly string[], signal?: AbortSignal) => Promise<void>>
+  >
+  let logWarn: ReturnType<typeof vi.fn<(...data: unknown[]) => void>>
+  let nowMs: number
+
+  beforeEach(async () => {
+    vi.useFakeTimers()
+    nowMs = Date.parse('2026-12-04T12:00:00.000Z')
+    t = await openTestDatabase()
+    const settings = new SettingsService(new SettingsRepository(t.db))
+    const vault = await SecretVault.open(new SecretsRepository(t.db), null)
+    integrations = new IntegrationsService(settings, vault)
+    events = createEventBus()
+    jobsById = new Map()
+    notifyPathsUpdated = vi
+      .fn<(paths: readonly string[], signal?: AbortSignal) => Promise<void>>()
+      .mockResolvedValue(undefined)
+    logWarn = vi.fn<(...data: unknown[]) => void>()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    t.close()
+  })
+
+  function buildJellyfinSubscription(): {
+    notifier: PostJobNotifier<string>
+    sub: ReturnType<typeof subscribePostJobNotifiers>
+  } {
+    const notifier = createJellyfinPostJobNotifier({
+      integrations,
+      jellyfin: { notifyPathsUpdated },
+      log: { warn: logWarn },
+      now: () => nowMs
+    })
+    const sub = subscribePostJobNotifiers({
+      events,
+      getJob: async (id) => {
+        const job = jobsById.get(id)
+        if (!job) throw new Error(`missing job ${id}`)
+        return job
+      },
+      notifiers: [notifier],
+      log: { warn: logWarn }
+    })
+    return { notifier, sub }
+  }
+
+  function emitJob(
+    id: string,
+    status: JobStatus,
+    outputs: string[],
+    kind: JobKind = 'translate'
+  ): void {
+    jobsById.set(id, makeJob(id, status, outputs, kind))
+    events.emit('jobs:progress', { id, status, progress: { step: null } })
+  }
+
+  it('coalesces 3 jobs finishing within 2 s into 1 Jellyfin call with 3 mapped paths', async () => {
+    await integrations.set({
+      id: 'jellyfin',
+      enabled: true,
+      url: 'http://jellyfin.local:8096',
+      apiKey: 'jf-secret-key',
+      pathMappings: [{ from: '/data/media', to: '/media' }]
+    })
+
+    const { sub } = buildJellyfinSubscription()
+    expect(sub.getLastAttempt('jellyfin')).toBeNull()
+
+    emitJob('j1', 'completed', ['/data/media/Anime/ep01.pt-BR.srt'], 'translate')
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(1_000)
+    nowMs += 1_000
+
+    emitJob('j2', 'completed', ['/data/media/Anime/ep02.en.ass'], 'extract')
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(1_000)
+    nowMs += 1_000
+
+    emitJob('j3', 'completed-with-warnings', ['/data/media/Anime/ep03.mkv'], 'mux')
+    await flushMicrotasks()
+
+    // Still inside the 5 s debounce window from j3: nothing sent yet.
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS - 1)
+    expect(notifyPathsUpdated).not.toHaveBeenCalled()
+
+    nowMs += POST_JOB_DEBOUNCE_MS
+    await vi.advanceTimersByTimeAsync(1)
+    await sub.idle()
+
+    expect(notifyPathsUpdated).toHaveBeenCalledTimes(1)
+    expect(notifyPathsUpdated.mock.calls[0]?.[0]).toEqual([
+      '/media/Anime/ep01.pt-BR.srt',
+      '/media/Anime/ep02.en.ass',
+      '/media/Anime/ep03.mkv'
+    ])
+    expect(sub.getLastAttempt('jellyfin')).toEqual({
+      at: new Date(nowMs).toISOString(),
+      ok: true,
+      count: 3
+    })
+
+    sub.dispose()
+  })
+
+  it('deduplicates repeated paths and flushes at the 30 s max-wait ceiling during long batches', async () => {
+    await integrations.set({
+      id: 'jellyfin',
+      enabled: true,
+      url: 'http://jellyfin.local:8096',
+      apiKey: 'jf-secret-key'
+    })
+
+    const { sub } = buildJellyfinSubscription()
+
+    // Emit jobs every 3 s (< 5 s debounce) for 30 s, including a duplicate path.
+    emitJob('j0', 'completed', ['/media/dup.srt', '/media/0.srt'])
+    await flushMicrotasks()
+
+    for (let step = 1; step <= 9; step++) {
+      await vi.advanceTimersByTimeAsync(3_000)
+      nowMs += 3_000
+      emitJob(`j${step}`, 'completed', ['/media/dup.srt', `/media/${step}.srt`])
+      await flushMicrotasks()
+    }
+
+    // At 27 s nothing has fired yet because debounce keeps resetting.
+    expect(notifyPathsUpdated).not.toHaveBeenCalled()
+
+    // Advancing the remaining 3 s hits the 30 s ceiling from j0.
+    nowMs += 3_000
+    await vi.advanceTimersByTimeAsync(3_000)
+    await sub.idle()
+
+    expect(notifyPathsUpdated).toHaveBeenCalledTimes(1)
+    const sent = notifyPathsUpdated.mock.calls[0]?.[0] as string[]
+    expect(sent).toHaveLength(11) // dup.srt once + 0..9
+    expect(sent.filter((p) => p === '/media/dup.srt')).toHaveLength(1)
+    expect(sub.getLastAttempt('jellyfin')).toEqual({
+      at: new Date(nowMs).toISOString(),
+      ok: true,
+      count: 11
+    })
+
+    sub.dispose()
+  })
+
+  it('ignores failed, cancelled, interrupted, non-terminal jobs, and succeeded jobs with no output', async () => {
+    await integrations.set({
+      id: 'jellyfin',
+      enabled: true,
+      url: 'http://jellyfin.local:8096',
+      apiKey: 'jf-secret-key'
+    })
+
+    const { sub } = buildJellyfinSubscription()
+
+    emitJob('j-queued', 'queued', ['/media/ignored1.srt'])
+    emitJob('j-running', 'running', ['/media/ignored2.srt'])
+    emitJob('j-awaiting', 'awaiting-confirmation', ['/media/ignored3.srt'])
+    emitJob('j-failed', 'failed', ['/media/ignored4.srt'])
+    emitJob('j-cancelled', 'cancelled', ['/media/ignored5.srt'])
+    emitJob('j-interrupted', 'interrupted', ['/media/ignored6.srt'])
+    emitJob('j-empty', 'completed', [])
+    jobsById.set('j-null-result', {
+      id: 'j-null-result',
+      kind: 'translate',
+      status: 'completed',
+      result: null
+    })
+    events.emit('jobs:progress', {
+      id: 'j-null-result',
+      status: 'completed',
+      progress: { step: null }
+    })
+
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(POST_JOB_MAX_WAIT_MS + 1_000)
+    await sub.idle()
+
+    expect(notifyPathsUpdated).not.toHaveBeenCalled()
+    expect(sub.getLastAttempt('jellyfin')).toBeNull()
+
+    sub.dispose()
+  })
+
+  it('does not accumulate when integration is disabled or missing an API key', async () => {
+    const { sub } = buildJellyfinSubscription()
+
+    // Case 1: disabled (default)
+    emitJob('j1', 'completed', ['/media/a.srt'])
+    await flushMicrotasks()
+
+    // Case 2: enabled, but no API key
+    await integrations.set({ id: 'jellyfin', enabled: true, url: 'http://jellyfin.local:8096' })
+    emitJob('j2', 'completed', ['/media/b.srt'])
+    await flushMicrotasks()
+
+    // Even if an API key is added afterwards, nothing from earlier jobs should have been queued.
+    await integrations.set({ id: 'jellyfin', apiKey: 'jf-secret-key' })
+    await vi.advanceTimersByTimeAsync(POST_JOB_MAX_WAIT_MS)
+    await sub.idle()
+
+    expect(notifyPathsUpdated).not.toHaveBeenCalled()
+    expect(sub.getLastAttempt('jellyfin')).toBeNull()
+
+    // Case 3: enabled + key, then disabled before debounce fires -> no call
+    emitJob('j3', 'completed', ['/media/c.srt'])
+    await flushMicrotasks()
+    await integrations.set({ id: 'jellyfin', enabled: false })
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+    await sub.idle()
+
+    expect(notifyPathsUpdated).not.toHaveBeenCalled()
+    expect(sub.getLastAttempt('jellyfin')).toBeNull()
+
+    sub.dispose()
+  })
+
+  it('records ok: false with error code when Jellyfin fails without affecting job status, and clears error on next success', async () => {
+    await integrations.set({
+      id: 'jellyfin',
+      enabled: true,
+      url: 'http://jellyfin.local:8096',
+      apiKey: 'jf-secret-key'
+    })
+
+    notifyPathsUpdated.mockRejectedValueOnce(
+      new JellyfinError('HTTP_502', 'Jellyfin HTTP_502 on POST /Library/Media/Updated', {
+        status: 502
+      })
+    )
+
+    const { sub } = buildJellyfinSubscription()
+
+    emitJob('j-err', 'completed', ['/media/a.srt', '/media/b.srt'])
+    await flushMicrotasks()
+    nowMs += POST_JOB_DEBOUNCE_MS
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+    await sub.idle()
+
+    // Job itself remains completed in our store / untouched.
+    expect(jobsById.get('j-err')?.status).toBe('completed')
+    expect(sub.getLastAttempt('jellyfin')).toEqual({
+      at: new Date(nowMs).toISOString(),
+      ok: false,
+      count: 2,
+      error: 'JELLYFIN_HTTP'
+    })
+    expect(logWarn).toHaveBeenCalledTimes(1)
+
+    // Subsequent success clears the error.
+    emitJob('j-ok', 'completed', ['/media/c.srt'])
+    await flushMicrotasks()
+    nowMs += POST_JOB_DEBOUNCE_MS
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+    await sub.idle()
+
+    expect(sub.getLastAttempt('jellyfin')).toEqual({
+      at: new Date(nowMs).toISOString(),
+      ok: true,
+      count: 1
+    })
+
+    sub.dispose()
+  })
+
+  it('discards pending paths on shutdown without waiting for the debounce and aborts in-flight calls', async () => {
+    await integrations.set({
+      id: 'jellyfin',
+      enabled: true,
+      url: 'http://jellyfin.local:8096',
+      apiKey: 'jf-secret-key'
+    })
+
+    const shutdown = new ShutdownCoordinator()
+    const { sub } = buildJellyfinSubscription()
+    shutdown.register('post-job-notifiers', () => sub.dispose())
+
+    emitJob('j-pending', 'completed', ['/media/pending.srt'])
+    await flushMicrotasks()
+
+    // Shutdown completes immediately without waiting for the 5 s debounce.
+    let resolved = false
+    const stopPromise = shutdown.run().then(() => {
+      resolved = true
+    })
+    await flushMicrotasks()
+    expect(resolved).toBe(true)
+    await stopPromise
+
+    // Advancing timers past debounce/maxWait must never trigger Jellyfin.
+    await vi.advanceTimersByTimeAsync(POST_JOB_MAX_WAIT_MS + 5_000)
+    expect(notifyPathsUpdated).not.toHaveBeenCalled()
+
+    // Also verify an in-flight notify receives abort signal on dispose.
+    const inflightSignals: AbortSignal[] = []
+    const hangingTarget = vi.fn((_items: readonly string[], signal: AbortSignal) => {
+      inflightSignals.push(signal)
+      return new Promise<void>(() => undefined)
+    })
+    const notifier2 = new PostJobNotifier({
+      target: {
+        id: 'jellyfin',
+        isActive: async () => true,
+        notify: hangingTarget
+      },
+      debounceMs: 100,
+      maxWaitMs: 500
+    })
+    await notifier2.enqueue(['/media/inflight.srt'])
+    await vi.advanceTimersByTimeAsync(100)
+    expect(hangingTarget).toHaveBeenCalledTimes(1)
+    expect(inflightSignals[0]?.aborted).toBe(false)
+
+    notifier2.dispose()
+    expect(inflightSignals[0]?.aborted).toBe(true)
+  })
+
+  it('keeps JobManager job status completed when JellyfinClient HTTP request fails', async () => {
+    vi.useRealTimers()
+    const tempDir = mkdtempSync(join(tmpdir(), 'bakasub-postjob-'))
+    const sourceSrt = join(tempDir, 'ep01.srt')
+    const outSrt = join(tempDir, 'ep01.pt-BR.srt')
+    writeFileSync(sourceSrt, '1\n00:00:01,000 --> 00:00:02,000\nHi\n')
+
+    const repo = new JobRepository(t.db)
+    const manager = new JobManager({
+      repo,
+      runner: {
+        run: async () => ({ status: 'completed', result: { outputs: [outSrt], warnings: [] } })
+      },
+      presets: testPresetSource(),
+      workRoot: join(tempDir, 'work'),
+      concurrency: () => 2,
+      emit: (e) => events.emit('jobs:progress', e)
+    })
+    await manager.init()
+
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 503 }))
+    const jellyfin = new JellyfinClient({
+      getConfig: () => integrations.getConfig('jellyfin'),
+      getApiKey: () => integrations.getApiKey('jellyfin'),
+      fetch: fetchMock as unknown as typeof fetch,
+      log: { error: vi.fn() }
+    })
+
+    await integrations.set({
+      id: 'jellyfin',
+      enabled: true,
+      url: 'http://127.0.0.1:8096',
+      apiKey: 'jf-secret-key',
+      pathMappings: [{ from: tempDir, to: '/jellyfin/media' }]
+    })
+
+    const notifier = createJellyfinPostJobNotifier({
+      integrations,
+      jellyfin,
+      debounceMs: 25,
+      maxWaitMs: 200,
+      log: { warn: logWarn }
+    })
+    const sub = subscribePostJobNotifiers({
+      events,
+      getJob: (id) => manager.get(id),
+      notifiers: [notifier],
+      log: { warn: logWarn }
+    })
+
+    try {
+      const created = await manager.create({
+        kind: 'translate',
+        source: sourceSrt,
+        presetId: 'p-test'
+      })
+
+      const deadline = Date.now() + 3000
+      while ((await manager.get(created.id)).status !== 'completed') {
+        if (Date.now() > deadline) throw new Error('job did not complete')
+        await new Promise((r) => setTimeout(r, 10))
+      }
+
+      await new Promise((r) => setTimeout(r, 80))
+      await sub.idle()
+
+      const finishedJob = await manager.get(created.id)
+      expect(finishedJob.status).toBe('completed')
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+        Updates: [{ Path: '/jellyfin/media/ep01.pt-BR.srt', UpdateType: 'Modified' }]
+      })
+      expect(sub.getLastAttempt('jellyfin')).toMatchObject({
+        ok: false,
+        count: 1,
+        error: 'JELLYFIN_HTTP'
+      })
+    } finally {
+      sub.dispose()
+      await manager.dispose(100)
+      rmSync(tempDir, { recursive: true, force: true })
+    }
+  })
+
+  it('supports pluggable non-string targets (e.g. Sonarr/Radarr series/movie rescans)', async () => {
+    type RescanItem = { kind: 'series'; id: number }
+    const sent: RescanItem[][] = []
+    const notifier = new PostJobNotifier<RescanItem>({
+      target: {
+        id: 'sonarr',
+        isActive: async () => true,
+        notify: async (items) => {
+          sent.push([...items])
+        }
+      },
+      keyOf: (item) => `${item.kind}:${item.id}`,
+      errorCode: (err) => (err instanceof AppError ? err.code : 'INTERNAL'),
+      now: () => nowMs
+    })
+
+    await notifier.enqueue([{ kind: 'series', id: 10 }])
+    await notifier.enqueue([
+      { kind: 'series', id: 10 },
+      { kind: 'series', id: 20 }
+    ])
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+    await notifier.idle()
+
+    expect(sent).toEqual([
+      [
+        { kind: 'series', id: 10 },
+        { kind: 'series', id: 20 }
+      ]
+    ])
+    expect(notifier.getLastAttempt()).toEqual({
+      at: new Date(nowMs).toISOString(),
+      ok: true,
+      count: 2
+    })
+
+    notifier.dispose()
+  })
+
+  it('ignores restored: true job events from cancelled line retries and emits integrations:attempt live', async () => {
+    await integrations.set({
+      id: 'jellyfin',
+      enabled: true,
+      url: 'http://jellyfin.local:8096',
+      apiKey: 'jf-secret-key'
+    })
+
+    const attemptEvents: Array<{ id: string; ok: boolean; count: number }> = []
+    const offAttempt = events.subscribe((ev) => {
+      if (ev.channel === 'integrations:attempt') {
+        attemptEvents.push({
+          id: ev.payload.id,
+          ok: ev.payload.attempt.ok,
+          count: ev.payload.attempt.count
+        })
+      }
+    })
+
+    const { sub } = buildJellyfinSubscription()
+
+    // Cancelled line retry transitions running -> completed-with-warnings with restored: true: must not notify.
+    jobsById.set('j-restored', makeJob('j-restored', 'completed-with-warnings', ['/media/old.srt']))
+    events.emit('jobs:progress', { id: 'j-restored', status: 'running', progress: { step: null } })
+    events.emit('jobs:progress', {
+      id: 'j-restored',
+      status: 'completed-with-warnings',
+      progress: { step: null },
+      restored: true
+    })
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+    await sub.idle()
+
+    expect(notifyPathsUpdated).not.toHaveBeenCalled()
+    expect(attemptEvents).toEqual([])
+
+    // Real completion emits integrations:attempt when the coalesced batch flushes.
+    emitJob('j-live', 'completed', ['/media/live.srt'])
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+    await sub.idle()
+
+    expect(notifyPathsUpdated).toHaveBeenCalledTimes(1)
+    expect(attemptEvents).toEqual([{ id: 'jellyfin', ok: true, count: 1 }])
+
+    offAttempt()
+    sub.dispose()
+  })
+})

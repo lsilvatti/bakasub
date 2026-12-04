@@ -407,6 +407,67 @@ export interface GeneratedDashboardKey {
   key: string
 }
 
+export const INTEGRATION_IDS = ['jellyfin', 'sonarr', 'radarr'] as const
+export type IntegrationId = (typeof INTEGRATION_IDS)[number]
+
+export interface PathMapping {
+  from: string
+  to: string
+}
+
+export interface IntegrationConfig {
+  enabled: boolean
+  url: string
+  pathMappings: PathMapping[]
+}
+
+/** Public view of an integration: the API key itself never leaves Main/server. */
+export interface IntegrationState extends IntegrationConfig {
+  hasKey: boolean
+}
+
+export type IntegrationsMap = Record<IntegrationId, IntegrationState>
+
+export interface IntegrationSetRequest {
+  id: IntegrationId
+  enabled?: boolean
+  url?: string
+  pathMappings?: PathMapping[]
+  /**
+   * Write-only API key update:
+   * - omitted: keep the stored key unchanged
+   * - non-empty string: store/overwrite the key in the vault
+   * - `null`: remove the key from the vault (`hasKey` becomes `false`)
+   */
+  apiKey?: string | null
+}
+
+export interface JellyfinTestRequest {
+  url?: string
+  apiKey?: string
+}
+
+export interface JellyfinServerInfo {
+  serverName: string
+  version: string
+}
+
+export interface JellyfinLibraryFolder {
+  name: string
+  locations: string[]
+}
+
+/** Result of the latest post-job notification attempt sent to an integration (in-memory only). */
+export interface IntegrationNotifyAttempt {
+  /** ISO 8601 timestamp of the attempt. */
+  at: string
+  ok: boolean
+  /** Number of paths/items included in the notification batch. */
+  count: number
+  /** Stable error code (`AppErrorCode`) when `ok` is `false`. */
+  error?: string
+}
+
 export interface GlossaryEntry {
   source: string
   target?: string
@@ -807,6 +868,8 @@ export interface JobProgressEvent {
   id: string
   status: JobStatus
   progress: JobProgress
+  /** Presente quando uma tentativa de falas foi cancelada e o resultado anterior foi restaurado sem reescrever saídas. */
+  restored?: true
 }
 
 export interface SubtitleTrackInfo {
@@ -1421,6 +1484,14 @@ export interface IpcInvokeContract {
   'batches:remove': { req: { id: string }; res: { removed: true } }
   /** Confirma todos os jobs do batch em `awaiting-confirmation`. */
   'batches:confirm': { req: { id: string }; res: Batch }
+  'integrations:list': { req: void; res: IntegrationsMap }
+  'integrations:get': { req: { id: IntegrationId }; res: IntegrationState }
+  'integrations:set': { req: IntegrationSetRequest; res: IntegrationState }
+  'integrations:clear-key': { req: { id: IntegrationId }; res: IntegrationState }
+  'integrations:jellyfin-test': { req: JellyfinTestRequest | void; res: JellyfinServerInfo }
+  'integrations:jellyfin-folders': { req: void; res: JellyfinLibraryFolder[] }
+  'integrations:jellyfin-refresh': { req: void; res: { refreshed: true } }
+  'integrations:last-attempt': { req: { id: IntegrationId }; res: IntegrationNotifyAttempt | null }
 }
 
 /** Para onde o clique numa notificação nativa leva a janela (evento `app:navigate`). */
@@ -1440,6 +1511,8 @@ export interface IpcEventContract {
   'logs:entry': LogEntry[]
   /** Clique numa notificação nativa: a janela já foi mostrada/focada; o renderer navega. */
   'app:navigate': NavigationTarget
+  /** Resultado da última tentativa pós-tarefa enviada a uma integração. */
+  'integrations:attempt': { id: IntegrationId; attempt: IntegrationNotifyAttempt }
 }
 
 export type InvokeChannel = keyof IpcInvokeContract
@@ -1524,7 +1597,15 @@ export const INVOKE_CHANNELS = [
   'jobs:dismiss-consistency',
   'jobs:reveal',
   'jobs:preflight',
-  'files:inspect'
+  'files:inspect',
+  'integrations:list',
+  'integrations:get',
+  'integrations:set',
+  'integrations:clear-key',
+  'integrations:jellyfin-test',
+  'integrations:jellyfin-folders',
+  'integrations:jellyfin-refresh',
+  'integrations:last-attempt'
 ] as const satisfies readonly InvokeChannel[]
 export const EVENT_CHANNELS = [
   'sidecars:progress',
@@ -1532,7 +1613,8 @@ export const EVENT_CHANNELS = [
   'app:update-state',
   'jobs:progress',
   'logs:entry',
-  'app:navigate'
+  'app:navigate',
+  'integrations:attempt'
 ] as const satisfies readonly EventChannel[]
 
 /** Superfície tipada de `window.api`. */
@@ -1648,6 +1730,16 @@ export interface BakaSubApi {
   subtitles: {
     search(request: SubtitleSearchRequest): Promise<IpcResult<SubtitleSearchResponse>>
     download(fileId: number): Promise<IpcResult<SubtitleDownload>>
+  }
+  integrations: {
+    list(): Promise<IpcResult<IntegrationsMap>>
+    get(id: IntegrationId): Promise<IpcResult<IntegrationState>>
+    set(input: IntegrationSetRequest): Promise<IpcResult<IntegrationState>>
+    clearKey(id: IntegrationId): Promise<IpcResult<IntegrationState>>
+    jellyfinTest(input?: JellyfinTestRequest): Promise<IpcResult<JellyfinServerInfo>>
+    jellyfinFolders(): Promise<IpcResult<JellyfinLibraryFolder[]>>
+    jellyfinRefresh(): Promise<IpcResult<{ refreshed: true }>>
+    lastAttempt(id: IntegrationId): Promise<IpcResult<IntegrationNotifyAttempt | null>>
   }
   files: {
     inspect(path: string): Promise<IpcResult<SubtitleInspection>>

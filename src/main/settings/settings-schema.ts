@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import {
+  DEFAULT_INTEGRATION_CONFIG,
+  integrationConfigSchema
+} from '../integrations/integration-schema'
 import { cleanupSchema } from '../jobs/cleanup-schema'
 
 /**
@@ -113,6 +117,19 @@ export const SETTINGS_SCHEMA = {
   'tracks.preferredSourceLangs': {
     schema: z.array(z.string().min(1).max(35)).max(10),
     default: ['en']
+  },
+  /** Configurações das integrações externas (API keys ficam no `SecretVault`). */
+  'integrations.jellyfin': {
+    schema: integrationConfigSchema,
+    default: DEFAULT_INTEGRATION_CONFIG
+  },
+  'integrations.sonarr': {
+    schema: integrationConfigSchema,
+    default: DEFAULT_INTEGRATION_CONFIG
+  },
+  'integrations.radarr': {
+    schema: integrationConfigSchema,
+    default: DEFAULT_INTEGRATION_CONFIG
   }
 } as const satisfies Record<string, { schema: z.ZodType; default: unknown }>
 

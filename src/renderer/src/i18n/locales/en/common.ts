@@ -995,6 +995,7 @@ export const common = {
       general: 'General',
       translation: 'Translation',
       keys: 'Keys',
+      integrations: 'Integrations',
       advanced: 'Advanced',
       about: 'About'
     },
@@ -1072,6 +1073,88 @@ export const common = {
       dashboardCopyHint: 'Copy this key now. It will not be shown again.',
       dashboardCopy: 'Copy',
       dashboardCopied: 'Copied'
+    },
+    integrations: {
+      soon: 'Soon',
+      comingSoon: 'Coming soon',
+      connectedLabel: 'connected',
+      loading: 'Loading…',
+      loadingFolders: 'Loading folders…',
+      apiKey: 'API key',
+      saving: 'Saving…',
+      saved: 'Settings saved.',
+      unsaved: 'Unsaved changes',
+      testToSave: 'Test the connection to enable saving.',
+      discard: 'Discard changes',
+      url: {
+        label: 'Server URL',
+        invalid: 'Use http:// or https://, without a username, password, query or fragment.'
+      },
+      test: {
+        button: 'Test',
+        testing: 'Testing…',
+        missingKeyHint: 'Save an API key to test the connection.'
+      },
+      jellyfin: {
+        enable: 'Enable Jellyfin',
+        enableHint: 'Tells Jellyfin to rescan written files after each job.',
+        urlPlaceholderDesktop: 'http://localhost:8096',
+        urlPlaceholderServer: 'http://jellyfin:8096',
+        keyPlaceholder: 'Paste the key from your Jellyfin dashboard',
+        connectedNamed: 'Connected to {{serverName}} · Jellyfin {{version}}',
+        connected: 'Connected · Jellyfin {{version}}',
+        testToList: 'Test the connection to list Jellyfin libraries.',
+        noLibraries: 'No libraries found in Jellyfin.'
+      },
+      mapping: {
+        title: 'Path mapping',
+        description:
+          'Only fill this in if BakaSub and {{service}} reach the same folders through different paths.',
+        inBakaSub: 'In BakaSub',
+        inService: 'In {{service}}',
+        serverRoots: 'Mounted server volumes',
+        noServerRoots: 'No server folders mounted.',
+        desktopFolders: 'Local computer folders',
+        desktopNote: 'Any local folder you pick when translating.',
+        desktopExample: 'e.g. D:\\Anime or /home/user/Videos',
+        remoteLibraries: '{{service}} libraries',
+        remoteLibrariesSub: 'Folders configured on the server',
+        empty: 'No mappings. Paths are sent as they are.',
+        add: 'Add mapping',
+        removeAria: 'Remove mapping {{n}}',
+        placeholderFromServer: '/media/anime',
+        placeholderFromDesktop: 'D:\\Anime',
+        placeholderTo: '/data/anime',
+        error: {
+          incomplete: 'Fill in both paths.',
+          invalidFrom: 'Use an absolute folder path in BakaSub.',
+          invalidTo: 'Use an absolute folder path on the server.',
+          duplicateFrom: 'This BakaSub path is already mapped.'
+        }
+      },
+      refresh: {
+        title: 'Library refresh',
+        button: 'Refresh libraries',
+        refreshing: 'Refreshing…',
+        never: 'No updates sent yet.',
+        todayAt: 'Today at {{time}}',
+        fullSuccess: 'Just now · full refresh requested',
+        fullFailed: 'Just now · {{error}}',
+        sent_one: '{{when}} · {{count, number}} file sent',
+        sent_other: '{{when}} · {{count, number}} files sent',
+        failed_one:
+          '{{when}} · Failed to notify for {{count, number}} file ({{reason}}). Details in logs.',
+        failed_other:
+          '{{when}} · Failed to notify for {{count, number}} files ({{reason}}). Details in logs.',
+        reasons: {
+          unreachable: 'unreachable',
+          timeout: 'timed out',
+          auth: 'key rejected',
+          http: 'HTTP error',
+          disabled: 'disabled',
+          unconfigured: 'not configured'
+        }
+      }
     },
     cache: {
       body: 'Translated lines are kept. Translating the same file again, or a similar one, is nearly free.',
@@ -1597,8 +1680,7 @@ export const common = {
       required: 'Ask to sign in',
       requiredAlways: 'Always',
       requiredExceptLocal: 'Except on the local network',
-      localProxyHint:
-        'Not safe behind a reverse proxy unless BAKASUB_TRUST_PROXY lists it.',
+      localProxyHint: 'Not safe behind a reverse proxy unless BAKASUB_TRUST_PROXY lists it.',
       newPassword: 'New password',
       keepPassword: 'Leave empty to keep the current password.',
       passwordHint: 'At least {{min, number}} characters.',

@@ -999,6 +999,7 @@ export const common: LocaleShape<typeof en> = {
       general: 'Geral',
       translation: 'Tradução',
       keys: 'Chaves',
+      integrations: 'Integrações',
       advanced: 'Avançado',
       about: 'Sobre'
     },
@@ -1076,6 +1077,88 @@ export const common: LocaleShape<typeof en> = {
       dashboardCopyHint: 'Copie esta chave agora. Ela não será exibida de novo.',
       dashboardCopy: 'Copiar',
       dashboardCopied: 'Copiada'
+    },
+    integrations: {
+      soon: 'Em breve',
+      comingSoon: 'Disponível em breve',
+      connectedLabel: 'conectado',
+      loading: 'Carregando…',
+      loadingFolders: 'Carregando pastas…',
+      apiKey: 'Chave de API',
+      saving: 'Salvando…',
+      saved: 'Configurações salvas.',
+      unsaved: 'Alterações não salvas',
+      testToSave: 'Teste a conexão para liberar o salvamento.',
+      discard: 'Descartar alterações',
+      url: {
+        label: 'URL do servidor',
+        invalid: 'Use http:// ou https://, sem usuário, senha, query ou fragmento.'
+      },
+      test: {
+        button: 'Testar',
+        testing: 'Testando…',
+        missingKeyHint: 'Salve uma chave de API para testar a conexão.'
+      },
+      jellyfin: {
+        enable: 'Ativar Jellyfin',
+        enableHint: 'Avisa o Jellyfin para reescanear os arquivos gravados após cada tarefa.',
+        urlPlaceholderDesktop: 'http://localhost:8096',
+        urlPlaceholderServer: 'http://jellyfin:8096',
+        keyPlaceholder: 'Cole a chave gerada no painel do Jellyfin',
+        connectedNamed: 'Conectado a {{serverName}} · Jellyfin {{version}}',
+        connected: 'Conectado · Jellyfin {{version}}',
+        testToList: 'Teste a conexão para listar as bibliotecas do Jellyfin.',
+        noLibraries: 'Nenhuma biblioteca encontrada no Jellyfin.'
+      },
+      mapping: {
+        title: 'Mapeamento de caminhos',
+        description:
+          'Preencha apenas se o BakaSub e o {{service}} acessarem as mesmas pastas por caminhos diferentes.',
+        inBakaSub: 'No BakaSub',
+        inService: 'No {{service}}',
+        serverRoots: 'Volumes montados no servidor',
+        noServerRoots: 'Nenhuma pasta montada no servidor.',
+        desktopFolders: 'Pastas locais do computador',
+        desktopNote: 'Qualquer pasta local escolhida ao traduzir.',
+        desktopExample: 'ex. D:\\Animes ou /home/user/Vídeos',
+        remoteLibraries: 'Bibliotecas no {{service}}',
+        remoteLibrariesSub: 'Pastas configuradas no servidor',
+        empty: 'Nenhum mapeamento. Os caminhos são enviados como estão.',
+        add: 'Adicionar mapeamento',
+        removeAria: 'Remover mapeamento {{n}}',
+        placeholderFromServer: '/media/anime',
+        placeholderFromDesktop: 'D:\\Animes',
+        placeholderTo: '/data/anime',
+        error: {
+          incomplete: 'Preencha os dois caminhos.',
+          invalidFrom: 'Use um caminho absoluto no BakaSub.',
+          invalidTo: 'Use um caminho absoluto no servidor.',
+          duplicateFrom: 'Este caminho do BakaSub já foi mapeado.'
+        }
+      },
+      refresh: {
+        title: 'Atualização das bibliotecas',
+        button: 'Atualizar bibliotecas',
+        refreshing: 'Atualizando…',
+        never: 'Nenhuma atualização enviada ainda.',
+        todayAt: 'Hoje às {{time}}',
+        fullSuccess: 'Agora mesmo · atualização geral solicitada',
+        fullFailed: 'Agora mesmo · {{error}}',
+        sent_one: '{{when}} · {{count, number}} arquivo enviado',
+        sent_other: '{{when}} · {{count, number}} arquivos enviados',
+        failed_one:
+          '{{when}} · Falha ao avisar sobre {{count, number}} arquivo ({{reason}}). Detalhes nos logs.',
+        failed_other:
+          '{{when}} · Falha ao avisar sobre {{count, number}} arquivos ({{reason}}). Detalhes nos logs.',
+        reasons: {
+          unreachable: 'sem resposta',
+          timeout: 'tempo esgotado',
+          auth: 'chave recusada',
+          http: 'erro HTTP',
+          disabled: 'desligado',
+          unconfigured: 'não configurado'
+        }
+      }
     },
     cache: {
       body: 'As falas traduzidas ficam guardadas. Traduzir de novo o mesmo arquivo, ou um parecido, sai quase de graça.',

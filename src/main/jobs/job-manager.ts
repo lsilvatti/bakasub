@@ -408,7 +408,7 @@ export class JobManager {
       finishedAt: new Date(this.now())
     })
     this.running.get(id)?.throttle.cancel()
-    this.emitNow(id, patch.previous.status, progress)
+    this.emitNow(id, patch.previous.status, progress, { restored: true })
     return true
   }
 
@@ -734,8 +734,13 @@ export class JobManager {
     this.emitNow(id, status, finalProgress)
   }
 
-  private emitNow(id: string, status: JobStatus, progress: JobProgress): void {
-    this.deps.emit({ id, status, progress })
+  private emitNow(
+    id: string,
+    status: JobStatus,
+    progress: JobProgress,
+    extra?: { restored?: true }
+  ): void {
+    this.deps.emit({ id, status, progress, ...(extra?.restored ? { restored: true } : {}) })
   }
 
   private async row(id: string): Promise<JobRow> {

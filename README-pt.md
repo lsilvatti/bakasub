@@ -23,16 +23,17 @@ Windows x64, Linux x64 e Docker (`linux/amd64`) · [GPL-3.0](./LICENSE) · [Site
 - **Sabe o que você está assistindo**: lê o nome do arquivo e pode buscar sinopse e dados do episódio no TMDB para melhorar a tradução.
 - **Mantém seus termos consistentes** com presets (Filme, Série, Anime, Documentário ou os seus) e um glossário para nomes, honoríficos e jargões.
 - **Trabalha em lote**: traduza, extraia ou faça o mux de uma pasta ou temporada inteira de uma vez.
+- **Atualiza o Jellyfin** (opcional): avisa o seu servidor Jellyfin para reescanear as legendas e MKVs gravados após cada tarefa, com mapeamento de caminhos para Docker ou bibliotecas remotas.
 - Interface em inglês e português do Brasil. Sem conta, sem telemetria; sua chave e seus vídeos ficam no seu computador.
 
 ## Instalação
 
 Baixe a última versão na [página de downloads](https://github.com/lsilvatti/bakasub/releases):
 
-| Sistema | Arquivo / Imagem                                                                           | Observações                                                                                                                                                                                                                           |
-| ------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows | `bakasub-<v>-setup.exe`                                                                    | O Windows pode mostrar um aviso do SmartScreen porque o instalador não é assinado. Escolha "Mais informações" → "Executar assim mesmo".                                                                                               |
-| Linux   | `bakasub-<v>.AppImage`                                                                     | `chmod +x bakasub-<v>.AppImage` e execute. A atualização automática só funciona com o AppImage.                                                                                                                                       |
+| Sistema | Arquivo / Imagem                                                                           | Observações                                                                                                                                                                                                                                     |
+| ------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows | `bakasub-<v>-setup.exe`                                                                    | O Windows pode mostrar um aviso do SmartScreen porque o instalador não é assinado. Escolha "Mais informações" → "Executar assim mesmo".                                                                                                         |
+| Linux   | `bakasub-<v>.AppImage`                                                                     | `chmod +x bakasub-<v>.AppImage` e execute. A atualização automática só funciona com o AppImage.                                                                                                                                                 |
 | Docker  | [`ghcr.io/lsilvatti/bakasub`](https://github.com/lsilvatti/bakasub/pkgs/container/bakasub) | Servidor headless `linux/amd64` com interface web e API somente leitura para painéis. Veja o [guia do Docker](https://bakasub.silvatti.com.br/pt/docker/), [`docs/docker.md`](./docs/docker.md) e [`docker-compose.yml`](./docker-compose.yml). |
 
 Você pode conferir o download com o `SHA256SUMS.txt` da mesma versão.
@@ -72,7 +73,7 @@ Nenhum deixou fala em inglês nem pôs fala fora do lugar. Outros nove modelos f
 
 ## Bom saber
 
-- **Custo e privacidade.** Você paga o OpenRouter diretamente pelo que traduz. O texto das legendas, suas notas e o glossário são enviados ao OpenRouter. Se você adicionar uma chave do TMDB, ele recebe o título tirado do nome do arquivo, ou o que você digitar, e, em séries, a temporada e o episódio. Se você adicionar a chave do OpenSubtitles e buscar por lá, ele recebe o título, a temporada, o episódio e uma impressão digital do arquivo de vídeo. Nada é enviado sem uma ação sua, e nada vai para o autor. Detalhes no [guia do usuário](./docs/user-guide.md#privacy-what-leaves-your-computer).
+- **Custo e privacidade.** Você paga o OpenRouter diretamente pelo que traduz. O texto das legendas, suas notas e o glossário são enviados ao OpenRouter. Se você adicionar uma chave do TMDB, ele recebe o título tirado do nome do arquivo, ou o que você digitar, e, em séries, a temporada e o episódio. Se você adicionar a chave do OpenSubtitles e buscar por lá, ele recebe o título, a temporada, o episódio e uma impressão digital do arquivo de vídeo. Se você ativar o Jellyfin, o BakaSub só envia os caminhos dos arquivos gravados para o servidor Jellyfin que você configurou. Nada é enviado sem uma ação sua, e nada vai para o autor. Detalhes no [guia do usuário](./docs/user-guide.md#privacy-what-leaves-your-computer).
 - **Seus dados** ficam na pasta de dados do usuário. Atualizar ou desinstalar o app não os apaga. Versões de desenvolvimento (`npm run dev`) usam uma pasta separada e nunca tocam nos dados do app instalado:
 
   |         | Instalado           | Desenvolvimento         |
@@ -91,7 +92,7 @@ A documentação detalhada está em inglês.
 
 - **Usando o app**: [Guia do usuário](./docs/user-guide.md) · [Reportar um problema](./docs/reporting-issues.md)
 - **Contribuindo**: [CONTRIBUTING.md](./CONTRIBUTING.md) · [Desenvolvimento](./docs/development.md) · [Arquitetura](./docs/architecture.md)
-- **Internos**: [IPC](./docs/ipc.md) · [Docker](./docs/docker.md) · [Servidor headless](./docs/server.md) · [API read-only](./docs/api.md) · [Sidecars](./docs/sidecars.md) · [Banco de dados](./docs/database.md) · [Parsing de legendas](./docs/parsing.md) · [Cache de tradução](./docs/job-memory.md) · [Tradução LLM](./docs/llm.md) · [Jobs](./docs/jobs.md) · [Preflight](./docs/preflight.md) · [Limites e retries](./docs/rate-limits.md) · [Presets](./docs/presets.md) · [Contexto de mídia](./docs/media-context.md) · [Legendas externas](./docs/subtitle-sources.md) · [Logging](./docs/logging.md) · [Renderer](./docs/renderer.md) · [Tokens de marca](./docs/brand-tokens.md) · [Diretrizes de interface e redação](./docs/ui-guidelines.md) · [Site](./docs/site.md) · [Build e release](./docs/release.md)
+- **Internos**: [IPC](./docs/ipc.md) · [Docker](./docs/docker.md) · [Servidor headless](./docs/server.md) · [API read-only](./docs/api.md) · [Sidecars](./docs/sidecars.md) · [Banco de dados](./docs/database.md) · [Parsing de legendas](./docs/parsing.md) · [Cache de tradução](./docs/job-memory.md) · [Tradução LLM](./docs/llm.md) · [Jobs](./docs/jobs.md) · [Preflight](./docs/preflight.md) · [Limites e retries](./docs/rate-limits.md) · [Presets](./docs/presets.md) · [Contexto de mídia](./docs/media-context.md) · [Legendas externas](./docs/subtitle-sources.md) · [Integrações](./docs/integrations.md) · [Logging](./docs/logging.md) · [Renderer](./docs/renderer.md) · [Tokens de marca](./docs/brand-tokens.md) · [Diretrizes de interface e redação](./docs/ui-guidelines.md) · [Site](./docs/site.md) · [Build e release](./docs/release.md)
 
 ## Suporte e contribuição
 

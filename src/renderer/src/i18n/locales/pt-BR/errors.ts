@@ -67,6 +67,15 @@ export const errors: LocaleShape<typeof en> = {
   OPENSUBTITLES_QUOTA:
     'Os downloads de hoje no OpenSubtitles acabaram. Tente amanhã ou entre na sua conta em Configurações para ter um limite maior.',
   OPENSUBTITLES_UNAVAILABLE: 'O OpenSubtitles está fora do ar agora. Tente mais tarde.',
+  JELLYFIN_DISABLED:
+    'A integração com o Jellyfin está desligada. Ative em Configurações → Integrações.',
+  JELLYFIN_UNCONFIGURED:
+    'Adicione a URL do servidor e a chave de API do Jellyfin em Configurações → Integrações.',
+  JELLYFIN_AUTH: 'O Jellyfin recusou a chave de API. Confira em Configurações → Integrações.',
+  JELLYFIN_UNREACHABLE:
+    'Não foi possível acessar o servidor Jellyfin. Confira a URL e se ele está no ar.',
+  JELLYFIN_TIMEOUT: 'O Jellyfin demorou demais para responder. Confira o servidor e tente de novo.',
+  JELLYFIN_HTTP: 'O Jellyfin respondeu com um erro inesperado. Os detalhes estão nos logs.',
   URL_NOT_ALLOWED: 'Este link não pode ser aberto pelo BakaSub.',
   UPDATE_UNSUPPORTED:
     'Atualizações só são instaladas no AppImage ou no instalador do Windows. Baixe a nova versão na página de download.',

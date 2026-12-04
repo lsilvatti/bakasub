@@ -62,6 +62,13 @@ const codes = {
   OPENSUBTITLES_QUOTA:
     'You reached today’s OpenSubtitles download limit. Try tomorrow, or sign in to your account in Settings to raise it.',
   OPENSUBTITLES_UNAVAILABLE: 'OpenSubtitles is down right now. Try again later.',
+  JELLYFIN_DISABLED: 'Jellyfin integration is turned off. Turn it on in Settings → Integrations.',
+  JELLYFIN_UNCONFIGURED: 'Add the Jellyfin server URL and API key in Settings → Integrations.',
+  JELLYFIN_AUTH: 'Jellyfin rejected the API key. Check it in Settings → Integrations.',
+  JELLYFIN_UNREACHABLE:
+    'Could not reach the Jellyfin server. Check the URL and whether it is running.',
+  JELLYFIN_TIMEOUT: 'Jellyfin took too long to respond. Check the server and try again.',
+  JELLYFIN_HTTP: 'Jellyfin returned an unexpected error. Details are in the logs.',
   URL_NOT_ALLOWED: 'This link cannot be opened from BakaSub.',
   UPDATE_UNSUPPORTED:
     'Updates are only installed on an AppImage or the Windows installer. Get the new version from the download page.',

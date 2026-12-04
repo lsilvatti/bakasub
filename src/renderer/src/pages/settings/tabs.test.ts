@@ -3,7 +3,7 @@ import { resolveTab } from './tabs'
 
 describe('resolveTab', () => {
   it('keeps current tabs', () => {
-    for (const id of ['general', 'translation', 'keys', 'advanced', 'about'])
+    for (const id of ['general', 'translation', 'keys', 'integrations', 'advanced', 'about'])
       expect(resolveTab(id)).toBe(id)
   })
 

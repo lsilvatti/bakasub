@@ -1,0 +1,110 @@
+import { useEffect } from 'react'
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseMutationResult,
+  type UseQueryResult
+} from '@tanstack/react-query'
+import type {
+  IntegrationId,
+  IntegrationNotifyAttempt,
+  IntegrationSetRequest,
+  IntegrationState,
+  JellyfinLibraryFolder,
+  JellyfinServerInfo,
+  JellyfinTestRequest
+} from '@shared/ipc-contract'
+import { unwrap } from '@renderer/lib/ipc'
+import { qk } from './query-keys'
+
+export type IntegrationPatch = Omit<IntegrationSetRequest, 'id'>
+
+export const useIntegration = (id: IntegrationId): UseQueryResult<IntegrationState> =>
+  useQuery({
+    queryKey: qk.integrations.get(id),
+    queryFn: () => unwrap(window.api.integrations.get(id))
+  })
+
+export function useSetIntegration(
+  id: IntegrationId
+): UseMutationResult<IntegrationState, Error, IntegrationPatch> {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (patch) => unwrap(window.api.integrations.set({ ...patch, id })),
+    onSuccess: (next, patch) => {
+      const prev = qc.getQueryData<IntegrationState>(qk.integrations.get(id))
+      qc.setQueryData(qk.integrations.get(id), next)
+      if (id === 'jellyfin') {
+        const urlChanged = prev !== undefined ? next.url !== prev.url : patch.url !== undefined
+        const keyChanged = typeof patch.apiKey === 'string' || patch.apiKey === null
+        if (!next.enabled || !next.hasKey || !next.url || urlChanged || keyChanged) {
+          qc.removeQueries({ queryKey: qk.integrations.jellyfinFolders() })
+        }
+      }
+    }
+  })
+}
+
+export function useClearIntegrationKey(
+  id: IntegrationId
+): UseMutationResult<IntegrationState, Error, void> {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => unwrap(window.api.integrations.clearKey(id)),
+    onSuccess: (next) => {
+      qc.setQueryData(qk.integrations.get(id), next)
+      if (id === 'jellyfin') {
+        qc.removeQueries({ queryKey: qk.integrations.jellyfinFolders() })
+      }
+    }
+  })
+}
+
+export function useJellyfinTest(): UseMutationResult<
+  JellyfinServerInfo,
+  Error,
+  JellyfinTestRequest | void
+> {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input) => unwrap(window.api.integrations.jellyfinTest(input ?? undefined)),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.integrations.jellyfinFolders() })
+    }
+  })
+}
+
+export const useJellyfinFolders = (enabled: boolean): UseQueryResult<JellyfinLibraryFolder[]> =>
+  useQuery({
+    queryKey: qk.integrations.jellyfinFolders(),
+    queryFn: () => unwrap(window.api.integrations.jellyfinFolders()),
+    enabled,
+    retry: false
+  })
+
+export function useJellyfinRefresh(): UseMutationResult<{ refreshed: true }, Error, void> {
+  return useMutation({
+    mutationFn: () => unwrap(window.api.integrations.jellyfinRefresh())
+  })
+}
+
+export const useIntegrationLastAttempt = (
+  id: IntegrationId
+): UseQueryResult<IntegrationNotifyAttempt | null> =>
+  useQuery({
+    queryKey: qk.integrations.lastAttempt(id),
+    queryFn: () => unwrap(window.api.integrations.lastAttempt(id)),
+    staleTime: 0
+  })
+
+/** Subscribes once (app root) to `integrations:attempt` so Settings reflects live post-job attempts. */
+export function useIntegrationEvents(qc: ReturnType<typeof useQueryClient>): void {
+  useEffect(
+    () =>
+      window.api.events.on('integrations:attempt', ({ id, attempt }) => {
+        qc.setQueryData(qk.integrations.lastAttempt(id), attempt)
+      }),
+    [qc]
+  )
+}

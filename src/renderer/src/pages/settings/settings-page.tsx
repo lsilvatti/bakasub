@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@renderer/components/u
 import { AboutSection } from './about-section'
 import { AdvancedSection } from './advanced-section'
 import { GeneralSection } from './general-section'
+import { IntegrationsSection } from './integrations-section'
 import { KeysSection } from './keys-section'
 import { resolveTab } from './tabs'
 import { TranslationSection } from './translation-section'
@@ -15,6 +16,7 @@ const TABS = [
   ['general', GeneralSection],
   ['translation', TranslationSection],
   ['keys', KeysSection],
+  ['integrations', IntegrationsSection],
   ['advanced', AdvancedSection],
   ['about', AboutSection]
 ] as const

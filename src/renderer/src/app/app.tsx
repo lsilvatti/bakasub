@@ -3,6 +3,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { RouterProvider } from '@tanstack/react-router'
 import { I18nextProvider } from 'react-i18next'
 import { useAppUpdateEvents } from '@renderer/data/app'
+import { useIntegrationEvents } from '@renderer/data/integrations'
 import { useJobEvents } from '@renderer/data/jobs'
 import { useSidecarEvents } from '@renderer/data/sidecars'
 import { i18n } from '@renderer/i18n'
@@ -28,6 +29,7 @@ function EventBridge({
   router: AppRouter
 }): null {
   useJobEvents(queryClient)
+  useIntegrationEvents(queryClient)
   useSidecarEvents(queryClient)
   useNavigationEvents(router)
   useAppUpdateEvents(queryClient)
