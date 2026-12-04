@@ -128,7 +128,7 @@ export function useSetTmdbKey(): UseMutationResult<TmdbKeyStatus, Error, string 
     onSuccess: (s) => {
       qc.setQueryData(qk.settings.tmdbKey(), s)
       // Identification said `no-key` (or ran with the old key): ask again.
-      for (const key of ['identify', 'search', 'lookup'])
+      for (const key of ['identify', 'search', 'lookup', 'find-by-tvdb'])
         void qc.invalidateQueries({ queryKey: ['media', key] })
     }
   })

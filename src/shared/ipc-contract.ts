@@ -1562,6 +1562,7 @@ export interface IpcInvokeContract {
     req: { ref: MediaRef; season?: number; episode?: number }
     res: MediaContextLookup
   }
+  'media:find-by-tvdb': { req: { tvdbId: number }; res: MediaSearchResult | null }
   'settings:api-key-status': { req: void; res: ApiKeyStatus }
   'settings:dashboard-key-status': { req: void; res: DashboardKeyStatus }
   /** Generates or replaces the read-only dashboard API key; returns the plain key once. */
@@ -1778,6 +1779,7 @@ export const INVOKE_CHANNELS = [
   'media:identify',
   'media:search',
   'media:lookup',
+  'media:find-by-tvdb',
   'settings:api-key-status',
   'settings:dashboard-key-status',
   'settings:rotate-dashboard-key',
@@ -1929,6 +1931,7 @@ export interface BakaSubApi {
       ref: MediaRef,
       episode?: { season: number; episode: number }
     ): Promise<IpcResult<MediaContextLookup>>
+    findByTvdb(tvdbId: number): Promise<IpcResult<MediaSearchResult | null>>
   }
   dialog: {
     openFiles(kind: OpenDialogKind, multiple?: boolean): Promise<IpcResult<{ paths: string[] }>>

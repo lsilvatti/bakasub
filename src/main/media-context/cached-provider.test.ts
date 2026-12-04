@@ -11,7 +11,7 @@ const details: MediaDetails = { ...ref, title: 'A', genres: [], synopsis: 's' }
 
 let t: Awaited<ReturnType<typeof openTestDatabase>>
 let now: number
-let upstream: { [K in keyof MediaProvider]: ReturnType<typeof vi.fn> }
+let upstream: { [K in keyof Required<MediaProvider>]: ReturnType<typeof vi.fn> }
 let cached: CachedMediaProvider
 
 beforeEach(async () => {
@@ -20,7 +20,8 @@ beforeEach(async () => {
   upstream = {
     search: vi.fn(async () => [details]),
     details: vi.fn(async () => details),
-    episode: vi.fn(async () => ({ season: 1, episode: 2, title: 'E' }))
+    episode: vi.fn(async () => ({ season: 1, episode: 2, title: 'E' })),
+    findByTvdbId: vi.fn(async () => details)
   }
   cached = new CachedMediaProvider(
     upstream as unknown as MediaProvider,
@@ -76,5 +77,16 @@ describe('CachedMediaProvider', () => {
     expect(await cached.episode(1, 9, 9)).toBeNull()
     await cached.episode(1, 9, 9)
     expect(upstream.episode).toHaveBeenCalledTimes(2)
+  })
+
+  it('findByTvdbId is cached for 30 days and null is not cached', async () => {
+    await cached.findByTvdbId(424536)
+    now += 29 * DAY
+    await cached.findByTvdbId(424536)
+    expect(upstream.findByTvdbId).toHaveBeenCalledTimes(1)
+    upstream.findByTvdbId.mockResolvedValueOnce(null)
+    expect(await cached.findByTvdbId(999)).toBeNull()
+    await cached.findByTvdbId(999)
+    expect(upstream.findByTvdbId).toHaveBeenCalledTimes(3)
   })
 })

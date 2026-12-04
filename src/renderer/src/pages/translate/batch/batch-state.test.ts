@@ -7,7 +7,8 @@ import {
   seedRows,
   trackChoices,
   trackEdits,
-  trackSignature
+  trackSignature,
+  type LibraryBatchSeed
 } from './batch-rows'
 import {
   batchCanGo,
@@ -378,5 +379,111 @@ describe('batch subtitle cleanup', () => {
     expect(req(picked).cleanup).toEqual(picked)
     expect(req({ ...on, hearingImpaired: false })).not.toHaveProperty('cleanup')
     expect(req(null, only('/a/s01.mkv'))).not.toHaveProperty('cleanup')
+  })
+})
+
+describe('library-seeded batch rows and grouping', () => {
+  it('groups 10 episodes of 2 series into 2 works with exact TMDB refs and S/E without filename parsing', () => {
+    const pathsA = Array.from({ length: 5 }, (_, i) => `/media/a/0${i + 1}.mkv`)
+    const pathsB = Array.from({ length: 5 }, (_, i) => `/media/b/0${i + 1}.mkv`)
+    const multiPlan: BatchPlan = {
+      kind: 'pipeline',
+      root: null,
+      rejected: [],
+      truncated: false,
+      items: [...pathsA, ...pathsB].map((path) => ({
+        path,
+        relPath: path.split('/').pop()!,
+        tracks: [track(2, 'English')],
+        selected: [2]
+      }))
+    }
+    const seeds: Record<string, LibraryBatchSeed> = {}
+    pathsA.forEach((p, i) => {
+      seeds[p] = {
+        title: 'Frieren',
+        ref: { provider: 'tmdb', id: 209867, kind: 'series' },
+        season: 1,
+        episode: i + 1,
+        targetLang: 'pt-BR',
+        groupKey: 'sonarr:10'
+      }
+    })
+    pathsB.forEach((p, i) => {
+      seeds[p] = {
+        title: 'Dungeon Meshi',
+        ref: { provider: 'tmdb', id: 210483, kind: 'series' },
+        season: 2,
+        episode: i + 10,
+        targetLang: 'es',
+        groupKey: 'sonarr:20'
+      }
+    })
+
+    const rows = seedRows(multiPlan, [], ['pt-BR'], seeds)
+    expect(rows.every((r) => r.include)).toBe(true)
+    const g = autoGroup(rows, 'pt-BR')
+    expect(g.works).toHaveLength(2)
+    expect(g.works[0]).toMatchObject({
+      id: 'tmdb:209867',
+      name: 'Frieren',
+      ref: { provider: 'tmdb', id: 209867, kind: 'series' },
+      custom: null
+    })
+    expect(g.works[1]).toMatchObject({
+      id: 'tmdb:210483',
+      name: 'Dungeon Meshi',
+      ref: { provider: 'tmdb', id: 210483, kind: 'series' },
+      custom: { model: null, targetLang: 'es', notes: '' }
+    })
+    expect(rowsOf(g, rows, 'tmdb:209867')).toHaveLength(5)
+    expect(rowsOf(g, rows, 'tmdb:210483')).toHaveLength(5)
+    expect(rows.slice(0, 5).map((r) => [r.season, r.episode])).toEqual([
+      [1, 1],
+      [1, 2],
+      [1, 3],
+      [1, 4],
+      [1, 5]
+    ])
+    expect(rows.slice(5, 10).map((r) => [r.season, r.episode])).toEqual([
+      [2, 10],
+      [2, 11],
+      [2, 12],
+      [2, 13],
+      [2, 14]
+    ])
+  })
+
+  it('groups unmapped series via libraryGroupKey without TMDB ref', () => {
+    const p: BatchPlan = {
+      kind: 'pipeline',
+      root: null,
+      rejected: [],
+      truncated: false,
+      items: [
+        { path: '/media/u/ep1.mkv', relPath: 'ep1.mkv', tracks: [track(1, 'En')], selected: [1] },
+        { path: '/media/u/ep2.mkv', relPath: 'ep2.mkv', tracks: [track(1, 'En')], selected: [1] }
+      ]
+    }
+    const seeds: Record<string, LibraryBatchSeed> = {
+      '/media/u/ep1.mkv': {
+        title: 'Unknown Show',
+        ref: null,
+        season: 1,
+        episode: 1,
+        groupKey: 'sonarr:99'
+      },
+      '/media/u/ep2.mkv': {
+        title: 'Unknown Show',
+        ref: null,
+        season: 1,
+        episode: 2,
+        groupKey: 'sonarr:99'
+      }
+    }
+    const rows = seedRows(p, [], [], seeds)
+    const g = autoGroup(rows)
+    expect(g.works).toHaveLength(1)
+    expect(g.works[0]).toMatchObject({ id: 'sonarr:99', name: 'Unknown Show', ref: null })
   })
 })

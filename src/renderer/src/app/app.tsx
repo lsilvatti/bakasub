@@ -13,6 +13,7 @@ import { ErrorBoundary } from '@renderer/components/common/error-boundary'
 import { TooltipProvider } from '@renderer/components/ui/popover'
 import { Toaster } from '@renderer/components/ui/toaster'
 import { isWebApp } from '@renderer/lib/runtime'
+import { useLibraryWizardEntry } from '@renderer/lib/library-wizard-handler'
 import { authSession } from '@renderer/web/auth'
 import { WebLoginPage } from '@renderer/web/login-page'
 import { WebSetupPage } from '@renderer/web/setup-page'
@@ -34,6 +35,7 @@ function EventBridge({
   useLibraryEvents(queryClient)
   useSidecarEvents(queryClient)
   useNavigationEvents(router)
+  useLibraryWizardEntry(queryClient, router)
   useAppUpdateEvents(queryClient)
   useLanguageSync()
   return null

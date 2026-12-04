@@ -57,6 +57,10 @@ export function mediaContextOperations(deps: {
     defineOperation('media:lookup', {
       input: z.object({ ref: Ref, season: Num.optional(), episode: Num.optional() }),
       handle: ({ ref, season, episode }) => deps.mediaContext.lookup(ref, { season, episode })
+    }),
+    defineOperation('media:find-by-tvdb', {
+      input: z.object({ tvdbId: z.number().int().positive() }),
+      handle: ({ tvdbId }) => deps.mediaContext.findByTvdbId(tvdbId)
     })
   ]
 }

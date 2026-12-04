@@ -62,12 +62,17 @@ export type LibraryWizardEntryRequest =
 
 export type LibraryWizardEntryHandler = (request: LibraryWizardEntryRequest) => void | Promise<void>
 
-let registeredHandler: LibraryWizardEntryHandler = () => {
+const defaultHandler: LibraryWizardEntryHandler = () => {
   // Implemented by ticket #215 (Library wizard entry).
 }
 
-export function setLibraryWizardEntryHandler(handler: LibraryWizardEntryHandler): void {
+let registeredHandler: LibraryWizardEntryHandler = defaultHandler
+
+export function setLibraryWizardEntryHandler(handler: LibraryWizardEntryHandler): () => void {
   registeredHandler = handler
+  return () => {
+    if (registeredHandler === handler) registeredHandler = defaultHandler
+  }
 }
 
 export function dispatchLibraryWizardEntry(

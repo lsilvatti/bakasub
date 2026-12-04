@@ -32,7 +32,8 @@ export const qk = {
     identify: (name: string) => ['media', 'identify', name] as const,
     search: (q: string) => ['media', 'search', q.trim().toLowerCase()] as const,
     lookup: (kind: string, id: number, season: number, episode: number) =>
-      ['media', 'lookup', kind, id, season, episode] as const
+      ['media', 'lookup', kind, id, season, episode] as const,
+    findByTvdb: (tvdbId: number) => ['media', 'find-by-tvdb', tvdbId] as const
   },
   subtitles: {
     search: (request: unknown) => ['subtitles', 'search', request] as const

@@ -24,7 +24,8 @@ function make(
       season,
       episode,
       title: `E${episode}`
-    }))
+    })),
+    findByTvdbId: vi.fn(async () => results[0] ?? null)
   }
   const svc = new MediaContextService({
     provider: provider as unknown as MediaProvider,
@@ -116,5 +117,19 @@ describe('MediaContextService.lookup', () => {
     await expect(svc.lookup({ provider: 'tmdb', id: 99, kind: 'movie' })).rejects.toMatchObject({
       code: 'INVALID_INPUT'
     })
+  })
+})
+
+describe('MediaContextService.findByTvdbId', () => {
+  it('returns null without network calls when TMDB key is missing', async () => {
+    const { svc, provider } = make([r({ id: 209867, title: 'Frieren' })], { hasKey: false })
+    expect(await svc.findByTvdbId(424536)).toBeNull()
+    expect(provider.findByTvdbId).not.toHaveBeenCalled()
+  })
+
+  it('delegates to provider when TMDB key exists', async () => {
+    const { svc, provider } = make([r({ id: 209867, title: 'Frieren' })])
+    expect(await svc.findByTvdbId(424536)).toMatchObject({ id: 209867, kind: 'series' })
+    expect(provider.findByTvdbId).toHaveBeenCalledWith(424536, undefined)
   })
 })

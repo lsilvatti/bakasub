@@ -181,6 +181,41 @@ describe('details', () => {
   })
 })
 
+describe('findByTvdbId', () => {
+  it('resolves a TV series via /find/{tvdbId}?external_source=tvdb_id, or null when missing', async () => {
+    const { tmdb, calls } = client({
+      '/3/find/424536': {
+        body: {
+          tv_results: [
+            {
+              id: 209867,
+              name: "Frieren: Beyond Journey's End",
+              original_name: '葬送のフリーレン',
+              first_air_date: '2023-09-29',
+              poster_path: '/p.jpg'
+            }
+          ]
+        }
+      },
+      '/3/find/999999': {
+        body: { tv_results: [] }
+      }
+    })
+    expect(await tmdb.findByTvdbId(424536)).toEqual({
+      provider: 'tmdb',
+      id: 209867,
+      kind: 'series',
+      title: "Frieren: Beyond Journey's End",
+      originalTitle: '葬送のフリーレン',
+      year: 2023,
+      posterUrl: 'bakasub-media://tmdb/w342/p.jpg'
+    })
+    expect(calls[0].url.searchParams.get('external_source')).toBe('tvdb_id')
+    expect(await tmdb.findByTvdbId(999999)).toBeNull()
+    expect(await tmdb.findByTvdbId(1)).toBeNull()
+  })
+})
+
 describe('artworkUrl', () => {
   it('only a plain TMDB file path becomes a bakasub-media URL', () => {
     expect(artworkUrl('w342', '/abc_DEF-1.jpg')).toBe('bakasub-media://tmdb/w342/abc_DEF-1.jpg')

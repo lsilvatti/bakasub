@@ -8,6 +8,7 @@ export function EpisodeFields({
   season,
   episode,
   release,
+  fromLibrary,
   details,
   loading,
   onChange
@@ -15,6 +16,7 @@ export function EpisodeFields({
   season: number | null
   episode: number | null
   release: ReleaseNameInfo | undefined
+  fromLibrary?: boolean
   details: EpisodeDetails | null | undefined
   loading: boolean
   onChange: (n: { season: number | null; episode: number | null }) => void
@@ -53,13 +55,15 @@ export function EpisodeFields({
             className={field}
           />
         </label>
-        <span className="text-xs text-muted-foreground">
-          {fromFile
-            ? t('media.fromFile')
-            : fileCode
-              ? t('media.changed', { code: fileCode })
-              : t('media.notInFile')}
-        </span>
+        {fromLibrary ? null : (
+          <span className="text-xs text-muted-foreground">
+            {fromFile
+              ? t('media.fromFile')
+              : fileCode
+                ? t('media.changed', { code: fileCode })
+                : t('media.notInFile')}
+          </span>
+        )}
       </div>
       {release?.absoluteEpisode !== undefined && !code ? (
         <p className="text-xs text-warning">

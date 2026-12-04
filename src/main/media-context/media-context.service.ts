@@ -87,6 +87,12 @@ export class MediaContextService {
     return this.d.provider.search(query, signal)
   }
 
+  /** Resolves a TMDB series by TVDB id; returns `null` without a TMDB key or when absent. */
+  async findByTvdbId(tvdbId: number, signal?: AbortSignal): Promise<MediaSearchResult | null> {
+    if (!(await this.d.hasKey()) || !this.d.provider.findByTvdbId) return null
+    return this.d.provider.findByTvdbId(tvdbId, signal)
+  }
+
   /** Details for a chosen result, plus the episode of a series when season/episode are given. */
   async lookup(
     ref: MediaRef,

@@ -31,6 +31,24 @@ const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim
 
 type Json = Record<string, unknown>
 
+function toSearchResult(r: Json, mediaType: 'movie' | 'tv'): MediaSearchResult | null {
+  const movie = mediaType === 'movie'
+  const title = str(movie ? r.title : r.name)
+  if (!title || typeof r.id !== 'number') return null
+  const original = str(movie ? r.original_title : r.original_name)
+  const year = yearOf(movie ? r.release_date : r.first_air_date)
+  const poster = artworkUrl('w342', r.poster_path as string | null)
+  return {
+    provider: 'tmdb',
+    id: r.id,
+    kind: movie ? 'movie' : 'series',
+    title,
+    ...(original && original !== title ? { originalTitle: original } : {}),
+    ...(year ? { year } : {}),
+    ...(poster ? { posterUrl: poster } : {})
+  }
+}
+
 /** Thin TMDB v3 client. Synopses are always fetched in English, the language of the prompt. */
 export class TmdbClient {
   private readonly fetch: typeof fetch
@@ -58,24 +76,20 @@ export class TmdbClient {
     const results = Array.isArray(body?.results) ? (body.results as Json[]) : []
     return results.flatMap((r): MediaSearchResult[] => {
       if (r.media_type !== 'movie' && r.media_type !== 'tv') return []
-      const movie = r.media_type === 'movie'
-      const title = str(movie ? r.title : r.name)
-      if (!title || typeof r.id !== 'number') return []
-      const original = str(movie ? r.original_title : r.original_name)
-      const year = yearOf(movie ? r.release_date : r.first_air_date)
-      const poster = artworkUrl('w342', r.poster_path as string | null)
-      return [
-        {
-          provider: 'tmdb',
-          id: r.id,
-          kind: movie ? 'movie' : 'series',
-          title,
-          ...(original && original !== title ? { originalTitle: original } : {}),
-          ...(year ? { year } : {}),
-          ...(poster ? { posterUrl: poster } : {})
-        }
-      ]
+      const item = toSearchResult(r, r.media_type)
+      return item ? [item] : []
     })
+  }
+
+  /** Resolves a TMDB series by its TVDB id (`/find/{tvdbId}?external_source=tvdb_id`), or `null`. */
+  async findByTvdbId(tvdbId: number, signal?: AbortSignal): Promise<MediaSearchResult | null> {
+    const body = await this.get(`/find/${tvdbId}`, { external_source: 'tvdb_id' }, signal)
+    const results = Array.isArray(body?.tv_results) ? (body.tv_results as Json[]) : []
+    for (const r of results) {
+      const item = toSearchResult(r, 'tv')
+      if (item) return item
+    }
+    return null
   }
 
   /** `null` when TMDB does not know the id. */

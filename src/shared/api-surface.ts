@@ -89,7 +89,8 @@ export function createApiSurface(invoke: Invoke, host: ApiHostParts): BakaSubApi
       probe: (path) => invoke('media:probe', { path }),
       identify: (name) => invoke('media:identify', { name }),
       search: (query) => invoke('media:search', { query }),
-      lookup: (ref, episode) => invoke('media:lookup', { ref, ...episode })
+      lookup: (ref, episode) => invoke('media:lookup', { ref, ...episode }),
+      findByTvdb: (tvdbId) => invoke('media:find-by-tvdb', { tvdbId })
     },
     dialog: {
       openFiles: (kind, multiple) => invoke('dialog:open-files', { kind, multiple }),

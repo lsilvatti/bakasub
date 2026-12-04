@@ -83,6 +83,7 @@ describe('createWebApi', () => {
     await api.library.radarrMovies({ refresh: true })
     await api.library.radarrMovieDetail({ movieId: 77 })
     await api.library.radarrPrioritize([77])
+    await api.media.findByTvdb(424536)
     expect(calls).toEqual([
       { url: '/api/invoke/integrations:list', body: undefined },
       { url: '/api/invoke/integrations:get', body: { id: 'jellyfin' } },
@@ -107,7 +108,8 @@ describe('createWebApi', () => {
       { url: '/api/invoke/library:sonarr-prioritize', body: { seriesIds: [12, 13] } },
       { url: '/api/invoke/library:radarr-movies', body: { refresh: true } },
       { url: '/api/invoke/library:radarr-movie-detail', body: { movieId: 77 } },
-      { url: '/api/invoke/library:radarr-prioritize', body: { movieIds: [77] } }
+      { url: '/api/invoke/library:radarr-prioritize', body: { movieIds: [77] } },
+      { url: '/api/invoke/media:find-by-tvdb', body: { tvdbId: 424536 } }
     ])
   })
 

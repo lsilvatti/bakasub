@@ -1,15 +1,19 @@
 import { useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { PlanNotices } from '@renderer/components/files/source-picker'
 import { Mp4Notice } from '@renderer/components/media/mp4-notice'
 import { Button } from '@renderer/components/ui/button'
 import { useBatchPlans, useCreateBatch, useIdentifyAll } from '@renderer/data/batches'
 import { useMediaDetailsMany } from '@renderer/data/media'
 import { usePresets } from '@renderer/data/presets'
+import { qk } from '@renderer/data/query-keys'
 import { suggestPreset } from '@renderer/lib/preset-suggestion'
 import { useSettings } from '@renderer/data/settings'
 import { useNeedsFfmpeg } from '@renderer/data/sidecars'
 import { errorMessage } from '@renderer/i18n/error-message'
+import { unwrap } from '@renderer/lib/ipc'
 import { usePageReducer, usePageState } from '@renderer/lib/page-state'
 import { useStepFocus } from '@renderer/lib/use-step-focus'
 import { isMp4 } from '@shared/file-types'
@@ -20,7 +24,7 @@ import { useOutputPrefs } from '@renderer/data/output-prefs'
 import { stepDirection, withViewTransition } from '@renderer/lib/motion'
 import { BatchOutputStep } from './batch-output-step'
 import type { BatchCtx } from './batch-ctx'
-import { applyEdits, seedRows } from './batch-rows'
+import { applyEdits, findLibrarySeed, seedRows } from './batch-rows'
 import {
   batchCanGo,
   batchCleanupSupport,
@@ -72,23 +76,31 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
   const flavor =
     state.flavor && available.includes(state.flavor) ? state.flavor : (available[0] ?? null)
   const plan = flavor ? plans[flavor] : undefined
-  const identify = useIdentifyAll(plan?.items ?? [])
-  // Rows only once every file is identified: the automatic grouping depends on it.
-  const ids = identify.settled ? identify.data : null
+  const unseededItems = useMemo(
+    () => (plan ? plan.items.filter((it) => !findLibrarySeed(state.librarySeeds, it.path)) : []),
+    [plan, state.librarySeeds]
+  )
+  const identify = useIdentifyAll(unseededItems)
+  // Rows only once every unseeded file is identified: the automatic grouping depends on it.
+  const ids = useMemo(() => {
+    if (!plan || !identify.settled) return null
+    const byPath = new Map(unseededItems.map((it, i) => [it.path, identify.data[i]]))
+    return plan.items.map((it) => byPath.get(it.path))
+  }, [plan, unseededItems, identify.settled, identify.data])
   const idsKey = ids?.map((x) => x?.match?.id ?? x?.release.title ?? '').join('|')
   const targetLangs = settings?.['translation.targetLangs']
   const langsKey = targetLangs?.join(',')
   const seeded = useMemo(
-    () => (plan && ids ? seedRows(plan, ids, targetLangs ?? []) : null),
+    () => (plan && ids ? seedRows(plan, ids, targetLangs ?? [], state.librarySeeds) : null),
     // `ids` is a new array every render; its content is what matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [plan, idsKey, langsKey]
+    [plan, idsKey, langsKey, state.librarySeeds]
   )
   const rows = useMemo(
     () => (seeded ? applyEdits(seeded, state.edits) : null),
     [seeded, state.edits]
   )
-  const grouping = groupingOf(state, rows ?? [])
+  const grouping = groupingOf(state, rows ?? [], defaults.targetLang)
   const single = rows ? singleWork(grouping, rows) : null
   const problems = rows ? rowProblems(grouping, rows) : []
   const presets = usePresets().data ?? []
@@ -99,6 +111,11 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
       return [w.id, d && w.ref && d.id === w.ref.id ? suggestPreset(d, presets) : null]
     })
   )
+  const tmdbKeyStatus = useQuery({
+    queryKey: qk.settings.tmdbKey(),
+    queryFn: () => unwrap(window.api.settings.tmdbKeyStatus()),
+    enabled: Boolean(state.librarySeeds)
+  })
 
   const ctx: BatchCtx | null =
     plan && flavor && rows
@@ -110,7 +127,9 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
           single,
           regrouped: state.grouping !== null,
           problems,
-          noTmdbKey: !!ids?.some((x) => x?.status === 'no-key'),
+          noTmdbKey: state.librarySeeds
+            ? tmdbKeyStatus.data?.present === false
+            : !!ids?.some((x) => x?.status === 'no-key'),
           suggestions,
           options: state.options,
           edit: (edits) => dispatch({ type: 'edit', edits }),
@@ -230,6 +249,20 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
                     identifying={!!plan && !identify.settled}
                     ctx={ctx}
                   />
+                ) : null}
+                {step === 'tracks' && !ctx ? (
+                  plans.error ? (
+                    <p role="alert" className="text-sm text-destructive">
+                      {errorMessage(plans.error)}
+                    </p>
+                  ) : plans.pending ? (
+                    <p className="text-sm text-muted-foreground">{t('batch.files.reading')}</p>
+                  ) : (
+                    <>
+                      {plans.pipeline ? <PlanNotices plan={plans.pipeline} /> : null}
+                      <p className="text-sm text-warning">{t('batch.files.none')}</p>
+                    </>
+                  )
                 ) : null}
                 {ctx && step === 'tracks' ? <TracksStep ctx={ctx} /> : null}
                 {ctx && step === 'works' ? <WorksStep ctx={ctx} /> : null}
