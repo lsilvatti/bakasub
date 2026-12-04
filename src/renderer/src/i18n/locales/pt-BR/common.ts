@@ -1110,6 +1110,25 @@ export const common: LocaleShape<typeof en> = {
         testToList: 'Teste a conexão para listar as bibliotecas do Jellyfin.',
         noLibraries: 'Nenhuma biblioteca encontrada no Jellyfin.'
       },
+      bazarr: {
+        enable: 'Ativar Bazarr',
+        enableHint: 'Pede à Bazarr para reescanear a série ou o filme afetado após cada tarefa.',
+        urlPlaceholderDesktop: 'http://localhost:6767',
+        urlPlaceholderServer: 'http://bazarr:6767',
+        keyPlaceholder: 'Cole a chave das configurações da Bazarr',
+        connected: 'Conectado · Bazarr {{version}}',
+        embeddedSubsTitle: '“Usar legendas embutidas” está desligado na Bazarr',
+        embeddedSubsWarning:
+          'Com essa opção desligada, a Bazarr não vê as legendas que o BakaSub embute no MKV e pode baixar outra.',
+        mappingDescription:
+          'Preencha apenas se o BakaSub e a Bazarr acessarem as mesmas pastas por caminhos diferentes.',
+        inBazarr: 'Na Bazarr',
+        placeholderFrom: '/data/anime',
+        lastScanTitle: 'Escaneamento',
+        never: 'Nenhum escaneamento pedido ainda.',
+        sent_one: '{{when}} · {{count, number}} obra escaneada',
+        sent_other: '{{when}} · {{count, number}} obras escaneadas'
+      },
       mapping: {
         title: 'Mapeamento de caminhos',
         description:
@@ -1133,7 +1152,9 @@ export const common: LocaleShape<typeof en> = {
           incomplete: 'Preencha os dois caminhos.',
           invalidFrom: 'Use um caminho absoluto no BakaSub.',
           invalidTo: 'Use um caminho absoluto no servidor.',
-          duplicateFrom: 'Este caminho do BakaSub já foi mapeado.'
+          duplicateFrom: 'Este caminho do BakaSub já foi mapeado.',
+          invalidBazarr: 'Use um caminho absoluto na Bazarr.',
+          duplicateBazarr: 'Este caminho da Bazarr já foi mapeado.'
         }
       },
       refresh: {

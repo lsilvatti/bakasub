@@ -1,6 +1,6 @@
 # Media server integrations
 
-Shared integration layer (`src/main/integrations/` and `src/main/operations/integrations.operations.ts`) for connecting BakaSub to external media servers. Currently active for **Jellyfin** and structured around common configuration, vault storage, path-prefix mapping, and post-job coalescing primitives so additional integrations (such as **Sonarr** and **Radarr**) plug into the same infrastructure.
+Shared integration layer (`src/main/integrations/` and `src/main/operations/integrations.operations.ts`) for connecting BakaSub to external media servers and subtitle managers. Currently active for **Jellyfin** and **Bazarr**, and structured around common configuration, vault storage, HTTP execution, path-prefix mapping, and post-job coalescing primitives so additional integrations (such as **Sonarr** and **Radarr**) plug into the same infrastructure.
 
 ```
 Settings / UI ──► integrations:set ──► IntegrationsService
@@ -9,16 +9,17 @@ Settings / UI ──► integrations:set ──► IntegrationsService
 
 EventBus (jobs:progress)
   └─► subscribePostJobNotifiers
-        └─► PostJobNotifier (5 s debounce, 30 s max wait, in-memory dedupe)
-              └─► mapPath ──► JellyfinClient (POST /Library/Media/Updated)
-                                └─► in-memory IntegrationNotifyAttempt (integrations:last-attempt)
+        ├─► PostJobNotifier (5 s debounce, 30 s max wait, in-memory dedupe)
+        │     ├─► mapPath (BakaSub → Jellyfin) ──► JellyfinClient (POST /Library/Media/Updated)
+        │     └─► BazarrLibraryIndex (Bazarr → BakaSub) ──► BazarrClient (PATCH scan-disk only)
+        └─► in-memory IntegrationNotifyAttempt (integrations:last-attempt / integrations:attempt)
 ```
 
 ---
 
 ## Configuration and secret vault
 
-`INTEGRATION_IDS` (`src/shared/ipc-contract.ts`) defines the supported integration identifiers: `'jellyfin' | 'sonarr' | 'radarr'`.
+`INTEGRATION_IDS` (`src/shared/ipc-contract.ts`) defines the supported integration identifiers: `'jellyfin' | 'bazarr' | 'sonarr' | 'radarr'`.
 
 - **Config (`integration-schema.ts`, `settings-schema.ts`):** Each integration stores an `IntegrationConfig` JSON object under `integrations.<id>` in `settings`, defaulting to `{ enabled: false, url: '', pathMappings: [] }`.
   - `normalizeIntegrationUrl` accepts `''` (unconfigured) or `http://` / `https://` URLs up to 2048 characters, rejects embedded credentials (`user:pass@`), query strings, fragments, and control characters, and strips trailing slashes.
@@ -39,7 +40,7 @@ Pure, zero-I/O prefix translator (`mapPath(path, mappings)`) shared across integ
   - Normalizes separators (`/` for POSIX, `\` for Windows) and strips trailing slashes while preserving roots (`/`, `D:\`, `\\server\share`).
 - **Uniqueness (`mappingPrefixKey`):** `pathMappingsSchema` allows up to 100 rows per integration and rejects duplicate `from` prefixes. Comparison ignores separator style and trailing slashes, and folds case on Windows paths while staying case-sensitive on POSIX paths.
 - **Matching (`mapPath`):** Picks the longest matching `from` prefix on segment boundaries (`startsWithSegments`) and appends the unmatched remainder onto `to`, preserving the original casing of the remainder even on Windows. If `mappings` is empty or no prefix matches, `path` is returned unchanged.
-- **Direction:** Each integration stores `{ from, to }` in its own config. Jellyfin maps BakaSub paths → Jellyfin paths before sending update notifications; pull-based integrations (such as Sonarr or Radarr) can apply `mapPath` in the direction required by their workflows.
+- **Direction:** Each integration stores `{ from, to }` in its own config. Jellyfin maps BakaSub paths → Jellyfin paths before sending update notifications; Bazarr maps Bazarr's series/movie paths → BakaSub paths so outputs written by BakaSub can be matched against Bazarr's library; pull-based integrations (such as Sonarr or Radarr) can apply `mapPath` in the direction required by their workflows.
 
 ---
 
@@ -58,11 +59,42 @@ Shared by Electron Main and the headless server via `globalThis.fetch`.
 
 ---
 
+## Bazarr HTTP client (`bazarr-client.ts`) and ID discovery (`bazarr-library.ts`)
+
+Shared by Electron Main and the headless server via `globalThis.fetch`, using the common `executeIntegrationRequest` helper (`integration-http.ts`).
+
+- **Authentication & timeout:** Reads `IntegrationConfig` and the API key dynamically from `IntegrationsService`. Requests send `Accept: application/json` and `X-API-KEY: <key>`, with a 10 s timeout (`BAZARR_TIMEOUT_MS = 10_000`) via `AbortSignal.timeout` combined with any caller `AbortSignal`.
+- **Network gating:** When `enabled` is `false`, explicit client methods throw `BazarrError('DISABLED')` without opening a connection, and post-job scanning is skipped.
+- **Endpoints:**
+  - `testConnection(overrides?)` → `GET /api/system/status` → `{ version }` (reads `data.bazarr_version`; supports unsaved `{ url?, apiKey? }` draft overrides).
+  - `readEmbeddedSubsSetting(overrides?)` → `GET /api/system/settings` → reads `general.use_embedded_subs` and normalizes it to `'enabled' | 'disabled' | 'unknown'` (missing or unrecognized keys return `'unknown'` without throwing). Used to warn in the UI when Bazarr ignores embedded MKV subtitle tracks.
+  - `listSeries()` → `GET /api/series` → `{ sonarrSeriesId, path }[]` (uses Bazarr's unpaginated `length=-1` default and filters out invalid IDs or empty paths).
+  - `listMovies()` → `GET /api/movies` → `{ radarrId, path }[]` (same filtering).
+  - `scanSeries(seriesId)` → `PATCH /api/series` with URL-encoded form body `seriesid=<id>&action=scan-disk`.
+  - `scanMovie(radarrId)` → `PATCH /api/movies` with URL-encoded form body `radarrid=<id>&action=scan-disk`.
+- **Scan-only contract:** BakaSub **only** sends `action=scan-disk` for the affected series or movie. It never invokes `search-missing`, `search-wanted`, or any endpoint or action that searches for or downloads subtitles.
+- **Errors and redaction:** Network/HTTP errors map via `bazarrAppErrorCode` to `AppErrorCode` (`BAZARR_DISABLED`, `BAZARR_UNCONFIGURED`, `BAZARR_AUTH` on 401/403 or invalid key characters, `BAZARR_TIMEOUT`, `BAZARR_UNREACHABLE`, `BAZARR_HTTP`). Error messages pass through `sanitizeIntegrationMessage` (`redactor` plus literal API-key replacement) before logging to `logger.http.error`.
+
+### Path-based ID discovery (`bazarr-library.ts`)
+
+Because BakaSub resolves Bazarr IDs directly from Bazarr's own `/api/series` and `/api/movies` responses, the Bazarr integration does not depend on Sonarr or Radarr being configured.
+
+- **In-memory index (`BazarrLibraryIndex`):** Caches `{ url, data: { series, movies } }` in memory. The cache is invalidated when Bazarr configuration or key changes (`onIntegrationChanged`), when the configured `url` changes, or when a `scan-disk` request returns HTTP `404`.
+- **Matching (`resolveBazarrTargets`):** Translates each Bazarr series/movie `path` into BakaSub's filesystem via `mapPath(path, config.pathMappings)` (**Bazarr → BakaSub**) and normalizes both sides with `inspectMappingPath`:
+  - **Series:** matches outputs strictly inside the series folder (`isStrictlyInsideFolder`), preferring the deepest matching series folder prefix.
+  - **Movies:** matches outputs in the same parent directory as the movie file (`isSameParentFolder`). If multiple movies share one directory, matches by exact file name, `<movieStem>.*` prefix, or identical stem before falling back to the first entry in that directory.
+  - **Tie-breaking & dedupe:** If both a series and a movie match, the deeper folder wins (`movieDirDepth >= seriesSegments` selects the movie). Targets are deduplicated by `kind:id` (`series:<id>` or `movie:<id>`), and outputs outside Bazarr's libraries are ignored without error.
+- **Single refresh on miss:** If any output path does not match the cached index, `resolvePaths` reloads `/api/series` and `/api/movies` at most once per resolution pass (`loadedFresh` guard) and merges any newly discovered targets.
+
+---
+
 ## Post-job coalescer and last-attempt state (`post-job-notifier.ts`)
 
-Generic batching layer designed to serve multiple post-job notification targets (`Jellyfin`, and later `Sonarr` / `Radarr` rescans).
+Generic batching layer serving multiple post-job notification targets (**Jellyfin** and **Bazarr**, and later **Sonarr** / **Radarr**).
 
-- **Target interface (`PostJobTarget<T>`):** Each integration supplies `{ id, isActive(), notify(items, signal) }`. `createJellyfinPostJobNotifier` checks `enabled && hasKey` in `isActive()`, re-reads config on flush, runs `mapPath(p, config.pathMappings)`, deduplicates mapped paths, and calls `jellyfin.notifyPathsUpdated`.
+- **Target interface (`PostJobTarget<T>`):** Each integration supplies `{ id, isActive(), notify(items, signal) }`:
+  - `createJellyfinPostJobNotifier`: checks `enabled && hasKey` in `isActive()`, re-reads config on flush, runs `mapPath(p, config.pathMappings)`, deduplicates mapped paths, and calls `jellyfin.notifyPathsUpdated`.
+  - `createBazarrPostJobNotifier`: checks `enabled && hasKey` in `isActive()`, resolves deduplicated job output paths to Bazarr targets via `BazarrLibraryIndex.resolvePaths`, and calls `bazarr.scanSeries` or `bazarr.scanMovie` (`action=scan-disk` only) for each unique target. If no output matches a Bazarr library item, `notify` returns `0` without recording a scan attempt; if Bazarr returns `404` for a stale ID, the index is invalidated, remaining targets continue, and the `404` is recorded as a failed attempt.
 - **Event subscription (`subscribePostJobNotifiers`):** Listens to `jobs:progress` on `EventBus` (ignoring duplicate status emissions per job ID and `restored: true` events from cancelled line retries). When a job transitions to `completed` or `completed-with-warnings`, it reads `job.result?.outputs` (written subtitle files and/or muxed MKVs from `extract`, `translate`, `mux`, `pipeline`, and line-retry jobs) and enqueues non-empty paths into every registered notifier.
 - **Coalescing window:**
   - Pending items are deduplicated in memory by key (`Map<string, T>`).
@@ -70,7 +102,7 @@ Generic batching layer designed to serve multiple post-job notification targets 
   - A max-wait ceiling (`POST_JOB_MAX_WAIT_MS = 30_000` ms) ensures continuous multi-file batches flush periodically instead of waiting indefinitely.
   - Timers call `.unref?.()`, and `isActive()` is checked both at enqueue time and right before flushing.
 - **Shutdown (`ShutdownCoordinator`):** Registered under `post-job-notifiers` in `createAppCore` (`src/main/bootstrap/create-app-core.ts`). Calling `dispose()` drops pending items, clears timers, and aborts any in-flight `AbortController` requests.
-- **Last-attempt status and failure behavior:** There is **no persistent retry queue**. If `target.notify` throws, the notifier logs a warning (`logger.http.warn`) and records an in-memory `IntegrationNotifyAttempt` (`{ at, ok: false, count, error }`); successful batches record `{ at, ok: true, count }`. Each completed attempt is also emitted on `EventBus` via `integrations:attempt` so the UI updates live. Job outcomes are never affected by integration failures, and `lastAttempt` is not persisted across restarts.
+- **Last-attempt status and failure behavior:** There is **no persistent retry queue**. If `target.notify` throws, the notifier logs a warning (`logger.http.warn`) and records an in-memory `IntegrationNotifyAttempt` (`{ at, ok: false, count, error }`); successful batches record `{ at, ok: true, count }` (for Bazarr, `count` is the number of unique series/movies scanned). Each completed attempt is also emitted on `EventBus` via `integrations:attempt` so the UI updates live. Job outcomes are never affected by integration failures, and `lastAttempt` is not persisted across restarts.
 
 ---
 
@@ -85,13 +117,14 @@ Generic batching layer designed to serve multiple post-job notification targets 
 | `integrations:jellyfin-test`    | `{ url?, apiKey? } \| none`                      | `JellyfinServerInfo`                      |
 | `integrations:jellyfin-folders` | none                                             | `JellyfinLibraryFolder[]`                 |
 | `integrations:jellyfin-refresh` | none                                             | `{ refreshed: true }`                     |
+| `integrations:bazarr-test`      | `{ url?, apiKey? } \| none`                      | `BazarrServerInfo`                        |
 | `integrations:last-attempt`     | `{ id }`                                         | `IntegrationNotifyAttempt \| null`        |
 
-All operations are exposed identically over Electron IPC (`window.api.integrations.*`) and the headless server HTTP bridge (`/api/invoke/*`). `integrations:jellyfin-test` accepts optional draft `url` / `apiKey` overrides so the UI can verify unsaved edits before persisting; any supplied draft key is registered with `redactor` before the request runs.
+All operations are exposed identically over Electron IPC (`window.api.integrations.*`) and the headless server HTTP bridge (`/api/invoke/*`). `integrations:jellyfin-test` and `integrations:bazarr-test` accept optional draft `url` / `apiKey` overrides so the UI can verify unsaved edits before persisting; any supplied draft key is registered with `redactor` before the request runs.
 
-In the renderer (`src/renderer/src/pages/settings/integrations-section.tsx` and `integrations/`), **Settings → Integrations** renders `IntegrationSubtabs` (`Jellyfin` active; `Bazarr`, `Sonarr`, and `Radarr` disabled placeholders) alongside shared reusable controls: `IntegrationKeyField` (write-only key input with **Key saved** / **Replace key** / **Remove key**) and `PathMappingSection` (side-by-side comparison of BakaSub paths and remote library folders, plus validated prefix rows).
+In the renderer (`src/renderer/src/pages/settings/integrations-section.tsx` and `integrations/`), **Settings → Integrations** renders `IntegrationSubtabs` (`Jellyfin` and `Bazarr` active; `Sonarr` and `Radarr` disabled placeholders) alongside shared reusable controls: `IntegrationKeyField` (write-only key input with **Key saved** / **Replace key** / **Remove key**), `PathMappingSection` (side-by-side comparison of BakaSub paths and remote library folders—or `ServerRootsBox` in server mode when the integration has no library-folder endpoint, as in `BazarrPanel`—plus validated prefix rows), and `AttemptFailedNotice`. When Bazarr is enabled and `embeddedSubs === 'disabled'`, `BazarrPanel` shows a warning banner noting that Bazarr cannot detect subtitles embedded in MKV files.
 
-### Standard panel contract (Jellyfin and upcoming integrations)
+### Standard panel contract (Jellyfin, Bazarr, and upcoming integrations)
 
 - **Immediate enable toggle:** toggling the integration switch persists `enabled` immediately.
 - **Unified draft form & single highlighted Save:** URL, API key draft, and path mappings stay in local draft state (no save-on-blur) and persist together in one `integrations:set` call via the footer **Save** button (`variant="default"`), alongside **Discard changes** (`variant="ghost"`). **Test** and other actions use `variant="outline"` so **Save** is the sole highlighted action on the screen and activates/highlights only when dirty and ready.

@@ -309,6 +309,77 @@ describe('headless server', () => {
     }
   })
 
+  it('proxies Bazarr test over HTTP with X-API-KEY without leaking the key', async () => {
+    let authStatus = 200
+    const bzKey = 'bz_http_integration_secret_7890'
+    const seenHeaders: Array<string | string[] | undefined> = []
+    const fakeBz = createServer((req, res) => {
+      seenHeaders.push(req.headers['x-api-key'])
+      if (authStatus !== 200) {
+        res.writeHead(authStatus)
+        res.end('unauthorized')
+        return
+      }
+      if (req.url === '/api/system/status' && req.method === 'GET') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ data: { bazarr_version: '1.4.5' } }))
+        return
+      }
+      if (req.url === '/api/system/settings' && req.method === 'GET') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ general: { use_embedded_subs: false } }))
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    await new Promise<void>((resolveReady) => fakeBz.listen(0, '127.0.0.1', () => resolveReady()))
+    const bzPort = (fakeBz.address() as AddressInfo).port
+
+    try {
+      const [setStatus] = await invoke('integrations:set', {
+        id: 'bazarr',
+        enabled: true,
+        url: `http://127.0.0.1:${bzPort}`,
+        apiKey: bzKey
+      })
+      expect(setStatus).toBe(200)
+
+      const [testStatus, testRes] = await invoke('integrations:bazarr-test')
+      expect(testStatus).toBe(200)
+      expect(testRes).toEqual({
+        ok: true,
+        data: { version: '1.4.5', embeddedSubs: 'disabled' }
+      })
+
+      const [attemptStatus, attemptRes] = await invoke('integrations:last-attempt', {
+        id: 'bazarr'
+      })
+      expect(attemptStatus).toBe(200)
+      expect(attemptRes).toEqual({ ok: true, data: null })
+
+      expect(seenHeaders).toEqual([bzKey, bzKey])
+
+      // A 401 from Bazarr must map to 422 BAZARR_AUTH, never 401.
+      authStatus = 401
+      const [failStatus, failRes] = await invoke('integrations:bazarr-test')
+      expect(failStatus).toBe(422)
+      expect(failRes).toMatchObject({ ok: false, error: { code: 'BAZARR_AUTH' } })
+
+      await invoke('integrations:set', {
+        id: 'bazarr',
+        enabled: false,
+        url: '',
+        apiKey: null
+      })
+
+      expect(lines.join('')).not.toContain(bzKey)
+      expect(readFileSync(join(dir, 'data', 'logs', 'main.log'), 'utf8')).not.toContain(bzKey)
+    } finally {
+      await new Promise<void>((resolveClose) => fakeBz.close(() => resolveClose()))
+    }
+  })
+
   it('requires authentication and enforces read-only API key boundaries', async () => {
     const [unauthStatus] = await invoke('jobs:list', undefined, {})
     expect(unauthStatus).toBe(401)

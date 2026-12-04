@@ -5,8 +5,11 @@ import { JobMemoryRepository } from '../database/repositories/job-memory.reposit
 import { SecretsRepository } from '../database/repositories/secrets.repository'
 import type { EventBus } from '../events/event-bus'
 import { IntegrationsService } from '../integrations/integrations.service'
+import { BazarrClient } from '../integrations/bazarr-client'
+import { BazarrLibraryIndex } from '../integrations/bazarr-library'
 import { JellyfinClient } from '../integrations/jellyfin-client'
 import {
+  createBazarrPostJobNotifier,
   createJellyfinPostJobNotifier,
   subscribePostJobNotifiers,
   type PostJobSubscription
@@ -65,6 +68,7 @@ export interface AppCore {
   vault: SecretVault
   integrations: IntegrationsService
   jellyfin: JellyfinClient
+  bazarr: BazarrClient
   postJob: PostJobSubscription
   subtitleSources: ReturnType<typeof createSubtitleSourceModule>
   mediaContext: ReturnType<typeof createMediaContextModule>
@@ -107,6 +111,7 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
   redactor.add(await vault.get('opensubtitles.apiKey'))
   redactor.add(await vault.get('server.apiKey'))
   redactor.add(await vault.get('integrations.jellyfin.apiKey'))
+  redactor.add(await vault.get('integrations.bazarr.apiKey'))
   redactor.add(await vault.get('integrations.sonarr.apiKey'))
   redactor.add(await vault.get('integrations.radarr.apiKey'))
 
@@ -178,10 +183,22 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     jellyfin,
     log: logger.http
   })
+  const bazarr = new BazarrClient({
+    getConfig: () => integrations.getConfig('bazarr'),
+    getApiKey: () => integrations.getApiKey('bazarr'),
+    log: logger.http
+  })
+  const bazarrLibrary = new BazarrLibraryIndex(bazarr)
+  const bazarrNotifier = createBazarrPostJobNotifier({
+    integrations,
+    bazarr,
+    library: bazarrLibrary,
+    log: logger.http
+  })
   const postJob = subscribePostJobNotifiers({
     events,
     getJob: (id) => jobModule.jobs.get(id),
-    notifiers: [jellyfinNotifier],
+    notifiers: [jellyfinNotifier, bazarrNotifier],
     log: logger.jobs
   })
   shutdown.register('post-job-notifiers', () => postJob.dispose())
@@ -192,6 +209,7 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     vault,
     integrations,
     jellyfin,
+    bazarr,
     postJob,
     subtitleSources,
     mediaContext,
@@ -213,7 +231,11 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
         preferences: jobModule.preferences,
         integrations,
         jellyfin,
+        bazarr,
         postJobLastAttempt: (id) => postJob.getLastAttempt(id),
+        onIntegrationChanged: (id) => {
+          if (id === 'bazarr') bazarrLibrary.invalidate()
+        },
         presets: jobModule.presets,
         jobs: jobModule.jobs,
         startPreview: jobModule.startPreview,

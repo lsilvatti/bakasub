@@ -135,13 +135,16 @@ export const integrationSetInputSchema: z.ZodType<IntegrationSetRequest> = z
   })
   .strict()
 
-export const jellyfinTestInputSchema = z
+export const integrationTestInputSchema = z
   .object({
     url: integrationUrlSchema.optional(),
     apiKey: integrationApiKeySchema.optional()
   })
   .strict()
   .optional()
+
+export const jellyfinTestInputSchema = integrationTestInputSchema
+export const bazarrTestInputSchema = integrationTestInputSchema
 
 export const DEFAULT_INTEGRATION_CONFIG: IntegrationConfig = {
   enabled: false,
@@ -153,12 +156,14 @@ export type IntegrationSettingKey = `integrations.${IntegrationId}`
 
 const SETTING_KEYS: Record<IntegrationId, IntegrationSettingKey> = {
   jellyfin: 'integrations.jellyfin',
+  bazarr: 'integrations.bazarr',
   sonarr: 'integrations.sonarr',
   radarr: 'integrations.radarr'
 }
 
 const SECRET_KEYS: Record<IntegrationId, SecretKey> = {
   jellyfin: 'integrations.jellyfin.apiKey',
+  bazarr: 'integrations.bazarr.apiKey',
   sonarr: 'integrations.sonarr.apiKey',
   radarr: 'integrations.radarr.apiKey'
 }

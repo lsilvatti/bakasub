@@ -5,12 +5,12 @@ export type IntegrationSubtabId = 'jellyfin' | 'bazarr' | 'sonarr' | 'radarr'
 
 const SUBTABS: readonly { id: IntegrationSubtabId; name: string; available: boolean }[] = [
   { id: 'jellyfin', name: 'Jellyfin', available: true },
-  { id: 'bazarr', name: 'Bazarr', available: false },
+  { id: 'bazarr', name: 'Bazarr', available: true },
   { id: 'sonarr', name: 'Sonarr', available: false },
   { id: 'radarr', name: 'Radarr', available: false }
 ]
 
-/** Sub-tab bar inside Settings → Integrations (Jellyfin active; others coming in later epics). */
+/** Sub-tab bar inside Settings → Integrations (Jellyfin and Bazarr active; Sonarr/Radarr coming in later epics). */
 export function IntegrationSubtabs({
   active,
   connected,

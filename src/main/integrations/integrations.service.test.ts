@@ -41,6 +41,7 @@ describe('IntegrationsService', () => {
     })
     expect(await service.list()).toEqual({
       jellyfin: { enabled: false, url: '', pathMappings: [], hasKey: false },
+      bazarr: { enabled: false, url: '', pathMappings: [], hasKey: false },
       sonarr: { enabled: false, url: '', pathMappings: [], hasKey: false },
       radarr: { enabled: false, url: '', pathMappings: [], hasKey: false }
     })

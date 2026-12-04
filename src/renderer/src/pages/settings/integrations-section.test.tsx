@@ -5,6 +5,8 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type {
+  BazarrServerInfo,
+  IntegrationId,
   IntegrationNotifyAttempt,
   IntegrationSetRequest,
   IntegrationState,
@@ -22,9 +24,12 @@ import { IntegrationsSection } from './integrations-section'
 
 interface SetupOptions {
   initial?: Partial<IntegrationState>
+  initialById?: Partial<Record<IntegrationId, Partial<IntegrationState>>>
   folders?: JellyfinLibraryFolder[] | { code: string; message: string }
   lastAttempt?: IntegrationNotifyAttempt | null
+  lastAttemptById?: Partial<Record<IntegrationId, IntegrationNotifyAttempt | null>>
   testResult?: JellyfinServerInfo | { code: string; message: string }
+  bazarrTestResult?: BazarrServerInfo | { code: string; message: string }
   refreshError?: { code: string; message: string }
 }
 
@@ -35,34 +40,44 @@ interface SetupResult {
   jellyfinTest: ReturnType<typeof vi.fn>
   jellyfinFolders: ReturnType<typeof vi.fn>
   jellyfinRefresh: ReturnType<typeof vi.fn>
+  bazarrTest: ReturnType<typeof vi.fn>
   lastAttempt: ReturnType<typeof vi.fn>
   secretLog: string[]
 }
 
+function emptyIntegration(): IntegrationState {
+  return { enabled: false, url: '', pathMappings: [], hasKey: false }
+}
+
 function setupIntegrations(opts: SetupOptions = {}): SetupResult {
-  let state: IntegrationState = {
-    enabled: false,
-    url: '',
-    pathMappings: [],
-    hasKey: false,
-    ...opts.initial
+  const states: Record<IntegrationId, IntegrationState> = {
+    jellyfin: { ...emptyIntegration(), ...opts.initial, ...opts.initialById?.jellyfin },
+    bazarr: { ...emptyIntegration(), ...opts.initialById?.bazarr },
+    sonarr: { ...emptyIntegration(), ...opts.initialById?.sonarr },
+    radarr: { ...emptyIntegration(), ...opts.initialById?.radarr }
   }
   const secretLog: string[] = []
 
-  const get = vi.fn(async () => ok({ ...state, pathMappings: [...state.pathMappings] }))
+  const get = vi.fn(async (id: IntegrationId) => {
+    const s = states[id]
+    return ok({ ...s, pathMappings: [...s.pathMappings] })
+  })
   const set = vi.fn(async (input: IntegrationSetRequest) => {
     if (typeof input.apiKey === 'string') secretLog.push(input.apiKey)
-    state = {
-      enabled: input.enabled ?? state.enabled,
-      url: input.url ?? state.url,
-      pathMappings: input.pathMappings ? [...input.pathMappings] : [...state.pathMappings],
-      hasKey: input.apiKey === null ? false : typeof input.apiKey === 'string' ? true : state.hasKey
+    const prev = states[input.id]
+    const next: IntegrationState = {
+      enabled: input.enabled ?? prev.enabled,
+      url: input.url ?? prev.url,
+      pathMappings: input.pathMappings ? [...input.pathMappings] : [...prev.pathMappings],
+      hasKey: input.apiKey === null ? false : typeof input.apiKey === 'string' ? true : prev.hasKey
     }
-    return ok({ ...state, pathMappings: [...state.pathMappings] })
+    states[input.id] = next
+    return ok({ ...next, pathMappings: [...next.pathMappings] })
   })
-  const clearKey = vi.fn(async () => {
-    state = { ...state, hasKey: false }
-    return ok({ ...state, pathMappings: [...state.pathMappings] })
+  const clearKey = vi.fn(async (id: IntegrationId) => {
+    states[id] = { ...states[id], hasKey: false }
+    const s = states[id]
+    return ok({ ...s, pathMappings: [...s.pathMappings] })
   })
   const jellyfinTest = vi.fn(async () => {
     if (opts.testResult && 'code' in opts.testResult) {
@@ -85,7 +100,15 @@ function setupIntegrations(opts: SetupOptions = {}): SetupResult {
     if (opts.refreshError) return { ok: false as const, error: opts.refreshError }
     return ok({ refreshed: true as const })
   })
-  const lastAttempt = vi.fn(async () => ok(opts.lastAttempt ?? null))
+  const bazarrTest = vi.fn(async () => {
+    if (opts.bazarrTestResult && 'code' in opts.bazarrTestResult) {
+      return { ok: false as const, error: opts.bazarrTestResult }
+    }
+    return ok(opts.bazarrTestResult ?? { version: '1.4.5', embeddedSubs: 'enabled' as const })
+  })
+  const lastAttempt = vi.fn(async (id: IntegrationId) =>
+    ok(opts.lastAttemptById?.[id] ?? opts.lastAttempt ?? null)
+  )
 
   installFakeApi({
     integrations: {
@@ -95,6 +118,7 @@ function setupIntegrations(opts: SetupOptions = {}): SetupResult {
       jellyfinTest,
       jellyfinFolders,
       jellyfinRefresh,
+      bazarrTest,
       lastAttempt
     }
   })
@@ -113,6 +137,7 @@ function setupIntegrations(opts: SetupOptions = {}): SetupResult {
     jellyfinTest,
     jellyfinFolders,
     jellyfinRefresh,
+    bazarrTest,
     lastAttempt,
     secretLog
   }
@@ -126,12 +151,15 @@ afterEach(async () => {
 })
 
 describe('IntegrationsSection', () => {
-  it('renders sub-tabs with Jellyfin active and Bazarr/Sonarr/Radarr disabled as Soon', async () => {
+  it('renders sub-tabs with Jellyfin active, Bazarr enabled, and Sonarr/Radarr disabled as Soon', async () => {
     setupIntegrations()
     const tablist = await screen.findByRole('tablist', { name: 'Integrations' })
     const jellyfin = within(tablist).getByRole('tab', { name: 'Jellyfin' })
     expect(jellyfin.getAttribute('aria-selected')).toBe('true')
-    for (const name of ['Bazarr', 'Sonarr', 'Radarr']) {
+    const bazarr = within(tablist).getByRole('tab', { name: 'Bazarr' }) as HTMLButtonElement
+    expect(bazarr.disabled).toBe(false)
+    expect(within(bazarr).queryByText('Soon')).toBeNull()
+    for (const name of ['Sonarr', 'Radarr']) {
       const t = within(tablist).getByRole('tab', { name: new RegExp(name) }) as HTMLButtonElement
       expect(t.disabled).toBe(true)
       expect(within(t).getByText('Soon')).toBeTruthy()
@@ -664,5 +692,268 @@ describe('IntegrationsSection', () => {
     })
 
     expect(await screen.findByText(/3 files sent/)).toBeTruthy()
+  })
+})
+
+describe('IntegrationsSection — Bazarr sub-tab', () => {
+  async function openBazarrTab(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+    const tablist = await screen.findByRole('tablist', { name: 'Integrations' })
+    await user.click(within(tablist).getByRole('tab', { name: /Bazarr/ }))
+  }
+
+  it('saves toggle immediately, tests draft URL/key before enabling Save, and never leaks the secret', async () => {
+    const user = userEvent.setup()
+    const { set, clearKey, bazarrTest } = setupIntegrations({
+      bazarrTestResult: { version: '1.4.5', embeddedSubs: 'enabled' }
+    })
+    await openBazarrTab(user)
+
+    const toggle = await screen.findByRole('switch', { name: 'Enable Bazarr' })
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
+    expect((screen.getByLabelText('Server URL') as HTMLInputElement).disabled).toBe(true)
+
+    await user.click(toggle)
+    expect(set).toHaveBeenCalledWith({ id: 'bazarr', enabled: true })
+    await waitFor(() =>
+      expect((screen.getByLabelText('Server URL') as HTMLInputElement).disabled).toBe(false)
+    )
+
+    const saveBtn = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+    const testBtn = screen.getByRole('button', { name: 'Test' }) as HTMLButtonElement
+    await user.type(screen.getByLabelText('Server URL'), 'http://localhost:6767/')
+
+    const secret = 'bz-super-secret-token-777'
+    await user.type(screen.getByLabelText('API key'), secret)
+    expect(testBtn.disabled).toBe(false)
+    expect(saveBtn.disabled).toBe(true)
+
+    await user.click(testBtn)
+    expect(bazarrTest).toHaveBeenCalledWith({
+      url: 'http://localhost:6767',
+      apiKey: secret
+    })
+    expect(await screen.findByText('Connected · Bazarr 1.4.5')).toBeTruthy()
+    expect(saveBtn.disabled).toBe(false)
+
+    await user.click(saveBtn)
+    expect(set).toHaveBeenLastCalledWith({
+      id: 'bazarr',
+      url: 'http://localhost:6767',
+      apiKey: secret
+    })
+    expect(await screen.findByText('Key saved')).toBeTruthy()
+    expect(saveBtn.disabled).toBe(true)
+    expect(document.body.innerHTML).not.toContain(secret)
+
+    await user.click(screen.getByRole('button', { name: 'Remove key' }))
+    expect(clearKey).toHaveBeenCalledWith('bazarr')
+    expect(await screen.findByLabelText('API key')).toBeTruthy()
+  })
+
+  it('shows embedded-subtitles warning only when embeddedSubs is disabled, never when unknown or enabled', async () => {
+    const user = userEvent.setup()
+
+    // 1. embeddedSubs === 'disabled' -> warning appears after Test (and in pt-BR matches exact copy)
+    setupIntegrations({
+      initialById: { bazarr: { enabled: true, url: 'http://localhost:6767', hasKey: true } },
+      bazarrTestResult: { version: '1.4.5', embeddedSubs: 'disabled' }
+    })
+    await openBazarrTab(user)
+    await user.click(await screen.findByRole('button', { name: 'Test' }))
+    expect(await screen.findByText('Connected · Bazarr 1.4.5')).toBeTruthy()
+    expect(screen.getByText('“Use Embedded Subtitles” is off in Bazarr')).toBeTruthy()
+    expect(
+      screen.getByText(
+        'With this option off, Bazarr cannot see subtitles BakaSub embeds in MKV files and may download another.'
+      )
+    ).toBeTruthy()
+
+    await i18n.changeLanguage('pt-BR')
+    expect(screen.getByText('“Usar legendas embutidas” está desligado na Bazarr')).toBeTruthy()
+    expect(
+      screen.getByText(
+        'Com essa opção desligada, a Bazarr não vê as legendas que o BakaSub embute no MKV e pode baixar outra.'
+      )
+    ).toBeTruthy()
+
+    // Editing URL hides the stale warning until the new connection is tested
+    await i18n.changeLanguage('en')
+    const urlInput = screen.getByLabelText('Server URL')
+    await user.type(urlInput, '2')
+    expect(screen.queryByText('“Use Embedded Subtitles” is off in Bazarr')).toBeNull()
+
+    // 2. embeddedSubs === 'unknown' -> warning must NOT appear
+    cleanup()
+    setupIntegrations({
+      initialById: { bazarr: { enabled: true, url: 'http://localhost:6767', hasKey: true } },
+      bazarrTestResult: { version: '1.4.5', embeddedSubs: 'unknown' }
+    })
+    await openBazarrTab(user)
+    await user.click(await screen.findByRole('button', { name: 'Test' }))
+    expect(await screen.findByText('Connected · Bazarr 1.4.5')).toBeTruthy()
+    expect(screen.queryByText(/Use Embedded Subtitles/i)).toBeNull()
+    expect(screen.queryByText(/cannot see subtitles BakaSub embeds/i)).toBeNull()
+
+    // 3. embeddedSubs === 'enabled' -> warning must NOT appear
+    cleanup()
+    setupIntegrations({
+      initialById: { bazarr: { enabled: true, url: 'http://localhost:6767', hasKey: true } },
+      bazarrTestResult: { version: '1.4.5', embeddedSubs: 'enabled' }
+    })
+    await openBazarrTab(user)
+    await user.click(await screen.findByRole('button', { name: 'Test' }))
+    expect(await screen.findByText('Connected · Bazarr 1.4.5')).toBeTruthy()
+    expect(screen.queryByText(/Use Embedded Subtitles/i)).toBeNull()
+  })
+
+  it('maps Bazarr → BakaSub paths, validates both directions, and enables Save when connected', async () => {
+    const user = userEvent.setup()
+    const { set } = setupIntegrations({
+      initialById: { bazarr: { enabled: true, url: 'http://localhost:6767', hasKey: true } },
+      bazarrTestResult: { version: '1.4.5', embeddedSubs: 'enabled' }
+    })
+    await openBazarrTab(user)
+
+    // Connected via initial probe -> Bazarr tab shows connected state and mapping Save enables directly
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'Bazarr (connected)' })).toBeTruthy()
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Add mapping' }))
+    const from1 = screen.getByLabelText('In Bazarr 1')
+    const to1 = screen.getByLabelText('In BakaSub 1')
+    const saveBtn = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+
+    await user.type(from1, 'relative/tv')
+    await user.type(to1, '/media/tv')
+    await user.click(saveBtn)
+    expect(screen.getByText('Use an absolute folder path in Bazarr.')).toBeTruthy()
+    expect(set).not.toHaveBeenCalled()
+
+    await user.clear(from1)
+    await user.type(from1, '/data/tv')
+    await user.clear(to1)
+    await user.type(to1, 'relative/local')
+    await user.click(saveBtn)
+    expect(screen.getByText('Use an absolute folder path in BakaSub.')).toBeTruthy()
+    expect(set).not.toHaveBeenCalled()
+
+    await user.clear(to1)
+    await user.type(to1, '/media/tv')
+    await user.click(saveBtn)
+    expect(set).toHaveBeenCalledWith({
+      id: 'bazarr',
+      pathMappings: [{ from: '/data/tv', to: '/media/tv' }]
+    })
+  })
+
+  it('shows last attempt status for Bazarr (failure, empty, and live event)', async () => {
+    const user = userEvent.setup()
+    setupIntegrations({
+      initialById: { bazarr: { enabled: true, url: 'http://localhost:6767', hasKey: true } },
+      lastAttemptById: {
+        bazarr: {
+          at: new Date().toISOString(),
+          ok: false,
+          count: 2,
+          error: 'BAZARR_UNREACHABLE'
+        }
+      }
+    })
+    await openBazarrTab(user)
+    expect(
+      await screen.findByText(/Failed to notify for 2 files \(unreachable\)\. Details in logs\./)
+    ).toBeTruthy()
+
+    cleanup()
+    const fake = installFakeApi({
+      jobs: { list: () => ok([]) },
+      sidecars: {
+        check: () =>
+          ok({
+            checkedAt: '',
+            manifestUpdatedAt: '',
+            offline: false,
+            installDir: '',
+            tools: [],
+            ready: true
+          })
+      },
+      settings: {
+        apiKeyStatus: () => ok({ present: true, protection: 'os' }),
+        get: () => ok(onboardedSettings)
+      },
+      presets: { list: () => ok([]) },
+      integrations: {
+        get: async (id: IntegrationId) =>
+          ok(
+            id === 'bazarr'
+              ? { enabled: true, url: 'http://bazarr:6767', pathMappings: [], hasKey: true }
+              : emptyIntegration()
+          ),
+        bazarrTest: async () => ok({ version: '1.4.5', embeddedSubs: 'enabled' as const }),
+        lastAttempt: async () => ok(null)
+      },
+      app: {
+        getInfo: () =>
+          ok({
+            name: 'BakaSub',
+            version: '1.2.5',
+            platform: 'linux',
+            arch: 'x64',
+            electron: '44',
+            isDev: false,
+            userDataPath: '/u'
+          }),
+        getUpdateState: () => ok({ state: 'not-available', current: '1.2.5' })
+      }
+    })
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const router = createAppRouter({
+      queryClient,
+      history: createMemoryHistory({ initialEntries: ['/settings?tab=integrations'] })
+    })
+    render(<App queryClient={queryClient} router={router} />)
+    await openBazarrTab(user)
+    expect(await screen.findByText('No scans requested yet.')).toBeTruthy()
+    expect(await screen.findByRole('tab', { name: 'Bazarr (connected)' })).toBeTruthy()
+
+    fake.emit('integrations:attempt', {
+      id: 'bazarr',
+      attempt: { at: new Date().toISOString(), ok: true, count: 1 }
+    })
+    expect(await screen.findByText(/1 title scanned/)).toBeTruthy()
+  })
+
+  it('renders mounted server volumes on Bazarr sub-tab in web mode', async () => {
+    const user = userEvent.setup()
+    markWebApp()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              ok: true,
+              data: {
+                path: null,
+                parent: null,
+                root: null,
+                truncated: false,
+                writable: false,
+                entries: [{ name: 'anime', path: '/media/anime', kind: 'folder' }]
+              }
+            }),
+            { status: 200 }
+          )
+      )
+    )
+    setupIntegrations({
+      initialById: { bazarr: { enabled: true, url: 'http://bazarr:6767', hasKey: true } }
+    })
+    await openBazarrTab(user)
+
+    expect(await screen.findByText('Mounted server volumes')).toBeTruthy()
+    expect(await screen.findByText('/media/anime')).toBeTruthy()
   })
 })
