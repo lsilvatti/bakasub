@@ -5,6 +5,7 @@ import { JobMemoryRepository } from '../database/repositories/job-memory.reposit
 import { SecretsRepository } from '../database/repositories/secrets.repository'
 import type { EventBus } from '../events/event-bus'
 import { IntegrationsService } from '../integrations/integrations.service'
+import { ArrArtworkService } from '../integrations/arr-artwork'
 import { BazarrClient } from '../integrations/bazarr-client'
 import { BazarrLibraryIndex } from '../integrations/bazarr-library'
 import { JellyfinClient } from '../integrations/jellyfin-client'
@@ -13,6 +14,8 @@ import { SonarrClient } from '../integrations/sonarr-client'
 import {
   createBazarrPostJobNotifier,
   createJellyfinPostJobNotifier,
+  createRadarrPostJobNotifier,
+  createSonarrPostJobNotifier,
   subscribePostJobNotifiers,
   type PostJobSubscription
 } from '../integrations/post-job-notifier'
@@ -73,6 +76,7 @@ export interface AppCore {
   bazarr: BazarrClient
   sonarr: SonarrClient
   radarr: RadarrClient
+  arrArtwork: ArrArtworkService
   postJob: PostJobSubscription
   subtitleSources: ReturnType<typeof createSubtitleSourceModule>
   mediaContext: ReturnType<typeof createMediaContextModule>
@@ -202,6 +206,11 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     getApiKey: () => integrations.getApiKey('radarr'),
     log: logger.http
   })
+  const arrArtwork = new ArrArtworkService({
+    cache: mediaContext.artwork,
+    sonarr,
+    radarr
+  })
   const bazarrLibrary = new BazarrLibraryIndex(bazarr)
   const bazarrNotifier = createBazarrPostJobNotifier({
     integrations,
@@ -209,10 +218,20 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     library: bazarrLibrary,
     log: logger.http
   })
+  const sonarrNotifier = createSonarrPostJobNotifier({
+    integrations,
+    sonarr,
+    log: logger.http
+  })
+  const radarrNotifier = createRadarrPostJobNotifier({
+    integrations,
+    radarr,
+    log: logger.http
+  })
   const postJob = subscribePostJobNotifiers({
     events,
     getJob: (id) => jobModule.jobs.get(id),
-    notifiers: [jellyfinNotifier, bazarrNotifier],
+    notifiers: [jellyfinNotifier, bazarrNotifier, sonarrNotifier, radarrNotifier],
     log: logger.jobs
   })
   shutdown.register('post-job-notifiers', () => postJob.dispose())
@@ -226,6 +245,7 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     bazarr,
     sonarr,
     radarr,
+    arrArtwork,
     postJob,
     subtitleSources,
     mediaContext,
