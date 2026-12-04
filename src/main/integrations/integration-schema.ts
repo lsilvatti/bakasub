@@ -8,9 +8,9 @@ import {
 } from '../../shared/ipc-contract'
 import { AppError } from '../errors'
 import type { SecretKey } from '../settings/secret-vault'
+import { MAX_MAPPING_PATH_LENGTH, mappingPrefixKey, normalizeMappingPath } from './path-mapping'
 
 const MAX_URL_LENGTH = 2048
-const MAX_PATH_LENGTH = 4096
 const MAX_PATH_MAPPINGS = 100
 
 function hasControlChar(value: string): boolean {
@@ -85,10 +85,18 @@ export const integrationUrlSchema = z
 
 const mappingPathSchema = z
   .string()
-  .trim()
-  .min(1)
-  .max(MAX_PATH_LENGTH)
-  .refine((value) => !value.includes('\0'), 'Path mapping must not contain null bytes')
+  .max(MAX_MAPPING_PATH_LENGTH)
+  .transform((raw, ctx) => {
+    try {
+      return normalizeMappingPath(raw)
+    } catch (err) {
+      ctx.addIssue({
+        code: 'custom',
+        message: err instanceof Error ? err.message : 'Invalid path mapping'
+      })
+      return z.NEVER
+    }
+  })
 
 export const pathMappingSchema: z.ZodType<PathMapping> = z
   .object({
@@ -97,11 +105,30 @@ export const pathMappingSchema: z.ZodType<PathMapping> = z
   })
   .strict()
 
+export const pathMappingsSchema: z.ZodType<PathMapping[]> = z
+  .array(pathMappingSchema)
+  .max(MAX_PATH_MAPPINGS)
+  .superRefine((mappings, ctx) => {
+    const seen = new Set<string>()
+    for (let i = 0; i < mappings.length; i++) {
+      const key = mappingPrefixKey(mappings[i].from)
+      if (seen.has(key)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [i, 'from'],
+          message: `Duplicate path mapping "from" prefix: ${mappings[i].from}`
+        })
+        return
+      }
+      seen.add(key)
+    }
+  })
+
 export const integrationConfigSchema: z.ZodType<IntegrationConfig> = z
   .object({
     enabled: z.boolean(),
     url: integrationUrlSchema,
-    pathMappings: z.array(pathMappingSchema).max(MAX_PATH_MAPPINGS)
+    pathMappings: pathMappingsSchema
   })
   .strict()
 
@@ -117,7 +144,7 @@ export const integrationSetInputSchema: z.ZodType<IntegrationSetRequest> = z
     id: integrationIdSchema,
     enabled: z.boolean().optional(),
     url: integrationUrlSchema.optional(),
-    pathMappings: z.array(pathMappingSchema).max(MAX_PATH_MAPPINGS).optional(),
+    pathMappings: pathMappingsSchema.optional(),
     apiKey: integrationApiKeySchema.nullable().optional()
   })
   .strict()

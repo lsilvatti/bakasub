@@ -57,38 +57,92 @@ describe('integrationConfigSchema', () => {
     const parsed = integrationConfigSchema.parse({
       enabled: true,
       url: 'https://media.lan/jellyfin/',
-      pathMappings: [{ from: ' /media ', to: ' /data/media ' }]
+      pathMappings: [
+        { from: ' /media/ ', to: ' /data/media/ ' },
+        { from: 'D:/Anime/', to: '/mnt/anime/' }
+      ]
     })
     expect(parsed).toEqual({
       enabled: true,
       url: 'https://media.lan/jellyfin',
-      pathMappings: [{ from: '/media', to: '/data/media' }]
+      pathMappings: [
+        { from: '/media', to: '/data/media' },
+        { from: 'D:\\Anime', to: '/mnt/anime' }
+      ]
     })
   })
 
-  it('rejects empty path mappings, null bytes and unknown keys', () => {
-    expect(
-      integrationConfigSchema.safeParse({
+  it('rejects empty, relative, .. traversal, duplicate from, null bytes and unknown keys', () => {
+    const invalidConfigs = [
+      { enabled: true, url: 'http://localhost:8096', pathMappings: [{ from: '   ', to: '/data' }] },
+      {
         enabled: true,
         url: 'http://localhost:8096',
-        pathMappings: [{ from: '   ', to: '/data' }]
-      }).success
-    ).toBe(false)
-
-    expect(
-      integrationConfigSchema.safeParse({
+        pathMappings: [{ from: '/media', to: '   ' }]
+      },
+      {
+        enabled: true,
+        url: 'http://localhost:8096',
+        pathMappings: [{ from: 'relative/path', to: '/data' }]
+      },
+      {
+        enabled: true,
+        url: 'http://localhost:8096',
+        pathMappings: [{ from: '/media', to: 'D:relative' }]
+      },
+      {
+        enabled: true,
+        url: 'http://localhost:8096',
+        pathMappings: [{ from: '/media/../etc', to: '/data' }]
+      },
+      {
+        enabled: true,
+        url: 'http://localhost:8096',
+        pathMappings: [{ from: '/media', to: 'D:\\Anime\\..\\Secret' }]
+      },
+      {
+        enabled: true,
+        url: 'http://localhost:8096',
+        pathMappings: [
+          { from: '/anime', to: '/a' },
+          { from: '/anime/', to: '/b' }
+        ]
+      },
+      {
+        enabled: true,
+        url: 'http://localhost:8096',
+        pathMappings: [
+          { from: 'D:\\Anime', to: '/a' },
+          { from: 'd:/anime/', to: '/b' }
+        ]
+      },
+      {
         enabled: true,
         url: 'http://localhost:8096',
         pathMappings: [{ from: '/a\0b', to: '/data' }]
-      }).success
-    ).toBe(false)
-
-    expect(
-      integrationConfigSchema.safeParse({
+      },
+      {
         ...DEFAULT_INTEGRATION_CONFIG,
         extra: 1
+      }
+    ]
+
+    for (const candidate of invalidConfigs) {
+      expect(integrationConfigSchema.safeParse(candidate).success).toBe(false)
+    }
+  })
+
+  it('allows distinct POSIX cases and duplicate target "to" prefixes', () => {
+    expect(
+      integrationConfigSchema.safeParse({
+        enabled: true,
+        url: 'http://localhost:8096',
+        pathMappings: [
+          { from: '/Anime', to: '/media' },
+          { from: '/anime', to: '/media' }
+        ]
       }).success
-    ).toBe(false)
+    ).toBe(true)
   })
 
   it('rejects empty apiKey in integrationSetInputSchema while allowing null and omitted', () => {

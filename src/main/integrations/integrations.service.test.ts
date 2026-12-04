@@ -161,4 +161,37 @@ describe('IntegrationsService', () => {
       code: 'INVALID_INPUT'
     })
   })
+
+  it('validates and normalizes pathMappings on save without mutating prior config on rejection', async () => {
+    const saved = await service.set({
+      id: 'jellyfin',
+      pathMappings: [{ from: 'D:/Anime/', to: '/media/anime/' }]
+    })
+    expect(saved.pathMappings).toEqual([{ from: 'D:\\Anime', to: '/media/anime' }])
+
+    const invalidCases = [
+      [{ from: 'relative/dir', to: '/media' }],
+      [{ from: '/anime', to: 'relative/dir' }],
+      [{ from: '/anime/../secret', to: '/media' }],
+      [{ from: '/anime', to: 'D:\\Media\\..' }],
+      [
+        { from: '/anime', to: '/a' },
+        { from: '/anime/', to: '/b' }
+      ],
+      [
+        { from: 'D:\\Anime', to: '/a' },
+        { from: 'd:/anime', to: '/b' }
+      ]
+    ]
+
+    for (const pathMappings of invalidCases) {
+      await expect(service.set({ id: 'jellyfin', pathMappings })).rejects.toMatchObject({
+        code: 'INVALID_INPUT'
+      })
+    }
+
+    expect((await service.get('jellyfin')).pathMappings).toEqual([
+      { from: 'D:\\Anime', to: '/media/anime' }
+    ])
+  })
 })
