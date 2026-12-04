@@ -5,15 +5,19 @@ import { Button } from '@renderer/components/ui/button'
 import { Switch } from '@renderer/components/ui/checkbox'
 import {
   useArrFolders,
+  useArrTags,
   useArrTest,
   useIntegrationLastAttempt,
   type ArrFoldersDraft,
   type ArrIntegrationId
 } from '@renderer/data/integrations'
+import { useSettings } from '@renderer/data/settings'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { isWebApp } from '@renderer/lib/runtime'
 import { cn } from '@renderer/lib/utils'
 import { SettingRow } from '../setting-row'
+import { ArrLanguageSection } from './arr-language-section'
+import { useArrLanguageDraft } from './use-arr-language-draft'
 import { formatAttemptTime } from './attempt-format'
 import {
   AttemptFailedNotice,
@@ -45,8 +49,18 @@ export function ArrPanel({
 
   const [keySeq, setKeySeq] = useState(0)
   const draft = useIntegrationDraft(id)
+  const settingsQuery = useSettings()
   const testMutation = useArrTest(id)
   const lastAttemptQuery = useIntegrationLastAttempt(id)
+
+  const favoriteLangs = settingsQuery.data?.['translation.targetLangs'] ?? []
+  const globalDefaultLang = settingsQuery.data?.['translation.defaultTargetLang'] ?? null
+  const settingsLoaded = settingsQuery.isSuccess
+  const langDraft = useArrLanguageDraft({
+    data: draft.data,
+    favoriteLangs,
+    settingsLoaded
+  })
 
   const canQueryFolders = Boolean(
     draft.data?.enabled &&
@@ -59,12 +73,17 @@ export function ArrPanel({
       }
     : undefined
   const foldersQuery = useArrFolders(id, canQueryFolders, folderDraft)
+  const tagsQuery = useArrTags(id, canQueryFolders, folderDraft)
 
   const actions = useIntegrationActions({
     id,
     draft,
     testMutation,
     remoteConnected: foldersQuery.isSuccess && !testMutation.isError,
+    extraDirty: langDraft.dirty,
+    buildExtraPatch: langDraft.buildPatch,
+    onAfterSave: langDraft.onAfterSave,
+    onDiscardExtra: langDraft.discard,
     onConnectedChange
   })
 
@@ -197,8 +216,23 @@ export function ArrPanel({
           onRemoveRow={actions.handleRemoveMapping}
         />
 
+        <ArrLanguageSection
+          id={id}
+          serviceName={serviceName}
+          disabled={actions.disabled}
+          isSaving={actions.isSaving}
+          favoriteLangs={favoriteLangs}
+          globalDefaultLang={globalDefaultLang}
+          settingsLoaded={settingsLoaded}
+          canQueryTags={canQueryFolders}
+          tagsQuery={tagsQuery}
+          suppressTagError={testMutation.isError}
+          draft={langDraft}
+          onMutate={actions.resetSaveError}
+        />
+
         <IntegrationFormFooter
-          dirty={draft.dirty}
+          dirty={draft.dirty || langDraft.dirty}
           disabled={actions.disabled}
           isSaving={actions.isSaving}
           canSave={actions.canSave}

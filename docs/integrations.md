@@ -25,6 +25,7 @@ EventBus (jobs:progress)
 
 - **Config (`integration-schema.ts`, `settings-schema.ts`):** Each integration stores an `IntegrationConfig` JSON object under `integrations.<id>` in `settings`, defaulting to `{ enabled: false, url: '', pathMappings: [] }`.
   - `normalizeIntegrationUrl` accepts `''` (unconfigured) or `http://` / `https://` URLs up to 2048 characters, rejects embedded credentials (`user:pass@`), query strings, fragments, and control characters, and strips trailing slashes.
+  - **Sonarr/Radarr target language & tag rules:** Sonarr and Radarr configs also accept optional `defaultTargetLang` (BCP-47 tag or `null` for BakaSub's global `translation.defaultTargetLang`), `tagTargetLangsEnabled` (`boolean`, off by default), and `tagTargetLangs` (`{ tagId, tagLabel?, targetLang }[]`, first matching tag wins). Both `IntegrationsService.set` and the UI restrict chosen target languages to `translation.targetLangs` (favorite target languages) and reject language/tag fields on Jellyfin and Bazarr.
 - **API keys (`SecretVault`):** Stored under `integrations.<id>.apiKey` with AES-256-GCM envelope encryption (see [database.md](./database.md)). Keys are write-only: `IntegrationsService.get` and `list` return `IntegrationState` (`{ enabled, url, pathMappings, hasKey }`) and never send secret material over IPC or HTTP.
   - Passing `apiKey: string` to `integrations:set` registers the secret with `redactor` (`onSecret`) before writing to the vault.
   - Passing `apiKey: null` or calling `integrations:clear-key` deletes the secret from the vault without changing `enabled`, `url`, or `pathMappings`.
@@ -97,14 +98,16 @@ Shared by Electron Main and the headless server via `globalThis.fetch`, built on
 - **Network gating & secret redaction:** When `enabled` is `false`, any call clears the in-memory cache and throws `DISABLED` (`SONARR_DISABLED` / `RADARR_DISABLED`) without opening a connection. Error messages and logs pass through `sanitizeIntegrationMessage` and `Redactor` (including `X-Api-Key` header redaction).
 - **Version check (`testConnection`):** `GET /api/v3/system/status` → `{ appName, version }`. Versions below v3 (either reported directly or detected via `/api/system/status` fallback after HTTP 404) are rejected with `UNSUPPORTED_VERSION` (`SONARR_UNSUPPORTED_VERSION` / `RADARR_UNSUPPORTED_VERSION`). Supports optional `{ url?, apiKey? }` draft overrides.
 - **Root folders (`listRootFolders`):** `GET /api/v3/rootfolder` → `{ id, path, accessible, freeSpace }[]` (remote unmapped paths, supporting optional draft overrides).
+- **Tags (`listTags`):** `GET /api/v3/tag` → `{ id, label }[]` sorted alphabetically by `label` (supporting optional draft overrides).
 - **Sonarr (`sonarr-client.ts`):**
-  - `listSeries()` → `GET /api/v3/series` → `SonarrSeries[]` (`id`, `title`, `year`, `tmdbId`, `tvdbId`, `imdbId`, mapped `path`, `audioLanguage`, `status`, `overview`, `added`, `posterUrl`, `backdropUrl`). Note: Sonarr v4 exposes `tmdbId` on `SeriesResource` (`0` or absent on Sonarr v3 / unmapped entries normalizes to `null`).
+  - `listSeries()` → `GET /api/v3/series` → `SonarrSeries[]` (`id`, `title`, `year`, `tmdbId`, `tvdbId`, `imdbId`, mapped `path`, `audioLanguage`, `status`, `overview`, `added`, `tags[]`, `posterUrl`, `backdropUrl`). Note: Sonarr v4 exposes `tmdbId` on `SeriesResource` (`0` or absent on Sonarr v3 / unmapped entries normalizes to `null`).
   - `listEpisodes(seriesId)` → `GET /api/v3/episode?seriesId=<id>` → `SonarrEpisode[]` (`id`, `seriesId`, `episodeFileId`, `seasonNumber`, `episodeNumber`, `title`, `hasFile`, `airDate`, `overview`).
   - `listEpisodeFiles(seriesId)` → `GET /api/v3/episodefile?seriesId=<id>` → `SonarrEpisodeFile[]` (`id`, `seriesId`, `seasonNumber`, mapped `path`, normalized `embeddedSubtitles[]`, `audioLanguage`, with optional `subtitleStreams` `forced`/`sdh` metadata attached via `WeakMap`).
   - `rescanSeries(seriesId)` → `POST /api/v3/command` `{ name: 'RescanSeries', seriesId }`, then invalidates that series' cached episodes and episode files and notifies `onInvalidate(seriesId)` listeners.
 - **Radarr (`radarr-client.ts`):**
-  - `listMovies()` → `GET /api/v3/movie` → `RadarrMovie[]` (`id`, `title`, `year`, `tmdbId`, `imdbId`, `hasFile`, mapped `path` folder, mapped `filePath`, normalized `embeddedSubtitles[]` from `movieFile.mediaInfo.subtitles`/`subtitleStreams`, `audioLanguage`, `overview`, `added`, `posterUrl`, `backdropUrl`).
+  - `listMovies()` → `GET /api/v3/movie` → `RadarrMovie[]` (`id`, `title`, `year`, `tmdbId`, `imdbId`, `hasFile`, mapped `path` folder, mapped `filePath`, normalized `embeddedSubtitles[]` from `movieFile.mediaInfo.subtitles`/`subtitleStreams`, `audioLanguage`, `overview`, `added`, `tags[]`, `posterUrl`, `backdropUrl`).
   - `rescanMovie(movieId)` → `POST /api/v3/command` `{ name: 'RescanMovie', movieId }`, then invalidates the cached movies list and notifies `onInvalidate(movieId)` listeners.
+- **Per-item target language resolution (`resolveArrTargetLang`):** When evaluating coverage in `SonarrLibraryService` / `RadarrLibraryService` (unless overridden by an explicit filter `targetLang`), each series/movie resolves its target language in order: (1) if `tagTargetLangsEnabled` is on, the first rule in `tagTargetLangs` whose `tagId` matches the item's `tags[]`; (2) the integration's `defaultTargetLang`; (3) BakaSub's global `translation.defaultTargetLang`.
 - **Proxied artwork (`arr-artwork.ts`):**
   - `listSeries()` and `listMovies()` extract only `poster` and `fanart` cover types into `bakasub-media://(sonarr|radarr)/<id>/(poster|fanart)` URLs (discarding third-party `remoteUrl` values and never exposing API keys).
   - `ArrArtworkService` validates `(service, id, kind)` against the in-memory `ArrKnownArtworkIndex` populated by `listSeries()` / `listMovies()` (unknown IDs, missing cover types, and disabled integrations return `404` with zero network calls).
@@ -154,31 +157,33 @@ Generic batching layer serving all post-job notification targets (**Jellyfin**, 
 
 ## Operations and renderer UI
 
-| Operation                       | Input                                            | Output                                    |
-| ------------------------------- | ------------------------------------------------ | ----------------------------------------- |
-| `integrations:list`             | none                                             | `Record<IntegrationId, IntegrationState>` |
-| `integrations:get`              | `{ id }`                                         | `IntegrationState`                        |
-| `integrations:set`              | `{ id, enabled?, url?, pathMappings?, apiKey? }` | `IntegrationState`                        |
-| `integrations:clear-key`        | `{ id }`                                         | `IntegrationState`                        |
-| `integrations:jellyfin-test`    | `{ url?, apiKey? } \| none`                      | `JellyfinServerInfo`                      |
-| `integrations:jellyfin-folders` | none                                             | `JellyfinLibraryFolder[]`                 |
-| `integrations:jellyfin-refresh` | none                                             | `{ refreshed: true }`                     |
-| `integrations:bazarr-test`      | `{ url?, apiKey? } \| none`                      | `BazarrServerInfo`                        |
-| `integrations:sonarr-test`      | `{ url?, apiKey? } \| none`                      | `SonarrServerInfo`                        |
-| `integrations:sonarr-folders`   | `{ url?, apiKey? } \| none`                      | `ArrRootFolder[]`                         |
-| `integrations:radarr-test`      | `{ url?, apiKey? } \| none`                      | `RadarrServerInfo`                        |
-| `integrations:radarr-folders`   | `{ url?, apiKey? } \| none`                      | `ArrRootFolder[]`                         |
-| `integrations:last-attempt`     | `{ id }`                                         | `IntegrationNotifyAttempt \| null`        |
-| `library:sonarr-series`         | `{ targetLang?, visibleIds?, refresh? } \| none` | `SonarrLibraryListResponse`               |
-| `library:sonarr-series-detail`  | `{ seriesId, targetLang?, refresh? }`            | `SonarrSeriesDetail`                      |
-| `library:sonarr-prioritize`     | `{ seriesIds }`                                  | `{ queued: number }`                      |
-| `library:radarr-movies`         | `{ targetLang?, visibleIds?, refresh? } \| none` | `RadarrLibraryListResponse`               |
-| `library:radarr-movie-detail`   | `{ movieId, targetLang?, refresh? }`             | `RadarrMovieDetail`                       |
-| `library:radarr-prioritize`     | `{ movieIds }`                                   | `{ queued: number }`                      |
+| Operation                       | Input                                                                                                         | Output                                    |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `integrations:list`             | none                                                                                                          | `Record<IntegrationId, IntegrationState>` |
+| `integrations:get`              | `{ id }`                                                                                                      | `IntegrationState`                        |
+| `integrations:set`              | `{ id, enabled?, url?, pathMappings?, defaultTargetLang?, tagTargetLangsEnabled?, tagTargetLangs?, apiKey? }` | `IntegrationState`                        |
+| `integrations:clear-key`        | `{ id }`                                                                                                      | `IntegrationState`                        |
+| `integrations:jellyfin-test`    | `{ url?, apiKey? } \| none`                                                                                   | `JellyfinServerInfo`                      |
+| `integrations:jellyfin-folders` | none                                                                                                          | `JellyfinLibraryFolder[]`                 |
+| `integrations:jellyfin-refresh` | none                                                                                                          | `{ refreshed: true }`                     |
+| `integrations:bazarr-test`      | `{ url?, apiKey? } \| none`                                                                                   | `BazarrServerInfo`                        |
+| `integrations:sonarr-test`      | `{ url?, apiKey? } \| none`                                                                                   | `SonarrServerInfo`                        |
+| `integrations:sonarr-folders`   | `{ url?, apiKey? } \| none`                                                                                   | `ArrRootFolder[]`                         |
+| `integrations:sonarr-tags`      | `{ url?, apiKey? } \| none`                                                                                   | `ArrTag[]`                                |
+| `integrations:radarr-test`      | `{ url?, apiKey? } \| none`                                                                                   | `RadarrServerInfo`                        |
+| `integrations:radarr-folders`   | `{ url?, apiKey? } \| none`                                                                                   | `ArrRootFolder[]`                         |
+| `integrations:radarr-tags`      | `{ url?, apiKey? } \| none`                                                                                   | `ArrTag[]`                                |
+| `integrations:last-attempt`     | `{ id }`                                                                                                      | `IntegrationNotifyAttempt \| null`        |
+| `library:sonarr-series`         | `{ targetLang?, visibleIds?, refresh? } \| none`                                                              | `SonarrLibraryListResponse`               |
+| `library:sonarr-series-detail`  | `{ seriesId, targetLang?, refresh? }`                                                                         | `SonarrSeriesDetail`                      |
+| `library:sonarr-prioritize`     | `{ seriesIds }`                                                                                               | `{ queued: number }`                      |
+| `library:radarr-movies`         | `{ targetLang?, visibleIds?, refresh? } \| none`                                                              | `RadarrLibraryListResponse`               |
+| `library:radarr-movie-detail`   | `{ movieId, targetLang?, refresh? }`                                                                          | `RadarrMovieDetail`                       |
+| `library:radarr-prioritize`     | `{ movieIds }`                                                                                                | `{ queued: number }`                      |
 
-All operations are exposed identically over Electron IPC (`window.api.integrations.*`) and the headless server HTTP bridge (`/api/invoke/*`). `integrations:*-test`, `integrations:sonarr-folders`, and `integrations:radarr-folders` accept optional draft `url` / `apiKey` overrides so the UI can verify unsaved edits (and list `*arr` root folders) before persisting; any supplied draft key is registered with `redactor` before the request runs.
+All operations are exposed identically over Electron IPC (`window.api.integrations.*`) and the headless server HTTP bridge (`/api/invoke/*`). `integrations:*-test`, `integrations:sonarr-folders`, `integrations:sonarr-tags`, `integrations:radarr-folders`, and `integrations:radarr-tags` accept optional draft `url` / `apiKey` overrides so the UI can verify unsaved edits (and list `*arr` root folders and tags) before persisting; any supplied draft key is registered with `redactor` before the request runs.
 
-In the renderer (`src/renderer/src/pages/settings/integrations-section.tsx` and `integrations/`), **Settings → Integrations** renders `IntegrationSubtabs` (`Jellyfin`, `Bazarr`, `Sonarr`, and `Radarr` active) alongside shared reusable controls: `IntegrationKeyField` (write-only key input with **Key saved** / **Replace key** / **Remove key**), `PathMappingSection` (side-by-side comparison of BakaSub paths and remote library/root folders—or `ServerRootsBox` in server mode when the integration has no library-folder endpoint, as in `BazarrPanel`—plus validated prefix rows), `BakaSubFoldersColumn`, and `AttemptFailedNotice`. `JellyfinPanel` maps **BakaSub → Jellyfin**, `BazarrPanel` maps **Bazarr → BakaSub** (and shows a warning banner when Bazarr is enabled and `embeddedSubs === 'disabled'`), and `ArrPanel` serves both **Sonarr** and **Radarr** with **Sonarr/Radarr → BakaSub** mapping and `/api/v3/rootfolder` side-by-side comparison (including for tested draft connections).
+In the renderer (`src/renderer/src/pages/settings/integrations-section.tsx` and `integrations/`), **Settings → Integrations** renders `IntegrationSubtabs` (`Jellyfin`, `Bazarr`, `Sonarr`, and `Radarr` active) alongside shared reusable controls: `IntegrationKeyField` (write-only key input with **Key saved** / **Replace key** / **Remove key**), `PathMappingSection` (side-by-side comparison of BakaSub paths and remote library/root folders—or `ServerRootsBox` in server mode when the integration has no library-folder endpoint, as in `BazarrPanel`—plus validated prefix rows), `ArrLanguageSection` (Sonarr/Radarr default target language from favorites plus tag-to-language override rules under a toggle switch), `BakaSubFoldersColumn`, and `AttemptFailedNotice`. `JellyfinPanel` maps **BakaSub → Jellyfin**, `BazarrPanel` maps **Bazarr → BakaSub** (and shows a warning banner when Bazarr is enabled and `embeddedSubs === 'disabled'`), and `ArrPanel` serves both **Sonarr** and **Radarr** with **Sonarr/Radarr → BakaSub** mapping, `/api/v3/rootfolder` side-by-side comparison, and `/api/v3/tag` language overrides (including for tested draft connections).
 
 ### Standard panel contract (Jellyfin, Bazarr, Sonarr, and Radarr)
 

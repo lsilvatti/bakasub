@@ -32,10 +32,12 @@ let bazarr: {
 let sonarr: {
   testConnection: ReturnType<typeof vi.fn>
   listRootFolders: ReturnType<typeof vi.fn>
+  listTags: ReturnType<typeof vi.fn>
 }
 let radarr: {
   testConnection: ReturnType<typeof vi.fn>
   listRootFolders: ReturnType<typeof vi.fn>
+  listTags: ReturnType<typeof vi.fn>
 }
 let onIntegrationChanged: ReturnType<typeof vi.fn<(id: IntegrationId) => void>>
 
@@ -59,11 +61,13 @@ beforeEach(async () => {
   }
   sonarr = {
     testConnection: vi.fn(),
-    listRootFolders: vi.fn()
+    listRootFolders: vi.fn(),
+    listTags: vi.fn()
   }
   radarr = {
     testConnection: vi.fn(),
-    listRootFolders: vi.fn()
+    listRootFolders: vi.fn(),
+    listTags: vi.fn()
   }
   onIntegrationChanged = vi.fn<(id: IntegrationId) => void>()
   lastAttemptMock = vi
@@ -310,10 +314,12 @@ describe('integrationOperations', () => {
     sonarr.listRootFolders.mockResolvedValue([
       { id: 1, path: '/tv', accessible: true, freeSpace: 1000 }
     ])
+    sonarr.listTags.mockResolvedValue([{ id: 1, label: 'anime' }])
     radarr.testConnection.mockResolvedValue({ appName: 'Radarr', version: '5.14.0.9383' })
     radarr.listRootFolders.mockResolvedValue([
       { id: 1, path: '/movies', accessible: true, freeSpace: 2000 }
     ])
+    radarr.listTags.mockResolvedValue([{ id: 2, label: 'kids' }])
 
     expect(
       await runOperation(
@@ -333,12 +339,29 @@ describe('integrationOperations', () => {
     ).toEqual({ ok: true, data: [{ id: 1, path: '/tv', accessible: true, freeSpace: 1000 }] })
 
     expect(
+      await runOperation(
+        registry.find('integrations:sonarr-tags')!,
+        { url: 'http://draft:8989/', apiKey: 'sn_tags_draft' },
+        ctx,
+        log
+      )
+    ).toEqual({ ok: true, data: [{ id: 1, label: 'anime' }] })
+    expect(sonarr.listTags).toHaveBeenLastCalledWith({
+      url: 'http://draft:8989',
+      apiKey: 'sn_tags_draft'
+    })
+
+    expect(
       await runOperation(registry.find('integrations:radarr-test')!, undefined, ctx, log)
     ).toEqual({ ok: true, data: { appName: 'Radarr', version: '5.14.0.9383' } })
 
     expect(
       await runOperation(registry.find('integrations:radarr-folders')!, undefined, ctx, log)
     ).toEqual({ ok: true, data: [{ id: 1, path: '/movies', accessible: true, freeSpace: 2000 }] })
+
+    expect(
+      await runOperation(registry.find('integrations:radarr-tags')!, undefined, ctx, log)
+    ).toEqual({ ok: true, data: [{ id: 2, label: 'kids' }] })
 
     const sonarrCases: Array<[SonarrError, string]> = [
       [new SonarrError('DISABLED', 'off'), 'SONARR_DISABLED'],

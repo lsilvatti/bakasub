@@ -20,11 +20,7 @@ import { AppError } from '../errors'
 import type { EventBus } from '../events/event-bus'
 import { logger, type ScopedLogger } from '../logging/logger'
 import { canonicalTag } from '../media/languages'
-import {
-  arrConfigSignature,
-  getEmbeddedSubtitleDetails,
-  resolveArrTargetLang
-} from './arr-client'
+import { arrConfigSignature, getEmbeddedSubtitleDetails, resolveArrTargetLang } from './arr-client'
 import { resolveRadarrMovieIds, resolveSonarrSeriesIds } from './arr-rescan'
 import {
   buildEmbeddedSubtitles,
@@ -475,7 +471,8 @@ export class SonarrLibraryService {
     let pendingCount = 0
     const items: SonarrLibrarySeriesItem[] = seriesList.map((series) => {
       const entry = this.getValidCache(series.id, sig)
-      const itemTargetLang = targetOverride ?? resolveArrTargetLang(config, series.tags, globalDefault)
+      const itemTargetLang =
+        targetOverride ?? resolveArrTargetLang(config, series.tags, globalDefault)
       const coverage = summarizeSeriesCoverage(entry, itemTargetLang)
       if (coverage.state === 'pending') pendingCount++
       return { ...toSeriesDto(series), targetLang: itemTargetLang, coverage }
@@ -960,7 +957,8 @@ export class RadarrLibraryService {
     let pendingCount = 0
     const items: RadarrLibraryMovieItem[] = movies.map((movie) => {
       const entry = this.getValidCache(movie.id, sig)
-      const itemTargetLang = targetOverride ?? resolveArrTargetLang(config, movie.tags, globalDefault)
+      const itemTargetLang =
+        targetOverride ?? resolveArrTargetLang(config, movie.tags, globalDefault)
       const coverage = summarizeMovieCoverage(movie, entry, itemTargetLang)
       if (coverage.state === 'pending') pendingCount++
       return { ...toMovieDto(movie), targetLang: itemTargetLang, coverage }

@@ -156,6 +156,7 @@ describe('RadarrClient', () => {
         audioLanguage: 'ja',
         overview: 'A secret military project endangers Neo-Tokyo in 2019.',
         added: '2024-05-02T20:15:00Z',
+        tags: [],
         posterUrl: 'bakasub-media://radarr/77/poster',
         backdropUrl: null
       },
@@ -172,6 +173,7 @@ describe('RadarrClient', () => {
         audioLanguage: 'en',
         overview: null,
         added: '2024-06-15T12:00:00Z',
+        tags: [],
         posterUrl: null,
         backdropUrl: null
       },
@@ -188,6 +190,7 @@ describe('RadarrClient', () => {
         audioLanguage: 'ja',
         overview: null,
         added: '2026-01-01T00:00:00Z',
+        tags: [],
         posterUrl: null,
         backdropUrl: null
       }
@@ -451,5 +454,31 @@ describe('RadarrClient', () => {
 
     expect(await client.testConnection()).toEqual({ appName: 'Radarr', version: '5.14.0.9383' })
     expect(server.requests[0].headers['x-api-key']).toBe('radarr_vault_secret_abcdef')
+  })
+
+  it('lists tags sorted alphabetically and rejects malformed payloads', async () => {
+    let payload: unknown = [
+      { id: 4, label: 'kids' },
+      { id: 2, label: 'anime' }
+    ]
+    const server = await startFakeRadarr((req, res) => {
+      if (req.url === '/api/v3/tag') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify(payload))
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    activeServers.push(server)
+
+    const { client } = makeClient({ config: { url: server.url }, apiKey: 'radarr_tags_key' })
+    expect(await client.listTags()).toEqual([
+      { id: 2, label: 'anime' },
+      { id: 4, label: 'kids' }
+    ])
+
+    payload = { invalid: true }
+    await expect(client.listTags()).rejects.toMatchObject({ code: 'UNREACHABLE' })
   })
 })

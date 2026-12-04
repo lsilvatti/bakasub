@@ -1126,7 +1126,31 @@ export const common = {
       arr: {
         connected: 'Connected · {{appName}} {{version}}',
         rootFolders: '{{service}} root folders',
-        inaccessible: 'inaccessible'
+        inaccessible: 'inaccessible',
+        languagesTitle: 'Target languages',
+        defaultTargetLang: 'Default target language',
+        globalDefaultNamed: 'BakaSub default ({{lang}})',
+        globalDefault: 'BakaSub default',
+        overrideByTag: 'Override by tag',
+        tagColumn: 'Tag',
+        langColumn: 'Target language',
+        selectTag: 'Choose a tag',
+        selectLang: 'Choose a language',
+        tagAria: 'Tag {{n}}',
+        langAria: 'Target language {{n}}',
+        addRule: 'Add rule',
+        removeRuleAria: 'Remove rule {{n}}',
+        tagRulesEmpty: 'No tag rules. The default target language applies to all titles.',
+        loadingTags: 'Loading tags…',
+        noFavoriteLangs: 'Add favorite languages in Settings → Translation.',
+        langNotFavoriteOption: '{{lang}} (not in favorites)',
+        langNotFavoriteError: 'Choose a language from your favorites or use the BakaSub default.',
+        missingTagOption: '{{label}} (removed in {{service}})',
+        ruleError: {
+          incomplete: 'Choose both a tag and a language.',
+          duplicateTag: 'This tag already has a rule.',
+          notFavorite: 'This language is no longer in your favorites.'
+        }
       },
       sonarr: {
         enable: 'Enable Sonarr',
@@ -1136,6 +1160,11 @@ export const common = {
         keyPlaceholder: 'Paste the key from Sonarr settings',
         testToList: 'Test the connection to list Sonarr root folders.',
         noFolders: 'No root folders configured in Sonarr.',
+        defaultTargetLangHint: 'Used for series scanned from Sonarr.',
+        overrideByTagHint:
+          'Pick a different target language for series with a specific Sonarr tag.',
+        testToListTags: 'Test the connection to list Sonarr tags.',
+        noTags: 'No tags configured in Sonarr.',
         lastRescanTitle: 'Series rescan',
         never: 'No rescans requested yet.',
         sent_one: '{{when}} · {{count, number}} series rescanned',
@@ -1149,6 +1178,11 @@ export const common = {
         keyPlaceholder: 'Paste the key from Radarr settings',
         testToList: 'Test the connection to list Radarr root folders.',
         noFolders: 'No root folders configured in Radarr.',
+        defaultTargetLangHint: 'Used for movies scanned from Radarr.',
+        overrideByTagHint:
+          'Pick a different target language for movies with a specific Radarr tag.',
+        testToListTags: 'Test the connection to list Radarr tags.',
+        noTags: 'No tags configured in Radarr.',
         lastRescanTitle: 'Movie rescan',
         never: 'No rescans requested yet.',
         sent_one: '{{when}} · {{count, number}} movie rescanned',

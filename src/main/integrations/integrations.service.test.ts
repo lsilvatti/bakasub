@@ -17,13 +17,14 @@ function fakeSafe(): SafeStorageLike {
 }
 
 let t: Awaited<ReturnType<typeof openTestDatabase>>
+let settings: SettingsService
 let service: IntegrationsService
 let vault: SecretVault
 let onSecret: ReturnType<typeof vi.fn<(secret: string) => void>>
 
 beforeEach(async () => {
   t = await openTestDatabase()
-  const settings = new SettingsService(new SettingsRepository(t.db))
+  settings = new SettingsService(new SettingsRepository(t.db))
   vault = await SecretVault.open(new SecretsRepository(t.db), fakeSafe())
   onSecret = vi.fn<(secret: string) => void>()
   service = new IntegrationsService(settings, vault, onSecret)
@@ -194,5 +195,59 @@ describe('IntegrationsService', () => {
     expect((await service.get('jellyfin')).pathMappings).toEqual([
       { from: 'D:\\Anime', to: '/media/anime' }
     ])
+  })
+
+  it('persists Sonarr/Radarr default target language and tag rules only from favorite languages', async () => {
+    await settings.set('translation.targetLangs', ['pt-BR', 'en'])
+
+    const saved = await service.set({
+      id: 'sonarr',
+      enabled: true,
+      url: 'http://localhost:8989',
+      defaultTargetLang: 'pt-br',
+      tagTargetLangsEnabled: true,
+      tagTargetLangs: [{ tagId: 5, tagLabel: 'anime', targetLang: 'en' }]
+    })
+
+    expect(saved).toEqual({
+      enabled: true,
+      url: 'http://localhost:8989',
+      pathMappings: [],
+      defaultTargetLang: 'pt-BR',
+      tagTargetLangsEnabled: true,
+      tagTargetLangs: [{ tagId: 5, tagLabel: 'anime', targetLang: 'en' }],
+      hasKey: false
+    })
+
+    // Rejects non-favorite target languages on defaultTargetLang and tagTargetLangs.
+    await expect(service.set({ id: 'sonarr', defaultTargetLang: 'ja' })).rejects.toMatchObject({
+      code: 'INVALID_INPUT'
+    })
+    await expect(
+      service.set({
+        id: 'radarr',
+        tagTargetLangsEnabled: true,
+        tagTargetLangs: [{ tagId: 1, tagLabel: 'kids', targetLang: 'es' }]
+      })
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+
+    // Disabling tag override preserves saved tag rules; setting defaultTargetLang: null reverts to global.
+    const updated = await service.set({
+      id: 'sonarr',
+      defaultTargetLang: null,
+      tagTargetLangsEnabled: false
+    })
+    expect(updated).toEqual({
+      enabled: true,
+      url: 'http://localhost:8989',
+      pathMappings: [],
+      tagTargetLangs: [{ tagId: 5, tagLabel: 'anime', targetLang: 'en' }],
+      hasKey: false
+    })
+
+    // Rejects language/tag updates on non-*arr integrations.
+    await expect(service.set({ id: 'jellyfin', defaultTargetLang: 'pt-BR' })).rejects.toMatchObject(
+      { code: 'INVALID_INPUT' }
+    )
   })
 })

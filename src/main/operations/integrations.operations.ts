@@ -56,8 +56,8 @@ export function integrationOperations(deps: {
   integrations: IntegrationsService
   jellyfin: Pick<JellyfinClient, 'testConnection' | 'listLibraryFolders' | 'refreshAllLibraries'>
   bazarr: Pick<BazarrClient, 'testConnection' | 'readEmbeddedSubsSetting'>
-  sonarr: Pick<SonarrClient, 'testConnection' | 'listRootFolders'>
-  radarr: Pick<RadarrClient, 'testConnection' | 'listRootFolders'>
+  sonarr: Pick<SonarrClient, 'testConnection' | 'listRootFolders' | 'listTags'>
+  radarr: Pick<RadarrClient, 'testConnection' | 'listRootFolders' | 'listTags'>
   postJobLastAttempt?: (id: IntegrationId) => IntegrationNotifyAttempt | null
   onIntegrationChanged?: (id: IntegrationId) => void
 }): AnyOperation[] {
@@ -136,6 +136,14 @@ export function integrationOperations(deps: {
           return input ? deps.sonarr.listRootFolders(input) : deps.sonarr.listRootFolders()
         })
     }),
+    defineOperation('integrations:sonarr-tags', {
+      input: sonarrTestInputSchema,
+      handle: (input) =>
+        withIntegrationErrors(mapSonarrError, () => {
+          if (input?.apiKey) redactor.add(input.apiKey)
+          return input ? deps.sonarr.listTags(input) : deps.sonarr.listTags()
+        })
+    }),
     defineOperation('integrations:radarr-test', {
       input: radarrTestInputSchema,
       handle: (input) =>
@@ -150,6 +158,14 @@ export function integrationOperations(deps: {
         withIntegrationErrors(mapRadarrError, () => {
           if (input?.apiKey) redactor.add(input.apiKey)
           return input ? deps.radarr.listRootFolders(input) : deps.radarr.listRootFolders()
+        })
+    }),
+    defineOperation('integrations:radarr-tags', {
+      input: radarrTestInputSchema,
+      handle: (input) =>
+        withIntegrationErrors(mapRadarrError, () => {
+          if (input?.apiKey) redactor.add(input.apiKey)
+          return input ? deps.radarr.listTags(input) : deps.radarr.listTags()
         })
     }),
     defineOperation('integrations:last-attempt', {

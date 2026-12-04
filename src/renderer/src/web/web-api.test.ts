@@ -72,8 +72,10 @@ describe('createWebApi', () => {
     await api.integrations.bazarrTest()
     await api.integrations.sonarrTest()
     await api.integrations.sonarrFolders()
+    await api.integrations.sonarrTags()
     await api.integrations.radarrTest()
     await api.integrations.radarrFolders()
+    await api.integrations.radarrTags()
     await api.integrations.lastAttempt('jellyfin')
     await api.library.sonarrSeries({ targetLang: 'pt-BR', visibleIds: [12] })
     await api.library.sonarrSeriesDetail({ seriesId: 12 })
@@ -95,8 +97,10 @@ describe('createWebApi', () => {
       { url: '/api/invoke/integrations:bazarr-test', body: undefined },
       { url: '/api/invoke/integrations:sonarr-test', body: undefined },
       { url: '/api/invoke/integrations:sonarr-folders', body: undefined },
+      { url: '/api/invoke/integrations:sonarr-tags', body: undefined },
       { url: '/api/invoke/integrations:radarr-test', body: undefined },
       { url: '/api/invoke/integrations:radarr-folders', body: undefined },
+      { url: '/api/invoke/integrations:radarr-tags', body: undefined },
       { url: '/api/invoke/integrations:last-attempt', body: { id: 'jellyfin' } },
       { url: '/api/invoke/library:sonarr-series', body: { targetLang: 'pt-BR', visibleIds: [12] } },
       { url: '/api/invoke/library:sonarr-series-detail', body: { seriesId: 12 } },

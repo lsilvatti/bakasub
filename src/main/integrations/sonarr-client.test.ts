@@ -166,6 +166,7 @@ describe('SonarrClient', () => {
         status: 'continuing',
         overview: 'An elf mage embarks on a journey to understand humanity.',
         added: '2024-02-10T18:30:00Z',
+        tags: [],
         posterUrl: 'bakasub-media://sonarr/12/poster',
         backdropUrl: null
       },
@@ -181,6 +182,7 @@ describe('SonarrClient', () => {
         status: 'ended',
         overview: 'Anonymized series without TMDB mapping in Sonarr.',
         added: '2023-06-01T10:00:00Z',
+        tags: [],
         posterUrl: null,
         backdropUrl: null
       }
@@ -597,5 +599,32 @@ describe('SonarrClient', () => {
 
     expect(await client.testConnection()).toEqual({ appName: 'Sonarr', version: '4.0.9.2244' })
     expect(server.requests[0].headers['x-api-key']).toBe('sonarr_vault_secret_abcdef')
+  })
+
+  it('lists tags sorted alphabetically and supports draft overrides', async () => {
+    const server = await startFakeSonarr((req, res) => {
+      if (req.url === '/api/v3/tag') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(
+          JSON.stringify([
+            { id: 3, label: 'zeta' },
+            { id: 1, label: 'anime' },
+            { id: 2, label: '  ' },
+            { id: 0, label: 'invalid-id' }
+          ])
+        )
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    activeServers.push(server)
+
+    const { client } = makeClient({ config: { url: '' }, apiKey: null })
+    expect(await client.listTags({ url: server.url, apiKey: 'sonarr_draft_tags_key' })).toEqual([
+      { id: 1, label: 'anime' },
+      { id: 3, label: 'zeta' }
+    ])
+    expect(server.requests[0].headers['x-api-key']).toBe('sonarr_draft_tags_key')
   })
 })

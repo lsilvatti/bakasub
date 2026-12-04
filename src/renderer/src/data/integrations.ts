@@ -9,6 +9,7 @@ import {
 import type {
   ArrRootFolder,
   ArrServerInfo,
+  ArrTag,
   BazarrServerInfo,
   BazarrTestRequest,
   IntegrationId,
@@ -32,8 +33,10 @@ function removeRemoteStatusQueries(qc: ReturnType<typeof useQueryClient>, id: In
     qc.removeQueries({ queryKey: qk.integrations.bazarrStatus() })
   } else if (id === 'sonarr') {
     qc.removeQueries({ queryKey: qk.integrations.sonarrFolders() })
+    qc.removeQueries({ queryKey: qk.integrations.sonarrTags() })
   } else if (id === 'radarr') {
     qc.removeQueries({ queryKey: qk.integrations.radarrFolders() })
+    qc.removeQueries({ queryKey: qk.integrations.radarrTags() })
   }
 }
 
@@ -148,9 +151,12 @@ export function useArrTest(
       ),
     onSuccess: (_data, input) => {
       if (!input) {
-        const key =
+        const foldersKey =
           id === 'sonarr' ? qk.integrations.sonarrFolders() : qk.integrations.radarrFolders()
-        void qc.invalidateQueries({ queryKey: key })
+        const tagsKey =
+          id === 'sonarr' ? qk.integrations.sonarrTags() : qk.integrations.radarrTags()
+        void qc.invalidateQueries({ queryKey: foldersKey })
+        void qc.invalidateQueries({ queryKey: tagsKey })
       }
     }
   })
@@ -181,6 +187,37 @@ export function useArrFolders(
         id === 'sonarr'
           ? window.api.integrations.sonarrFolders(payload)
           : window.api.integrations.radarrFolders(payload)
+      )
+    },
+    enabled,
+    retry: false
+  })
+}
+
+export function useArrTags(
+  id: ArrIntegrationId,
+  enabled: boolean,
+  draft?: ArrFoldersDraft
+): UseQueryResult<ArrTag[]> {
+  const baseKey = id === 'sonarr' ? qk.integrations.sonarrTags() : qk.integrations.radarrTags()
+  const hasDraft = Boolean(draft && (draft.url !== undefined || draft.apiKey !== undefined))
+  const queryKey = hasDraft
+    ? ([...baseKey, 'draft', draft?.url ?? '', draft?.keySig ?? ''] as const)
+    : baseKey
+
+  return useQuery({
+    queryKey,
+    queryFn: () => {
+      const payload: IntegrationTestRequest | undefined = hasDraft
+        ? {
+            ...(draft?.url !== undefined ? { url: draft.url } : {}),
+            ...(draft?.apiKey !== undefined ? { apiKey: draft.apiKey } : {})
+          }
+        : undefined
+      return unwrap(
+        id === 'sonarr'
+          ? window.api.integrations.sonarrTags(payload)
+          : window.api.integrations.radarrTags(payload)
       )
     },
     enabled,

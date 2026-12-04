@@ -58,7 +58,9 @@ export const qk = {
     jellyfinFolders: () => ['integrations', 'jellyfin', 'folders'] as const,
     bazarrStatus: () => ['integrations', 'bazarr', 'status'] as const,
     sonarrFolders: () => ['integrations', 'sonarr', 'folders'] as const,
+    sonarrTags: () => ['integrations', 'sonarr', 'tags'] as const,
     radarrFolders: () => ['integrations', 'radarr', 'folders'] as const,
+    radarrTags: () => ['integrations', 'radarr', 'tags'] as const,
     lastAttempt: (id: string) => ['integrations', 'last-attempt', id] as const
   },
   jobs: {

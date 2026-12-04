@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type {
   ArrRootFolder,
+  ArrTag,
   BazarrServerInfo,
   IntegrationId,
   IntegrationNotifyAttempt,
@@ -13,6 +14,7 @@ import type {
   IntegrationState,
   JellyfinLibraryFolder,
   JellyfinServerInfo,
+  PublicSettings,
   RadarrServerInfo,
   SonarrServerInfo
 } from '@shared/ipc-contract'
@@ -37,6 +39,9 @@ interface SetupOptions {
   radarrTestResult?: RadarrServerInfo | { code: string; message: string }
   sonarrFolders?: ArrRootFolder[] | { code: string; message: string }
   radarrFolders?: ArrRootFolder[] | { code: string; message: string }
+  sonarrTags?: ArrTag[] | { code: string; message: string }
+  radarrTags?: ArrTag[] | { code: string; message: string }
+  settings?: Partial<PublicSettings>
   refreshError?: { code: string; message: string }
 }
 
@@ -50,8 +55,10 @@ interface SetupResult {
   bazarrTest: ReturnType<typeof vi.fn>
   sonarrTest: ReturnType<typeof vi.fn>
   sonarrFolders: ReturnType<typeof vi.fn>
+  sonarrTags: ReturnType<typeof vi.fn>
   radarrTest: ReturnType<typeof vi.fn>
   radarrFolders: ReturnType<typeof vi.fn>
+  radarrTags: ReturnType<typeof vi.fn>
   lastAttempt: ReturnType<typeof vi.fn>
   secretLog: string[]
 }
@@ -71,19 +78,40 @@ function setupIntegrations(opts: SetupOptions = {}): SetupResult {
 
   const get = vi.fn(async (id: IntegrationId) => {
     const s = states[id]
-    return ok({ ...s, pathMappings: [...s.pathMappings] })
+    return ok({
+      ...s,
+      pathMappings: [...s.pathMappings],
+      ...(s.tagTargetLangs ? { tagTargetLangs: s.tagTargetLangs.map((r) => ({ ...r })) } : {})
+    })
   })
   const set = vi.fn(async (input: IntegrationSetRequest) => {
     if (typeof input.apiKey === 'string') secretLog.push(input.apiKey)
     const prev = states[input.id]
+    const nextDefault =
+      input.defaultTargetLang !== undefined ? input.defaultTargetLang : prev.defaultTargetLang
+    const nextTagEnabled =
+      input.tagTargetLangsEnabled !== undefined
+        ? input.tagTargetLangsEnabled
+        : prev.tagTargetLangsEnabled
+    const nextTagRules =
+      input.tagTargetLangs !== undefined ? input.tagTargetLangs : prev.tagTargetLangs
     const next: IntegrationState = {
       enabled: input.enabled ?? prev.enabled,
       url: input.url ?? prev.url,
       pathMappings: input.pathMappings ? [...input.pathMappings] : [...prev.pathMappings],
+      ...(typeof nextDefault === 'string' ? { defaultTargetLang: nextDefault } : {}),
+      ...(nextTagEnabled === true ? { tagTargetLangsEnabled: true } : {}),
+      ...(nextTagRules && nextTagRules.length > 0
+        ? { tagTargetLangs: nextTagRules.map((r) => ({ ...r })) }
+        : {}),
       hasKey: input.apiKey === null ? false : typeof input.apiKey === 'string' ? true : prev.hasKey
     }
     states[input.id] = next
-    return ok({ ...next, pathMappings: [...next.pathMappings] })
+    return ok({
+      ...next,
+      pathMappings: [...next.pathMappings],
+      ...(next.tagTargetLangs ? { tagTargetLangs: next.tagTargetLangs.map((r) => ({ ...r })) } : {})
+    })
   })
   const clearKey = vi.fn(async (id: IntegrationId) => {
     states[id] = { ...states[id], hasKey: false }
@@ -129,6 +157,12 @@ function setupIntegrations(opts: SetupOptions = {}): SetupResult {
     }
     return ok(opts.sonarrFolders ?? [{ id: 1, path: '/tv', accessible: true, freeSpace: 500_000 }])
   })
+  const sonarrTags = vi.fn(async () => {
+    if (opts.sonarrTags && !Array.isArray(opts.sonarrTags)) {
+      return { ok: false as const, error: opts.sonarrTags }
+    }
+    return ok(opts.sonarrTags ?? [{ id: 1, label: 'anime' }])
+  })
   const radarrTest = vi.fn(async () => {
     if (opts.radarrTestResult && 'code' in opts.radarrTestResult) {
       return { ok: false as const, error: opts.radarrTestResult }
@@ -143,11 +177,20 @@ function setupIntegrations(opts: SetupOptions = {}): SetupResult {
       opts.radarrFolders ?? [{ id: 1, path: '/movies', accessible: true, freeSpace: 900_000 }]
     )
   })
+  const radarrTags = vi.fn(async () => {
+    if (opts.radarrTags && !Array.isArray(opts.radarrTags)) {
+      return { ok: false as const, error: opts.radarrTags }
+    }
+    return ok(opts.radarrTags ?? [{ id: 2, label: 'kids' }])
+  })
   const lastAttempt = vi.fn(async (id: IntegrationId) =>
     ok(opts.lastAttemptById?.[id] ?? opts.lastAttempt ?? null)
   )
 
   installFakeApi({
+    settings: {
+      get: vi.fn(async () => ok({ ...onboardedSettings, ...opts.settings }))
+    },
     integrations: {
       get,
       set,
@@ -158,8 +201,10 @@ function setupIntegrations(opts: SetupOptions = {}): SetupResult {
       bazarrTest,
       sonarrTest,
       sonarrFolders,
+      sonarrTags,
       radarrTest,
       radarrFolders,
+      radarrTags,
       lastAttempt
     }
   })
@@ -181,8 +226,10 @@ function setupIntegrations(opts: SetupOptions = {}): SetupResult {
     bazarrTest,
     sonarrTest,
     sonarrFolders,
+    sonarrTags,
     radarrTest,
     radarrFolders,
+    radarrTags,
     lastAttempt,
     secretLog
   }
@@ -1285,9 +1332,11 @@ describe('IntegrationsSection — Sonarr and Radarr sub-tabs', () => {
           sonarrTest: async () => ok({ appName: 'Sonarr', version: '4.0.9.2244' }),
           sonarrFolders: async () =>
             ok([{ id: 1, path: '/tv', accessible: true, freeSpace: 500_000 }]),
+          sonarrTags: async () => ok([]),
           radarrTest: async () => ok({ appName: 'Radarr', version: '5.14.0.9383' }),
           radarrFolders: async () =>
             ok([{ id: 1, path: '/movies', accessible: true, freeSpace: 900_000 }]),
+          radarrTags: async () => ok([]),
           lastAttempt: async () => ok(null)
         },
         app: {
@@ -1324,6 +1373,152 @@ describe('IntegrationsSection — Sonarr and Radarr sub-tabs', () => {
         attempt: { at: new Date().toISOString(), ok: true, count: 2 }
       })
       expect(await screen.findByText(svc.sentMatch)).toBeTruthy()
+    })
+
+    it(`${svc.name}: configures default target language from favorites and tag override rules under a switch`, async () => {
+      const user = userEvent.setup()
+      const tags =
+        svc.id === 'sonarr'
+          ? [
+              { id: 1, label: 'anime' },
+              { id: 2, label: 'documentary' }
+            ]
+          : [
+              { id: 1, label: 'kids' },
+              { id: 2, label: 'classic' }
+            ]
+      const { set } = setupIntegrations({
+        initialById: {
+          [svc.id]: { enabled: true, url: `http://localhost:${svc.port}`, hasKey: true }
+        },
+        ...(svc.id === 'sonarr' ? { sonarrTags: tags } : { radarrTags: tags }),
+        settings: {
+          'translation.targetLangs': ['pt-BR', 'en'],
+          'translation.defaultTargetLang': 'pt-BR'
+        }
+      })
+      await openArrTab(user, svc.name)
+
+      // Wait until connected so Save enables on language/tag edits without re-testing
+      expect(await screen.findByText(svc.rootPath)).toBeTruthy()
+
+      const defaultLangSelect = screen.getByRole('combobox', { name: 'Default target language' })
+      expect(within(defaultLangSelect).getByText(/BakaSub default/)).toBeTruthy()
+
+      // Only favorite target languages (pt-BR, en) are offered alongside BakaSub default
+      await user.click(defaultLangSelect)
+      const options = await screen.findAllByRole('option')
+      expect(options.map((o) => o.textContent)).toEqual([
+        'BakaSub default (Brazilian Portuguese)',
+        'Brazilian Portuguese',
+        'English'
+      ])
+      await user.click(screen.getByRole('option', { name: 'English' }))
+
+      // Tag override switch starts off and hides rule controls
+      const tagSwitch = screen.getByRole('switch', { name: 'Override by tag' })
+      expect(tagSwitch.getAttribute('aria-checked')).toBe('false')
+      expect(screen.queryByRole('button', { name: 'Add rule' })).toBeNull()
+
+      // Turning on the switch reveals tag rules; adding an empty rule and saving validates incomplete row
+      await user.click(tagSwitch)
+      const addRuleBtn = await screen.findByRole('button', { name: 'Add rule' })
+      await user.click(addRuleBtn)
+
+      await user.click(screen.getByRole('combobox', { name: 'Tag 1' }))
+      await user.click(await screen.findByRole('option', { name: tags[0].label }))
+
+      const saveBtn = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+      expect(saveBtn.disabled).toBe(false)
+      await user.click(saveBtn)
+      expect(screen.getByText('Choose both a tag and a language.')).toBeTruthy()
+      expect(set).not.toHaveBeenCalled()
+
+      // Selecting a favorite language on the rule lets Save persist defaultTargetLang + tag rules together
+      await user.click(screen.getByRole('combobox', { name: 'Target language 1' }))
+      const langOptions = await screen.findAllByRole('option')
+      expect(langOptions.map((o) => o.textContent)).toEqual(['Brazilian Portuguese', 'English'])
+      await user.click(screen.getByRole('option', { name: 'Brazilian Portuguese' }))
+
+      // Duplicate tag check
+      await user.click(addRuleBtn)
+      await user.click(screen.getByRole('combobox', { name: 'Tag 2' }))
+      await user.click(await screen.findByRole('option', { name: tags[0].label }))
+      await user.click(screen.getByRole('combobox', { name: 'Target language 2' }))
+      await user.click(await screen.findByRole('option', { name: 'English' }))
+      await user.click(saveBtn)
+      expect(screen.getByText('This tag already has a rule.')).toBeTruthy()
+      expect(set).not.toHaveBeenCalled()
+
+      // Remove duplicate row and save
+      await user.click(screen.getByRole('button', { name: 'Remove rule 2' }))
+      await user.click(saveBtn)
+
+      expect(set).toHaveBeenCalledWith({
+        id: svc.id,
+        defaultTargetLang: 'en',
+        tagTargetLangsEnabled: true,
+        tagTargetLangs: [{ tagId: tags[0].id, tagLabel: tags[0].label, targetLang: 'pt-BR' }]
+      })
+      await waitFor(() => expect(saveBtn.disabled).toBe(true))
+
+      // Verify pt-BR copy renders cleanly
+      await i18n.changeLanguage('pt-BR')
+      expect(screen.getByText('Idiomas-alvo')).toBeTruthy()
+      expect(screen.getByText('Idioma-alvo padrão')).toBeTruthy()
+      expect(screen.getByText('Sobrescrever por tag')).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Adicionar regra' })).toBeTruthy()
+    })
+
+    it(`${svc.name}: flags saved languages removed from favorites and allows discarding edits`, async () => {
+      const user = userEvent.setup()
+      const { set } = setupIntegrations({
+        initialById: {
+          [svc.id]: {
+            enabled: true,
+            url: `http://localhost:${svc.port}`,
+            hasKey: true,
+            defaultTargetLang: 'fr',
+            tagTargetLangsEnabled: true,
+            tagTargetLangs: [{ tagId: 1, tagLabel: 'anime', targetLang: 'ja' }]
+          }
+        },
+        ...(svc.id === 'sonarr'
+          ? { sonarrTags: [{ id: 1, label: 'anime' }] }
+          : { radarrTags: [{ id: 1, label: 'anime' }] }),
+        settings: {
+          'translation.targetLangs': ['pt-BR'],
+          'translation.defaultTargetLang': 'pt-BR'
+        }
+      })
+      await openArrTab(user, svc.name)
+      expect(await screen.findByText(svc.rootPath)).toBeTruthy()
+
+      // Saved languages removed from favorites are flagged immediately
+      expect(
+        screen.getByText('Choose a language from your favorites or use the BakaSub default.')
+      ).toBeTruthy()
+      expect(screen.getByText('This language is no longer in your favorites.')).toBeTruthy()
+
+      // Editing default target language to another favorite, then discarding restores saved value
+      await user.click(screen.getByRole('combobox', { name: 'Default target language' }))
+      await user.click(await screen.findByRole('option', { name: 'Brazilian Portuguese' }))
+      await user.click(screen.getByRole('button', { name: 'Discard changes' }))
+      expect(
+        within(screen.getByRole('combobox', { name: 'Default target language' })).getByText(
+          'French (not in favorites)'
+        )
+      ).toBeTruthy()
+
+      // Editing tag rules while a stale non-favorite rule remains blocks Save until fixed
+      await user.click(screen.getByRole('button', { name: 'Add rule' }))
+      await user.click(screen.getByRole('combobox', { name: 'Tag 2' }))
+      await user.click(await screen.findByRole('option', { name: 'anime' }))
+      await user.click(screen.getByRole('combobox', { name: 'Target language 2' }))
+      await user.click(await screen.findByRole('option', { name: 'Brazilian Portuguese' }))
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+      expect(screen.getByText('This language is no longer in your favorites.')).toBeTruthy()
+      expect(set).not.toHaveBeenCalled()
     })
   }
 })

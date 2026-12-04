@@ -669,10 +669,7 @@ export async function listArrTags<TError extends ArrClientError>(
  * 3) Otherwise BakaSub's global `translation.defaultTargetLang`.
  */
 export function resolveArrTargetLang(
-  config: Pick<
-    IntegrationConfig,
-    'defaultTargetLang' | 'tagTargetLangsEnabled' | 'tagTargetLangs'
-  >,
+  config: Pick<IntegrationConfig, 'defaultTargetLang' | 'tagTargetLangsEnabled' | 'tagTargetLangs'>,
   itemTags: readonly number[] | undefined,
   globalDefaultTargetLang: string | null
 ): string | null {

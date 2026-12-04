@@ -785,4 +785,167 @@ describe('RadarrLibraryService', () => {
     })
     expect(warn).toHaveBeenCalled()
   })
+
+  it('resolves per-item targetLang from integration defaultTargetLang and tagTargetLangs rules', async () => {
+    const server = await startTrackedArrServer((req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      if (req.url === '/api/v3/series') {
+        res.end(
+          JSON.stringify([
+            { id: 1, title: 'Anime Show', path: '/tv/Anime', tags: [10] },
+            { id: 2, title: 'Drama Show', path: '/tv/Drama', tags: [] }
+          ])
+        )
+        return
+      }
+      if (req.url?.startsWith('/api/v3/episode?seriesId=')) {
+        const sid = Number(req.url.split('=')[1])
+        res.end(
+          JSON.stringify([
+            {
+              id: sid * 10 + 1,
+              seriesId: sid,
+              episodeFileId: sid * 100 + 1,
+              seasonNumber: 1,
+              episodeNumber: 1,
+              title: 'Ep 1',
+              hasFile: true
+            }
+          ])
+        )
+        return
+      }
+      if (req.url?.startsWith('/api/v3/episodefile?seriesId=')) {
+        const sid = Number(req.url.split('=')[1])
+        res.end(
+          JSON.stringify([
+            {
+              id: sid * 100 + 1,
+              seriesId: sid,
+              seasonNumber: 1,
+              path: sid === 1 ? '/tv/Anime/ep1.mkv' : '/tv/Drama/ep1.mkv',
+              mediaInfo: { subtitles: sid === 1 ? 'eng' : 'spa' }
+            }
+          ])
+        )
+        return
+      }
+      if (req.url === '/api/v3/movie') {
+        res.end(
+          JSON.stringify([
+            {
+              id: 50,
+              title: 'Kids Film',
+              path: '/movies/Kids',
+              hasFile: true,
+              tags: [20],
+              movieFile: {
+                id: 500,
+                relativePath: 'Kids.mkv',
+                mediaInfo: { subtitles: 'por' }
+              }
+            },
+            {
+              id: 51,
+              title: 'Regular Film',
+              path: '/movies/Regular',
+              hasFile: true,
+              tags: [],
+              movieFile: {
+                id: 501,
+                relativePath: 'Regular.mkv',
+                mediaInfo: { subtitles: 'spa' }
+              }
+            }
+          ])
+        )
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    activeServers.push(server)
+
+    let sonarrConfig: IntegrationConfig = {
+      enabled: true,
+      url: server.url,
+      pathMappings: [],
+      defaultTargetLang: 'es',
+      tagTargetLangsEnabled: true,
+      tagTargetLangs: [{ tagId: 10, tagLabel: 'anime', targetLang: 'en' }]
+    }
+    const sonarrClient = new SonarrClient({
+      getConfig: async () => sonarrConfig,
+      getApiKey: async () => 'sonarr_lang_key'
+    })
+    const sonarrService = new SonarrLibraryService({
+      sonarr: sonarrClient,
+      getConfig: async () => sonarrConfig,
+      hasApiKey: async () => true,
+      getDefaultTargetLang: async () => 'pt-BR',
+      readdir: async () => []
+    })
+    activeServices.push(sonarrService)
+
+    await sonarrService.listSeries()
+    await waitUntil(async () => (await sonarrService.listSeries()).pendingCount === 0)
+    const seriesList = await sonarrService.listSeries()
+    expect(seriesList.targetLang).toBe('es')
+    expect(seriesList.items.find((s) => s.id === 1)).toMatchObject({
+      targetLang: 'en',
+      coverage: { state: 'ready', covered: 1, total: 1 }
+    })
+    expect(seriesList.items.find((s) => s.id === 2)).toMatchObject({
+      targetLang: 'es',
+      coverage: { state: 'ready', covered: 1, total: 1 }
+    })
+    const animeDetail = await sonarrService.getSeriesDetail({ seriesId: 1 })
+    expect(animeDetail.targetLang).toBe('en')
+    expect(animeDetail.coverage.covered).toBe(1)
+
+    // Turning tag overrides off falls back to Sonarr's defaultTargetLang ('es') for series 1.
+    sonarrConfig = { ...sonarrConfig, tagTargetLangsEnabled: false }
+    const seriesWithoutTags = await sonarrService.listSeries()
+    expect(seriesWithoutTags.items.find((s) => s.id === 1)).toMatchObject({
+      targetLang: 'es',
+      coverage: { state: 'ready', covered: 0, total: 1 }
+    })
+
+    // Radarr movies resolve tag overrides, integration default, and global fallback.
+    const radarrConfig: IntegrationConfig = {
+      enabled: true,
+      url: server.url,
+      pathMappings: [],
+      defaultTargetLang: 'es',
+      tagTargetLangsEnabled: true,
+      tagTargetLangs: [{ tagId: 20, tagLabel: 'kids', targetLang: 'pt-BR' }]
+    }
+    const radarrClient = new RadarrClient({
+      getConfig: async () => radarrConfig,
+      getApiKey: async () => 'radarr_lang_key'
+    })
+    const radarrService = new RadarrLibraryService({
+      radarr: radarrClient,
+      getConfig: async () => radarrConfig,
+      hasApiKey: async () => true,
+      getDefaultTargetLang: async () => 'fr',
+      readdir: async () => []
+    })
+    activeServices.push(radarrService)
+
+    await radarrService.listMovies()
+    await waitUntil(async () => (await radarrService.listMovies()).pendingCount === 0)
+    const moviesList = await radarrService.listMovies()
+    expect(moviesList.items.find((m) => m.id === 50)).toMatchObject({
+      targetLang: 'pt-BR',
+      coverage: { state: 'ready', covered: true }
+    })
+    expect(moviesList.items.find((m) => m.id === 51)).toMatchObject({
+      targetLang: 'es',
+      coverage: { state: 'ready', covered: true }
+    })
+    const kidsDetail = await radarrService.getMovieDetail({ movieId: 50 })
+    expect(kidsDetail.targetLang).toBe('pt-BR')
+    expect(kidsDetail.coverage).toMatchObject({ state: 'ready', covered: true })
+  })
 })
