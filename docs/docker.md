@@ -269,6 +269,105 @@ BakaSub only asks Bazarr to scan the disk for the affected series or movie—it 
 
 ---
 
+## Sonarr, Radarr, and Jellyfin with different volume paths
+
+When BakaSub, Sonarr, Radarr, and Jellyfin run in the same `docker compose` stack, they share a Docker network and reach each other by service name (`http://sonarr:8989`, `http://radarr:7878`, `http://jellyfin:8096`). If the containers mount your media folders at different paths, pay attention to each integration's mapping direction: **Sonarr and Radarr map `In Sonarr/Radarr → In BakaSub`**, while **Jellyfin maps `In BakaSub → In Jellyfin`**.
+
+```yaml
+services:
+  bakasub:
+    image: ghcr.io/lsilvatti/bakasub:latest
+    container_name: bakasub
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - '127.0.0.1:6565:6565'
+    volumes:
+      - bakasub_data:/data
+      - bakasub_config:/config
+      # Writable: BakaSub writes subtitles next to each video and replaces the MKV when muxing
+      - /srv/media/tv:/media/tv
+      - /srv/media/movies:/media/movies
+
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    restart: unless-stopped
+    environment:
+      - PUID=1000
+      - PGID=1000
+    ports:
+      - '127.0.0.1:8989:8989'
+    volumes:
+      - sonarr_config:/config
+      - /srv/media/tv:/data/tv
+
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    restart: unless-stopped
+    environment:
+      - PUID=1000
+      - PGID=1000
+    ports:
+      - '127.0.0.1:7878:7878'
+    volumes:
+      - radarr_config:/config
+      - /srv/media/movies:/data/movies
+
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:8096:8096'
+    volumes:
+      - jellyfin_config:/config
+      - jellyfin_cache:/cache
+      - /srv/media/tv:/data/tv:ro
+      - /srv/media/movies:/data/movies:ro
+
+volumes:
+  bakasub_data:
+  bakasub_config:
+  sonarr_config:
+  radarr_config:
+  jellyfin_config:
+  jellyfin_cache:
+```
+
+In BakaSub (**Settings → Integrations**):
+
+1. **Sonarr** (**Settings → Integrations → Sonarr**): turn on **Enable Sonarr**, set **Server URL** to `http://sonarr:8989`, paste the API key from Sonarr (**Settings → General → Security**), click **Test**, add the mapping below under **Path mapping**, and click **Save**:
+
+   | In Sonarr  | In BakaSub  |
+   | ---------- | ----------- |
+   | `/data/tv` | `/media/tv` |
+
+2. **Radarr** (**Settings → Integrations → Radarr**): turn on **Enable Radarr**, set **Server URL** to `http://radarr:7878`, paste the API key from Radarr (**Settings → General → Security**), click **Test**, add the mapping below under **Path mapping**, and click **Save**:
+
+   | In Radarr      | In BakaSub      |
+   | -------------- | --------------- |
+   | `/data/movies` | `/media/movies` |
+
+3. **Jellyfin** (**Settings → Integrations → Jellyfin**): turn on **Enable Jellyfin**, set **Server URL** to `http://jellyfin:8096`, paste the Jellyfin API key (**Dashboard → API Keys**), click **Test**, add both mappings below under **Path mapping**, and click **Save**:
+
+   | In BakaSub      | In Jellyfin    |
+   | --------------- | -------------- |
+   | `/media/tv`     | `/data/tv`     |
+   | `/media/movies` | `/data/movies` |
+
+If all containers mount the host folders under the exact same paths (for example, `/srv/media:/media`), leave **Path mapping** empty on every tab. Posters and backdrops displayed in **Library → Series** and **Movies** are fetched and cached by BakaSub's backend, so API keys and internal service URLs never reach the browser.
+
+---
+
 ## Updating
 
 The app does not update itself inside the container. Pull a new image instead:
@@ -306,6 +405,6 @@ docker run --rm \
 docker compose start bakasub
 ```
 
-> **Back up your master key too:** `/config/master_key`. Store it apart from the `/data` archive (in a password manager or encrypted backup). Without the matching master key, the encrypted vault (`openrouter.apiKey`, `tmdb.credential`, `opensubtitles.apiKey`, `server.apiKey`, `integrations.jellyfin.apiKey`, `integrations.bazarr.apiKey`) resets on boot and keys must be re-entered. Back up `/config/auth.json` with it to keep the sign-in.
+> **Back up your master key too:** `/config/master_key`. Store it apart from the `/data` archive (in a password manager or encrypted backup). Without the matching master key, the encrypted vault (`openrouter.apiKey`, `tmdb.credential`, `opensubtitles.apiKey`, `server.apiKey`, `integrations.jellyfin.apiKey`, `integrations.bazarr.apiKey`, `integrations.sonarr.apiKey`, `integrations.radarr.apiKey`) resets on boot and keys must be re-entered. Back up `/config/auth.json` with it to keep the sign-in.
 
 To restore, stop the container, extract the archive into `/data` (preserving `1000:1000` ownership), restore the same master key into `/config`, and start the container again.

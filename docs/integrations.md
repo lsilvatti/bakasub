@@ -43,7 +43,7 @@ Pure, zero-I/O prefix translator (`mapPath(path, mappings)`) shared across integ
   - Normalizes separators (`/` for POSIX, `\` for Windows) and strips trailing slashes while preserving roots (`/`, `D:\`, `\\server\share`).
 - **Uniqueness (`mappingPrefixKey`):** `pathMappingsSchema` allows up to 100 rows per integration and rejects duplicate `from` prefixes. Comparison ignores separator style and trailing slashes, and folds case on Windows paths while staying case-sensitive on POSIX paths.
 - **Matching (`mapPath`):** Picks the longest matching `from` prefix on segment boundaries (`startsWithSegments`) and appends the unmatched remainder onto `to`, preserving the original casing of the remainder even on Windows. If `mappings` is empty or no prefix matches, `path` is returned unchanged.
-- **Direction:** Each integration stores `{ from, to }` in its own config. Jellyfin maps BakaSub paths → Jellyfin paths before sending update notifications; Bazarr maps Bazarr's series/movie paths → BakaSub paths so outputs written by BakaSub can be matched against Bazarr's library; pull-based integrations (such as Sonarr or Radarr) can apply `mapPath` in the direction required by their workflows.
+- **Direction:** Each integration stores `{ from, to }` in its own config. Jellyfin maps **BakaSub → Jellyfin** before sending update notifications; Bazarr maps **Bazarr → BakaSub** so outputs written by BakaSub can be matched against Bazarr's library; Sonarr and Radarr map **Sonarr/Radarr → BakaSub** on returned `path` and `filePath` values so BakaSub can inspect local files, compute coverage, launch jobs, and match completed job outputs back to series or movie IDs.
 
 ---
 
@@ -111,7 +111,7 @@ Shared by Electron Main and the headless server via `globalThis.fetch`, built on
 - **Proxied artwork (`arr-artwork.ts`):**
   - `listSeries()` and `listMovies()` extract only `poster` and `fanart` cover types into `bakasub-media://(sonarr|radarr)/<id>/(poster|fanart)` URLs (discarding third-party `remoteUrl` values and never exposing API keys).
   - `ArrArtworkService` validates `(service, id, kind)` against the in-memory `ArrKnownArtworkIndex` populated by `listSeries()` / `listMovies()` (unknown IDs, missing cover types, and disabled integrations return `404` with zero network calls).
-  - Cache misses fetch `/api/v3/mediacover/<id>/<file>` with `X-Api-Key` via `executeIntegrationBinaryRequest`, preferring reduced variants (`poster-250`, `fanart-360`) before falling back to the base filename on `404`, and store images in the shared `cache/artwork/` LRU disk cache (`ArtworkCache.getOrFetch`, capped at 200 MB, `image/jpeg` / `image/png` / `image/webp` only, max 10 MiB). Served identically on desktop (`bakasub-media:`) and server (`/artwork/`).
+  - Cache misses fetch `/api/v3/mediacover/<id>/<file>` with `X-Api-Key` via `executeIntegrationBinaryRequest`, preferring reduced variants (`poster-250`, `fanart-360`) before falling back to the base filename on `404`, and store images in the shared `cache/artwork/` LRU disk cache (`ArtworkCache.getOrFetch`, capped at 200 MB, `image/jpeg` / `image/png` / `image/webp` only, max 10 MiB). Desktop (`bakasub-media:`) and server (`/artwork/(sonarr|radarr)/<id>/(poster|fanart)`, protected by the authenticated session and `WEB_CSP` `img-src 'self' data:`) serve cached bytes with `Cache-Control: private, max-age=86400`.
 - **Cache invalidation & path mapping:** Returned `path` / `filePath` values are translated **service → BakaSub** via `mapPath`. Cached entries expire after `ARR_CACHE_TTL_MS` (5 min) and invalidate automatically whenever `url` or `pathMappings` change (`arrConfigSignature`), when `integrations:set` / `integrations:clear-key` runs (`onIntegrationChanged`), or after a rescan.
 
 ---
@@ -129,8 +129,8 @@ Computes existing embedded and external subtitles per episode/movie and evaluate
   - **Series (`X/Y`):** `Y` counts episodes with `hasFile === true`; `X` counts how many of them are covered. Episodes without a file are excluded.
 - **Background calculation, throttling & 6 h cache (`SonarrLibraryService`, `RadarrLibraryService`):**
   - When enabled and configured, `warmup()` starts non-blocking background calculation on app boot and whenever library screens query the list.
-  - `PrioritySemaphore` enforces at most **4 concurrent calls** (`ARR_MAX_CONCURRENT = 4`) per service (including concurrent list, detail, and background requests).
-  - `visibleIds` / `library:*-prioritize` jump visible rows to the front of the queue ahead of remaining background items.
+  - Each item resolves its effective target language via `resolveArrTargetLang` (matching tag rules → integration `defaultTargetLang` → global `translation.defaultTargetLang`) unless an explicit `targetLang` filter is passed on the query.
+  - `PrioritySemaphore` enforces at most **4 concurrent calls** (`ARR_MAX_CONCURRENT = 4`) per service across list, detail, and background requests, queuing `visibleIds` / `library:*-prioritize` at `high` priority ahead of background items (`normal`).
   - Discovered subtitle inventories are cached in memory for **6 hours** (`ARR_COVERAGE_TTL_MS = 21_600_000` ms). Items invalidate per-series/per-movie on completed jobs (`subscribeLibraryJobInvalidation`) and post-job rescans (`onRescanned` / `onInvalidate`), and clear completely on manual refresh (`refresh: true`) or config change.
   - Pending items return `{ state: 'pending' }` and trigger `library:coverage-updated` events on `EventBus` as results arrive or invalidate.
 
@@ -152,6 +152,21 @@ Generic batching layer serving all post-job notification targets (**Jellyfin**, 
   - Timers call `.unref?.()`, and `isActive()` is checked both at enqueue time and right before flushing.
 - **Shutdown (`ShutdownCoordinator`):** Registered under `post-job-notifiers` in `createAppCore` (`src/main/bootstrap/create-app-core.ts`). Calling `dispose()` drops pending items, clears timers, and aborts any in-flight `AbortController` requests.
 - **Last-attempt status and failure behavior:** There is **no persistent retry queue**. If `target.notify` throws, the notifier logs a warning (`logger.http.warn`) and records an in-memory `IntegrationNotifyAttempt` (`{ at, ok: false, count, error }`); successful batches record `{ at, ok: true, count }` (for Bazarr, `count` is the number of unique series/movies scanned). Each completed attempt is also emitted on `EventBus` via `integrations:attempt` so the UI updates live. Job outcomes are never affected by integration failures, and `lastAttempt` is not persisted across restarts.
+
+---
+
+## Library screens and Translate wizard entry
+
+- **Sidebar & list views (`sidebar.tsx`, `src/renderer/src/pages/library/`):**
+  - The **Library** sidebar group displays **Series** when `integrations.sonarr.enabled` is `true` and **Movies** when `integrations.radarr.enabled` is `true`. Connection failures render an inline alert with a link to **Settings → Integrations** rather than hiding the view.
+  - `SeriesPage` and `MoviesPage` share `LibraryListView`: virtualized fixed-height rows (`LIBRARY_ROW_HEIGHT = 44`), local title search, sorting (`Title`, `Added`, `Year`, ascending/descending), a target-language selector (`Target: Default` evaluates each item's resolved language; picking a favorite language overrides the preview target), an **Incomplete** filter (`coverage < 100%` for series; missing non-forced target-language subtitle for movies, excluding `no-file`), 80 ms debounced `library:*-prioritize` calls for visible pending rows, live updates on `library:coverage-updated`, a **Refresh** button (`refresh: true`), and active-job badges (`Translating`, `Queued`) matched via `library-jobs.ts`.
+- **Detail views (`SeriesDetailPage`, `MovieDetailPage`):**
+  - Render proxied poster and fanart backdrop (`LibraryDetailHeader` + `usePageBackdrop`), synopsis, target-language coverage summary, missing-file / unreadable-folder warnings, and clickable subtitle tags (embedded vs loose, target-language highlight, `forced` excluded from coverage, `SDH`).
+  - `SeriesDetailPage` omits episodes without files (`hasFile === false`), groups episodes into collapsible seasons (first season expanded by default), and supports per-episode or per-season selection for batch translation.
+- **Wizard entry (`library-wizard-entry.ts`, `library-wizard-handler.ts`, `batch-wizard.tsx`):**
+  - **Batch from selection, episode, or movie (`series-batch`, `movie-file`):** opens **Translate** in batch mode (`translate.mode = 'many'`) at the `tracks` step with `librarySeeds` keyed by local file path. Seeded items skip filename parsing (`batch-rows.ts` / `batch-wizard.tsx`) and prefill TMDB `MediaRef` (directly from `tmdbId` when available, or via `media:find-by-tvdb` when Sonarr only supplies `tvdbId`), `season`/`episode` numbers, and the item's `targetLang` override (when it differs from `translation.defaultTargetLang`).
+  - **Clicked loose subtitle (`series-subtitle` / `movie-subtitle`, `source === 'external'`):** opens **Translate** in single-file mode (`translate.mode = 'single'`) at the `preset` step with `kind: 'subtitle'` and seeded TMDB, episode, and target-language context (`media.fromLibrary = true`).
+  - **Clicked embedded subtitle (`series-subtitle` / `movie-subtitle`, `source === 'embedded'`):** probes that single video file via `media:probe` (showing `Probing file…` on the clicked tag), matches translatable tracks by normalized language (`matchSubtitleTracks`), preselects the track (`trackAuto: true`) and opens at `preset` when exactly one track matches, or opens at `track` when zero or multiple tracks match.
 
 ---
 

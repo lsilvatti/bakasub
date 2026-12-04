@@ -24,6 +24,7 @@ Windows x64, Linux x64 e Docker (`linux/amd64`) · [GPL-3.0](./LICENSE) · [Site
 - **Mantém seus termos consistentes** com presets (Filme, Série, Anime, Documentário ou os seus) e um glossário para nomes, honoríficos e jargões.
 - **Trabalha em lote**: traduza, extraia ou faça o mux de uma pasta ou temporada inteira de uma vez.
 - **Atualiza o Jellyfin e a Bazarr** (opcional): avisa o Jellyfin para reescanear legendas e MKVs gravados e pede à Bazarr um escaneamento em disco da série ou do filme afetado após cada tarefa (sem nunca buscar nem baixar legendas), com mapeamento de caminhos para Docker ou bibliotecas remotas.
+- **Integra com suas bibliotecas do Sonarr e do Radarr** (opcional): adiciona **Séries** e **Filmes** em **Biblioteca** com cobertura de legendas no idioma-alvo, filtro para o que está sem legenda, abertura direta do tradutor por episódio, filme ou legenda existente e reescaneamento automático após cada tarefa.
 - Interface em inglês e português do Brasil. Sem conta, sem telemetria; sua chave e seus vídeos ficam no seu computador.
 
 ## Instalação
@@ -73,7 +74,7 @@ Nenhum deixou fala em inglês nem pôs fala fora do lugar. Outros nove modelos f
 
 ## Bom saber
 
-- **Custo e privacidade.** Você paga o OpenRouter diretamente pelo que traduz. O texto das legendas, suas notas e o glossário são enviados ao OpenRouter. Se você adicionar uma chave do TMDB, ele recebe o título tirado do nome do arquivo, ou o que você digitar, e, em séries, a temporada e o episódio. Se você adicionar a chave do OpenSubtitles e buscar por lá, ele recebe o título, a temporada, o episódio e uma impressão digital do arquivo de vídeo. Se você ativar o Jellyfin ou a Bazarr, o BakaSub só envia os caminhos ou pedidos de escaneamento em disco das obras afetadas para o servidor que você configurou (e nunca dispara busca ou download de legendas na Bazarr). Nada é enviado sem uma ação sua, e nada vai para o autor. Detalhes no [guia do usuário](./docs/user-guide.md#privacy-what-leaves-your-computer).
+- **Custo e privacidade.** Você paga o OpenRouter diretamente pelo que traduz. O texto das legendas, suas notas e o glossário são enviados ao OpenRouter. Se você adicionar uma chave do TMDB, ele recebe o título tirado do nome do arquivo, ou o que você digitar, e, em séries, a temporada e o episódio. Se você adicionar a chave do OpenSubtitles e buscar por lá, ele recebe o título, a temporada, o episódio e uma impressão digital do arquivo de vídeo. Se você ativar Jellyfin, Bazarr, Sonarr ou Radarr, o BakaSub só se comunica com os servidores que você configurou a partir do backend (suas chaves ficam criptografadas e nunca vão ao navegador; capas e fundos do Sonarr/Radarr passam por proxy e cache locais), enviando apenas consultas de biblioteca, avisos de caminhos gravados ou pedidos de escaneamento/reescaneamento do item afetado (sem nunca disparar busca ou download de legendas na Bazarr). Nada é enviado sem uma ação sua, e nada vai para o autor. Detalhes no [guia do usuário](./docs/user-guide.md#privacy-what-leaves-your-computer).
 - **Seus dados** ficam na pasta de dados do usuário. Atualizar ou desinstalar o app não os apaga. Versões de desenvolvimento (`npm run dev`) usam uma pasta separada e nunca tocam nos dados do app instalado:
 
   |         | Instalado           | Desenvolvimento         |
