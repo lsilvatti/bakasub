@@ -52,6 +52,12 @@ export const qk = {
     /** Web UI only: one folder of the server's mounted roots. */
     volume: (show: string, path: string | null) => ['files', 'volume', show, path ?? ''] as const
   },
+  integrations: {
+    all: ['integrations'] as const,
+    get: (id: string) => ['integrations', 'get', id] as const,
+    jellyfinFolders: () => ['integrations', 'jellyfin', 'folders'] as const,
+    lastAttempt: (id: string) => ['integrations', 'last-attempt', id] as const
+  },
   jobs: {
     all: ['jobs'] as const,
     list: () => ['jobs', 'list'] as const,

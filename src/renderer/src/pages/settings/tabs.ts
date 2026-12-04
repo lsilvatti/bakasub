@@ -1,4 +1,11 @@
-export const TAB_IDS = ['general', 'translation', 'keys', 'advanced', 'about'] as const
+export const TAB_IDS = [
+  'general',
+  'translation',
+  'keys',
+  'integrations',
+  'advanced',
+  'about'
+] as const
 export type TabId = (typeof TAB_IDS)[number]
 
 /** Tabs that moved: links, notifications and bookmarks made before the reorganization. */
