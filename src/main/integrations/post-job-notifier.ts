@@ -1,0 +1,307 @@
+import type {
+  IntegrationId,
+  IntegrationNotifyAttempt,
+  Job,
+  JobStatus
+} from '../../shared/ipc-contract'
+import { AppError } from '../errors'
+import type { EventBus } from '../events/event-bus'
+import { logger, type ScopedLogger } from '../logging/logger'
+import type { IntegrationsService } from './integrations.service'
+import { jellyfinAppErrorCode, JellyfinError, type JellyfinClient } from './jellyfin-client'
+import { mapPath } from './path-mapping'
+
+export const POST_JOB_DEBOUNCE_MS = 5_000
+export const POST_JOB_MAX_WAIT_MS = 30_000
+
+const SUCCEEDED_STATUSES: ReadonlySet<JobStatus> = new Set(['completed', 'completed-with-warnings'])
+
+/** Pluggable destination for coalesced post-job notifications (Jellyfin, Sonarr/Radarr, Bazarr). */
+export interface PostJobTarget<T = string> {
+  readonly id: IntegrationId
+  /** Returns `true` only when the integration is enabled and configured enough to accumulate. */
+  isActive(): Promise<boolean>
+  /** Sends the deduplicated batch for the current window. Throw to record a failed attempt. */
+  notify(items: readonly T[], signal: AbortSignal): Promise<void>
+}
+
+export interface PostJobNotifierOptions<T = string> {
+  target: PostJobTarget<T>
+  debounceMs?: number
+  maxWaitMs?: number
+  /** Deduplication key per item. Defaults to `String(item)`. */
+  keyOf?: (item: T) => string
+  /** Extracts a stable error code when `target.notify` throws. */
+  errorCode?: (err: unknown) => string
+  log?: Pick<ScopedLogger, 'warn'>
+  now?: () => number
+}
+
+function defaultErrorCode(err: unknown): string {
+  if (err instanceof AppError) return err.code
+  if (err && typeof err === 'object' && 'code' in err && typeof err.code === 'string') {
+    return err.code
+  }
+  return 'INTERNAL'
+}
+
+/**
+ * Coalesces post-job notifications per pluggable target using a trailing debounce (~5 s)
+ * bounded by a max-wait ceiling (~30 s), deduplicating repeated items in memory.
+ * Failures are logged and stored in `getLastAttempt()` without retry queues or job impact.
+ */
+export class PostJobNotifier<T = string> {
+  private readonly debounceMs: number
+  private readonly maxWaitMs: number
+  private readonly keyOf: (item: T) => string
+  private readonly errorCode: (err: unknown) => string
+  private readonly log: Pick<ScopedLogger, 'warn'>
+  private readonly now: () => number
+
+  private readonly pending = new Map<string, T>()
+  private readonly inFlightControllers = new Set<AbortController>()
+  private readonly inFlightFlushes = new Set<Promise<void>>()
+  private enqueueChain: Promise<void> = Promise.resolve()
+
+  private debounceTimer: NodeJS.Timeout | null = null
+  private maxWaitTimer: NodeJS.Timeout | null = null
+  private lastAttempt: IntegrationNotifyAttempt | null = null
+  private disposed = false
+
+  constructor(private readonly o: PostJobNotifierOptions<T>) {
+    this.debounceMs = o.debounceMs ?? POST_JOB_DEBOUNCE_MS
+    this.maxWaitMs = o.maxWaitMs ?? POST_JOB_MAX_WAIT_MS
+    this.keyOf = o.keyOf ?? ((item) => String(item))
+    this.errorCode = o.errorCode ?? defaultErrorCode
+    this.log = o.log ?? logger.http
+    this.now = o.now ?? Date.now
+  }
+
+  get id(): IntegrationId {
+    return this.o.target.id
+  }
+
+  getLastAttempt(): IntegrationNotifyAttempt | null {
+    return this.lastAttempt ? { ...this.lastAttempt } : null
+  }
+
+  enqueue(items: readonly T[]): Promise<void> {
+    if (this.disposed) return Promise.resolve()
+    const valid = items.filter((item) => this.keyOf(item).length > 0)
+    if (valid.length === 0) return Promise.resolve()
+
+    const task = this.enqueueChain
+      .then(() => this.enqueueBatch(valid))
+      .catch((err: unknown) => {
+        if (!this.disposed) this.log.warn(`post-job enqueue failed (${this.id})`, err)
+      })
+    this.enqueueChain = task
+    return task
+  }
+
+  /** Test helper: resolves once all queued `enqueue` and in-flight `flush` calls have settled. */
+  async idle(): Promise<void> {
+    await this.enqueueChain
+    while (this.inFlightFlushes.size > 0) {
+      await Promise.allSettled([...this.inFlightFlushes])
+    }
+  }
+
+  /** Synchronously discards pending items, clears timers and aborts in-flight requests. */
+  dispose(): void {
+    this.disposed = true
+    this.clearTimers()
+    this.pending.clear()
+    for (const controller of this.inFlightControllers) {
+      controller.abort()
+    }
+    this.inFlightControllers.clear()
+  }
+
+  private async enqueueBatch(items: readonly T[]): Promise<void> {
+    if (this.disposed) return
+    const active = await this.o.target.isActive()
+    if (!active || this.disposed) return
+
+    for (const item of items) {
+      const key = this.keyOf(item)
+      if (!this.pending.has(key)) {
+        this.pending.set(key, item)
+      }
+    }
+    this.scheduleFlush()
+  }
+
+  private scheduleFlush(): void {
+    if (this.disposed || this.pending.size === 0) return
+
+    if (this.debounceTimer) {
+      clearTimeout(this.debounceTimer)
+    }
+    this.debounceTimer = setTimeout(() => {
+      this.debounceTimer = null
+      this.triggerFlush()
+    }, this.debounceMs)
+    this.debounceTimer.unref?.()
+
+    if (!this.maxWaitTimer) {
+      this.maxWaitTimer = setTimeout(() => {
+        this.maxWaitTimer = null
+        this.triggerFlush()
+      }, this.maxWaitMs)
+      this.maxWaitTimer.unref?.()
+    }
+  }
+
+  private clearTimers(): void {
+    if (this.debounceTimer) {
+      clearTimeout(this.debounceTimer)
+      this.debounceTimer = null
+    }
+    if (this.maxWaitTimer) {
+      clearTimeout(this.maxWaitTimer)
+      this.maxWaitTimer = null
+    }
+  }
+
+  private triggerFlush(): void {
+    const p = this.flush().finally(() => {
+      this.inFlightFlushes.delete(p)
+    })
+    this.inFlightFlushes.add(p)
+  }
+
+  private async flush(): Promise<void> {
+    this.clearTimers()
+    if (this.disposed || this.pending.size === 0) return
+
+    const batch = [...this.pending.values()]
+    this.pending.clear()
+
+    const active = await this.o.target.isActive().catch(() => false)
+    if (!active || this.disposed) return
+
+    const controller = new AbortController()
+    this.inFlightControllers.add(controller)
+
+    try {
+      await this.o.target.notify(batch, controller.signal)
+      if (this.disposed || controller.signal.aborted) return
+      this.lastAttempt = {
+        at: new Date(this.now()).toISOString(),
+        ok: true,
+        count: batch.length
+      }
+    } catch (err) {
+      if (this.disposed || controller.signal.aborted) return
+      const code = this.errorCode(err)
+      this.log.warn(`post-job notify failed (${this.id}): ${code}`)
+      this.lastAttempt = {
+        at: new Date(this.now()).toISOString(),
+        ok: false,
+        count: batch.length,
+        error: code
+      }
+    } finally {
+      this.inFlightControllers.delete(controller)
+    }
+  }
+}
+
+export interface JellyfinPostJobOptions {
+  integrations: Pick<IntegrationsService, 'get' | 'getConfig'>
+  jellyfin: Pick<JellyfinClient, 'notifyPathsUpdated'>
+  debounceMs?: number
+  maxWaitMs?: number
+  log?: Pick<ScopedLogger, 'warn'>
+  now?: () => number
+}
+
+/** Creates the Jellyfin post-job notifier that maps BakaSub output paths and calls `notifyPathsUpdated`. */
+export function createJellyfinPostJobNotifier(o: JellyfinPostJobOptions): PostJobNotifier<string> {
+  return new PostJobNotifier<string>({
+    target: {
+      id: 'jellyfin',
+      isActive: async () => {
+        const state = await o.integrations.get('jellyfin')
+        return state.enabled && state.hasKey
+      },
+      notify: async (paths, signal) => {
+        const config = await o.integrations.getConfig('jellyfin')
+        if (!config.enabled) return
+        const mapped = [
+          ...new Set(paths.map((p) => mapPath(p, config.pathMappings)).filter((p) => p.length > 0))
+        ]
+        if (mapped.length === 0) return
+        await o.jellyfin.notifyPathsUpdated(mapped, signal)
+      }
+    },
+    debounceMs: o.debounceMs,
+    maxWaitMs: o.maxWaitMs,
+    errorCode: (err) =>
+      err instanceof JellyfinError ? jellyfinAppErrorCode(err) : defaultErrorCode(err),
+    log: o.log,
+    now: o.now
+  })
+}
+
+export interface PostJobSubscription {
+  getLastAttempt(id: IntegrationId): IntegrationNotifyAttempt | null
+  /** Test helper: waits until all pending event lookups and flushes settle. */
+  idle(): Promise<void>
+  dispose(): void
+}
+
+/**
+ * Listens to `jobs:progress` on the `EventBus` and feeds written output paths from succeeded
+ * jobs (`completed` / `completed-with-warnings`) to all registered post-job notifiers.
+ */
+export function subscribePostJobNotifiers(o: {
+  events: Pick<EventBus, 'subscribe'>
+  getJob: (id: string) => Promise<Pick<Job, 'id' | 'result'>>
+  notifiers: readonly PostJobNotifier<string>[]
+  log?: Pick<ScopedLogger, 'warn'>
+}): PostJobSubscription {
+  const log = o.log ?? logger.jobs
+  const byId = new Map<IntegrationId, PostJobNotifier<string>>(o.notifiers.map((n) => [n.id, n]))
+  const lastStatus = new Map<string, JobStatus>()
+  let chain: Promise<void> = Promise.resolve()
+  let disposed = false
+
+  const unsubscribe = o.events.subscribe((event) => {
+    if (disposed || event.channel !== 'jobs:progress') return
+    const { id, status } = event.payload
+    const prev = lastStatus.get(id)
+    if (prev === status) return
+    lastStatus.set(id, status)
+    if (!SUCCEEDED_STATUSES.has(status)) return
+
+    chain = chain
+      .then(async () => {
+        if (disposed) return
+        const job = await o.getJob(id)
+        if (disposed) return
+        const outputs = job.result?.outputs.filter((p) => p.length > 0) ?? []
+        if (outputs.length === 0) return
+        await Promise.allSettled(o.notifiers.map((n) => n.enqueue(outputs)))
+      })
+      .catch((err: unknown) => {
+        if (!disposed) log.warn(`post-job lookup failed for ${id}`, err)
+      })
+  })
+
+  return {
+    getLastAttempt: (id) => byId.get(id)?.getLastAttempt() ?? null,
+    idle: async () => {
+      await chain
+      await Promise.all(o.notifiers.map((n) => n.idle()))
+    },
+    dispose: () => {
+      disposed = true
+      unsubscribe()
+      for (const n of o.notifiers) {
+        n.dispose()
+      }
+    }
+  }
+}

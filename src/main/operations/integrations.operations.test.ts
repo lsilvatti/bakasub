@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { IntegrationId, IntegrationNotifyAttempt } from '../../shared/ipc-contract'
 import { SecretsRepository } from '../database/repositories/secrets.repository'
 import { SettingsRepository } from '../database/repositories/settings.repository'
 import { openTestDatabase } from '../database/test-db'
@@ -22,6 +23,10 @@ let jellyfin: {
   refreshAllLibraries: ReturnType<typeof vi.fn>
 }
 
+let lastAttemptMock: ReturnType<
+  typeof vi.fn<(id: IntegrationId) => IntegrationNotifyAttempt | null>
+>
+
 beforeEach(async () => {
   t = await openTestDatabase()
   const settings = new SettingsService(new SettingsRepository(t.db))
@@ -32,10 +37,14 @@ beforeEach(async () => {
     listLibraryFolders: vi.fn(),
     refreshAllLibraries: vi.fn()
   }
+  lastAttemptMock = vi
+    .fn<(id: IntegrationId) => IntegrationNotifyAttempt | null>()
+    .mockReturnValue(null)
   registry = new OperationRegistry(
     integrationOperations({
       integrations: service,
-      jellyfin: jellyfin as unknown as JellyfinClient
+      jellyfin: jellyfin as unknown as JellyfinClient,
+      postJobLastAttempt: (id) => lastAttemptMock(id)
     })
   )
 })
@@ -166,5 +175,26 @@ describe('integrationOperations', () => {
       )
       expect(res).toMatchObject({ ok: false, error: { code: expectedCode } })
     }
+  })
+
+  it('exposes integrations:last-attempt and validates integration id', async () => {
+    expect(
+      await runOperation(registry.find('integrations:last-attempt')!, { id: 'jellyfin' }, ctx, log)
+    ).toEqual({ ok: true, data: null })
+
+    const attempt = {
+      at: '2026-12-04T03:00:00.000Z',
+      ok: false,
+      count: 2,
+      error: 'JELLYFIN_UNREACHABLE'
+    }
+    lastAttemptMock.mockReturnValueOnce(attempt)
+    expect(
+      await runOperation(registry.find('integrations:last-attempt')!, { id: 'jellyfin' }, ctx, log)
+    ).toEqual({ ok: true, data: attempt })
+
+    expect(
+      await runOperation(registry.find('integrations:last-attempt')!, { id: 'nope' }, ctx, log)
+    ).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } })
   })
 })

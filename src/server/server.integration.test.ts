@@ -276,6 +276,12 @@ describe('headless server', () => {
       expect(refreshStatus).toBe(200)
       expect(refreshRes).toEqual({ ok: true, data: { refreshed: true } })
 
+      const [attemptStatus, attemptRes] = await invoke('integrations:last-attempt', {
+        id: 'jellyfin'
+      })
+      expect(attemptStatus).toBe(200)
+      expect(attemptRes).toEqual({ ok: true, data: null })
+
       expect(seenHeaders).toEqual([
         `MediaBrowser Token="${jfKey}"`,
         `MediaBrowser Token="${jfKey}"`,

@@ -6,6 +6,11 @@ import { SecretsRepository } from '../database/repositories/secrets.repository'
 import type { EventBus } from '../events/event-bus'
 import { IntegrationsService } from '../integrations/integrations.service'
 import { JellyfinClient } from '../integrations/jellyfin-client'
+import {
+  createJellyfinPostJobNotifier,
+  subscribePostJobNotifiers,
+  type PostJobSubscription
+} from '../integrations/post-job-notifier'
 import { createJobModule } from '../jobs/create-job-module'
 import { logger, redactor } from '../logging/logger'
 import { createMediaContextModule } from '../media-context/create-media-context-module'
@@ -60,6 +65,7 @@ export interface AppCore {
   vault: SecretVault
   integrations: IntegrationsService
   jellyfin: JellyfinClient
+  postJob: PostJobSubscription
   subtitleSources: ReturnType<typeof createSubtitleSourceModule>
   mediaContext: ReturnType<typeof createMediaContextModule>
   sidecars: ReturnType<typeof createSidecarModule>
@@ -167,6 +173,18 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     getApiKey: () => integrations.getApiKey('jellyfin'),
     log: logger.http
   })
+  const jellyfinNotifier = createJellyfinPostJobNotifier({
+    integrations,
+    jellyfin,
+    log: logger.http
+  })
+  const postJob = subscribePostJobNotifiers({
+    events,
+    getJob: (id) => jobModule.jobs.get(id),
+    notifiers: [jellyfinNotifier],
+    log: logger.jobs
+  })
+  shutdown.register('post-job-notifiers', () => postJob.dispose())
 
   return {
     database,
@@ -174,6 +192,7 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     vault,
     integrations,
     jellyfin,
+    postJob,
     subtitleSources,
     mediaContext,
     sidecars: sidecarModule,
@@ -194,6 +213,7 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
         preferences: jobModule.preferences,
         integrations,
         jellyfin,
+        postJobLastAttempt: (id) => postJob.getLastAttempt(id),
         presets: jobModule.presets,
         jobs: jobModule.jobs,
         startPreview: jobModule.startPreview,

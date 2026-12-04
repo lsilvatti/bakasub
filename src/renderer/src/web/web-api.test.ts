@@ -69,6 +69,7 @@ describe('createWebApi', () => {
     await api.integrations.jellyfinTest()
     await api.integrations.jellyfinFolders()
     await api.integrations.jellyfinRefresh()
+    await api.integrations.lastAttempt('jellyfin')
     expect(calls).toEqual([
       { url: '/api/invoke/integrations:list', body: undefined },
       { url: '/api/invoke/integrations:get', body: { id: 'jellyfin' } },
@@ -79,7 +80,8 @@ describe('createWebApi', () => {
       { url: '/api/invoke/integrations:clear-key', body: { id: 'jellyfin' } },
       { url: '/api/invoke/integrations:jellyfin-test', body: undefined },
       { url: '/api/invoke/integrations:jellyfin-folders', body: undefined },
-      { url: '/api/invoke/integrations:jellyfin-refresh', body: undefined }
+      { url: '/api/invoke/integrations:jellyfin-refresh', body: undefined },
+      { url: '/api/invoke/integrations:last-attempt', body: { id: 'jellyfin' } }
     ])
   })
 

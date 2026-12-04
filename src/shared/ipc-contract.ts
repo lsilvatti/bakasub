@@ -452,6 +452,17 @@ export interface JellyfinLibraryFolder {
   locations: string[]
 }
 
+/** Result of the latest post-job notification attempt sent to an integration (in-memory only). */
+export interface IntegrationNotifyAttempt {
+  /** ISO 8601 timestamp of the attempt. */
+  at: string
+  ok: boolean
+  /** Number of paths/items included in the notification batch. */
+  count: number
+  /** Stable error code (`AppErrorCode`) when `ok` is `false`. */
+  error?: string
+}
+
 export interface GlossaryEntry {
   source: string
   target?: string
@@ -1473,6 +1484,7 @@ export interface IpcInvokeContract {
   'integrations:jellyfin-test': { req: void; res: JellyfinServerInfo }
   'integrations:jellyfin-folders': { req: void; res: JellyfinLibraryFolder[] }
   'integrations:jellyfin-refresh': { req: void; res: { refreshed: true } }
+  'integrations:last-attempt': { req: { id: IntegrationId }; res: IntegrationNotifyAttempt | null }
 }
 
 /** Para onde o clique numa notificação nativa leva a janela (evento `app:navigate`). */
@@ -1583,7 +1595,8 @@ export const INVOKE_CHANNELS = [
   'integrations:clear-key',
   'integrations:jellyfin-test',
   'integrations:jellyfin-folders',
-  'integrations:jellyfin-refresh'
+  'integrations:jellyfin-refresh',
+  'integrations:last-attempt'
 ] as const satisfies readonly InvokeChannel[]
 export const EVENT_CHANNELS = [
   'sidecars:progress',
@@ -1716,6 +1729,7 @@ export interface BakaSubApi {
     jellyfinTest(): Promise<IpcResult<JellyfinServerInfo>>
     jellyfinFolders(): Promise<IpcResult<JellyfinLibraryFolder[]>>
     jellyfinRefresh(): Promise<IpcResult<{ refreshed: true }>>
+    lastAttempt(id: IntegrationId): Promise<IpcResult<IntegrationNotifyAttempt | null>>
   }
   files: {
     inspect(path: string): Promise<IpcResult<SubtitleInspection>>

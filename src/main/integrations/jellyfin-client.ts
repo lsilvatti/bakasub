@@ -4,12 +4,31 @@ import type {
   JellyfinLibraryFolder,
   JellyfinServerInfo
 } from '../../shared/ipc-contract'
+import type { AppErrorCode } from '../errors'
 import { logger, redactor, type ScopedLogger } from '../logging/logger'
 
 export const JELLYFIN_TIMEOUT_MS = 10_000
 
 export type JellyfinErrorCode =
   'UNREACHABLE' | 'UNAUTHORIZED' | 'TIMEOUT' | 'DISABLED' | 'UNCONFIGURED' | `HTTP_${number}`
+
+/** Maps a `JellyfinError` code onto the stable `AppErrorCode` used across IPC and UI error translations. */
+export function jellyfinAppErrorCode(err: JellyfinError): AppErrorCode {
+  switch (err.code) {
+    case 'DISABLED':
+      return 'JELLYFIN_DISABLED'
+    case 'UNCONFIGURED':
+      return 'JELLYFIN_UNCONFIGURED'
+    case 'UNAUTHORIZED':
+      return 'JELLYFIN_AUTH'
+    case 'UNREACHABLE':
+      return 'JELLYFIN_UNREACHABLE'
+    case 'TIMEOUT':
+      return 'JELLYFIN_TIMEOUT'
+    default:
+      return 'JELLYFIN_HTTP'
+  }
+}
 
 export class JellyfinError extends Error {
   readonly status?: number

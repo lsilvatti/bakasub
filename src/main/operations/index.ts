@@ -1,3 +1,4 @@
+import type { IntegrationId, IntegrationNotifyAttempt } from '../../shared/ipc-contract'
 import type { BatchService } from '../batch/batch-service'
 import type { IntegrationsService } from '../integrations/integrations.service'
 import type { JellyfinClient } from '../integrations/jellyfin-client'
@@ -48,6 +49,7 @@ export interface OperationDependencies {
   preferences: PreferencesService
   integrations: IntegrationsService
   jellyfin: JellyfinClient
+  postJobLastAttempt: (id: IntegrationId) => IntegrationNotifyAttempt | null
   presets: PresetService
   jobs: JobManager
   startPreview: StartPreviewService
