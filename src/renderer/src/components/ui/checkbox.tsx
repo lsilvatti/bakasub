@@ -1,23 +1,29 @@
 import * as CheckboxPrimitive from '@radix-ui/react-checkbox'
 import * as SwitchPrimitive from '@radix-ui/react-switch'
-import { Check } from 'lucide-react'
+import { Check, Minus } from 'lucide-react'
 import type { ComponentProps } from 'react'
 import { cn } from '@renderer/lib/utils'
 
 export function Checkbox({
   className,
+  checked,
   ...props
 }: ComponentProps<typeof CheckboxPrimitive.Root>): React.JSX.Element {
   return (
     <CheckboxPrimitive.Root
+      checked={checked}
       className={cn(
-        'peer grid size-4 shrink-0 place-items-center rounded-md border border-input bg-background/60 disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground',
+        'peer grid size-4 shrink-0 place-items-center rounded-md border border-input bg-background/60 disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground',
         className
       )}
       {...props}
     >
       <CheckboxPrimitive.Indicator>
-        <Check className="size-3" strokeWidth={3} />
+        {checked === 'indeterminate' ? (
+          <Minus className="size-3" strokeWidth={3} />
+        ) : (
+          <Check className="size-3" strokeWidth={3} />
+        )}
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   )

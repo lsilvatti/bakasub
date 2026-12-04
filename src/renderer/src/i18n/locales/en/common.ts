@@ -1805,7 +1805,10 @@ export const common = {
     },
     job: {
       running: 'Translating',
-      queued: 'Queued'
+      runningPct: 'Translating · {{pct, number}}%',
+      queued: 'Queued',
+      confirm: 'Confirm',
+      viewInQueue: 'View in queue'
     },
     series: {
       count_one: '{{count, number}} series',
@@ -1837,6 +1840,61 @@ export const common = {
       noMatchTitle: 'No series match',
       noMatchBody: 'No series match your search or active filter.',
       loading: 'Loading series from Sonarr…'
+    },
+    seriesDetail: {
+      backToSeries: 'Back to Series',
+      loading: 'Loading series details from Sonarr…',
+      errorTitle: 'Could not load series from Sonarr',
+      invalidIdTitle: 'Series not found',
+      invalidIdBody: 'This series ID is invalid.',
+      seasonsCount_one: '<data>1</data> season',
+      seasonsCount_other: '<data>{{count, number}}</data> seasons',
+      episodesWithFile_one: '<data>1</data> episode with file',
+      episodesWithFile_other: '<data>{{count, number}}</data> episodes with file',
+      coverageFor: 'Coverage in {{lang}}:',
+      coverageGeneric: 'Coverage:',
+      coverageValue:
+        '<data>{{covered, number}}/{{total, number}}</data> episodes (<data>{{pct, number}}%</data>)',
+      forcedExcludedNote: 'Forced subtitles do not count toward coverage.',
+      unreadableFoldersNote_one:
+        '<data>1</data> folder could not be read; loose subtitles there were skipped.',
+      unreadableFoldersNote_other:
+        '<data>{{count, number}}</data> folders could not be read; loose subtitles there were skipped.',
+      selectedNone: 'No episodes selected',
+      selectedCount_one: '<data>1</data> episode selected',
+      selectedCount_other: '<data>{{count, number}}</data> episodes selected',
+      clearSelection: 'Clear',
+      translateSelected: 'Translate selected',
+      translateEpisode: 'Translate',
+      noEpisodesTitle: 'No episodes with files',
+      noEpisodesBody: 'Sonarr has not recorded any downloaded episode files for this series yet.',
+      seasonTitle: 'Season {{num, number}}',
+      seasonSpecials: 'Specials',
+      seasonSelectLabel: 'Select all episodes in {{season}}',
+      seasonStatsWithLang:
+        '<data>{{total, number}}</data> with file · <data>{{covered, number}}/{{total, number}}</data> in <data>{{lang}}</data>',
+      seasonStats: '<data>{{total, number}}</data> with file',
+      seasonComplete: 'Complete',
+      seasonMissing_one: 'Missing {{count, number}}',
+      seasonMissing_other: 'Missing {{count, number}}',
+      audioLabel: 'Audio',
+      unknownLang: 'und',
+      embedded: 'embedded',
+      loose: 'loose',
+      forced: 'forced',
+      sdh: 'SDH',
+      probingTag: 'Probing file…',
+      tagTitleLoose: 'Translate from this loose subtitle',
+      tagTitleEmbedded: 'Probe this video and translate this track',
+      fileNotFoundTitle: 'File not found on this computer',
+      fileNotFoundDesc: 'The path returned by Sonarr does not exist. Fix the path mapping.',
+      folderUnreadableWarning: 'Could not read folder to check loose subtitles.',
+      legendLabel: 'Tags:',
+      legendTarget: 'target language ({{lang}})',
+      legendTargetGeneric: 'target language',
+      legendEmbedded: 'embedded in video',
+      legendLoose: 'loose file in folder',
+      legendForced: 'forced (excluded from coverage)'
     }
   }
 }

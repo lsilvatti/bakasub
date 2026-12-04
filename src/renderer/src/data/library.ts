@@ -7,7 +7,7 @@ import {
   type UseMutationResult,
   type UseQueryResult
 } from '@tanstack/react-query'
-import type { SonarrLibraryListResponse } from '@shared/ipc-contract'
+import type { SonarrLibraryListResponse, SonarrSeriesDetail } from '@shared/ipc-contract'
 import { unwrap } from '@renderer/lib/ipc'
 import { qk } from './query-keys'
 
@@ -54,6 +54,51 @@ export function useRefreshSonarrSeries(): UseMutationResult<
     },
     onError: (_err, { targetLang }) => {
       void qc.invalidateQueries({ queryKey: qk.library.sonarrSeries(targetLang) })
+    }
+  })
+}
+
+export function useSonarrSeriesDetail(opts: {
+  seriesId: number
+  targetLang?: string
+  enabled: boolean
+}): UseQueryResult<SonarrSeriesDetail> {
+  const validId = Number.isInteger(opts.seriesId) && opts.seriesId > 0
+  return useQuery({
+    queryKey: qk.library.sonarrSeriesDetail(opts.seriesId, opts.targetLang),
+    queryFn: () =>
+      unwrap(
+        window.api.library.sonarrSeriesDetail({
+          seriesId: opts.seriesId,
+          ...(opts.targetLang ? { targetLang: opts.targetLang } : {})
+        })
+      ),
+    enabled: opts.enabled && validId,
+    retry: false
+  })
+}
+
+export function useRefreshSonarrSeriesDetail(): UseMutationResult<
+  SonarrSeriesDetail,
+  Error,
+  { seriesId: number; targetLang?: string }
+> {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ seriesId, targetLang }) =>
+      unwrap(
+        window.api.library.sonarrSeriesDetail({
+          seriesId,
+          ...(targetLang ? { targetLang } : {}),
+          refresh: true
+        })
+      ),
+    onSuccess: (data, { seriesId, targetLang }) => {
+      qc.setQueryData(qk.library.sonarrSeriesDetail(seriesId, targetLang), data)
+      void qc.invalidateQueries({ queryKey: qk.library.sonarr() })
+    },
+    onError: (_err, { seriesId, targetLang }) => {
+      void qc.invalidateQueries({ queryKey: qk.library.sonarrSeriesDetail(seriesId, targetLang) })
     }
   })
 }

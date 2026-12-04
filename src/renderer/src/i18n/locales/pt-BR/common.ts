@@ -1811,7 +1811,10 @@ export const common: LocaleShape<typeof en> = {
     },
     job: {
       running: 'Traduzindo',
-      queued: 'Na fila'
+      runningPct: 'Traduzindo · {{pct, number}}%',
+      queued: 'Na fila',
+      confirm: 'Confirmar',
+      viewInQueue: 'Ver na fila'
     },
     series: {
       count_one: '{{count, number}} série',
@@ -1843,6 +1846,62 @@ export const common: LocaleShape<typeof en> = {
       noMatchTitle: 'Nenhuma série encontrada',
       noMatchBody: 'Nenhuma série corresponde à busca ou ao filtro ativo.',
       loading: 'Carregando séries do Sonarr…'
+    },
+    seriesDetail: {
+      backToSeries: 'Voltar para Séries',
+      loading: 'Carregando detalhes da série no Sonarr…',
+      errorTitle: 'Não foi possível carregar a série no Sonarr',
+      invalidIdTitle: 'Série não encontrada',
+      invalidIdBody: 'O identificador desta série é inválido.',
+      seasonsCount_one: '<data>1</data> temporada',
+      seasonsCount_other: '<data>{{count, number}}</data> temporadas',
+      episodesWithFile_one: '<data>1</data> episódio com arquivo',
+      episodesWithFile_other: '<data>{{count, number}}</data> episódios com arquivo',
+      coverageFor: 'Cobertura em {{lang}}:',
+      coverageGeneric: 'Cobertura:',
+      coverageValue:
+        '<data>{{covered, number}}/{{total, number}}</data> episódios (<data>{{pct, number}}%</data>)',
+      forcedExcludedNote: 'Legendas forçadas não contam na cobertura.',
+      unreadableFoldersNote_one:
+        '<data>1</data> pasta sem permissão de leitura; legendas soltas dela foram ignoradas.',
+      unreadableFoldersNote_other:
+        '<data>{{count, number}}</data> pastas sem permissão de leitura; legendas soltas delas foram ignoradas.',
+      selectedNone: 'Nenhum episódio selecionado',
+      selectedCount_one: '<data>1</data> episódio selecionado',
+      selectedCount_other: '<data>{{count, number}}</data> episódios selecionados',
+      clearSelection: 'Limpar',
+      translateSelected: 'Traduzir selecionados',
+      translateEpisode: 'Traduzir',
+      noEpisodesTitle: 'Nenhum episódio com arquivo',
+      noEpisodesBody: 'O Sonarr ainda não registrou nenhum arquivo de episódio para esta série.',
+      seasonTitle: 'Temporada {{num, number}}',
+      seasonSpecials: 'Especiais',
+      seasonSelectLabel: 'Selecionar todos os episódios de {{season}}',
+      seasonStatsWithLang:
+        '<data>{{total, number}}</data> com arquivo · <data>{{covered, number}}/{{total, number}}</data> em <data>{{lang}}</data>',
+      seasonStats: '<data>{{total, number}}</data> com arquivo',
+      seasonComplete: 'Completa',
+      seasonMissing_one: 'Falta {{count, number}}',
+      seasonMissing_other: 'Faltam {{count, number}}',
+      audioLabel: 'Áudio',
+      unknownLang: 'und',
+      embedded: 'embutida',
+      loose: 'solta',
+      forced: 'forçada',
+      sdh: 'SDH',
+      probingTag: 'Sondando o arquivo…',
+      tagTitleLoose: 'Traduzir a partir desta legenda solta',
+      tagTitleEmbedded: 'Sondar este vídeo e traduzir esta faixa',
+      fileNotFoundTitle: 'Arquivo não encontrado neste computador',
+      fileNotFoundDesc:
+        'O caminho retornado pelo Sonarr não existe. Ajuste o mapeamento de pastas.',
+      folderUnreadableWarning: 'Sem permissão para ler a pasta e verificar legendas soltas.',
+      legendLabel: 'Etiquetas:',
+      legendTarget: 'idioma-alvo ({{lang}})',
+      legendTargetGeneric: 'idioma-alvo',
+      legendEmbedded: 'embutida no vídeo',
+      legendLoose: 'arquivo solto na pasta',
+      legendForced: 'forçada (não conta na cobertura)'
     }
   }
 }

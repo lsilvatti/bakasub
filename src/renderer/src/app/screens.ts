@@ -19,8 +19,8 @@ export const SCREENS: Partial<Record<PageKey, LazyExoticComponent<ComponentType>
 }
 
 export const SeriesDetailScreen = page(
-  () => import('@renderer/pages/library/series-detail-placeholder'),
-  'SeriesDetailPlaceholder'
+  () => import('@renderer/pages/library/series-detail-page'),
+  'SeriesDetailPage'
 )
 
 export const WelcomeScreen = page(
