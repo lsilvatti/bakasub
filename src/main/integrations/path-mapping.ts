@@ -1,121 +1,17 @@
+import {
+  formatParsedMappingPath,
+  inspectMappingPath,
+  MAPPING_PATH_MAX_LENGTH,
+  mappingPrefixComparisonKey,
+  type MappingPathInvalidReason,
+  type ParsedMappingPath
+} from '../../shared/integration-validation'
 import type { PathMapping } from '../../shared/ipc-contract'
 import { AppError } from '../errors'
 
-export const MAX_MAPPING_PATH_LENGTH = 4096
+export const MAX_MAPPING_PATH_LENGTH = MAPPING_PATH_MAX_LENGTH
 
-type PathKind = 'posix' | 'win-drive' | 'win-unc'
-
-interface ParsedPath {
-  kind: PathKind
-  isWindows: boolean
-  rootKey: string
-  rootDisplay: string
-  segments: string[]
-  compareSegments: string[]
-}
-
-type InspectFailureReason = 'empty' | 'too_long' | 'control_char' | 'not_absolute' | 'traversal'
-
-type InspectResult = { ok: true; parsed: ParsedPath } | { ok: false; reason: InspectFailureReason }
-
-const WIN_DRIVE_RE = /^([A-Za-z]):[\\/](.*)$/
-const WIN_UNC_RE = /^\\\\([^\\/]+)[\\/]([^\\/]+)(?:[\\/](.*))?$/
-
-function hasControlChar(value: string): boolean {
-  for (let i = 0; i < value.length; i++) {
-    const code = value.charCodeAt(i)
-    if (code < 0x20 || code === 0x7f) return true
-  }
-  return false
-}
-
-function parseSegments(rest: string): string[] | null {
-  if (rest === '') return []
-  const segments: string[] = []
-  for (const part of rest.split(/[\\/]+/)) {
-    if (part === '' || part === '.') continue
-    if (part === '..') return null
-    segments.push(part)
-  }
-  return segments
-}
-
-function inspectAbsolutePath(raw: string): InspectResult {
-  if (raw.length === 0) return { ok: false, reason: 'empty' }
-  if (raw.length > MAX_MAPPING_PATH_LENGTH) return { ok: false, reason: 'too_long' }
-  if (hasControlChar(raw)) return { ok: false, reason: 'control_char' }
-
-  const driveMatch = WIN_DRIVE_RE.exec(raw)
-  if (driveMatch) {
-    const [, drive, rest] = driveMatch
-    const segments = parseSegments(rest)
-    if (!segments) return { ok: false, reason: 'traversal' }
-    return {
-      ok: true,
-      parsed: {
-        kind: 'win-drive',
-        isWindows: true,
-        rootKey: `${drive.toLowerCase()}:`,
-        rootDisplay: `${drive}:\\`,
-        segments,
-        compareSegments: segments.map((s) => s.toLowerCase())
-      }
-    }
-  }
-
-  const uncMatch = WIN_UNC_RE.exec(raw)
-  if (uncMatch) {
-    const [, server, share, rest = ''] = uncMatch
-    if (server === '.' || server === '..' || share === '.' || share === '..') {
-      return { ok: false, reason: 'traversal' }
-    }
-    const segments = parseSegments(rest)
-    if (!segments) return { ok: false, reason: 'traversal' }
-    return {
-      ok: true,
-      parsed: {
-        kind: 'win-unc',
-        isWindows: true,
-        rootKey: `//${server.toLowerCase()}/${share.toLowerCase()}`,
-        rootDisplay: `\\\\${server}\\${share}`,
-        segments,
-        compareSegments: segments.map((s) => s.toLowerCase())
-      }
-    }
-  }
-
-  if (raw.startsWith('/')) {
-    const segments = parseSegments(raw.slice(1))
-    if (!segments) return { ok: false, reason: 'traversal' }
-    return {
-      ok: true,
-      parsed: {
-        kind: 'posix',
-        isWindows: false,
-        rootKey: '/',
-        rootDisplay: '/',
-        segments,
-        compareSegments: segments
-      }
-    }
-  }
-
-  return { ok: false, reason: 'not_absolute' }
-}
-
-function formatParsedPath(target: ParsedPath, extraSegments: readonly string[] = []): string {
-  const all = extraSegments.length === 0 ? target.segments : [...target.segments, ...extraSegments]
-  switch (target.kind) {
-    case 'posix':
-      return '/' + all.join('/')
-    case 'win-drive':
-      return target.rootDisplay + all.join('\\')
-    case 'win-unc':
-      return all.length === 0 ? target.rootDisplay : `${target.rootDisplay}\\${all.join('\\')}`
-  }
-}
-
-function validationErrorMessage(reason: InspectFailureReason): string {
+function validationErrorMessage(reason: MappingPathInvalidReason): string {
   switch (reason) {
     case 'empty':
       return 'Path mapping must not be empty'
@@ -138,11 +34,11 @@ function validationErrorMessage(reason: InspectFailureReason): string {
  */
 export function normalizeMappingPath(raw: string): string {
   const trimmed = raw.trim()
-  const result = inspectAbsolutePath(trimmed)
+  const result = inspectMappingPath(trimmed)
   if (!result.ok) {
     throw new AppError('INVALID_INPUT', validationErrorMessage(result.reason))
   }
-  return formatParsedPath(result.parsed)
+  return formatParsedMappingPath(result.parsed)
 }
 
 /**
@@ -151,16 +47,14 @@ export function normalizeMappingPath(raw: string): string {
  */
 export function mappingPrefixKey(raw: string): string {
   const trimmed = raw.trim()
-  const result = inspectAbsolutePath(trimmed)
+  const result = inspectMappingPath(trimmed)
   if (!result.ok) {
     throw new AppError('INVALID_INPUT', validationErrorMessage(result.reason))
   }
-  const { parsed } = result
-  // Null byte is forbidden in paths, so it serves as an unambiguous segment delimiter.
-  return `${parsed.rootKey}\0${parsed.compareSegments.join('\0')}`
+  return mappingPrefixComparisonKey(result.parsed)
 }
 
-function startsWithSegments(input: ParsedPath, prefix: ParsedPath): boolean {
+function startsWithSegments(input: ParsedMappingPath, prefix: ParsedMappingPath): boolean {
   if (input.rootKey !== prefix.rootKey) return false
   if (input.compareSegments.length < prefix.compareSegments.length) return false
   for (let i = 0; i < prefix.compareSegments.length; i++) {
@@ -179,17 +73,17 @@ function startsWithSegments(input: ParsedPath, prefix: ParsedPath): boolean {
 export function mapPath(path: string, mappings: readonly PathMapping[]): string {
   if (path === '' || mappings.length === 0) return path
 
-  const inputResult = inspectAbsolutePath(path)
+  const inputResult = inspectMappingPath(path)
   if (!inputResult.ok) return path
   const input = inputResult.parsed
 
-  let bestFrom: ParsedPath | null = null
-  let bestTo: ParsedPath | null = null
+  let bestFrom: ParsedMappingPath | null = null
+  let bestTo: ParsedMappingPath | null = null
   let bestSegmentCount = -1
 
   for (const mapping of mappings) {
-    const fromResult = inspectAbsolutePath(mapping.from.trim())
-    const toResult = inspectAbsolutePath(mapping.to.trim())
+    const fromResult = inspectMappingPath(mapping.from.trim())
+    const toResult = inspectMappingPath(mapping.to.trim())
     if (!fromResult.ok || !toResult.ok) continue
 
     const from = fromResult.parsed
@@ -205,5 +99,5 @@ export function mapPath(path: string, mappings: readonly PathMapping[]): string 
   if (!bestFrom || !bestTo) return path
 
   const remainder = input.segments.slice(bestFrom.compareSegments.length)
-  return formatParsedPath(bestTo, remainder)
+  return formatParsedMappingPath(bestTo, remainder)
 }

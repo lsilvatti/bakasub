@@ -1077,6 +1077,7 @@ export const common = {
     integrations: {
       soon: 'Soon',
       comingSoon: 'Coming soon',
+      connectedLabel: 'connected',
       loading: 'Loading…',
       loadingFolders: 'Loading folders…',
       apiKey: 'API key',
@@ -1084,7 +1085,7 @@ export const common = {
       savingKey: 'Saving…',
       url: {
         label: 'Server URL',
-        invalid: 'Use http:// or https://, without a username or password in the URL.'
+        invalid: 'Use http:// or https://, without a username, password, query or fragment.'
       },
       test: {
         button: 'Test',

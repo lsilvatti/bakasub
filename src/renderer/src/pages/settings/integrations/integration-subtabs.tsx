@@ -52,6 +52,12 @@ export function IntegrationSubtabs({
               <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-success" />
             ) : null}
             <span>{tab.name}</span>
+            {isConnected ? (
+              <>
+                {' '}
+                <span className="sr-only">({t('settings.integrations.connectedLabel')})</span>
+              </>
+            ) : null}
             {!tab.available ? (
               <span className="text-[11px] font-normal text-muted-foreground">
                 {t('settings.integrations.soon')}

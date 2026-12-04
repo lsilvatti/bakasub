@@ -542,4 +542,63 @@ describe('IntegrationsSection', () => {
     })
     expect(screen.getByLabelText('In BakaSub 2')).toBeTruthy()
   })
+
+  it('updates last attempt status live via integrations:attempt and announces connected tab state', async () => {
+    const fake = installFakeApi({
+      jobs: { list: () => ok([]) },
+      sidecars: {
+        check: () =>
+          ok({
+            checkedAt: '',
+            manifestUpdatedAt: '',
+            offline: false,
+            installDir: '',
+            tools: [],
+            ready: true
+          })
+      },
+      settings: {
+        apiKeyStatus: () => ok({ present: true, protection: 'os' }),
+        get: () => ok(onboardedSettings)
+      },
+      presets: { list: () => ok([]) },
+      integrations: {
+        get: () =>
+          ok({ enabled: true, url: 'http://localhost:8096', pathMappings: [], hasKey: true }),
+        jellyfinFolders: () => ok([{ name: 'Anime', locations: ['/media/anime'] }]),
+        lastAttempt: () => ok(null)
+      },
+      app: {
+        getInfo: () =>
+          ok({
+            name: 'BakaSub',
+            version: '1.2.5',
+            platform: 'linux',
+            arch: 'x64',
+            electron: '44',
+            isDev: false,
+            userDataPath: '/u'
+          }),
+        getUpdateState: () => ok({ state: 'not-available', current: '1.2.5' })
+      }
+    })
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const router = createAppRouter({
+      queryClient,
+      history: createMemoryHistory({ initialEntries: ['/settings?tab=integrations'] })
+    })
+    render(<App queryClient={queryClient} router={router} />)
+
+    expect(await screen.findByText('No updates sent yet.')).toBeTruthy()
+    expect(await screen.findByText('/media/anime')).toBeTruthy()
+    expect(await screen.findByRole('tab', { name: 'Jellyfin (connected)' })).toBeTruthy()
+
+    fake.emit('integrations:attempt', {
+      id: 'jellyfin',
+      attempt: { at: new Date().toISOString(), ok: true, count: 3 }
+    })
+
+    expect(await screen.findByText(/3 files sent/)).toBeTruthy()
+  })
 })

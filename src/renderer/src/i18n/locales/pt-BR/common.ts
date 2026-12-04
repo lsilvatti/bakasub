@@ -1081,6 +1081,7 @@ export const common: LocaleShape<typeof en> = {
     integrations: {
       soon: 'Em breve',
       comingSoon: 'Disponível em breve',
+      connectedLabel: 'conectado',
       loading: 'Carregando…',
       loadingFolders: 'Carregando pastas…',
       apiKey: 'Chave de API',
@@ -1088,7 +1089,7 @@ export const common: LocaleShape<typeof en> = {
       savingKey: 'Salvando…',
       url: {
         label: 'URL do servidor',
-        invalid: 'Use http:// ou https://, sem usuário nem senha na URL.'
+        invalid: 'Use http:// ou https://, sem usuário, senha, query ou fragmento.'
       },
       test: {
         button: 'Testar',

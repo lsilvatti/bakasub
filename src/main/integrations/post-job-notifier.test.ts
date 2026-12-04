@@ -490,4 +490,54 @@ describe('PostJobNotifier (generic & Jellyfin)', () => {
 
     notifier.dispose()
   })
+
+  it('ignores restored: true job events from cancelled line retries and emits integrations:attempt live', async () => {
+    await integrations.set({
+      id: 'jellyfin',
+      enabled: true,
+      url: 'http://jellyfin.local:8096',
+      apiKey: 'jf-secret-key'
+    })
+
+    const attemptEvents: Array<{ id: string; ok: boolean; count: number }> = []
+    const offAttempt = events.subscribe((ev) => {
+      if (ev.channel === 'integrations:attempt') {
+        attemptEvents.push({
+          id: ev.payload.id,
+          ok: ev.payload.attempt.ok,
+          count: ev.payload.attempt.count
+        })
+      }
+    })
+
+    const { sub } = buildJellyfinSubscription()
+
+    // Cancelled line retry transitions running -> completed-with-warnings with restored: true: must not notify.
+    jobsById.set('j-restored', makeJob('j-restored', 'completed-with-warnings', ['/media/old.srt']))
+    events.emit('jobs:progress', { id: 'j-restored', status: 'running', progress: { step: null } })
+    events.emit('jobs:progress', {
+      id: 'j-restored',
+      status: 'completed-with-warnings',
+      progress: { step: null },
+      restored: true
+    })
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+    await sub.idle()
+
+    expect(notifyPathsUpdated).not.toHaveBeenCalled()
+    expect(attemptEvents).toEqual([])
+
+    // Real completion emits integrations:attempt when the coalesced batch flushes.
+    emitJob('j-live', 'completed', ['/media/live.srt'])
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+    await sub.idle()
+
+    expect(notifyPathsUpdated).toHaveBeenCalledTimes(1)
+    expect(attemptEvents).toEqual([{ id: 'jellyfin', ok: true, count: 1 }])
+
+    offAttempt()
+    sub.dispose()
+  })
 })

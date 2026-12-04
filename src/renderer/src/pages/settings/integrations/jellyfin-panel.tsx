@@ -606,7 +606,7 @@ function LastUpdateStatus({
       ? t(`settings.integrations.refresh.reasons.${reasonKey}`)
       : (attempt.error ?? 'INTERNAL')
     return (
-      <span role="status" className="flex items-start gap-1.5 text-[13px] text-warning">
+      <span role="alert" className="flex items-start gap-1.5 text-[13px] text-warning">
         <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
         <span>
           {t('settings.integrations.refresh.failed', { when, count: attempt.count, reason })}

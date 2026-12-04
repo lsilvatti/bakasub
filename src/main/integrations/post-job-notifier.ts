@@ -61,6 +61,7 @@ export class PostJobNotifier<T = string> {
   private readonly pending = new Map<string, T>()
   private readonly inFlightControllers = new Set<AbortController>()
   private readonly inFlightFlushes = new Set<Promise<void>>()
+  private readonly attemptListeners = new Set<(attempt: IntegrationNotifyAttempt) => void>()
   private enqueueChain: Promise<void> = Promise.resolve()
 
   private debounceTimer: NodeJS.Timeout | null = null
@@ -83,6 +84,11 @@ export class PostJobNotifier<T = string> {
 
   getLastAttempt(): IntegrationNotifyAttempt | null {
     return this.lastAttempt ? { ...this.lastAttempt } : null
+  }
+
+  onAttempt(listener: (attempt: IntegrationNotifyAttempt) => void): () => void {
+    this.attemptListeners.add(listener)
+    return () => this.attemptListeners.delete(listener)
   }
 
   enqueue(items: readonly T[]): Promise<void> {
@@ -116,6 +122,7 @@ export class PostJobNotifier<T = string> {
       controller.abort()
     }
     this.inFlightControllers.clear()
+    this.attemptListeners.clear()
   }
 
   private async enqueueBatch(items: readonly T[]): Promise<void> {
@@ -187,23 +194,30 @@ export class PostJobNotifier<T = string> {
     try {
       await this.o.target.notify(batch, controller.signal)
       if (this.disposed || controller.signal.aborted) return
-      this.lastAttempt = {
+      this.recordAttempt({
         at: new Date(this.now()).toISOString(),
         ok: true,
         count: batch.length
-      }
+      })
     } catch (err) {
       if (this.disposed || controller.signal.aborted) return
       const code = this.errorCode(err)
       this.log.warn(`post-job notify failed (${this.id}): ${code}`)
-      this.lastAttempt = {
+      this.recordAttempt({
         at: new Date(this.now()).toISOString(),
         ok: false,
         count: batch.length,
         error: code
-      }
+      })
     } finally {
       this.inFlightControllers.delete(controller)
+    }
+  }
+
+  private recordAttempt(attempt: IntegrationNotifyAttempt): void {
+    this.lastAttempt = attempt
+    for (const listener of this.attemptListeners) {
+      listener({ ...attempt })
     }
   }
 }
@@ -257,7 +271,7 @@ export interface PostJobSubscription {
  * jobs (`completed` / `completed-with-warnings`) to all registered post-job notifiers.
  */
 export function subscribePostJobNotifiers(o: {
-  events: Pick<EventBus, 'subscribe'>
+  events: Pick<EventBus, 'subscribe'> & Partial<Pick<EventBus, 'emit'>>
   getJob: (id: string) => Promise<Pick<Job, 'id' | 'result'>>
   notifiers: readonly PostJobNotifier<string>[]
   log?: Pick<ScopedLogger, 'warn'>
@@ -268,13 +282,19 @@ export function subscribePostJobNotifiers(o: {
   let chain: Promise<void> = Promise.resolve()
   let disposed = false
 
+  const unsubAttempts = o.notifiers.map((n) =>
+    n.onAttempt((attempt) => {
+      if (!disposed) o.events.emit?.('integrations:attempt', { id: n.id, attempt })
+    })
+  )
+
   const unsubscribe = o.events.subscribe((event) => {
     if (disposed || event.channel !== 'jobs:progress') return
-    const { id, status } = event.payload
+    const { id, status, restored } = event.payload
     const prev = lastStatus.get(id)
     if (prev === status) return
     lastStatus.set(id, status)
-    if (!SUCCEEDED_STATUSES.has(status)) return
+    if (restored || !SUCCEEDED_STATUSES.has(status)) return
 
     chain = chain
       .then(async () => {
@@ -299,6 +319,7 @@ export function subscribePostJobNotifiers(o: {
     dispose: () => {
       disposed = true
       unsubscribe()
+      for (const off of unsubAttempts) off()
       for (const n of o.notifiers) {
         n.dispose()
       }

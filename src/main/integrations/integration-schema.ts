@@ -1,5 +1,10 @@
 import { z } from 'zod'
 import {
+  INTEGRATION_URL_MAX_LENGTH,
+  inspectIntegrationUrl,
+  type IntegrationUrlInvalidReason
+} from '../../shared/integration-validation'
+import {
   INTEGRATION_IDS,
   type IntegrationConfig,
   type IntegrationId,
@@ -10,15 +15,23 @@ import { AppError } from '../errors'
 import type { SecretKey } from '../settings/secret-vault'
 import { MAX_MAPPING_PATH_LENGTH, mappingPrefixKey, normalizeMappingPath } from './path-mapping'
 
-const MAX_URL_LENGTH = 2048
 const MAX_PATH_MAPPINGS = 100
 
-function hasControlChar(value: string): boolean {
-  for (let i = 0; i < value.length; i++) {
-    const code = value.charCodeAt(i)
-    if (code < 0x20 || code === 0x7f) return true
+function urlErrorMessage(reason: IntegrationUrlInvalidReason): string {
+  switch (reason) {
+    case 'too_long':
+      return `Integration URL exceeds ${INTEGRATION_URL_MAX_LENGTH} characters`
+    case 'control_char':
+      return 'Integration URL contains control characters'
+    case 'scheme':
+      return 'Integration URL must use http:// or https://'
+    case 'credentials':
+      return 'Integration URL must not contain credentials'
+    case 'query_or_fragment':
+      return 'Integration URL must not contain a query or fragment'
+    case 'invalid':
+      return 'Invalid integration URL'
   }
-  return false
 }
 
 /**
@@ -29,48 +42,18 @@ function hasControlChar(value: string): boolean {
  * - trailing slashes are stripped.
  */
 export function normalizeIntegrationUrl(raw: string): string {
-  const trimmed = raw.trim()
-  if (trimmed === '') return ''
-  if (trimmed.length > MAX_URL_LENGTH) {
-    throw new AppError('INVALID_INPUT', `Integration URL exceeds ${MAX_URL_LENGTH} characters`)
+  const result = inspectIntegrationUrl(raw)
+  if (!result.ok) {
+    throw new AppError('INVALID_INPUT', urlErrorMessage(result.reason))
   }
-  if (hasControlChar(trimmed)) {
-    throw new AppError('INVALID_INPUT', 'Integration URL contains control characters')
-  }
-  if (!/^https?:\/\//i.test(trimmed)) {
-    throw new AppError('INVALID_INPUT', 'Integration URL must use http:// or https://')
-  }
-  const afterScheme = trimmed.slice(trimmed.indexOf('://') + 3)
-  const authority = afterScheme.split(/[/?#]/, 1)[0]
-  if (!authority || authority.includes('@')) {
-    throw new AppError('INVALID_INPUT', 'Integration URL must not contain credentials')
-  }
-
-  let parsed: URL
-  try {
-    parsed = new URL(trimmed)
-  } catch {
-    throw new AppError('INVALID_INPUT', 'Invalid integration URL')
-  }
-
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new AppError('INVALID_INPUT', 'Integration URL must use http or https')
-  }
-  if (parsed.username !== '' || parsed.password !== '' || !parsed.hostname) {
-    throw new AppError('INVALID_INPUT', 'Integration URL must not contain credentials')
-  }
-  if (parsed.search !== '' || parsed.hash !== '') {
-    throw new AppError('INVALID_INPUT', 'Integration URL must not contain a query or fragment')
-  }
-
-  return parsed.origin + parsed.pathname.replace(/\/+$/, '')
+  return result.normalized
 }
 
 export const integrationIdSchema = z.enum(INTEGRATION_IDS)
 
 export const integrationUrlSchema = z
   .string()
-  .max(MAX_URL_LENGTH)
+  .max(INTEGRATION_URL_MAX_LENGTH)
   .transform((raw, ctx) => {
     try {
       return normalizeIntegrationUrl(raw)

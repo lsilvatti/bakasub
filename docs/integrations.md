@@ -63,14 +63,14 @@ Shared by Electron Main and the headless server via `globalThis.fetch`.
 Generic batching layer designed to serve multiple post-job notification targets (`Jellyfin`, and later `Sonarr` / `Radarr` rescans).
 
 - **Target interface (`PostJobTarget<T>`):** Each integration supplies `{ id, isActive(), notify(items, signal) }`. `createJellyfinPostJobNotifier` checks `enabled && hasKey` in `isActive()`, re-reads config on flush, runs `mapPath(p, config.pathMappings)`, deduplicates mapped paths, and calls `jellyfin.notifyPathsUpdated`.
-- **Event subscription (`subscribePostJobNotifiers`):** Listens to `jobs:progress` on `EventBus` (ignoring duplicate status emissions per job ID). When a job transitions to `completed` or `completed-with-warnings`, it reads `job.result?.outputs` (written subtitle files and/or muxed MKVs from `extract`, `translate`, `mux`, `pipeline`, and line-retry jobs) and enqueues non-empty paths into every registered notifier.
+- **Event subscription (`subscribePostJobNotifiers`):** Listens to `jobs:progress` on `EventBus` (ignoring duplicate status emissions per job ID and `restored: true` events from cancelled line retries). When a job transitions to `completed` or `completed-with-warnings`, it reads `job.result?.outputs` (written subtitle files and/or muxed MKVs from `extract`, `translate`, `mux`, `pipeline`, and line-retry jobs) and enqueues non-empty paths into every registered notifier.
 - **Coalescing window:**
   - Pending items are deduplicated in memory by key (`Map<string, T>`).
   - A trailing debounce (`POST_JOB_DEBOUNCE_MS = 5_000` ms) waits for quiet time after the latest job output before flushing.
   - A max-wait ceiling (`POST_JOB_MAX_WAIT_MS = 30_000` ms) ensures continuous multi-file batches flush periodically instead of waiting indefinitely.
   - Timers call `.unref?.()`, and `isActive()` is checked both at enqueue time and right before flushing.
 - **Shutdown (`ShutdownCoordinator`):** Registered under `post-job-notifiers` in `createAppCore` (`src/main/bootstrap/create-app-core.ts`). Calling `dispose()` drops pending items, clears timers, and aborts any in-flight `AbortController` requests.
-- **Last-attempt status and failure behavior:** There is **no persistent retry queue**. If `target.notify` throws, the notifier logs a warning (`logger.http.warn`) and records an in-memory `IntegrationNotifyAttempt` (`{ at, ok: false, count, error }`); successful batches record `{ at, ok: true, count }`. Job outcomes are never affected by integration failures, and `lastAttempt` is not persisted across restarts.
+- **Last-attempt status and failure behavior:** There is **no persistent retry queue**. If `target.notify` throws, the notifier logs a warning (`logger.http.warn`) and records an in-memory `IntegrationNotifyAttempt` (`{ at, ok: false, count, error }`); successful batches record `{ at, ok: true, count }`. Each completed attempt is also emitted on `EventBus` via `integrations:attempt` so the UI updates live. Job outcomes are never affected by integration failures, and `lastAttempt` is not persisted across restarts.
 
 ---
 

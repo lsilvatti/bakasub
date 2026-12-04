@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import {
   useMutation,
   useQuery,
@@ -91,3 +92,14 @@ export const useIntegrationLastAttempt = (
     queryFn: () => unwrap(window.api.integrations.lastAttempt(id)),
     staleTime: 0
   })
+
+/** Subscribes once (app root) to `integrations:attempt` so Settings reflects live post-job attempts. */
+export function useIntegrationEvents(qc: ReturnType<typeof useQueryClient>): void {
+  useEffect(
+    () =>
+      window.api.events.on('integrations:attempt', ({ id, attempt }) => {
+        qc.setQueryData(qk.integrations.lastAttempt(id), attempt)
+      }),
+    [qc]
+  )
+}

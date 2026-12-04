@@ -863,6 +863,8 @@ export interface JobProgressEvent {
   id: string
   status: JobStatus
   progress: JobProgress
+  /** Presente quando uma tentativa de falas foi cancelada e o resultado anterior foi restaurado sem reescrever saídas. */
+  restored?: true
 }
 
 export interface SubtitleTrackInfo {
@@ -1504,6 +1506,8 @@ export interface IpcEventContract {
   'logs:entry': LogEntry[]
   /** Clique numa notificação nativa: a janela já foi mostrada/focada; o renderer navega. */
   'app:navigate': NavigationTarget
+  /** Resultado da última tentativa pós-tarefa enviada a uma integração. */
+  'integrations:attempt': { id: IntegrationId; attempt: IntegrationNotifyAttempt }
 }
 
 export type InvokeChannel = keyof IpcInvokeContract
@@ -1604,7 +1608,8 @@ export const EVENT_CHANNELS = [
   'app:update-state',
   'jobs:progress',
   'logs:entry',
-  'app:navigate'
+  'app:navigate',
+  'integrations:attempt'
 ] as const satisfies readonly EventChannel[]
 
 /** Superfície tipada de `window.api`. */
