@@ -23,6 +23,7 @@ Windows x64, Linux x64 and Docker (`linux/amd64`) · [GPL-3.0](./LICENSE) · [We
 - **Knows what you are watching**: it reads the file name and can pull the synopsis and episode details from TMDB to improve the translation.
 - **Keeps your terms consistent** with presets (Movie, Series, Anime, Documentary, or your own) and a glossary for names, honorifics and jargon.
 - **Works in bulk**: translate, extract or mux a whole folder or season at once.
+- **Updates Jellyfin** (optional): notifies your Jellyfin server to rescan written subtitles and MKVs after each job, with path mapping for Docker or remote libraries.
 - English and Brazilian Portuguese interface. No account, no telemetry; your key and your videos stay on your computer.
 
 ## Install
@@ -72,7 +73,7 @@ None of them left a line in English or put a line out of place. Nine other model
 
 ## Good to know
 
-- **Cost and privacy.** You pay OpenRouter directly for what you translate. The subtitle text, your notes and the glossary are sent to OpenRouter. If you add a TMDB key, TMDB receives the title from the file name, or the one you type, and, for series, the season and episode. If you add an OpenSubtitles key and search there, it receives the title, season and episode and a fingerprint of the video file. Nothing is sent without an action of yours, and nothing goes to the author. Details in the [user guide](./docs/user-guide.md#privacy-what-leaves-your-computer).
+- **Cost and privacy.** You pay OpenRouter directly for what you translate. The subtitle text, your notes and the glossary are sent to OpenRouter. If you add a TMDB key, TMDB receives the title from the file name, or the one you type, and, for series, the season and episode. If you add an OpenSubtitles key and search there, it receives the title, season and episode and a fingerprint of the video file. If you enable Jellyfin, BakaSub only sends the paths of written files to the Jellyfin server you configured. Nothing is sent without an action of yours, and nothing goes to the author. Details in the [user guide](./docs/user-guide.md#privacy-what-leaves-your-computer).
 - **Your data** stays in your user data folder. Updating or uninstalling the app does not delete it. Development versions (`npm run dev`) use a separate folder, so they never touch the installed app's data:
 
   |         | Installed           | Development             |
@@ -89,7 +90,7 @@ None of them left a line in English or put a line out of place. Nine other model
 
 - **Using the app**: [User guide](./docs/user-guide.md) · [Reporting a problem](./docs/reporting-issues.md)
 - **Contributing**: [CONTRIBUTING.md](./CONTRIBUTING.md) · [Development](./docs/development.md) · [Architecture](./docs/architecture.md)
-- **Internals** (English): [IPC](./docs/ipc.md) · [Docker](./docs/docker.md) · [Headless server](./docs/server.md) · [Read-only API](./docs/api.md) · [Sidecars](./docs/sidecars.md) · [Database](./docs/database.md) · [Subtitle parsing](./docs/parsing.md) · [Translation cache](./docs/job-memory.md) · [LLM translation](./docs/llm.md) · [Jobs](./docs/jobs.md) · [Preflight](./docs/preflight.md) · [Rate limits](./docs/rate-limits.md) · [Presets](./docs/presets.md) · [Media context](./docs/media-context.md) · [External subtitles](./docs/subtitle-sources.md) · [Logging](./docs/logging.md) · [Renderer](./docs/renderer.md) · [Brand tokens](./docs/brand-tokens.md) · [UI and writing guidelines](./docs/ui-guidelines.md) · [Website](./docs/site.md) · [Build and release](./docs/release.md)
+- **Internals** (English): [IPC](./docs/ipc.md) · [Docker](./docs/docker.md) · [Headless server](./docs/server.md) · [Read-only API](./docs/api.md) · [Sidecars](./docs/sidecars.md) · [Database](./docs/database.md) · [Subtitle parsing](./docs/parsing.md) · [Translation cache](./docs/job-memory.md) · [LLM translation](./docs/llm.md) · [Jobs](./docs/jobs.md) · [Preflight](./docs/preflight.md) · [Rate limits](./docs/rate-limits.md) · [Presets](./docs/presets.md) · [Media context](./docs/media-context.md) · [External subtitles](./docs/subtitle-sources.md) · [Integrations](./docs/integrations.md) · [Logging](./docs/logging.md) · [Renderer](./docs/renderer.md) · [Brand tokens](./docs/brand-tokens.md) · [UI and writing guidelines](./docs/ui-guidelines.md) · [Website](./docs/site.md) · [Build and release](./docs/release.md)
 
 ## Support and contributing
 

@@ -39,6 +39,7 @@ src/
     memory/        Job Memory: context hash and cache service
     media-context/ TMDB media context: client, cache, artwork protocol
     subtitle-sources/ OpenSubtitles: client, session, movie hash, search and cached download
+    integrations/  media server integrations: config + vault, path mapping, Jellyfin client, post-job coalescer
     media/         mkvtoolnix and ffmpeg facades (probe/extract/mux), languages, output naming, path guard
     jobs/          job queue, runner, steps (probe/extract/translate/validate/write/mux), job specs
     batch/         batch planning (scan, probe, track selection) and batch service
@@ -73,6 +74,7 @@ docs/              detailed system flows
 - **Jobs and batches**: queue, runner, steps, cancellation. See [`jobs.md`](./jobs.md).
 - **Media context (TMDB)**: [`media-context.md`](./media-context.md).
 - **External subtitles** (file from disk or OpenSubtitles, for videos with no usable track): [`subtitle-sources.md`](./subtitle-sources.md).
+- **Media server integrations** (Jellyfin path-mapped post-job notifications and library refresh): [`integrations.md`](./integrations.md).
 - **Sidecars**: remote manifest, verified download, pruning (desktop); system-only `apt` tools in Docker. See [`sidecars.md`](./sidecars.md) and [`docker.md`](./docker.md).
 - **Database**: SQLite in WAL mode (`synchronous=NORMAL`, `foreign_keys=ON`, `busy_timeout=5000`), Drizzle migrations applied on boot (`drizzle/` ships in `resources/`). See [`database.md`](./database.md).
 - **Native notifications**: emitted by the Main, only in the background, per-category settings. See [`notifications.md`](./notifications.md).

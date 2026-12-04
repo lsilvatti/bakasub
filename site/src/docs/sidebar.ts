@@ -18,6 +18,7 @@ const developmentOrder = [
   'presets.md',
   'media-context.md',
   'subtitle-sources.md',
+  'integrations.md',
   'sidecars.md',
   'database.md',
   'logging.md',

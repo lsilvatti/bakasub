@@ -140,6 +140,69 @@ None is required. The image bakes in `BAKASUB_HOST=0.0.0.0` and `BAKASUB_PORT=65
 
 ---
 
+## Jellyfin with different volume paths
+
+When BakaSub and Jellyfin run in the same `docker compose` stack, they can share the same Docker network and reach each other by service name (`http://jellyfin:8096`). If both containers mount your media folders at different paths inside each container, configure **Path mapping** in BakaSub so Jellyfin receives paths it recognizes.
+
+```yaml
+services:
+  bakasub:
+    image: ghcr.io/lsilvatti/bakasub:latest
+    container_name: bakasub
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - '127.0.0.1:6565:6565'
+    volumes:
+      - bakasub_data:/data
+      - bakasub_config:/config
+      # Writable: BakaSub writes subtitles next to each video and replaces the MKV when muxing
+      - /srv/media/anime:/media/anime
+      - /srv/media/movies:/media/movies
+
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:8096:8096'
+    volumes:
+      - jellyfin_config:/config
+      - jellyfin_cache:/cache
+      # Same host folders mounted under /data instead of /media
+      - /srv/media/anime:/data/anime:ro
+      - /srv/media/movies:/data/movies:ro
+
+volumes:
+  bakasub_data:
+  bakasub_config:
+  jellyfin_config:
+  jellyfin_cache:
+```
+
+In BakaSub (**Settings → Integrations → Jellyfin**):
+
+1. Turn on **Enable Jellyfin**.
+2. Set **Server URL** to `http://jellyfin:8096`.
+3. Paste the Jellyfin API key (**Dashboard → API Keys** in Jellyfin) into **API key**, click **Save key**, and click **Test**.
+4. Under **Path mapping**, click **Add mapping** and map each mounted folder from BakaSub's path to Jellyfin's path:
+
+   | In BakaSub      | In Jellyfin    |
+   | --------------- | -------------- |
+   | `/media/anime`  | `/data/anime`  |
+   | `/media/movies` | `/data/movies` |
+
+If both containers mount the host directories under the exact same container paths (for example, both mounting `/srv/media:/media`), leave **Path mapping** empty. BakaSub sends requests to the configured Jellyfin URL only while **Enable Jellyfin** is turned on.
+
+---
+
 ## Updating
 
 The app does not update itself inside the container. Pull a new image instead:
@@ -177,6 +240,6 @@ docker run --rm \
 docker compose start bakasub
 ```
 
-> **Back up your master key too:** `/config/master_key`. Store it apart from the `/data` archive (in a password manager or encrypted backup). Without the matching master key, the encrypted vault (`openrouter.apiKey`, `tmdb.credential`, `opensubtitles.apiKey`, `server.apiKey`) resets on boot and keys must be re-entered. Back up `/config/auth.json` with it to keep the sign-in.
+> **Back up your master key too:** `/config/master_key`. Store it apart from the `/data` archive (in a password manager or encrypted backup). Without the matching master key, the encrypted vault (`openrouter.apiKey`, `tmdb.credential`, `opensubtitles.apiKey`, `server.apiKey`, `integrations.jellyfin.apiKey`) resets on boot and keys must be re-entered. Back up `/config/auth.json` with it to keep the sign-in.
 
 To restore, stop the container, extract the archive into `/data` (preserving `1000:1000` ownership), restore the same master key into `/config`, and start the container again.
