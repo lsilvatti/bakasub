@@ -30,10 +30,15 @@ export function useSetIntegration(
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (patch) => unwrap(window.api.integrations.set({ ...patch, id })),
-    onSuccess: (next) => {
+    onSuccess: (next, patch) => {
+      const prev = qc.getQueryData<IntegrationState>(qk.integrations.get(id))
       qc.setQueryData(qk.integrations.get(id), next)
-      if (id === 'jellyfin' && (!next.enabled || !next.hasKey || !next.url)) {
-        qc.removeQueries({ queryKey: qk.integrations.jellyfinFolders() })
+      if (id === 'jellyfin') {
+        const urlChanged = prev !== undefined ? next.url !== prev.url : patch.url !== undefined
+        const keyChanged = typeof patch.apiKey === 'string' || patch.apiKey === null
+        if (!next.enabled || !next.hasKey || !next.url || urlChanged || keyChanged) {
+          qc.removeQueries({ queryKey: qk.integrations.jellyfinFolders() })
+        }
       }
     }
   })

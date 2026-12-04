@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AlertCircle, AlertTriangle, CheckCircle2, Loader2, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { IntegrationNotifyAttempt, PathMapping } from '@shared/ipc-contract'
@@ -119,6 +119,12 @@ export function JellyfinPanel({
   const [draftMappings, setDraftMappings] = useState<PathMapping[] | null>(null)
   const [validateMappings, setValidateMappings] = useState(false)
   const [manualRefresh, setManualRefresh] = useState<ManualRefreshState | null>(null)
+  const [pendingTest, setPendingTest] = useState(false)
+  const [pendingRefresh, setPendingRefresh] = useState(false)
+
+  const urlCommitRef = useRef<{ url: string; promise: Promise<boolean> } | null>(null)
+  const testRunningRef = useRef(false)
+  const refreshRunningRef = useRef(false)
 
   const data = integration.data
   const shownUrl = draftUrl ?? data?.url ?? ''
@@ -162,20 +168,42 @@ export function JellyfinPanel({
   const rowErrors = validateMappings ? mappingCheck.rowErrors : []
 
   const commitUrl = async (): Promise<boolean> => {
-    if (draftUrl === null) return true
+    if (draftUrl === null) {
+      return urlCommitRef.current ? await urlCommitRef.current.promise : true
+    }
     if (!urlCheck.ok) return false
+    if (urlCommitRef.current?.url === urlCheck.normalized) {
+      return urlCommitRef.current.promise
+    }
     if (urlCheck.normalized === data.url) {
       setDraftUrl(null)
       return true
     }
     testMutation.reset()
-    try {
-      await urlMutation.mutateAsync({ url: urlCheck.normalized })
-      setDraftUrl(null)
-      return true
-    } catch {
-      return false
+    const targetUrl = urlCheck.normalized
+    const entry: { url: string; promise: Promise<boolean> } = {
+      url: targetUrl,
+      promise: Promise.resolve(true)
     }
+    entry.promise = (async () => {
+      try {
+        await urlMutation.mutateAsync({ url: targetUrl })
+        setDraftUrl((cur) => {
+          if (cur === null) return null
+          const parsed = normalizeClientUrl(cur)
+          return parsed.ok && parsed.normalized === targetUrl ? null : cur
+        })
+        return true
+      } catch {
+        return false
+      } finally {
+        if (urlCommitRef.current === entry) {
+          urlCommitRef.current = null
+        }
+      }
+    })()
+    urlCommitRef.current = entry
+    return entry.promise
   }
 
   const handleToggle = (enabled: boolean): void => {
@@ -213,9 +241,9 @@ export function JellyfinPanel({
       return true
     }
     try {
-      await mappingsMutation.mutateAsync({ pathMappings: check.savable })
+      const saved = await mappingsMutation.mutateAsync({ pathMappings: check.savable })
       const emptyDrafts = rowsToCommit.filter((r) => !r.from.trim() && !r.to.trim())
-      setDraftMappings(emptyDrafts.length > 0 ? [...check.savable, ...emptyDrafts] : null)
+      setDraftMappings(emptyDrafts.length > 0 ? [...saved.pathMappings, ...emptyDrafts] : null)
       setValidateMappings(false)
       return true
     } catch {
@@ -224,19 +252,35 @@ export function JellyfinPanel({
   }
 
   const handleTest = async (): Promise<void> => {
-    const urlOk = await commitUrl()
-    if (!urlOk) return
-    await testMutation.mutateAsync().catch(() => undefined)
+    if (testRunningRef.current) return
+    testRunningRef.current = true
+    setPendingTest(true)
+    try {
+      const urlOk = await commitUrl()
+      if (!urlOk) return
+      await testMutation.mutateAsync().catch(() => undefined)
+    } finally {
+      testRunningRef.current = false
+      setPendingTest(false)
+    }
   }
 
   const handleRefresh = async (): Promise<void> => {
-    const urlOk = await commitUrl()
-    if (!urlOk) return
+    if (refreshRunningRef.current) return
+    refreshRunningRef.current = true
+    setPendingRefresh(true)
     try {
-      await refreshMutation.mutateAsync()
-      setManualRefresh({ at: new Date().toISOString(), ok: true })
-    } catch (err) {
-      setManualRefresh({ at: new Date().toISOString(), ok: false, error: err })
+      const urlOk = await commitUrl()
+      if (!urlOk) return
+      try {
+        await refreshMutation.mutateAsync()
+        setManualRefresh({ at: new Date().toISOString(), ok: true })
+      } catch (err) {
+        setManualRefresh({ at: new Date().toISOString(), ok: false, error: err })
+      }
+    } finally {
+      refreshRunningRef.current = false
+      setPendingRefresh(false)
     }
   }
 
@@ -258,21 +302,13 @@ export function JellyfinPanel({
     void commitMappings(next, false)
   }
 
-  const canTest =
-    data.enabled &&
-    data.hasKey &&
-    shownUrl.trim() !== '' &&
-    urlCheck.ok &&
-    !testMutation.isPending &&
-    !urlMutation.isPending
+  const isTesting = testMutation.isPending || pendingTest
+  const isRefreshing = refreshMutation.isPending || pendingRefresh
+
+  const canTest = data.enabled && data.hasKey && shownUrl.trim() !== '' && urlCheck.ok && !isTesting
 
   const canRefresh =
-    data.enabled &&
-    data.hasKey &&
-    shownUrl.trim() !== '' &&
-    urlCheck.ok &&
-    !refreshMutation.isPending &&
-    !urlMutation.isPending
+    data.enabled && data.hasKey && shownUrl.trim() !== '' && urlCheck.ok && !isRefreshing
 
   return (
     <div className="grid gap-5">
@@ -334,7 +370,7 @@ export function JellyfinPanel({
 
         <div className="flex flex-wrap items-center gap-3 pt-0.5">
           <Button variant="default" disabled={!canTest} onClick={() => void handleTest()}>
-            {testMutation.isPending ? (
+            {isTesting ? (
               <>
                 <Loader2 aria-hidden className="animate-spin" />
                 {t('settings.integrations.test.testing')}
@@ -409,8 +445,8 @@ export function JellyfinPanel({
             attempt={lastAttemptQuery.data ?? null}
           />
           <Button variant="outline" disabled={!canRefresh} onClick={() => void handleRefresh()}>
-            <RefreshCw aria-hidden className={refreshMutation.isPending ? 'animate-spin' : ''} />
-            {refreshMutation.isPending
+            <RefreshCw aria-hidden className={isRefreshing ? 'animate-spin' : ''} />
+            {isRefreshing
               ? t('settings.integrations.refresh.refreshing')
               : t('settings.integrations.refresh.button')}
           </Button>

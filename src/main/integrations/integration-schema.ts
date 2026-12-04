@@ -137,7 +137,10 @@ export const integrationApiKeySchema = z
   .trim()
   .min(1)
   .max(512)
-  .regex(/^[\x21-\x7e]+$/, 'API key must contain only printable ASCII characters without spaces')
+  .regex(
+    /^[\x21\x23-\x7e]+$/,
+    'API key must contain only printable ASCII characters without spaces or quotes'
+  )
 
 export const integrationSetInputSchema: z.ZodType<IntegrationSetRequest> = z
   .object({

@@ -155,6 +155,9 @@ describe('integrationConfigSchema', () => {
     expect(integrationSetInputSchema.safeParse({ id: 'jellyfin', apiKey: 'a b' }).success).toBe(
       false
     )
+    expect(integrationSetInputSchema.safeParse({ id: 'jellyfin', apiKey: 'ab"cd' }).success).toBe(
+      false
+    )
   })
 })
 

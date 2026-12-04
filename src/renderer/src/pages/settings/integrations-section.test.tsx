@@ -379,4 +379,167 @@ describe('IntegrationsSection', () => {
     expect(await screen.findByText(/Something went wrong inside BakaSub/)).toBeTruthy()
     expect(IpcCallError).toBeDefined()
   })
+
+  it('commits a pending URL edit once and still runs Test when clicking Test directly from the URL input', async () => {
+    const user = userEvent.setup()
+    let state: IntegrationState = {
+      enabled: true,
+      url: 'http://old:8096',
+      pathMappings: [],
+      hasKey: true
+    }
+    let resolveSet!: (value: Awaited<ReturnType<typeof ok<IntegrationState>>>) => void
+    const set = vi.fn(
+      (input: IntegrationSetRequest) =>
+        new Promise<Awaited<ReturnType<typeof ok<IntegrationState>>>>((resolve) => {
+          state = { ...state, url: input.url ?? state.url }
+          resolveSet = resolve
+        })
+    )
+    const jellyfinTest = vi.fn(async () => ok({ serverName: 'NewServer', version: '10.10.3' }))
+    const jellyfinFolders = vi.fn(async () => ok([]))
+
+    installFakeApi({
+      integrations: {
+        get: async () => ok(state),
+        set,
+        clearKey: async () => ok(state),
+        jellyfinTest,
+        jellyfinFolders,
+        jellyfinRefresh: async () => ok({ refreshed: true as const }),
+        lastAttempt: async () => ok(null)
+      }
+    })
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <IntegrationsSection />
+      </QueryClientProvider>
+    )
+
+    const urlInput = await screen.findByLabelText('Server URL')
+    await user.clear(urlInput)
+    await user.type(urlInput, 'http://new:8096/')
+
+    // Clicking Test blurs the URL input (triggering commitUrl) before click fires.
+    // The Test button must remain clickable and coalesce the URL save before testing.
+    await user.click(screen.getByRole('button', { name: 'Test' }))
+    expect(set).toHaveBeenCalledTimes(1)
+    expect(set).toHaveBeenCalledWith({ id: 'jellyfin', url: 'http://new:8096' })
+    expect(jellyfinTest).not.toHaveBeenCalled()
+
+    resolveSet({ ok: true, data: state })
+    expect(await screen.findByText('Connected to NewServer · Jellyfin 10.10.3')).toBeTruthy()
+    expect(set).toHaveBeenCalledTimes(1)
+    expect(jellyfinTest).toHaveBeenCalledTimes(1)
+  })
+
+  it('clears cached folders and connected state when URL or API key changes', async () => {
+    const user = userEvent.setup()
+    let state: IntegrationState = {
+      enabled: true,
+      url: 'http://good:8096',
+      pathMappings: [],
+      hasKey: true
+    }
+    const jellyfinFolders = vi.fn(async () => {
+      if (state.url === 'http://good:8096') {
+        return ok([{ name: 'Anime', locations: ['/data/old-anime'] }])
+      }
+      return { ok: false as const, error: { code: 'JELLYFIN_UNREACHABLE', message: 'down' } }
+    })
+
+    installFakeApi({
+      integrations: {
+        get: async () => ok(state),
+        set: async (input) => {
+          state = {
+            ...state,
+            url: input.url ?? state.url,
+            hasKey: typeof input.apiKey === 'string' ? true : state.hasKey
+          }
+          return ok(state)
+        },
+        clearKey: async () => ok(state),
+        jellyfinTest: async () => ok({ serverName: 'Good', version: '10.10.3' }),
+        jellyfinFolders,
+        jellyfinRefresh: async () => ok({ refreshed: true as const }),
+        lastAttempt: async () => ok(null)
+      }
+    })
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <IntegrationsSection />
+      </QueryClientProvider>
+    )
+
+    expect(await screen.findByText('/data/old-anime')).toBeTruthy()
+
+    const urlInput = screen.getByLabelText('Server URL')
+    await user.clear(urlInput)
+    await user.type(urlInput, 'http://bad:8096')
+    await user.tab()
+
+    await waitFor(() => {
+      expect(screen.queryByText('/data/old-anime')).toBeNull()
+    })
+    expect(
+      await screen.findByText(
+        'Could not reach the Jellyfin server. Check the URL and whether it is running.'
+      )
+    ).toBeTruthy()
+  })
+
+  it('keeps normalized saved mappings when an empty draft row exists below', async () => {
+    const user = userEvent.setup()
+    let state: IntegrationState = {
+      enabled: true,
+      url: 'http://localhost:8096',
+      pathMappings: [],
+      hasKey: true
+    }
+    installFakeApi({
+      integrations: {
+        get: async () => ok(state),
+        set: async (input) => {
+          const normalized = (input.pathMappings ?? state.pathMappings).map((m) => ({
+            from: m.from.replace(/\/+$/, ''),
+            to: m.to.replace(/\/+$/, '')
+          }))
+          state = { ...state, pathMappings: normalized }
+          return ok(state)
+        },
+        clearKey: async () => ok(state),
+        jellyfinTest: async () => ok({ serverName: 'JF', version: '10.10.3' }),
+        jellyfinFolders: async () => ok([]),
+        jellyfinRefresh: async () => ok({ refreshed: true as const }),
+        lastAttempt: async () => ok(null)
+      }
+    })
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <IntegrationsSection />
+      </QueryClientProvider>
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Add mapping' }))
+    await user.click(screen.getByRole('button', { name: 'Add mapping' }))
+
+    const from1 = screen.getByLabelText('In BakaSub 1') as HTMLInputElement
+    const to1 = screen.getByLabelText('In Jellyfin 1') as HTMLInputElement
+    await user.type(from1, '/media/anime/')
+    await user.type(to1, '/data/anime/')
+    await user.tab()
+
+    await waitFor(() => {
+      expect(from1.value).toBe('/media/anime')
+      expect(to1.value).toBe('/data/anime')
+    })
+    expect(screen.getByLabelText('In BakaSub 2')).toBeTruthy()
+  })
 })
