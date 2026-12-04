@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-query'
 import type {
   RadarrLibraryListResponse,
+  RadarrMovieDetail,
   SonarrLibraryListResponse,
   SonarrSeriesDetail
 } from '@shared/ipc-contract'
@@ -148,6 +149,51 @@ export function useRefreshRadarrMovies(): UseMutationResult<
     },
     onError: (_err, { targetLang }) => {
       void qc.invalidateQueries({ queryKey: qk.library.radarrMovies(targetLang) })
+    }
+  })
+}
+
+export function useRadarrMovieDetail(opts: {
+  movieId: number
+  targetLang?: string
+  enabled: boolean
+}): UseQueryResult<RadarrMovieDetail> {
+  const validId = Number.isInteger(opts.movieId) && opts.movieId > 0
+  return useQuery({
+    queryKey: qk.library.radarrMovieDetail(opts.movieId, opts.targetLang),
+    queryFn: () =>
+      unwrap(
+        window.api.library.radarrMovieDetail({
+          movieId: opts.movieId,
+          ...(opts.targetLang ? { targetLang: opts.targetLang } : {})
+        })
+      ),
+    enabled: opts.enabled && validId,
+    retry: false
+  })
+}
+
+export function useRefreshRadarrMovieDetail(): UseMutationResult<
+  RadarrMovieDetail,
+  Error,
+  { movieId: number; targetLang?: string }
+> {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ movieId, targetLang }) =>
+      unwrap(
+        window.api.library.radarrMovieDetail({
+          movieId,
+          ...(targetLang ? { targetLang: targetLang } : {}),
+          refresh: true
+        })
+      ),
+    onSuccess: (data, { movieId, targetLang }) => {
+      qc.setQueryData(qk.library.radarrMovieDetail(movieId, targetLang), data)
+      void qc.invalidateQueries({ queryKey: qk.library.radarr() })
+    },
+    onError: (_err, { movieId, targetLang }) => {
+      void qc.invalidateQueries({ queryKey: qk.library.radarrMovieDetail(movieId, targetLang) })
     }
   })
 }

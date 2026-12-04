@@ -1,19 +1,10 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Link, useParams } from '@tanstack/react-router'
-import {
-  AlertTriangle,
-  ArrowLeft,
-  ChevronDown,
-  Folder,
-  Languages,
-  RefreshCw,
-  Tv
-} from 'lucide-react'
+import { AlertTriangle, ChevronDown, Languages } from 'lucide-react'
 import { Trans, useTranslation } from 'react-i18next'
 import type { LibrarySubtitle, SonarrEpisodeItem, SonarrSeriesDetail } from '@shared/ipc-contract'
 import { Collapse } from '@renderer/components/common/collapse'
 import { MiddleTruncate } from '@renderer/components/common/middle-truncate'
-import { ClampedText } from '@renderer/components/media/clamped-text'
 import { usePageBackdrop } from '@renderer/components/media/backdrop-context'
 import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
@@ -34,12 +25,21 @@ import {
 } from '@renderer/lib/library-wizard-entry'
 import { cn } from '@renderer/lib/utils'
 import {
+  LibraryDetailHeader,
+  LibraryDetailSkeleton,
+  LibraryDetailStatePanel,
+  LibraryDetailTopBar,
+  LibraryFileMissingBanner,
+  LibraryJobCell,
+  LibrarySubtitleLegend,
+  LibrarySubtitleTagButton
+} from './library-detail-shared'
+import {
   computeEpisodeVirtualWindow,
   formatEpisodeCode,
   getSeasonSelectionState,
   groupEpisodesBySeason,
   isEpisodeSelectable,
-  matchesLibraryTargetLanguage,
   toggleSeasonSelection,
   type SeasonGroup
 } from './series-detail'
@@ -86,200 +86,6 @@ function measureOffsetTopWithin(el: HTMLElement, ancestor: HTMLElement): number 
     cur = cur.offsetParent as HTMLElement | null
   }
   return top
-}
-
-function DetailSkeleton(): React.JSX.Element {
-  const { t } = useTranslation()
-  return (
-    <div className="grid gap-3.5" aria-busy="true" aria-label={t('library.seriesDetail.loading')}>
-      <div className="flex items-center justify-between gap-2">
-        <div className="h-7 w-32 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
-        <div className="h-7 w-24 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
-      </div>
-      <section className="flex items-start gap-4 rounded-md border bg-card/92 p-5 backdrop-blur-md">
-        <div className="aspect-[2/3] w-20 shrink-0 animate-pulse rounded-md bg-muted motion-reduce:animate-none sm:w-24 md:w-28" />
-        <div className="grid flex-1 gap-2.5">
-          <div className="h-6 w-60 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
-          <div className="h-4 w-44 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
-          <div className="h-4 w-72 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
-          <div className="h-3.5 w-full animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
-          <div className="h-3.5 w-4/5 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
-        </div>
-      </section>
-      <section className="grid gap-3 rounded-md border bg-card/92 p-4 backdrop-blur-md">
-        <div className="h-5 w-44 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
-        <div className="h-11 w-full animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
-        <div className="h-11 w-full animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
-        <div className="h-11 w-full animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
-      </section>
-    </div>
-  )
-}
-
-function StatePanel({
-  title,
-  body,
-  error = false,
-  actions
-}: {
-  title: string
-  body: string
-  error?: boolean
-  actions?: React.ReactNode
-}): React.JSX.Element {
-  return (
-    <section
-      role={error ? 'alert' : undefined}
-      className="grid justify-items-start gap-3 rounded-md border bg-card/92 px-5 py-6 backdrop-blur-md"
-    >
-      <div className="flex items-center gap-2">
-        {error ? <AlertTriangle className="size-4 text-destructive" aria-hidden /> : null}
-        <h1
-          className={cn('text-base font-semibold', error ? 'text-destructive' : 'text-foreground')}
-        >
-          {title}
-        </h1>
-      </div>
-      <p className="max-w-prose text-[13px] leading-relaxed text-muted-foreground">{body}</p>
-      {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
-    </section>
-  )
-}
-
-function SeriesPoster({
-  posterUrl,
-  title
-}: {
-  posterUrl: string | null
-  title: string
-}): React.JSX.Element {
-  const [failedUrl, setFailedUrl] = useState<string | null>(null)
-  const showImage = Boolean(posterUrl) && failedUrl !== posterUrl
-
-  return (
-    <div className="w-[76px] shrink-0 sm:w-24 md:w-28">
-      {showImage ? (
-        <img
-          src={posterUrl!}
-          alt={title}
-          onError={() => setFailedUrl(posterUrl)}
-          className="aspect-[2/3] w-full rounded-md border border-white/10 object-cover shadow-lg shadow-black/45"
-        />
-      ) : (
-        <div
-          aria-hidden
-          className="grid aspect-[2/3] w-full place-items-center rounded-md border bg-muted text-muted-foreground"
-        >
-          <Tv className="size-7" />
-        </div>
-      )}
-    </div>
-  )
-}
-
-function SubtitleTagButton({
-  sub,
-  tagKey,
-  targetLang,
-  disabled,
-  isProbing,
-  onClick
-}: {
-  sub: LibrarySubtitle
-  tagKey: string
-  targetLang: string | null
-  disabled: boolean
-  isProbing: boolean
-  onClick: (sub: LibrarySubtitle, tagKey: string) => void
-}): React.JSX.Element {
-  const { t } = useTranslation()
-  const isTarget = !sub.forced && matchesLibraryTargetLanguage(sub.language, targetLang)
-
-  const toneClass = isProbing
-    ? 'border-violet bg-secondary text-foreground cursor-wait'
-    : sub.forced
-      ? 'border-warning/35 bg-warning/15 text-warning hover:border-warning'
-      : isTarget
-        ? 'border-primary/40 bg-primary-soft text-primary hover:border-primary hover:bg-primary-soft/90'
-        : sub.source === 'embedded'
-          ? 'border-violet/25 bg-secondary text-secondary-foreground hover:border-violet'
-          : 'border-border bg-muted text-foreground hover:border-muted-foreground'
-
-  const langLabel = sub.language ?? t('library.seriesDetail.unknownLang')
-  const originText =
-    sub.source === 'embedded'
-      ? t('library.seriesDetail.embedded')
-      : sub.format
-        ? `${t('library.seriesDetail.loose')} .${sub.format}`
-        : t('library.seriesDetail.loose')
-
-  const titleText =
-    sub.source === 'embedded'
-      ? t('library.seriesDetail.tagTitleEmbedded')
-      : t('library.seriesDetail.tagTitleLoose')
-
-  return (
-    <button
-      type="button"
-      disabled={disabled || isProbing}
-      aria-busy={isProbing || undefined}
-      title={titleText}
-      onClick={() => onClick(sub, tagKey)}
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap transition-colors disabled:opacity-55',
-        isProbing ? 'disabled:opacity-100' : 'disabled:cursor-not-allowed',
-        toneClass
-      )}
-    >
-      {isProbing ? (
-        <>
-          <span
-            aria-hidden
-            className="size-3 shrink-0 animate-spin rounded-full border-2 border-violet/30 border-t-primary motion-reduce:animate-none"
-          />
-          <span>{t('library.seriesDetail.probingTag')}</span>
-        </>
-      ) : (
-        <>
-          <span className="data">{langLabel}</span>
-          <span>
-            · {originText}
-            {sub.sdh ? ` · ${t('library.seriesDetail.sdh')}` : ''}
-            {sub.forced ? ` · ${t('library.seriesDetail.forced')}` : ''}
-          </span>
-        </>
-      )}
-    </button>
-  )
-}
-
-function EpisodeJobCell({ job }: { job: ActiveEpisodeJob }): React.JSX.Element {
-  const { t } = useTranslation()
-
-  const badge =
-    job.status === 'running' ? (
-      <Badge tone="primary" className="data gap-1.5">
-        <span className="size-1.5 rounded-full bg-primary" aria-hidden />
-        {job.progressPct !== null
-          ? t('library.job.runningPct', { pct: job.progressPct })
-          : t('library.job.running')}
-      </Badge>
-    ) : job.status === 'awaiting-confirmation' ? (
-      <Badge tone="warning">{t('library.job.confirm')}</Badge>
-    ) : (
-      <Badge tone="muted">{t('library.job.queued')}</Badge>
-    )
-
-  return (
-    <>
-      {badge}
-      <Button variant="ghost" size="sm" asChild>
-        <Link to="/queue" search={{ job: job.id }}>
-          {t('library.job.viewInQueue')}
-        </Link>
-      </Button>
-    </>
-  )
 }
 
 const EpisodeRow = memo(function EpisodeRow({
@@ -350,7 +156,7 @@ const EpisodeRow = memo(function EpisodeRow({
         {episode.subtitles.map((sub, idx) => {
           const tagKey = `${episode.id}:${idx}`
           return (
-            <SubtitleTagButton
+            <LibrarySubtitleTagButton
               key={`${sub.source}-${sub.language ?? 'und'}-${sub.path ?? idx}-${sub.forced ? 'f' : 'n'}`}
               sub={sub}
               tagKey={tagKey}
@@ -374,7 +180,7 @@ const EpisodeRow = memo(function EpisodeRow({
 
       <div className="col-start-2 flex flex-wrap items-center justify-between gap-2 @xl:col-start-3 @xl:row-start-1 @xl:justify-end @3xl:col-start-auto @3xl:row-start-auto">
         {episode.fileMissing ? null : activeJob ? (
-          <EpisodeJobCell job={activeJob} />
+          <LibraryJobCell job={activeJob} />
         ) : (
           <Button
             variant="outline"
@@ -388,30 +194,12 @@ const EpisodeRow = memo(function EpisodeRow({
       </div>
 
       {episode.fileMissing ? (
-        <div
-          role="status"
-          className="col-start-2 -col-end-1 mt-0.5 flex flex-wrap items-center justify-between gap-2 rounded-md bg-destructive/10 px-3 py-2 text-xs"
-        >
-          <div className="grid min-w-0 gap-0.5">
-            <span className="inline-flex items-center gap-1.5 font-medium text-destructive">
-              <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
-              <span>{t('library.seriesDetail.fileNotFoundTitle')}</span>
-            </span>
-            {episode.path ? (
-              <span className="data text-[11px] break-all text-muted-foreground">
-                {episode.path}
-              </span>
-            ) : null}
-            <span className="text-muted-foreground">
-              {t('library.seriesDetail.fileNotFoundDesc')}
-            </span>
-          </div>
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/settings" search={{ tab: 'integrations', subtab: 'sonarr' }}>
-              {t('library.controls.openSettings')}
-            </Link>
-          </Button>
-        </div>
+        <LibraryFileMissingBanner
+          path={episode.path}
+          description={t('library.seriesDetail.fileNotFoundDesc')}
+          settingsSubtab="sonarr"
+          className="col-start-2 -col-end-1"
+        />
       ) : null}
     </div>
   )
@@ -819,29 +607,17 @@ export function SeriesDetailPage({
 
   return (
     <div ref={pageRef} className="mx-auto grid max-w-[980px] gap-3.5 px-4 py-4 sm:px-6 sm:py-5">
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <Button variant="ghost" size="sm" asChild>
-          <Link to="/series">
-            <ArrowLeft aria-hidden />
-            {t('library.seriesDetail.backToSeries')}
-          </Link>
-        </Button>
-
-        {validSeriesId && sonarrEnabled ? (
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={isRefreshing || detailQuery.isPending}
-            onClick={handleRefresh}
-          >
-            <RefreshCw className={cn('size-3.5', isRefreshing && 'animate-spin')} aria-hidden />
-            {isRefreshing ? t('library.controls.refreshing') : t('library.controls.refresh')}
-          </Button>
-        ) : null}
-      </div>
+      <LibraryDetailTopBar
+        backTo="/series"
+        backLabel={t('library.seriesDetail.backToSeries')}
+        showRefresh={validSeriesId && sonarrEnabled}
+        isRefreshing={isRefreshing}
+        refreshDisabled={isRefreshing || detailQuery.isPending}
+        onRefresh={handleRefresh}
+      />
 
       {!validSeriesId ? (
-        <StatePanel
+        <LibraryDetailStatePanel
           title={t('library.seriesDetail.invalidIdTitle')}
           body={t('library.seriesDetail.invalidIdBody')}
           error
@@ -852,9 +628,9 @@ export function SeriesDetailPage({
           }
         />
       ) : integration.isPending ? (
-        <DetailSkeleton />
+        <LibraryDetailSkeleton ariaLabel={t('library.seriesDetail.loading')} />
       ) : integration.isError ? (
-        <StatePanel
+        <LibraryDetailStatePanel
           title={t('library.seriesDetail.errorTitle')}
           body={errorMessage(integration.error)}
           error
@@ -872,7 +648,7 @@ export function SeriesDetailPage({
           }
         />
       ) : !sonarrEnabled ? (
-        <StatePanel
+        <LibraryDetailStatePanel
           title={t('library.series.disabledTitle')}
           body={t('library.series.disabledBody')}
           actions={
@@ -884,9 +660,9 @@ export function SeriesDetailPage({
           }
         />
       ) : detailQuery.isPending ? (
-        <DetailSkeleton />
+        <LibraryDetailSkeleton ariaLabel={t('library.seriesDetail.loading')} />
       ) : detailQuery.isError ? (
-        <StatePanel
+        <LibraryDetailStatePanel
           title={t('library.seriesDetail.errorTitle')}
           body={errorMessage(detailQuery.error)}
           error
@@ -910,21 +686,14 @@ export function SeriesDetailPage({
         />
       ) : detail ? (
         <>
-          <section className="flex items-start gap-4 rounded-md border bg-card/92 p-4 backdrop-blur-md sm:gap-5 sm:p-5">
-            <SeriesPoster posterUrl={detail.series.posterUrl} title={detail.series.title} />
-
-            <div className="grid min-w-0 flex-1 gap-2.5">
-              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                <h1 className="text-lg leading-tight font-semibold text-foreground sm:text-xl">
-                  {detail.series.title}
-                </h1>
-                {detail.series.year > 0 ? (
-                  <span className="data text-sm text-muted-foreground">{detail.series.year}</span>
-                ) : null}
-                <Badge tone="muted">Sonarr</Badge>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-muted-foreground">
+          <LibraryDetailHeader
+            posterUrl={detail.series.posterUrl}
+            title={detail.series.title}
+            year={detail.series.year}
+            sourceLabel="Sonarr"
+            fallbackIcon="tv"
+            meta={
+              <>
                 {statusLabel ? (
                   <>
                     <span>{statusLabel}</span>
@@ -946,9 +715,10 @@ export function SeriesDetailPage({
                     components={{ data: <span className="data" /> }}
                   />
                 </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5">
+              </>
+            }
+            coverage={
+              <>
                 <span className="inline-flex flex-wrap items-center gap-1.5 text-[13px] font-medium">
                   <span>
                     {targetLangDisplay
@@ -977,9 +747,10 @@ export function SeriesDetailPage({
                 <span className="text-xs text-muted-foreground">
                   {t('library.seriesDetail.forcedExcludedNote')}
                 </span>
-              </div>
-
-              {detail.coverage.warningsCount > 0 ? (
+              </>
+            }
+            warnings={
+              detail.coverage.warningsCount > 0 ? (
                 <p className="inline-flex items-center gap-1.5 text-xs text-warning">
                   <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
                   <span>
@@ -990,27 +761,14 @@ export function SeriesDetailPage({
                     />
                   </span>
                 </p>
-              ) : null}
-
-              {detail.series.overview ? (
-                <ClampedText className="text-[13px] leading-relaxed text-foreground">
-                  {detail.series.overview}
-                </ClampedText>
-              ) : null}
-
-              {detail.series.path ? (
-                <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                  <Folder className="size-3.5 shrink-0" aria-hidden />
-                  <span className="data truncate" title={detail.series.path}>
-                    {detail.series.path}
-                  </span>
-                </div>
-              ) : null}
-            </div>
-          </section>
+              ) : null
+            }
+            overview={detail.series.overview}
+            path={detail.series.path}
+          />
 
           {seasons.length === 0 ? (
-            <StatePanel
+            <LibraryDetailStatePanel
               title={t('library.seriesDetail.noEpisodesTitle')}
               body={t('library.seriesDetail.noEpisodesBody')}
             />
@@ -1084,17 +842,7 @@ export function SeriesDetailPage({
                 })}
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-1 py-1 text-xs text-muted-foreground">
-                <span>{t('library.seriesDetail.legendLabel')}</span>
-                <Badge tone="primary">
-                  {detail.targetLang
-                    ? t('library.seriesDetail.legendTarget', { lang: detail.targetLang })
-                    : t('library.seriesDetail.legendTargetGeneric')}
-                </Badge>
-                <Badge tone="violet">{t('library.seriesDetail.legendEmbedded')}</Badge>
-                <Badge tone="muted">{t('library.seriesDetail.legendLoose')}</Badge>
-                <Badge tone="warning">{t('library.seriesDetail.legendForced')}</Badge>
-              </div>
+              <LibrarySubtitleLegend targetLang={detail.targetLang} />
             </>
           )}
         </>

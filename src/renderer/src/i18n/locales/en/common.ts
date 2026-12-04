@@ -1930,6 +1930,25 @@ export const common = {
       legendEmbedded: 'embedded in video',
       legendLoose: 'loose file in folder',
       legendForced: 'forced (excluded from coverage)'
+    },
+    movieDetail: {
+      backToMovies: 'Back to Movies',
+      loading: 'Loading movie details from Radarr…',
+      errorTitle: 'Could not load movie from Radarr',
+      invalidIdTitle: 'Movie not found',
+      invalidIdBody: 'This movie ID is invalid.',
+      coverageOkWithLang: 'Has {{lang}} subtitle',
+      coverageOkGeneric: 'Has target-language subtitle',
+      coverageMissingWithLang: 'Missing full {{lang}} subtitle',
+      coverageMissingGeneric: 'Missing full target-language subtitle',
+      coverageNoFile: 'No file recorded in Radarr',
+      forcedOnly: 'forced only',
+      fileHeading: 'Movie file',
+      translate: 'Translate',
+      noFileTitle: 'No movie file',
+      noFileBody: 'Radarr has not recorded a downloaded file for this movie yet.',
+      noSubtitles: 'No subtitles found',
+      fileNotFoundDesc: 'The path returned by Radarr does not exist. Fix the path mapping.'
     }
   }
 }

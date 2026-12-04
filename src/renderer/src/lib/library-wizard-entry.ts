@@ -20,6 +20,18 @@ export interface LibraryWizardEpisodeRef {
   path: string
 }
 
+export interface LibraryWizardMovieContext {
+  kind: 'movie'
+  movieId: number
+  title: string
+  year: number
+  tmdbId: number | null
+  imdbId: string | null
+  targetLang: string | null
+  path: string
+  filePath: string
+}
+
 /**
  * Entry-point requests emitted by Library detail screens and implemented by #215
  * ("Entrada no wizard"). Embedded subtitle clicks may return a Promise while probing the file;
@@ -36,6 +48,15 @@ export type LibraryWizardEntryRequest =
       kind: 'series-subtitle'
       series: LibraryWizardSeriesContext
       episode: LibraryWizardEpisodeRef
+      subtitle: LibrarySubtitle
+    }
+  | {
+      kind: 'movie-file'
+      movie: LibraryWizardMovieContext
+    }
+  | {
+      kind: 'movie-subtitle'
+      movie: LibraryWizardMovieContext
       subtitle: LibrarySubtitle
     }
 

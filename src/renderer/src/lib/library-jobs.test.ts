@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { matchActiveEpisodeJobs, matchActiveMovieJobs, matchActiveSeriesJobs } from './library-jobs'
+import {
+  matchActiveEpisodeJobs,
+  matchActiveMovieDetailJob,
+  matchActiveMovieJobs,
+  matchActiveSeriesJobs
+} from './library-jobs'
 
 describe('matchActiveSeriesJobs', () => {
   it('matches active jobs inside mapped series folders and ignores terminal jobs', () => {
@@ -161,5 +166,87 @@ describe('matchActiveMovieJobs', () => {
     expect(matched.has(3)).toBe(false)
     expect(matched.get(4)).toBe('running')
     expect(matched.has(5)).toBe(false)
+  })
+})
+
+describe('matchActiveMovieDetailJob', () => {
+  it('matches active jobs by video path, loose subtitle path, or movie stem with priority', () => {
+    const movie = {
+      path: '/media/movies/Orbital Drift (2024)',
+      filePath: '/media/movies/Orbital Drift (2024)/Orbital.Drift.2024.mkv'
+    }
+    const subtitles = [
+      {
+        source: 'external' as const,
+        path: '/media/movies/Orbital Drift (2024)/Orbital.Drift.2024.en.srt'
+      }
+    ]
+    const jobs = [
+      {
+        id: 'j-queued',
+        source: '/media/movies/Orbital Drift (2024)/Orbital.Drift.2024.en.srt',
+        status: 'queued' as const,
+        progress: { step: null }
+      },
+      {
+        id: 'j-running',
+        source: '/media/movies/Orbital Drift (2024)/Orbital.Drift.2024.mkv',
+        status: 'running' as const,
+        progress: {
+          step: 'translate' as const,
+          translation: { done: 16, total: 25, cached: 0 }
+        }
+      },
+      {
+        id: 'j-other',
+        source: '/media/movies/Orbital Drift (2024)/Other.Movie.2024.mkv',
+        status: 'running' as const,
+        progress: { step: null }
+      }
+    ]
+
+    expect(matchActiveMovieDetailJob(movie, subtitles, jobs)).toEqual({
+      id: 'j-running',
+      status: 'running',
+      progressPct: 64
+    })
+
+    const flatMovie = {
+      path: '/media/flat',
+      filePath: '/media/flat/Movie A (2020).mkv'
+    }
+    expect(
+      matchActiveMovieDetailJob(
+        flatMovie,
+        [],
+        [
+          {
+            id: 'j-b',
+            source: '/media/flat/Movie B (2021).en.srt',
+            status: 'running' as const,
+            progress: { step: null }
+          }
+        ]
+      )
+    ).toBeNull()
+
+    expect(
+      matchActiveMovieDetailJob(
+        flatMovie,
+        [],
+        [
+          {
+            id: 'j-a',
+            source: '/media/flat/Movie A (2020).ja.ass',
+            status: 'awaiting-confirmation' as const,
+            progress: { step: 'preflight' as const }
+          }
+        ]
+      )
+    ).toEqual({
+      id: 'j-a',
+      status: 'awaiting-confirmation',
+      progressPct: null
+    })
   })
 })

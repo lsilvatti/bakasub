@@ -25,8 +25,8 @@ export const SeriesDetailScreen = page(
 )
 
 export const MovieDetailScreen = page(
-  () => import('@renderer/pages/library/movie-detail-placeholder'),
-  'MovieDetailPlaceholder'
+  () => import('@renderer/pages/library/movie-detail-page'),
+  'MovieDetailPage'
 )
 
 export const WelcomeScreen = page(

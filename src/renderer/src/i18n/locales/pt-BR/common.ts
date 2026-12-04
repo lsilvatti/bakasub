@@ -1937,6 +1937,25 @@ export const common: LocaleShape<typeof en> = {
       legendEmbedded: 'embutida no vídeo',
       legendLoose: 'arquivo solto na pasta',
       legendForced: 'forçada (não conta na cobertura)'
+    },
+    movieDetail: {
+      backToMovies: 'Voltar para Filmes',
+      loading: 'Carregando detalhes do filme no Radarr…',
+      errorTitle: 'Não foi possível carregar o filme no Radarr',
+      invalidIdTitle: 'Filme não encontrado',
+      invalidIdBody: 'O identificador deste filme é inválido.',
+      coverageOkWithLang: 'Tem legenda em {{lang}}',
+      coverageOkGeneric: 'Tem legenda no idioma-alvo',
+      coverageMissingWithLang: 'Sem legenda completa em {{lang}}',
+      coverageMissingGeneric: 'Sem legenda completa no idioma-alvo',
+      coverageNoFile: 'Nenhum arquivo registrado no Radarr',
+      forcedOnly: 'apenas forçada',
+      fileHeading: 'Arquivo do filme',
+      translate: 'Traduzir',
+      noFileTitle: 'Nenhum arquivo de filme',
+      noFileBody: 'O Radarr ainda não registrou um arquivo baixado para este filme.',
+      noSubtitles: 'Nenhuma legenda encontrada',
+      fileNotFoundDesc: 'O caminho retornado pelo Radarr não existe. Ajuste o mapeamento de pastas.'
     }
   }
 }
