@@ -3,6 +3,7 @@ import { SecretsRepository } from '../database/repositories/secrets.repository'
 import { SettingsRepository } from '../database/repositories/settings.repository'
 import { openTestDatabase } from '../database/test-db'
 import { IntegrationsService } from '../integrations/integrations.service'
+import { JellyfinError, type JellyfinClient } from '../integrations/jellyfin-client'
 import { SecretVault } from '../settings/secret-vault'
 import { SettingsService } from '../settings/settings.service'
 import { integrationOperations } from './integrations.operations'
@@ -15,13 +16,28 @@ const ctx = { files: {} as never }
 let t: Awaited<ReturnType<typeof openTestDatabase>>
 let registry: OperationRegistry
 let service: IntegrationsService
+let jellyfin: {
+  testConnection: ReturnType<typeof vi.fn>
+  listLibraryFolders: ReturnType<typeof vi.fn>
+  refreshAllLibraries: ReturnType<typeof vi.fn>
+}
 
 beforeEach(async () => {
   t = await openTestDatabase()
   const settings = new SettingsService(new SettingsRepository(t.db))
   const vault = await SecretVault.open(new SecretsRepository(t.db), null)
   service = new IntegrationsService(settings, vault)
-  registry = new OperationRegistry(integrationOperations({ integrations: service }))
+  jellyfin = {
+    testConnection: vi.fn(),
+    listLibraryFolders: vi.fn(),
+    refreshAllLibraries: vi.fn()
+  }
+  registry = new OperationRegistry(
+    integrationOperations({
+      integrations: service,
+      jellyfin: jellyfin as unknown as JellyfinClient
+    })
+  )
 })
 
 afterEach(() => t.close())
@@ -102,6 +118,53 @@ describe('integrationOperations', () => {
         log
       )
       expect(res).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } })
+    }
+  })
+
+  it('exposes jellyfin test, folders and refresh operations and maps JellyfinError codes', async () => {
+    jellyfin.testConnection.mockResolvedValue({ serverName: 'Main JF', version: '10.10.3' })
+    jellyfin.listLibraryFolders.mockResolvedValue([{ name: 'Anime', locations: ['/media/anime'] }])
+    jellyfin.refreshAllLibraries.mockResolvedValue(undefined)
+
+    expect(
+      await runOperation(registry.find('integrations:jellyfin-test')!, undefined, ctx, log)
+    ).toEqual({
+      ok: true,
+      data: { serverName: 'Main JF', version: '10.10.3' }
+    })
+
+    expect(
+      await runOperation(registry.find('integrations:jellyfin-folders')!, undefined, ctx, log)
+    ).toEqual({
+      ok: true,
+      data: [{ name: 'Anime', locations: ['/media/anime'] }]
+    })
+
+    expect(
+      await runOperation(registry.find('integrations:jellyfin-refresh')!, undefined, ctx, log)
+    ).toEqual({
+      ok: true,
+      data: { refreshed: true }
+    })
+
+    const cases: Array<[JellyfinError, string]> = [
+      [new JellyfinError('DISABLED', 'off'), 'JELLYFIN_DISABLED'],
+      [new JellyfinError('UNCONFIGURED', 'missing'), 'JELLYFIN_UNCONFIGURED'],
+      [new JellyfinError('UNAUTHORIZED', 'bad key', { status: 401 }), 'JELLYFIN_AUTH'],
+      [new JellyfinError('UNREACHABLE', 'down'), 'JELLYFIN_UNREACHABLE'],
+      [new JellyfinError('TIMEOUT', 'slow'), 'JELLYFIN_TIMEOUT'],
+      [new JellyfinError('HTTP_502', 'bad gateway', { status: 502 }), 'JELLYFIN_HTTP']
+    ]
+
+    for (const [err, expectedCode] of cases) {
+      jellyfin.testConnection.mockRejectedValueOnce(err)
+      const res = await runOperation(
+        registry.find('integrations:jellyfin-test')!,
+        undefined,
+        ctx,
+        log
+      )
+      expect(res).toMatchObject({ ok: false, error: { code: expectedCode } })
     }
   })
 })

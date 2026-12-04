@@ -5,6 +5,7 @@ import { JobMemoryRepository } from '../database/repositories/job-memory.reposit
 import { SecretsRepository } from '../database/repositories/secrets.repository'
 import type { EventBus } from '../events/event-bus'
 import { IntegrationsService } from '../integrations/integrations.service'
+import { JellyfinClient } from '../integrations/jellyfin-client'
 import { createJobModule } from '../jobs/create-job-module'
 import { logger, redactor } from '../logging/logger'
 import { createMediaContextModule } from '../media-context/create-media-context-module'
@@ -58,6 +59,7 @@ export interface AppCore {
   memory: JobMemoryService
   vault: SecretVault
   integrations: IntegrationsService
+  jellyfin: JellyfinClient
   subtitleSources: ReturnType<typeof createSubtitleSourceModule>
   mediaContext: ReturnType<typeof createMediaContextModule>
   sidecars: ReturnType<typeof createSidecarModule>
@@ -160,12 +162,18 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
   o.setLogLevel(await jobModule.settings.get('logs.level'))
 
   const integrations = new IntegrationsService(jobModule.settings, vault)
+  const jellyfin = new JellyfinClient({
+    getConfig: () => integrations.getConfig('jellyfin'),
+    getApiKey: () => integrations.getApiKey('jellyfin'),
+    log: logger.http
+  })
 
   return {
     database,
     memory,
     vault,
     integrations,
+    jellyfin,
     subtitleSources,
     mediaContext,
     sidecars: sidecarModule,
@@ -185,6 +193,7 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
         vault,
         preferences: jobModule.preferences,
         integrations,
+        jellyfin,
         presets: jobModule.presets,
         jobs: jobModule.jobs,
         startPreview: jobModule.startPreview,

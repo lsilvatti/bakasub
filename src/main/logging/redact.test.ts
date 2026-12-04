@@ -4,9 +4,12 @@ import { Redactor } from './redact'
 describe('Redactor', () => {
   const r = new Redactor()
 
-  it('masks OpenRouter keys, bearer tokens, JWTs and api_key query params', () => {
+  it('masks OpenRouter keys, bearer tokens, MediaBrowser tokens, JWTs and api_key query params', () => {
     expect(r.text('key sk-or-v1-0123456789abcdef0123 ok')).toBe('key sk-or-*** ok')
     expect(r.text('Authorization: Bearer abc.DEF-123_xyz')).toBe('Authorization: Bearer ***')
+    expect(r.text('Authorization: MediaBrowser Token="jf_key_12345"')).toBe(
+      'Authorization: MediaBrowser Token="***"'
+    )
     expect(r.text('token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl end')).toBe(
       'token eyJ*** end'
     )

@@ -442,6 +442,16 @@ export interface IntegrationSetRequest {
   apiKey?: string | null
 }
 
+export interface JellyfinServerInfo {
+  serverName: string
+  version: string
+}
+
+export interface JellyfinLibraryFolder {
+  name: string
+  locations: string[]
+}
+
 export interface GlossaryEntry {
   source: string
   target?: string
@@ -1460,6 +1470,9 @@ export interface IpcInvokeContract {
   'integrations:get': { req: { id: IntegrationId }; res: IntegrationState }
   'integrations:set': { req: IntegrationSetRequest; res: IntegrationState }
   'integrations:clear-key': { req: { id: IntegrationId }; res: IntegrationState }
+  'integrations:jellyfin-test': { req: void; res: JellyfinServerInfo }
+  'integrations:jellyfin-folders': { req: void; res: JellyfinLibraryFolder[] }
+  'integrations:jellyfin-refresh': { req: void; res: { refreshed: true } }
 }
 
 /** Para onde o clique numa notificação nativa leva a janela (evento `app:navigate`). */
@@ -1567,7 +1580,10 @@ export const INVOKE_CHANNELS = [
   'integrations:list',
   'integrations:get',
   'integrations:set',
-  'integrations:clear-key'
+  'integrations:clear-key',
+  'integrations:jellyfin-test',
+  'integrations:jellyfin-folders',
+  'integrations:jellyfin-refresh'
 ] as const satisfies readonly InvokeChannel[]
 export const EVENT_CHANNELS = [
   'sidecars:progress',
@@ -1697,6 +1713,9 @@ export interface BakaSubApi {
     get(id: IntegrationId): Promise<IpcResult<IntegrationState>>
     set(input: IntegrationSetRequest): Promise<IpcResult<IntegrationState>>
     clearKey(id: IntegrationId): Promise<IpcResult<IntegrationState>>
+    jellyfinTest(): Promise<IpcResult<JellyfinServerInfo>>
+    jellyfinFolders(): Promise<IpcResult<JellyfinLibraryFolder[]>>
+    jellyfinRefresh(): Promise<IpcResult<{ refreshed: true }>>
   }
   files: {
     inspect(path: string): Promise<IpcResult<SubtitleInspection>>

@@ -7,6 +7,8 @@ import {
   symlinkSync,
   writeFileSync
 } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -213,6 +215,92 @@ describe('headless server', () => {
 
     expect(lines.join('')).not.toContain(secret)
     expect(readFileSync(join(dir, 'data', 'logs', 'main.log'), 'utf8')).not.toContain(secret)
+  })
+
+  it('proxies Jellyfin test, folders, and refresh over HTTP without leaking the key', async () => {
+    let authStatus = 200
+    const jfKey = 'jf_http_integration_secret_7890'
+    const seenHeaders: Array<string | undefined> = []
+    const fakeJf = createServer((req, res) => {
+      seenHeaders.push(req.headers.authorization)
+      if (authStatus !== 200) {
+        res.writeHead(authStatus)
+        res.end('unauthorized')
+        return
+      }
+      if (req.url === '/System/Info' && req.method === 'GET') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ ServerName: 'HTTP Jellyfin', Version: '10.10.3' }))
+        return
+      }
+      if (req.url === '/Library/VirtualFolders' && req.method === 'GET') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify([{ Name: 'Series', Locations: ['/media/series'] }]))
+        return
+      }
+      if (req.url === '/Library/Refresh' && req.method === 'POST') {
+        res.writeHead(204)
+        res.end()
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    await new Promise<void>((resolveReady) => fakeJf.listen(0, '127.0.0.1', () => resolveReady()))
+    const jfPort = (fakeJf.address() as AddressInfo).port
+
+    try {
+      const [setStatus] = await invoke('integrations:set', {
+        id: 'jellyfin',
+        enabled: true,
+        url: `http://127.0.0.1:${jfPort}`,
+        apiKey: jfKey
+      })
+      expect(setStatus).toBe(200)
+
+      const [testStatus, testRes] = await invoke('integrations:jellyfin-test')
+      expect(testStatus).toBe(200)
+      expect(testRes).toEqual({
+        ok: true,
+        data: { serverName: 'HTTP Jellyfin', version: '10.10.3' }
+      })
+
+      const [foldersStatus, foldersRes] = await invoke('integrations:jellyfin-folders')
+      expect(foldersStatus).toBe(200)
+      expect(foldersRes).toEqual({
+        ok: true,
+        data: [{ name: 'Series', locations: ['/media/series'] }]
+      })
+
+      const [refreshStatus, refreshRes] = await invoke('integrations:jellyfin-refresh')
+      expect(refreshStatus).toBe(200)
+      expect(refreshRes).toEqual({ ok: true, data: { refreshed: true } })
+
+      expect(seenHeaders).toEqual([
+        `MediaBrowser Token="${jfKey}"`,
+        `MediaBrowser Token="${jfKey}"`,
+        `MediaBrowser Token="${jfKey}"`
+      ])
+
+      // A 401 from Jellyfin must map to 422 JELLYFIN_AUTH, never 401 (which signs out the web session).
+      authStatus = 401
+      const [failStatus, failRes] = await invoke('integrations:jellyfin-test')
+      expect(failStatus).toBe(422)
+      expect(failRes).toMatchObject({ ok: false, error: { code: 'JELLYFIN_AUTH' } })
+
+      // Reset to clean state for later tests.
+      await invoke('integrations:set', {
+        id: 'jellyfin',
+        enabled: false,
+        url: '',
+        apiKey: null
+      })
+
+      expect(lines.join('')).not.toContain(jfKey)
+      expect(readFileSync(join(dir, 'data', 'logs', 'main.log'), 'utf8')).not.toContain(jfKey)
+    } finally {
+      await new Promise<void>((resolveClose) => fakeJf.close(() => resolveClose()))
+    }
   })
 
   it('requires authentication and enforces read-only API key boundaries', async () => {

@@ -1,5 +1,6 @@
 import type { BatchService } from '../batch/batch-service'
 import type { IntegrationsService } from '../integrations/integrations.service'
+import type { JellyfinClient } from '../integrations/jellyfin-client'
 import type { JobManager } from '../jobs/job-manager'
 import type { FreeQuota } from '../llm/free-quota'
 import type { ModelCatalog } from '../llm/model-catalog'
@@ -46,6 +47,7 @@ export interface OperationDependencies {
   vault: SecretVault
   preferences: PreferencesService
   integrations: IntegrationsService
+  jellyfin: JellyfinClient
   presets: PresetService
   jobs: JobManager
   startPreview: StartPreviewService
