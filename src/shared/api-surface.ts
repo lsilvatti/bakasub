@@ -128,6 +128,12 @@ export function createApiSurface(invoke: Invoke, host: ApiHostParts): BakaSubApi
       search: (request) => invoke('subtitles:search', request),
       download: (fileId) => invoke('subtitles:download', { fileId })
     },
+    integrations: {
+      list: () => invoke('integrations:list'),
+      get: (id) => invoke('integrations:get', { id }),
+      set: (input) => invoke('integrations:set', input),
+      clearKey: (id) => invoke('integrations:clear-key', { id })
+    },
     files: {
       inspect: (path) => invoke('files:inspect', { path }),
       pathFor: host.files.pathFor

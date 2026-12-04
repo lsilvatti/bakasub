@@ -57,6 +57,26 @@ describe('createWebApi', () => {
     ])
   })
 
+  it('forwards integration calls to /api/invoke/integrations:* with the IPC shape', async () => {
+    const { api, calls } = setup(() => ({
+      ok: true,
+      data: { enabled: false, url: '', pathMappings: [], hasKey: false }
+    }))
+    await api.integrations.list()
+    await api.integrations.get('jellyfin')
+    await api.integrations.set({ id: 'jellyfin', enabled: true, url: 'http://localhost:8096' })
+    await api.integrations.clearKey('jellyfin')
+    expect(calls).toEqual([
+      { url: '/api/invoke/integrations:list', body: undefined },
+      { url: '/api/invoke/integrations:get', body: { id: 'jellyfin' } },
+      {
+        url: '/api/invoke/integrations:set',
+        body: { id: 'jellyfin', enabled: true, url: 'http://localhost:8096' }
+      },
+      { url: '/api/invoke/integrations:clear-key', body: { id: 'jellyfin' } }
+    ])
+  })
+
   it('turns a dead server or a non-JSON answer into SERVER_UNREACHABLE', async () => {
     const down = setup(() => new TypeError('Failed to fetch'))
     expect(await down.api.jobs.list()).toMatchObject({

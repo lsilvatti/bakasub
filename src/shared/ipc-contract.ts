@@ -407,6 +407,41 @@ export interface GeneratedDashboardKey {
   key: string
 }
 
+export const INTEGRATION_IDS = ['jellyfin', 'sonarr', 'radarr'] as const
+export type IntegrationId = (typeof INTEGRATION_IDS)[number]
+
+export interface PathMapping {
+  from: string
+  to: string
+}
+
+export interface IntegrationConfig {
+  enabled: boolean
+  url: string
+  pathMappings: PathMapping[]
+}
+
+/** Public view of an integration: the API key itself never leaves Main/server. */
+export interface IntegrationState extends IntegrationConfig {
+  hasKey: boolean
+}
+
+export type IntegrationsMap = Record<IntegrationId, IntegrationState>
+
+export interface IntegrationSetRequest {
+  id: IntegrationId
+  enabled?: boolean
+  url?: string
+  pathMappings?: PathMapping[]
+  /**
+   * Write-only API key update:
+   * - omitted: keep the stored key unchanged
+   * - non-empty string: store/overwrite the key in the vault
+   * - `null`: remove the key from the vault (`hasKey` becomes `false`)
+   */
+  apiKey?: string | null
+}
+
 export interface GlossaryEntry {
   source: string
   target?: string
@@ -1421,6 +1456,10 @@ export interface IpcInvokeContract {
   'batches:remove': { req: { id: string }; res: { removed: true } }
   /** Confirma todos os jobs do batch em `awaiting-confirmation`. */
   'batches:confirm': { req: { id: string }; res: Batch }
+  'integrations:list': { req: void; res: IntegrationsMap }
+  'integrations:get': { req: { id: IntegrationId }; res: IntegrationState }
+  'integrations:set': { req: IntegrationSetRequest; res: IntegrationState }
+  'integrations:clear-key': { req: { id: IntegrationId }; res: IntegrationState }
 }
 
 /** Para onde o clique numa notificação nativa leva a janela (evento `app:navigate`). */
@@ -1524,7 +1563,11 @@ export const INVOKE_CHANNELS = [
   'jobs:dismiss-consistency',
   'jobs:reveal',
   'jobs:preflight',
-  'files:inspect'
+  'files:inspect',
+  'integrations:list',
+  'integrations:get',
+  'integrations:set',
+  'integrations:clear-key'
 ] as const satisfies readonly InvokeChannel[]
 export const EVENT_CHANNELS = [
   'sidecars:progress',
@@ -1648,6 +1691,12 @@ export interface BakaSubApi {
   subtitles: {
     search(request: SubtitleSearchRequest): Promise<IpcResult<SubtitleSearchResponse>>
     download(fileId: number): Promise<IpcResult<SubtitleDownload>>
+  }
+  integrations: {
+    list(): Promise<IpcResult<IntegrationsMap>>
+    get(id: IntegrationId): Promise<IpcResult<IntegrationState>>
+    set(input: IntegrationSetRequest): Promise<IpcResult<IntegrationState>>
+    clearKey(id: IntegrationId): Promise<IpcResult<IntegrationState>>
   }
   files: {
     inspect(path: string): Promise<IpcResult<SubtitleInspection>>

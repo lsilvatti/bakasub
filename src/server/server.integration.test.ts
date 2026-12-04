@@ -167,6 +167,54 @@ describe('headless server', () => {
     expect(unknown.ok).toBe(false)
   })
 
+  it('persists integration config and write-only API keys over HTTP', async () => {
+    const [initialStatus, initial] = await invoke('integrations:get', { id: 'jellyfin' })
+    expect(initialStatus).toBe(200)
+    expect(initial).toEqual({
+      ok: true,
+      data: { enabled: false, url: '', pathMappings: [], hasKey: false }
+    })
+
+    const secret = 'jf_http_secret_token_abc123'
+    const [saveStatus, saved] = await invoke('integrations:set', {
+      id: 'jellyfin',
+      enabled: true,
+      url: 'http://jellyfin.lan:8096/',
+      pathMappings: [{ from: '/media', to: '/data/media' }],
+      apiKey: secret
+    })
+    expect(saveStatus).toBe(200)
+    expect(saved).toEqual({
+      ok: true,
+      data: {
+        enabled: true,
+        url: 'http://jellyfin.lan:8096',
+        pathMappings: [{ from: '/media', to: '/data/media' }],
+        hasKey: true
+      }
+    })
+    expect(JSON.stringify(saved)).not.toContain(secret)
+
+    const [getStatus, fetched] = await invoke('integrations:get', { id: 'jellyfin' })
+    expect(getStatus).toBe(200)
+    expect(fetched).toEqual(saved)
+    expect(JSON.stringify(fetched)).not.toContain(secret)
+
+    const [badStatus, bad] = await invoke('integrations:set', {
+      id: 'jellyfin',
+      url: 'http://user:pass@jellyfin.lan:8096'
+    })
+    expect(badStatus).toBe(400)
+    expect(bad).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } })
+
+    const [clearStatus, cleared] = await invoke('integrations:clear-key', { id: 'jellyfin' })
+    expect(clearStatus).toBe(200)
+    expect(cleared).toMatchObject({ ok: true, data: { hasKey: false } })
+
+    expect(lines.join('')).not.toContain(secret)
+    expect(readFileSync(join(dir, 'data', 'logs', 'main.log'), 'utf8')).not.toContain(secret)
+  })
+
   it('requires authentication and enforces read-only API key boundaries', async () => {
     const [unauthStatus] = await invoke('jobs:list', undefined, {})
     expect(unauthStatus).toBe(401)

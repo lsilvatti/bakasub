@@ -17,6 +17,9 @@ export type SecretKey =
   | 'opensubtitles.apiKey'
   | 'opensubtitles.login'
   | 'server.apiKey'
+  | 'integrations.jellyfin.apiKey'
+  | 'integrations.sonarr.apiKey'
+  | 'integrations.radarr.apiKey'
 
 /** `os`: chave mestra protegida pelo cofre do SO. `none`: guardada crua no banco. */
 export type VaultProtection = 'os' | 'none'
