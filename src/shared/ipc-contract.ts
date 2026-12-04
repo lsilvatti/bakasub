@@ -449,6 +449,8 @@ export interface IntegrationTestRequest {
 
 export type JellyfinTestRequest = IntegrationTestRequest
 export type BazarrTestRequest = IntegrationTestRequest
+export type SonarrTestRequest = IntegrationTestRequest
+export type RadarrTestRequest = IntegrationTestRequest
 
 export interface JellyfinServerInfo {
   serverName: string
@@ -465,6 +467,21 @@ export type BazarrEmbeddedSubsSetting = 'enabled' | 'disabled' | 'unknown'
 export interface BazarrServerInfo {
   version: string
   embeddedSubs: BazarrEmbeddedSubsSetting
+}
+
+export interface ArrServerInfo {
+  appName: string
+  version: string
+}
+
+export type SonarrServerInfo = ArrServerInfo
+export type RadarrServerInfo = ArrServerInfo
+
+export interface ArrRootFolder {
+  id: number
+  path: string
+  accessible: boolean
+  freeSpace: number | null
 }
 
 /** Result of the latest post-job notification attempt sent to an integration (in-memory only). */
@@ -1502,6 +1519,10 @@ export interface IpcInvokeContract {
   'integrations:jellyfin-folders': { req: void; res: JellyfinLibraryFolder[] }
   'integrations:jellyfin-refresh': { req: void; res: { refreshed: true } }
   'integrations:bazarr-test': { req: BazarrTestRequest | void; res: BazarrServerInfo }
+  'integrations:sonarr-test': { req: SonarrTestRequest | void; res: SonarrServerInfo }
+  'integrations:sonarr-folders': { req: SonarrTestRequest | void; res: ArrRootFolder[] }
+  'integrations:radarr-test': { req: RadarrTestRequest | void; res: RadarrServerInfo }
+  'integrations:radarr-folders': { req: RadarrTestRequest | void; res: ArrRootFolder[] }
   'integrations:last-attempt': { req: { id: IntegrationId }; res: IntegrationNotifyAttempt | null }
 }
 
@@ -1617,6 +1638,10 @@ export const INVOKE_CHANNELS = [
   'integrations:jellyfin-folders',
   'integrations:jellyfin-refresh',
   'integrations:bazarr-test',
+  'integrations:sonarr-test',
+  'integrations:sonarr-folders',
+  'integrations:radarr-test',
+  'integrations:radarr-folders',
   'integrations:last-attempt'
 ] as const satisfies readonly InvokeChannel[]
 export const EVENT_CHANNELS = [
@@ -1752,6 +1777,10 @@ export interface BakaSubApi {
     jellyfinFolders(): Promise<IpcResult<JellyfinLibraryFolder[]>>
     jellyfinRefresh(): Promise<IpcResult<{ refreshed: true }>>
     bazarrTest(input?: BazarrTestRequest): Promise<IpcResult<BazarrServerInfo>>
+    sonarrTest(input?: SonarrTestRequest): Promise<IpcResult<SonarrServerInfo>>
+    sonarrFolders(input?: SonarrTestRequest): Promise<IpcResult<ArrRootFolder[]>>
+    radarrTest(input?: RadarrTestRequest): Promise<IpcResult<RadarrServerInfo>>
+    radarrFolders(input?: RadarrTestRequest): Promise<IpcResult<ArrRootFolder[]>>
     lastAttempt(id: IntegrationId): Promise<IpcResult<IntegrationNotifyAttempt | null>>
   }
   files: {

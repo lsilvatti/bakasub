@@ -1,0 +1,150 @@
+{
+  "systemStatus": {
+    "appName": "Radarr",
+    "instanceName": "Radarr",
+    "version": "5.14.0.9383",
+    "buildTime": "2024-11-10T09:00:00Z",
+    "isDebug": false,
+    "isProduction": true,
+    "isAdmin": true,
+    "isUserInteractive": false,
+    "startupPath": "/app/radarr/bin",
+    "appData": "/config",
+    "osName": "debian",
+    "osVersion": "12",
+    "isNetCore": true,
+    "isLinux": true,
+    "isOsx": false,
+    "isWindows": false,
+    "isDocker": true,
+    "mode": "console",
+    "branch": "master",
+    "authentication": "forms",
+    "sqliteVersion": "3.45.3",
+    "migrationVersion": 240,
+    "urlBase": "",
+    "runtimeVersion": "6.0.35",
+    "runtimeName": "netcore",
+    "startTime": "2026-11-01T08:05:00Z",
+    "packageVersion": "5.14.0.9383-ls235",
+    "packageAuthor": "[linuxserver.io](https://linuxserver.io)",
+    "packageUpdateMechanism": "docker"
+  },
+  "rootFolders": [
+    {
+      "id": 1,
+      "path": "/media/movies",
+      "accessible": true,
+      "freeSpace": 245000000000,
+      "unmappedFolders": []
+    }
+  ],
+  "movies": [
+    {
+      "id": 77,
+      "title": "Akira",
+      "originalTitle": "アキラ",
+      "originalLanguage": { "id": 8, "name": "Japanese" },
+      "sortTitle": "akira",
+      "sizeOnDisk": 12450000000,
+      "status": "released",
+      "overview": "A secret military project endangers Neo-Tokyo in 2019.",
+      "images": [
+        {
+          "coverType": "poster",
+          "url": "/MediaCover/77/poster.jpg",
+          "remoteUrl": "https://image.tmdb.org/t/p/original/example.jpg"
+        }
+      ],
+      "year": 1988,
+      "path": "/media/movies/Akira (1988)",
+      "qualityProfileId": 6,
+      "hasFile": true,
+      "movieFileId": 301,
+      "monitored": true,
+      "minimumAvailability": "released",
+      "isAvailable": true,
+      "folderName": "Akira (1988)",
+      "runtime": 124,
+      "cleanTitle": "akira",
+      "imdbId": "tt0094625",
+      "tmdbId": 149,
+      "titleSlug": "akira-149",
+      "rootFolderPath": "/media/movies",
+      "genres": ["Animation", "Science Fiction", "Action"],
+      "tags": [],
+      "added": "2024-05-02T20:15:00Z",
+      "movieFile": {
+        "id": 301,
+        "movieId": 77,
+        "relativePath": "Akira (1988) Bluray-1080p.mkv",
+        "path": "/media/movies/Akira (1988)/Akira (1988) Bluray-1080p.mkv",
+        "size": 12450000000,
+        "dateAdded": "2024-05-02T20:20:00Z",
+        "sceneName": "Akira.1988.1080p.BluRay.x264",
+        "languages": [{ "id": 8, "name": "Japanese" }],
+        "mediaInfo": {
+          "audioBitrate": 1509000,
+          "audioChannels": 5.1,
+          "audioCodec": "DTS",
+          "audioLanguages": "jpn/eng",
+          "audioStreamCount": 2,
+          "videoBitDepth": 8,
+          "videoBitrate": 11000000,
+          "videoCodec": "x264",
+          "videoFps": 23.976,
+          "resolution": "1920x1080",
+          "runTime": "2:04:00",
+          "scanType": "Progressive",
+          "subtitles": "eng/por/eng",
+          "audioStreams": [
+            { "language": "jpn", "codec": "DTS", "channels": 5.1 },
+            { "language": "eng", "codec": "AC3", "channels": 2.0 }
+          ],
+          "subtitleStreams": [
+            { "language": "eng", "format": "UTF-8", "forced": false, "hearingImpaired": false },
+            { "language": "por", "format": "UTF-8", "forced": false, "hearingImpaired": false },
+            { "language": "eng", "format": "PGS", "forced": true, "hearingImpaired": false }
+          ]
+        }
+      }
+    },
+    {
+      "id": 88,
+      "title": "Spirited Away",
+      "originalTitle": "千と千尋の神隠し",
+      "originalLanguage": { "id": 8, "name": "Japanese" },
+      "sortTitle": "spirited away",
+      "year": 2001,
+      "path": "/media/movies/Spirited Away (2001)",
+      "hasFile": true,
+      "movieFileId": 302,
+      "imdbId": "tt0245429",
+      "tmdbId": 129,
+      "added": "2024-06-15T12:00:00Z",
+      "movieFile": {
+        "id": 302,
+        "movieId": 88,
+        "relativePath": "Spirited.Away.2001.mkv",
+        "languages": [{ "id": 1, "name": "English" }],
+        "mediaInfo": {
+          "audioLanguages": "English",
+          "subtitles": "English/French/und"
+        }
+      }
+    },
+    {
+      "id": 99,
+      "title": "Upcoming Film",
+      "originalLanguage": { "id": 8, "name": "Japanese" },
+      "year": 2026,
+      "path": "/media/movies/Upcoming Film (2026)",
+      "hasFile": false,
+      "movieFileId": 0,
+      "imdbId": null,
+      "tmdbId": 999999,
+      "movieFile": null,
+      "added": "2026-01-01T00:00:00Z"
+    }
+  ]
+}

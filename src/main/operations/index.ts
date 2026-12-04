@@ -3,6 +3,8 @@ import type { BatchService } from '../batch/batch-service'
 import type { IntegrationsService } from '../integrations/integrations.service'
 import type { BazarrClient } from '../integrations/bazarr-client'
 import type { JellyfinClient } from '../integrations/jellyfin-client'
+import type { RadarrClient } from '../integrations/radarr-client'
+import type { SonarrClient } from '../integrations/sonarr-client'
 import type { JobManager } from '../jobs/job-manager'
 import type { FreeQuota } from '../llm/free-quota'
 import type { ModelCatalog } from '../llm/model-catalog'
@@ -51,6 +53,8 @@ export interface OperationDependencies {
   integrations: IntegrationsService
   jellyfin: JellyfinClient
   bazarr: Pick<BazarrClient, 'testConnection' | 'readEmbeddedSubsSetting'>
+  sonarr: Pick<SonarrClient, 'testConnection' | 'listRootFolders'>
+  radarr: Pick<RadarrClient, 'testConnection' | 'listRootFolders'>
   postJobLastAttempt: (id: IntegrationId) => IntegrationNotifyAttempt | null
   onIntegrationChanged?: (id: IntegrationId) => void
   presets: PresetService

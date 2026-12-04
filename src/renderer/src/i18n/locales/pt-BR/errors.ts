@@ -85,6 +85,28 @@ export const errors: LocaleShape<typeof en> = {
     'Não foi possível acessar o servidor Bazarr. Confira a URL e se ele está no ar.',
   BAZARR_TIMEOUT: 'A Bazarr demorou demais para responder. Confira o servidor e tente de novo.',
   BAZARR_HTTP: 'A Bazarr respondeu com um erro inesperado. Os detalhes estão nos logs.',
+  SONARR_DISABLED:
+    'A integração com o Sonarr está desligada. Ative em Configurações → Integrações.',
+  SONARR_UNCONFIGURED:
+    'Adicione a URL do servidor e a chave de API do Sonarr em Configurações → Integrações.',
+  SONARR_AUTH: 'O Sonarr recusou a chave de API. Confira em Configurações → Integrações.',
+  SONARR_UNREACHABLE:
+    'Não foi possível acessar o servidor Sonarr. Confira a URL e se ele está no ar.',
+  SONARR_TIMEOUT: 'O Sonarr demorou demais para responder. Confira o servidor e tente de novo.',
+  SONARR_UNSUPPORTED_VERSION:
+    'O Sonarr precisa estar na versão 3 ou superior (API v3). Atualize o Sonarr e tente de novo.',
+  SONARR_HTTP: 'O Sonarr respondeu com um erro inesperado. Os detalhes estão nos logs.',
+  RADARR_DISABLED:
+    'A integração com o Radarr está desligada. Ative em Configurações → Integrações.',
+  RADARR_UNCONFIGURED:
+    'Adicione a URL do servidor e a chave de API do Radarr em Configurações → Integrações.',
+  RADARR_AUTH: 'O Radarr recusou a chave de API. Confira em Configurações → Integrações.',
+  RADARR_UNREACHABLE:
+    'Não foi possível acessar o servidor Radarr. Confira a URL e se ele está no ar.',
+  RADARR_TIMEOUT: 'O Radarr demorou demais para responder. Confira o servidor e tente de novo.',
+  RADARR_UNSUPPORTED_VERSION:
+    'O Radarr precisa estar na versão 3 ou superior (API v3). Atualize o Radarr e tente de novo.',
+  RADARR_HTTP: 'O Radarr respondeu com um erro inesperado. Os detalhes estão nos logs.',
   URL_NOT_ALLOWED: 'Este link não pode ser aberto pelo BakaSub.',
   UPDATE_UNSUPPORTED:
     'Atualizações só são instaladas no AppImage ou no instalador do Windows. Baixe a nova versão na página de download.',

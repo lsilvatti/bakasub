@@ -1,0 +1,203 @@
+{
+  "systemStatus": {
+    "appName": "Sonarr",
+    "instanceName": "Sonarr",
+    "version": "4.0.9.2244",
+    "buildTime": "2024-09-01T12:00:00Z",
+    "isDebug": false,
+    "isProduction": true,
+    "isAdmin": true,
+    "isUserInteractive": false,
+    "startupPath": "/app/sonarr/bin",
+    "appData": "/config",
+    "osName": "debian",
+    "osVersion": "12",
+    "isNetCore": true,
+    "isLinux": true,
+    "isOsx": false,
+    "isWindows": false,
+    "isDocker": true,
+    "mode": "console",
+    "branch": "main",
+    "authentication": "forms",
+    "sqliteVersion": "3.45.3",
+    "migrationVersion": 212,
+    "urlBase": "",
+    "runtimeVersion": "6.0.33",
+    "runtimeName": "netcore",
+    "startTime": "2026-11-01T08:00:00Z",
+    "packageVersion": "4.0.9.2244-ls250",
+    "packageAuthor": "[linuxserver.io](https://linuxserver.io)",
+    "packageUpdateMechanism": "docker"
+  },
+  "rootFolders": [
+    {
+      "id": 1,
+      "path": "/media/anime",
+      "accessible": true,
+      "freeSpace": 154238521344,
+      "unmappedFolders": []
+    },
+    {
+      "id": 2,
+      "path": "/media/tv",
+      "accessible": true,
+      "freeSpace": 98765432100,
+      "unmappedFolders": []
+    }
+  ],
+  "series": [
+    {
+      "id": 12,
+      "title": "Frieren: Beyond Journey's End",
+      "alternateTitles": [{ "title": "Sousou no Frieren", "seasonNumber": -1 }],
+      "sortTitle": "frieren beyond journeys end",
+      "status": "continuing",
+      "ended": false,
+      "overview": "An elf mage embarks on a journey to understand humanity.",
+      "network": "Nippon TV",
+      "airTime": "23:00",
+      "images": [
+        {
+          "coverType": "poster",
+          "url": "/MediaCover/12/poster.jpg",
+          "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/424536/posters/example.jpg"
+        }
+      ],
+      "originalLanguage": { "id": 8, "name": "Japanese" },
+      "seasons": [{ "seasonNumber": 1, "monitored": true }],
+      "year": 2023,
+      "path": "/media/anime/Frieren Beyond Journey's End (2023)",
+      "qualityProfileId": 4,
+      "seasonFolder": true,
+      "monitored": true,
+      "useSceneNumbering": false,
+      "runtime": 24,
+      "tvdbId": 424536,
+      "tvRageId": 0,
+      "tvMazeId": 68186,
+      "tmdbId": 209867,
+      "firstAired": "2023-09-29T00:00:00Z",
+      "seriesType": "anime",
+      "cleanTitle": "frierenbeyondjourneysend",
+      "imdbId": "tt22248376",
+      "titleSlug": "frieren-beyond-journeys-end",
+      "rootFolderPath": "/media/anime",
+      "genres": ["Animation", "Adventure", "Fantasy"],
+      "tags": [],
+      "added": "2024-02-10T18:30:00Z",
+      "ratings": { "votes": 1200, "value": 9.1 },
+      "statistics": {
+        "seasonCount": 1,
+        "episodeFileCount": 28,
+        "episodeCount": 28,
+        "totalEpisodeCount": 28,
+        "sizeOnDisk": 34000000000,
+        "percentOfEpisodes": 100
+      }
+    },
+    {
+      "id": 25,
+      "title": "Sample Drama Series",
+      "sortTitle": "sample drama series",
+      "status": "ended",
+      "ended": true,
+      "overview": "Anonymized series without TMDB mapping in Sonarr.",
+      "originalLanguage": { "id": 1, "name": "English" },
+      "year": 2019,
+      "path": "/media/tv/Sample Drama Series (2019)",
+      "qualityProfileId": 1,
+      "seasonFolder": true,
+      "monitored": true,
+      "tvdbId": 998877,
+      "tvRageId": 0,
+      "tvMazeId": 0,
+      "tmdbId": 0,
+      "seriesType": "standard",
+      "cleanTitle": "sampledramaseries",
+      "imdbId": null,
+      "titleSlug": "sample-drama-series",
+      "rootFolderPath": "/media/tv",
+      "added": "2023-06-01T10:00:00Z"
+    }
+  ],
+  "episodes": [
+    {
+      "id": 501,
+      "seriesId": 12,
+      "tvdbId": 9800001,
+      "episodeFileId": 101,
+      "seasonNumber": 1,
+      "episodeNumber": 1,
+      "title": "The Journey's End",
+      "airDate": "2023-09-29",
+      "airDateUtc": "2023-09-29T14:00:00Z",
+      "runtime": 25,
+      "overview": "After a ten-year quest, the party disbands.",
+      "hasFile": true,
+      "monitored": true,
+      "absoluteEpisodeNumber": 1,
+      "unverifiedSceneNumbering": false
+    },
+    {
+      "id": 502,
+      "seriesId": 12,
+      "tvdbId": 9800002,
+      "episodeFileId": 0,
+      "seasonNumber": 1,
+      "episodeNumber": 2,
+      "title": "It Didn't Have to Be Magic...",
+      "airDate": "2023-09-29",
+      "airDateUtc": "2023-09-29T14:30:00Z",
+      "runtime": 25,
+      "overview": null,
+      "hasFile": false,
+      "monitored": true,
+      "absoluteEpisodeNumber": 2,
+      "unverifiedSceneNumbering": false
+    }
+  ],
+  "episodeFiles": [
+    {
+      "id": 101,
+      "seriesId": 12,
+      "seasonNumber": 1,
+      "relativePath": "Season 01/Frieren - S01E01 - The Journey's End.mkv",
+      "path": "/media/anime/Frieren Beyond Journey's End (2023)/Season 01/Frieren - S01E01 - The Journey's End.mkv",
+      "size": 1450000000,
+      "dateAdded": "2024-02-10T18:35:00Z",
+      "sceneName": "Frieren.S01E01.1080p.WEB-DL",
+      "languages": [{ "id": 8, "name": "Japanese" }],
+      "mediaInfo": {
+        "audioBitrate": 256000,
+        "audioChannels": 2,
+        "audioCodec": "AAC",
+        "audioLanguages": "jpn/eng",
+        "audioStreamCount": 2,
+        "videoBitDepth": 10,
+        "videoBitrate": 6000000,
+        "videoCodec": "x265",
+        "videoFps": 23.976,
+        "resolution": "1920x1080",
+        "runTime": "00:25:10",
+        "scanType": "Progressive",
+        "subtitles": "eng/por/spa"
+      },
+      "qualityCutoffNotMet": false
+    },
+    {
+      "id": 102,
+      "seriesId": 12,
+      "seasonNumber": 1,
+      "relativePath": "Season 01/Frieren - S01E03.mkv",
+      "path": "/media/anime/Frieren Beyond Journey's End (2023)/Season 01/Frieren - S01E03.mkv",
+      "size": 1200000000,
+      "dateAdded": "2024-02-11T10:00:00Z",
+      "languages": [{ "id": 1, "name": "English" }],
+      "mediaInfo": {
+        "audioLanguages": "Japanese",
+        "subtitles": "English/Portuguese (Brazil)/und"
+      }
+    }
+  ]
+}

@@ -6,6 +6,8 @@ import { openTestDatabase } from '../database/test-db'
 import { IntegrationsService } from '../integrations/integrations.service'
 import { BazarrError, type BazarrClient } from '../integrations/bazarr-client'
 import { JellyfinError, type JellyfinClient } from '../integrations/jellyfin-client'
+import { RadarrError, type RadarrClient } from '../integrations/radarr-client'
+import { SonarrError, type SonarrClient } from '../integrations/sonarr-client'
 import { SecretVault } from '../settings/secret-vault'
 import { SettingsService } from '../settings/settings.service'
 import { integrationOperations } from './integrations.operations'
@@ -27,6 +29,14 @@ let bazarr: {
   testConnection: ReturnType<typeof vi.fn>
   readEmbeddedSubsSetting: ReturnType<typeof vi.fn>
 }
+let sonarr: {
+  testConnection: ReturnType<typeof vi.fn>
+  listRootFolders: ReturnType<typeof vi.fn>
+}
+let radarr: {
+  testConnection: ReturnType<typeof vi.fn>
+  listRootFolders: ReturnType<typeof vi.fn>
+}
 let onIntegrationChanged: ReturnType<typeof vi.fn<(id: IntegrationId) => void>>
 
 let lastAttemptMock: ReturnType<
@@ -47,6 +57,14 @@ beforeEach(async () => {
     testConnection: vi.fn(),
     readEmbeddedSubsSetting: vi.fn()
   }
+  sonarr = {
+    testConnection: vi.fn(),
+    listRootFolders: vi.fn()
+  }
+  radarr = {
+    testConnection: vi.fn(),
+    listRootFolders: vi.fn()
+  }
   onIntegrationChanged = vi.fn<(id: IntegrationId) => void>()
   lastAttemptMock = vi
     .fn<(id: IntegrationId) => IntegrationNotifyAttempt | null>()
@@ -56,6 +74,8 @@ beforeEach(async () => {
       integrations: service,
       jellyfin: jellyfin as unknown as JellyfinClient,
       bazarr: bazarr as unknown as BazarrClient,
+      sonarr: sonarr as unknown as SonarrClient,
+      radarr: radarr as unknown as RadarrClient,
       postJobLastAttempt: (id) => lastAttemptMock(id),
       onIntegrationChanged
     })
@@ -277,6 +297,82 @@ describe('integrationOperations', () => {
       bazarr.testConnection.mockRejectedValueOnce(err)
       const res = await runOperation(
         registry.find('integrations:bazarr-test')!,
+        undefined,
+        ctx,
+        log
+      )
+      expect(res).toMatchObject({ ok: false, error: { code: expectedCode } })
+    }
+  })
+
+  it('exposes integrations:sonarr-test, sonarr-folders, radarr-test, radarr-folders and maps errors', async () => {
+    sonarr.testConnection.mockResolvedValue({ appName: 'Sonarr', version: '4.0.9.2244' })
+    sonarr.listRootFolders.mockResolvedValue([
+      { id: 1, path: '/tv', accessible: true, freeSpace: 1000 }
+    ])
+    radarr.testConnection.mockResolvedValue({ appName: 'Radarr', version: '5.14.0.9383' })
+    radarr.listRootFolders.mockResolvedValue([
+      { id: 1, path: '/movies', accessible: true, freeSpace: 2000 }
+    ])
+
+    expect(
+      await runOperation(
+        registry.find('integrations:sonarr-test')!,
+        { url: 'http://draft:8989/', apiKey: 'sn_draft_123' },
+        ctx,
+        log
+      )
+    ).toEqual({ ok: true, data: { appName: 'Sonarr', version: '4.0.9.2244' } })
+    expect(sonarr.testConnection).toHaveBeenLastCalledWith({
+      url: 'http://draft:8989',
+      apiKey: 'sn_draft_123'
+    })
+
+    expect(
+      await runOperation(registry.find('integrations:sonarr-folders')!, undefined, ctx, log)
+    ).toEqual({ ok: true, data: [{ id: 1, path: '/tv', accessible: true, freeSpace: 1000 }] })
+
+    expect(
+      await runOperation(registry.find('integrations:radarr-test')!, undefined, ctx, log)
+    ).toEqual({ ok: true, data: { appName: 'Radarr', version: '5.14.0.9383' } })
+
+    expect(
+      await runOperation(registry.find('integrations:radarr-folders')!, undefined, ctx, log)
+    ).toEqual({ ok: true, data: [{ id: 1, path: '/movies', accessible: true, freeSpace: 2000 }] })
+
+    const sonarrCases: Array<[SonarrError, string]> = [
+      [new SonarrError('DISABLED', 'off'), 'SONARR_DISABLED'],
+      [new SonarrError('UNCONFIGURED', 'missing'), 'SONARR_UNCONFIGURED'],
+      [new SonarrError('UNAUTHORIZED', 'bad key', { status: 401 }), 'SONARR_AUTH'],
+      [new SonarrError('UNREACHABLE', 'down'), 'SONARR_UNREACHABLE'],
+      [new SonarrError('TIMEOUT', 'slow'), 'SONARR_TIMEOUT'],
+      [new SonarrError('UNSUPPORTED_VERSION', 'old'), 'SONARR_UNSUPPORTED_VERSION'],
+      [new SonarrError('HTTP_502', 'bad gateway', { status: 502 }), 'SONARR_HTTP']
+    ]
+    for (const [err, expectedCode] of sonarrCases) {
+      sonarr.testConnection.mockRejectedValueOnce(err)
+      const res = await runOperation(
+        registry.find('integrations:sonarr-test')!,
+        undefined,
+        ctx,
+        log
+      )
+      expect(res).toMatchObject({ ok: false, error: { code: expectedCode } })
+    }
+
+    const radarrCases: Array<[RadarrError, string]> = [
+      [new RadarrError('DISABLED', 'off'), 'RADARR_DISABLED'],
+      [new RadarrError('UNCONFIGURED', 'missing'), 'RADARR_UNCONFIGURED'],
+      [new RadarrError('UNAUTHORIZED', 'bad key', { status: 401 }), 'RADARR_AUTH'],
+      [new RadarrError('UNREACHABLE', 'down'), 'RADARR_UNREACHABLE'],
+      [new RadarrError('TIMEOUT', 'slow'), 'RADARR_TIMEOUT'],
+      [new RadarrError('UNSUPPORTED_VERSION', 'old'), 'RADARR_UNSUPPORTED_VERSION'],
+      [new RadarrError('HTTP_502', 'bad gateway', { status: 502 }), 'RADARR_HTTP']
+    ]
+    for (const [err, expectedCode] of radarrCases) {
+      radarr.testConnection.mockRejectedValueOnce(err)
+      const res = await runOperation(
+        registry.find('integrations:radarr-test')!,
         undefined,
         ctx,
         log

@@ -8,6 +8,8 @@ import { IntegrationsService } from '../integrations/integrations.service'
 import { BazarrClient } from '../integrations/bazarr-client'
 import { BazarrLibraryIndex } from '../integrations/bazarr-library'
 import { JellyfinClient } from '../integrations/jellyfin-client'
+import { RadarrClient } from '../integrations/radarr-client'
+import { SonarrClient } from '../integrations/sonarr-client'
 import {
   createBazarrPostJobNotifier,
   createJellyfinPostJobNotifier,
@@ -69,6 +71,8 @@ export interface AppCore {
   integrations: IntegrationsService
   jellyfin: JellyfinClient
   bazarr: BazarrClient
+  sonarr: SonarrClient
+  radarr: RadarrClient
   postJob: PostJobSubscription
   subtitleSources: ReturnType<typeof createSubtitleSourceModule>
   mediaContext: ReturnType<typeof createMediaContextModule>
@@ -188,6 +192,16 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     getApiKey: () => integrations.getApiKey('bazarr'),
     log: logger.http
   })
+  const sonarr = new SonarrClient({
+    getConfig: () => integrations.getConfig('sonarr'),
+    getApiKey: () => integrations.getApiKey('sonarr'),
+    log: logger.http
+  })
+  const radarr = new RadarrClient({
+    getConfig: () => integrations.getConfig('radarr'),
+    getApiKey: () => integrations.getApiKey('radarr'),
+    log: logger.http
+  })
   const bazarrLibrary = new BazarrLibraryIndex(bazarr)
   const bazarrNotifier = createBazarrPostJobNotifier({
     integrations,
@@ -210,6 +224,8 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     integrations,
     jellyfin,
     bazarr,
+    sonarr,
+    radarr,
     postJob,
     subtitleSources,
     mediaContext,
@@ -232,9 +248,13 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
         integrations,
         jellyfin,
         bazarr,
+        sonarr,
+        radarr,
         postJobLastAttempt: (id) => postJob.getLastAttempt(id),
         onIntegrationChanged: (id) => {
           if (id === 'bazarr') bazarrLibrary.invalidate()
+          if (id === 'sonarr') sonarr.invalidate()
+          if (id === 'radarr') radarr.invalidate()
         },
         presets: jobModule.presets,
         jobs: jobModule.jobs,

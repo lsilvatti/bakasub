@@ -145,6 +145,8 @@ export const integrationTestInputSchema = z
 
 export const jellyfinTestInputSchema = integrationTestInputSchema
 export const bazarrTestInputSchema = integrationTestInputSchema
+export const sonarrTestInputSchema = integrationTestInputSchema
+export const radarrTestInputSchema = integrationTestInputSchema
 
 export const DEFAULT_INTEGRATION_CONFIG: IntegrationConfig = {
   enabled: false,

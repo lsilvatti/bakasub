@@ -39,7 +39,7 @@ src/
     memory/        Job Memory: context hash and cache service
     media-context/ TMDB media context: client, cache, artwork protocol
     subtitle-sources/ OpenSubtitles: client, session, movie hash, search and cached download
-    integrations/  media server integrations: config + vault, path mapping, Jellyfin and Bazarr clients, post-job coalescer
+    integrations/  media server integrations: config + vault, path mapping, Jellyfin, Bazarr, Sonarr and Radarr clients, post-job coalescer
     media/         mkvtoolnix and ffmpeg facades (probe/extract/mux), languages, output naming, path guard
     jobs/          job queue, runner, steps (probe/extract/translate/validate/write/mux), job specs
     batch/         batch planning (scan, probe, track selection) and batch service

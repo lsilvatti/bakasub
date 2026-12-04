@@ -6,7 +6,9 @@ import {
   bazarrTestInputSchema,
   integrationIdSchema,
   integrationSetInputSchema,
-  jellyfinTestInputSchema
+  jellyfinTestInputSchema,
+  radarrTestInputSchema,
+  sonarrTestInputSchema
 } from '../integrations/integration-schema'
 import type { IntegrationsService } from '../integrations/integrations.service'
 import {
@@ -14,6 +16,8 @@ import {
   JellyfinError,
   type JellyfinClient
 } from '../integrations/jellyfin-client'
+import { radarrAppErrorCode, RadarrError, type RadarrClient } from '../integrations/radarr-client'
+import { sonarrAppErrorCode, SonarrError, type SonarrClient } from '../integrations/sonarr-client'
 import { redactor } from '../logging/secrets'
 import { defineOperation, type AnyOperation } from './operation'
 
@@ -25,6 +29,14 @@ function mapJellyfinError(err: unknown): AppError | null {
 
 function mapBazarrError(err: unknown): AppError | null {
   return err instanceof BazarrError ? new AppError(bazarrAppErrorCode(err), err.message) : null
+}
+
+function mapSonarrError(err: unknown): AppError | null {
+  return err instanceof SonarrError ? new AppError(sonarrAppErrorCode(err), err.message) : null
+}
+
+function mapRadarrError(err: unknown): AppError | null {
+  return err instanceof RadarrError ? new AppError(radarrAppErrorCode(err), err.message) : null
 }
 
 async function withIntegrationErrors<T>(
@@ -44,6 +56,8 @@ export function integrationOperations(deps: {
   integrations: IntegrationsService
   jellyfin: Pick<JellyfinClient, 'testConnection' | 'listLibraryFolders' | 'refreshAllLibraries'>
   bazarr: Pick<BazarrClient, 'testConnection' | 'readEmbeddedSubsSetting'>
+  sonarr: Pick<SonarrClient, 'testConnection' | 'listRootFolders'>
+  radarr: Pick<RadarrClient, 'testConnection' | 'listRootFolders'>
   postJobLastAttempt?: (id: IntegrationId) => IntegrationNotifyAttempt | null
   onIntegrationChanged?: (id: IntegrationId) => void
 }): AnyOperation[] {
@@ -104,6 +118,38 @@ export function integrationOperations(deps: {
               : deps.bazarr.readEmbeddedSubsSetting()
           ).catch(() => 'unknown' as const)
           return { version, embeddedSubs }
+        })
+    }),
+    defineOperation('integrations:sonarr-test', {
+      input: sonarrTestInputSchema,
+      handle: (input) =>
+        withIntegrationErrors(mapSonarrError, () => {
+          if (input?.apiKey) redactor.add(input.apiKey)
+          return input ? deps.sonarr.testConnection(input) : deps.sonarr.testConnection()
+        })
+    }),
+    defineOperation('integrations:sonarr-folders', {
+      input: sonarrTestInputSchema,
+      handle: (input) =>
+        withIntegrationErrors(mapSonarrError, () => {
+          if (input?.apiKey) redactor.add(input.apiKey)
+          return input ? deps.sonarr.listRootFolders(input) : deps.sonarr.listRootFolders()
+        })
+    }),
+    defineOperation('integrations:radarr-test', {
+      input: radarrTestInputSchema,
+      handle: (input) =>
+        withIntegrationErrors(mapRadarrError, () => {
+          if (input?.apiKey) redactor.add(input.apiKey)
+          return input ? deps.radarr.testConnection(input) : deps.radarr.testConnection()
+        })
+    }),
+    defineOperation('integrations:radarr-folders', {
+      input: radarrTestInputSchema,
+      handle: (input) =>
+        withIntegrationErrors(mapRadarrError, () => {
+          if (input?.apiKey) redactor.add(input.apiKey)
+          return input ? deps.radarr.listRootFolders(input) : deps.radarr.listRootFolders()
         })
     }),
     defineOperation('integrations:last-attempt', {
