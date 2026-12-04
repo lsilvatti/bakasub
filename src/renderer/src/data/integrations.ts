@@ -34,9 +34,11 @@ function removeRemoteStatusQueries(qc: ReturnType<typeof useQueryClient>, id: In
   } else if (id === 'sonarr') {
     qc.removeQueries({ queryKey: qk.integrations.sonarrFolders() })
     qc.removeQueries({ queryKey: qk.integrations.sonarrTags() })
+    qc.removeQueries({ queryKey: qk.library.sonarr() })
   } else if (id === 'radarr') {
     qc.removeQueries({ queryKey: qk.integrations.radarrFolders() })
     qc.removeQueries({ queryKey: qk.integrations.radarrTags() })
+    qc.removeQueries({ queryKey: qk.library.radarr() })
   }
 }
 
@@ -59,6 +61,10 @@ export function useSetIntegration(
       const keyChanged = typeof patch.apiKey === 'string' || patch.apiKey === null
       if (!next.enabled || !next.hasKey || !next.url || urlChanged || keyChanged) {
         removeRemoteStatusQueries(qc, id)
+      } else if (id === 'sonarr') {
+        void qc.invalidateQueries({ queryKey: qk.library.sonarr() })
+      } else if (id === 'radarr') {
+        void qc.invalidateQueries({ queryKey: qk.library.radarr() })
       }
     }
   })

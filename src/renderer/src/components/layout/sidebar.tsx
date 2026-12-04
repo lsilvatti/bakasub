@@ -2,10 +2,11 @@ import { useSyncExternalStore } from 'react'
 import { Link } from '@tanstack/react-router'
 import { LogOut } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { NAV } from '@renderer/app/pages'
+import { NAV, type PageKey } from '@renderer/app/pages'
 import logo from '@renderer/assets/logo.svg'
 import { Button } from '@renderer/components/ui/button'
 import { updatePending, useAppUpdateStatus } from '@renderer/data/app'
+import { useIntegration } from '@renderer/data/integrations'
 import { matchesFilter, useJobs } from '@renderer/data/jobs'
 import { isWebApp } from '@renderer/lib/runtime'
 import { cn } from '@renderer/lib/utils'
@@ -18,7 +19,15 @@ export function Sidebar(): React.JSX.Element {
   // The queue counter is what needs the person (confirm, failed, interrupted), not what is busy.
   const needsYou = (useJobs().data ?? []).filter((j) => matchesFilter(j, 'attention')).length
   const updateReady = updatePending(useAppUpdateStatus().data)
+  const sonarrEnabled = Boolean(useIntegration('sonarr').data?.enabled)
+  const radarrEnabled = Boolean(useIntegration('radarr').data?.enabled)
   const main = NAV.find((n) => n.group === 'main')!
+
+  const isNavVisible = (page: Exclude<PageKey, 'logs'>): boolean => {
+    if (page === 'series') return sonarrEnabled
+    if (page === 'movies') return radarrEnabled
+    return true
+  }
 
   return (
     // Floats over the artwork: inset from the window edges, ~90% opaque so the nav stays legible.
@@ -57,44 +66,48 @@ export function Sidebar(): React.JSX.Element {
           )}
         </Link>
 
-        {(['work', 'manage'] as const).map((group) => (
-          <div key={group} className="grid gap-1">
-            <p className="px-2.5 pb-1 text-xs font-medium text-muted-foreground">
-              {t(`nav.${group}`)}
-            </p>
-            {NAV.filter((n) => n.group === group).map(({ page, icon: Icon }) => (
-              <Link
-                key={page}
-                to={`/${page}`}
-                className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                activeProps={{
-                  className:
-                    'bg-primary-soft font-medium text-primary hover:bg-primary-soft hover:text-primary'
-                }}
-              >
-                <Icon className="size-4" aria-hidden />
-                <span className="flex-1">{t(`nav.${page}`)}</span>
-                {page === 'settings' && updateReady && (
-                  <span
-                    role="img"
-                    aria-label={t('status.update')}
-                    title={t('status.update')}
-                    className="size-2 rounded-full bg-primary"
-                  />
-                )}
-                {page === 'queue' && needsYou > 0 && (
-                  <span
-                    title={t('nav.needsYou', { count: needsYou })}
-                    aria-label={t('nav.needsYou', { count: needsYou })}
-                    className="rounded-md bg-warning/20 px-1.5 text-[11px] text-warning tabular-nums"
-                  >
-                    {needsYou}
-                  </span>
-                )}
-              </Link>
-            ))}
-          </div>
-        ))}
+        {(['library', 'work', 'manage'] as const).map((group) => {
+          const items = NAV.filter((n) => n.group === group && isNavVisible(n.page))
+          if (items.length === 0) return null
+          return (
+            <div key={group} className="grid gap-1">
+              <p className="px-2.5 pb-1 text-xs font-medium text-muted-foreground">
+                {t(`nav.${group}`)}
+              </p>
+              {items.map(({ page, icon: Icon }) => (
+                <Link
+                  key={page}
+                  to={`/${page}`}
+                  className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  activeProps={{
+                    className:
+                      'bg-primary-soft font-medium text-primary hover:bg-primary-soft hover:text-primary'
+                  }}
+                >
+                  <Icon className="size-4" aria-hidden />
+                  <span className="flex-1">{t(`nav.${page}`)}</span>
+                  {page === 'settings' && updateReady && (
+                    <span
+                      role="img"
+                      aria-label={t('status.update')}
+                      title={t('status.update')}
+                      className="size-2 rounded-full bg-primary"
+                    />
+                  )}
+                  {page === 'queue' && needsYou > 0 && (
+                    <span
+                      title={t('nav.needsYou', { count: needsYou })}
+                      aria-label={t('nav.needsYou', { count: needsYou })}
+                      className="rounded-md bg-warning/20 px-1.5 text-[11px] text-warning tabular-nums"
+                    >
+                      {needsYou}
+                    </span>
+                  )}
+                </Link>
+              ))}
+            </div>
+          )
+        })}
       </nav>
       {isWebApp() && signOut ? (
         <div className="mt-auto px-2.5 pt-4 pb-2.5">

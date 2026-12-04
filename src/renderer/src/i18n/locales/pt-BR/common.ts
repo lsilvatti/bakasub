@@ -4,9 +4,12 @@ import type { common as en } from '../en/common'
 export const common: LocaleShape<typeof en> = {
   appName: 'BakaSub',
   nav: {
+    library: 'Biblioteca',
     work: 'Trabalho',
     manage: 'Gerenciar',
     translate: 'Traduzir',
+    series: 'Séries',
+    movies: 'Filmes',
     extract: 'Extrair',
     mux: 'Mux',
     queue: 'Fila',
@@ -31,6 +34,8 @@ export const common: LocaleShape<typeof en> = {
   },
   pages: {
     translate: { title: 'Traduzir um arquivo' },
+    series: { title: 'Séries' },
+    movies: { title: 'Filmes' },
     extract: { title: 'Extrair legendas' },
     mux: { title: 'Adicionar legendas a um vídeo' },
     queue: { title: 'Fila' },
@@ -1782,5 +1787,62 @@ export const common: LocaleShape<typeof en> = {
       wrongCurrentPassword: 'Senha incorreta. Digite a que você usa para entrar.'
     },
     logout: 'Sair'
+  },
+  library: {
+    controls: {
+      refresh: 'Atualizar',
+      refreshing: 'Atualizando…',
+      searchPlaceholder: 'Buscar por título…',
+      searchLabel: 'Buscar por título',
+      clearSearch: 'Limpar busca',
+      targetLangLabel: 'Idioma alvo',
+      targetLangDefault: 'Idioma alvo: Padrão',
+      targetLangValue: 'Idioma alvo: {{lang}}',
+      sortBy: 'Ordenar por',
+      sortTitle: 'Título',
+      sortAdded: 'Adicionado',
+      sortYear: 'Ano',
+      sortAsc: 'Ordem crescente',
+      sortDesc: 'Ordem decrescente',
+      clearFilters: 'Limpar filtros',
+      openSettings: 'Configurações → Integrações',
+      computing: 'Calculando…',
+      computingFooter: 'Calculando cobertura: {{done, number}}/{{total, number}}'
+    },
+    job: {
+      running: 'Traduzindo',
+      queued: 'Na fila'
+    },
+    series: {
+      count_one: '{{count, number}} série',
+      count_other: '{{count, number}} séries',
+      filteredCount: '{{shown, number}} de {{total, number}}',
+      incomplete: 'Incompletas',
+      incompleteHint: 'Cobertura abaixo de 100%',
+      footer: 'Selecione uma série para ver os episódios e gerar legendas.',
+      cols: {
+        title: 'Título',
+        year: 'Ano',
+        originalLang: 'Idioma original',
+        status: 'Status',
+        targetLang: 'Idioma alvo',
+        coverage: 'Cobertura'
+      },
+      status: {
+        continuing: 'Em exibição',
+        ended: 'Encerrada',
+        upcoming: 'Em breve',
+        deleted: 'Removida'
+      },
+      coverageError: 'Erro',
+      disabledTitle: 'Sonarr desligado',
+      disabledBody: 'Ative o Sonarr em Configurações → Integrações para ver suas séries.',
+      errorTitle: 'Não foi possível conectar ao Sonarr',
+      emptyTitle: 'Nenhuma série no Sonarr',
+      emptyBody: 'As séries cadastradas no Sonarr aparecem aqui com a cobertura de legendas.',
+      noMatchTitle: 'Nenhuma série encontrada',
+      noMatchBody: 'Nenhuma série corresponde à busca ou ao filtro ativo.',
+      loading: 'Carregando séries do Sonarr…'
+    }
   }
 }

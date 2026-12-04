@@ -13,7 +13,7 @@ import { AppShell } from '@renderer/components/layout/app-shell'
 import { apiKeyStatusQuery, isOnboarded, settingsQuery } from '@renderer/data/settings'
 import { PlaceholderPage } from '@renderer/pages/placeholder-page'
 import { PAGES } from './pages'
-import { SCREENS, WelcomeScreen } from './screens'
+import { SCREENS, SeriesDetailScreen, WelcomeScreen } from './screens'
 
 export interface RouterContext {
   queryClient: QueryClient
@@ -76,13 +76,14 @@ const pageRoutes = PAGES.map((page) =>
   createRoute({
     getParentRoute: () => shellRoute,
     path: `/${page}`,
-    // `?job=` selects a job (queue, logs); `?tab=` opens a Settings tab; `?batch=` opens a
-    // batch on Translate. Others ignore them.
+    // `?job=` selects a job (queue, logs); `?tab=` and `?subtab=` open a Settings tab/subtab;
+    // `?batch=` opens a batch on Translate. Others ignore them.
     validateSearch: (
       search: Record<string, unknown>
-    ): { job?: string; tab?: string; batch?: string } => ({
+    ): { job?: string; tab?: string; subtab?: string; batch?: string } => ({
       ...(typeof search.job === 'string' ? { job: search.job } : {}),
       ...(typeof search.tab === 'string' ? { tab: search.tab } : {}),
+      ...(typeof search.subtab === 'string' ? { subtab: search.subtab } : {}),
       ...(typeof search.batch === 'string' ? { batch: search.batch } : {})
     }),
     component: (): React.JSX.Element => {
@@ -98,8 +99,18 @@ const pageRoutes = PAGES.map((page) =>
   })
 )
 
+const seriesDetailRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/series/$seriesId',
+  component: () => (
+    <Suspense fallback={null}>
+      <SeriesDetailScreen />
+    </Suspense>
+  )
+})
+
 const routeTree = rootRoute.addChildren([
-  shellRoute.addChildren([indexRoute, legacyLanguagesRoute, ...pageRoutes]),
+  shellRoute.addChildren([indexRoute, legacyLanguagesRoute, ...pageRoutes, seriesDetailRoute]),
   welcomeRoute
 ])
 

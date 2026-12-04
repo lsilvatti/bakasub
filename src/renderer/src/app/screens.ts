@@ -8,6 +8,7 @@ const page = <M>(load: () => Promise<M>, name: keyof M): LazyExoticComponent<Com
 /** Screens already built; the router shows a placeholder for the rest. */
 export const SCREENS: Partial<Record<PageKey, LazyExoticComponent<ComponentType>>> = {
   translate: page(() => import('@renderer/pages/translate/translate-entry'), 'TranslateEntry'),
+  series: page(() => import('@renderer/pages/library/series-page'), 'SeriesPage'),
   queue: page(() => import('@renderer/pages/queue/queue-page'), 'QueuePage'),
   settings: page(() => import('@renderer/pages/settings/settings-page'), 'SettingsPage'),
   models: page(() => import('@renderer/pages/models/models-page'), 'ModelsPage'),
@@ -16,6 +17,11 @@ export const SCREENS: Partial<Record<PageKey, LazyExoticComponent<ComponentType>
   mux: page(() => import('@renderer/pages/mux/mux-entry'), 'MuxEntry'),
   logs: page(() => import('@renderer/pages/logs/logs-page'), 'LogsPage')
 }
+
+export const SeriesDetailScreen = page(
+  () => import('@renderer/pages/library/series-detail-placeholder'),
+  'SeriesDetailPlaceholder'
+)
 
 export const WelcomeScreen = page(
   () => import('@renderer/pages/welcome/welcome-page'),

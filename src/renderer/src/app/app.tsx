@@ -5,6 +5,7 @@ import { I18nextProvider } from 'react-i18next'
 import { useAppUpdateEvents } from '@renderer/data/app'
 import { useIntegrationEvents } from '@renderer/data/integrations'
 import { useJobEvents } from '@renderer/data/jobs'
+import { useLibraryEvents } from '@renderer/data/library'
 import { useSidecarEvents } from '@renderer/data/sidecars'
 import { i18n } from '@renderer/i18n'
 import { useLanguageSync } from '@renderer/i18n/use-language-sync'
@@ -30,6 +31,7 @@ function EventBridge({
 }): null {
   useJobEvents(queryClient)
   useIntegrationEvents(queryClient)
+  useLibraryEvents(queryClient)
   useSidecarEvents(queryClient)
   useNavigationEvents(router)
   useAppUpdateEvents(queryClient)

@@ -1,9 +1,12 @@
 export const common = {
   appName: 'BakaSub',
   nav: {
+    library: 'Library',
     work: 'Work',
     manage: 'Manage',
     translate: 'Translate',
+    series: 'Series',
+    movies: 'Movies',
     extract: 'Extract',
     mux: 'Mux',
     queue: 'Queue',
@@ -28,6 +31,8 @@ export const common = {
   },
   pages: {
     translate: { title: 'Translate a file' },
+    series: { title: 'Series' },
+    movies: { title: 'Movies' },
     extract: { title: 'Extract subtitles' },
     mux: { title: 'Add subtitles to a video' },
     queue: { title: 'Queue' },
@@ -1776,5 +1781,62 @@ export const common = {
       wrongCurrentPassword: 'Wrong password. Enter the one you use to sign in.'
     },
     logout: 'Sign out'
+  },
+  library: {
+    controls: {
+      refresh: 'Refresh',
+      refreshing: 'Refreshing…',
+      searchPlaceholder: 'Search by title…',
+      searchLabel: 'Search by title',
+      clearSearch: 'Clear search',
+      targetLangLabel: 'Target language',
+      targetLangDefault: 'Target: Default',
+      targetLangValue: 'Target: {{lang}}',
+      sortBy: 'Sort by',
+      sortTitle: 'Title',
+      sortAdded: 'Added',
+      sortYear: 'Year',
+      sortAsc: 'Ascending',
+      sortDesc: 'Descending',
+      clearFilters: 'Clear filters',
+      openSettings: 'Settings → Integrations',
+      computing: 'Checking…',
+      computingFooter: 'Checking coverage: {{done, number}}/{{total, number}}'
+    },
+    job: {
+      running: 'Translating',
+      queued: 'Queued'
+    },
+    series: {
+      count_one: '{{count, number}} series',
+      count_other: '{{count, number}} series',
+      filteredCount: '{{shown, number}} of {{total, number}}',
+      incomplete: 'Incomplete',
+      incompleteHint: 'Coverage below 100%',
+      footer: 'Select a series to view episodes and create subtitles.',
+      cols: {
+        title: 'Title',
+        year: 'Year',
+        originalLang: 'Original language',
+        status: 'Status',
+        targetLang: 'Target language',
+        coverage: 'Coverage'
+      },
+      status: {
+        continuing: 'Continuing',
+        ended: 'Ended',
+        upcoming: 'Upcoming',
+        deleted: 'Removed'
+      },
+      coverageError: 'Error',
+      disabledTitle: 'Sonarr is off',
+      disabledBody: 'Enable Sonarr in Settings → Integrations to view your series.',
+      errorTitle: 'Could not reach Sonarr',
+      emptyTitle: 'No series in Sonarr',
+      emptyBody: 'Series added in Sonarr appear here with their subtitle coverage.',
+      noMatchTitle: 'No series match',
+      noMatchBody: 'No series match your search or active filter.',
+      loading: 'Loading series from Sonarr…'
+    }
   }
 }

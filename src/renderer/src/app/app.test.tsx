@@ -4,7 +4,7 @@ import { createMemoryHistory } from '@tanstack/react-router'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { Job, SidecarReport } from '@shared/ipc-contract'
+import type { IntegrationId, IntegrationState, Job, SidecarReport } from '@shared/ipc-contract'
 import { onboardedSettings } from '@renderer/test/fixtures'
 import { installFakeApi, ok, type FakeApi } from '@renderer/test/fake-api'
 import { App } from './app'
@@ -37,13 +37,27 @@ const report = (ready: boolean): SidecarReport => ({
   ready
 })
 
-function setup(path = '/', jobs: Job[] = []): FakeApi {
+const integration = (enabled: boolean): IntegrationState => ({
+  enabled,
+  url: enabled ? 'http://localhost:8989' : '',
+  pathMappings: [],
+  hasKey: enabled
+})
+
+function setup(
+  path = '/',
+  jobs: Job[] = [],
+  enabledIntegrations: Partial<Record<IntegrationId, boolean>> = {}
+): FakeApi {
   const fake = installFakeApi({
     jobs: { list: () => ok(jobs) },
     sidecars: { check: () => ok(report(true)) },
     settings: {
       apiKeyStatus: () => ok({ present: true, protection: 'os' as const }),
       get: () => ok(onboardedSettings)
+    },
+    integrations: {
+      get: (id) => ok(integration(Boolean(enabledIntegrations[id])))
     }
   })
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -146,5 +160,39 @@ describe('App shell', () => {
     expect(await within(bar).findByText(/1 needs confirmation/)).toBeTruthy()
     fake.emit('jobs:progress', { id: 'a', status: 'running', progress: { step: 'probe' } })
     expect(await within(bar).findByText(/1 running/)).toBeTruthy()
+  })
+
+  it('sidebar shows Series and Movies under Library only when each integration is enabled', async () => {
+    setup('/translate', [], { sonarr: true, radarr: false })
+    await screen.findByRole('button', { name: 'Select several files' })
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    await within(nav).findByRole('link', { name: 'Series' })
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((l) => l.textContent?.trim())
+    ).toEqual(['Translate', 'Series', 'Queue', 'Extract', 'Mux', 'Presets', 'Models', 'Settings'])
+
+    cleanup()
+    setup('/translate', [], { sonarr: true, radarr: true })
+    await screen.findByRole('button', { name: 'Select several files' })
+    const navBoth = screen.getByRole('navigation', { name: 'Main' })
+    await within(navBoth).findByRole('link', { name: 'Movies' })
+    expect(within(navBoth).getByText('Library')).toBeTruthy()
+    expect(
+      within(navBoth)
+        .getAllByRole('link')
+        .map((l) => l.textContent?.trim())
+    ).toEqual([
+      'Translate',
+      'Series',
+      'Movies',
+      'Queue',
+      'Extract',
+      'Mux',
+      'Presets',
+      'Models',
+      'Settings'
+    ])
   })
 })

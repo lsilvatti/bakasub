@@ -24,7 +24,7 @@ const TABS = [
 export function SettingsPage(): React.JSX.Element {
   const { t } = useTranslation()
   // The tab lives in the URL, so the status bar (and anything else) can link to one.
-  const { tab } = useSearch({ from: '/shell/settings' })
+  const { tab, subtab } = useSearch({ from: '/shell/settings' })
   const navigate = useNavigate({ from: '/settings' })
   const current = resolveTab(tab)
   // An old link keeps working and the address bar moves to the new tab.
@@ -50,7 +50,7 @@ export function SettingsPage(): React.JSX.Element {
         </TabsList>
         {TABS.map(([id, Section]) => (
           <TabsContent key={id} value={id} className="rounded-md border bg-card/92 p-5">
-            <Section />
+            {id === 'integrations' ? <IntegrationsSection initialSubtab={subtab} /> : <Section />}
             {id === 'about' ? (
               <Button asChild className="mt-4">
                 <Link to="/logs">

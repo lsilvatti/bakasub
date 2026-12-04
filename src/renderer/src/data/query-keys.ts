@@ -63,6 +63,19 @@ export const qk = {
     radarrTags: () => ['integrations', 'radarr', 'tags'] as const,
     lastAttempt: (id: string) => ['integrations', 'last-attempt', id] as const
   },
+  library: {
+    all: ['library'] as const,
+    sonarr: () => ['library', 'sonarr'] as const,
+    sonarrSeries: (targetLang?: string) =>
+      ['library', 'sonarr', 'series', targetLang ?? '__default__'] as const,
+    sonarrSeriesDetail: (seriesId: number, targetLang?: string) =>
+      ['library', 'sonarr', 'series-detail', seriesId, targetLang ?? '__default__'] as const,
+    radarr: () => ['library', 'radarr'] as const,
+    radarrMovies: (targetLang?: string) =>
+      ['library', 'radarr', 'movies', targetLang ?? '__default__'] as const,
+    radarrMovieDetail: (movieId: number, targetLang?: string) =>
+      ['library', 'radarr', 'movie-detail', movieId, targetLang ?? '__default__'] as const
+  },
   jobs: {
     all: ['jobs'] as const,
     list: () => ['jobs', 'list'] as const,
