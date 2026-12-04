@@ -6,12 +6,16 @@ import type {
   JellyfinTestRequest
 } from '../../shared/ipc-contract'
 import type { AppErrorCode } from '../errors'
-import { logger, redactor, type ScopedLogger } from '../logging/logger'
+import { logger, type ScopedLogger } from '../logging/logger'
+import {
+  DEFAULT_INTEGRATION_TIMEOUT_MS,
+  executeIntegrationRequest,
+  type IntegrationHttpErrorCode
+} from './integration-http'
 
-export const JELLYFIN_TIMEOUT_MS = 10_000
+export const JELLYFIN_TIMEOUT_MS = DEFAULT_INTEGRATION_TIMEOUT_MS
 
-export type JellyfinErrorCode =
-  'UNREACHABLE' | 'UNAUTHORIZED' | 'TIMEOUT' | 'DISABLED' | 'UNCONFIGURED' | `HTTP_${number}`
+export type JellyfinErrorCode = IntegrationHttpErrorCode
 
 /** Maps a `JellyfinError` code onto the stable `AppErrorCode` used across IPC and UI error translations. */
 export function jellyfinAppErrorCode(err: JellyfinError): AppErrorCode {
@@ -68,30 +72,6 @@ const virtualFoldersSchema = z.array(
     locations: z.array(z.string()).nullish()
   })
 )
-
-function sanitizeMessage(text: string, apiKey?: string | null): string {
-  const redacted = redactor.text(text)
-  if (!apiKey) return redacted
-  return redacted.split(apiKey).join('***')
-}
-
-function buildEndpointUrl(baseUrl: string, path: string): URL {
-  const normalized = baseUrl.trim().replace(/\/+$/, '')
-  let parsed: URL
-  try {
-    parsed = new URL(`${normalized}${path}`)
-  } catch {
-    throw new JellyfinError('UNCONFIGURED', 'Jellyfin URL is invalid')
-  }
-  if (
-    (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
-    parsed.username !== '' ||
-    parsed.password !== ''
-  ) {
-    throw new JellyfinError('UNCONFIGURED', 'Jellyfin URL is not allowed')
-  }
-  return parsed
-}
 
 /**
  * Shared HTTP client for Jellyfin (used by both Electron Main and the headless server).
@@ -192,7 +172,7 @@ export class JellyfinClient {
     return config
   }
 
-  private async request(
+  private request(
     method: 'GET' | 'POST',
     path: string,
     opts: {
@@ -204,77 +184,27 @@ export class JellyfinClient {
       signal?: AbortSignal
     }
   ): Promise<unknown> {
-    const rawUrl = (opts.urlOverride ?? opts.config.url).trim()
-    const apiKey =
-      opts.apiKeyOverride !== undefined ? opts.apiKeyOverride : await this.o.getApiKey()
-    if (!rawUrl || !apiKey) {
-      throw new JellyfinError('UNCONFIGURED', 'Jellyfin URL or API key is not configured')
-    }
-    if (/["\r\n]/.test(apiKey)) {
-      throw new JellyfinError('UNAUTHORIZED', 'Jellyfin API key contains invalid characters')
-    }
-
-    const endpointUrl = buildEndpointUrl(rawUrl, path)
-    const headers: Record<string, string> = {
-      Accept: 'application/json',
-      Authorization: `MediaBrowser Token="${apiKey}"`
-    }
-    if (opts.body !== undefined) {
-      headers['Content-Type'] = 'application/json'
-    }
-
-    const timeout = AbortSignal.timeout(this.timeoutMs)
-    const combinedSignal = opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout
-
-    let res: Response
-    try {
-      res = await this.fetch(endpointUrl, {
+    return executeIntegrationRequest(
+      {
+        serviceName: 'Jellyfin',
+        config: opts.config,
+        getApiKey: this.o.getApiKey,
+        urlOverride: opts.urlOverride,
+        apiKeyOverride: opts.apiKeyOverride,
+        authHeaders: (apiKey) => ({ Authorization: `MediaBrowser Token="${apiKey}"` }),
+        isValidApiKey: (apiKey) => !/["\r\n]/.test(apiKey),
+        fetch: this.fetch,
+        log: this.log,
+        timeoutMs: this.timeoutMs,
+        createError: (code, message, errOpts) => new JellyfinError(code, message, errOpts)
+      },
+      {
         method,
-        headers,
-        ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {}),
-        signal: combinedSignal
-      })
-    } catch (err) {
-      if (timeout.aborted || (err instanceof Error && err.name === 'TimeoutError')) {
-        const msg = `Jellyfin request timed out (${this.timeoutMs} ms): ${method} ${path}`
-        this.log.error(msg)
-        throw new JellyfinError('TIMEOUT', msg)
+        path,
+        body: opts.body,
+        expectJson: opts.expectJson,
+        signal: opts.signal
       }
-      const rawReason = err instanceof Error ? err.message : 'network error'
-      const safeReason = sanitizeMessage(rawReason, apiKey)
-      const msg = opts.signal?.aborted
-        ? `Jellyfin request cancelled: ${method} ${path}`
-        : `Jellyfin unreachable on ${method} ${path}`
-      this.log.error(`${msg}: ${safeReason}`)
-      throw new JellyfinError('UNREACHABLE', msg)
-    }
-
-    if (res.status === 401 || res.status === 403) {
-      await res.body?.cancel().catch(() => undefined)
-      const msg = `Jellyfin rejected API key (${res.status}) on ${method} ${path}`
-      this.log.error(msg)
-      throw new JellyfinError('UNAUTHORIZED', msg, { status: res.status })
-    }
-
-    if (!res.ok) {
-      await res.body?.cancel().catch(() => undefined)
-      const code = `HTTP_${res.status}` as const
-      const msg = `Jellyfin ${code} on ${method} ${path}`
-      this.log.error(msg)
-      throw new JellyfinError(code, msg, { status: res.status })
-    }
-
-    if (!opts.expectJson) {
-      await res.body?.cancel().catch(() => undefined)
-      return undefined
-    }
-
-    try {
-      return (await res.json()) as unknown
-    } catch {
-      const msg = `Jellyfin returned invalid JSON on ${method} ${path}`
-      this.log.error(msg)
-      throw new JellyfinError('UNREACHABLE', msg)
-    }
+    )
   }
 }

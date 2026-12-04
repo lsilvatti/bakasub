@@ -76,6 +76,15 @@ export const errors: LocaleShape<typeof en> = {
     'Não foi possível acessar o servidor Jellyfin. Confira a URL e se ele está no ar.',
   JELLYFIN_TIMEOUT: 'O Jellyfin demorou demais para responder. Confira o servidor e tente de novo.',
   JELLYFIN_HTTP: 'O Jellyfin respondeu com um erro inesperado. Os detalhes estão nos logs.',
+  BAZARR_DISABLED:
+    'A integração com a Bazarr está desligada. Ative em Configurações → Integrações.',
+  BAZARR_UNCONFIGURED:
+    'Adicione a URL do servidor e a chave de API da Bazarr em Configurações → Integrações.',
+  BAZARR_AUTH: 'A Bazarr recusou a chave de API. Confira em Configurações → Integrações.',
+  BAZARR_UNREACHABLE:
+    'Não foi possível acessar o servidor Bazarr. Confira a URL e se ele está no ar.',
+  BAZARR_TIMEOUT: 'A Bazarr demorou demais para responder. Confira o servidor e tente de novo.',
+  BAZARR_HTTP: 'A Bazarr respondeu com um erro inesperado. Os detalhes estão nos logs.',
   URL_NOT_ALLOWED: 'Este link não pode ser aberto pelo BakaSub.',
   UPDATE_UNSUPPORTED:
     'Atualizações só são instaladas no AppImage ou no instalador do Windows. Baixe a nova versão na página de download.',

@@ -1,7 +1,9 @@
 import { z } from 'zod'
 import type { IntegrationId, IntegrationNotifyAttempt } from '../../shared/ipc-contract'
 import { AppError } from '../errors'
+import { bazarrAppErrorCode, BazarrError, type BazarrClient } from '../integrations/bazarr-client'
 import {
+  bazarrTestInputSchema,
   integrationIdSchema,
   integrationSetInputSchema,
   jellyfinTestInputSchema
@@ -17,23 +19,33 @@ import { defineOperation, type AnyOperation } from './operation'
 
 const idInput = z.object({ id: integrationIdSchema }).strict()
 
-function toJellyfinAppError(err: unknown): never {
-  if (!(err instanceof JellyfinError)) throw err
-  throw new AppError(jellyfinAppErrorCode(err), err.message)
+function mapJellyfinError(err: unknown): AppError | null {
+  return err instanceof JellyfinError ? new AppError(jellyfinAppErrorCode(err), err.message) : null
 }
 
-async function withJellyfinErrors<T>(fn: () => Promise<T>): Promise<T> {
+function mapBazarrError(err: unknown): AppError | null {
+  return err instanceof BazarrError ? new AppError(bazarrAppErrorCode(err), err.message) : null
+}
+
+async function withIntegrationErrors<T>(
+  mapError: (err: unknown) => AppError | null,
+  fn: () => Promise<T>
+): Promise<T> {
   try {
     return await fn()
   } catch (err) {
-    return toJellyfinAppError(err)
+    const mapped = mapError(err)
+    if (mapped) throw mapped
+    throw err
   }
 }
 
 export function integrationOperations(deps: {
   integrations: IntegrationsService
   jellyfin: Pick<JellyfinClient, 'testConnection' | 'listLibraryFolders' | 'refreshAllLibraries'>
+  bazarr: Pick<BazarrClient, 'testConnection' | 'readEmbeddedSubsSetting'>
   postJobLastAttempt?: (id: IntegrationId) => IntegrationNotifyAttempt | null
+  onIntegrationChanged?: (id: IntegrationId) => void
 }): AnyOperation[] {
   return [
     defineOperation('integrations:list', {
@@ -45,28 +57,53 @@ export function integrationOperations(deps: {
     }),
     defineOperation('integrations:set', {
       input: integrationSetInputSchema,
-      handle: (input) => deps.integrations.set(input)
+      handle: async (input) => {
+        const res = await deps.integrations.set(input)
+        deps.onIntegrationChanged?.(input.id)
+        return res
+      }
     }),
     defineOperation('integrations:clear-key', {
       input: idInput,
-      handle: ({ id }) => deps.integrations.clearKey(id)
+      handle: async ({ id }) => {
+        const res = await deps.integrations.clearKey(id)
+        deps.onIntegrationChanged?.(id)
+        return res
+      }
     }),
     defineOperation('integrations:jellyfin-test', {
       input: jellyfinTestInputSchema,
       handle: (input) =>
-        withJellyfinErrors(() => {
+        withIntegrationErrors(mapJellyfinError, () => {
           if (input?.apiKey) redactor.add(input.apiKey)
           return input ? deps.jellyfin.testConnection(input) : deps.jellyfin.testConnection()
         })
     }),
     defineOperation('integrations:jellyfin-folders', {
-      handle: () => withJellyfinErrors(() => deps.jellyfin.listLibraryFolders())
+      handle: () =>
+        withIntegrationErrors(mapJellyfinError, () => deps.jellyfin.listLibraryFolders())
     }),
     defineOperation('integrations:jellyfin-refresh', {
       handle: () =>
-        withJellyfinErrors(async () => {
+        withIntegrationErrors(mapJellyfinError, async () => {
           await deps.jellyfin.refreshAllLibraries()
           return { refreshed: true as const }
+        })
+    }),
+    defineOperation('integrations:bazarr-test', {
+      input: bazarrTestInputSchema,
+      handle: (input) =>
+        withIntegrationErrors(mapBazarrError, async () => {
+          if (input?.apiKey) redactor.add(input.apiKey)
+          const { version } = input
+            ? await deps.bazarr.testConnection(input)
+            : await deps.bazarr.testConnection()
+          const embeddedSubs = await (
+            input
+              ? deps.bazarr.readEmbeddedSubsSetting(input)
+              : deps.bazarr.readEmbeddedSubsSetting()
+          ).catch(() => 'unknown' as const)
+          return { version, embeddedSubs }
         })
     }),
     defineOperation('integrations:last-attempt', {

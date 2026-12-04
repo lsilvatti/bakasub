@@ -18,6 +18,7 @@ export type SecretKey =
   | 'opensubtitles.login'
   | 'server.apiKey'
   | 'integrations.jellyfin.apiKey'
+  | 'integrations.bazarr.apiKey'
   | 'integrations.sonarr.apiKey'
   | 'integrations.radarr.apiKey'
 

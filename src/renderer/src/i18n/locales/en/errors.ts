@@ -69,6 +69,12 @@ const codes = {
     'Could not reach the Jellyfin server. Check the URL and whether it is running.',
   JELLYFIN_TIMEOUT: 'Jellyfin took too long to respond. Check the server and try again.',
   JELLYFIN_HTTP: 'Jellyfin returned an unexpected error. Details are in the logs.',
+  BAZARR_DISABLED: 'Bazarr integration is turned off. Turn it on in Settings → Integrations.',
+  BAZARR_UNCONFIGURED: 'Add the Bazarr server URL and API key in Settings → Integrations.',
+  BAZARR_AUTH: 'Bazarr rejected the API key. Check it in Settings → Integrations.',
+  BAZARR_UNREACHABLE: 'Could not reach the Bazarr server. Check the URL and whether it is running.',
+  BAZARR_TIMEOUT: 'Bazarr took too long to respond. Check the server and try again.',
+  BAZARR_HTTP: 'Bazarr returned an unexpected error. Details are in the logs.',
   URL_NOT_ALLOWED: 'This link cannot be opened from BakaSub.',
   UPDATE_UNSUPPORTED:
     'Updates are only installed on an AppImage or the Windows installer. Get the new version from the download page.',

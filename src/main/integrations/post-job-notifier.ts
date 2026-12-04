@@ -8,6 +8,8 @@ import { AppError } from '../errors'
 import type { EventBus } from '../events/event-bus'
 import { logger, type ScopedLogger } from '../logging/logger'
 import type { IntegrationsService } from './integrations.service'
+import { bazarrAppErrorCode, BazarrError, type BazarrClient } from './bazarr-client'
+import type { BazarrLibraryIndex } from './bazarr-library'
 import { jellyfinAppErrorCode, JellyfinError, type JellyfinClient } from './jellyfin-client'
 import { mapPath } from './path-mapping'
 
@@ -21,8 +23,12 @@ export interface PostJobTarget<T = string> {
   readonly id: IntegrationId
   /** Returns `true` only when the integration is enabled and configured enough to accumulate. */
   isActive(): Promise<boolean>
-  /** Sends the deduplicated batch for the current window. Throw to record a failed attempt. */
-  notify(items: readonly T[], signal: AbortSignal): Promise<void>
+  /**
+   * Sends the deduplicated batch for the current window.
+   * Return `0` when nothing matched an external item so no attempt is recorded.
+   * Throw to record a failed attempt.
+   */
+  notify(items: readonly T[], signal: AbortSignal): Promise<number | void>
 }
 
 export interface PostJobNotifierOptions<T = string> {
@@ -192,12 +198,14 @@ export class PostJobNotifier<T = string> {
     this.inFlightControllers.add(controller)
 
     try {
-      await this.o.target.notify(batch, controller.signal)
+      const notifiedCount = await this.o.target.notify(batch, controller.signal)
       if (this.disposed || controller.signal.aborted) return
+      const count = notifiedCount === undefined ? batch.length : notifiedCount
+      if (count <= 0) return
       this.recordAttempt({
         at: new Date(this.now()).toISOString(),
         ok: true,
-        count: batch.length
+        count
       })
     } catch (err) {
       if (this.disposed || controller.signal.aborted) return
@@ -242,18 +250,77 @@ export function createJellyfinPostJobNotifier(o: JellyfinPostJobOptions): PostJo
       },
       notify: async (paths, signal) => {
         const config = await o.integrations.getConfig('jellyfin')
-        if (!config.enabled) return
+        if (!config.enabled) return 0
         const mapped = [
           ...new Set(paths.map((p) => mapPath(p, config.pathMappings)).filter((p) => p.length > 0))
         ]
-        if (mapped.length === 0) return
+        if (mapped.length === 0) return 0
         await o.jellyfin.notifyPathsUpdated(mapped, signal)
+        return mapped.length
       }
     },
     debounceMs: o.debounceMs,
     maxWaitMs: o.maxWaitMs,
     errorCode: (err) =>
       err instanceof JellyfinError ? jellyfinAppErrorCode(err) : defaultErrorCode(err),
+    log: o.log,
+    now: o.now
+  })
+}
+
+export interface BazarrPostJobOptions {
+  integrations: Pick<IntegrationsService, 'get' | 'getConfig'>
+  bazarr: Pick<BazarrClient, 'scanSeries' | 'scanMovie'>
+  library: Pick<BazarrLibraryIndex, 'resolvePaths' | 'invalidate'>
+  debounceMs?: number
+  maxWaitMs?: number
+  log?: Pick<ScopedLogger, 'warn'>
+  now?: () => number
+}
+
+/**
+ * Creates the Bazarr post-job notifier that resolves BakaSub output paths against
+ * Bazarr's in-memory series/movie index and triggers one `scan-disk` per affected item.
+ */
+export function createBazarrPostJobNotifier(o: BazarrPostJobOptions): PostJobNotifier<string> {
+  return new PostJobNotifier<string>({
+    target: {
+      id: 'bazarr',
+      isActive: async () => {
+        const state = await o.integrations.get('bazarr')
+        return state.enabled && state.hasKey
+      },
+      notify: async (paths, signal) => {
+        const config = await o.integrations.getConfig('bazarr')
+        if (!config.enabled) return 0
+        const targets = await o.library.resolvePaths(paths, config, signal)
+        if (targets.length === 0) return 0
+
+        let deferredError: unknown = null
+        for (const target of targets) {
+          try {
+            if (target.kind === 'series') {
+              await o.bazarr.scanSeries(target.id, signal)
+            } else {
+              await o.bazarr.scanMovie(target.id, signal)
+            }
+          } catch (err) {
+            if (err instanceof BazarrError && err.status === 404) {
+              o.library.invalidate()
+              deferredError ??= err
+              continue
+            }
+            throw err
+          }
+        }
+        if (deferredError) throw deferredError
+        return targets.length
+      }
+    },
+    debounceMs: o.debounceMs,
+    maxWaitMs: o.maxWaitMs,
+    errorCode: (err) =>
+      err instanceof BazarrError ? bazarrAppErrorCode(err) : defaultErrorCode(err),
     log: o.log,
     now: o.now
   })

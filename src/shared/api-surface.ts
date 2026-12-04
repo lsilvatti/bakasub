@@ -136,6 +136,7 @@ export function createApiSurface(invoke: Invoke, host: ApiHostParts): BakaSubApi
       jellyfinTest: (input) => invoke('integrations:jellyfin-test', input),
       jellyfinFolders: () => invoke('integrations:jellyfin-folders'),
       jellyfinRefresh: () => invoke('integrations:jellyfin-refresh'),
+      bazarrTest: (input) => invoke('integrations:bazarr-test', input),
       lastAttempt: (id) => invoke('integrations:last-attempt', { id })
     },
     files: {

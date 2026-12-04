@@ -4,6 +4,7 @@ import { SecretsRepository } from '../database/repositories/secrets.repository'
 import { SettingsRepository } from '../database/repositories/settings.repository'
 import { openTestDatabase } from '../database/test-db'
 import { IntegrationsService } from '../integrations/integrations.service'
+import { BazarrError, type BazarrClient } from '../integrations/bazarr-client'
 import { JellyfinError, type JellyfinClient } from '../integrations/jellyfin-client'
 import { SecretVault } from '../settings/secret-vault'
 import { SettingsService } from '../settings/settings.service'
@@ -22,6 +23,11 @@ let jellyfin: {
   listLibraryFolders: ReturnType<typeof vi.fn>
   refreshAllLibraries: ReturnType<typeof vi.fn>
 }
+let bazarr: {
+  testConnection: ReturnType<typeof vi.fn>
+  readEmbeddedSubsSetting: ReturnType<typeof vi.fn>
+}
+let onIntegrationChanged: ReturnType<typeof vi.fn<(id: IntegrationId) => void>>
 
 let lastAttemptMock: ReturnType<
   typeof vi.fn<(id: IntegrationId) => IntegrationNotifyAttempt | null>
@@ -37,6 +43,11 @@ beforeEach(async () => {
     listLibraryFolders: vi.fn(),
     refreshAllLibraries: vi.fn()
   }
+  bazarr = {
+    testConnection: vi.fn(),
+    readEmbeddedSubsSetting: vi.fn()
+  }
+  onIntegrationChanged = vi.fn<(id: IntegrationId) => void>()
   lastAttemptMock = vi
     .fn<(id: IntegrationId) => IntegrationNotifyAttempt | null>()
     .mockReturnValue(null)
@@ -44,7 +55,9 @@ beforeEach(async () => {
     integrationOperations({
       integrations: service,
       jellyfin: jellyfin as unknown as JellyfinClient,
-      postJobLastAttempt: (id) => lastAttemptMock(id)
+      bazarr: bazarr as unknown as BazarrClient,
+      postJobLastAttempt: (id) => lastAttemptMock(id),
+      onIntegrationChanged
     })
   )
 })
@@ -58,6 +71,7 @@ describe('integrationOperations', () => {
       ok: true,
       data: {
         jellyfin: { enabled: false, url: '', pathMappings: [], hasKey: false },
+        bazarr: { enabled: false, url: '', pathMappings: [], hasKey: false },
         sonarr: { enabled: false, url: '', pathMappings: [], hasKey: false },
         radarr: { enabled: false, url: '', pathMappings: [], hasKey: false }
       }
@@ -220,5 +234,65 @@ describe('integrationOperations', () => {
     expect(
       await runOperation(registry.find('integrations:last-attempt')!, { id: 'nope' }, ctx, log)
     ).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } })
+  })
+
+  it('exposes integrations:bazarr-test with embeddedSubs fallback and maps BazarrError codes', async () => {
+    bazarr.testConnection.mockResolvedValue({ version: '1.4.5' })
+    bazarr.readEmbeddedSubsSetting.mockResolvedValue('disabled')
+
+    expect(
+      await runOperation(registry.find('integrations:bazarr-test')!, undefined, ctx, log)
+    ).toEqual({
+      ok: true,
+      data: { version: '1.4.5', embeddedSubs: 'disabled' }
+    })
+
+    // Falls back to 'unknown' if settings endpoint fails while status succeeds.
+    bazarr.readEmbeddedSubsSetting.mockRejectedValueOnce(new BazarrError('HTTP_404', 'not found'))
+    expect(
+      await runOperation(
+        registry.find('integrations:bazarr-test')!,
+        { url: 'http://draft:6767/', apiKey: 'bz_draft_key_123' },
+        ctx,
+        log
+      )
+    ).toEqual({
+      ok: true,
+      data: { version: '1.4.5', embeddedSubs: 'unknown' }
+    })
+    expect(bazarr.testConnection).toHaveBeenLastCalledWith({
+      url: 'http://draft:6767',
+      apiKey: 'bz_draft_key_123'
+    })
+
+    const cases: Array<[BazarrError, string]> = [
+      [new BazarrError('DISABLED', 'off'), 'BAZARR_DISABLED'],
+      [new BazarrError('UNCONFIGURED', 'missing'), 'BAZARR_UNCONFIGURED'],
+      [new BazarrError('UNAUTHORIZED', 'bad key', { status: 401 }), 'BAZARR_AUTH'],
+      [new BazarrError('UNREACHABLE', 'down'), 'BAZARR_UNREACHABLE'],
+      [new BazarrError('TIMEOUT', 'slow'), 'BAZARR_TIMEOUT'],
+      [new BazarrError('HTTP_502', 'bad gateway', { status: 502 }), 'BAZARR_HTTP']
+    ]
+    for (const [err, expectedCode] of cases) {
+      bazarr.testConnection.mockRejectedValueOnce(err)
+      const res = await runOperation(
+        registry.find('integrations:bazarr-test')!,
+        undefined,
+        ctx,
+        log
+      )
+      expect(res).toMatchObject({ ok: false, error: { code: expectedCode } })
+    }
+  })
+
+  it('notifies onIntegrationChanged on set and clear-key', async () => {
+    await runOperation(
+      registry.find('integrations:set')!,
+      { id: 'bazarr', enabled: true },
+      ctx,
+      log
+    )
+    await runOperation(registry.find('integrations:clear-key')!, { id: 'bazarr' }, ctx, log)
+    expect(onIntegrationChanged.mock.calls).toEqual([['bazarr'], ['bazarr']])
   })
 })

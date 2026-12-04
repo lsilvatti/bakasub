@@ -123,6 +123,10 @@ export const SETTINGS_SCHEMA = {
     schema: integrationConfigSchema,
     default: DEFAULT_INTEGRATION_CONFIG
   },
+  'integrations.bazarr': {
+    schema: integrationConfigSchema,
+    default: DEFAULT_INTEGRATION_CONFIG
+  },
   'integrations.sonarr': {
     schema: integrationConfigSchema,
     default: DEFAULT_INTEGRATION_CONFIG

@@ -407,7 +407,7 @@ export interface GeneratedDashboardKey {
   key: string
 }
 
-export const INTEGRATION_IDS = ['jellyfin', 'sonarr', 'radarr'] as const
+export const INTEGRATION_IDS = ['jellyfin', 'bazarr', 'sonarr', 'radarr'] as const
 export type IntegrationId = (typeof INTEGRATION_IDS)[number]
 
 export interface PathMapping {
@@ -442,10 +442,13 @@ export interface IntegrationSetRequest {
   apiKey?: string | null
 }
 
-export interface JellyfinTestRequest {
+export interface IntegrationTestRequest {
   url?: string
   apiKey?: string
 }
+
+export type JellyfinTestRequest = IntegrationTestRequest
+export type BazarrTestRequest = IntegrationTestRequest
 
 export interface JellyfinServerInfo {
   serverName: string
@@ -455,6 +458,13 @@ export interface JellyfinServerInfo {
 export interface JellyfinLibraryFolder {
   name: string
   locations: string[]
+}
+
+export type BazarrEmbeddedSubsSetting = 'enabled' | 'disabled' | 'unknown'
+
+export interface BazarrServerInfo {
+  version: string
+  embeddedSubs: BazarrEmbeddedSubsSetting
 }
 
 /** Result of the latest post-job notification attempt sent to an integration (in-memory only). */
@@ -1491,6 +1501,7 @@ export interface IpcInvokeContract {
   'integrations:jellyfin-test': { req: JellyfinTestRequest | void; res: JellyfinServerInfo }
   'integrations:jellyfin-folders': { req: void; res: JellyfinLibraryFolder[] }
   'integrations:jellyfin-refresh': { req: void; res: { refreshed: true } }
+  'integrations:bazarr-test': { req: BazarrTestRequest | void; res: BazarrServerInfo }
   'integrations:last-attempt': { req: { id: IntegrationId }; res: IntegrationNotifyAttempt | null }
 }
 
@@ -1605,6 +1616,7 @@ export const INVOKE_CHANNELS = [
   'integrations:jellyfin-test',
   'integrations:jellyfin-folders',
   'integrations:jellyfin-refresh',
+  'integrations:bazarr-test',
   'integrations:last-attempt'
 ] as const satisfies readonly InvokeChannel[]
 export const EVENT_CHANNELS = [
@@ -1739,6 +1751,7 @@ export interface BakaSubApi {
     jellyfinTest(input?: JellyfinTestRequest): Promise<IpcResult<JellyfinServerInfo>>
     jellyfinFolders(): Promise<IpcResult<JellyfinLibraryFolder[]>>
     jellyfinRefresh(): Promise<IpcResult<{ refreshed: true }>>
+    bazarrTest(input?: BazarrTestRequest): Promise<IpcResult<BazarrServerInfo>>
     lastAttempt(id: IntegrationId): Promise<IpcResult<IntegrationNotifyAttempt | null>>
   }
   files: {

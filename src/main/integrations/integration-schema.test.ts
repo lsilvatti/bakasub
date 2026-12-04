@@ -174,6 +174,7 @@ describe('SETTINGS_SCHEMA integrations.*', () => {
   it('returns disabled defaults with empty url and pathMappings for all integrations', async () => {
     for (const key of [
       'integrations.jellyfin',
+      'integrations.bazarr',
       'integrations.sonarr',
       'integrations.radarr'
     ] as const) {

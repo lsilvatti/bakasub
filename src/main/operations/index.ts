@@ -1,6 +1,7 @@
 import type { IntegrationId, IntegrationNotifyAttempt } from '../../shared/ipc-contract'
 import type { BatchService } from '../batch/batch-service'
 import type { IntegrationsService } from '../integrations/integrations.service'
+import type { BazarrClient } from '../integrations/bazarr-client'
 import type { JellyfinClient } from '../integrations/jellyfin-client'
 import type { JobManager } from '../jobs/job-manager'
 import type { FreeQuota } from '../llm/free-quota'
@@ -49,7 +50,9 @@ export interface OperationDependencies {
   preferences: PreferencesService
   integrations: IntegrationsService
   jellyfin: JellyfinClient
+  bazarr: Pick<BazarrClient, 'testConnection' | 'readEmbeddedSubsSetting'>
   postJobLastAttempt: (id: IntegrationId) => IntegrationNotifyAttempt | null
+  onIntegrationChanged?: (id: IntegrationId) => void
   presets: PresetService
   jobs: JobManager
   startPreview: StartPreviewService

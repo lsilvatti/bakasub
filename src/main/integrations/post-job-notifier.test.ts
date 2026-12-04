@@ -1,3 +1,5 @@
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -15,8 +17,11 @@ import { ShutdownCoordinator } from '../services/shutdown-coordinator'
 import { SecretVault } from '../settings/secret-vault'
 import { SettingsService } from '../settings/settings.service'
 import { IntegrationsService } from './integrations.service'
+import { BazarrClient, type BazarrMovie, type BazarrSeries } from './bazarr-client'
+import { BazarrLibraryIndex } from './bazarr-library'
 import { JellyfinClient, JellyfinError } from './jellyfin-client'
 import {
+  createBazarrPostJobNotifier,
   createJellyfinPostJobNotifier,
   POST_JOB_DEBOUNCE_MS,
   POST_JOB_MAX_WAIT_MS,
@@ -538,6 +543,422 @@ describe('PostJobNotifier (generic & Jellyfin)', () => {
     expect(attemptEvents).toEqual([{ id: 'jellyfin', ok: true, count: 1 }])
 
     offAttempt()
+    sub.dispose()
+  })
+})
+
+interface RecordedBazarrRequest {
+  method: string
+  url: string
+  headers: Record<string, string | string[] | undefined>
+  body: string
+}
+
+async function startFakeBazarrServer(opts: {
+  series?: BazarrSeries[]
+  movies?: BazarrMovie[]
+  patchStatus?: () => number
+}): Promise<{
+  url: string
+  requests: RecordedBazarrRequest[]
+  patchRequests: RecordedBazarrRequest[]
+  close: () => Promise<void>
+}> {
+  const requests: RecordedBazarrRequest[] = []
+  const server = createServer((req: IncomingMessage, res: ServerResponse) => {
+    const chunks: Buffer[] = []
+    req.on('data', (chunk: Buffer) => chunks.push(chunk))
+    req.on('end', () => {
+      const recorded: RecordedBazarrRequest = {
+        method: req.method ?? 'GET',
+        url: req.url ?? '/',
+        headers: req.headers,
+        body: Buffer.concat(chunks).toString('utf8')
+      }
+      requests.push(recorded)
+
+      if (recorded.method === 'GET' && recorded.url === '/api/series') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ data: opts.series ?? [], total: (opts.series ?? []).length }))
+        return
+      }
+      if (recorded.method === 'GET' && recorded.url === '/api/movies') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ data: opts.movies ?? [], total: (opts.movies ?? []).length }))
+        return
+      }
+      if (
+        recorded.method === 'PATCH' &&
+        (recorded.url === '/api/series' || recorded.url === '/api/movies')
+      ) {
+        const status = opts.patchStatus?.() ?? 204
+        res.writeHead(status)
+        res.end()
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()))
+  const { port } = server.address() as AddressInfo
+  return {
+    url: `http://127.0.0.1:${port}`,
+    requests,
+    get patchRequests() {
+      return requests.filter((r) => r.method === 'PATCH')
+    },
+    close: () => new Promise<void>((resolve) => server.close(() => resolve()))
+  }
+}
+
+describe('PostJobNotifier (Bazarr with fake server & fake timers)', () => {
+  let t: Awaited<ReturnType<typeof openTestDatabase>>
+  let integrations: IntegrationsService
+  let events: EventBus
+  let jobsById: Map<string, Pick<Job, 'id' | 'kind' | 'status' | 'result'>>
+  let logWarn: ReturnType<typeof vi.fn<(...data: unknown[]) => void>>
+  let nowMs: number
+  const servers: Array<{ close: () => Promise<void> }> = []
+
+  beforeEach(async () => {
+    vi.useFakeTimers()
+    nowMs = Date.parse('2026-12-04T15:00:00.000Z')
+    t = await openTestDatabase()
+    const settings = new SettingsService(new SettingsRepository(t.db))
+    const vault = await SecretVault.open(new SecretsRepository(t.db), null)
+    integrations = new IntegrationsService(settings, vault)
+    events = createEventBus()
+    jobsById = new Map()
+    logWarn = vi.fn<(...data: unknown[]) => void>()
+  })
+
+  afterEach(async () => {
+    vi.useRealTimers()
+    while (servers.length > 0) {
+      await servers.pop()!.close()
+    }
+    t.close()
+  })
+
+  function buildBazarrSubscription(): {
+    sub: ReturnType<typeof subscribePostJobNotifiers>
+    library: BazarrLibraryIndex
+  } {
+    const bazarr = new BazarrClient({
+      getConfig: () => integrations.getConfig('bazarr'),
+      getApiKey: () => integrations.getApiKey('bazarr'),
+      log: { error: vi.fn() }
+    })
+    const library = new BazarrLibraryIndex(bazarr)
+    const notifier = createBazarrPostJobNotifier({
+      integrations,
+      bazarr,
+      library,
+      log: { warn: logWarn },
+      now: () => nowMs
+    })
+    const sub = subscribePostJobNotifiers({
+      events,
+      getJob: async (id) => {
+        const job = jobsById.get(id)
+        if (!job) throw new Error(`missing job ${id}`)
+        return job
+      },
+      notifiers: [notifier],
+      log: { warn: logWarn }
+    })
+    return { sub, library }
+  }
+
+  function emitJob(id: string, outputs: string[], kind: JobKind = 'translate'): void {
+    jobsById.set(id, makeJob(id, 'completed', outputs, kind))
+    events.emit('jobs:progress', { id, status: 'completed', progress: { step: null } })
+  }
+
+  it('sends 1 PATCH /api/series with scan-disk for 5 episodes of the same series in a batch', async () => {
+    const server = await startFakeBazarrServer({
+      series: [{ sonarrSeriesId: 42, path: '/tv/Frieren' }],
+      movies: []
+    })
+    servers.push(server)
+
+    await integrations.set({
+      id: 'bazarr',
+      enabled: true,
+      url: server.url,
+      apiKey: 'bz_batch_secret_key',
+      pathMappings: [{ from: '/tv', to: '/data/tv' }]
+    })
+
+    const { sub } = buildBazarrSubscription()
+
+    for (let ep = 1; ep <= 5; ep++) {
+      emitJob(`ep-${ep}`, [`/data/tv/Frieren/Season 01/Frieren - S01E0${ep}.pt-BR.srt`])
+      await flushMicrotasks()
+      if (ep < 5) {
+        await vi.advanceTimersByTimeAsync(500)
+        nowMs += 500
+      }
+    }
+
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS - 1)
+    expect(server.patchRequests).toHaveLength(0)
+
+    nowMs += 1
+    await vi.advanceTimersByTimeAsync(1)
+    await sub.idle()
+
+    expect(server.patchRequests).toHaveLength(1)
+    expect(server.patchRequests[0].url).toBe('/api/series')
+    expect(server.patchRequests[0].headers['x-api-key']).toBe('bz_batch_secret_key')
+    expect(Object.fromEntries(new URLSearchParams(server.patchRequests[0].body))).toEqual({
+      seriesid: '42',
+      action: 'scan-disk'
+    })
+    expect(server.requests.every((r) => !r.body.includes('search-missing'))).toBe(true)
+    expect(server.requests.every((r) => !r.body.includes('search-wanted'))).toBe(true)
+    expect(sub.getLastAttempt('bazarr')).toEqual({
+      at: new Date(nowMs).toISOString(),
+      ok: true,
+      count: 1
+    })
+
+    sub.dispose()
+  })
+
+  it('sends 1 PATCH /api/movies with the matching radarrId for a movie subtitle', async () => {
+    const server = await startFakeBazarrServer({
+      series: [],
+      movies: [{ radarrId: 314, path: '/movies/Akira (1988)/Akira (1988).mkv' }]
+    })
+    servers.push(server)
+
+    await integrations.set({
+      id: 'bazarr',
+      enabled: true,
+      url: server.url,
+      apiKey: 'bz_movie_secret_key',
+      pathMappings: [{ from: '/movies', to: '/media/movies' }]
+    })
+
+    const { sub } = buildBazarrSubscription()
+
+    emitJob('movie-1', ['/media/movies/Akira (1988)/Akira (1988).pt-BR.srt'])
+    await flushMicrotasks()
+    nowMs += POST_JOB_DEBOUNCE_MS
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+    await sub.idle()
+
+    expect(server.patchRequests).toHaveLength(1)
+    expect(server.patchRequests[0].url).toBe('/api/movies')
+    expect(Object.fromEntries(new URLSearchParams(server.patchRequests[0].body))).toEqual({
+      radarrid: '314',
+      action: 'scan-disk'
+    })
+    expect(sub.getLastAttempt('bazarr')).toEqual({
+      at: new Date(nowMs).toISOString(),
+      ok: true,
+      count: 1
+    })
+
+    sub.dispose()
+  })
+
+  it('makes no scan calls when output files are outside Bazarr libraries', async () => {
+    const server = await startFakeBazarrServer({
+      series: [{ sonarrSeriesId: 10, path: '/tv/Other Show' }],
+      movies: [{ radarrId: 20, path: '/movies/Other Movie/Other Movie.mkv' }]
+    })
+    servers.push(server)
+
+    await integrations.set({
+      id: 'bazarr',
+      enabled: true,
+      url: server.url,
+      apiKey: 'bz_outside_secret_key'
+    })
+
+    const { sub } = buildBazarrSubscription()
+
+    emitJob('outside-1', ['/downloads/standalone/video.pt-BR.srt'])
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+    await sub.idle()
+
+    expect(server.patchRequests).toHaveLength(0)
+    expect(sub.getLastAttempt('bazarr')).toBeNull()
+
+    sub.dispose()
+  })
+
+  it('makes zero HTTP calls when Bazarr integration is disabled', async () => {
+    const server = await startFakeBazarrServer({
+      series: [{ sonarrSeriesId: 10, path: '/tv/Show' }],
+      movies: []
+    })
+    servers.push(server)
+
+    const { sub } = buildBazarrSubscription()
+
+    emitJob('disabled-1', ['/tv/Show/ep01.pt-BR.srt'])
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(POST_JOB_MAX_WAIT_MS)
+    await sub.idle()
+
+    expect(server.requests).toHaveLength(0)
+    expect(sub.getLastAttempt('bazarr')).toBeNull()
+
+    // Also turning off during debounce prevents any scan call.
+    await integrations.set({
+      id: 'bazarr',
+      enabled: true,
+      url: server.url,
+      apiKey: 'bz_toggle_secret_key'
+    })
+    emitJob('disabled-2', ['/tv/Show/ep02.pt-BR.srt'])
+    await flushMicrotasks()
+    await integrations.set({ id: 'bazarr', enabled: false })
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+    await sub.idle()
+
+    expect(server.requests).toHaveLength(0)
+    expect(sub.getLastAttempt('bazarr')).toBeNull()
+
+    sub.dispose()
+  })
+
+  it('records BAZARR_HTTP in lastAttempt and emits integrations:attempt when scan-disk fails', async () => {
+    const server = await startFakeBazarrServer({
+      series: [{ sonarrSeriesId: 99, path: '/tv/FailShow' }],
+      movies: [],
+      patchStatus: () => 502
+    })
+    servers.push(server)
+
+    await integrations.set({
+      id: 'bazarr',
+      enabled: true,
+      url: server.url,
+      apiKey: 'bz_fail_secret_key'
+    })
+
+    const attempts: Array<{ id: string; ok: boolean; error?: string }> = []
+    const off = events.subscribe((ev) => {
+      if (ev.channel === 'integrations:attempt') {
+        attempts.push({
+          id: ev.payload.id,
+          ok: ev.payload.attempt.ok,
+          error: ev.payload.attempt.error
+        })
+      }
+    })
+
+    const { sub } = buildBazarrSubscription()
+    emitJob('fail-1', ['/tv/FailShow/ep01.pt-BR.srt'])
+    await flushMicrotasks()
+    nowMs += POST_JOB_DEBOUNCE_MS
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+    await sub.idle()
+
+    expect(jobsById.get('fail-1')?.status).toBe('completed')
+    expect(sub.getLastAttempt('bazarr')).toEqual({
+      at: new Date(nowMs).toISOString(),
+      ok: false,
+      count: 1,
+      error: 'BAZARR_HTTP'
+    })
+    expect(attempts).toEqual([{ id: 'bazarr', ok: false, error: 'BAZARR_HTTP' }])
+    expect(logWarn).toHaveBeenCalledTimes(1)
+
+    off()
+    sub.dispose()
+  })
+
+  it('reuses cached series/movies lists across batches and reloads once on a cache miss', async () => {
+    let series = [{ sonarrSeriesId: 10, path: '/tv/InitialShow' }]
+    const server = await startFakeBazarrServer({
+      get series() {
+        return series
+      },
+      movies: []
+    })
+    // Ensure GET /api/series reads dynamic `series` array:
+    await server.close()
+
+    const requests: RecordedBazarrRequest[] = []
+    const dynamicServer = createServer((req: IncomingMessage, res: ServerResponse) => {
+      const chunks: Buffer[] = []
+      req.on('data', (chunk: Buffer) => chunks.push(chunk))
+      req.on('end', () => {
+        const recorded: RecordedBazarrRequest = {
+          method: req.method ?? 'GET',
+          url: req.url ?? '/',
+          headers: req.headers,
+          body: Buffer.concat(chunks).toString('utf8')
+        }
+        requests.push(recorded)
+        if (recorded.method === 'GET' && recorded.url === '/api/series') {
+          res.writeHead(200, { 'content-type': 'application/json' })
+          res.end(JSON.stringify({ data: series, total: series.length }))
+          return
+        }
+        if (recorded.method === 'GET' && recorded.url === '/api/movies') {
+          res.writeHead(200, { 'content-type': 'application/json' })
+          res.end(JSON.stringify({ data: [], total: 0 }))
+          return
+        }
+        if (recorded.method === 'PATCH' && recorded.url === '/api/series') {
+          res.writeHead(204)
+          res.end()
+          return
+        }
+        res.writeHead(404)
+        res.end()
+      })
+    })
+    await new Promise<void>((resolve) => dynamicServer.listen(0, '127.0.0.1', () => resolve()))
+    const dynUrl = `http://127.0.0.1:${(dynamicServer.address() as AddressInfo).port}`
+    servers.push({ close: () => new Promise<void>((r) => dynamicServer.close(() => r())) })
+
+    await integrations.set({
+      id: 'bazarr',
+      enabled: true,
+      url: dynUrl,
+      apiKey: 'bz_cache_key'
+    })
+
+    const { sub } = buildBazarrSubscription()
+
+    // Batch 1: populates cache + scans series 10.
+    emitJob('b1', ['/tv/InitialShow/ep01.srt'])
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+    await sub.idle()
+    expect(requests.filter((r) => r.method === 'GET')).toHaveLength(2)
+    expect(requests.filter((r) => r.method === 'PATCH')).toHaveLength(1)
+
+    // Batch 2: cache hit -> 0 GETs, 1 PATCH.
+    emitJob('b2', ['/tv/InitialShow/ep02.srt'])
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+    await sub.idle()
+    expect(requests.filter((r) => r.method === 'GET')).toHaveLength(2)
+    expect(requests.filter((r) => r.method === 'PATCH')).toHaveLength(2)
+
+    // Batch 3: new series added in Bazarr -> cache miss triggers 1 reload (2 GETs) + 1 PATCH.
+    series = [...series, { sonarrSeriesId: 22, path: '/tv/BrandNewShow' }]
+    emitJob('b3', ['/tv/BrandNewShow/ep01.srt'])
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+    await sub.idle()
+    expect(requests.filter((r) => r.method === 'GET')).toHaveLength(4)
+    expect(requests.filter((r) => r.method === 'PATCH')).toHaveLength(3)
+    expect(Object.fromEntries(new URLSearchParams(requests[requests.length - 1].body))).toEqual({
+      seriesid: '22',
+      action: 'scan-disk'
+    })
+
     sub.dispose()
   })
 })
