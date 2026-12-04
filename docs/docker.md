@@ -203,6 +203,72 @@ If both containers mount the host directories under the exact same container pat
 
 ---
 
+## Bazarr with different volume paths
+
+When BakaSub and Bazarr run in the same `docker compose` stack, they share a Docker network and reach each other by service name (`http://bazarr:6767`). If the containers mount your media folders under different paths, configure **Path mapping** in BakaSub so it can match Bazarr's series and movie paths to the files BakaSub writes.
+
+```yaml
+services:
+  bakasub:
+    image: ghcr.io/lsilvatti/bakasub:latest
+    container_name: bakasub
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - '127.0.0.1:6565:6565'
+    volumes:
+      - bakasub_data:/data
+      - bakasub_config:/config
+      # Writable: BakaSub writes subtitles next to each video and replaces the MKV when muxing
+      - /srv/media/anime:/media/anime
+      - /srv/media/movies:/media/movies
+
+  bazarr:
+    image: lscr.io/linuxserver/bazarr:latest
+    container_name: bazarr
+    restart: unless-stopped
+    environment:
+      - PUID=1000
+      - PGID=1000
+    ports:
+      - '127.0.0.1:6767:6767'
+    volumes:
+      - bazarr_config:/config
+      # Same host folders mounted under /data instead of /media
+      - /srv/media/anime:/data/anime
+      - /srv/media/movies:/data/movies
+
+volumes:
+  bakasub_data:
+  bakasub_config:
+  bazarr_config:
+```
+
+In BakaSub (**Settings → Integrations → Bazarr**):
+
+1. Turn on **Enable Bazarr**.
+2. Set **Server URL** to `http://bazarr:6767`.
+3. Paste the Bazarr API key (**Settings → General → Security** in Bazarr) into **API key**, click **Test**, and once it connects, click **Save**.
+4. Under **Path mapping**, click **Add mapping**, map each mounted folder from Bazarr's path to BakaSub's path, and click **Save**:
+
+   | In Bazarr      | In BakaSub      |
+   | -------------- | --------------- |
+   | `/data/anime`  | `/media/anime`  |
+   | `/data/movies` | `/media/movies` |
+
+If both containers mount the host directories under the exact same paths (for example, both mounting `/srv/media:/media`), leave **Path mapping** empty.
+
+BakaSub only asks Bazarr to scan the disk for the affected series or movie—it never asks Bazarr to search for or download subtitles. If **Use Embedded Subtitles** is turned off in Bazarr (**Settings → Subtitles**), Bazarr cannot see subtitles that BakaSub only embeds inside MKV files and may download another subtitle; either turn that option on in Bazarr or write a subtitle file next to the video as well.
+
+---
+
 ## Updating
 
 The app does not update itself inside the container. Pull a new image instead:
@@ -240,6 +306,6 @@ docker run --rm \
 docker compose start bakasub
 ```
 
-> **Back up your master key too:** `/config/master_key`. Store it apart from the `/data` archive (in a password manager or encrypted backup). Without the matching master key, the encrypted vault (`openrouter.apiKey`, `tmdb.credential`, `opensubtitles.apiKey`, `server.apiKey`, `integrations.jellyfin.apiKey`) resets on boot and keys must be re-entered. Back up `/config/auth.json` with it to keep the sign-in.
+> **Back up your master key too:** `/config/master_key`. Store it apart from the `/data` archive (in a password manager or encrypted backup). Without the matching master key, the encrypted vault (`openrouter.apiKey`, `tmdb.credential`, `opensubtitles.apiKey`, `server.apiKey`, `integrations.jellyfin.apiKey`, `integrations.bazarr.apiKey`) resets on boot and keys must be re-entered. Back up `/config/auth.json` with it to keep the sign-in.
 
 To restore, stop the container, extract the archive into `/data` (preserving `1000:1000` ownership), restore the same master key into `/config`, and start the container again.
