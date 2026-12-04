@@ -13,7 +13,7 @@ import { AppShell } from '@renderer/components/layout/app-shell'
 import { apiKeyStatusQuery, isOnboarded, settingsQuery } from '@renderer/data/settings'
 import { PlaceholderPage } from '@renderer/pages/placeholder-page'
 import { PAGES } from './pages'
-import { SCREENS, SeriesDetailScreen, WelcomeScreen } from './screens'
+import { MovieDetailScreen, SCREENS, SeriesDetailScreen, WelcomeScreen } from './screens'
 
 export interface RouterContext {
   queryClient: QueryClient
@@ -109,8 +109,24 @@ const seriesDetailRoute = createRoute({
   )
 })
 
+const movieDetailRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/movies/$movieId',
+  component: () => (
+    <Suspense fallback={null}>
+      <MovieDetailScreen />
+    </Suspense>
+  )
+})
+
 const routeTree = rootRoute.addChildren([
-  shellRoute.addChildren([indexRoute, legacyLanguagesRoute, ...pageRoutes, seriesDetailRoute]),
+  shellRoute.addChildren([
+    indexRoute,
+    legacyLanguagesRoute,
+    ...pageRoutes,
+    seriesDetailRoute,
+    movieDetailRoute
+  ]),
   welcomeRoute
 ])
 

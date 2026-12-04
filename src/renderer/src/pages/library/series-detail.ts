@@ -1,4 +1,7 @@
 import type { SonarrEpisodeItem } from '@shared/ipc-contract'
+import { matchesLibraryTargetLanguage } from './library-list'
+
+export { matchesLibraryTargetLanguage }
 
 export interface SeasonGroup {
   seasonNumber: number
@@ -21,29 +24,6 @@ export interface EpisodeVirtualWindow {
   endIdx: number
   topSpacerPx: number
   bottomSpacerPx: number
-}
-
-/**
- * Matches subtitle language against target language using the same subtag rule as the backend:
- * exact canonical match (case-insensitive) or primary subtag match when at least one side omits a
- * region/script (`pt` matches `pt-BR`, while `pt-PT` does not match `pt-BR`).
- */
-export function matchesLibraryTargetLanguage(
-  subtitleLang: string | null | undefined,
-  targetLang: string | null | undefined
-): boolean {
-  if (!subtitleLang || !targetLang) return false
-  const sub = subtitleLang.trim().replaceAll('_', '-').toLowerCase()
-  const target = targetLang.trim().replaceAll('_', '-').toLowerCase()
-  if (!sub || !target) return false
-  if (sub === target) return true
-
-  const subParts = sub.split('-')
-  const targetParts = target.split('-')
-  if (subParts.length === 1 || targetParts.length === 1) {
-    return subParts[0] === targetParts[0]
-  }
-  return false
 }
 
 export function formatEpisodeCode(seasonNumber: number, episodeNumber: number): string {

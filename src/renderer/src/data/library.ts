@@ -7,7 +7,11 @@ import {
   type UseMutationResult,
   type UseQueryResult
 } from '@tanstack/react-query'
-import type { SonarrLibraryListResponse, SonarrSeriesDetail } from '@shared/ipc-contract'
+import type {
+  RadarrLibraryListResponse,
+  SonarrLibraryListResponse,
+  SonarrSeriesDetail
+} from '@shared/ipc-contract'
 import { unwrap } from '@renderer/lib/ipc'
 import { qk } from './query-keys'
 
@@ -99,6 +103,51 @@ export function useRefreshSonarrSeriesDetail(): UseMutationResult<
     },
     onError: (_err, { seriesId, targetLang }) => {
       void qc.invalidateQueries({ queryKey: qk.library.sonarrSeriesDetail(seriesId, targetLang) })
+    }
+  })
+}
+
+export function useRadarrMovies(opts: {
+  targetLang?: string
+  enabled: boolean
+}): UseQueryResult<RadarrLibraryListResponse> {
+  return useQuery({
+    queryKey: qk.library.radarrMovies(opts.targetLang),
+    queryFn: () =>
+      unwrap(
+        window.api.library.radarrMovies(
+          opts.targetLang ? { targetLang: opts.targetLang } : undefined
+        )
+      ),
+    enabled: opts.enabled,
+    retry: false
+  })
+}
+
+export function useRefreshRadarrMovies(): UseMutationResult<
+  RadarrLibraryListResponse,
+  Error,
+  { targetLang?: string }
+> {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ targetLang }) =>
+      unwrap(
+        window.api.library.radarrMovies({
+          ...(targetLang ? { targetLang } : {}),
+          refresh: true
+        })
+      ),
+    onSuccess: (data, { targetLang }) => {
+      const targetKey = targetLang ?? '__default__'
+      qc.setQueryData(qk.library.radarrMovies(targetLang), data)
+      void qc.invalidateQueries({
+        queryKey: qk.library.radarr(),
+        predicate: (q) => q.queryKey[2] !== 'movies' || q.queryKey[3] !== targetKey
+      })
+    },
+    onError: (_err, { targetLang }) => {
+      void qc.invalidateQueries({ queryKey: qk.library.radarrMovies(targetLang) })
     }
   })
 }

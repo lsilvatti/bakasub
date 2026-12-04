@@ -9,6 +9,7 @@ const page = <M>(load: () => Promise<M>, name: keyof M): LazyExoticComponent<Com
 export const SCREENS: Partial<Record<PageKey, LazyExoticComponent<ComponentType>>> = {
   translate: page(() => import('@renderer/pages/translate/translate-entry'), 'TranslateEntry'),
   series: page(() => import('@renderer/pages/library/series-page'), 'SeriesPage'),
+  movies: page(() => import('@renderer/pages/library/movies-page'), 'MoviesPage'),
   queue: page(() => import('@renderer/pages/queue/queue-page'), 'QueuePage'),
   settings: page(() => import('@renderer/pages/settings/settings-page'), 'SettingsPage'),
   models: page(() => import('@renderer/pages/models/models-page'), 'ModelsPage'),
@@ -21,6 +22,11 @@ export const SCREENS: Partial<Record<PageKey, LazyExoticComponent<ComponentType>
 export const SeriesDetailScreen = page(
   () => import('@renderer/pages/library/series-detail-page'),
   'SeriesDetailPage'
+)
+
+export const MovieDetailScreen = page(
+  () => import('@renderer/pages/library/movie-detail-placeholder'),
+  'MovieDetailPlaceholder'
 )
 
 export const WelcomeScreen = page(

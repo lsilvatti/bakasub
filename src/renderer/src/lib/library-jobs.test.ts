@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchActiveEpisodeJobs, matchActiveSeriesJobs } from './library-jobs'
+import { matchActiveEpisodeJobs, matchActiveMovieJobs, matchActiveSeriesJobs } from './library-jobs'
 
 describe('matchActiveSeriesJobs', () => {
   it('matches active jobs inside mapped series folders and ignores terminal jobs', () => {
@@ -103,5 +103,63 @@ describe('matchActiveEpisodeJobs', () => {
       progressPct: null
     })
     expect(matched.has(103)).toBe(false)
+  })
+})
+
+describe('matchActiveMovieJobs', () => {
+  it('matches active jobs by filePath, movie folder, and flat multi-movie stem disambiguation', () => {
+    const movies = [
+      {
+        id: 1,
+        path: '/media/movies/Spirited Away (2001)',
+        filePath: '/media/movies/Spirited Away (2001)/Spirited Away (2001).mkv'
+      },
+      {
+        id: 2,
+        path: '/media/movies/Your Name (2016)',
+        filePath: '/media/movies/Your Name (2016)/Your Name (2016).mkv'
+      },
+      {
+        id: 3,
+        path: '/media/flat',
+        filePath: '/media/flat/Movie A (2020).mkv'
+      },
+      {
+        id: 4,
+        path: '/media/flat',
+        filePath: '/media/flat/Movie B (2021).mkv'
+      },
+      {
+        id: 5,
+        path: '/media/movies/Done Movie (2022)',
+        filePath: '/media/movies/Done Movie (2022)/Done Movie (2022).mkv'
+      }
+    ]
+    const jobs = [
+      {
+        source: '/media/movies/Spirited Away (2001)/Spirited Away (2001).en.srt',
+        status: 'queued' as const
+      },
+      {
+        source: '/media/movies/Spirited Away (2001)/Spirited Away (2001).mkv',
+        status: 'running' as const
+      },
+      {
+        source: '/media/movies/Your Name (2016)/Your Name (2016).ja.ass',
+        status: 'awaiting-confirmation' as const
+      },
+      { source: '/media/flat/Movie B (2021).en.srt', status: 'running' as const },
+      {
+        source: '/media/movies/Done Movie (2022)/Done Movie (2022).mkv',
+        status: 'completed' as const
+      }
+    ]
+
+    const matched = matchActiveMovieJobs(movies, jobs)
+    expect(matched.get(1)).toBe('running')
+    expect(matched.get(2)).toBe('queued')
+    expect(matched.has(3)).toBe(false)
+    expect(matched.get(4)).toBe('running')
+    expect(matched.has(5)).toBe(false)
   })
 })

@@ -2,6 +2,7 @@ import type {
   Job,
   JobProgress,
   JobStatus,
+  RadarrLibraryMovieItem,
   SonarrEpisodeItem,
   SonarrLibrarySeriesItem
 } from '@shared/ipc-contract'
@@ -97,6 +98,104 @@ export function matchActiveSeriesJobs(
       const current = result.get(id)
       if (current === 'running') continue
       result.set(id, nextState)
+    }
+  }
+
+  return result
+}
+
+function fileStem(segment: string): string {
+  const dot = segment.lastIndexOf('.')
+  return dot > 0 ? segment.slice(0, dot) : segment
+}
+
+/**
+ * Maps active jobs (`running`, `queued`, `awaiting-confirmation`) to Radarr movie IDs by
+ * matching `job.source` directly against `filePath` or its deepest containing `path` folder
+ * (disambiguating flat multi-movie folders by `filePath` stem).
+ */
+export function matchActiveMovieJobs(
+  movies: readonly Pick<RadarrLibraryMovieItem, 'id' | 'path' | 'filePath'>[],
+  jobs: readonly Pick<Job, 'source' | 'status'>[]
+): Map<number, ActiveLibraryJobState> {
+  const result = new Map<number, ActiveLibraryJobState>()
+  const activeJobs = jobs.filter((j) => ACTIVE_JOB_STATUSES.has(j.status))
+  if (activeJobs.length === 0 || movies.length === 0) return result
+
+  interface CompiledMovie {
+    id: number
+    folder: ParsedMappingPath | null
+    file: ParsedMappingPath | null
+    fileName: string | null
+    fileStem: string | null
+  }
+
+  const compiled: CompiledMovie[] = []
+  for (const movie of movies) {
+    const folderRes = movie.path ? inspectMappingPath(movie.path) : null
+    const fileRes = movie.filePath ? inspectMappingPath(movie.filePath) : null
+    const parsedFile = fileRes?.ok ? fileRes.parsed : null
+    const fileName =
+      parsedFile && parsedFile.compareSegments.length > 0
+        ? parsedFile.compareSegments[parsedFile.compareSegments.length - 1]
+        : null
+    compiled.push({
+      id: movie.id,
+      folder: folderRes?.ok ? folderRes.parsed : null,
+      file: parsedFile,
+      fileName,
+      fileStem: fileName ? fileStem(fileName) : null
+    })
+  }
+
+  const setJobState = (id: number, nextState: ActiveLibraryJobState): void => {
+    if (result.get(id) === 'running') return
+    result.set(id, nextState)
+  }
+
+  for (const job of activeJobs) {
+    const parsedSource = inspectMappingPath(job.source)
+    if (!parsedSource.ok || parsedSource.parsed.compareSegments.length === 0) continue
+
+    const nextState: ActiveLibraryJobState = job.status === 'running' ? 'running' : 'queued'
+    let matchedDirect = false
+    for (const entry of compiled) {
+      if (entry.file && sameParsedPath(parsedSource.parsed, entry.file)) {
+        setJobState(entry.id, nextState)
+        matchedDirect = true
+      }
+    }
+    if (matchedDirect) continue
+
+    let bestDepth = -1
+    let candidates: CompiledMovie[] = []
+    for (const entry of compiled) {
+      if (!entry.folder || !isStrictlyInsideFolder(parsedSource.parsed, entry.folder)) continue
+      const depth = entry.folder.compareSegments.length
+      if (depth > bestDepth) {
+        bestDepth = depth
+        candidates = [entry]
+      } else if (depth === bestDepth) {
+        candidates.push(entry)
+      }
+    }
+
+    if (candidates.length === 1) {
+      setJobState(candidates[0].id, nextState)
+    } else if (candidates.length > 1) {
+      const outFile =
+        parsedSource.parsed.compareSegments[parsedSource.parsed.compareSegments.length - 1]
+      const outStem = fileStem(outFile)
+      for (const candidate of candidates) {
+        if (!candidate.fileName || !candidate.fileStem) continue
+        if (
+          outFile === candidate.fileName ||
+          outFile.startsWith(`${candidate.fileStem}.`) ||
+          outStem === candidate.fileStem
+        ) {
+          setJobState(candidate.id, nextState)
+        }
+      }
     }
   }
 
