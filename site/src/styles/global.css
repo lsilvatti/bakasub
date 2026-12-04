@@ -8,10 +8,12 @@
 @import '@brand/theme.css';
 
 /* Subtitle data (file names, timecodes, raw lines, counts, tokens, costs): monospace with aligned
-   digits, same `data` utility as the app renderer. See docs/ui-guidelines.md, Type. */
+   digits and no programming ligatures, same `data` utility as the app renderer. See docs/ui-guidelines.md, Type. */
 @utility data {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  font-variant-ligatures: none;
+  font-feature-settings: 'calt' 0;
 }
 
 @layer base {

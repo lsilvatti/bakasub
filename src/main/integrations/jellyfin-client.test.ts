@@ -367,4 +367,26 @@ describe('JellyfinClient', () => {
     await emptyPaths.client.notifyPathsUpdated([])
     expect(server.requests).toHaveLength(0)
   })
+
+  it('tests draft url/apiKey overrides without altering saved config or vault', async () => {
+    const server = await startFakeJellyfin((req, res) => {
+      if (req.url === '/System/Info' && req.method === 'GET') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ ServerName: 'Draft JF', Version: '10.10.4' }))
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    activeServers.push(server)
+
+    const { client } = makeClient({ config: { enabled: true, url: '' }, apiKey: null })
+    const draftKey = 'jf_draft_secret_9876'
+    expect(await client.testConnection({ url: server.url, apiKey: draftKey })).toEqual({
+      serverName: 'Draft JF',
+      version: '10.10.4'
+    })
+    expect(server.requests).toHaveLength(1)
+    expect(server.requests[0].headers.authorization).toBe(`MediaBrowser Token="${draftKey}"`)
+  })
 })

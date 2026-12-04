@@ -82,11 +82,17 @@ Generic batching layer designed to serve multiple post-job notification targets 
 | `integrations:get`              | `{ id }`                                         | `IntegrationState`                        |
 | `integrations:set`              | `{ id, enabled?, url?, pathMappings?, apiKey? }` | `IntegrationState`                        |
 | `integrations:clear-key`        | `{ id }`                                         | `IntegrationState`                        |
-| `integrations:jellyfin-test`    | none                                             | `JellyfinServerInfo`                      |
+| `integrations:jellyfin-test`    | `{ url?, apiKey? } \| none`                      | `JellyfinServerInfo`                      |
 | `integrations:jellyfin-folders` | none                                             | `JellyfinLibraryFolder[]`                 |
 | `integrations:jellyfin-refresh` | none                                             | `{ refreshed: true }`                     |
 | `integrations:last-attempt`     | `{ id }`                                         | `IntegrationNotifyAttempt \| null`        |
 
-All operations are exposed identically over Electron IPC (`window.api.integrations.*`) and the headless server HTTP bridge (`/api/invoke/*`).
+All operations are exposed identically over Electron IPC (`window.api.integrations.*`) and the headless server HTTP bridge (`/api/invoke/*`). `integrations:jellyfin-test` accepts optional draft `url` / `apiKey` overrides so the UI can verify unsaved edits before persisting; any supplied draft key is registered with `redactor` before the request runs.
 
 In the renderer (`src/renderer/src/pages/settings/integrations-section.tsx` and `integrations/`), **Settings → Integrations** renders `IntegrationSubtabs` (`Jellyfin` active; `Bazarr`, `Sonarr`, and `Radarr` disabled placeholders) alongside shared reusable controls: `IntegrationKeyField` (write-only key input with **Key saved** / **Replace key** / **Remove key**) and `PathMappingSection` (side-by-side comparison of BakaSub paths and remote library folders, plus validated prefix rows).
+
+### Standard panel contract (Jellyfin and upcoming integrations)
+
+- **Immediate enable toggle:** toggling the integration switch persists `enabled` immediately.
+- **Unified draft form & single highlighted Save:** URL, API key draft, and path mappings stay in local draft state (no save-on-blur) and persist together in one `integrations:set` call via the footer **Save** button (`variant="default"`), alongside **Discard changes** (`variant="ghost"`). **Test** and other actions use `variant="outline"` so **Save** is the sole highlighted action on the screen and activates/highlights only when dirty and ready.
+- **Draft-aware Test gating Save:** backend `test` operations accept optional `{ url?, apiKey? }` overrides (redacting any draft `apiKey` with `redactor`) to verify unsaved edits without persisting. Any unsaved URL or API key edit keeps **Save** disabled until **Test** succeeds for the exact current URL and key; changing either field afterwards invalidates the test. Mapping-only edits enable **Save** directly when the connection is already healthy, and otherwise wait for a passing **Test**.

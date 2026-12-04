@@ -1081,8 +1081,11 @@ export const common = {
       loading: 'Loading…',
       loadingFolders: 'Loading folders…',
       apiKey: 'API key',
-      saveKey: 'Save key',
-      savingKey: 'Saving…',
+      saving: 'Saving…',
+      saved: 'Settings saved.',
+      unsaved: 'Unsaved changes',
+      testToSave: 'Test the connection to enable saving.',
+      discard: 'Discard changes',
       url: {
         label: 'Server URL',
         invalid: 'Use http:// or https://, without a username, password, query or fragment.'
@@ -1113,7 +1116,7 @@ export const common = {
         noServerRoots: 'No server folders mounted.',
         desktopFolders: 'Local computer folders',
         desktopNote: 'Any local folder you pick when translating.',
-        desktopExample: 'e.g. D:\\Anime or /home/lucas/Videos',
+        desktopExample: 'e.g. D:\\Anime or /home/user/Videos',
         remoteLibraries: '{{service}} libraries',
         remoteLibrariesSub: 'Folders configured on the server',
         empty: 'No mappings. Paths are sent as they are.',

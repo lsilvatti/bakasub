@@ -1,13 +1,18 @@
 import { z } from 'zod'
 import type { IntegrationId, IntegrationNotifyAttempt } from '../../shared/ipc-contract'
 import { AppError } from '../errors'
-import { integrationIdSchema, integrationSetInputSchema } from '../integrations/integration-schema'
+import {
+  integrationIdSchema,
+  integrationSetInputSchema,
+  jellyfinTestInputSchema
+} from '../integrations/integration-schema'
 import type { IntegrationsService } from '../integrations/integrations.service'
 import {
   jellyfinAppErrorCode,
   JellyfinError,
   type JellyfinClient
 } from '../integrations/jellyfin-client'
+import { redactor } from '../logging/secrets'
 import { defineOperation, type AnyOperation } from './operation'
 
 const idInput = z.object({ id: integrationIdSchema }).strict()
@@ -47,7 +52,12 @@ export function integrationOperations(deps: {
       handle: ({ id }) => deps.integrations.clearKey(id)
     }),
     defineOperation('integrations:jellyfin-test', {
-      handle: () => withJellyfinErrors(() => deps.jellyfin.testConnection())
+      input: jellyfinTestInputSchema,
+      handle: (input) =>
+        withJellyfinErrors(() => {
+          if (input?.apiKey) redactor.add(input.apiKey)
+          return input ? deps.jellyfin.testConnection(input) : deps.jellyfin.testConnection()
+        })
     }),
     defineOperation('integrations:jellyfin-folders', {
       handle: () => withJellyfinErrors(() => deps.jellyfin.listLibraryFolders())

@@ -1,4 +1,4 @@
-import type { FocusEvent, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { PathMapping } from '@shared/ipc-contract'
@@ -27,9 +27,7 @@ export function PathMappingSection({
   toPlaceholder,
   rows,
   rowErrors,
-  saveError,
   onChangeRow,
-  onCommit,
   onAddRow,
   onRemoveRow
 }: {
@@ -47,37 +45,11 @@ export function PathMappingSection({
   toPlaceholder: string
   rows: readonly PathMapping[]
   rowErrors: readonly (MappingRowError | null)[]
-  saveError?: string | null
   onChangeRow: (index: number, patch: Partial<PathMapping>) => void
-  onCommit: () => void
   onAddRow: () => void
   onRemoveRow: (index: number) => void
 }): React.JSX.Element {
   const { t } = useTranslation()
-
-  const handleInputBlur = (idx: number, e: FocusEvent<HTMLInputElement>): void => {
-    const movingToSiblingInput =
-      e.relatedTarget instanceof Element &&
-      e.relatedTarget.getAttribute('data-mapping-input') === String(idx)
-    const row = rows[idx]
-    const oneSideEmpty = row && (row.from.trim() === '' || row.to.trim() === '')
-    // While tabbing between "from" and "to" on an unfinished row, skip only if the unfinished
-    // side would trigger a premature "incomplete" error; still validate/commit invalid or full rows.
-    if (movingToSiblingInput && oneSideEmpty && (row.from.trim() !== '' || row.to.trim() !== '')) {
-      const otherSide = row.from.trim() || row.to.trim()
-      if (
-        otherSide.startsWith('/') ||
-        /^[A-Za-z]:[\\/]/.test(otherSide) ||
-        otherSide.startsWith('\\\\')
-      ) {
-        return
-      }
-    }
-    if (movingToSiblingInput && row?.from.trim() === '' && row?.to.trim() === '') {
-      return
-    }
-    onCommit()
-  }
 
   return (
     <section className={cn('grid gap-3 border-t pt-4', disabled && 'opacity-50')}>
@@ -131,7 +103,6 @@ export function PathMappingSection({
                       disabled={disabled}
                       value={row.from}
                       placeholder={idx === 0 ? fromPlaceholder : undefined}
-                      data-mapping-input={idx}
                       aria-label={`${fromLabel} ${idx + 1}`}
                       aria-invalid={
                         err === 'invalidFrom' ||
@@ -141,8 +112,6 @@ export function PathMappingSection({
                           : undefined
                       }
                       onChange={(e) => onChangeRow(idx, { from: e.target.value })}
-                      onBlur={(e) => handleInputBlur(idx, e)}
-                      onKeyDown={(e) => e.key === 'Enter' && onCommit()}
                     />
                   </div>
                   <span
@@ -160,7 +129,6 @@ export function PathMappingSection({
                       disabled={disabled}
                       value={row.to}
                       placeholder={idx === 0 ? toPlaceholder : undefined}
-                      data-mapping-input={idx}
                       aria-label={`${toLabel} ${idx + 1}`}
                       aria-invalid={
                         err === 'invalidTo' || (err === 'incomplete' && !row.to.trim())
@@ -168,8 +136,6 @@ export function PathMappingSection({
                           : undefined
                       }
                       onChange={(e) => onChangeRow(idx, { to: e.target.value })}
-                      onBlur={(e) => handleInputBlur(idx, e)}
-                      onKeyDown={(e) => e.key === 'Enter' && onCommit()}
                     />
                   </div>
                   <div className="flex justify-end">
@@ -179,7 +145,6 @@ export function PathMappingSection({
                       disabled={disabled}
                       aria-label={t('settings.integrations.mapping.removeAria', { n: idx + 1 })}
                       title={t('settings.integrations.mapping.removeAria', { n: idx + 1 })}
-                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => onRemoveRow(idx)}
                     >
                       <Trash2 aria-hidden />
@@ -196,12 +161,6 @@ export function PathMappingSection({
           })}
         </div>
       )}
-
-      {saveError ? (
-        <p role="alert" className="text-xs text-destructive">
-          {saveError}
-        </p>
-      ) : null}
 
       <div>
         <Button

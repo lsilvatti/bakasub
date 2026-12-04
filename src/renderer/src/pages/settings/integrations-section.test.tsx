@@ -22,7 +22,7 @@ import { IntegrationsSection } from './integrations-section'
 
 interface SetupOptions {
   initial?: Partial<IntegrationState>
-  folders?: JellyfinLibraryFolder[]
+  folders?: JellyfinLibraryFolder[] | { code: string; message: string }
   lastAttempt?: IntegrationNotifyAttempt | null
   testResult?: JellyfinServerInfo | { code: string; message: string }
   refreshError?: { code: string; message: string }
@@ -70,14 +70,17 @@ function setupIntegrations(opts: SetupOptions = {}): SetupResult {
     }
     return ok(opts.testResult ?? { serverName: 'MediaServer', version: '10.10.3' })
   })
-  const jellyfinFolders = vi.fn(async () =>
-    ok(
+  const jellyfinFolders = vi.fn(async () => {
+    if (opts.folders && !Array.isArray(opts.folders)) {
+      return { ok: false as const, error: opts.folders }
+    }
+    return ok(
       opts.folders ?? [
         { name: 'Anime', locations: ['/data/anime'] },
         { name: 'Movies', locations: ['/data/movies'] }
       ]
     )
-  )
+  })
   const jellyfinRefresh = vi.fn(async () => {
     if (opts.refreshError) return { ok: false as const, error: opts.refreshError }
     return ok({ refreshed: true as const })
@@ -135,9 +138,57 @@ describe('IntegrationsSection', () => {
     }
   })
 
-  it('saves toggle, URL and write-only API key, and never renders the secret value', async () => {
+  it('keeps Save as the only highlighted button and enables it only after a passing test for connection changes', async () => {
     const user = userEvent.setup()
-    const { set, clearKey } = setupIntegrations()
+    const { set, jellyfinTest } = setupIntegrations({
+      initial: { enabled: true, url: 'http://localhost:8096', hasKey: true }
+    })
+
+    const saveBtn = (await screen.findByRole('button', { name: 'Save' })) as HTMLButtonElement
+    const testBtn = screen.getByRole('button', { name: 'Test' })
+
+    expect(saveBtn.disabled).toBe(true)
+    expect(saveBtn.className).toContain('bg-brand')
+    expect(testBtn.className).not.toContain('bg-brand')
+    expect(screen.queryByText('Unsaved changes')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Discard changes' })).toBeNull()
+
+    // Typing an equivalent URL (only trailing slash) does not mark dirty
+    const urlInput = screen.getByLabelText('Server URL') as HTMLInputElement
+    await user.type(urlInput, '/')
+    expect(saveBtn.disabled).toBe(true)
+
+    // Real URL change shows guidance and keeps Save disabled until Test passes
+    await user.clear(urlInput)
+    await user.type(urlInput, 'http://other:8096')
+    await user.tab()
+    expect(set).not.toHaveBeenCalled()
+    expect(saveBtn.disabled).toBe(true)
+    expect(screen.getByText('Test the connection to enable saving.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Discard changes' })).toBeTruthy()
+
+    // Passing Test on the draft unlocks Save without calling set yet
+    await user.click(testBtn)
+    expect(jellyfinTest).toHaveBeenCalledWith({ url: 'http://other:8096' })
+    expect(set).not.toHaveBeenCalled()
+    await waitFor(() => expect(saveBtn.disabled).toBe(false))
+    expect(screen.getByText('Unsaved changes')).toBeTruthy()
+
+    // Editing the URL again invalidates the passed test and disables Save
+    await user.type(urlInput, '2')
+    expect(saveBtn.disabled).toBe(true)
+    expect(screen.getByText('Test the connection to enable saving.')).toBeTruthy()
+
+    // Discarding restores saved value and disables Save
+    await user.click(screen.getByRole('button', { name: 'Discard changes' }))
+    expect(urlInput.value).toBe('http://localhost:8096')
+    expect(saveBtn.disabled).toBe(true)
+    expect(screen.queryByText('Unsaved changes')).toBeNull()
+  })
+
+  it('saves toggle immediately, tests draft URL/key before enabling Save, and never leaks the secret', async () => {
+    const user = userEvent.setup()
+    const { set, clearKey, jellyfinTest } = setupIntegrations()
 
     const toggle = await screen.findByRole('switch', { name: 'Enable Jellyfin' })
     expect(toggle.getAttribute('aria-checked')).toBe('false')
@@ -149,32 +200,53 @@ describe('IntegrationsSection', () => {
       expect((screen.getByLabelText('Server URL') as HTMLInputElement).disabled).toBe(false)
     )
 
+    const saveBtn = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+    const testBtn = screen.getByRole('button', { name: 'Test' }) as HTMLButtonElement
     const urlInput = screen.getByLabelText('Server URL')
     await user.type(urlInput, 'ftp://bad')
     expect(screen.getByText(/Use http:\/\/ or https:\/\//)).toBeTruthy()
-    await user.tab()
-    expect(set).toHaveBeenCalledTimes(1)
+    expect(testBtn.disabled).toBe(true)
+    expect(saveBtn.disabled).toBe(true)
 
     await user.clear(urlInput)
     await user.type(urlInput, 'http://localhost:8096/')
-    await user.tab()
-    expect(set).toHaveBeenLastCalledWith({ id: 'jellyfin', url: 'http://localhost:8096' })
 
     const secret = 'jf-super-secret-token-999'
     const keyInput = screen.getByLabelText('API key')
     await user.type(keyInput, secret)
-    await user.click(screen.getByRole('button', { name: 'Save key' }))
+    expect(set).toHaveBeenCalledTimes(1)
+    expect(testBtn.disabled).toBe(false)
+    expect(saveBtn.disabled).toBe(true)
 
-    expect(set).toHaveBeenLastCalledWith({ id: 'jellyfin', apiKey: secret })
+    await user.click(testBtn)
+    expect(jellyfinTest).toHaveBeenCalledWith({
+      url: 'http://localhost:8096',
+      apiKey: secret
+    })
+    expect(set).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText('Connected to MediaServer · Jellyfin 10.10.3')).toBeTruthy()
+    expect(saveBtn.disabled).toBe(false)
+
+    await user.click(saveBtn)
+    expect(set).toHaveBeenLastCalledWith({
+      id: 'jellyfin',
+      url: 'http://localhost:8096',
+      apiKey: secret
+    })
     expect(await screen.findByText('Key saved')).toBeTruthy()
+    expect(saveBtn.disabled).toBe(true)
     // Secret must never come back or remain anywhere in the DOM.
     expect(document.body.innerHTML).not.toContain(secret)
 
-    // Replace key + cancel returns to "Key saved"
+    // Replace key + cancel returns to "Key saved" without marking dirty
     await user.click(screen.getByRole('button', { name: 'Replace key' }))
     expect(screen.getByLabelText('API key')).toBeTruthy()
+    await user.type(screen.getByLabelText('API key'), 'another-key')
+    expect(saveBtn.disabled).toBe(true)
+    expect(screen.getByText('Test the connection to enable saving.')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.getByText('Key saved')).toBeTruthy()
+    expect(saveBtn.disabled).toBe(true)
 
     // Remove key calls clearKey and returns to password input
     await user.click(screen.getByRole('button', { name: 'Remove key' }))
@@ -183,7 +255,27 @@ describe('IntegrationsSection', () => {
     expect(screen.getByText('Save an API key to test the connection.')).toBeTruthy()
   })
 
-  it('tests connection with success (showing server version and library folders) and with error', async () => {
+  it('keeps Save disabled when the connection test fails', async () => {
+    const user = userEvent.setup()
+    const { set } = setupIntegrations({
+      initial: { enabled: true, url: 'http://localhost:8096', hasKey: true },
+      testResult: { code: 'JELLYFIN_AUTH', message: '401' }
+    })
+
+    const urlInput = await screen.findByLabelText('Server URL')
+    await user.clear(urlInput)
+    await user.type(urlInput, 'http://new:8096')
+
+    const saveBtn = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+    await user.click(screen.getByRole('button', { name: 'Test' }))
+    expect(
+      await screen.findByText('Jellyfin rejected the API key. Check it in Settings → Integrations.')
+    ).toBeTruthy()
+    expect(saveBtn.disabled).toBe(true)
+    expect(set).not.toHaveBeenCalled()
+  })
+
+  it('tests connection with success (showing server version and library folders)', async () => {
     const user = userEvent.setup()
     const { jellyfinTest } = setupIntegrations({
       initial: { enabled: true, url: 'http://localhost:8096', hasKey: true },
@@ -196,54 +288,78 @@ describe('IntegrationsSection', () => {
 
     const testBtn = await screen.findByRole('button', { name: 'Test' })
     await user.click(testBtn)
-    expect(jellyfinTest).toHaveBeenCalledTimes(1)
+    expect(jellyfinTest).toHaveBeenCalledWith(undefined)
     expect(await screen.findByText('Connected to HomeServer · Jellyfin 10.10.3')).toBeTruthy()
     expect(await screen.findByText('/data/anime')).toBeTruthy()
     expect(screen.getByText('/data/tv')).toBeTruthy()
-
-    cleanup()
-    setupIntegrations({
-      initial: { enabled: true, url: 'http://localhost:8096', hasKey: true },
-      testResult: { code: 'JELLYFIN_AUTH', message: '401' }
-    })
-
-    await user.click(await screen.findByRole('button', { name: 'Test' }))
-    expect(
-      await screen.findByText('Jellyfin rejected the API key. Check it in Settings → Integrations.')
-    ).toBeTruthy()
   })
 
-  it('adds, validates, saves and removes path mappings', async () => {
+  it('enables Save directly for path-mapping edits when connected, and requires test if unreachable', async () => {
     const user = userEvent.setup()
     const { set } = setupIntegrations({
       initial: { enabled: true, url: 'http://localhost:8096', hasKey: true }
     })
 
-    expect(await screen.findByText('No mappings. Paths are sent as they are.')).toBeTruthy()
+    // Wait for folders query to resolve so integration is connected
+    expect(await screen.findByText('/data/anime')).toBeTruthy()
+    const saveBtn = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+    expect(saveBtn.disabled).toBe(true)
 
+    // Adding an empty draft row does not enable Save until edited
     await user.click(screen.getByRole('button', { name: 'Add mapping' }))
+    expect(saveBtn.disabled).toBe(true)
+
     const from1 = screen.getByLabelText('In BakaSub 1')
     const to1 = screen.getByLabelText('In Jellyfin 1')
 
-    // Rejects relative paths without calling integrations:set
+    // Rejects relative paths on Save without calling integrations:set
     await user.type(from1, 'relative/anime')
     await user.type(to1, '/data/anime')
     await user.tab()
+    expect(set).not.toHaveBeenCalled()
+    expect(saveBtn.disabled).toBe(false)
+
+    await user.click(saveBtn)
     expect(screen.getByText('Use an absolute folder path in BakaSub.')).toBeTruthy()
     expect(set).not.toHaveBeenCalled()
 
     await user.clear(from1)
     await user.type(from1, '/media/anime')
-    await user.tab()
+    await user.click(saveBtn)
     expect(set).toHaveBeenCalledWith({
       id: 'jellyfin',
       pathMappings: [{ from: '/media/anime', to: '/data/anime' }]
     })
+    await waitFor(() => expect(saveBtn.disabled).toBe(true))
 
-    // Remove the mapping
+    // Remove the mapping and save
     await user.click(screen.getByRole('button', { name: 'Remove mapping 1' }))
-    expect(set).toHaveBeenLastCalledWith({ id: 'jellyfin', pathMappings: [] })
     expect(await screen.findByText('No mappings. Paths are sent as they are.')).toBeTruthy()
+    expect(saveBtn.disabled).toBe(false)
+    await user.click(saveBtn)
+    expect(set).toHaveBeenLastCalledWith({ id: 'jellyfin', pathMappings: [] })
+    await waitFor(() => expect(saveBtn.disabled).toBe(true))
+
+    // If initial folders query failed (not connected), mapping edits require Test before Save
+    cleanup()
+    setupIntegrations({
+      initial: { enabled: true, url: 'http://localhost:8096', hasKey: true },
+      folders: { code: 'JELLYFIN_UNREACHABLE', message: 'down' }
+    })
+    expect(
+      await screen.findByText(
+        'Could not reach the Jellyfin server. Check the URL and whether it is running.'
+      )
+    ).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Add mapping' }))
+    await user.type(screen.getByLabelText('In BakaSub 1'), '/media/a')
+    await user.type(screen.getByLabelText('In Jellyfin 1'), '/data/a')
+    const offlineSaveBtn = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+    expect(offlineSaveBtn.disabled).toBe(true)
+    expect(screen.getByText('Test the connection to enable saving.')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Test' }))
+    await waitFor(() => expect(offlineSaveBtn.disabled).toBe(false))
   })
 
   it('shows last attempt status (post-job success/failure) and runs manual library refresh', async () => {
@@ -380,62 +496,7 @@ describe('IntegrationsSection', () => {
     expect(IpcCallError).toBeDefined()
   })
 
-  it('commits a pending URL edit once and still runs Test when clicking Test directly from the URL input', async () => {
-    const user = userEvent.setup()
-    let state: IntegrationState = {
-      enabled: true,
-      url: 'http://old:8096',
-      pathMappings: [],
-      hasKey: true
-    }
-    let resolveSet!: (value: Awaited<ReturnType<typeof ok<IntegrationState>>>) => void
-    const set = vi.fn(
-      (input: IntegrationSetRequest) =>
-        new Promise<Awaited<ReturnType<typeof ok<IntegrationState>>>>((resolve) => {
-          state = { ...state, url: input.url ?? state.url }
-          resolveSet = resolve
-        })
-    )
-    const jellyfinTest = vi.fn(async () => ok({ serverName: 'NewServer', version: '10.10.3' }))
-    const jellyfinFolders = vi.fn(async () => ok([]))
-
-    installFakeApi({
-      integrations: {
-        get: async () => ok(state),
-        set,
-        clearKey: async () => ok(state),
-        jellyfinTest,
-        jellyfinFolders,
-        jellyfinRefresh: async () => ok({ refreshed: true as const }),
-        lastAttempt: async () => ok(null)
-      }
-    })
-
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={queryClient}>
-        <IntegrationsSection />
-      </QueryClientProvider>
-    )
-
-    const urlInput = await screen.findByLabelText('Server URL')
-    await user.clear(urlInput)
-    await user.type(urlInput, 'http://new:8096/')
-
-    // Clicking Test blurs the URL input (triggering commitUrl) before click fires.
-    // The Test button must remain clickable and coalesce the URL save before testing.
-    await user.click(screen.getByRole('button', { name: 'Test' }))
-    expect(set).toHaveBeenCalledTimes(1)
-    expect(set).toHaveBeenCalledWith({ id: 'jellyfin', url: 'http://new:8096' })
-    expect(jellyfinTest).not.toHaveBeenCalled()
-
-    resolveSet({ ok: true, data: state })
-    expect(await screen.findByText('Connected to NewServer · Jellyfin 10.10.3')).toBeTruthy()
-    expect(set).toHaveBeenCalledTimes(1)
-    expect(jellyfinTest).toHaveBeenCalledTimes(1)
-  })
-
-  it('clears cached folders and connected state when URL or API key changes', async () => {
+  it('clears cached folders when saved URL changes after passing Test and Save', async () => {
     const user = userEvent.setup()
     let state: IntegrationState = {
       enabled: true,
@@ -481,7 +542,8 @@ describe('IntegrationsSection', () => {
     const urlInput = screen.getByLabelText('Server URL')
     await user.clear(urlInput)
     await user.type(urlInput, 'http://bad:8096')
-    await user.tab()
+    await user.click(screen.getByRole('button', { name: 'Test' }))
+    await user.click(await screen.findByRole('button', { name: 'Save' }))
 
     await waitFor(() => {
       expect(screen.queryByText('/data/old-anime')).toBeNull()
@@ -493,7 +555,7 @@ describe('IntegrationsSection', () => {
     ).toBeTruthy()
   })
 
-  it('keeps normalized saved mappings when an empty draft row exists below', async () => {
+  it('normalizes saved mappings and clears trailing empty draft rows on Save', async () => {
     const user = userEvent.setup()
     let state: IntegrationState = {
       enabled: true,
@@ -534,13 +596,15 @@ describe('IntegrationsSection', () => {
     const to1 = screen.getByLabelText('In Jellyfin 1') as HTMLInputElement
     await user.type(from1, '/media/anime/')
     await user.type(to1, '/data/anime/')
-    await user.tab()
+    const saveBtn = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+    await waitFor(() => expect(saveBtn.disabled).toBe(false))
+    await user.click(saveBtn)
 
     await waitFor(() => {
       expect(from1.value).toBe('/media/anime')
       expect(to1.value).toBe('/data/anime')
     })
-    expect(screen.getByLabelText('In BakaSub 2')).toBeTruthy()
+    expect(screen.queryByLabelText('In BakaSub 2')).toBeNull()
   })
 
   it('updates last attempt status live via integrations:attempt and announces connected tab state', async () => {

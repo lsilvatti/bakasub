@@ -1085,8 +1085,11 @@ export const common: LocaleShape<typeof en> = {
       loading: 'Carregando…',
       loadingFolders: 'Carregando pastas…',
       apiKey: 'Chave de API',
-      saveKey: 'Salvar chave',
-      savingKey: 'Salvando…',
+      saving: 'Salvando…',
+      saved: 'Configurações salvas.',
+      unsaved: 'Alterações não salvas',
+      testToSave: 'Teste a conexão para liberar o salvamento.',
+      discard: 'Descartar alterações',
       url: {
         label: 'URL do servidor',
         invalid: 'Use http:// ou https://, sem usuário, senha, query ou fragmento.'
@@ -1117,7 +1120,7 @@ export const common: LocaleShape<typeof en> = {
         noServerRoots: 'Nenhuma pasta montada no servidor.',
         desktopFolders: 'Pastas locais do computador',
         desktopNote: 'Qualquer pasta local escolhida ao traduzir.',
-        desktopExample: 'ex. D:\\Animes ou /home/lucas/Vídeos',
+        desktopExample: 'ex. D:\\Animes ou /home/user/Vídeos',
         remoteLibraries: 'Bibliotecas no {{service}}',
         remoteLibrariesSub: 'Pastas configuradas no servidor',
         empty: 'Nenhum mapeamento. Os caminhos são enviados como estão.',

@@ -175,6 +175,30 @@ describe('integrationOperations', () => {
       )
       expect(res).toMatchObject({ ok: false, error: { code: expectedCode } })
     }
+
+    // Accepts optional draft overrides, normalizes URL, rejects bad scheme, and redacts draft key
+    const draftKey = 'jf_draft_op_secret_456'
+    await expect(
+      runOperation(
+        registry.find('integrations:jellyfin-test')!,
+        { url: 'http://draft:8096/', apiKey: draftKey },
+        ctx,
+        log
+      )
+    ).resolves.toEqual({ ok: true, data: { serverName: 'Main JF', version: '10.10.3' } })
+    expect(jellyfin.testConnection).toHaveBeenLastCalledWith({
+      url: 'http://draft:8096',
+      apiKey: draftKey
+    })
+
+    await expect(
+      runOperation(
+        registry.find('integrations:jellyfin-test')!,
+        { url: 'ftp://bad.local' },
+        ctx,
+        log
+      )
+    ).resolves.toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } })
   })
 
   it('exposes integrations:last-attempt and validates integration id', async () => {

@@ -2,7 +2,8 @@ import { z } from 'zod'
 import type {
   IntegrationConfig,
   JellyfinLibraryFolder,
-  JellyfinServerInfo
+  JellyfinServerInfo,
+  JellyfinTestRequest
 } from '../../shared/ipc-contract'
 import type { AppErrorCode } from '../errors'
 import { logger, redactor, type ScopedLogger } from '../logging/logger'
@@ -108,10 +109,22 @@ export class JellyfinClient {
     this.timeoutMs = o.timeoutMs ?? JELLYFIN_TIMEOUT_MS
   }
 
-  /** `GET /System/Info` -> `{ serverName, version }`. */
-  async testConnection(signal?: AbortSignal): Promise<JellyfinServerInfo> {
+  /**
+   * `GET /System/Info` -> `{ serverName, version }`.
+   * Accepts optional draft `url` / `apiKey` overrides so the UI can verify unsaved changes before persisting.
+   */
+  async testConnection(
+    overrides?: JellyfinTestRequest,
+    signal?: AbortSignal
+  ): Promise<JellyfinServerInfo> {
     const config = await this.requireEnabledConfig()
-    const body = await this.request('GET', '/System/Info', { config, expectJson: true, signal })
+    const body = await this.request('GET', '/System/Info', {
+      config,
+      urlOverride: overrides?.url,
+      apiKeyOverride: overrides?.apiKey,
+      expectJson: true,
+      signal
+    })
     const parsed = systemInfoSchema.safeParse(body)
     const serverName = parsed.success
       ? (parsed.data.ServerName ?? parsed.data.serverName ?? '')
@@ -184,13 +197,16 @@ export class JellyfinClient {
     path: string,
     opts: {
       config: IntegrationConfig
+      urlOverride?: string
+      apiKeyOverride?: string
       body?: unknown
       expectJson: boolean
       signal?: AbortSignal
     }
   ): Promise<unknown> {
-    const rawUrl = opts.config.url.trim()
-    const apiKey = await this.o.getApiKey()
+    const rawUrl = (opts.urlOverride ?? opts.config.url).trim()
+    const apiKey =
+      opts.apiKeyOverride !== undefined ? opts.apiKeyOverride : await this.o.getApiKey()
     if (!rawUrl || !apiKey) {
       throw new JellyfinError('UNCONFIGURED', 'Jellyfin URL or API key is not configured')
     }

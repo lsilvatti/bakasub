@@ -442,6 +442,11 @@ export interface IntegrationSetRequest {
   apiKey?: string | null
 }
 
+export interface JellyfinTestRequest {
+  url?: string
+  apiKey?: string
+}
+
 export interface JellyfinServerInfo {
   serverName: string
   version: string
@@ -1483,7 +1488,7 @@ export interface IpcInvokeContract {
   'integrations:get': { req: { id: IntegrationId }; res: IntegrationState }
   'integrations:set': { req: IntegrationSetRequest; res: IntegrationState }
   'integrations:clear-key': { req: { id: IntegrationId }; res: IntegrationState }
-  'integrations:jellyfin-test': { req: void; res: JellyfinServerInfo }
+  'integrations:jellyfin-test': { req: JellyfinTestRequest | void; res: JellyfinServerInfo }
   'integrations:jellyfin-folders': { req: void; res: JellyfinLibraryFolder[] }
   'integrations:jellyfin-refresh': { req: void; res: { refreshed: true } }
   'integrations:last-attempt': { req: { id: IntegrationId }; res: IntegrationNotifyAttempt | null }
@@ -1731,7 +1736,7 @@ export interface BakaSubApi {
     get(id: IntegrationId): Promise<IpcResult<IntegrationState>>
     set(input: IntegrationSetRequest): Promise<IpcResult<IntegrationState>>
     clearKey(id: IntegrationId): Promise<IpcResult<IntegrationState>>
-    jellyfinTest(): Promise<IpcResult<JellyfinServerInfo>>
+    jellyfinTest(input?: JellyfinTestRequest): Promise<IpcResult<JellyfinServerInfo>>
     jellyfinFolders(): Promise<IpcResult<JellyfinLibraryFolder[]>>
     jellyfinRefresh(): Promise<IpcResult<{ refreshed: true }>>
     lastAttempt(id: IntegrationId): Promise<IpcResult<IntegrationNotifyAttempt | null>>

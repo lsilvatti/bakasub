@@ -191,8 +191,8 @@ In BakaSub (**Settings → Integrations → Jellyfin**):
 
 1. Turn on **Enable Jellyfin**.
 2. Set **Server URL** to `http://jellyfin:8096`.
-3. Paste the Jellyfin API key (**Dashboard → API Keys** in Jellyfin) into **API key**, click **Save key**, and click **Test**.
-4. Under **Path mapping**, click **Add mapping** and map each mounted folder from BakaSub's path to Jellyfin's path:
+3. Paste the Jellyfin API key (**Dashboard → API Keys** in Jellyfin) into **API key**, click **Test**, and once it connects, click **Save**.
+4. Under **Path mapping**, click **Add mapping**, map each mounted folder from BakaSub's path to Jellyfin's path, and click **Save**:
 
    | In BakaSub      | In Jellyfin    |
    | --------------- | -------------- |

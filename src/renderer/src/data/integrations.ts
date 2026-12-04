@@ -12,7 +12,8 @@ import type {
   IntegrationSetRequest,
   IntegrationState,
   JellyfinLibraryFolder,
-  JellyfinServerInfo
+  JellyfinServerInfo,
+  JellyfinTestRequest
 } from '@shared/ipc-contract'
 import { unwrap } from '@renderer/lib/ipc'
 import { qk } from './query-keys'
@@ -60,10 +61,14 @@ export function useClearIntegrationKey(
   })
 }
 
-export function useJellyfinTest(): UseMutationResult<JellyfinServerInfo, Error, void> {
+export function useJellyfinTest(): UseMutationResult<
+  JellyfinServerInfo,
+  Error,
+  JellyfinTestRequest | void
+> {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: () => unwrap(window.api.integrations.jellyfinTest()),
+    mutationFn: (input) => unwrap(window.api.integrations.jellyfinTest(input ?? undefined)),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: qk.integrations.jellyfinFolders() })
     }

@@ -135,6 +135,14 @@ export const integrationSetInputSchema: z.ZodType<IntegrationSetRequest> = z
   })
   .strict()
 
+export const jellyfinTestInputSchema = z
+  .object({
+    url: integrationUrlSchema.optional(),
+    apiKey: integrationApiKeySchema.optional()
+  })
+  .strict()
+  .optional()
+
 export const DEFAULT_INTEGRATION_CONFIG: IntegrationConfig = {
   enabled: false,
   url: '',
