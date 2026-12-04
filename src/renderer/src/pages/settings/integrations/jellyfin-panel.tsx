@@ -1,102 +1,31 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { AlertCircle, AlertTriangle, CheckCircle2, Loader2, RefreshCw } from 'lucide-react'
+import { useId, useRef, useState, type ReactNode } from 'react'
+import { AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
-import type {
-  IntegrationNotifyAttempt,
-  JellyfinTestRequest,
-  PathMapping
-} from '@shared/ipc-contract'
+import type { IntegrationNotifyAttempt } from '@shared/ipc-contract'
 import { Button } from '@renderer/components/ui/button'
 import { Switch } from '@renderer/components/ui/checkbox'
-import { Input } from '@renderer/components/ui/input'
 import {
-  useClearIntegrationKey,
-  useIntegration,
   useIntegrationLastAttempt,
   useJellyfinFolders,
   useJellyfinRefresh,
-  useJellyfinTest,
-  useSetIntegration,
-  type IntegrationPatch
+  useJellyfinTest
 } from '@renderer/data/integrations'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { isWebApp } from '@renderer/lib/runtime'
 import { cn } from '@renderer/lib/utils'
-import { useVolumeListing } from '@renderer/web/volumes'
 import { SettingRow } from '../setting-row'
-import { IntegrationKeyField } from './integration-key-field'
+import { formatAttemptTime } from './attempt-format'
+import {
+  AttemptFailedNotice,
+  IntegrationConnectionSection,
+  IntegrationFormFooter,
+  IntegrationTestFeedback,
+  ServerRootsList
+} from './integration-parts'
 import { PathMappingSection } from './path-mapping-section'
-import { normalizeClientUrl, sameMappings, validateMappingRows } from './validation'
+import { useIntegrationActions, useIntegrationDraft } from './use-integration-form'
 
 type ManualRefreshState = { at: string; ok: true } | { at: string; ok: false; error: unknown }
-
-function formatAttemptTime(iso: string, lang: string, todayLabel: string): string {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return ''
-  const now = new Date()
-  const sameDay =
-    d.getFullYear() === now.getFullYear() &&
-    d.getMonth() === now.getMonth() &&
-    d.getDate() === now.getDate()
-  if (sameDay) {
-    const time = new Intl.DateTimeFormat(lang, { timeStyle: 'short' }).format(d)
-    return todayLabel.replace('{{time}}', time)
-  }
-  return new Intl.DateTimeFormat(lang, { dateStyle: 'short', timeStyle: 'short' }).format(d)
-}
-
-type AttemptReasonKey = 'unreachable' | 'timeout' | 'auth' | 'http' | 'disabled' | 'unconfigured'
-
-function shortAttemptReasonKey(code: string | undefined): AttemptReasonKey | null {
-  switch (code) {
-    case 'JELLYFIN_UNREACHABLE':
-      return 'unreachable'
-    case 'JELLYFIN_TIMEOUT':
-      return 'timeout'
-    case 'JELLYFIN_AUTH':
-      return 'auth'
-    case 'JELLYFIN_HTTP':
-      return 'http'
-    case 'JELLYFIN_DISABLED':
-      return 'disabled'
-    case 'JELLYFIN_UNCONFIGURED':
-      return 'unconfigured'
-    default:
-      return null
-  }
-}
-
-/** Mounted only on the server web UI so desktop tests/runs never touch `/api/fs/list`. */
-function ServerRootsList(): React.JSX.Element {
-  const { t } = useTranslation()
-  const listing = useVolumeListing(null, 'none')
-  if (listing.isPending) {
-    return (
-      <p className="text-xs text-muted-foreground">{t('settings.integrations.loadingFolders')}</p>
-    )
-  }
-  if (listing.isError) {
-    return <p className="text-xs text-destructive">{errorMessage(listing.error)}</p>
-  }
-  const roots = listing.data?.entries ?? []
-  if (roots.length === 0) {
-    return (
-      <p className="text-xs text-muted-foreground">
-        {t('settings.integrations.mapping.noServerRoots')}
-      </p>
-    )
-  }
-  return (
-    <ul className="mt-0.5 grid gap-1">
-      {roots.map((entry) => (
-        <li key={entry.path} className="min-w-0 text-xs">
-          <code className="data break-all text-foreground">{entry.path}</code>
-        </li>
-      ))}
-    </ul>
-  )
-}
 
 export function JellyfinPanel({
   notice,
@@ -108,79 +37,40 @@ export function JellyfinPanel({
   const { t, i18n } = useTranslation()
   const web = isWebApp()
   const switchId = useId()
-  const urlId = useId()
-  const urlErrorId = useId()
 
-  const integration = useIntegration('jellyfin')
-  const toggleMutation = useSetIntegration('jellyfin')
-  const saveMutation = useSetIntegration('jellyfin')
-  const clearKeyMutation = useClearIntegrationKey('jellyfin')
+  const draft = useIntegrationDraft('jellyfin')
   const testMutation = useJellyfinTest()
   const refreshMutation = useJellyfinRefresh()
   const lastAttemptQuery = useIntegrationLastAttempt('jellyfin')
+  const foldersQuery = useJellyfinFolders(draft.canQueryRemote)
 
-  const [draftUrl, setDraftUrl] = useState<string | null>(null)
-  const [keyDraft, setKeyDraft] = useState('')
-  const [editingKey, setEditingKey] = useState(false)
-  const [draftMappings, setDraftMappings] = useState<PathMapping[] | null>(null)
-  const [validateMappings, setValidateMappings] = useState(false)
-  const [testedConnection, setTestedConnection] = useState<{ url: string; key: string } | null>(
-    null
-  )
   const [manualRefresh, setManualRefresh] = useState<ManualRefreshState | null>(null)
-  const [pendingSave, setPendingSave] = useState(false)
-  const [pendingTest, setPendingTest] = useState(false)
   const [pendingRefresh, setPendingRefresh] = useState(false)
-
-  const saveRunningRef = useRef(false)
-  const testRunningRef = useRef(false)
   const refreshRunningRef = useRef(false)
+  const isRefreshing = refreshMutation.isPending || pendingRefresh
 
-  const data = integration.data
-  const shownUrl = draftUrl ?? data?.url ?? ''
-  const urlCheck = normalizeClientUrl(shownUrl)
-  const urlInvalid = !urlCheck.ok
+  const actions = useIntegrationActions({
+    id: 'jellyfin',
+    draft,
+    testMutation,
+    remoteConnected: foldersQuery.isSuccess,
+    extraBusy: isRefreshing,
+    onConnectedChange
+  })
 
-  const urlDirty =
-    data !== undefined &&
-    draftUrl !== null &&
-    (urlCheck.ok ? urlCheck.normalized !== data.url : shownUrl !== data.url)
-  const trimmedKey = keyDraft.trim()
-  const keyDirty = trimmedKey !== ''
-
-  const shownMappings = draftMappings ?? data?.pathMappings ?? []
-  const nonEmptyDraftMappings = shownMappings
-    .filter((r) => r.from.trim() !== '' || r.to.trim() !== '')
-    .map((r) => ({ from: r.from.trim(), to: r.to.trim() }))
-  const mappingsDirty =
-    data !== undefined &&
-    draftMappings !== null &&
-    !sameMappings(nonEmptyDraftMappings, data.pathMappings)
-
-  const canQueryRemote = Boolean(
-    data?.enabled && data.hasKey && data.url.trim() !== '' && !urlDirty && !keyDirty && urlCheck.ok
-  )
-  const foldersQuery = useJellyfinFolders(canQueryRemote)
-
-  const isConnected = Boolean(
-    data?.enabled && data.hasKey && (testMutation.isSuccess || foldersQuery.isSuccess)
-  )
-  useEffect(() => {
-    onConnectedChange?.(isConnected)
-  }, [isConnected, onConnectedChange])
-
-  if (integration.isPending) {
+  if (draft.integration.isPending) {
     return (
       <p className="py-4 text-sm text-muted-foreground">{t('settings.integrations.loading')}</p>
     )
   }
 
-  if (integration.isError || !data) {
+  const data = draft.data
+  if (draft.integration.isError || !data) {
     return (
       <div role="alert" className="grid gap-3 py-2">
-        <p className="text-sm text-destructive">{errorMessage(integration.error)}</p>
+        <p className="text-sm text-destructive">{errorMessage(draft.integration.error)}</p>
         <div>
-          <Button size="sm" onClick={() => void integration.refetch()}>
+          <Button size="sm" onClick={() => void draft.integration.refetch()}>
             {t('actions.retry')}
           </Button>
         </div>
@@ -188,152 +78,16 @@ export function JellyfinPanel({
     )
   }
 
-  const disabled = !data.enabled
-  const dirty = urlDirty || keyDirty || mappingsDirty
-  const connectionDirty = urlDirty || keyDirty
-  const hasAnyKey = data.hasKey || keyDirty
-
-  const currentConnectionSig =
-    urlCheck.ok && shownUrl.trim() !== '' && hasAnyKey
-      ? { url: urlCheck.normalized, key: trimmedKey }
-      : null
-  const connectionTested =
-    currentConnectionSig !== null &&
-    testedConnection !== null &&
-    testedConnection.url === currentConnectionSig.url &&
-    testedConnection.key === currentConnectionSig.key
-  const connectionReadyToSave = connectionDirty ? connectionTested : isConnected
-
-  const mappingCheck = validateMappingRows(shownMappings)
-  const rowErrors = validateMappings ? mappingCheck.rowErrors : []
-
-  const isSaving = saveMutation.isPending || pendingSave
-  const isTesting = testMutation.isPending || pendingTest
-  const isRefreshing = refreshMutation.isPending || pendingRefresh
-  const isRemovingKey = clearKeyMutation.isPending
-
-  const canSave =
-    !disabled &&
-    dirty &&
-    connectionReadyToSave &&
-    !isSaving &&
-    !isTesting &&
-    !isRefreshing &&
-    !isRemovingKey
-
-  const canTest =
-    data.enabled &&
-    hasAnyKey &&
-    shownUrl.trim() !== '' &&
-    urlCheck.ok &&
-    !isTesting &&
-    !isSaving &&
-    !isRefreshing &&
-    !isRemovingKey
-
   const canRefresh =
     data.enabled &&
     data.hasKey &&
     data.url.trim() !== '' &&
-    !connectionDirty &&
-    urlCheck.ok &&
+    !draft.connectionDirty &&
+    draft.urlCheck.ok &&
     !isRefreshing &&
-    !isSaving &&
-    !isTesting &&
-    !isRemovingKey
-
-  const handleSave = async (e: FormEvent): Promise<void> => {
-    e.preventDefault()
-    if (!canSave || saveRunningRef.current) return
-    if (urlDirty && !urlCheck.ok) return
-    if (mappingsDirty && !mappingCheck.valid) {
-      setValidateMappings(true)
-      return
-    }
-    const patch: IntegrationPatch = {}
-    if (urlDirty && urlCheck.ok) patch.url = urlCheck.normalized
-    if (keyDirty) patch.apiKey = trimmedKey
-    if (mappingsDirty) patch.pathMappings = mappingCheck.savable
-
-    saveRunningRef.current = true
-    setPendingSave(true)
-    try {
-      await saveMutation.mutateAsync(patch)
-      if (patch.url !== undefined) {
-        const savedUrl = patch.url
-        setDraftUrl((cur) => {
-          if (cur === null) return null
-          const parsed = normalizeClientUrl(cur)
-          return parsed.ok && parsed.normalized === savedUrl ? null : cur
-        })
-      }
-      if (patch.apiKey !== undefined) {
-        setKeyDraft('')
-        setEditingKey(false)
-      }
-      if (patch.pathMappings !== undefined) {
-        setDraftMappings(null)
-        setValidateMappings(false)
-      }
-      setTestedConnection(null)
-      toast.success(t('settings.integrations.saved'))
-    } catch {
-      // `saveMutation.error` is displayed inline in the footer.
-    } finally {
-      saveRunningRef.current = false
-      setPendingSave(false)
-    }
-  }
-
-  const handleDiscard = (): void => {
-    saveMutation.reset()
-    clearKeyMutation.reset()
-    testMutation.reset()
-    setTestedConnection(null)
-    setDraftUrl(null)
-    setKeyDraft('')
-    setEditingKey(false)
-    setDraftMappings(null)
-    setValidateMappings(false)
-  }
-
-  const handleToggle = (enabled: boolean): void => {
-    if (!enabled) {
-      testMutation.reset()
-      saveMutation.reset()
-      setTestedConnection(null)
-    }
-    toggleMutation.mutate({ enabled })
-  }
-
-  const handleRemoveKey = (): void => {
-    testMutation.reset()
-    saveMutation.reset()
-    setTestedConnection(null)
-    setKeyDraft('')
-    setEditingKey(false)
-    clearKeyMutation.mutate()
-  }
-
-  const handleTest = async (): Promise<void> => {
-    if (!canTest || testRunningRef.current || !urlCheck.ok) return
-    testRunningRef.current = true
-    setPendingTest(true)
-    const sig = { url: urlCheck.normalized, key: trimmedKey }
-    const payload: JellyfinTestRequest = {}
-    if (urlDirty) payload.url = urlCheck.normalized
-    if (keyDirty) payload.apiKey = trimmedKey
-    const hasDraft = payload.url !== undefined || payload.apiKey !== undefined
-    try {
-      await testMutation.mutateAsync(hasDraft ? payload : undefined)
-      setTestedConnection(sig)
-    } catch {
-      setTestedConnection(null)
-    } finally {
-      testRunningRef.current = false
-      setPendingTest(false)
-    }
-  }
+    !actions.isSaving &&
+    !actions.isTesting &&
+    !actions.isRemovingKey
 
   const handleRefresh = async (): Promise<void> => {
     if (!canRefresh || refreshRunningRef.current) return
@@ -350,147 +104,109 @@ export function JellyfinPanel({
     }
   }
 
-  const handleAddMapping = (): void => {
-    saveMutation.reset()
-    setValidateMappings(false)
-    setDraftMappings([...shownMappings, { from: '', to: '' }])
-  }
-
-  const handleChangeMapping = (index: number, patch: Partial<PathMapping>): void => {
-    saveMutation.reset()
-    setDraftMappings(shownMappings.map((row, idx) => (idx === index ? { ...row, ...patch } : row)))
-  }
-
-  const handleRemoveMapping = (index: number): void => {
-    saveMutation.reset()
-    setValidateMappings(false)
-    setDraftMappings(shownMappings.filter((_, idx) => idx !== index))
-  }
+  const testSuccessText = testMutation.isSuccess
+    ? testMutation.data.serverName
+      ? t('settings.integrations.jellyfin.connectedNamed', {
+          serverName: testMutation.data.serverName,
+          version: testMutation.data.version
+        })
+      : t('settings.integrations.jellyfin.connected', { version: testMutation.data.version })
+    : null
 
   return (
     <div className="grid gap-5">
-      <form onSubmit={(e) => void handleSave(e)} className="grid gap-5">
+      <form onSubmit={(e) => void actions.handleSave(e)} className="grid gap-5">
         <SettingRow
           htmlFor={switchId}
           label={t('settings.integrations.jellyfin.enable')}
           description={t('settings.integrations.jellyfin.enableHint')}
         >
-          <Switch id={switchId} checked={data.enabled} onCheckedChange={handleToggle} />
+          <Switch id={switchId} checked={data.enabled} onCheckedChange={actions.handleToggle} />
         </SettingRow>
 
-        <section className={cn('grid gap-3 border-t pt-4', disabled && 'opacity-50')}>
-          <div className="grid gap-1.5">
-            <label htmlFor={urlId} className="text-[13px] font-medium">
-              {t('settings.integrations.url.label')}
-            </label>
-            <Input
-              id={urlId}
-              type="url"
-              className="data text-[13px]"
-              spellCheck={false}
-              autoComplete="off"
-              disabled={disabled || isSaving}
-              value={shownUrl}
-              placeholder={
-                web
-                  ? t('settings.integrations.jellyfin.urlPlaceholderServer')
-                  : t('settings.integrations.jellyfin.urlPlaceholderDesktop')
-              }
-              aria-invalid={urlInvalid || undefined}
-              aria-describedby={urlInvalid ? urlErrorId : undefined}
-              onChange={(e) => {
-                saveMutation.reset()
-                testMutation.reset()
-                setTestedConnection(null)
-                setDraftUrl(e.target.value)
-              }}
+        <IntegrationConnectionSection
+          disabled={actions.disabled}
+          isSaving={actions.isSaving}
+          isRemovingKey={actions.isRemovingKey}
+          isTesting={actions.isTesting}
+          canTest={actions.canTest}
+          shownUrl={draft.shownUrl}
+          urlInvalid={draft.urlInvalid}
+          urlPlaceholder={
+            web
+              ? t('settings.integrations.jellyfin.urlPlaceholderServer')
+              : t('settings.integrations.jellyfin.urlPlaceholderDesktop')
+          }
+          hasKey={data.hasKey}
+          keyPlaceholder={t('settings.integrations.jellyfin.keyPlaceholder')}
+          keyDraft={draft.keyDraft}
+          editingKey={draft.editingKey}
+          clearKeyError={actions.clearKeyError}
+          testStatus={
+            <IntegrationTestFeedback
+              enabled={data.enabled}
+              hasKey={draft.hasAnyKey}
+              isSuccess={testMutation.isSuccess}
+              isError={testMutation.isError}
+              error={testMutation.error}
+              successText={testSuccessText}
             />
-            {urlInvalid ? (
-              <p id={urlErrorId} role="alert" className="text-xs text-destructive">
-                {t('settings.integrations.url.invalid')}
-              </p>
-            ) : null}
-          </div>
-
-          <IntegrationKeyField
-            present={data.hasKey}
-            disabled={disabled}
-            placeholder={t('settings.integrations.jellyfin.keyPlaceholder')}
-            value={keyDraft}
-            editing={editingKey}
-            busy={isSaving || isRemovingKey}
-            error={clearKeyMutation.error}
-            onChange={(value) => {
-              saveMutation.reset()
-              clearKeyMutation.reset()
-              testMutation.reset()
-              setTestedConnection(null)
-              setKeyDraft(value)
-            }}
-            onStartReplace={() => {
-              clearKeyMutation.reset()
-              setEditingKey(true)
-            }}
-            onCancelReplace={() => {
-              saveMutation.reset()
-              testMutation.reset()
-              setTestedConnection(null)
-              setKeyDraft('')
-              setEditingKey(false)
-            }}
-            onRemove={handleRemoveKey}
-          />
-
-          <div className="flex flex-wrap items-center gap-3 pt-0.5">
-            <Button variant="outline" disabled={!canTest} onClick={() => void handleTest()}>
-              {isTesting ? (
-                <>
-                  <Loader2 aria-hidden className="animate-spin" />
-                  {t('settings.integrations.test.testing')}
-                </>
-              ) : (
-                t('settings.integrations.test.button')
-              )}
-            </Button>
-            <TestStatus enabled={data.enabled} hasKey={hasAnyKey} testMutation={testMutation} />
-          </div>
-        </section>
+          }
+          onUrlChange={actions.handleUrlChange}
+          onKeyChange={actions.handleKeyChange}
+          onStartReplaceKey={actions.handleStartReplaceKey}
+          onCancelReplaceKey={actions.handleCancelReplaceKey}
+          onRemoveKey={actions.handleRemoveKey}
+          onTest={() => void actions.handleTest()}
+        />
 
         {notice}
 
         <PathMappingSection
           title={t('settings.integrations.mapping.title')}
           description={t('settings.integrations.mapping.description', { service: 'Jellyfin' })}
-          disabled={disabled || isSaving}
-          localSubtitle={
-            web
-              ? t('settings.integrations.mapping.serverRoots')
-              : t('settings.integrations.mapping.desktopFolders')
-          }
-          localContent={
-            web ? (
-              <ServerRootsList />
-            ) : (
-              <ul className="mt-0.5 grid gap-1">
-                <li className="text-xs text-muted-foreground">
-                  {t('settings.integrations.mapping.desktopNote')}
-                </li>
-                <li className="text-xs">
-                  <code className="data text-[11px] text-muted-foreground">
-                    {t('settings.integrations.mapping.desktopExample')}
-                  </code>
-                </li>
-              </ul>
-            )
-          }
-          remoteTitle={t('settings.integrations.mapping.remoteLibraries', { service: 'Jellyfin' })}
-          remoteSubtitle={t('settings.integrations.mapping.remoteLibrariesSub')}
-          remoteContent={
-            <JellyfinLibrariesList
-              canQuery={canQueryRemote}
-              foldersQuery={foldersQuery}
-              suppressError={testMutation.isError}
-            />
+          disabled={actions.disabled || actions.isSaving}
+          comparison={
+            /* Borderless muted comparison surface (ui-guidelines: no nested bordered boxes). */
+            <div className="grid gap-3 rounded-md bg-muted/55 px-3.5 py-3 sm:grid-cols-2 sm:gap-4">
+              <div className="grid min-w-0 content-start gap-1.5">
+                <span className="text-xs font-semibold text-foreground">
+                  {t('settings.integrations.mapping.inBakaSub')}
+                </span>
+                <span className="text-[11px] text-muted-foreground">
+                  {web
+                    ? t('settings.integrations.mapping.serverRoots')
+                    : t('settings.integrations.mapping.desktopFolders')}
+                </span>
+                {web ? (
+                  <ServerRootsList />
+                ) : (
+                  <ul className="mt-0.5 grid gap-1">
+                    <li className="text-xs text-muted-foreground">
+                      {t('settings.integrations.mapping.desktopNote')}
+                    </li>
+                    <li className="text-xs">
+                      <code className="data text-[11px] text-muted-foreground">
+                        {t('settings.integrations.mapping.desktopExample')}
+                      </code>
+                    </li>
+                  </ul>
+                )}
+              </div>
+              <div className="grid min-w-0 content-start gap-1.5 border-t pt-2.5 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
+                <span className="text-xs font-semibold text-foreground">
+                  {t('settings.integrations.mapping.remoteLibraries', { service: 'Jellyfin' })}
+                </span>
+                <span className="text-[11px] text-muted-foreground">
+                  {t('settings.integrations.mapping.remoteLibrariesSub')}
+                </span>
+                <JellyfinLibrariesList
+                  canQuery={draft.canQueryRemote}
+                  foldersQuery={foldersQuery}
+                  suppressError={testMutation.isError}
+                />
+              </div>
+            </div>
           }
           fromLabel={t('settings.integrations.mapping.inBakaSub')}
           toLabel={t('settings.integrations.mapping.inService', { service: 'Jellyfin' })}
@@ -500,50 +216,25 @@ export function JellyfinPanel({
               : t('settings.integrations.mapping.placeholderFromDesktop')
           }
           toPlaceholder={t('settings.integrations.mapping.placeholderTo')}
-          rows={shownMappings}
-          rowErrors={rowErrors}
-          onChangeRow={handleChangeMapping}
-          onAddRow={handleAddMapping}
-          onRemoveRow={handleRemoveMapping}
+          rows={draft.shownMappings}
+          rowErrors={draft.rowErrors}
+          onChangeRow={actions.handleChangeMapping}
+          onAddRow={actions.handleAddMapping}
+          onRemoveRow={actions.handleRemoveMapping}
         />
 
-        <div className="grid gap-2 border-t pt-4">
-          {saveMutation.isError ? (
-            <p role="alert" className="text-xs text-destructive">
-              {errorMessage(saveMutation.error)}
-            </p>
-          ) : null}
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {dirty ? (
-              <span
-                className={cn(
-                  'mr-auto text-xs',
-                  connectionReadyToSave ? 'text-warning' : 'text-muted-foreground'
-                )}
-              >
-                {connectionReadyToSave
-                  ? t('settings.integrations.unsaved')
-                  : t('settings.integrations.testToSave')}
-              </span>
-            ) : null}
-            {dirty ? (
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={disabled || isSaving}
-                onClick={handleDiscard}
-              >
-                {t('settings.integrations.discard')}
-              </Button>
-            ) : null}
-            <Button type="submit" variant="default" disabled={!canSave}>
-              {isSaving ? t('settings.integrations.saving') : t('actions.save')}
-            </Button>
-          </div>
-        </div>
+        <IntegrationFormFooter
+          dirty={draft.dirty}
+          disabled={actions.disabled}
+          isSaving={actions.isSaving}
+          canSave={actions.canSave}
+          connectionReadyToSave={actions.connectionReadyToSave}
+          saveError={actions.saveError}
+          onDiscard={actions.handleDiscard}
+        />
       </form>
 
-      <section className={cn('grid gap-3 border-t pt-4', disabled && 'opacity-50')}>
+      <section className={cn('grid gap-3 border-t pt-4', actions.disabled && 'opacity-50')}>
         <h3 className="text-sm font-semibold">{t('settings.integrations.refresh.title')}</h3>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <LastUpdateStatus
@@ -561,47 +252,6 @@ export function JellyfinPanel({
       </section>
     </div>
   )
-}
-
-function TestStatus({
-  enabled,
-  hasKey,
-  testMutation
-}: {
-  enabled: boolean
-  hasKey: boolean
-  testMutation: ReturnType<typeof useJellyfinTest>
-}): React.JSX.Element | null {
-  const { t } = useTranslation()
-  if (!enabled) return null
-  if (!hasKey) {
-    return (
-      <span className="text-[13px] text-muted-foreground">
-        {t('settings.integrations.test.missingKeyHint')}
-      </span>
-    )
-  }
-  if (testMutation.isSuccess) {
-    const { serverName, version } = testMutation.data
-    const text = serverName
-      ? t('settings.integrations.jellyfin.connectedNamed', { serverName, version })
-      : t('settings.integrations.jellyfin.connected', { version })
-    return (
-      <span role="status" className="flex items-start gap-1.5 text-[13px] text-success">
-        <CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0" />
-        <span>{text}</span>
-      </span>
-    )
-  }
-  if (testMutation.isError) {
-    return (
-      <span role="alert" className="flex items-start gap-1.5 text-[13px] text-destructive">
-        <AlertCircle aria-hidden className="mt-0.5 size-4 shrink-0" />
-        <span>{errorMessage(testMutation.error)}</span>
-      </span>
-    )
-  }
-  return null
 }
 
 function JellyfinLibrariesList({
@@ -700,24 +350,13 @@ function LastUpdateStatus({
   }
 
   if (attempt) {
-    const when = formatAttemptTime(attempt.at, lang, t('settings.integrations.refresh.todayAt'))
-    if (attempt.ok) {
-      return (
-        <span className="text-[13px] text-muted-foreground">
-          {t('settings.integrations.refresh.sent', { when, count: attempt.count })}
-        </span>
-      )
+    if (!attempt.ok) {
+      return <AttemptFailedNotice lang={lang} attempt={attempt} />
     }
-    const reasonKey = shortAttemptReasonKey(attempt.error)
-    const reason = reasonKey
-      ? t(`settings.integrations.refresh.reasons.${reasonKey}`)
-      : (attempt.error ?? 'INTERNAL')
+    const when = formatAttemptTime(attempt.at, lang, t('settings.integrations.refresh.todayAt'))
     return (
-      <span role="alert" className="flex items-start gap-1.5 text-[13px] text-warning">
-        <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
-        <span>
-          {t('settings.integrations.refresh.failed', { when, count: attempt.count, reason })}
-        </span>
+      <span className="text-[13px] text-muted-foreground">
+        {t('settings.integrations.refresh.sent', { when, count: attempt.count })}
       </span>
     )
   }

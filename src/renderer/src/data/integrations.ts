@@ -7,6 +7,8 @@ import {
   type UseQueryResult
 } from '@tanstack/react-query'
 import type {
+  BazarrServerInfo,
+  BazarrTestRequest,
   IntegrationId,
   IntegrationNotifyAttempt,
   IntegrationSetRequest,
@@ -19,6 +21,14 @@ import { unwrap } from '@renderer/lib/ipc'
 import { qk } from './query-keys'
 
 export type IntegrationPatch = Omit<IntegrationSetRequest, 'id'>
+
+function removeRemoteStatusQueries(qc: ReturnType<typeof useQueryClient>, id: IntegrationId): void {
+  if (id === 'jellyfin') {
+    qc.removeQueries({ queryKey: qk.integrations.jellyfinFolders() })
+  } else if (id === 'bazarr') {
+    qc.removeQueries({ queryKey: qk.integrations.bazarrStatus() })
+  }
+}
 
 export const useIntegration = (id: IntegrationId): UseQueryResult<IntegrationState> =>
   useQuery({
@@ -35,12 +45,10 @@ export function useSetIntegration(
     onSuccess: (next, patch) => {
       const prev = qc.getQueryData<IntegrationState>(qk.integrations.get(id))
       qc.setQueryData(qk.integrations.get(id), next)
-      if (id === 'jellyfin') {
-        const urlChanged = prev !== undefined ? next.url !== prev.url : patch.url !== undefined
-        const keyChanged = typeof patch.apiKey === 'string' || patch.apiKey === null
-        if (!next.enabled || !next.hasKey || !next.url || urlChanged || keyChanged) {
-          qc.removeQueries({ queryKey: qk.integrations.jellyfinFolders() })
-        }
+      const urlChanged = prev !== undefined ? next.url !== prev.url : patch.url !== undefined
+      const keyChanged = typeof patch.apiKey === 'string' || patch.apiKey === null
+      if (!next.enabled || !next.hasKey || !next.url || urlChanged || keyChanged) {
+        removeRemoteStatusQueries(qc, id)
       }
     }
   })
@@ -54,9 +62,7 @@ export function useClearIntegrationKey(
     mutationFn: () => unwrap(window.api.integrations.clearKey(id)),
     onSuccess: (next) => {
       qc.setQueryData(qk.integrations.get(id), next)
-      if (id === 'jellyfin') {
-        qc.removeQueries({ queryKey: qk.integrations.jellyfinFolders() })
-      }
+      removeRemoteStatusQueries(qc, id)
     }
   })
 }
@@ -88,6 +94,30 @@ export function useJellyfinRefresh(): UseMutationResult<{ refreshed: true }, Err
     mutationFn: () => unwrap(window.api.integrations.jellyfinRefresh())
   })
 }
+
+export function useBazarrTest(): UseMutationResult<
+  BazarrServerInfo,
+  Error,
+  BazarrTestRequest | void
+> {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input) => unwrap(window.api.integrations.bazarrTest(input ?? undefined)),
+    onSuccess: (data, input) => {
+      if (input === undefined) {
+        qc.setQueryData(qk.integrations.bazarrStatus(), data)
+      }
+    }
+  })
+}
+
+export const useBazarrStatus = (enabled: boolean): UseQueryResult<BazarrServerInfo> =>
+  useQuery({
+    queryKey: qk.integrations.bazarrStatus(),
+    queryFn: () => unwrap(window.api.integrations.bazarrTest()),
+    enabled,
+    retry: false
+  })
 
 export const useIntegrationLastAttempt = (
   id: IntegrationId

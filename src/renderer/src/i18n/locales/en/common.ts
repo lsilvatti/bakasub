@@ -1106,6 +1106,25 @@ export const common = {
         testToList: 'Test the connection to list Jellyfin libraries.',
         noLibraries: 'No libraries found in Jellyfin.'
       },
+      bazarr: {
+        enable: 'Enable Bazarr',
+        enableHint: 'Asks Bazarr to scan the affected series or movie after each job.',
+        urlPlaceholderDesktop: 'http://localhost:6767',
+        urlPlaceholderServer: 'http://bazarr:6767',
+        keyPlaceholder: 'Paste the key from Bazarr settings',
+        connected: 'Connected · Bazarr {{version}}',
+        embeddedSubsTitle: '“Use Embedded Subtitles” is off in Bazarr',
+        embeddedSubsWarning:
+          'With this option off, Bazarr cannot see subtitles BakaSub embeds in MKV files and may download another.',
+        mappingDescription:
+          'Only fill this in if BakaSub and Bazarr reach the same folders through different paths.',
+        inBazarr: 'In Bazarr',
+        placeholderFrom: '/data/anime',
+        lastScanTitle: 'Disk scan',
+        never: 'No scans requested yet.',
+        sent_one: '{{when}} · {{count, number}} title scanned',
+        sent_other: '{{when}} · {{count, number}} titles scanned'
+      },
       mapping: {
         title: 'Path mapping',
         description:
@@ -1129,7 +1148,9 @@ export const common = {
           incomplete: 'Fill in both paths.',
           invalidFrom: 'Use an absolute folder path in BakaSub.',
           invalidTo: 'Use an absolute folder path on the server.',
-          duplicateFrom: 'This BakaSub path is already mapped.'
+          duplicateFrom: 'This BakaSub path is already mapped.',
+          invalidBazarr: 'Use an absolute folder path in Bazarr.',
+          duplicateBazarr: 'This Bazarr path is already mapped.'
         }
       },
       refresh: {

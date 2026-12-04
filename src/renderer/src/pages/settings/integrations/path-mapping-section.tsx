@@ -10,23 +10,20 @@ import type { MappingRowError } from './validation'
 const MAX_PATH_MAPPINGS = 100
 
 /**
- * Side-by-side folder comparison and prefix-mapping table shared by media-server integrations.
+ * Prefix-mapping table (with optional side-by-side folder comparison) shared by media-server integrations.
  */
 export function PathMappingSection({
   title,
   description,
   disabled,
-  localSubtitle,
-  localContent,
-  remoteTitle,
-  remoteSubtitle,
-  remoteContent,
+  comparison,
   fromLabel,
   toLabel,
   fromPlaceholder,
   toPlaceholder,
   rows,
   rowErrors,
+  errorLabels,
   onChangeRow,
   onAddRow,
   onRemoveRow
@@ -34,17 +31,14 @@ export function PathMappingSection({
   title: string
   description: string
   disabled: boolean
-  localSubtitle: string
-  localContent: ReactNode
-  remoteTitle: string
-  remoteSubtitle: string
-  remoteContent: ReactNode
+  comparison?: ReactNode
   fromLabel: string
   toLabel: string
   fromPlaceholder: string
   toPlaceholder: string
   rows: readonly PathMapping[]
   rowErrors: readonly (MappingRowError | null)[]
+  errorLabels?: Partial<Record<MappingRowError, string>>
   onChangeRow: (index: number, patch: Partial<PathMapping>) => void
   onAddRow: () => void
   onRemoveRow: (index: number) => void
@@ -58,21 +52,7 @@ export function PathMappingSection({
         <p className="max-w-[65ch] text-xs leading-relaxed text-muted-foreground">{description}</p>
       </div>
 
-      {/* Borderless muted comparison surface (ui-guidelines: no nested bordered boxes). */}
-      <div className="grid gap-3 rounded-md bg-muted/55 px-3.5 py-3 sm:grid-cols-2 sm:gap-4">
-        <div className="grid min-w-0 content-start gap-1.5">
-          <span className="text-xs font-semibold text-foreground">
-            {t('settings.integrations.mapping.inBakaSub')}
-          </span>
-          <span className="text-[11px] text-muted-foreground">{localSubtitle}</span>
-          {localContent}
-        </div>
-        <div className="grid min-w-0 content-start gap-1.5 border-t pt-2.5 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
-          <span className="text-xs font-semibold text-foreground">{remoteTitle}</span>
-          <span className="text-[11px] text-muted-foreground">{remoteSubtitle}</span>
-          {remoteContent}
-        </div>
-      </div>
+      {comparison}
 
       {rows.length === 0 ? (
         <p className="text-[13px] text-muted-foreground">
@@ -153,7 +133,7 @@ export function PathMappingSection({
                 </div>
                 {err ? (
                   <p role="alert" className="text-xs text-destructive">
-                    {t(`settings.integrations.mapping.error.${err}`)}
+                    {errorLabels?.[err] ?? t(`settings.integrations.mapping.error.${err}`)}
                   </p>
                 ) : null}
               </div>
