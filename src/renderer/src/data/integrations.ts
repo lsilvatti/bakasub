@@ -7,12 +7,15 @@ import {
   type UseQueryResult
 } from '@tanstack/react-query'
 import type {
+  ArrRootFolder,
+  ArrServerInfo,
   BazarrServerInfo,
   BazarrTestRequest,
   IntegrationId,
   IntegrationNotifyAttempt,
   IntegrationSetRequest,
   IntegrationState,
+  IntegrationTestRequest,
   JellyfinLibraryFolder,
   JellyfinServerInfo,
   JellyfinTestRequest
@@ -27,6 +30,10 @@ function removeRemoteStatusQueries(qc: ReturnType<typeof useQueryClient>, id: In
     qc.removeQueries({ queryKey: qk.integrations.jellyfinFolders() })
   } else if (id === 'bazarr') {
     qc.removeQueries({ queryKey: qk.integrations.bazarrStatus() })
+  } else if (id === 'sonarr') {
+    qc.removeQueries({ queryKey: qk.integrations.sonarrFolders() })
+  } else if (id === 'radarr') {
+    qc.removeQueries({ queryKey: qk.integrations.radarrFolders() })
   }
 }
 
@@ -118,6 +125,68 @@ export const useBazarrStatus = (enabled: boolean): UseQueryResult<BazarrServerIn
     enabled,
     retry: false
   })
+
+export type ArrIntegrationId = 'sonarr' | 'radarr'
+
+export interface ArrFoldersDraft {
+  url?: string
+  apiKey?: string
+  /** Non-secret key revision so draft folder cache refreshes on key edits without storing the secret. */
+  keySig?: string
+}
+
+export function useArrTest(
+  id: ArrIntegrationId
+): UseMutationResult<ArrServerInfo, Error, IntegrationTestRequest | void> {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input) =>
+      unwrap(
+        id === 'sonarr'
+          ? window.api.integrations.sonarrTest(input ?? undefined)
+          : window.api.integrations.radarrTest(input ?? undefined)
+      ),
+    onSuccess: (_data, input) => {
+      if (!input) {
+        const key =
+          id === 'sonarr' ? qk.integrations.sonarrFolders() : qk.integrations.radarrFolders()
+        void qc.invalidateQueries({ queryKey: key })
+      }
+    }
+  })
+}
+
+export function useArrFolders(
+  id: ArrIntegrationId,
+  enabled: boolean,
+  draft?: ArrFoldersDraft
+): UseQueryResult<ArrRootFolder[]> {
+  const baseKey =
+    id === 'sonarr' ? qk.integrations.sonarrFolders() : qk.integrations.radarrFolders()
+  const hasDraft = Boolean(draft && (draft.url !== undefined || draft.apiKey !== undefined))
+  const queryKey = hasDraft
+    ? ([...baseKey, 'draft', draft?.url ?? '', draft?.keySig ?? ''] as const)
+    : baseKey
+
+  return useQuery({
+    queryKey,
+    queryFn: () => {
+      const payload: IntegrationTestRequest | undefined = hasDraft
+        ? {
+            ...(draft?.url !== undefined ? { url: draft.url } : {}),
+            ...(draft?.apiKey !== undefined ? { apiKey: draft.apiKey } : {})
+          }
+        : undefined
+      return unwrap(
+        id === 'sonarr'
+          ? window.api.integrations.sonarrFolders(payload)
+          : window.api.integrations.radarrFolders(payload)
+      )
+    },
+    enabled,
+    retry: false
+  })
+}
 
 export const useIntegrationLastAttempt = (
   id: IntegrationId

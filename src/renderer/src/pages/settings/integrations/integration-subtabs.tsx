@@ -3,14 +3,14 @@ import { cn } from '@renderer/lib/utils'
 
 export type IntegrationSubtabId = 'jellyfin' | 'bazarr' | 'sonarr' | 'radarr'
 
-const SUBTABS: readonly { id: IntegrationSubtabId; name: string; available: boolean }[] = [
-  { id: 'jellyfin', name: 'Jellyfin', available: true },
-  { id: 'bazarr', name: 'Bazarr', available: true },
-  { id: 'sonarr', name: 'Sonarr', available: false },
-  { id: 'radarr', name: 'Radarr', available: false }
+const SUBTABS: readonly { id: IntegrationSubtabId; name: string }[] = [
+  { id: 'jellyfin', name: 'Jellyfin' },
+  { id: 'bazarr', name: 'Bazarr' },
+  { id: 'sonarr', name: 'Sonarr' },
+  { id: 'radarr', name: 'Radarr' }
 ]
 
-/** Sub-tab bar inside Settings → Integrations (Jellyfin and Bazarr active; Sonarr/Radarr coming in later epics). */
+/** Sub-tab bar inside Settings → Integrations. */
 export function IntegrationSubtabs({
   active,
   connected,
@@ -36,16 +36,12 @@ export function IntegrationSubtabs({
             type="button"
             role="tab"
             aria-selected={isActive}
-            disabled={!tab.available}
-            aria-disabled={!tab.available || undefined}
-            title={!tab.available ? t('settings.integrations.comingSoon') : undefined}
-            onClick={() => tab.available && onSelect(tab.id)}
+            onClick={() => onSelect(tab.id)}
             className={cn(
               'inline-flex h-8 items-center gap-1.5 rounded-md border border-transparent px-3 text-[13px] font-medium transition-colors',
               isActive
                 ? 'bg-primary-soft text-primary'
-                : 'text-muted-foreground hover:bg-accent hover:text-foreground',
-              'disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent disabled:hover:text-muted-foreground'
+                : 'text-muted-foreground hover:bg-accent hover:text-foreground'
             )}
           >
             {isConnected ? (
@@ -57,11 +53,6 @@ export function IntegrationSubtabs({
                 {' '}
                 <span className="sr-only">({t('settings.integrations.connectedLabel')})</span>
               </>
-            ) : null}
-            {!tab.available ? (
-              <span className="text-[11px] font-normal text-muted-foreground">
-                {t('settings.integrations.soon')}
-              </span>
             ) : null}
           </button>
         )

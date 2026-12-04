@@ -1079,8 +1079,6 @@ export const common: LocaleShape<typeof en> = {
       dashboardCopied: 'Copiada'
     },
     integrations: {
-      soon: 'Em breve',
-      comingSoon: 'Disponível em breve',
       connectedLabel: 'conectado',
       loading: 'Carregando…',
       loadingFolders: 'Carregando pastas…',
@@ -1129,6 +1127,37 @@ export const common: LocaleShape<typeof en> = {
         sent_one: '{{when}} · {{count, number}} obra escaneada',
         sent_other: '{{when}} · {{count, number}} obras escaneadas'
       },
+      arr: {
+        connected: 'Conectado · {{appName}} {{version}}',
+        rootFolders: 'Pastas raiz no {{service}}',
+        inaccessible: 'inacessível'
+      },
+      sonarr: {
+        enable: 'Ativar Sonarr',
+        enableHint: 'Pede ao Sonarr para reescanear a série após cada tarefa.',
+        urlPlaceholderDesktop: 'http://localhost:8989',
+        urlPlaceholderServer: 'http://sonarr:8989',
+        keyPlaceholder: 'Cole a chave das configurações do Sonarr',
+        testToList: 'Teste a conexão para listar as pastas raiz do Sonarr.',
+        noFolders: 'Nenhuma pasta raiz configurada no Sonarr.',
+        lastRescanTitle: 'Reescaneamento de séries',
+        never: 'Nenhum reescaneamento pedido ainda.',
+        sent_one: '{{when}} · {{count, number}} série reescaneada',
+        sent_other: '{{when}} · {{count, number}} séries reescaneadas'
+      },
+      radarr: {
+        enable: 'Ativar Radarr',
+        enableHint: 'Pede ao Radarr para reescanear o filme após cada tarefa.',
+        urlPlaceholderDesktop: 'http://localhost:7878',
+        urlPlaceholderServer: 'http://radarr:7878',
+        keyPlaceholder: 'Cole a chave das configurações do Radarr',
+        testToList: 'Teste a conexão para listar as pastas raiz do Radarr.',
+        noFolders: 'Nenhuma pasta raiz configurada no Radarr.',
+        lastRescanTitle: 'Reescaneamento de filmes',
+        never: 'Nenhum reescaneamento pedido ainda.',
+        sent_one: '{{when}} · {{count, number}} filme reescaneado',
+        sent_other: '{{when}} · {{count, number}} filmes reescaneados'
+      },
       mapping: {
         title: 'Mapeamento de caminhos',
         description:
@@ -1154,7 +1183,9 @@ export const common: LocaleShape<typeof en> = {
           invalidTo: 'Use um caminho absoluto no servidor.',
           duplicateFrom: 'Este caminho do BakaSub já foi mapeado.',
           invalidBazarr: 'Use um caminho absoluto na Bazarr.',
-          duplicateBazarr: 'Este caminho da Bazarr já foi mapeado.'
+          duplicateBazarr: 'Este caminho da Bazarr já foi mapeado.',
+          invalidService: 'Use um caminho absoluto no {{service}}.',
+          duplicateService: 'Este caminho do {{service}} já foi mapeado.'
         }
       },
       refresh: {

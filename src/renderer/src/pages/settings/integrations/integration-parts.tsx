@@ -41,6 +41,43 @@ export function ServerRootsList(): React.JSX.Element {
   )
 }
 
+/** Borderless column showing BakaSub's mounted server roots (web) or local desktop folders. */
+export function BakaSubFoldersColumn({
+  web,
+  className
+}: {
+  web: boolean
+  className?: string
+}): React.JSX.Element {
+  const { t } = useTranslation()
+  return (
+    <div className={cn('grid min-w-0 content-start gap-1.5', className)}>
+      <span className="text-xs font-semibold text-foreground">
+        {t('settings.integrations.mapping.inBakaSub')}
+      </span>
+      <span className="text-[11px] text-muted-foreground">
+        {web
+          ? t('settings.integrations.mapping.serverRoots')
+          : t('settings.integrations.mapping.desktopFolders')}
+      </span>
+      {web ? (
+        <ServerRootsList />
+      ) : (
+        <ul className="mt-0.5 grid gap-1">
+          <li className="text-xs text-muted-foreground">
+            {t('settings.integrations.mapping.desktopNote')}
+          </li>
+          <li className="text-xs">
+            <code className="data text-[11px] text-muted-foreground">
+              {t('settings.integrations.mapping.desktopExample')}
+            </code>
+          </li>
+        </ul>
+      )}
+    </div>
+  )
+}
+
 /** Borderless muted display of mounted server volumes for integrations without remote folder lists. */
 export function ServerRootsBox(): React.JSX.Element {
   const { t } = useTranslation()

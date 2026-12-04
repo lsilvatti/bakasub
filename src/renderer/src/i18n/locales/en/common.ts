@@ -1075,8 +1075,6 @@ export const common = {
       dashboardCopied: 'Copied'
     },
     integrations: {
-      soon: 'Soon',
-      comingSoon: 'Coming soon',
       connectedLabel: 'connected',
       loading: 'Loading…',
       loadingFolders: 'Loading folders…',
@@ -1125,6 +1123,37 @@ export const common = {
         sent_one: '{{when}} · {{count, number}} title scanned',
         sent_other: '{{when}} · {{count, number}} titles scanned'
       },
+      arr: {
+        connected: 'Connected · {{appName}} {{version}}',
+        rootFolders: '{{service}} root folders',
+        inaccessible: 'inaccessible'
+      },
+      sonarr: {
+        enable: 'Enable Sonarr',
+        enableHint: 'Asks Sonarr to rescan the series after each job.',
+        urlPlaceholderDesktop: 'http://localhost:8989',
+        urlPlaceholderServer: 'http://sonarr:8989',
+        keyPlaceholder: 'Paste the key from Sonarr settings',
+        testToList: 'Test the connection to list Sonarr root folders.',
+        noFolders: 'No root folders configured in Sonarr.',
+        lastRescanTitle: 'Series rescan',
+        never: 'No rescans requested yet.',
+        sent_one: '{{when}} · {{count, number}} series rescanned',
+        sent_other: '{{when}} · {{count, number}} series rescanned'
+      },
+      radarr: {
+        enable: 'Enable Radarr',
+        enableHint: 'Asks Radarr to rescan the movie after each job.',
+        urlPlaceholderDesktop: 'http://localhost:7878',
+        urlPlaceholderServer: 'http://radarr:7878',
+        keyPlaceholder: 'Paste the key from Radarr settings',
+        testToList: 'Test the connection to list Radarr root folders.',
+        noFolders: 'No root folders configured in Radarr.',
+        lastRescanTitle: 'Movie rescan',
+        never: 'No rescans requested yet.',
+        sent_one: '{{when}} · {{count, number}} movie rescanned',
+        sent_other: '{{when}} · {{count, number}} movies rescanned'
+      },
       mapping: {
         title: 'Path mapping',
         description:
@@ -1150,7 +1179,9 @@ export const common = {
           invalidTo: 'Use an absolute folder path on the server.',
           duplicateFrom: 'This BakaSub path is already mapped.',
           invalidBazarr: 'Use an absolute folder path in Bazarr.',
-          duplicateBazarr: 'This Bazarr path is already mapped.'
+          duplicateBazarr: 'This Bazarr path is already mapped.',
+          invalidService: 'Use an absolute folder path in {{service}}.',
+          duplicateService: 'This {{service}} path is already mapped.'
         }
       },
       refresh: {

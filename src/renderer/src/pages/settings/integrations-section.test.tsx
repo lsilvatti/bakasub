@@ -5,13 +5,16 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type {
+  ArrRootFolder,
   BazarrServerInfo,
   IntegrationId,
   IntegrationNotifyAttempt,
   IntegrationSetRequest,
   IntegrationState,
   JellyfinLibraryFolder,
-  JellyfinServerInfo
+  JellyfinServerInfo,
+  RadarrServerInfo,
+  SonarrServerInfo
 } from '@shared/ipc-contract'
 import { App } from '@renderer/app/app'
 import { createAppRouter } from '@renderer/app/router'
@@ -30,6 +33,10 @@ interface SetupOptions {
   lastAttemptById?: Partial<Record<IntegrationId, IntegrationNotifyAttempt | null>>
   testResult?: JellyfinServerInfo | { code: string; message: string }
   bazarrTestResult?: BazarrServerInfo | { code: string; message: string }
+  sonarrTestResult?: SonarrServerInfo | { code: string; message: string }
+  radarrTestResult?: RadarrServerInfo | { code: string; message: string }
+  sonarrFolders?: ArrRootFolder[] | { code: string; message: string }
+  radarrFolders?: ArrRootFolder[] | { code: string; message: string }
   refreshError?: { code: string; message: string }
 }
 
@@ -41,6 +48,10 @@ interface SetupResult {
   jellyfinFolders: ReturnType<typeof vi.fn>
   jellyfinRefresh: ReturnType<typeof vi.fn>
   bazarrTest: ReturnType<typeof vi.fn>
+  sonarrTest: ReturnType<typeof vi.fn>
+  sonarrFolders: ReturnType<typeof vi.fn>
+  radarrTest: ReturnType<typeof vi.fn>
+  radarrFolders: ReturnType<typeof vi.fn>
   lastAttempt: ReturnType<typeof vi.fn>
   secretLog: string[]
 }
@@ -106,6 +117,32 @@ function setupIntegrations(opts: SetupOptions = {}): SetupResult {
     }
     return ok(opts.bazarrTestResult ?? { version: '1.4.5', embeddedSubs: 'enabled' as const })
   })
+  const sonarrTest = vi.fn(async () => {
+    if (opts.sonarrTestResult && 'code' in opts.sonarrTestResult) {
+      return { ok: false as const, error: opts.sonarrTestResult }
+    }
+    return ok(opts.sonarrTestResult ?? { appName: 'Sonarr', version: '4.0.9.2244' })
+  })
+  const sonarrFolders = vi.fn(async () => {
+    if (opts.sonarrFolders && !Array.isArray(opts.sonarrFolders)) {
+      return { ok: false as const, error: opts.sonarrFolders }
+    }
+    return ok(opts.sonarrFolders ?? [{ id: 1, path: '/tv', accessible: true, freeSpace: 500_000 }])
+  })
+  const radarrTest = vi.fn(async () => {
+    if (opts.radarrTestResult && 'code' in opts.radarrTestResult) {
+      return { ok: false as const, error: opts.radarrTestResult }
+    }
+    return ok(opts.radarrTestResult ?? { appName: 'Radarr', version: '5.14.0.9383' })
+  })
+  const radarrFolders = vi.fn(async () => {
+    if (opts.radarrFolders && !Array.isArray(opts.radarrFolders)) {
+      return { ok: false as const, error: opts.radarrFolders }
+    }
+    return ok(
+      opts.radarrFolders ?? [{ id: 1, path: '/movies', accessible: true, freeSpace: 900_000 }]
+    )
+  })
   const lastAttempt = vi.fn(async (id: IntegrationId) =>
     ok(opts.lastAttemptById?.[id] ?? opts.lastAttempt ?? null)
   )
@@ -119,6 +156,10 @@ function setupIntegrations(opts: SetupOptions = {}): SetupResult {
       jellyfinFolders,
       jellyfinRefresh,
       bazarrTest,
+      sonarrTest,
+      sonarrFolders,
+      radarrTest,
+      radarrFolders,
       lastAttempt
     }
   })
@@ -138,6 +179,10 @@ function setupIntegrations(opts: SetupOptions = {}): SetupResult {
     jellyfinFolders,
     jellyfinRefresh,
     bazarrTest,
+    sonarrTest,
+    sonarrFolders,
+    radarrTest,
+    radarrFolders,
     lastAttempt,
     secretLog
   }
@@ -151,18 +196,15 @@ afterEach(async () => {
 })
 
 describe('IntegrationsSection', () => {
-  it('renders sub-tabs with Jellyfin active, Bazarr enabled, and Sonarr/Radarr disabled as Soon', async () => {
+  it('renders sub-tabs with Jellyfin active and Bazarr, Sonarr and Radarr enabled', async () => {
     setupIntegrations()
     const tablist = await screen.findByRole('tablist', { name: 'Integrations' })
     const jellyfin = within(tablist).getByRole('tab', { name: 'Jellyfin' })
     expect(jellyfin.getAttribute('aria-selected')).toBe('true')
-    const bazarr = within(tablist).getByRole('tab', { name: 'Bazarr' }) as HTMLButtonElement
-    expect(bazarr.disabled).toBe(false)
-    expect(within(bazarr).queryByText('Soon')).toBeNull()
-    for (const name of ['Sonarr', 'Radarr']) {
-      const t = within(tablist).getByRole('tab', { name: new RegExp(name) }) as HTMLButtonElement
-      expect(t.disabled).toBe(true)
-      expect(within(t).getByText('Soon')).toBeTruthy()
+    for (const name of ['Jellyfin', 'Bazarr', 'Sonarr', 'Radarr']) {
+      const t = within(tablist).getByRole('tab', { name }) as HTMLButtonElement
+      expect(t.disabled).toBe(false)
+      expect(within(t).queryByText('Soon')).toBeNull()
     }
   })
 
@@ -956,4 +998,332 @@ describe('IntegrationsSection — Bazarr sub-tab', () => {
     expect(await screen.findByText('Mounted server volumes')).toBeTruthy()
     expect(await screen.findByText('/media/anime')).toBeTruthy()
   })
+})
+
+describe('IntegrationsSection — Sonarr and Radarr sub-tabs', () => {
+  const ARR_CASES = [
+    {
+      id: 'sonarr' as const,
+      name: 'Sonarr',
+      port: 8989,
+      version: '4.0.9.2244',
+      rootPath: '/tv',
+      mappedTo: '/media/tv',
+      unsupportedCode: 'SONARR_UNSUPPORTED_VERSION',
+      unsupportedEn: 'Sonarr must be version 3 or newer (API v3). Update Sonarr and try again.',
+      unsupportedPt:
+        'O Sonarr precisa estar na versão 3 ou superior (API v3). Atualize o Sonarr e tente de novo.',
+      unreachableCode: 'SONARR_UNREACHABLE',
+      unreachableEn: 'Could not reach the Sonarr server. Check the URL and whether it is running.',
+      neverText: 'No rescans requested yet.',
+      sentMatch: /2 series rescanned/
+    },
+    {
+      id: 'radarr' as const,
+      name: 'Radarr',
+      port: 7878,
+      version: '5.14.0.9383',
+      rootPath: '/movies',
+      mappedTo: '/media/movies',
+      unsupportedCode: 'RADARR_UNSUPPORTED_VERSION',
+      unsupportedEn: 'Radarr must be version 3 or newer (API v3). Update Radarr and try again.',
+      unsupportedPt:
+        'O Radarr precisa estar na versão 3 ou superior (API v3). Atualize o Radarr e tente de novo.',
+      unreachableCode: 'RADARR_UNREACHABLE',
+      unreachableEn: 'Could not reach the Radarr server. Check the URL and whether it is running.',
+      neverText: 'No rescans requested yet.',
+      sentMatch: /2 movies rescanned/
+    }
+  ] as const
+
+  async function openArrTab(
+    user: ReturnType<typeof userEvent.setup>,
+    name: 'Sonarr' | 'Radarr'
+  ): Promise<void> {
+    const tablist = await screen.findByRole('tablist', { name: 'Integrations' })
+    await user.click(within(tablist).getByRole('tab', { name: new RegExp(`^${name}`) }))
+  }
+
+  for (const svc of ARR_CASES) {
+    it(`${svc.name}: saves toggle, tests draft URL/key, shows root folders before Save, and keeps key write-only`, async () => {
+      const user = userEvent.setup()
+      const res = setupIntegrations()
+      const testMock = svc.id === 'sonarr' ? res.sonarrTest : res.radarrTest
+      const foldersMock = svc.id === 'sonarr' ? res.sonarrFolders : res.radarrFolders
+      await openArrTab(user, svc.name)
+
+      const toggle = await screen.findByRole('switch', { name: `Enable ${svc.name}` })
+      expect(toggle.getAttribute('aria-checked')).toBe('false')
+      expect((screen.getByLabelText('Server URL') as HTMLInputElement).disabled).toBe(true)
+
+      await user.click(toggle)
+      expect(res.set).toHaveBeenCalledWith({ id: svc.id, enabled: true })
+      await waitFor(() =>
+        expect((screen.getByLabelText('Server URL') as HTMLInputElement).disabled).toBe(false)
+      )
+
+      const saveBtn = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+      const testBtn = screen.getByRole('button', { name: 'Test' }) as HTMLButtonElement
+      const urlInput = screen.getByLabelText('Server URL')
+      await user.type(urlInput, 'ftp://bad')
+      expect(screen.getByText(/Use http:\/\/ or https:\/\//)).toBeTruthy()
+      expect(testBtn.disabled).toBe(true)
+      expect(saveBtn.disabled).toBe(true)
+
+      await user.clear(urlInput)
+      await user.type(urlInput, `http://localhost:${svc.port}/`)
+
+      const secret = `${svc.id}-secret-token-999`
+      await user.type(screen.getByLabelText('API key'), secret)
+      expect(testBtn.disabled).toBe(false)
+      expect(saveBtn.disabled).toBe(true)
+      expect(foldersMock).not.toHaveBeenCalled()
+
+      await user.click(testBtn)
+      expect(testMock).toHaveBeenCalledWith({
+        url: `http://localhost:${svc.port}`,
+        apiKey: secret
+      })
+      expect(await screen.findByText(`Connected · ${svc.name} ${svc.version}`)).toBeTruthy()
+      expect(foldersMock).toHaveBeenCalledWith({
+        url: `http://localhost:${svc.port}`,
+        apiKey: secret
+      })
+      expect(await screen.findByText(svc.rootPath)).toBeTruthy()
+      expect(saveBtn.disabled).toBe(false)
+
+      await user.click(saveBtn)
+      expect(res.set).toHaveBeenLastCalledWith({
+        id: svc.id,
+        url: `http://localhost:${svc.port}`,
+        apiKey: secret
+      })
+      expect(await screen.findByText('Key saved')).toBeTruthy()
+      expect(saveBtn.disabled).toBe(true)
+      expect(document.body.innerHTML).not.toContain(secret)
+
+      await user.click(screen.getByRole('button', { name: 'Replace key' }))
+      await user.type(screen.getByLabelText('API key'), 'another-key')
+      expect(saveBtn.disabled).toBe(true)
+      expect(screen.queryByText(svc.rootPath)).toBeNull()
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(screen.getByText('Key saved')).toBeTruthy()
+
+      await user.click(screen.getByRole('button', { name: 'Remove key' }))
+      expect(res.clearKey).toHaveBeenCalledWith(svc.id)
+      expect(await screen.findByLabelText('API key')).toBeTruthy()
+      expect(screen.getByText('Save an API key to test the connection.')).toBeTruthy()
+    })
+
+    it(`${svc.name}: rejects old versions without API v3 with a readable error in en and pt-BR`, async () => {
+      const user = userEvent.setup()
+      const { set } = setupIntegrations({
+        initialById: {
+          [svc.id]: { enabled: true, url: `http://localhost:${svc.port}`, hasKey: true }
+        },
+        ...(svc.id === 'sonarr'
+          ? { sonarrTestResult: { code: svc.unsupportedCode, message: 'old version' } }
+          : { radarrTestResult: { code: svc.unsupportedCode, message: 'old version' } })
+      })
+      await openArrTab(user, svc.name)
+
+      const urlInput = await screen.findByLabelText('Server URL')
+      await user.clear(urlInput)
+      await user.type(urlInput, `http://legacy:${svc.port}`)
+
+      const saveBtn = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+      await user.click(screen.getByRole('button', { name: 'Test' }))
+      expect(await screen.findByText(svc.unsupportedEn)).toBeTruthy()
+      expect(saveBtn.disabled).toBe(true)
+      expect(set).not.toHaveBeenCalled()
+
+      await i18n.changeLanguage('pt-BR')
+      expect(screen.getByText(svc.unsupportedPt)).toBeTruthy()
+    })
+
+    it(`${svc.name}: maps ${svc.name} → BakaSub paths, validates both directions, and clears cached root folders on URL change`, async () => {
+      const user = userEvent.setup()
+      const { set } = setupIntegrations({
+        initialById: {
+          [svc.id]: { enabled: true, url: `http://localhost:${svc.port}`, hasKey: true }
+        }
+      })
+      await openArrTab(user, svc.name)
+
+      expect(await screen.findByText(svc.rootPath)).toBeTruthy()
+      await waitFor(() =>
+        expect(screen.getByRole('tab', { name: `${svc.name} (connected)` })).toBeTruthy()
+      )
+
+      const saveBtn = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+      expect(saveBtn.disabled).toBe(true)
+
+      await user.click(screen.getByRole('button', { name: 'Add mapping' }))
+      const from1 = screen.getByLabelText(`In ${svc.name} 1`)
+      const to1 = screen.getByLabelText('In BakaSub 1')
+
+      // Check pt-BR column order as well (No Sonarr/Radarr → No BakaSub)
+      await i18n.changeLanguage('pt-BR')
+      expect(screen.getByLabelText(`No ${svc.name} 1`)).toBe(from1)
+      expect(screen.getByLabelText('No BakaSub 1')).toBe(to1)
+      await i18n.changeLanguage('en')
+
+      await user.type(from1, 'relative/remote')
+      await user.type(to1, svc.mappedTo)
+      await user.click(saveBtn)
+      expect(screen.getByText(`Use an absolute folder path in ${svc.name}.`)).toBeTruthy()
+      expect(set).not.toHaveBeenCalled()
+
+      await user.clear(from1)
+      await user.type(from1, svc.rootPath)
+      await user.clear(to1)
+      await user.type(to1, 'relative/local')
+      await user.click(saveBtn)
+      expect(screen.getByText('Use an absolute folder path in BakaSub.')).toBeTruthy()
+      expect(set).not.toHaveBeenCalled()
+
+      await user.clear(to1)
+      await user.type(to1, svc.mappedTo)
+      await user.click(saveBtn)
+      expect(set).toHaveBeenCalledWith({
+        id: svc.id,
+        pathMappings: [{ from: svc.rootPath, to: svc.mappedTo }]
+      })
+      await waitFor(() => expect(saveBtn.disabled).toBe(true))
+
+      await user.click(screen.getByRole('button', { name: 'Remove mapping 1' }))
+      expect(await screen.findByText('No mappings. Paths are sent as they are.')).toBeTruthy()
+      await user.click(saveBtn)
+      expect(set).toHaveBeenLastCalledWith({ id: svc.id, pathMappings: [] })
+      await waitFor(() => expect(saveBtn.disabled).toBe(true))
+
+      // If root folders fail (unreachable), mapping edits require Test before Save
+      cleanup()
+      setupIntegrations({
+        initialById: {
+          [svc.id]: { enabled: true, url: `http://localhost:${svc.port}`, hasKey: true }
+        },
+        ...(svc.id === 'sonarr'
+          ? { sonarrFolders: { code: svc.unreachableCode, message: 'down' } }
+          : { radarrFolders: { code: svc.unreachableCode, message: 'down' } })
+      })
+      await openArrTab(user, svc.name)
+      expect(await screen.findByText(svc.unreachableEn)).toBeTruthy()
+      await user.click(screen.getByRole('button', { name: 'Add mapping' }))
+      await user.type(screen.getByLabelText(`In ${svc.name} 1`), svc.rootPath)
+      await user.type(screen.getByLabelText('In BakaSub 1'), svc.mappedTo)
+      const offlineSaveBtn = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+      expect(offlineSaveBtn.disabled).toBe(true)
+      expect(screen.getByText('Test the connection to enable saving.')).toBeTruthy()
+
+      await user.click(screen.getByRole('button', { name: 'Test' }))
+      await waitFor(() => expect(offlineSaveBtn.disabled).toBe(false))
+    })
+
+    it(`${svc.name}: renders root folders next to mounted server volumes in web mode and updates last rescan live`, async () => {
+      const user = userEvent.setup()
+      markWebApp()
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) => {
+          if (String(url).startsWith('/api/fs/list')) {
+            return new Response(
+              JSON.stringify({
+                ok: true,
+                data: {
+                  path: null,
+                  parent: null,
+                  root: null,
+                  truncated: false,
+                  writable: false,
+                  entries: [{ name: 'media', path: svc.mappedTo, kind: 'folder' }]
+                }
+              }),
+              { status: 200 }
+            )
+          }
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              data: { authenticated: true, setupRequired: false, method: 'none' }
+            }),
+            { status: 200 }
+          )
+        })
+      )
+
+      const fake = installFakeApi({
+        jobs: { list: () => ok([]) },
+        sidecars: {
+          check: () =>
+            ok({
+              checkedAt: '',
+              manifestUpdatedAt: '',
+              offline: false,
+              installDir: '',
+              tools: [],
+              ready: true
+            })
+        },
+        settings: {
+          apiKeyStatus: () => ok({ present: true, protection: 'os' }),
+          get: () => ok(onboardedSettings)
+        },
+        presets: { list: () => ok([]) },
+        integrations: {
+          get: async (id: IntegrationId) =>
+            ok(
+              id === svc.id
+                ? {
+                    enabled: true,
+                    url: `http://${svc.id}:${svc.port}`,
+                    pathMappings: [],
+                    hasKey: true
+                  }
+                : emptyIntegration()
+            ),
+          sonarrTest: async () => ok({ appName: 'Sonarr', version: '4.0.9.2244' }),
+          sonarrFolders: async () =>
+            ok([{ id: 1, path: '/tv', accessible: true, freeSpace: 500_000 }]),
+          radarrTest: async () => ok({ appName: 'Radarr', version: '5.14.0.9383' }),
+          radarrFolders: async () =>
+            ok([{ id: 1, path: '/movies', accessible: true, freeSpace: 900_000 }]),
+          lastAttempt: async () => ok(null)
+        },
+        app: {
+          getInfo: () =>
+            ok({
+              name: 'BakaSub',
+              version: '1.2.5',
+              platform: 'linux',
+              arch: 'x64',
+              electron: '44',
+              isDev: false,
+              userDataPath: '/u'
+            }),
+          getUpdateState: () => ok({ state: 'not-available', current: '1.2.5' })
+        }
+      })
+
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      const router = createAppRouter({
+        queryClient,
+        history: createMemoryHistory({ initialEntries: ['/settings?tab=integrations'] })
+      })
+      render(<App queryClient={queryClient} router={router} />)
+      await openArrTab(user, svc.name)
+
+      expect(await screen.findByText(`${svc.name} root folders`)).toBeTruthy()
+      expect(await screen.findByText('Mounted server volumes')).toBeTruthy()
+      expect(await screen.findByText(svc.rootPath)).toBeTruthy()
+      expect(await screen.findByText(svc.mappedTo)).toBeTruthy()
+      expect(await screen.findByText(svc.neverText)).toBeTruthy()
+
+      fake.emit('integrations:attempt', {
+        id: svc.id,
+        attempt: { at: new Date().toISOString(), ok: true, count: 2 }
+      })
+      expect(await screen.findByText(svc.sentMatch)).toBeTruthy()
+    })
+  }
 })
