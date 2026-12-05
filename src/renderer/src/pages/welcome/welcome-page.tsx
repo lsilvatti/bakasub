@@ -87,9 +87,9 @@ export function WelcomePage(): React.JSX.Element {
   }
 
   return (
-    <div className="grid min-h-screen place-items-center bg-[radial-gradient(ellipse_at_top,var(--primary-soft),transparent_60%)] p-4">
+    <div className="grid min-h-dvh place-items-center bg-[radial-gradient(ellipse_at_top,var(--primary-soft),transparent_60%)] p-4">
       <div className="grid w-full max-w-4xl items-center gap-6 md:grid-cols-[13rem_1fr]">
-        <aside className="grid content-start gap-4">
+        <aside className="grid min-w-0 content-start gap-3 md:gap-4">
           <h1 className="text-2xl font-semibold">{t('welcome.title')}</h1>
           {/* First thing on screen: the rest of the setup reads in the chosen language. */}
           <div className="grid gap-1">
@@ -98,7 +98,10 @@ export function WelcomePage(): React.JSX.Element {
             </label>
             <LanguageSelect id="welcome-language" className="w-full" />
           </div>
-          <ol className="grid gap-1" aria-label={t('welcome.title')}>
+          <ol
+            className="flex flex-wrap items-center gap-1.5 md:grid md:gap-1"
+            aria-label={t('welcome.title')}
+          >
             {steps.map((st, i) => {
               const ok = isDone(st)
               // Later required steps open only once the ones before are done.
@@ -111,7 +114,7 @@ export function WelcomePage(): React.JSX.Element {
                     aria-current={i === index ? 'step' : undefined}
                     onClick={() => setCurrentId(st)}
                     className={cn(
-                      'flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm disabled:opacity-40',
+                      'flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs disabled:opacity-40 md:w-full md:gap-2.5 md:text-sm',
                       i === index
                         ? 'bg-card text-foreground'
                         : 'text-muted-foreground hover:text-foreground'
@@ -138,7 +141,7 @@ export function WelcomePage(): React.JSX.Element {
         </aside>
 
         <section
-          className="grid content-start gap-4 rounded-md border bg-card/92 p-5 shadow-xl"
+          className="grid min-w-0 content-start gap-4 rounded-md border bg-card/92 p-4 shadow-xl sm:p-5"
           aria-labelledby="welcome-step"
         >
           <div className="grid gap-1">

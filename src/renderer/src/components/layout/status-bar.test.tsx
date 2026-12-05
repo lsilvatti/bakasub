@@ -167,4 +167,26 @@ describe('status bar', () => {
     expect(within(tip).getByText('88.0')).toBeTruthy()
     expect(within(tip).getByText('—')).toBeTruthy()
   })
+
+  it('shows compact progress percentage and touch-accessible tool versions popover', async () => {
+    const { router } = setup({
+      jobs: [
+        job('a', 'running', {
+          progress: { step: 'translate', translation: { done: 3, total: 6, cached: 0 } }
+        })
+      ],
+      tools: report([tool('mkvmerge', '88.0'), tool('ffmpeg', null, false)], true)
+    })
+    const bar = await statusBar()
+    expect(await within(bar).findByText('1 running')).toBeTruthy()
+    expect(within(bar).getByText('50%')).toBeTruthy()
+
+    await userEvent.click(within(bar).getByRole('button', { name: 'Video tools' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('88.0')).toBeTruthy()
+    expect(within(dialog).getByText('—')).toBeTruthy()
+
+    await userEvent.click(within(dialog).getByRole('link', { name: /Settings/ }))
+    expect(router.state.location.search).toEqual({ tab: 'about' })
+  })
 })

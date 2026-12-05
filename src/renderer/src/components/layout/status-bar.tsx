@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { Job } from '@shared/ipc-contract'
 import { jobCounts, useJobs } from '@renderer/data/jobs'
@@ -13,12 +14,18 @@ import { useSidecarReport } from '@renderer/data/sidecars'
 import { cooldownUntil, sessionCost } from '@renderer/data/jobs'
 import { formatUsd } from '@renderer/lib/format'
 import { useCountdown } from '@renderer/lib/use-countdown'
-import { Tooltip } from '@renderer/components/ui/popover'
+import {
+  Popover,
+  PopoverClose,
+  PopoverContent,
+  PopoverTrigger,
+  Tooltip
+} from '@renderer/components/ui/popover'
 import { cn } from '@renderer/lib/utils'
 
 /** One floating group of the status bar: same surface as the floating sidebar. */
 const PILL =
-  'enter-fade flex h-7 items-center gap-4 rounded-md border bg-card/90 px-3 shadow-lg shadow-black/30 backdrop-blur-md'
+  'enter-fade flex min-h-7 h-auto min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-card/90 px-3 py-1 shadow-lg shadow-black/30 backdrop-blur-md sm:gap-x-4'
 
 function Cooldown({ until }: { until: number }): React.JSX.Element | null {
   const { t } = useTranslation()
@@ -65,21 +72,21 @@ export function StatusBar(): React.JSX.Element {
     </span>
   ))
 
-  const version = info.data ? (
-    <Link to="/settings" search={{ tab: 'about' }} className="hover:text-foreground">
+  const versionLabel = info.data ? (
+    <>
       {t('status.version', { version: appDisplayVersion(info.data) })}
       {updatePending(update.data) ? (
         <span className="ml-1 text-primary">{t('status.update')}</span>
       ) : null}
-    </Link>
+    </>
   ) : null
 
   const activity = counts.running > 0 || counts.awaiting > 0 || cooldown || cost > 0
-  const alerts = toolsMissing || keyMissing || tmdbMissing || version
+  const alerts = toolsMissing || keyMissing || tmdbMissing || versionLabel
 
   return (
     // Floating pills over the artwork, aligned with the sidebar: no strip of its own.
-    <footer className="relative flex shrink-0 items-center gap-2 px-2 pb-2 text-xs text-muted-foreground [view-transition-name:status-bar]">
+    <footer className="relative flex shrink-0 flex-wrap items-center gap-2 px-2 pb-2 text-xs text-muted-foreground [view-transition-name:status-bar]">
       {activity ? (
         <div className={PILL}>
           {counts.running > 0 || counts.awaiting > 0 ? (
@@ -88,6 +95,9 @@ export function StatusBar(): React.JSX.Element {
                 <>
                   <span aria-hidden className="size-2 animate-pulse rounded-full bg-primary" />
                   <span>{t('status.running', { count: counts.running })}</span>
+                  <span className="sm:hidden">
+                    · <span className="data">{Math.round(avg * 100)}%</span>
+                  </span>
                 </>
               ) : null}
               {counts.awaiting > 0 ? (
@@ -104,7 +114,7 @@ export function StatusBar(): React.JSX.Element {
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(avg * 100)}
-              className="h-1.5 w-28 overflow-hidden rounded-md bg-muted"
+              className="hidden h-1.5 w-28 overflow-hidden rounded-md bg-muted sm:block"
             >
               <div
                 className="bg-brand h-full transition-[width] duration-300 ease-out"
@@ -149,15 +159,48 @@ export function StatusBar(): React.JSX.Element {
               {t('status.tmdb.missing')}
             </Link>
           ) : null}
-          {version ? (
-            <Tooltip
-              content={
-                toolVersions?.length ? <span className="grid gap-0.5">{toolVersions}</span> : null
-              }
-              side="top"
-            >
-              {version}
-            </Tooltip>
+          {versionLabel ? (
+            <span className="inline-flex items-center gap-1.5">
+              <Tooltip
+                content={
+                  toolVersions?.length ? <span className="grid gap-0.5">{toolVersions}</span> : null
+                }
+                side="top"
+              >
+                <Link to="/settings" search={{ tab: 'about' }} className="hover:text-foreground">
+                  {versionLabel}
+                </Link>
+              </Tooltip>
+              {toolVersions?.length ? (
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label={t('status.tools.versions')}
+                      title={t('status.tools.versions')}
+                      className="-my-1 inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground [@media(min-width:768px)_and_(hover:hover)]:hidden"
+                    >
+                      <Info className="size-3.5" aria-hidden />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent side="top" align="end" className="grid w-60 gap-2 p-3 text-xs">
+                    <div className="grid gap-1">
+                      <p className="font-medium text-foreground">{t('status.tools.versions')}</p>
+                      <div className="grid gap-0.5 text-muted-foreground">{toolVersions}</div>
+                    </div>
+                    <PopoverClose asChild>
+                      <Link
+                        to="/settings"
+                        search={{ tab: 'about' }}
+                        className="text-primary underline-offset-2 hover:underline"
+                      >
+                        {t('nav.settings')} → {t('settings.tabs.about')}
+                      </Link>
+                    </PopoverClose>
+                  </PopoverContent>
+                </Popover>
+              ) : null}
+            </span>
           ) : null}
         </div>
       ) : null}

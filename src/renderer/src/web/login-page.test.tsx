@@ -45,4 +45,13 @@ describe('WebLoginPage', () => {
       await screen.findByText('Too many failed attempts. Wait a moment and try again.')
     ).toBeTruthy()
   })
+
+  it('uses dynamic viewport height and responsive language selector in AuthCard', () => {
+    const { container } = render(<WebLoginPage onSubmit={vi.fn(async () => undefined)} />)
+    const wrapper = container.firstElementChild as HTMLElement
+    expect(wrapper.className).toContain('min-h-dvh')
+    const trigger = screen.getByRole('combobox', { name: 'Language' })
+    expect(trigger.className).toContain('w-full')
+    expect(trigger.className).toContain('sm:w-48')
+  })
 })

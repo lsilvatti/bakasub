@@ -33,20 +33,20 @@ export function AuthCard({
   }, [i18n])
 
   return (
-    <div className="grid min-h-screen place-items-center bg-[radial-gradient(ellipse_at_top,var(--primary-soft),transparent_60%)] p-4">
+    <div className="grid min-h-dvh place-items-center bg-[radial-gradient(ellipse_at_top,var(--primary-soft),transparent_60%)] p-4">
       <section
         aria-labelledby="web-auth-heading"
-        className="grid w-full max-w-md gap-6 rounded-md border bg-card/92 p-6 shadow-xl"
+        className="grid w-full max-w-md min-w-0 gap-6 rounded-md border bg-card/92 p-4 shadow-xl sm:p-6"
       >
-        <div className="flex items-center justify-between gap-3">
-          <img src={logo} alt={t('appName')} className="h-8 w-auto" draggable={false} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <img src={logo} alt={t('appName')} className="h-8 w-auto shrink-0" draggable={false} />
           <Select
             value={
               (APP_LANGUAGES as readonly string[]).includes(i18n.language) ? i18n.language : 'en'
             }
             onValueChange={(v) => void i18n.changeLanguage(v as AppLanguage)}
           >
-            <SelectTrigger aria-label={t('settings.general.language')} className="w-52 shrink-0">
+            <SelectTrigger aria-label={t('settings.general.language')} className="w-full sm:w-48">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
