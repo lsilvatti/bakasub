@@ -159,6 +159,7 @@ export interface IntegrationActionsState {
   handleAddMapping: () => void
   handleChangeMapping: (index: number, patch: Partial<PathMapping>) => void
   handleRemoveMapping: (index: number) => void
+  resetSaveError: () => void
 }
 
 /** Coordinates toggle, test-before-save, key clear/replace and path-mapping mutations. */
@@ -168,6 +169,10 @@ export function useIntegrationActions<TTestData>({
   testMutation,
   remoteConnected,
   extraBusy = false,
+  extraDirty = false,
+  buildExtraPatch,
+  onAfterSave,
+  onDiscardExtra,
   onConnectedChange
 }: {
   id: IntegrationId
@@ -175,6 +180,11 @@ export function useIntegrationActions<TTestData>({
   testMutation: UseMutationResult<TTestData, Error, IntegrationTestRequest | void>
   remoteConnected: boolean
   extraBusy?: boolean
+  extraDirty?: boolean
+  /** Returns extra patch fields to save, or `null` when extra validation fails. */
+  buildExtraPatch?: () => IntegrationPatch | null
+  onAfterSave?: (patch: IntegrationPatch) => void
+  onDiscardExtra?: () => void
   onConnectedChange?: (connected: boolean) => void
 }): IntegrationActionsState {
   const { t } = useTranslation()
@@ -205,7 +215,7 @@ export function useIntegrationActions<TTestData>({
 
   const canSave =
     !disabled &&
-    draft.dirty &&
+    (draft.dirty || extraDirty) &&
     connectionReadyToSave &&
     !isSaving &&
     !isTesting &&
@@ -226,11 +236,15 @@ export function useIntegrationActions<TTestData>({
     e.preventDefault()
     if (!canSave || saveRunningRef.current) return
     if (draft.urlDirty && !draft.urlCheck.ok) return
-    if (draft.mappingsDirty && !draft.mappingCheck.valid) {
+    const mappingInvalid = draft.mappingsDirty && !draft.mappingCheck.valid
+    if (mappingInvalid) {
       draft.setValidateMappings(true)
+    }
+    const extraPatch = buildExtraPatch ? buildExtraPatch() : {}
+    if (mappingInvalid || extraPatch === null) {
       return
     }
-    const patch: IntegrationPatch = {}
+    const patch: IntegrationPatch = { ...extraPatch }
     if (draft.urlDirty && draft.urlCheck.ok) patch.url = draft.urlCheck.normalized
     if (draft.keyDirty) patch.apiKey = draft.trimmedKey
     if (draft.mappingsDirty) patch.pathMappings = draft.mappingCheck.savable
@@ -255,6 +269,7 @@ export function useIntegrationActions<TTestData>({
         draft.setDraftMappings(null)
         draft.setValidateMappings(false)
       }
+      onAfterSave?.(patch)
       draft.setTestedConnection(null)
       toast.success(t('settings.integrations.saved'))
     } catch {
@@ -275,6 +290,7 @@ export function useIntegrationActions<TTestData>({
     draft.setEditingKey(false)
     draft.setDraftMappings(null)
     draft.setValidateMappings(false)
+    onDiscardExtra?.()
   }
 
   const handleToggle = (enabled: boolean): void => {
@@ -384,6 +400,7 @@ export function useIntegrationActions<TTestData>({
     handleCancelReplaceKey,
     handleAddMapping,
     handleChangeMapping,
-    handleRemoveMapping
+    handleRemoveMapping,
+    resetSaveError: () => saveMutation.reset()
   }
 }

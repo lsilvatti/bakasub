@@ -38,7 +38,7 @@ The first visit shows the setup screen, which asks for the setup code printed in
 | Notifications    | native (`ActivityNotifier`)              | none; job events reach clients through SSE               |
 | Transport        | IPC (`ipc/register.ts`)                  | Fastify (`server/http/create-http-server.ts`)            |
 
-The artwork protocol (`bakasub-media:`) has an HTTP twin, `GET /artwork/tmdb/<size>/<file>` (see [Web UI](#web-ui)).
+The artwork protocol (`bakasub-media:`) has an HTTP twin, `GET /artwork/tmdb/<size>/<file>` and `GET /artwork/(sonarr|radarr)/<id>/(poster|fanart)` (see [Web UI](#web-ui)).
 
 ## Environment
 
@@ -148,7 +148,7 @@ Read-only routes are registered via `ReadRouteRegistry` (`src/server/http/read-r
 - `POST /api/presets/export` — `{ ids }` → `application/json` attachment (`Content-Disposition` with RFC 5987 UTF-8 `filename*`, `X-Preset-Count`, `Cache-Control: no-store`). Nothing is written on the server.
 - `POST /api/presets/import` — `{ text, onConflict?, fileName? }` → `IpcResult<PresetImportResult>`. Validates the `MAX_PRESET_FILE_BYTES` (1 MiB) byte limit and delegates to `PresetService.importPresets` (Zod + `rename`/`skip` conflict handling), the same validation used by the desktop.
 - `GET /api/logs/export` — `text/plain` attachment (`bakasub-logs-YYYY-MM-DD.log`, `Cache-Control: no-store`) with the redacted log files (`readLogsForExport`), without writing on the server.
-- `GET /artwork/tmdb/<size>/<file>`: the artwork cache through `parseArtworkUrl`, as `bakasub-media:` does on the desktop (404 for anything else, 502 when TMDB fails).
+- `GET /artwork/tmdb/<size>/<file>` and `GET /artwork/(sonarr|radarr)/<id>/(poster|fanart)`: the artwork cache through `parseArtworkUrl` / `parseArrArtworkUrl`, as `bakasub-media:` does on the desktop (`404` for anything else or unknown Sonarr/Radarr IDs, `502` when upstream fails).
 
 **Dialogs & path confinement.** The operations still ask the host's `FilePicker`. Per request, `context(body)` builds a `selectionPicker` from the body's `selection` field (what the person picked in the browser) and attaches `checkPaths` (`files/path-policy.ts`) so every path passed to `media:probe`, `files:inspect`, `subtitles:search`, `jobs:create`, `jobs:start-preview`, `batches:plan`, and `batches:create` is resolved via `VolumeRoots.resolve` (`422 INVALID_PATH` outside the roots). No selection means cancelled, and `saveFile` via `/api/invoke/*` remains `NOT_AVAILABLE_ON_SERVER` (the web UI downloads exports through `/api/presets/export` and `/api/logs/export`, and uploads preset JSON through `/api/presets/import`).
 

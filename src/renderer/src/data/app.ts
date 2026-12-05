@@ -9,10 +9,36 @@ import {
 import { useEffect } from 'react'
 import type { AppInfo, AppUpdateStatus } from '@shared/ipc-contract'
 import { unwrap } from '@renderer/lib/ipc'
+import { isWebApp } from '@renderer/lib/runtime'
 import { qk } from './query-keys'
 
-export const useAppInfo = (): UseQueryResult<AppInfo> =>
-  useQuery({ queryKey: qk.app.info(), queryFn: () => unwrap(window.api.app.getInfo()) })
+/** Shared with the router guard (`ensureQueryData`). */
+export const appInfoQuery = {
+  queryKey: qk.app.info(),
+  queryFn: (): Promise<AppInfo> => unwrap(window.api.app.getInfo()),
+  staleTime: Infinity
+}
+
+export const useAppInfo = (opts?: { enabled?: boolean }): UseQueryResult<AppInfo> =>
+  useQuery({ ...appInfoQuery, enabled: opts?.enabled ?? true })
+
+/** Whether media-server integrations are active (always true on server; gated on desktop). */
+export function useIntegrationsEnabled(): boolean {
+  const web = isWebApp()
+  const info = useAppInfo({ enabled: !web })
+  return web || Boolean(info.data?.integrationsEnabled)
+}
+
+/** Router guard helper matching `useIntegrationsEnabled`. */
+export async function isIntegrationsFeatureEnabled(qc: QueryClient): Promise<boolean> {
+  if (isWebApp()) return true
+  try {
+    const info = await qc.ensureQueryData(appInfoQuery)
+    return Boolean(info.integrationsEnabled)
+  } catch {
+    return false
+  }
+}
 
 /** `BakaSub (dev)` for an unpackaged build, so it never passes for the installed app. */
 export const appDisplayName = (info: Pick<AppInfo, 'name' | 'isDev'>): string =>

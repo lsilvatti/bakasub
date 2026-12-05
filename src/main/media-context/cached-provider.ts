@@ -17,6 +17,7 @@ export interface MediaProvider {
     episode: number,
     signal?: AbortSignal
   ): Promise<EpisodeDetails | null>
+  findByTvdbId?(tvdbId: number, signal?: AbortSignal): Promise<MediaSearchResult | null>
 }
 
 const DAY = 24 * 60 * 60 * 1000
@@ -62,6 +63,12 @@ export class CachedMediaProvider implements MediaProvider {
     return this.through(`tmdb:episode:${seriesId}:${season}:${episode}`, DETAILS_TTL, () =>
       this.upstream.episode(seriesId, season, episode, signal)
     )
+  }
+
+  findByTvdbId(tvdbId: number, signal?: AbortSignal): Promise<MediaSearchResult | null> {
+    if (!this.upstream.findByTvdbId) return Promise.resolve(null)
+    const load = this.upstream.findByTvdbId.bind(this.upstream)
+    return this.through(`tmdb:find:tvdb:${tvdbId}`, DETAILS_TTL, () => load(tvdbId, signal))
   }
 
   private async through<T>(key: string, ttl: number, load: () => Promise<T>): Promise<T> {

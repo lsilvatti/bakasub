@@ -6,8 +6,11 @@ import { KeyForm } from '@renderer/components/forms/key-form'
 import { Button } from '@renderer/components/ui/button'
 import { Checkbox } from '@renderer/components/ui/checkbox'
 import { HelpTip } from '@renderer/components/ui/help-tip'
+import { useQuery } from '@tanstack/react-query'
 import { useIdentify, useMediaLookup } from '@renderer/data/media'
+import { qk } from '@renderer/data/query-keys'
 import { useSetTmdbKey } from '@renderer/data/settings'
+import { unwrap } from '@renderer/lib/ipc'
 import { episodeCode } from '@renderer/lib/episode'
 import { cn } from '@renderer/lib/utils'
 import { ClampedText } from './clamped-text'
@@ -29,7 +32,13 @@ export function MediaPanel({
   onChange: (patch: Partial<MediaChoice>) => void
 }): React.JSX.Element {
   const { t, i18n } = useTranslation()
-  const identify = useIdentify(fileName)
+  const fromLibrary = Boolean(value.fromLibrary)
+  const identify = useIdentify(fromLibrary ? null : fileName)
+  const tmdbKey = useQuery({
+    queryKey: qk.settings.tmdbKey(),
+    queryFn: () => unwrap(window.api.settings.tmdbKeyStatus()),
+    enabled: fromLibrary
+  })
   const id = identify.data
   const release = id?.release
   const series = value.ref?.kind === 'series'
@@ -43,7 +52,7 @@ export function MediaPanel({
   // Seed once per file from the identification; a later user change is never overwritten.
   // Not while there is no key: the answer is empty, and the one after the key is saved must seed.
   useEffect(() => {
-    if (!id || id.status === 'no-key' || value.seeded) return
+    if (fromLibrary || !id || id.status === 'no-key' || value.seeded) return
     onChange({
       seeded: true,
       ref: id.match ? { provider: 'tmdb', id: id.match.id, kind: id.match.kind } : null,
@@ -51,9 +60,11 @@ export function MediaPanel({
       season: id.release.season ?? null,
       episode: id.release.episode ?? null
     })
-  }, [id, value.seeded, onChange])
+  }, [fromLibrary, id, value.seeded, onChange])
 
-  if (id?.status === 'no-key') return <TmdbNoKey />
+  if (id?.status === 'no-key' || (fromLibrary && tmdbKey.data?.present === false)) {
+    return <TmdbNoKey />
+  }
 
   const fileEpisode =
     release?.season !== undefined && release.episode !== undefined
@@ -89,14 +100,14 @@ export function MediaPanel({
         <div className="grid min-w-0 flex-1 content-start gap-3">
           <TitleSearch
             key={details?.id ?? 'none'}
-            value={details?.title ?? release?.title ?? ''}
+            value={details?.title ?? release?.title ?? value.libraryTitle ?? ''}
             selectedId={value.ref?.id ?? null}
             onPick={(r) =>
               onChange({ ref: { provider: 'tmdb', id: r.id, kind: r.kind }, auto: false })
             }
           />
 
-          {identify.isPending ? (
+          {!fromLibrary && identify.isPending ? (
             <div className="grid gap-2">
               <p className="text-sm text-muted-foreground">
                 {t('media.identifying', { query: fileName })}
@@ -151,6 +162,7 @@ export function MediaPanel({
                   season={value.season}
                   episode={value.episode}
                   release={release}
+                  fromLibrary={fromLibrary}
                   details={ep ? lookup.data?.episode : undefined}
                   loading={lookup.isFetching}
                   onChange={(n) => onChange(n)}

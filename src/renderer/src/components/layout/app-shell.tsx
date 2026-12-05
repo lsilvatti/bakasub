@@ -12,7 +12,7 @@ import { cn } from '@renderer/lib/utils'
  * Pages that fill the height and scroll inside their own panes: `main` never scrolls there, so
  * a reserved scrollbar gutter would only add space on the right.
  */
-const OWN_SCROLL = new Set(['/queue'])
+const OWN_SCROLL = new Set(['/queue', '/series', '/movies'])
 
 export function AppShell(): React.JSX.Element {
   const path = useRouterState({ select: (s) => s.location.pathname })

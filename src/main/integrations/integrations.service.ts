@@ -11,6 +11,7 @@ import { redactor } from '../logging/secrets'
 import type { SecretVault } from '../settings/secret-vault'
 import type { SettingsService } from '../settings/settings.service'
 import {
+  cloneIntegrationConfig,
   integrationIdSchema,
   integrationSecretKey,
   integrationSetInputSchema,
@@ -23,14 +24,6 @@ function parseId(id: IntegrationId): IntegrationId {
     throw new AppError('INVALID_INPUT', `Unknown integration: ${String(id)}`)
   }
   return parsed.data
-}
-
-function cloneConfig(config: IntegrationConfig): IntegrationConfig {
-  return {
-    enabled: config.enabled,
-    url: config.url,
-    pathMappings: config.pathMappings.map((m) => ({ from: m.from, to: m.to }))
-  }
 }
 
 /**
@@ -47,7 +40,7 @@ export class IntegrationsService {
   async getConfig(id: IntegrationId): Promise<IntegrationConfig> {
     const validId = parseId(id)
     const config = await this.settings.get(integrationSettingKey(validId))
-    return cloneConfig(config)
+    return cloneIntegrationConfig(config)
   }
 
   async get(id: IntegrationId): Promise<IntegrationState> {
@@ -76,14 +69,44 @@ export class IntegrationsService {
     const secretKey = integrationSecretKey(input.id)
 
     const current = await this.settings.get(settingKey)
-    const nextConfig: IntegrationConfig = {
+    const nextDefaultTargetLang =
+      input.defaultTargetLang !== undefined ? input.defaultTargetLang : current.defaultTargetLang
+    const nextTagTargetLangsEnabled =
+      input.tagTargetLangsEnabled !== undefined
+        ? input.tagTargetLangsEnabled
+        : current.tagTargetLangsEnabled
+    const nextTagTargetLangs =
+      input.tagTargetLangs !== undefined ? input.tagTargetLangs : current.tagTargetLangs
+
+    const langsToValidate: string[] = []
+    if (typeof input.defaultTargetLang === 'string') {
+      langsToValidate.push(input.defaultTargetLang)
+    }
+    if (input.tagTargetLangs !== undefined) {
+      for (const rule of input.tagTargetLangs) langsToValidate.push(rule.targetLang)
+    } else if (input.tagTargetLangsEnabled === true && nextTagTargetLangs) {
+      for (const rule of nextTagTargetLangs) langsToValidate.push(rule.targetLang)
+    }
+    if (langsToValidate.length > 0) {
+      const favorites = new Set(await this.settings.get('translation.targetLangs'))
+      for (const lang of langsToValidate) {
+        if (!favorites.has(lang)) {
+          throw new AppError(
+            'INVALID_INPUT',
+            `Target language ${lang} must be in favorite target languages`
+          )
+        }
+      }
+    }
+
+    const nextConfig = cloneIntegrationConfig({
       enabled: input.enabled ?? current.enabled,
       url: input.url ?? current.url,
-      pathMappings:
-        input.pathMappings !== undefined
-          ? input.pathMappings.map((m) => ({ from: m.from, to: m.to }))
-          : current.pathMappings.map((m) => ({ from: m.from, to: m.to }))
-    }
+      pathMappings: input.pathMappings ?? current.pathMappings,
+      defaultTargetLang: nextDefaultTargetLang,
+      tagTargetLangsEnabled: nextTagTargetLangsEnabled,
+      tagTargetLangs: nextTagTargetLangs
+    })
 
     await this.settings.set(settingKey, nextConfig)
 

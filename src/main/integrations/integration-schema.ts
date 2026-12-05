@@ -6,16 +6,19 @@ import {
 } from '../../shared/integration-validation'
 import {
   INTEGRATION_IDS,
+  type ArrTagLanguageRule,
   type IntegrationConfig,
   type IntegrationId,
   type IntegrationSetRequest,
   type PathMapping
 } from '../../shared/ipc-contract'
 import { AppError } from '../errors'
+import { canonicalTag } from '../media/languages'
 import type { SecretKey } from '../settings/secret-vault'
 import { MAX_MAPPING_PATH_LENGTH, mappingPrefixKey, normalizeMappingPath } from './path-mapping'
 
 const MAX_PATH_MAPPINGS = 100
+const MAX_TAG_RULES = 100
 
 function urlErrorMessage(reason: IntegrationUrlInvalidReason): string {
   switch (reason) {
@@ -107,13 +110,87 @@ export const pathMappingsSchema: z.ZodType<PathMapping[]> = z
     }
   })
 
+const canonicalTargetLangSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(35)
+  .transform((raw, ctx) => {
+    const canonical = canonicalTag(raw)
+    if (!canonical) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `Invalid target language tag: ${raw}`
+      })
+      return z.NEVER
+    }
+    return canonical
+  })
+
+export const arrTagLanguageRuleSchema: z.ZodType<ArrTagLanguageRule> = z
+  .object({
+    tagId: z.number().int().positive(),
+    tagLabel: z.string().trim().min(1).max(100).optional(),
+    targetLang: canonicalTargetLangSchema
+  })
+  .strict()
+  .transform(({ tagId, tagLabel, targetLang }) => ({
+    tagId,
+    ...(tagLabel ? { tagLabel } : {}),
+    targetLang
+  }))
+
+export const arrTagLanguageRulesSchema: z.ZodType<ArrTagLanguageRule[]> = z
+  .array(arrTagLanguageRuleSchema)
+  .max(MAX_TAG_RULES)
+  .superRefine((rules, ctx) => {
+    const seen = new Set<number>()
+    for (let i = 0; i < rules.length; i++) {
+      if (seen.has(rules[i].tagId)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [i, 'tagId'],
+          message: `Duplicate tag rule for tag ID ${rules[i].tagId}`
+        })
+        return
+      }
+      seen.add(rules[i].tagId)
+    }
+  })
+
+export function cloneIntegrationConfig(config: IntegrationConfig): IntegrationConfig {
+  const out: IntegrationConfig = {
+    enabled: config.enabled,
+    url: config.url,
+    pathMappings: config.pathMappings.map((m) => ({ from: m.from, to: m.to }))
+  }
+  if (typeof config.defaultTargetLang === 'string' && config.defaultTargetLang.length > 0) {
+    out.defaultTargetLang = config.defaultTargetLang
+  }
+  if (config.tagTargetLangsEnabled === true) {
+    out.tagTargetLangsEnabled = true
+  }
+  if (config.tagTargetLangs && config.tagTargetLangs.length > 0) {
+    out.tagTargetLangs = config.tagTargetLangs.map((rule) => ({
+      tagId: rule.tagId,
+      ...(rule.tagLabel ? { tagLabel: rule.tagLabel } : {}),
+      targetLang: rule.targetLang
+    }))
+  }
+  return out
+}
+
 export const integrationConfigSchema: z.ZodType<IntegrationConfig> = z
   .object({
     enabled: z.boolean(),
     url: integrationUrlSchema,
-    pathMappings: pathMappingsSchema
+    pathMappings: pathMappingsSchema,
+    defaultTargetLang: canonicalTargetLangSchema.nullable().optional(),
+    tagTargetLangsEnabled: z.boolean().optional(),
+    tagTargetLangs: arrTagLanguageRulesSchema.optional()
   })
   .strict()
+  .transform(cloneIntegrationConfig)
 
 export const integrationApiKeySchema = z
   .string()
@@ -131,9 +208,26 @@ export const integrationSetInputSchema: z.ZodType<IntegrationSetRequest> = z
     enabled: z.boolean().optional(),
     url: integrationUrlSchema.optional(),
     pathMappings: pathMappingsSchema.optional(),
+    defaultTargetLang: canonicalTargetLangSchema.nullable().optional(),
+    tagTargetLangsEnabled: z.boolean().optional(),
+    tagTargetLangs: arrTagLanguageRulesSchema.optional(),
     apiKey: integrationApiKeySchema.nullable().optional()
   })
   .strict()
+  .superRefine((input, ctx) => {
+    if (input.id !== 'sonarr' && input.id !== 'radarr') {
+      if (
+        input.defaultTargetLang !== undefined ||
+        input.tagTargetLangsEnabled !== undefined ||
+        input.tagTargetLangs !== undefined
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Target language and tag rules are only supported for Sonarr and Radarr'
+        })
+      }
+    }
+  })
 
 export const integrationTestInputSchema = z
   .object({
@@ -145,6 +239,8 @@ export const integrationTestInputSchema = z
 
 export const jellyfinTestInputSchema = integrationTestInputSchema
 export const bazarrTestInputSchema = integrationTestInputSchema
+export const sonarrTestInputSchema = integrationTestInputSchema
+export const radarrTestInputSchema = integrationTestInputSchema
 
 export const DEFAULT_INTEGRATION_CONFIG: IntegrationConfig = {
   enabled: false,

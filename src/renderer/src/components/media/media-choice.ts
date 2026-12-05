@@ -10,6 +10,10 @@ export interface MediaChoice {
   include: boolean
   /** The identification already seeded this file (so a user change is never overwritten). */
   seeded: boolean
+  /** Seeded from Sonarr/Radarr library metadata (skip filename parsing). */
+  fromLibrary?: boolean
+  /** Fallback title from Sonarr/Radarr when TMDB ID is missing. */
+  libraryTitle?: string
 }
 
 export const noMedia: MediaChoice = {

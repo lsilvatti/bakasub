@@ -159,6 +159,68 @@ describe('integrationConfigSchema', () => {
       false
     )
   })
+
+  it('validates Sonarr/Radarr target language and tag rules while rejecting them for Jellyfin/Bazarr', () => {
+    const valid = integrationConfigSchema.parse({
+      enabled: true,
+      url: 'http://localhost:8989',
+      pathMappings: [],
+      defaultTargetLang: 'pt-br',
+      tagTargetLangsEnabled: true,
+      tagTargetLangs: [{ tagId: 3, tagLabel: '  anime  ', targetLang: 'en-us' }]
+    })
+    expect(valid).toEqual({
+      enabled: true,
+      url: 'http://localhost:8989',
+      pathMappings: [],
+      defaultTargetLang: 'pt-BR',
+      tagTargetLangsEnabled: true,
+      tagTargetLangs: [{ tagId: 3, tagLabel: 'anime', targetLang: 'en-US' }]
+    })
+
+    // Empty / default language fields normalize cleanly without adding optional keys.
+    expect(
+      integrationConfigSchema.parse({
+        enabled: false,
+        url: '',
+        pathMappings: [],
+        defaultTargetLang: null,
+        tagTargetLangsEnabled: false,
+        tagTargetLangs: []
+      })
+    ).toEqual(DEFAULT_INTEGRATION_CONFIG)
+
+    // Rejects duplicate tag IDs and invalid BCP-47 tags.
+    expect(
+      integrationSetInputSchema.safeParse({
+        id: 'sonarr',
+        tagTargetLangs: [
+          { tagId: 1, targetLang: 'pt-BR' },
+          { tagId: 1, targetLang: 'en' }
+        ]
+      }).success
+    ).toBe(false)
+    expect(
+      integrationSetInputSchema.safeParse({
+        id: 'radarr',
+        defaultTargetLang: 'und'
+      }).success
+    ).toBe(false)
+
+    // Rejects language/tag fields on Jellyfin and Bazarr.
+    expect(
+      integrationSetInputSchema.safeParse({
+        id: 'jellyfin',
+        defaultTargetLang: 'pt-BR'
+      }).success
+    ).toBe(false)
+    expect(
+      integrationSetInputSchema.safeParse({
+        id: 'bazarr',
+        tagTargetLangsEnabled: true
+      }).success
+    ).toBe(false)
+  })
 })
 
 describe('SETTINGS_SCHEMA integrations.*', () => {

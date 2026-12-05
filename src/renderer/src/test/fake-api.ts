@@ -32,7 +32,12 @@ export const fakeDownloadPlan = (tools: string[]): Promise<IpcResult<SidecarDown
   })
 
 /** Read-only channels every screen may touch; a test overrides them like any other method. */
-const DEFAULTS: Impl = { sidecars: { plan: fakeDownloadPlan } }
+const DEFAULTS: Impl = {
+  sidecars: { plan: fakeDownloadPlan },
+  integrations: {
+    get: () => ok({ enabled: false, url: '', pathMappings: [], hasKey: false })
+  }
+}
 
 /**
  * Typed fake of `window.api`. Calls without an implementation (or a default above) reject loudly,

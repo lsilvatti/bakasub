@@ -90,4 +90,40 @@ describe('ArtworkCache', () => {
     expect(readdirSync(dir)).toEqual([])
     expect(existsSync(join(dir, 'w92_a.jpg'))).toBe(false)
   })
+
+  it('getOrFetch caches keyed images on disk, deduplicates concurrent fetches, and shares LRU eviction', async () => {
+    const cache = new ArtworkCache({ dir, maxBytes: 1000 })
+    const fetchA = vi.fn(async () => ({
+      body: new Uint8Array(600),
+      contentType: 'image/png; charset=binary'
+    }))
+
+    const [a1, a2] = await Promise.all([
+      cache.getOrFetch('sonarr_abc_12_poster', fetchA),
+      cache.getOrFetch('sonarr_abc_12_poster', fetchA)
+    ])
+    expect(fetchA).toHaveBeenCalledTimes(1)
+    expect(a1).toEqual({ path: join(dir, 'sonarr_abc_12_poster.png'), contentType: 'image/png' })
+    expect(a2).toEqual(a1)
+
+    // Second call hits disk without calling fetchA.
+    expect(await cache.getOrFetch('sonarr_abc_12_poster', fetchA)).toEqual(a1)
+    expect(fetchA).toHaveBeenCalledTimes(1)
+
+    // Rejects unsupported image MIME types like SVG.
+    await expect(
+      cache.getOrFetch('sonarr_abc_12_fanart', async () => ({
+        body: new Uint8Array(10),
+        contentType: 'image/svg+xml'
+      }))
+    ).rejects.toThrow()
+
+    // Adding a larger keyed entry evicts the older one beyond maxBytes.
+    utimesSync(join(dir, 'sonarr_abc_12_poster.png'), new Date(1000), new Date(1000))
+    await cache.getOrFetch('radarr_def_77_poster', async () => ({
+      body: new Uint8Array(600),
+      contentType: 'image/webp'
+    }))
+    expect(readdirSync(dir)).toEqual(['radarr_def_77_poster.webp'])
+  })
 })

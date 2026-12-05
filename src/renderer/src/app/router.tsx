@@ -10,10 +10,11 @@ import {
   type RouterHistory
 } from '@tanstack/react-router'
 import { AppShell } from '@renderer/components/layout/app-shell'
+import { isIntegrationsFeatureEnabled } from '@renderer/data/app'
 import { apiKeyStatusQuery, isOnboarded, settingsQuery } from '@renderer/data/settings'
 import { PlaceholderPage } from '@renderer/pages/placeholder-page'
 import { PAGES } from './pages'
-import { SCREENS, WelcomeScreen } from './screens'
+import { MovieDetailScreen, SCREENS, SeriesDetailScreen, WelcomeScreen } from './screens'
 
 export interface RouterContext {
   queryClient: QueryClient
@@ -72,17 +73,29 @@ const legacyLanguagesRoute = createRoute({
   }
 })
 
+const LIBRARY_PAGES = new Set(['series', 'movies'])
+
 const pageRoutes = PAGES.map((page) =>
   createRoute({
     getParentRoute: () => shellRoute,
     path: `/${page}`,
-    // `?job=` selects a job (queue, logs); `?tab=` opens a Settings tab; `?batch=` opens a
-    // batch on Translate. Others ignore them.
+    ...(LIBRARY_PAGES.has(page)
+      ? {
+          beforeLoad: async ({ context }: { context: RouterContext }) => {
+            if (!(await isIntegrationsFeatureEnabled(context.queryClient))) {
+              throw redirect({ to: '/translate', replace: true })
+            }
+          }
+        }
+      : {}),
+    // `?job=` selects a job (queue, logs); `?tab=` and `?subtab=` open a Settings tab/subtab;
+    // `?batch=` opens a batch on Translate. Others ignore them.
     validateSearch: (
       search: Record<string, unknown>
-    ): { job?: string; tab?: string; batch?: string } => ({
+    ): { job?: string; tab?: string; subtab?: string; batch?: string } => ({
       ...(typeof search.job === 'string' ? { job: search.job } : {}),
       ...(typeof search.tab === 'string' ? { tab: search.tab } : {}),
+      ...(typeof search.subtab === 'string' ? { subtab: search.subtab } : {}),
       ...(typeof search.batch === 'string' ? { batch: search.batch } : {})
     }),
     component: (): React.JSX.Element => {
@@ -98,8 +111,44 @@ const pageRoutes = PAGES.map((page) =>
   })
 )
 
+const seriesDetailRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/series/$seriesId',
+  beforeLoad: async ({ context }) => {
+    if (!(await isIntegrationsFeatureEnabled(context.queryClient))) {
+      throw redirect({ to: '/translate', replace: true })
+    }
+  },
+  component: () => (
+    <Suspense fallback={null}>
+      <SeriesDetailScreen />
+    </Suspense>
+  )
+})
+
+const movieDetailRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/movies/$movieId',
+  beforeLoad: async ({ context }) => {
+    if (!(await isIntegrationsFeatureEnabled(context.queryClient))) {
+      throw redirect({ to: '/translate', replace: true })
+    }
+  },
+  component: () => (
+    <Suspense fallback={null}>
+      <MovieDetailScreen />
+    </Suspense>
+  )
+})
+
 const routeTree = rootRoute.addChildren([
-  shellRoute.addChildren([indexRoute, legacyLanguagesRoute, ...pageRoutes]),
+  shellRoute.addChildren([
+    indexRoute,
+    legacyLanguagesRoute,
+    ...pageRoutes,
+    seriesDetailRoute,
+    movieDetailRoute
+  ]),
   welcomeRoute
 ])
 

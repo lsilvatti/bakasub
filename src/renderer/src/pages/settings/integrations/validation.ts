@@ -1,5 +1,5 @@
 import { inspectIntegrationUrl, mappingPrefixKeyOrNull } from '@shared/integration-validation'
-import type { PathMapping } from '@shared/ipc-contract'
+import type { ArrTagLanguageRule, PathMapping } from '@shared/ipc-contract'
 
 /**
  * Client-side check matching `normalizeIntegrationUrl`: empty is allowed, only `http://` and
@@ -64,4 +64,69 @@ export function validateMappingRows(rows: readonly PathMapping[]): {
 export function sameMappings(a: readonly PathMapping[], b: readonly PathMapping[]): boolean {
   if (a.length !== b.length) return false
   return a.every((row, i) => row.from === b[i].from && row.to === b[i].to)
+}
+
+export interface ArrTagRuleDraft {
+  tagId: number | null
+  tagLabel: string
+  targetLang: string
+}
+
+export type TagRuleRowError = 'incomplete' | 'duplicateTag' | 'notFavorite'
+
+export function validateTagRuleRows(
+  rows: readonly ArrTagRuleDraft[],
+  favoriteLangs: readonly string[]
+): {
+  valid: boolean
+  rowErrors: (TagRuleRowError | null)[]
+  savable: ArrTagLanguageRule[]
+} {
+  const rowErrors: (TagRuleRowError | null)[] = new Array(rows.length).fill(null)
+  const savable: ArrTagLanguageRule[] = []
+  const seenTags = new Set<number>()
+  const favorites = new Set(favoriteLangs)
+  let valid = true
+
+  for (let i = 0; i < rows.length; i++) {
+    const { tagId, tagLabel, targetLang } = rows[i]
+    const cleanLang = targetLang.trim()
+    if (tagId === null && cleanLang === '') continue
+
+    if (tagId === null || cleanLang === '') {
+      rowErrors[i] = 'incomplete'
+      valid = false
+      continue
+    }
+
+    if (seenTags.has(tagId)) {
+      rowErrors[i] = 'duplicateTag'
+      valid = false
+      continue
+    }
+
+    if (!favorites.has(cleanLang)) {
+      rowErrors[i] = 'notFavorite'
+      valid = false
+      continue
+    }
+
+    seenTags.add(tagId)
+    const cleanLabel = tagLabel.trim()
+    savable.push({
+      tagId,
+      ...(cleanLabel ? { tagLabel: cleanLabel } : {}),
+      targetLang: cleanLang
+    })
+  }
+
+  return { valid, rowErrors, savable }
+}
+
+export function sameTagRules(
+  a: readonly ArrTagLanguageRule[],
+  b: readonly ArrTagLanguageRule[]
+): boolean {
+  if (a.length !== b.length) return false
+  return a.every((row, i) => row.tagId === b[i].tagId && row.targetLang === b[i].targetLang)
 }

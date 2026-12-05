@@ -75,7 +75,10 @@ export const INVOKE_PATH = '/api/invoke/'
 export const EVENTS_PATH = '/api/events'
 /** `GET /api/fs/list[?path=&show=]`: one folder of the mounted roots (`VolumeListing`). */
 export const FS_LIST_PATH = '/api/fs/list'
-/** `GET /artwork/tmdb/<size>/<file>`: the web twin of `bakasub-media://tmdb/<size>/<file>`. */
+/**
+ * `GET /artwork/tmdb/<size>/<file>` and `GET /artwork/(sonarr|radarr)/<id>/(poster|fanart)`:
+ * the web twin of `bakasub-media://...`.
+ */
 export const ARTWORK_PATH = '/artwork/'
 /** `POST /api/presets/export`: downloads the exported preset JSON without writing on the server. */
 export const PRESETS_EXPORT_PATH = '/api/presets/export'

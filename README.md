@@ -23,7 +23,8 @@ Windows x64, Linux x64 and Docker (`linux/amd64`) · [GPL-3.0](./LICENSE) · [We
 - **Knows what you are watching**: it reads the file name and can pull the synopsis and episode details from TMDB to improve the translation.
 - **Keeps your terms consistent** with presets (Movie, Series, Anime, Documentary, or your own) and a glossary for names, honorifics and jargon.
 - **Works in bulk**: translate, extract or mux a whole folder or season at once.
-- **Updates Jellyfin and Bazarr** (optional): notifies Jellyfin to rescan written subtitles and MKVs and asks Bazarr to run a disk scan on the affected series or movie after each job (without ever searching or downloading subtitles), with path mapping for Docker or remote libraries.
+- **Updates Jellyfin and Bazarr** (Docker / server mode, optional): notifies Jellyfin to rescan written subtitles and MKVs and asks Bazarr to run a disk scan on the affected series or movie after each job (without ever searching or downloading subtitles), with path mapping for Docker or remote libraries.
+- **Browses your Sonarr and Radarr libraries** (Docker / server mode, optional): adds **Series** and **Movies** under **Library** with target-language subtitle coverage, filtering for titles missing subtitles, one-click translation from episodes, movies, or existing tracks, and automatic post-job rescans.
 - English and Brazilian Portuguese interface. No account, no telemetry; your key and your videos stay on your computer.
 
 ## Install
@@ -73,7 +74,7 @@ None of them left a line in English or put a line out of place. Nine other model
 
 ## Good to know
 
-- **Cost and privacy.** You pay OpenRouter directly for what you translate. The subtitle text, your notes and the glossary are sent to OpenRouter. If you add a TMDB key, TMDB receives the title from the file name, or the one you type, and, for series, the season and episode. If you add an OpenSubtitles key and search there, it receives the title, season and episode and a fingerprint of the video file. If you enable Jellyfin or Bazarr, BakaSub only sends the paths or disk-scan requests for affected titles to the server you configured (and never triggers subtitle downloads in Bazarr). Nothing is sent without an action of yours, and nothing goes to the author. Details in the [user guide](./docs/user-guide.md#privacy-what-leaves-your-computer).
+- **Cost and privacy.** You pay OpenRouter directly for what you translate. The subtitle text, your notes and the glossary are sent to OpenRouter. If you add a TMDB key, TMDB receives the title from the file name, or the one you type, and, for series, the season and episode. If you add an OpenSubtitles key and search there, it receives the title, season and episode and a fingerprint of the video file. If you enable Jellyfin, Bazarr, Sonarr, or Radarr, BakaSub only talks to the servers you configured from its backend (API keys stay encrypted and never reach the browser; Sonarr/Radarr artwork is proxied and cached locally), sending only library queries, path updates, or single-item disk-scan/rescan requests (never triggering subtitle downloads in Bazarr). Nothing is sent without an action of yours, and nothing goes to the author. Details in the [user guide](./docs/user-guide.md#privacy-what-leaves-your-computer).
 - **Your data** stays in your user data folder. Updating or uninstalling the app does not delete it. Development versions (`npm run dev`) use a separate folder, so they never touch the installed app's data:
 
   |         | Installed           | Development             |

@@ -20,6 +20,7 @@ import {
   majorityTrack,
   rowProblem,
   type BatchRow,
+  type LibraryBatchSeed,
   type RowEdit,
   type RowProblem
 } from './batch-rows'
@@ -68,6 +69,8 @@ export interface BatchWizardState {
   options: BatchOptions
   /** Random number drawn on every step change: picks the backdrop. */
   draw: number
+  /** Metadata seeded from Sonarr/Radarr (keyed by file path; skips filename parsing). */
+  librarySeeds: Record<string, LibraryBatchSeed> | null
 }
 
 export const initialBatchWizard: BatchWizardState = {
@@ -86,7 +89,8 @@ export const initialBatchWizard: BatchWizardState = {
     memory: 'use',
     cleanup: null
   },
-  draw: 0
+  draw: 0,
+  librarySeeds: null
 }
 
 export type BatchWizardAction =
@@ -126,8 +130,11 @@ export function batchWizardReducer(s: BatchWizardState, a: BatchWizardAction): B
 }
 
 /** The grouping in effect: the user's, or the automatic one for these rows. */
-export const groupingOf = (s: BatchWizardState, rows: readonly BatchRow[]): Grouping =>
-  s.grouping ?? autoGroup(rows)
+export const groupingOf = (
+  s: BatchWizardState,
+  rows: readonly BatchRow[],
+  defaultTargetLang: string | null = null
+): Grouping => s.grouping ?? autoGroup(rows, s.options.targetLang ?? defaultTargetLang)
 
 export const defaultSettings = (o: BatchOptions): WorkSettings => ({
   model: o.model,

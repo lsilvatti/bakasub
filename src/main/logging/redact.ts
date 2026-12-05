@@ -3,6 +3,7 @@ const PATTERNS: readonly [RegExp, string][] = [
   [/bsk_[\w-]{16,}/g, 'bsk_***'],
   [/(Bearer\s+)[\w.~+/-]+=*/gi, '$1***'],
   [/((?:MediaBrowser|Emby)\s+Token=")[^"]*(")/gi, '$1***$2'],
+  [/(X-Api-Key:\s*)[^\r\n\s]+/gi, '$1***'],
   [/eyJ[\w-]{4,}\.[\w-]{4,}\.[\w-]{4,}/g, 'eyJ***'],
   [/([?&](?:api_key|apikey|key|token)=)[^&\s#]+/gi, '$1***']
 ]

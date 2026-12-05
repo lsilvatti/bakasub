@@ -89,7 +89,8 @@ export function createApiSurface(invoke: Invoke, host: ApiHostParts): BakaSubApi
       probe: (path) => invoke('media:probe', { path }),
       identify: (name) => invoke('media:identify', { name }),
       search: (query) => invoke('media:search', { query }),
-      lookup: (ref, episode) => invoke('media:lookup', { ref, ...episode })
+      lookup: (ref, episode) => invoke('media:lookup', { ref, ...episode }),
+      findByTvdb: (tvdbId) => invoke('media:find-by-tvdb', { tvdbId })
     },
     dialog: {
       openFiles: (kind, multiple) => invoke('dialog:open-files', { kind, multiple }),
@@ -137,7 +138,21 @@ export function createApiSurface(invoke: Invoke, host: ApiHostParts): BakaSubApi
       jellyfinFolders: () => invoke('integrations:jellyfin-folders'),
       jellyfinRefresh: () => invoke('integrations:jellyfin-refresh'),
       bazarrTest: (input) => invoke('integrations:bazarr-test', input),
+      sonarrTest: (input) => invoke('integrations:sonarr-test', input),
+      sonarrFolders: (input) => invoke('integrations:sonarr-folders', input),
+      sonarrTags: (input) => invoke('integrations:sonarr-tags', input),
+      radarrTest: (input) => invoke('integrations:radarr-test', input),
+      radarrFolders: (input) => invoke('integrations:radarr-folders', input),
+      radarrTags: (input) => invoke('integrations:radarr-tags', input),
       lastAttempt: (id) => invoke('integrations:last-attempt', { id })
+    },
+    library: {
+      sonarrSeries: (input) => invoke('library:sonarr-series', input),
+      sonarrSeriesDetail: (input) => invoke('library:sonarr-series-detail', input),
+      sonarrPrioritize: (seriesIds) => invoke('library:sonarr-prioritize', { seriesIds }),
+      radarrMovies: (input) => invoke('library:radarr-movies', input),
+      radarrMovieDetail: (input) => invoke('library:radarr-movie-detail', input),
+      radarrPrioritize: (movieIds) => invoke('library:radarr-prioritize', { movieIds })
     },
     files: {
       inspect: (path) => invoke('files:inspect', { path }),

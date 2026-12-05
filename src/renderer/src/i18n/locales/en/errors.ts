@@ -75,6 +75,23 @@ const codes = {
   BAZARR_UNREACHABLE: 'Could not reach the Bazarr server. Check the URL and whether it is running.',
   BAZARR_TIMEOUT: 'Bazarr took too long to respond. Check the server and try again.',
   BAZARR_HTTP: 'Bazarr returned an unexpected error. Details are in the logs.',
+  SONARR_DISABLED: 'Sonarr integration is turned off. Turn it on in Settings → Integrations.',
+  SONARR_UNCONFIGURED: 'Add the Sonarr server URL and API key in Settings → Integrations.',
+  SONARR_AUTH: 'Sonarr rejected the API key. Check it in Settings → Integrations.',
+  SONARR_UNREACHABLE: 'Could not reach the Sonarr server. Check the URL and whether it is running.',
+  SONARR_TIMEOUT: 'Sonarr took too long to respond. Check the server and try again.',
+  SONARR_UNSUPPORTED_VERSION:
+    'Sonarr must be version 3 or newer (API v3). Update Sonarr and try again.',
+  SONARR_HTTP: 'Sonarr returned an unexpected error. Details are in the logs.',
+  RADARR_DISABLED: 'Radarr integration is turned off. Turn it on in Settings → Integrations.',
+  RADARR_UNCONFIGURED: 'Add the Radarr server URL and API key in Settings → Integrations.',
+  RADARR_AUTH: 'Radarr rejected the API key. Check it in Settings → Integrations.',
+  RADARR_UNREACHABLE: 'Could not reach the Radarr server. Check the URL and whether it is running.',
+  RADARR_TIMEOUT: 'Radarr took too long to respond. Check the server and try again.',
+  RADARR_UNSUPPORTED_VERSION:
+    'Radarr must be version 3 or newer (API v3). Update Radarr and try again.',
+  RADARR_HTTP: 'Radarr returned an unexpected error. Details are in the logs.',
+  INTEGRATIONS_DISABLED: 'Integrations are disabled in this build.',
   URL_NOT_ALLOWED: 'This link cannot be opened from BakaSub.',
   UPDATE_UNSUPPORTED:
     'Updates are only installed on an AppImage or the Windows installer. Get the new version from the download page.',

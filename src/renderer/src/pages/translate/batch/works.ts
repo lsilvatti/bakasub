@@ -36,29 +36,51 @@ export interface Grouping {
   seq: number
 }
 
-const keyOf = (r: BatchRow): string =>
-  r.match ? `tmdb:${r.match.id}` : `name:${r.title.trim().toLowerCase()}`
+const keyOf = (r: BatchRow, tmdbKindCollision: ReadonlySet<number>): string =>
+  r.match
+    ? tmdbKindCollision.has(r.match.id)
+      ? `tmdb:${r.match.kind}:${r.match.id}`
+      : `tmdb:${r.match.id}`
+    : (r.libraryGroupKey ?? `name:${r.title.trim().toLowerCase()}`)
 
 /**
- * Groups by the TMDB match, else by the parsed title; works keep the plan order. Files the plan
- * skipped (nothing to translate) belong to no work.
+ * Groups by the TMDB match, else by the library group or parsed title; works keep the plan
+ * order. Files the plan skipped (nothing to translate) belong to no work.
  */
-export function autoGroup(rows: readonly BatchRow[]): Grouping {
+export function autoGroup(rows: readonly BatchRow[], batchTargetLang?: string | null): Grouping {
+  const kindsById = new Map<number, Set<string>>()
+  for (const r of rows) {
+    if (r.item.skipped || !r.match) continue
+    const set = kindsById.get(r.match.id) ?? new Set<string>()
+    set.add(r.match.kind)
+    kindsById.set(r.match.id, set)
+  }
+  const collisions = new Set(
+    [...kindsById.entries()].filter(([, kinds]) => kinds.size > 1).map(([id]) => id)
+  )
+
   const works = new Map<string, Work>()
   const of: Record<string, string> = {}
   for (const r of rows) {
     if (r.item.skipped) continue
-    const id = keyOf(r)
-    if (!works.has(id))
+    const id = keyOf(r, collisions)
+    if (!works.has(id)) {
+      const customLang =
+        r.libraryTargetLang &&
+        batchTargetLang !== undefined &&
+        r.libraryTargetLang !== batchTargetLang
+          ? r.libraryTargetLang
+          : null
       works.set(id, {
         id,
         name: r.title,
         ref: r.match,
         includeMedia: true,
         presetId: null,
-        custom: null,
+        custom: customLang ? { model: null, targetLang: customLang, notes: '' } : null,
         manual: false
       })
+    }
     of[r.item.path] = id
   }
   return { works: [...works.values()], of, seq: 0 }

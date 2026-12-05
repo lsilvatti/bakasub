@@ -10,6 +10,7 @@ describe('Redactor', () => {
     expect(r.text('Authorization: MediaBrowser Token="jf_key_12345"')).toBe(
       'Authorization: MediaBrowser Token="***"'
     )
+    expect(r.text('X-Api-Key: arr_secret_12345')).toBe('X-Api-Key: ***')
     expect(r.text('token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl end')).toBe(
       'token eyJ*** end'
     )

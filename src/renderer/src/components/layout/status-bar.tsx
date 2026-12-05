@@ -149,13 +149,16 @@ export function StatusBar(): React.JSX.Element {
               {t('status.tmdb.missing')}
             </Link>
           ) : null}
-          {version && toolVersions?.length ? (
-            <Tooltip content={<span className="grid gap-0.5">{toolVersions}</span>} side="top">
+          {version ? (
+            <Tooltip
+              content={
+                toolVersions?.length ? <span className="grid gap-0.5">{toolVersions}</span> : null
+              }
+              side="top"
+            >
               {version}
             </Tooltip>
-          ) : (
-            version
-          )}
+          ) : null}
         </div>
       ) : null}
     </footer>

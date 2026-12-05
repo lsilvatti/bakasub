@@ -23,11 +23,15 @@ import { JellyfinClient, JellyfinError } from './jellyfin-client'
 import {
   createBazarrPostJobNotifier,
   createJellyfinPostJobNotifier,
+  createRadarrPostJobNotifier,
+  createSonarrPostJobNotifier,
   POST_JOB_DEBOUNCE_MS,
   POST_JOB_MAX_WAIT_MS,
   PostJobNotifier,
   subscribePostJobNotifiers
 } from './post-job-notifier'
+import { RadarrClient } from './radarr-client'
+import { SonarrClient } from './sonarr-client'
 
 async function flushMicrotasks(): Promise<void> {
   for (let i = 0; i < 6; i++) await Promise.resolve()
@@ -958,6 +962,545 @@ describe('PostJobNotifier (Bazarr with fake server & fake timers)', () => {
       seriesid: '22',
       action: 'scan-disk'
     })
+
+    sub.dispose()
+  })
+})
+
+interface RecordedArrRequest {
+  method: string
+  url: string
+  headers: Record<string, string | string[] | undefined>
+  body: string
+}
+
+async function startFakeArrServer(
+  handler: (req: RecordedArrRequest, res: ServerResponse) => void
+): Promise<{
+  url: string
+  requests: RecordedArrRequest[]
+  commandRequests: RecordedArrRequest[]
+  close: () => Promise<void>
+}> {
+  const requests: RecordedArrRequest[] = []
+  const server = createServer((req: IncomingMessage, res: ServerResponse) => {
+    const chunks: Buffer[] = []
+    req.on('data', (chunk: Buffer) => chunks.push(chunk))
+    req.on('end', () => {
+      const recorded: RecordedArrRequest = {
+        method: req.method ?? 'GET',
+        url: req.url ?? '/',
+        headers: req.headers,
+        body: Buffer.concat(chunks).toString('utf8')
+      }
+      requests.push(recorded)
+      handler(recorded, res)
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()))
+  const { port } = server.address() as AddressInfo
+  return {
+    url: `http://127.0.0.1:${port}`,
+    requests,
+    get commandRequests() {
+      return requests.filter((r) => r.method === 'POST' && r.url === '/api/v3/command')
+    },
+    close: () => new Promise<void>((resolve) => server.close(() => resolve()))
+  }
+}
+
+describe('PostJobNotifier (Sonarr and Radarr with fake server & fake timers)', () => {
+  let t: Awaited<ReturnType<typeof openTestDatabase>>
+  let integrations: IntegrationsService
+  let events: EventBus
+  let jobsById: Map<string, Pick<Job, 'id' | 'kind' | 'status' | 'result'>>
+  let logWarn: ReturnType<typeof vi.fn<(...data: unknown[]) => void>>
+  let nowMs: number
+  const servers: Array<{ close: () => Promise<void> }> = []
+
+  beforeEach(async () => {
+    vi.useFakeTimers()
+    nowMs = Date.parse('2026-12-04T15:30:00.000Z')
+    t = await openTestDatabase()
+    const settings = new SettingsService(new SettingsRepository(t.db))
+    const vault = await SecretVault.open(new SecretsRepository(t.db), null)
+    integrations = new IntegrationsService(settings, vault)
+    events = createEventBus()
+    jobsById = new Map()
+    logWarn = vi.fn<(...data: unknown[]) => void>()
+  })
+
+  afterEach(async () => {
+    vi.useRealTimers()
+    while (servers.length > 0) {
+      await servers.pop()!.close()
+    }
+    t.close()
+  })
+
+  function buildArrSubscription(opts?: {
+    onSeriesRescanned?: (id: number) => void
+    onMovieRescanned?: (id: number) => void
+  }): {
+    sonarr: SonarrClient
+    radarr: RadarrClient
+    sub: ReturnType<typeof subscribePostJobNotifiers>
+  } {
+    const sonarr = new SonarrClient({
+      getConfig: () => integrations.getConfig('sonarr'),
+      getApiKey: () => integrations.getApiKey('sonarr'),
+      log: { error: vi.fn() },
+      now: () => nowMs
+    })
+    const radarr = new RadarrClient({
+      getConfig: () => integrations.getConfig('radarr'),
+      getApiKey: () => integrations.getApiKey('radarr'),
+      log: { error: vi.fn() },
+      now: () => nowMs
+    })
+    const sonarrNotifier = createSonarrPostJobNotifier({
+      integrations,
+      sonarr,
+      onRescanned: opts?.onSeriesRescanned,
+      log: { warn: logWarn },
+      now: () => nowMs
+    })
+    const radarrNotifier = createRadarrPostJobNotifier({
+      integrations,
+      radarr,
+      onRescanned: opts?.onMovieRescanned,
+      log: { warn: logWarn },
+      now: () => nowMs
+    })
+    const sub = subscribePostJobNotifiers({
+      events,
+      getJob: async (id) => {
+        const job = jobsById.get(id)
+        if (!job) throw new Error(`missing job ${id}`)
+        return job
+      },
+      notifiers: [sonarrNotifier, radarrNotifier],
+      log: { warn: logWarn }
+    })
+    return { sonarr, radarr, sub }
+  }
+
+  function emitJob(id: string, outputs: string[], kind: JobKind = 'translate'): void {
+    jobsById.set(id, makeJob(id, 'completed', outputs, kind))
+    events.emit('jobs:progress', { id, status: 'completed', progress: { step: null } })
+  }
+
+  it('coalesces 5 episodes of the same series into 1 RescanSeries and invalidates that series cache', async () => {
+    let episodeSubs = 'eng'
+    const server = await startFakeArrServer((req, res) => {
+      if (req.method === 'GET' && req.url === '/api/v3/series') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify([{ id: 12, title: 'Frieren', year: 2023, path: '/tv/Frieren' }]))
+        return
+      }
+      if (req.method === 'GET' && req.url === '/api/v3/episode?seriesId=12') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(
+          JSON.stringify([
+            {
+              id: 501,
+              seriesId: 12,
+              episodeFileId: 101,
+              seasonNumber: 1,
+              episodeNumber: 1,
+              title: 'Ep 1',
+              hasFile: true
+            }
+          ])
+        )
+        return
+      }
+      if (req.method === 'GET' && req.url === '/api/v3/episodefile?seriesId=12') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(
+          JSON.stringify([
+            {
+              id: 101,
+              seriesId: 12,
+              seasonNumber: 1,
+              path: '/tv/Frieren/Season 01/Frieren - S01E01.mkv',
+              mediaInfo: { subtitles: episodeSubs }
+            }
+          ])
+        )
+        return
+      }
+      if (req.method === 'POST' && req.url === '/api/v3/command') {
+        episodeSubs = 'eng/por'
+        res.writeHead(201, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ id: 901, name: 'RescanSeries' }))
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    servers.push(server)
+
+    await integrations.set({
+      id: 'sonarr',
+      enabled: true,
+      url: server.url,
+      apiKey: 'sn_batch_secret_key',
+      pathMappings: [{ from: '/tv', to: '/mnt/media/tv' }]
+    })
+
+    const rescannedSeries: number[] = []
+    const { sonarr, sub } = buildArrSubscription({
+      onSeriesRescanned: (id) => rescannedSeries.push(id)
+    })
+
+    // Pre-warm cache for series 12 episodes & files.
+    expect((await sonarr.listEpisodeFiles(12))[0]?.embeddedSubtitles).toEqual(['en'])
+    await sonarr.listEpisodes(12)
+
+    for (let ep = 1; ep <= 5; ep++) {
+      emitJob(
+        `ep-${ep}`,
+        [`/mnt/media/tv/Frieren/Season 01/Frieren - S01E0${ep}.mkv`],
+        ep === 5 ? 'mux' : 'translate'
+      )
+      await flushMicrotasks()
+      if (ep < 5) {
+        await vi.advanceTimersByTimeAsync(500)
+        nowMs += 500
+      }
+    }
+
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS - 1)
+    expect(server.commandRequests).toHaveLength(0)
+
+    nowMs += 1
+    await vi.advanceTimersByTimeAsync(1)
+    await sub.idle()
+
+    expect(server.commandRequests).toHaveLength(1)
+    expect(server.commandRequests[0].headers['x-api-key']).toBe('sn_batch_secret_key')
+    expect(JSON.parse(server.commandRequests[0].body)).toEqual({
+      name: 'RescanSeries',
+      seriesId: 12
+    })
+    expect(rescannedSeries).toEqual([12])
+    expect(sub.getLastAttempt('sonarr')).toEqual({
+      at: new Date(nowMs).toISOString(),
+      ok: true,
+      count: 1
+    })
+
+    // Cache for series 12 was invalidated by RescanSeries, so next read sees updated mediaInfo.
+    expect((await sonarr.listEpisodeFiles(12))[0]?.embeddedSubtitles).toEqual(['en', 'pt'])
+
+    sub.dispose()
+  })
+
+  it('triggers RescanMovie for matching Radarr movie folder and invalidates the movies cache', async () => {
+    let movieSubs = 'eng'
+    const server = await startFakeArrServer((req, res) => {
+      if (req.method === 'GET' && req.url === '/api/v3/movie') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(
+          JSON.stringify([
+            {
+              id: 77,
+              title: 'Akira',
+              year: 1988,
+              path: '/movies/Akira (1988)',
+              hasFile: true,
+              movieFile: {
+                id: 301,
+                path: '/movies/Akira (1988)/Akira (1988).mkv',
+                mediaInfo: { subtitles: movieSubs }
+              }
+            }
+          ])
+        )
+        return
+      }
+      if (req.method === 'POST' && req.url === '/api/v3/command') {
+        movieSubs = 'eng/por'
+        res.writeHead(201, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ id: 902, name: 'RescanMovie' }))
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    servers.push(server)
+
+    await integrations.set({
+      id: 'radarr',
+      enabled: true,
+      url: server.url,
+      apiKey: 'rd_movie_secret_key',
+      pathMappings: [{ from: '/movies', to: '/mnt/media/movies' }]
+    })
+
+    const rescannedMovies: number[] = []
+    const { radarr, sub } = buildArrSubscription({
+      onMovieRescanned: (id) => rescannedMovies.push(id)
+    })
+
+    expect((await radarr.listMovies())[0]?.embeddedSubtitles).toEqual(['en'])
+
+    emitJob('movie-1', ['/mnt/media/movies/Akira (1988)/Akira (1988).mkv'], 'mux')
+    await flushMicrotasks()
+    nowMs += POST_JOB_DEBOUNCE_MS
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+    await sub.idle()
+
+    expect(server.commandRequests).toHaveLength(1)
+    expect(server.commandRequests[0].headers['x-api-key']).toBe('rd_movie_secret_key')
+    expect(JSON.parse(server.commandRequests[0].body)).toEqual({
+      name: 'RescanMovie',
+      movieId: 77
+    })
+    expect(rescannedMovies).toEqual([77])
+    expect(sub.getLastAttempt('radarr')).toEqual({
+      at: new Date(nowMs).toISOString(),
+      ok: true,
+      count: 1
+    })
+
+    // Cache invalidated after RescanMovie -> next read fetches updated mediaInfo.
+    expect((await radarr.listMovies())[0]?.embeddedSubtitles).toEqual(['en', 'pt'])
+
+    sub.dispose()
+  })
+
+  it('makes no command calls when output files are outside Sonarr and Radarr libraries', async () => {
+    const server = await startFakeArrServer((req, res) => {
+      if (req.method === 'GET' && req.url === '/api/v3/series') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify([{ id: 12, title: 'Frieren', path: '/tv/Frieren' }]))
+        return
+      }
+      if (req.method === 'GET' && req.url === '/api/v3/movie') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify([{ id: 77, title: 'Akira', path: '/movies/Akira (1988)' }]))
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    servers.push(server)
+
+    await integrations.set({
+      id: 'sonarr',
+      enabled: true,
+      url: server.url,
+      apiKey: 'sn_outside_key'
+    })
+    await integrations.set({
+      id: 'radarr',
+      enabled: true,
+      url: server.url,
+      apiKey: 'rd_outside_key'
+    })
+
+    const { sub } = buildArrSubscription()
+
+    emitJob('outside-1', ['/downloads/standalone/video.pt-BR.srt'])
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+    await sub.idle()
+
+    expect(server.commandRequests).toHaveLength(0)
+    expect(sub.getLastAttempt('sonarr')).toBeNull()
+    expect(sub.getLastAttempt('radarr')).toBeNull()
+
+    // Second unrelated job reuses the warm cache with 0 extra HTTP requests.
+    const countAfterFirst = server.requests.length
+    emitJob('outside-2', ['/downloads/standalone/video2.pt-BR.srt'])
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+    await sub.idle()
+
+    expect(server.requests).toHaveLength(countAfterFirst)
+    expect(server.commandRequests).toHaveLength(0)
+
+    sub.dispose()
+  })
+
+  it('makes zero HTTP calls when Sonarr and Radarr integrations are disabled', async () => {
+    const server = await startFakeArrServer((_req, res) => {
+      res.writeHead(500)
+      res.end()
+    })
+    servers.push(server)
+
+    const { sub } = buildArrSubscription()
+
+    emitJob('disabled-1', ['/tv/Frieren/ep01.pt-BR.srt', '/movies/Akira (1988)/Akira.pt-BR.srt'])
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(POST_JOB_MAX_WAIT_MS)
+    await sub.idle()
+
+    expect(server.requests).toHaveLength(0)
+    expect(sub.getLastAttempt('sonarr')).toBeNull()
+    expect(sub.getLastAttempt('radarr')).toBeNull()
+
+    // Turning off during the debounce window also suppresses all calls.
+    await integrations.set({
+      id: 'sonarr',
+      enabled: true,
+      url: server.url,
+      apiKey: 'sn_toggle_key'
+    })
+    await integrations.set({
+      id: 'radarr',
+      enabled: true,
+      url: server.url,
+      apiKey: 'rd_toggle_key'
+    })
+
+    emitJob('disabled-2', ['/tv/Frieren/ep02.pt-BR.srt', '/movies/Akira (1988)/Akira.mkv'])
+    await flushMicrotasks()
+    await integrations.set({ id: 'sonarr', enabled: false })
+    await integrations.set({ id: 'radarr', enabled: false })
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+    await sub.idle()
+
+    expect(server.requests).toHaveLength(0)
+    expect(sub.getLastAttempt('sonarr')).toBeNull()
+    expect(sub.getLastAttempt('radarr')).toBeNull()
+
+    sub.dispose()
+  })
+
+  it('records SONARR_HTTP / RADARR_HTTP in lastAttempt on failure without affecting job status', async () => {
+    const server = await startFakeArrServer((req, res) => {
+      if (req.method === 'GET' && req.url === '/api/v3/series') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify([{ id: 12, title: 'Frieren', path: '/tv/Frieren' }]))
+        return
+      }
+      if (req.method === 'GET' && req.url === '/api/v3/movie') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify([{ id: 77, title: 'Akira', path: '/movies/Akira (1988)' }]))
+        return
+      }
+      if (req.method === 'POST' && req.url === '/api/v3/command') {
+        res.writeHead(502)
+        res.end()
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    servers.push(server)
+
+    await integrations.set({
+      id: 'sonarr',
+      enabled: true,
+      url: server.url,
+      apiKey: 'sn_fail_key'
+    })
+    await integrations.set({
+      id: 'radarr',
+      enabled: true,
+      url: server.url,
+      apiKey: 'rd_fail_key'
+    })
+
+    const attempts: Array<{ id: string; ok: boolean; error?: string }> = []
+    const off = events.subscribe((ev) => {
+      if (ev.channel === 'integrations:attempt') {
+        attempts.push({
+          id: ev.payload.id,
+          ok: ev.payload.attempt.ok,
+          error: ev.payload.attempt.error
+        })
+      }
+    })
+
+    const { sub } = buildArrSubscription()
+    emitJob('fail-1', ['/tv/Frieren/ep01.pt-BR.srt', '/movies/Akira (1988)/Akira.pt-BR.srt'])
+    await flushMicrotasks()
+    nowMs += POST_JOB_DEBOUNCE_MS
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+    await sub.idle()
+
+    expect(jobsById.get('fail-1')?.status).toBe('completed')
+    expect(sub.getLastAttempt('sonarr')).toEqual({
+      at: new Date(nowMs).toISOString(),
+      ok: false,
+      count: 2,
+      error: 'SONARR_HTTP'
+    })
+    expect(sub.getLastAttempt('radarr')).toEqual({
+      at: new Date(nowMs).toISOString(),
+      ok: false,
+      count: 2,
+      error: 'RADARR_HTTP'
+    })
+    expect(attempts).toEqual([
+      { id: 'sonarr', ok: false, error: 'SONARR_HTTP' },
+      { id: 'radarr', ok: false, error: 'RADARR_HTTP' }
+    ])
+    expect(logWarn).toHaveBeenCalledTimes(2)
+
+    off()
+    sub.dispose()
+  })
+
+  it('invalidates cached series list when RescanSeries returns 404 and rescans multiple distinct series in one batch', async () => {
+    let seriesList = [
+      { id: 10, title: 'Deleted Show', path: '/tv/Deleted' },
+      { id: 20, title: 'Active Show', path: '/tv/Active' }
+    ]
+    const rescannedBodies: Array<{ name: string; seriesId: number }> = []
+    const server = await startFakeArrServer((req, res) => {
+      if (req.method === 'GET' && req.url === '/api/v3/series') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify(seriesList))
+        return
+      }
+      if (req.method === 'POST' && req.url === '/api/v3/command') {
+        const body = JSON.parse(req.body) as { name: string; seriesId: number }
+        rescannedBodies.push(body)
+        if (body.seriesId === 10) {
+          res.writeHead(404)
+          res.end()
+          return
+        }
+        res.writeHead(201, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ id: 903, name: 'RescanSeries' }))
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    servers.push(server)
+
+    await integrations.set({
+      id: 'sonarr',
+      enabled: true,
+      url: server.url,
+      apiKey: 'sn_404_key'
+    })
+
+    const { sonarr, sub } = buildArrSubscription()
+
+    // Batch with 2 series: 10 returns 404 (invalidates cache) and 20 still gets rescanned.
+    emitJob('s-del', ['/tv/Deleted/ep01.srt'])
+    emitJob('s-ok', ['/tv/Active/ep01.srt'])
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+    await sub.idle()
+
+    expect(rescannedBodies).toEqual([
+      { name: 'RescanSeries', seriesId: 10 },
+      { name: 'RescanSeries', seriesId: 20 }
+    ])
+    expect(sub.getLastAttempt('sonarr')).toMatchObject({ ok: false, error: 'SONARR_HTTP' })
+
+    // Because 404 invalidated the series cache, a new listSeries() fetches fresh data.
+    seriesList = [{ id: 20, title: 'Active Show', path: '/tv/Active' }]
+    expect((await sonarr.listSeries()).map((s) => s.id)).toEqual([20])
 
     sub.dispose()
   })

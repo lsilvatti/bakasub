@@ -2,9 +2,10 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { RouterProvider } from '@tanstack/react-router'
 import { I18nextProvider } from 'react-i18next'
-import { useAppUpdateEvents } from '@renderer/data/app'
+import { useAppUpdateEvents, useIntegrationsEnabled } from '@renderer/data/app'
 import { useIntegrationEvents } from '@renderer/data/integrations'
 import { useJobEvents } from '@renderer/data/jobs'
+import { useLibraryEvents } from '@renderer/data/library'
 import { useSidecarEvents } from '@renderer/data/sidecars'
 import { i18n } from '@renderer/i18n'
 import { useLanguageSync } from '@renderer/i18n/use-language-sync'
@@ -12,6 +13,7 @@ import { ErrorBoundary } from '@renderer/components/common/error-boundary'
 import { TooltipProvider } from '@renderer/components/ui/popover'
 import { Toaster } from '@renderer/components/ui/toaster'
 import { isWebApp } from '@renderer/lib/runtime'
+import { useLibraryWizardEntry } from '@renderer/lib/library-wizard-handler'
 import { authSession } from '@renderer/web/auth'
 import { WebLoginPage } from '@renderer/web/login-page'
 import { WebSetupPage } from '@renderer/web/setup-page'
@@ -28,10 +30,13 @@ function EventBridge({
   queryClient: QueryClient
   router: AppRouter
 }): null {
+  const integrationsEnabled = useIntegrationsEnabled()
   useJobEvents(queryClient)
-  useIntegrationEvents(queryClient)
+  useIntegrationEvents(queryClient, integrationsEnabled)
+  useLibraryEvents(queryClient, integrationsEnabled)
   useSidecarEvents(queryClient)
   useNavigationEvents(router)
+  useLibraryWizardEntry(queryClient, router, integrationsEnabled)
   useAppUpdateEvents(queryClient)
   useLanguageSync()
   return null

@@ -380,6 +380,270 @@ describe('headless server', () => {
     }
   })
 
+  it('proxies Sonarr and Radarr v3 test and rootfolder over HTTP with X-Api-Key without leaking keys', async () => {
+    let authStatus = 200
+    const snKey = 'sn_http_integration_secret_1111'
+    const rdKey = 'rd_http_integration_secret_2222'
+    const seenHeaders: Array<string | string[] | undefined> = []
+    const fakeArr = createServer((req, res) => {
+      seenHeaders.push(req.headers['x-api-key'])
+      if (authStatus !== 200) {
+        res.writeHead(authStatus)
+        res.end('unauthorized')
+        return
+      }
+      if (req.url === '/sonarr/api/v3/system/status' && req.method === 'GET') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ appName: 'Sonarr', version: '4.0.9.2244' }))
+        return
+      }
+      if (req.url === '/sonarr/api/v3/rootfolder' && req.method === 'GET') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify([{ id: 1, path: '/tv', accessible: true, freeSpace: 5000 }]))
+        return
+      }
+      if (req.url === '/radarr/api/v3/system/status' && req.method === 'GET') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ appName: 'Radarr', version: '5.14.0.9383' }))
+        return
+      }
+      if (req.url === '/radarr/api/v3/rootfolder' && req.method === 'GET') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify([{ id: 1, path: '/movies', accessible: true, freeSpace: 9000 }]))
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    await new Promise<void>((resolveReady) => fakeArr.listen(0, '127.0.0.1', () => resolveReady()))
+    const arrPort = (fakeArr.address() as AddressInfo).port
+
+    try {
+      await invoke('integrations:set', {
+        id: 'sonarr',
+        enabled: true,
+        url: `http://127.0.0.1:${arrPort}/sonarr`,
+        apiKey: snKey
+      })
+      await invoke('integrations:set', {
+        id: 'radarr',
+        enabled: true,
+        url: `http://127.0.0.1:${arrPort}/radarr`,
+        apiKey: rdKey
+      })
+
+      expect(await invoke('integrations:sonarr-test')).toEqual([
+        200,
+        { ok: true, data: { appName: 'Sonarr', version: '4.0.9.2244' } }
+      ])
+      expect(await invoke('integrations:sonarr-folders')).toEqual([
+        200,
+        { ok: true, data: [{ id: 1, path: '/tv', accessible: true, freeSpace: 5000 }] }
+      ])
+      expect(await invoke('integrations:radarr-test')).toEqual([
+        200,
+        { ok: true, data: { appName: 'Radarr', version: '5.14.0.9383' } }
+      ])
+      expect(await invoke('integrations:radarr-folders')).toEqual([
+        200,
+        { ok: true, data: [{ id: 1, path: '/movies', accessible: true, freeSpace: 9000 }] }
+      ])
+      expect(seenHeaders).toEqual([snKey, snKey, rdKey, rdKey])
+
+      // A 401 from Sonarr/Radarr must map to 422 SONARR_AUTH / RADARR_AUTH, never 401.
+      authStatus = 401
+      const [snFailStatus, snFailRes] = await invoke('integrations:sonarr-test')
+      expect(snFailStatus).toBe(422)
+      expect(snFailRes).toMatchObject({ ok: false, error: { code: 'SONARR_AUTH' } })
+
+      const [rdFailStatus, rdFailRes] = await invoke('integrations:radarr-test')
+      expect(rdFailStatus).toBe(422)
+      expect(rdFailRes).toMatchObject({ ok: false, error: { code: 'RADARR_AUTH' } })
+
+      await invoke('integrations:set', { id: 'sonarr', enabled: false, url: '', apiKey: null })
+      await invoke('integrations:set', { id: 'radarr', enabled: false, url: '', apiKey: null })
+
+      // Unknown Sonarr/Radarr artwork IDs must answer 404 with zero upstream calls.
+      const beforeArt = seenHeaders.length
+      const unknownArr = await fetch(`${server.url}/artwork/sonarr/999/poster`, {
+        headers: { cookie }
+      })
+      expect(unknownArr.status).toBe(404)
+      expect(seenHeaders).toHaveLength(beforeArt)
+
+      expect(lines.join('')).not.toContain(snKey)
+      expect(lines.join('')).not.toContain(rdKey)
+      const mainLog = readFileSync(join(dir, 'data', 'logs', 'main.log'), 'utf8')
+      expect(mainLog).not.toContain(snKey)
+      expect(mainLog).not.toContain(rdKey)
+    } finally {
+      await new Promise<void>((resolveClose) => fakeArr.close(() => resolveClose()))
+    }
+  })
+
+  it('exposes Sonarr and Radarr subtitle discovery and coverage over HTTP', async () => {
+    const showDir = join(dir, 'media', 'Frieren', 'Season 01')
+    const movieDir = join(dir, 'media', 'Akira')
+    mkdirSync(showDir, { recursive: true })
+    mkdirSync(movieDir, { recursive: true })
+    writeFileSync(join(showDir, 'Frieren.S01E01.mkv'), '')
+    writeFileSync(join(showDir, 'Frieren.S01E01.pt-BR.ass'), '')
+    writeFileSync(join(movieDir, 'Akira.mkv'), '')
+    writeFileSync(join(movieDir, 'Akira.pt-BR.forced.srt'), '')
+
+    const fakeArr = createServer((req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      if (req.url === '/sonarr/api/v3/series') {
+        res.end(
+          JSON.stringify([
+            {
+              id: 12,
+              title: 'Frieren',
+              year: 2023,
+              path: '/remote/tv/Frieren',
+              status: 'continuing',
+              originalLanguage: { name: 'Japanese' }
+            }
+          ])
+        )
+        return
+      }
+      if (req.url === '/sonarr/api/v3/episode?seriesId=12') {
+        res.end(
+          JSON.stringify([
+            {
+              id: 501,
+              seriesId: 12,
+              episodeFileId: 101,
+              seasonNumber: 1,
+              episodeNumber: 1,
+              title: 'Journey',
+              hasFile: true
+            }
+          ])
+        )
+        return
+      }
+      if (req.url === '/sonarr/api/v3/episodefile?seriesId=12') {
+        res.end(
+          JSON.stringify([
+            {
+              id: 101,
+              seriesId: 12,
+              seasonNumber: 1,
+              path: '/remote/tv/Frieren/Season 01/Frieren.S01E01.mkv',
+              mediaInfo: { subtitles: 'eng', audioLanguages: 'jpn' }
+            }
+          ])
+        )
+        return
+      }
+      if (req.url === '/radarr/api/v3/movie') {
+        res.end(
+          JSON.stringify([
+            {
+              id: 77,
+              title: 'Akira',
+              year: 1988,
+              path: '/remote/movies/Akira',
+              hasFile: true,
+              movieFile: {
+                id: 301,
+                path: '/remote/movies/Akira/Akira.mkv',
+                mediaInfo: { subtitles: 'eng', audioLanguages: 'jpn' }
+              }
+            }
+          ])
+        )
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    await new Promise<void>((resolveReady) => fakeArr.listen(0, '127.0.0.1', () => resolveReady()))
+    const arrPort = (fakeArr.address() as AddressInfo).port
+
+    try {
+      await invoke('settings:update', { 'translation.defaultTargetLang': 'pt-BR' })
+      await invoke('integrations:set', {
+        id: 'sonarr',
+        enabled: true,
+        url: `http://127.0.0.1:${arrPort}/sonarr`,
+        apiKey: 'sn_lib_test_key_1234',
+        pathMappings: [{ from: '/remote/tv', to: join(dir, 'media') }]
+      })
+      await invoke('integrations:set', {
+        id: 'radarr',
+        enabled: true,
+        url: `http://127.0.0.1:${arrPort}/radarr`,
+        apiKey: 'rd_lib_test_key_5678',
+        pathMappings: [{ from: '/remote/movies', to: join(dir, 'media') }]
+      })
+
+      const [seriesDetailStatus, seriesDetailRes] = await invoke('library:sonarr-series-detail', {
+        seriesId: 12
+      })
+      expect(seriesDetailStatus).toBe(200)
+      expect(seriesDetailRes).toMatchObject({
+        ok: true,
+        data: {
+          targetLang: 'pt-BR',
+          coverage: { covered: 1, total: 1, missingFiles: 0, warningsCount: 0 },
+          episodes: [
+            {
+              id: 501,
+              covered: true,
+              fileMissing: false,
+              subtitles: [
+                { source: 'embedded', language: 'en', forced: false, sdh: false },
+                {
+                  source: 'external',
+                  language: 'pt-BR',
+                  forced: false,
+                  sdh: false,
+                  format: 'ass',
+                  path: join(showDir, 'Frieren.S01E01.pt-BR.ass')
+                }
+              ]
+            }
+          ]
+        }
+      })
+
+      const [movieDetailStatus, movieDetailRes] = await invoke('library:radarr-movie-detail', {
+        movieId: 77
+      })
+      expect(movieDetailStatus).toBe(200)
+      expect(movieDetailRes).toMatchObject({
+        ok: true,
+        data: {
+          targetLang: 'pt-BR',
+          coverage: {
+            state: 'ready',
+            covered: false, // Akira.pt-BR.forced.srt does NOT cover pt-BR
+            fileMissing: false,
+            subtitles: [
+              { source: 'embedded', language: 'en', forced: false, sdh: false },
+              {
+                source: 'external',
+                language: 'pt-BR',
+                forced: true,
+                sdh: false,
+                format: 'srt',
+                path: join(movieDir, 'Akira.pt-BR.forced.srt')
+              }
+            ]
+          }
+        }
+      })
+
+      await invoke('integrations:set', { id: 'sonarr', enabled: false, url: '', apiKey: null })
+      await invoke('integrations:set', { id: 'radarr', enabled: false, url: '', apiKey: null })
+    } finally {
+      await new Promise<void>((resolveClose) => fakeArr.close(() => resolveClose()))
+    }
+  })
+
   it('requires authentication and enforces read-only API key boundaries', async () => {
     const [unauthStatus] = await invoke('jobs:list', undefined, {})
     expect(unauthStatus).toBe(401)

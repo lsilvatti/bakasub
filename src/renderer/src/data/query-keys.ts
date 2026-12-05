@@ -32,7 +32,8 @@ export const qk = {
     identify: (name: string) => ['media', 'identify', name] as const,
     search: (q: string) => ['media', 'search', q.trim().toLowerCase()] as const,
     lookup: (kind: string, id: number, season: number, episode: number) =>
-      ['media', 'lookup', kind, id, season, episode] as const
+      ['media', 'lookup', kind, id, season, episode] as const,
+    findByTvdb: (tvdbId: number) => ['media', 'find-by-tvdb', tvdbId] as const
   },
   subtitles: {
     search: (request: unknown) => ['subtitles', 'search', request] as const
@@ -57,7 +58,24 @@ export const qk = {
     get: (id: string) => ['integrations', 'get', id] as const,
     jellyfinFolders: () => ['integrations', 'jellyfin', 'folders'] as const,
     bazarrStatus: () => ['integrations', 'bazarr', 'status'] as const,
+    sonarrFolders: () => ['integrations', 'sonarr', 'folders'] as const,
+    sonarrTags: () => ['integrations', 'sonarr', 'tags'] as const,
+    radarrFolders: () => ['integrations', 'radarr', 'folders'] as const,
+    radarrTags: () => ['integrations', 'radarr', 'tags'] as const,
     lastAttempt: (id: string) => ['integrations', 'last-attempt', id] as const
+  },
+  library: {
+    all: ['library'] as const,
+    sonarr: () => ['library', 'sonarr'] as const,
+    sonarrSeries: (targetLang?: string) =>
+      ['library', 'sonarr', 'series', targetLang ?? '__default__'] as const,
+    sonarrSeriesDetail: (seriesId: number, targetLang?: string) =>
+      ['library', 'sonarr', 'series-detail', seriesId, targetLang ?? '__default__'] as const,
+    radarr: () => ['library', 'radarr'] as const,
+    radarrMovies: (targetLang?: string) =>
+      ['library', 'radarr', 'movies', targetLang ?? '__default__'] as const,
+    radarrMovieDetail: (movieId: number, targetLang?: string) =>
+      ['library', 'radarr', 'movie-detail', movieId, targetLang ?? '__default__'] as const
   },
   jobs: {
     all: ['jobs'] as const,

@@ -13,6 +13,8 @@ export interface AppInfo {
   arch: string
   electron: string
   userDataPath: string
+  /** Whether media-server integrations are active (always true on server; gated on desktop). */
+  integrationsEnabled?: boolean
 }
 
 /**
@@ -415,10 +417,29 @@ export interface PathMapping {
   to: string
 }
 
+export interface ArrTag {
+  id: number
+  label: string
+}
+
+export interface ArrTagLanguageRule {
+  tagId: number
+  /** Cached tag label for display when the server is unreachable. */
+  tagLabel?: string
+  /** Canonical BCP-47 target language tag (must be in `translation.targetLangs`). */
+  targetLang: string
+}
+
 export interface IntegrationConfig {
   enabled: boolean
   url: string
   pathMappings: PathMapping[]
+  /** Sonarr/Radarr only: default target language (BCP-47) for scanned items; omitted/`null` uses BakaSub's global default. */
+  defaultTargetLang?: string | null
+  /** Sonarr/Radarr only: whether tag-based target language overrides are active. */
+  tagTargetLangsEnabled?: boolean
+  /** Sonarr/Radarr only: tag-to-target-language override rules (first matching tag wins). */
+  tagTargetLangs?: ArrTagLanguageRule[]
 }
 
 /** Public view of an integration: the API key itself never leaves Main/server. */
@@ -433,6 +454,9 @@ export interface IntegrationSetRequest {
   enabled?: boolean
   url?: string
   pathMappings?: PathMapping[]
+  defaultTargetLang?: string | null
+  tagTargetLangsEnabled?: boolean
+  tagTargetLangs?: ArrTagLanguageRule[]
   /**
    * Write-only API key update:
    * - omitted: keep the stored key unchanged
@@ -449,6 +473,8 @@ export interface IntegrationTestRequest {
 
 export type JellyfinTestRequest = IntegrationTestRequest
 export type BazarrTestRequest = IntegrationTestRequest
+export type SonarrTestRequest = IntegrationTestRequest
+export type RadarrTestRequest = IntegrationTestRequest
 
 export interface JellyfinServerInfo {
   serverName: string
@@ -465,6 +491,21 @@ export type BazarrEmbeddedSubsSetting = 'enabled' | 'disabled' | 'unknown'
 export interface BazarrServerInfo {
   version: string
   embeddedSubs: BazarrEmbeddedSubsSetting
+}
+
+export interface ArrServerInfo {
+  appName: string
+  version: string
+}
+
+export type SonarrServerInfo = ArrServerInfo
+export type RadarrServerInfo = ArrServerInfo
+
+export interface ArrRootFolder {
+  id: number
+  path: string
+  accessible: boolean
+  freeSpace: number | null
 }
 
 /** Result of the latest post-job notification attempt sent to an integration (in-memory only). */
@@ -510,6 +551,159 @@ export type PresetInput = Pick<Preset, 'name' | 'mediaType' | 'temperature' | 'p
 
 /** Formatos de legenda em texto que o app lê, traduz e grava (a extensão do arquivo é o id). */
 export type SubtitleTextFormat = 'srt' | 'ass' | 'ssa' | 'vtt'
+
+export type LibrarySubtitleSource = 'embedded' | 'external'
+
+/** Subtitle discovered on a Sonarr/Radarr item (`mediaInfo.subtitles` or loose file in folder). */
+export interface LibrarySubtitle {
+  source: LibrarySubtitleSource
+  /** Canonical BCP-47 tag (`en`, `pt-BR`, `ja`…), or `null` when unknown / omitted from filename. */
+  language: string | null
+  forced: boolean
+  sdh: boolean
+  /** Present on `external` subtitles (`srt` | `ass` | `ssa` | `vtt`). */
+  format?: SubtitleTextFormat
+  /** Mapped local path; present on `external` subtitles. */
+  path?: string
+}
+
+export interface LibraryItemWarning {
+  code: 'folder-unreadable'
+  path: string
+}
+
+export type SeriesCoverage =
+  | { state: 'pending' }
+  | {
+      state: 'ready'
+      /** Episodes with a file that have >= 1 non-forced subtitle matching the target language. */
+      covered: number
+      /** Episodes with a file (`hasFile === true`). */
+      total: number
+      /** Episodes with a file whose mapped path was not found on disk. */
+      missingFiles: number
+      /** Unreadable folder warnings encountered while scanning the series. */
+      warningsCount: number
+    }
+  | { state: 'error'; code: string; message: string }
+
+export interface SonarrLibrarySeriesItem {
+  id: number
+  title: string
+  year: number
+  tmdbId: number | null
+  tvdbId: number | null
+  imdbId: string | null
+  path: string
+  audioLanguage: string | null
+  status: string | null
+  overview: string | null
+  added: string | null
+  posterUrl: string | null
+  backdropUrl: string | null
+  /** Effective target language resolved from Sonarr tag overrides, Sonarr default, or BakaSub global default. */
+  targetLang?: string | null
+  coverage: SeriesCoverage
+}
+
+export interface SonarrLibraryListRequest {
+  targetLang?: string
+  visibleIds?: number[]
+  refresh?: boolean
+}
+
+export interface SonarrLibraryListResponse {
+  targetLang: string | null
+  items: SonarrLibrarySeriesItem[]
+  computing: boolean
+  pendingCount: number
+}
+
+export interface SonarrEpisodeItem {
+  id: number
+  seriesId: number
+  episodeFileId: number
+  seasonNumber: number
+  episodeNumber: number
+  title: string
+  airDate: string | null
+  overview: string | null
+  /** Mapped local path to the episode video file. */
+  path: string
+  audioLanguage: string | null
+  fileMissing: boolean
+  warnings: LibraryItemWarning[]
+  subtitles: LibrarySubtitle[]
+  covered: boolean
+}
+
+export interface SonarrSeriesDetail {
+  series: Omit<SonarrLibrarySeriesItem, 'coverage'>
+  targetLang: string | null
+  coverage: {
+    covered: number
+    total: number
+    missingFiles: number
+    warningsCount: number
+  }
+  episodes: SonarrEpisodeItem[]
+}
+
+export type MovieCoverage =
+  | { state: 'pending' }
+  | { state: 'no-file' }
+  | {
+      state: 'ready'
+      covered: boolean
+      fileMissing: boolean
+      subtitles: LibrarySubtitle[]
+      warnings: LibraryItemWarning[]
+    }
+  | { state: 'error'; code: string; message: string }
+
+export interface RadarrLibraryMovieItem {
+  id: number
+  title: string
+  year: number
+  tmdbId: number | null
+  imdbId: string | null
+  hasFile: boolean
+  path: string
+  filePath: string | null
+  audioLanguage: string | null
+  overview: string | null
+  added: string | null
+  posterUrl: string | null
+  backdropUrl: string | null
+  /** Effective target language resolved from Radarr tag overrides, Radarr default, or BakaSub global default. */
+  targetLang?: string | null
+  coverage: MovieCoverage
+}
+
+export interface RadarrLibraryListRequest {
+  targetLang?: string
+  visibleIds?: number[]
+  refresh?: boolean
+}
+
+export interface RadarrLibraryListResponse {
+  targetLang: string | null
+  items: RadarrLibraryMovieItem[]
+  computing: boolean
+  pendingCount: number
+}
+
+export interface RadarrMovieDetail {
+  movie: Omit<RadarrLibraryMovieItem, 'coverage'>
+  targetLang: string | null
+  coverage: Exclude<MovieCoverage, { state: 'pending' | 'error' }>
+}
+
+export interface LibraryCoverageUpdatedEvent {
+  service: 'sonarr' | 'radarr'
+  ids: number[]
+  invalidated?: boolean
+}
 
 export type JobKind = 'extract' | 'translate' | 'mux' | 'pipeline'
 export type JobStatus =
@@ -1370,6 +1564,7 @@ export interface IpcInvokeContract {
     req: { ref: MediaRef; season?: number; episode?: number }
     res: MediaContextLookup
   }
+  'media:find-by-tvdb': { req: { tvdbId: number }; res: MediaSearchResult | null }
   'settings:api-key-status': { req: void; res: ApiKeyStatus }
   'settings:dashboard-key-status': { req: void; res: DashboardKeyStatus }
   /** Generates or replaces the read-only dashboard API key; returns the plain key once. */
@@ -1502,7 +1697,31 @@ export interface IpcInvokeContract {
   'integrations:jellyfin-folders': { req: void; res: JellyfinLibraryFolder[] }
   'integrations:jellyfin-refresh': { req: void; res: { refreshed: true } }
   'integrations:bazarr-test': { req: BazarrTestRequest | void; res: BazarrServerInfo }
+  'integrations:sonarr-test': { req: SonarrTestRequest | void; res: SonarrServerInfo }
+  'integrations:sonarr-folders': { req: SonarrTestRequest | void; res: ArrRootFolder[] }
+  'integrations:sonarr-tags': { req: SonarrTestRequest | void; res: ArrTag[] }
+  'integrations:radarr-test': { req: RadarrTestRequest | void; res: RadarrServerInfo }
+  'integrations:radarr-folders': { req: RadarrTestRequest | void; res: ArrRootFolder[] }
+  'integrations:radarr-tags': { req: RadarrTestRequest | void; res: ArrTag[] }
   'integrations:last-attempt': { req: { id: IntegrationId }; res: IntegrationNotifyAttempt | null }
+  'library:sonarr-series': {
+    req: SonarrLibraryListRequest | void
+    res: SonarrLibraryListResponse
+  }
+  'library:sonarr-series-detail': {
+    req: { seriesId: number; targetLang?: string; refresh?: boolean }
+    res: SonarrSeriesDetail
+  }
+  'library:sonarr-prioritize': { req: { seriesIds: number[] }; res: { queued: number } }
+  'library:radarr-movies': {
+    req: RadarrLibraryListRequest | void
+    res: RadarrLibraryListResponse
+  }
+  'library:radarr-movie-detail': {
+    req: { movieId: number; targetLang?: string; refresh?: boolean }
+    res: RadarrMovieDetail
+  }
+  'library:radarr-prioritize': { req: { movieIds: number[] }; res: { queued: number } }
 }
 
 /** Para onde o clique numa notificação nativa leva a janela (evento `app:navigate`). */
@@ -1524,6 +1743,8 @@ export interface IpcEventContract {
   'app:navigate': NavigationTarget
   /** Resultado da última tentativa pós-tarefa enviada a uma integração. */
   'integrations:attempt': { id: IntegrationId; attempt: IntegrationNotifyAttempt }
+  /** Notifies the UI when Sonarr/Radarr coverage or subtitle discovery updates/invalidates. */
+  'library:coverage-updated': LibraryCoverageUpdatedEvent
 }
 
 export type InvokeChannel = keyof IpcInvokeContract
@@ -1560,6 +1781,7 @@ export const INVOKE_CHANNELS = [
   'media:identify',
   'media:search',
   'media:lookup',
+  'media:find-by-tvdb',
   'settings:api-key-status',
   'settings:dashboard-key-status',
   'settings:rotate-dashboard-key',
@@ -1617,7 +1839,19 @@ export const INVOKE_CHANNELS = [
   'integrations:jellyfin-folders',
   'integrations:jellyfin-refresh',
   'integrations:bazarr-test',
-  'integrations:last-attempt'
+  'integrations:sonarr-test',
+  'integrations:sonarr-folders',
+  'integrations:sonarr-tags',
+  'integrations:radarr-test',
+  'integrations:radarr-folders',
+  'integrations:radarr-tags',
+  'integrations:last-attempt',
+  'library:sonarr-series',
+  'library:sonarr-series-detail',
+  'library:sonarr-prioritize',
+  'library:radarr-movies',
+  'library:radarr-movie-detail',
+  'library:radarr-prioritize'
 ] as const satisfies readonly InvokeChannel[]
 export const EVENT_CHANNELS = [
   'sidecars:progress',
@@ -1626,7 +1860,8 @@ export const EVENT_CHANNELS = [
   'jobs:progress',
   'logs:entry',
   'app:navigate',
-  'integrations:attempt'
+  'integrations:attempt',
+  'library:coverage-updated'
 ] as const satisfies readonly EventChannel[]
 
 /** Superfície tipada de `window.api`. */
@@ -1698,6 +1933,7 @@ export interface BakaSubApi {
       ref: MediaRef,
       episode?: { season: number; episode: number }
     ): Promise<IpcResult<MediaContextLookup>>
+    findByTvdb(tvdbId: number): Promise<IpcResult<MediaSearchResult | null>>
   }
   dialog: {
     openFiles(kind: OpenDialogKind, multiple?: boolean): Promise<IpcResult<{ paths: string[] }>>
@@ -1752,7 +1988,29 @@ export interface BakaSubApi {
     jellyfinFolders(): Promise<IpcResult<JellyfinLibraryFolder[]>>
     jellyfinRefresh(): Promise<IpcResult<{ refreshed: true }>>
     bazarrTest(input?: BazarrTestRequest): Promise<IpcResult<BazarrServerInfo>>
+    sonarrTest(input?: SonarrTestRequest): Promise<IpcResult<SonarrServerInfo>>
+    sonarrFolders(input?: SonarrTestRequest): Promise<IpcResult<ArrRootFolder[]>>
+    sonarrTags(input?: SonarrTestRequest): Promise<IpcResult<ArrTag[]>>
+    radarrTest(input?: RadarrTestRequest): Promise<IpcResult<RadarrServerInfo>>
+    radarrFolders(input?: RadarrTestRequest): Promise<IpcResult<ArrRootFolder[]>>
+    radarrTags(input?: RadarrTestRequest): Promise<IpcResult<ArrTag[]>>
     lastAttempt(id: IntegrationId): Promise<IpcResult<IntegrationNotifyAttempt | null>>
+  }
+  library: {
+    sonarrSeries(input?: SonarrLibraryListRequest): Promise<IpcResult<SonarrLibraryListResponse>>
+    sonarrSeriesDetail(input: {
+      seriesId: number
+      targetLang?: string
+      refresh?: boolean
+    }): Promise<IpcResult<SonarrSeriesDetail>>
+    sonarrPrioritize(seriesIds: number[]): Promise<IpcResult<{ queued: number }>>
+    radarrMovies(input?: RadarrLibraryListRequest): Promise<IpcResult<RadarrLibraryListResponse>>
+    radarrMovieDetail(input: {
+      movieId: number
+      targetLang?: string
+      refresh?: boolean
+    }): Promise<IpcResult<RadarrMovieDetail>>
+    radarrPrioritize(movieIds: number[]): Promise<IpcResult<{ queued: number }>>
   }
   files: {
     inspect(path: string): Promise<IpcResult<SubtitleInspection>>

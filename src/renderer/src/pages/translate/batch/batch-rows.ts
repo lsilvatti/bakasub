@@ -8,6 +8,16 @@ import type { BatchPlanItem } from '@shared/ipc-contract'
 
 const baseName = (p: string): string => p.split(/[\\/]/).pop() ?? p
 
+/** Library metadata seeded from Sonarr/Radarr (skips filename parsing). */
+export interface LibraryBatchSeed {
+  title: string
+  ref: MediaRef | null
+  season: number | null
+  episode: number | null
+  targetLang?: string | null
+  groupKey?: string
+}
+
 /** One file of the batch as the wizard shows it: plan item + identification + user edits. */
 export interface BatchRow {
   item: BatchPlanItem
@@ -21,6 +31,10 @@ export interface BatchRow {
   episode: number | null
   /** Output of an earlier translation (`X.pt-BR.mkv` next to `X.mkv`): starts excluded. */
   previousOutput: boolean
+  /** Fallback grouping key when seeded from the library without a TMDB match. */
+  libraryGroupKey?: string
+  /** Target language from Sonarr/Radarr (when overridden per series/movie). */
+  libraryTargetLang?: string | null
 }
 
 /** User changes, kept apart from the seed so a new identification never overwrites them. */
@@ -66,20 +80,48 @@ export function previousOutputs(
   return out
 }
 
+export function findLibrarySeed(
+  librarySeeds: Readonly<Record<string, LibraryBatchSeed>> | null | undefined,
+  path: string
+): LibraryBatchSeed | undefined {
+  if (!librarySeeds) return undefined
+  const direct = librarySeeds[path]
+  if (direct) return direct
+  const name = baseName(path)
+  const matches = Object.entries(librarySeeds).filter(([p]) => baseName(p) === name)
+  return matches.length === 1 ? matches[0][1] : undefined
+}
+
 /**
  * Rows from the plan and the identifications (same order); skipped files and outputs of an
- * earlier translation start excluded.
+ * earlier translation start excluded. Files seeded from the library skip filename parsing.
  */
 export function seedRows(
   plan: BatchPlan,
   ids: readonly (MediaIdentification | undefined)[],
-  targetLangs: readonly string[] = []
+  targetLangs: readonly string[] = [],
+  librarySeeds?: Readonly<Record<string, LibraryBatchSeed>> | null
 ): BatchRow[] {
-  const previous = previousOutputs(
-    plan.items.map((it) => it.path),
-    targetLangs
-  )
+  const unseededPaths = plan.items
+    .filter((it) => !findLibrarySeed(librarySeeds, it.path))
+    .map((it) => it.path)
+  const previous = previousOutputs(unseededPaths, targetLangs)
   return plan.items.map((item, i) => {
+    const lib = findLibrarySeed(librarySeeds, item.path)
+    if (lib) {
+      return {
+        item,
+        include: !item.skipped,
+        previousOutput: false,
+        trackId: item.selected[0] ?? null,
+        match: lib.ref,
+        title: lib.title,
+        season: lib.season,
+        episode: lib.episode,
+        libraryGroupKey: lib.groupKey,
+        libraryTargetLang: lib.targetLang
+      }
+    }
     const id = ids[i]
     const rel = id?.release
     // `Show - 28`: absolute numbering, read as season 1 until the user says otherwise.

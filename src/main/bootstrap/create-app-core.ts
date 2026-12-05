@@ -5,12 +5,22 @@ import { JobMemoryRepository } from '../database/repositories/job-memory.reposit
 import { SecretsRepository } from '../database/repositories/secrets.repository'
 import type { EventBus } from '../events/event-bus'
 import { IntegrationsService } from '../integrations/integrations.service'
+import { ArrArtworkService } from '../integrations/arr-artwork'
+import {
+  RadarrLibraryService,
+  SonarrLibraryService,
+  subscribeLibraryJobInvalidation
+} from '../integrations/arr-library'
 import { BazarrClient } from '../integrations/bazarr-client'
 import { BazarrLibraryIndex } from '../integrations/bazarr-library'
 import { JellyfinClient } from '../integrations/jellyfin-client'
+import { RadarrClient } from '../integrations/radarr-client'
+import { SonarrClient } from '../integrations/sonarr-client'
 import {
   createBazarrPostJobNotifier,
   createJellyfinPostJobNotifier,
+  createRadarrPostJobNotifier,
+  createSonarrPostJobNotifier,
   subscribePostJobNotifiers,
   type PostJobSubscription
 } from '../integrations/post-job-notifier'
@@ -53,6 +63,8 @@ export interface AppCoreOptions {
   sidecarMode?: SidecarMode
   /** Dev `--no-sidecar`: the system tools are ignored, so the download can be tested. */
   ignoreSystemTools?: boolean
+  /** Gates media-server integrations and Library endpoints/warmups. Defaults to `true`. */
+  integrationsEnabled?: boolean
   env?: NodeJS.ProcessEnv
 }
 
@@ -63,12 +75,18 @@ export type HostOperationDependencies = Pick<
 >
 
 export interface AppCore {
+  integrationsEnabled: boolean
   database: DatabaseHandle
   memory: JobMemoryService
   vault: SecretVault
   integrations: IntegrationsService
   jellyfin: JellyfinClient
   bazarr: BazarrClient
+  sonarr: SonarrClient
+  radarr: RadarrClient
+  arrArtwork: ArrArtworkService
+  sonarrLibrary: SonarrLibraryService
+  radarrLibrary: RadarrLibraryService
   postJob: PostJobSubscription
   subtitleSources: ReturnType<typeof createSubtitleSourceModule>
   mediaContext: ReturnType<typeof createMediaContextModule>
@@ -93,6 +111,7 @@ export interface AppCore {
  */
 export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
   const { events, shutdown } = o
+  const integrationsEnabled = o.integrationsEnabled ?? true
 
   const database = await openDatabase({ file: o.paths.database, migrations: o.paths.migrations })
   shutdown.register('database', () => database.close())
@@ -188,6 +207,63 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     getApiKey: () => integrations.getApiKey('bazarr'),
     log: logger.http
   })
+  const sonarr = new SonarrClient({
+    getConfig: () => integrations.getConfig('sonarr'),
+    getApiKey: () => integrations.getApiKey('sonarr'),
+    log: logger.http
+  })
+  const radarr = new RadarrClient({
+    getConfig: () => integrations.getConfig('radarr'),
+    getApiKey: () => integrations.getApiKey('radarr'),
+    log: logger.http
+  })
+  const arrArtwork = new ArrArtworkService({
+    cache: mediaContext.artwork,
+    sonarr,
+    radarr
+  })
+  const getDefaultTargetLang = (): Promise<string | null> =>
+    jobModule.settings.get('translation.defaultTargetLang')
+  const sonarrLibrary = new SonarrLibraryService({
+    sonarr,
+    getConfig: () => integrations.getConfig('sonarr'),
+    hasApiKey: () => vault.has('integrations.sonarr.apiKey'),
+    getDefaultTargetLang,
+    events,
+    log: logger.http
+  })
+  const radarrLibrary = new RadarrLibraryService({
+    radarr,
+    getConfig: () => integrations.getConfig('radarr'),
+    hasApiKey: () => vault.has('integrations.radarr.apiKey'),
+    getDefaultTargetLang,
+    events,
+    log: logger.http
+  })
+  const unsubSonarrInvalidate = sonarr.onInvalidate((seriesId) => {
+    if (seriesId === undefined) sonarrLibrary.invalidateAll()
+    else sonarrLibrary.invalidateSeries(seriesId)
+  })
+  const unsubRadarrInvalidate = radarr.onInvalidate((movieId) => {
+    if (movieId === undefined) radarrLibrary.invalidateAll()
+    else radarrLibrary.invalidateMovie(movieId)
+  })
+  const unsubLibraryJobs = integrationsEnabled
+    ? subscribeLibraryJobInvalidation({
+        events,
+        getJob: (id) => jobModule.jobs.get(id),
+        sonarrLibrary,
+        radarrLibrary,
+        log: logger.jobs
+      })
+    : () => undefined
+  shutdown.register('arr-library', () => {
+    unsubSonarrInvalidate()
+    unsubRadarrInvalidate()
+    unsubLibraryJobs()
+    sonarrLibrary.dispose()
+    radarrLibrary.dispose()
+  })
   const bazarrLibrary = new BazarrLibraryIndex(bazarr)
   const bazarrNotifier = createBazarrPostJobNotifier({
     integrations,
@@ -195,21 +271,41 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     library: bazarrLibrary,
     log: logger.http
   })
-  const postJob = subscribePostJobNotifiers({
-    events,
-    getJob: (id) => jobModule.jobs.get(id),
-    notifiers: [jellyfinNotifier, bazarrNotifier],
-    log: logger.jobs
+  const sonarrNotifier = createSonarrPostJobNotifier({
+    integrations,
+    sonarr,
+    onRescanned: (seriesId) => sonarrLibrary.invalidateSeries(seriesId),
+    log: logger.http
   })
+  const radarrNotifier = createRadarrPostJobNotifier({
+    integrations,
+    radarr,
+    onRescanned: (movieId) => radarrLibrary.invalidateMovie(movieId),
+    log: logger.http
+  })
+  const postJob: PostJobSubscription = integrationsEnabled
+    ? subscribePostJobNotifiers({
+        events,
+        getJob: (id) => jobModule.jobs.get(id),
+        notifiers: [jellyfinNotifier, bazarrNotifier, sonarrNotifier, radarrNotifier],
+        log: logger.jobs
+      })
+    : { dispose: () => undefined, getLastAttempt: () => null, idle: () => Promise.resolve() }
   shutdown.register('post-job-notifiers', () => postJob.dispose())
 
   return {
+    integrationsEnabled,
     database,
     memory,
     vault,
     integrations,
     jellyfin,
     bazarr,
+    sonarr,
+    radarr,
+    arrArtwork,
+    sonarrLibrary,
+    radarrLibrary,
     postJob,
     subtitleSources,
     mediaContext,
@@ -220,11 +316,16 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     async start(): Promise<void> {
       shutdown.register('jobs', () => jobModule.jobs.dispose(5000))
       await jobModule.jobs.init()
+      if (integrationsEnabled) {
+        void sonarrLibrary.warmup()
+        void radarrLibrary.warmup()
+      }
     },
 
     operations(host: HostOperationDependencies): OperationRegistry {
       return createOperations({
         ...host,
+        integrationsEnabled,
         sidecars: sidecarModule.manager,
         memory,
         vault,
@@ -232,9 +333,15 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
         integrations,
         jellyfin,
         bazarr,
+        sonarr,
+        radarr,
+        sonarrLibrary,
+        radarrLibrary,
         postJobLastAttempt: (id) => postJob.getLastAttempt(id),
         onIntegrationChanged: (id) => {
           if (id === 'bazarr') bazarrLibrary.invalidate()
+          if (id === 'sonarr') sonarr.invalidate()
+          if (id === 'radarr') radarr.invalidate()
         },
         presets: jobModule.presets,
         jobs: jobModule.jobs,

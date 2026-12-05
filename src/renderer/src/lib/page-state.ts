@@ -55,6 +55,11 @@ export function usePageReducer<S, A>(
   return [state, dispatch]
 }
 
+/** Write a screen state value outside a React component (e.g., before navigating to a wizard). */
+export function setPageState<T>(key: string, value: T): void {
+  write(key, value)
+}
+
 /** Forget every screen's state (tests). */
 export function resetPageState(): void {
   const keys = [...values.keys()]

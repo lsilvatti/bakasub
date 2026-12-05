@@ -8,10 +8,13 @@ import { AppError } from '../errors'
 import type { EventBus } from '../events/event-bus'
 import { logger, type ScopedLogger } from '../logging/logger'
 import type { IntegrationsService } from './integrations.service'
+import { resolveRadarrMovieIds, resolveSonarrSeriesIds } from './arr-rescan'
 import { bazarrAppErrorCode, BazarrError, type BazarrClient } from './bazarr-client'
 import type { BazarrLibraryIndex } from './bazarr-library'
 import { jellyfinAppErrorCode, JellyfinError, type JellyfinClient } from './jellyfin-client'
 import { mapPath } from './path-mapping'
+import { radarrAppErrorCode, RadarrError, type RadarrClient } from './radarr-client'
+import { sonarrAppErrorCode, SonarrError, type SonarrClient } from './sonarr-client'
 
 export const POST_JOB_DEBOUNCE_MS = 5_000
 export const POST_JOB_MAX_WAIT_MS = 30_000
@@ -321,6 +324,139 @@ export function createBazarrPostJobNotifier(o: BazarrPostJobOptions): PostJobNot
     maxWaitMs: o.maxWaitMs,
     errorCode: (err) =>
       err instanceof BazarrError ? bazarrAppErrorCode(err) : defaultErrorCode(err),
+    log: o.log,
+    now: o.now
+  })
+}
+
+function createArrPostJobNotifier<TItem>(o: {
+  id: IntegrationId
+  integrations: Pick<IntegrationsService, 'get' | 'getConfig'>
+  listItems: (signal: AbortSignal) => Promise<TItem[]>
+  resolveIds: (paths: readonly string[], items: readonly TItem[]) => number[]
+  rescanItem: (id: number, signal: AbortSignal) => Promise<void>
+  invalidateAll: () => void
+  isDisabledError: (err: unknown) => boolean
+  isNotFoundError: (err: unknown) => boolean
+  errorCode: (err: unknown) => string
+  onRescanned?: (id: number) => void
+  debounceMs?: number
+  maxWaitMs?: number
+  log?: Pick<ScopedLogger, 'warn'>
+  now?: () => number
+}): PostJobNotifier<string> {
+  return new PostJobNotifier<string>({
+    target: {
+      id: o.id,
+      isActive: async () => {
+        const state = await o.integrations.get(o.id)
+        return state.enabled && state.hasKey
+      },
+      notify: async (paths, signal) => {
+        const config = await o.integrations.getConfig(o.id)
+        if (!config.enabled) return 0
+
+        let items: TItem[]
+        try {
+          items = await o.listItems(signal)
+        } catch (err) {
+          if (o.isDisabledError(err)) return 0
+          throw err
+        }
+
+        const ids = o.resolveIds(paths, items)
+        if (ids.length === 0) return 0
+
+        let deferredError: unknown = null
+        for (const id of ids) {
+          try {
+            await o.rescanItem(id, signal)
+            o.onRescanned?.(id)
+          } catch (err) {
+            if (o.isDisabledError(err)) return 0
+            if (o.isNotFoundError(err)) {
+              o.invalidateAll()
+              deferredError ??= err
+              continue
+            }
+            throw err
+          }
+        }
+        if (deferredError) throw deferredError
+        return ids.length
+      }
+    },
+    debounceMs: o.debounceMs,
+    maxWaitMs: o.maxWaitMs,
+    errorCode: o.errorCode,
+    log: o.log,
+    now: o.now
+  })
+}
+
+export interface SonarrPostJobOptions {
+  integrations: Pick<IntegrationsService, 'get' | 'getConfig'>
+  sonarr: Pick<SonarrClient, 'listSeries' | 'rescanSeries' | 'invalidate'>
+  onRescanned?: (seriesId: number) => void
+  debounceMs?: number
+  maxWaitMs?: number
+  log?: Pick<ScopedLogger, 'warn'>
+  now?: () => number
+}
+
+/**
+ * Creates the Sonarr post-job notifier that resolves BakaSub output paths against cached
+ * Sonarr series folders and triggers one `RescanSeries` command per affected series.
+ */
+export function createSonarrPostJobNotifier(o: SonarrPostJobOptions): PostJobNotifier<string> {
+  return createArrPostJobNotifier({
+    id: 'sonarr',
+    integrations: o.integrations,
+    listItems: (signal) => o.sonarr.listSeries(signal),
+    resolveIds: resolveSonarrSeriesIds,
+    rescanItem: (seriesId, signal) => o.sonarr.rescanSeries(seriesId, signal),
+    invalidateAll: () => o.sonarr.invalidate(),
+    isDisabledError: (err) => err instanceof SonarrError && err.code === 'DISABLED',
+    isNotFoundError: (err) => err instanceof SonarrError && err.status === 404,
+    errorCode: (err) =>
+      err instanceof SonarrError ? sonarrAppErrorCode(err) : defaultErrorCode(err),
+    onRescanned: o.onRescanned,
+    debounceMs: o.debounceMs,
+    maxWaitMs: o.maxWaitMs,
+    log: o.log,
+    now: o.now
+  })
+}
+
+export interface RadarrPostJobOptions {
+  integrations: Pick<IntegrationsService, 'get' | 'getConfig'>
+  radarr: Pick<RadarrClient, 'listMovies' | 'rescanMovie' | 'invalidate'>
+  onRescanned?: (movieId: number) => void
+  debounceMs?: number
+  maxWaitMs?: number
+  log?: Pick<ScopedLogger, 'warn'>
+  now?: () => number
+}
+
+/**
+ * Creates the Radarr post-job notifier that resolves BakaSub output paths against cached
+ * Radarr movie folders and triggers one `RescanMovie` command per affected movie.
+ */
+export function createRadarrPostJobNotifier(o: RadarrPostJobOptions): PostJobNotifier<string> {
+  return createArrPostJobNotifier({
+    id: 'radarr',
+    integrations: o.integrations,
+    listItems: (signal) => o.radarr.listMovies(signal),
+    resolveIds: resolveRadarrMovieIds,
+    rescanItem: (movieId, signal) => o.radarr.rescanMovie(movieId, signal),
+    invalidateAll: () => o.radarr.invalidate(),
+    isDisabledError: (err) => err instanceof RadarrError && err.code === 'DISABLED',
+    isNotFoundError: (err) => err instanceof RadarrError && err.status === 404,
+    errorCode: (err) =>
+      err instanceof RadarrError ? radarrAppErrorCode(err) : defaultErrorCode(err),
+    onRescanned: o.onRescanned,
+    debounceMs: o.debounceMs,
+    maxWaitMs: o.maxWaitMs,
     log: o.log,
     now: o.now
   })

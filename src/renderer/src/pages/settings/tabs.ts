@@ -12,8 +12,14 @@ export type TabId = (typeof TAB_IDS)[number]
 const LEGACY_TABS: Record<string, TabId> = { cache: 'translation', tools: 'advanced' }
 
 /** The tab a `?tab=` value opens: current ids as they are, old ones mapped, anything else General. */
-export function resolveTab(tab: string | undefined): TabId {
+export function resolveTab(
+  tab: string | undefined,
+  opts: { integrationsEnabled?: boolean } = {}
+): TabId {
+  const integrationsEnabled = opts.integrationsEnabled ?? true
   if (tab === undefined) return 'general'
   if (Object.hasOwn(LEGACY_TABS, tab)) return LEGACY_TABS[tab]
-  return TAB_IDS.find((id) => id === tab) ?? 'general'
+  const resolved = TAB_IDS.find((id) => id === tab) ?? 'general'
+  if (resolved === 'integrations' && !integrationsEnabled) return 'general'
+  return resolved
 }
