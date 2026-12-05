@@ -37,7 +37,7 @@ export function TrackSelect({
   return (
     <Select value={value === null ? '' : String(value)} onValueChange={(v) => onChange(Number(v))}>
       <SelectTrigger
-        className={cn('h-8 w-80 max-w-full text-xs', className)}
+        className={cn('h-8 w-full max-w-full text-xs sm:w-80', className)}
         aria-label={t('batch.tracks.pick')}
       >
         <SelectValue placeholder={t('batch.tracks.pick')} />

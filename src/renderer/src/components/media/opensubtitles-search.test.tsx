@@ -218,4 +218,19 @@ describe('OpenSubtitles sync warnings', () => {
     await screen.findByText(/No subtitles found/)
     expect(screen.queryByText(/out of sync|not confirmed/i)).toBeNull()
   })
+
+  it('uses a two-column form grid and stacked result actions below sm so release names keep width', async () => {
+    const longRelease = 'Sons.of.Anarchy.S01E01.Pilot.1080p.BluRay.x264-LONGRELEASEGROUP'
+    setup(found(result(1, { release: longRelease })))
+
+    const titleLabel = (await field('Title')).closest('label')!
+    expect(titleLabel.className).toContain('col-span-2')
+    expect(titleLabel.className).toContain('sm:col-span-1')
+    expect(titleLabel.parentElement!.className).toContain('grid-cols-2')
+    expect(titleLabel.parentElement!.className).toContain('sm:grid-cols-[minmax(0,1fr)_5rem_5rem]')
+
+    const item = await row(longRelease)
+    expect(item.className).toContain('flex-col')
+    expect(item.className).toContain('sm:flex-row')
+  })
 })

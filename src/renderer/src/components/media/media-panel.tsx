@@ -71,16 +71,39 @@ export function MediaPanel({
       ? episodeCode(release.season, release.episode)
       : undefined
 
+  const statusNotice =
+    !fromLibrary && identify.isPending ? (
+      <div className="grid gap-2">
+        <p className="text-sm text-muted-foreground">
+          {t('media.identifying', { query: fileName })}
+        </p>
+        {/* The shape of what comes back: year and kind, then the synopsis. */}
+        <div aria-hidden className="grid animate-pulse gap-2">
+          <span className="h-3 w-40 rounded-md bg-muted" />
+          <span className="h-3 w-full rounded-md bg-muted" />
+          <span className="h-3 w-4/5 rounded-md bg-muted" />
+        </div>
+      </div>
+    ) : (identify.isError || id?.status === 'offline') && !value.ref ? (
+      <p className="rounded-md bg-warning/10 px-3 py-2 text-sm text-warning">
+        {t('media.offline')}
+      </p>
+    ) : id?.status === 'not-found' && !value.ref ? (
+      <p className="rounded-md bg-warning/10 px-3 py-2 text-sm text-warning">
+        {t('media.notFound', { query: release?.title ?? fileName })}
+      </p>
+    ) : null
+
   return (
     <section
-      className="grid gap-4 rounded-md border bg-card/92 p-5"
+      className="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-md border bg-card/92 p-3.5 sm:p-5"
       aria-labelledby="media-heading"
     >
       <h3 id="media-heading" className="sr-only">
         {t('media.heading')}
       </h3>
-      <div className="flex gap-5">
-        <div className="w-24 shrink-0 sm:w-28">
+      <div className="grid grid-cols-[4rem_minmax(0,1fr)] items-start gap-x-3 gap-y-3 sm:grid-cols-[7rem_minmax(0,1fr)] sm:grid-rows-[auto_1fr] sm:gap-x-5">
+        <div className="w-16 sm:row-span-2 sm:w-28">
           {details?.posterUrl ? (
             <img
               src={details.posterUrl}
@@ -97,7 +120,7 @@ export function MediaPanel({
           )}
         </div>
 
-        <div className="grid min-w-0 flex-1 content-start gap-3">
+        <div className="min-w-0 self-center sm:self-start">
           <TitleSearch
             key={details?.id ?? 'none'}
             value={details?.title ?? release?.title ?? value.libraryTitle ?? ''}
@@ -106,74 +129,58 @@ export function MediaPanel({
               onChange({ ref: { provider: 'tmdb', id: r.id, kind: r.kind }, auto: false })
             }
           />
-
-          {!fromLibrary && identify.isPending ? (
-            <div className="grid gap-2">
-              <p className="text-sm text-muted-foreground">
-                {t('media.identifying', { query: fileName })}
-              </p>
-              {/* The shape of what comes back: year and kind, then the synopsis. */}
-              <div aria-hidden className="grid animate-pulse gap-2">
-                <span className="h-3 w-40 rounded-md bg-muted" />
-                <span className="h-3 w-full rounded-md bg-muted" />
-                <span className="h-3 w-4/5 rounded-md bg-muted" />
-              </div>
-            </div>
-          ) : (identify.isError || id?.status === 'offline') && !value.ref ? (
-            <p className="rounded-md bg-warning/10 px-3 py-2 text-sm text-warning">
-              {t('media.offline')}
-            </p>
-          ) : id?.status === 'not-found' && !value.ref ? (
-            <p className="rounded-md bg-warning/10 px-3 py-2 text-sm text-warning">
-              {t('media.notFound', { query: release?.title ?? fileName })}
-            </p>
-          ) : null}
-
-          {details ? (
-            <div className={cn('grid gap-3 transition-opacity', !value.include && 'opacity-45')}>
-              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                {details.year ? <span>{details.year}</span> : null}
-                <span>{details.kind === 'series' ? t('media.series') : t('media.movie')}</span>
-                {details.runtime ? (
-                  <span>{t('media.runtime', { minutes: details.runtime })}</span>
-                ) : null}
-                {value.auto ? <span className="text-xs">{t('media.recognized')}</span> : null}
-              </p>
-              {details.genres.length ? (
-                <ul className="flex flex-wrap gap-1.5">
-                  {details.genres.map((g) => (
-                    <li
-                      key={g}
-                      className="rounded-md bg-secondary px-2 py-0.5 text-xs text-muted-foreground"
-                    >
-                      {g}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {details.synopsis ? <ClampedText>{details.synopsis}</ClampedText> : null}
-              {details.kind === 'movie' && fileEpisode ? (
-                <p className="rounded-md bg-warning/10 px-3 py-2 text-sm text-warning">
-                  {t('media.movieWithEpisode', { code: fileEpisode })}
-                </p>
-              ) : null}
-              {details.kind === 'series' ? (
-                <EpisodeFields
-                  season={value.season}
-                  episode={value.episode}
-                  release={release}
-                  fromLibrary={fromLibrary}
-                  details={ep ? lookup.data?.episode : undefined}
-                  loading={lookup.isFetching}
-                  onChange={(n) => onChange(n)}
-                />
-              ) : null}
-            </div>
-          ) : null}
         </div>
+
+        {statusNotice || details ? (
+          <div className="col-span-2 grid min-w-0 content-start gap-3 sm:col-span-1 sm:col-start-2">
+            {statusNotice}
+
+            {details ? (
+              <div className={cn('grid gap-3 transition-opacity', !value.include && 'opacity-45')}>
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                  {details.year ? <span>{details.year}</span> : null}
+                  <span>{details.kind === 'series' ? t('media.series') : t('media.movie')}</span>
+                  {details.runtime ? (
+                    <span>{t('media.runtime', { minutes: details.runtime })}</span>
+                  ) : null}
+                  {value.auto ? <span className="text-xs">{t('media.recognized')}</span> : null}
+                </p>
+                {details.genres.length ? (
+                  <ul className="flex flex-wrap gap-1.5">
+                    {details.genres.map((g) => (
+                      <li
+                        key={g}
+                        className="rounded-md bg-secondary px-2 py-0.5 text-xs text-muted-foreground"
+                      >
+                        {g}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {details.synopsis ? <ClampedText>{details.synopsis}</ClampedText> : null}
+                {details.kind === 'movie' && fileEpisode ? (
+                  <p className="rounded-md bg-warning/10 px-3 py-2 text-sm text-warning">
+                    {t('media.movieWithEpisode', { code: fileEpisode })}
+                  </p>
+                ) : null}
+                {details.kind === 'series' ? (
+                  <EpisodeFields
+                    season={value.season}
+                    episode={value.episode}
+                    release={release}
+                    fromLibrary={fromLibrary}
+                    details={ep ? lookup.data?.episode : undefined}
+                    loading={lookup.isFetching}
+                    onChange={(n) => onChange(n)}
+                  />
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 border-t pt-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-3">
         {details ? (
           <label className="flex items-center gap-2 text-sm">
             <Checkbox
@@ -184,7 +191,7 @@ export function MediaPanel({
           </label>
         ) : null}
         {details ? <HelpTip>{t('help.include')}</HelpTip> : null}
-        <span className="ml-auto text-[11px] text-muted-foreground">
+        <span className="text-[11px] text-muted-foreground sm:ml-auto">
           {details && !i18n.language.startsWith('en')
             ? `${t('media.inEnglish')} · ${t('media.attribution')}`
             : t('media.attribution')}
@@ -218,7 +225,7 @@ export function TmdbNoKey(): React.JSX.Element {
           guide={<GuideDialog id="tmdb-key" />}
         />
       ) : (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button size="sm" onClick={() => setOpen(true)}>
             {t('media.addKey')}
           </Button>

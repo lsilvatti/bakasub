@@ -273,7 +273,7 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
                   <Mp4Notice extracts={mp4Extracts} keepsOriginals={mp4KeepsOriginals} />
                 ) : null}
 
-                <div className="flex items-center justify-end gap-2 border-t pt-4">
+                <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
                   <Button
                     variant="ghost"
                     className="mr-auto"

@@ -247,4 +247,19 @@ describe('Mux several files', () => {
     await userEvent.click(within(alert).getByRole('button', { name: 'Go to the pairing' }))
     expect(await screen.findByRole('heading', { name: 'Check the pairing' })).toBeTruthy()
   })
+
+  it('uses a responsive full-width wrapper for SubSelect inside VideoCard on narrow screens', async () => {
+    setup()
+    await toBatch()
+    await next()
+    await screen.findByRole('heading', { name: 'Check the pairing' })
+
+    const card = screen.getByRole('button', { name: /Show - 01\.mkv/ }).closest('article')!
+    await userEvent.click(within(card).getByRole('button', { name: /Show - 01\.mkv/ }))
+    const addSelect = within(card).getByRole('combobox', {
+      name: 'Add a subtitle to Show - 01.mkv'
+    })
+    expect(addSelect.parentElement!.className).toContain('w-full')
+    expect(addSelect.parentElement!.className).toContain('sm:w-64')
+  })
 })

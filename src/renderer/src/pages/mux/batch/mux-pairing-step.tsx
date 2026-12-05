@@ -66,7 +66,7 @@ export function MuxPairingStep({
             {view.unresolved.map((s) => (
               <li
                 key={s.path}
-                className="grid gap-1.5 sm:grid-cols-[minmax(0,1fr)_16rem_auto] sm:items-center"
+                className="grid grid-cols-[minmax(0,1fr)] gap-1.5 sm:grid-cols-[minmax(0,1fr)_16rem_auto] sm:items-center"
               >
                 <span className="data min-w-0 break-all text-xs" title={s.path}>
                   {s.relPath}
@@ -122,7 +122,7 @@ export function MuxPairingStep({
                 {bare.map((r) => (
                   <li
                     key={r.video.path}
-                    className="grid gap-1.5 text-xs sm:grid-cols-[minmax(0,1fr)_16rem] sm:items-center"
+                    className="grid grid-cols-[minmax(0,1fr)] gap-1.5 text-xs sm:grid-cols-[minmax(0,1fr)_16rem] sm:items-center"
                   >
                     <span className="min-w-0 break-all">
                       <span className="data">{r.video.relPath}</span>{' '}
@@ -219,7 +219,7 @@ function VideoCard({
       </ul>
       <div className="flex flex-wrap items-center gap-2">
         {loose.length && !full ? (
-          <div className="w-64">
+          <div className="w-full sm:w-64">
             <SubSelect
               label={t('muxBatch.pairing.addTo', { name: baseName(r.video.path) })}
               subs={loose}
@@ -260,7 +260,7 @@ function SubRow({
   const langs = [...new Set([s.language, 'und', ...TARGET_LANGUAGES].filter(Boolean))]
   return (
     <li
-      className={`grid gap-2 py-2.5 first:pt-0 last:pb-0 ${failed ? 'border-l-2 border-destructive pl-2' : ''}`}
+      className={`grid grid-cols-[minmax(0,1fr)] gap-2 py-2.5 first:pt-0 last:pb-0 ${failed ? 'border-l-2 border-destructive pl-2' : ''}`}
     >
       <div className="flex items-center gap-2">
         {failed ? <OctagonAlert className="size-4 shrink-0 text-destructive" aria-hidden /> : null}
@@ -281,7 +281,7 @@ function SubRow({
           <X />
         </Button>
       </div>
-      <div className="grid items-center gap-2 sm:grid-cols-[11rem_1fr_auto]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-2 sm:grid-cols-[11rem_minmax(0,1fr)_auto]">
         <Select
           value={s.language}
           onValueChange={(v) =>

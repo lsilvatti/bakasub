@@ -197,10 +197,10 @@ function SearchBody({
   const results = search.isError ? [] : (search.data?.results ?? [])
 
   return (
-    <div className="grid gap-4">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
       <form onSubmit={submit} className="grid gap-3">
-        <div className="grid grid-cols-[minmax(0,1fr)_5rem_5rem] gap-2">
-          <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_5rem_5rem]">
+          <label className="col-span-2 grid gap-1 text-xs font-medium text-muted-foreground sm:col-span-1">
             {t('opensubtitles.query')}
             <Input
               value={shown.query}
@@ -270,15 +270,21 @@ function SearchBody({
       ) : (
         <>
           <SyncNotice hasHashMatch={results.some((r) => r.hashMatch)} />
-          <ul className="grid max-h-[45vh] divide-y overflow-y-auto pr-1">
+          <ul className="grid max-h-[45dvh] grid-cols-[minmax(0,1fr)] divide-y overflow-y-auto pr-1">
             {results.map((r) => {
               const fpsWarning = syncRiskOf(r, videoFps)?.frameRates
                 ? `${warningId}-${r.fileId}`
                 : undefined
               return (
-                <li key={r.fileId} className="flex items-center gap-3 py-2">
+                <li
+                  key={r.fileId}
+                  className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:gap-3 sm:py-2"
+                >
                   <div className="grid min-w-0 flex-1 gap-1">
-                    <span className="truncate text-sm font-medium" title={r.release}>
+                    <span
+                      className="line-clamp-2 break-all text-sm font-medium sm:line-clamp-none sm:truncate"
+                      title={r.release}
+                    >
                       {r.release}
                     </span>
                     <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
@@ -303,6 +309,7 @@ function SearchBody({
                   </div>
                   <Button
                     size="sm"
+                    className="self-start sm:self-center sm:shrink-0"
                     disabled={download.isPending}
                     onClick={() => pick(r)}
                     aria-label={t('opensubtitles.useNamed', { name: r.release })}
