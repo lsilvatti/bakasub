@@ -18,7 +18,7 @@ import {
 import { isSeriesIncomplete } from './series-list'
 
 const GRID_COLUMNS =
-  'grid items-center gap-2.5 px-3 grid-cols-[minmax(150px,1.35fr)_92px] @xl:grid-cols-[minmax(140px,1.25fr)_minmax(98px,0.68fr)_minmax(84px,0.58fr)_minmax(136px,0.92fr)] @3xl:grid-cols-[minmax(150px,1.35fr)_minmax(68px,0.45fr)_minmax(118px,0.78fr)_minmax(118px,0.78fr)_minmax(96px,0.62fr)_minmax(164px,1.08fr)]'
+  'grid items-center gap-2.5 px-3 grid-cols-[minmax(0,1.35fr)_92px] @xl:grid-cols-[minmax(140px,1.25fr)_minmax(98px,0.68fr)_minmax(84px,0.58fr)_minmax(136px,0.92fr)] @3xl:grid-cols-[minmax(150px,1.35fr)_minmax(68px,0.45fr)_minmax(118px,0.78fr)_minmax(118px,0.78fr)_minmax(96px,0.62fr)_minmax(164px,1.08fr)]'
 
 const KNOWN_STATUSES = new Set(['continuing', 'ended', 'upcoming', 'deleted'])
 

@@ -116,7 +116,7 @@ const EpisodeRow = memo(function EpisodeRow({
     <div
       data-episode-id={episode.id}
       className={cn(
-        'grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-b px-4 py-2.5 transition-colors last:border-b-0 @xl:grid-cols-[auto_minmax(0,1fr)_auto] @3xl:grid-cols-[auto_minmax(0,1.35fr)_auto_minmax(0,1.45fr)_auto]',
+        'grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-b px-3.5 py-2.5 transition-colors last:border-b-0 sm:px-4 @xl:grid-cols-[auto_minmax(0,1fr)_auto] @3xl:grid-cols-[auto_minmax(0,1.35fr)_auto_minmax(0,1.45fr)_auto]',
         selected ? 'bg-primary-soft/35' : 'hover:bg-accent/45'
       )}
     >
@@ -152,7 +152,7 @@ const EpisodeRow = memo(function EpisodeRow({
         <span className="data text-foreground">{episode.audioLanguage ?? '—'}</span>
       </div>
 
-      <div className="col-start-2 flex min-w-0 flex-wrap items-center gap-1.5 @xl:col-span-full @3xl:col-span-1 @3xl:col-start-auto">
+      <div className="col-start-2 flex min-w-0 flex-wrap items-center gap-2 sm:gap-1.5 @xl:col-span-full @3xl:col-span-1 @3xl:col-start-auto">
         {episode.subtitles.map((sub, idx) => {
           const tagKey = `${episode.id}:${idx}`
           return (
@@ -198,7 +198,7 @@ const EpisodeRow = memo(function EpisodeRow({
           path={episode.path}
           description={t('library.seriesDetail.fileNotFoundDesc')}
           settingsSubtab="sonarr"
-          className="col-start-2 -col-end-1"
+          className="col-span-full sm:col-start-2 sm:-col-end-1"
         />
       ) : null}
     </div>
@@ -375,7 +375,7 @@ function SeasonPanel({
     <section className="@container overflow-hidden rounded-md border bg-card/92 backdrop-blur-md">
       <div
         className={cn(
-          'flex items-center gap-2.5 bg-muted/45 px-4 py-2.5',
+          'flex items-center gap-2.5 bg-muted/45 px-3.5 py-2.5 sm:px-4',
           !collapsed && 'border-b'
         )}
       >
@@ -391,7 +391,7 @@ function SeasonPanel({
           aria-expanded={!collapsed}
           aria-controls={panelId}
           onClick={() => onToggleCollapse(season.seasonNumber)}
-          className="group flex min-w-0 flex-1 flex-wrap items-center gap-2 text-left"
+          className="group flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-2 text-left sm:min-h-0"
         >
           <ChevronDown
             className={cn(
@@ -606,7 +606,7 @@ export function SeriesDetailPage({
       : 0
 
   return (
-    <div ref={pageRef} className="mx-auto grid max-w-[980px] gap-3.5 px-4 py-4 sm:px-6 sm:py-5">
+    <div ref={pageRef} className="mx-auto grid max-w-[980px] gap-3.5 px-3 py-4 sm:px-6 sm:py-5">
       <LibraryDetailTopBar
         backTo="/series"
         backLabel={t('library.seriesDetail.backToSeries')}
@@ -774,7 +774,7 @@ export function SeriesDetailPage({
             />
           ) : (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-card/92 px-4 py-3 backdrop-blur-md">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-card/92 px-3.5 py-3 backdrop-blur-md sm:px-4">
                 <div className="flex flex-wrap items-center gap-2.5 text-[13px]">
                   <span
                     className={cn(

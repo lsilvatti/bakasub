@@ -164,7 +164,7 @@ export function MovieDetailPage({
   const fileLabel = filePath ? baseName(filePath) : '—'
 
   return (
-    <div className="mx-auto grid max-w-[980px] gap-3.5 px-4 py-4 sm:px-6 sm:py-5">
+    <div className="mx-auto grid max-w-[980px] gap-3.5 px-3 py-4 sm:px-6 sm:py-5">
       <LibraryDetailTopBar
         backTo="/movies"
         backLabel={t('library.movieDetail.backToMovies')}
@@ -308,7 +308,7 @@ export function MovieDetailPage({
           ) : (
             <>
               <section className="@container overflow-hidden rounded-md border bg-card/92 backdrop-blur-md">
-                <div className="flex items-center justify-between gap-2 border-b bg-muted/45 px-4 py-2.5">
+                <div className="flex items-center justify-between gap-2 border-b bg-muted/45 px-3.5 py-2.5 sm:px-4">
                   <h2 className="text-sm font-semibold text-foreground">
                     {t('library.movieDetail.fileHeading')}
                   </h2>
@@ -316,7 +316,7 @@ export function MovieDetailPage({
 
                 <div
                   data-movie-id={detail.movie.id}
-                  className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-3.5 gap-y-2.5 px-4 py-3.5 transition-colors hover:bg-accent/45 @xl:grid-cols-[minmax(0,1fr)_auto] @3xl:grid-cols-[minmax(0,1.35fr)_auto_minmax(0,1.45fr)_auto]"
+                  className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-3.5 gap-y-2.5 px-3.5 py-3.5 transition-colors hover:bg-accent/45 sm:px-4 @xl:grid-cols-[minmax(0,1fr)_auto] @3xl:grid-cols-[minmax(0,1.35fr)_auto_minmax(0,1.45fr)_auto]"
                 >
                   <div className="grid min-w-0 gap-0.5">
                     <MiddleTruncate
@@ -338,7 +338,7 @@ export function MovieDetailPage({
                     </span>
                   </div>
 
-                  <div className="flex min-w-0 flex-wrap items-center gap-1.5 @xl:col-span-full @3xl:col-span-1">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-1.5 @xl:col-span-full @3xl:col-span-1">
                     {readyCoverage.subtitles.length > 0 ? (
                       readyCoverage.subtitles.map((sub, idx) => {
                         const tagKey = `${detail.movie.id}:${idx}`
@@ -375,7 +375,11 @@ export function MovieDetailPage({
                     {readyCoverage.fileMissing ? null : activeJob ? (
                       <LibraryJobCell job={activeJob} />
                     ) : (
-                      <Button variant="default" onClick={handleTranslateMovie}>
+                      <Button
+                        variant="default"
+                        className="w-full @xl:w-auto"
+                        onClick={handleTranslateMovie}
+                      >
                         <Languages aria-hidden />
                         <span>{t('library.movieDetail.translate')}</span>
                       </Button>

@@ -278,6 +278,76 @@ describe('Queue', () => {
     expect(await within(bar).findByText(/Rate limited · \d+ s/)).toBeTruthy()
     expect(within(bar).getByText('US$ 0.050 this session')).toBeTruthy()
   })
+
+  it('uses mobile touch targets on filter tabs, hides redundant See cost below @lg, and reduces nested batch indent on narrow screens', async () => {
+    const inBatch = (id: string, status: Job['status']): Job =>
+      job(id, status, { batchId: 'B', source: `/anime/${id}.mkv` })
+    setup('/queue', [
+      inBatch('ep1', 'awaiting-confirmation'),
+      inBatch('ep2', 'awaiting-confirmation'),
+      inBatch('ep3', 'running')
+    ])
+
+    const table = await screen.findByRole('table', { name: 'Jobs' })
+    for (const tab of screen.getAllByRole('tab')) {
+      expect(tab.className).toContain('min-h-9')
+      expect(tab.className).toContain('sm:min-h-0')
+    }
+
+    const askRow = within(table)
+      .getByRole('button', { name: /ask\.mkv/ })
+      .closest('tr')!
+    const seeCostBtn = within(askRow).getByRole('button', { name: 'See cost' })
+    expect(seeCostBtn.className).toContain('hidden')
+    expect(seeCostBtn.className).toContain('@lg:inline-flex')
+
+    // Nested batch job row and "See all" row reduce indent on narrow containers (<= 360px)
+    const nestedCell = within(table)
+      .getByRole('button', { name: /ep1\.mkv/ })
+      .closest('td')!
+    expect(nestedCell.className).toContain('pl-5')
+    expect(nestedCell.className).toContain('@sm:pl-9')
+
+    const showAllCell = within(table)
+      .getByRole('button', { name: 'See all 3 files' })
+      .closest('td')!
+    expect(showAllCell.className).toContain('pl-5')
+    expect(showAllCell.className).toContain('@sm:pl-9')
+
+    // Clicking the row itself opens the detail even without the "See cost" button
+    await userEvent.click(within(table).getByRole('button', { name: /ask\.mkv/ }))
+    expect(await screen.findByRole('heading', { name: 'ask.mkv' })).toBeTruthy()
+  })
+
+  it('opens the job detail in a full-height drawer with a touch-sized close button on narrow viewports', async () => {
+    const OriginalRO = globalThis.ResizeObserver
+    globalThis.ResizeObserver = class {
+      private cb: ResizeObserverCallback
+      constructor(cb: ResizeObserverCallback) {
+        this.cb = cb
+      }
+      observe(target: Element): void {
+        this.cb(
+          [{ target, contentRect: { width: 360, height: 640 } } as ResizeObserverEntry],
+          this as unknown as ResizeObserver
+        )
+      }
+      unobserve = vi.fn()
+      disconnect = vi.fn()
+    } as typeof ResizeObserver
+
+    try {
+      setup('/queue?job=ask')
+      const dialog = await screen.findByRole('dialog', { name: 'Job details' })
+      expect(dialog.className).toContain('w-[min(28rem,100vw)]')
+      expect(dialog.className).toContain('h-dvh')
+      const closeBtn = within(dialog).getByRole('button', { name: 'Close' })
+      expect(closeBtn.className).toContain('size-10')
+      expect(closeBtn.className).toContain('[@media(pointer:coarse)]:size-10')
+    } finally {
+      globalThis.ResizeObserver = OriginalRO
+    }
+  })
 })
 
 describe('status helpers', () => {

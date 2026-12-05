@@ -104,7 +104,7 @@ export function BatchRow({
         <div className="grid min-w-0 gap-1">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
             {c.awaiting > 0 ? (
-              <Badge tone="warning" className="shrink-0">
+              <Badge tone="warning" className="max-w-full shrink-0 truncate">
                 {t('queue.batchAwaiting', { count: c.awaiting })}
               </Badge>
             ) : (
@@ -113,7 +113,7 @@ export function BatchRow({
               </span>
             )}
             {reviewable ? (
-              <Button size="sm" className="h-6 shrink-0 px-2" asChild>
+              <Button size="sm" className="h-8 shrink-0 px-2 sm:h-6" asChild>
                 <Link to="/translate" search={{ batch: id }} onClick={(e) => e.stopPropagation()}>
                   {t('queue.viewCost')}
                 </Link>

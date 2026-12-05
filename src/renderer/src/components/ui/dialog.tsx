@@ -27,7 +27,7 @@ export function DialogContent({
         )}
         {...props}
       >
-        <div className="grid gap-1 pr-8 sm:pr-6">
+        <div className="grid gap-1 pr-10 sm:pr-7">
           <DialogPrimitive.Title className="text-base font-semibold">{title}</DialogPrimitive.Title>
           {description ? (
             <DialogPrimitive.Description className="text-sm text-muted-foreground">
@@ -39,7 +39,7 @@ export function DialogContent({
         </div>
         {children}
         <DialogPrimitive.Close
-          className="absolute top-3 right-3 inline-grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground sm:top-4 sm:right-4 sm:size-6"
+          className="absolute top-2.5 right-2.5 inline-grid size-10 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground sm:top-3.5 sm:right-3.5 sm:size-7 [@media(pointer:coarse)]:size-10"
           aria-label="Close"
         >
           <X className="size-4" />

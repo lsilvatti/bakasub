@@ -432,4 +432,25 @@ describe('MovieDetailPage', () => {
     })
     expect(await screen.findByRole('heading', { name: 'No movie file' })).toBeTruthy()
   })
+
+  it('places movie coverage and synopsis in a full-width mobile grid row and enlarges subtitle tag targets on narrow viewports', async () => {
+    setup()
+
+    const heading = await screen.findByRole('heading', { name: 'Orbital Drift' })
+    const headerSection = heading.closest('section')!
+    expect(headerSection.className).toContain('grid-cols-[auto_minmax(0,1fr)]')
+
+    const coverage = screen.getByText('Has Brazilian Portuguese subtitle')
+    const bodyCol = coverage.closest('div.col-span-2')
+    expect(bodyCol).toBeTruthy()
+    expect(bodyCol!.className).toContain('sm:col-span-1')
+    expect(bodyCol!.className).toContain('sm:col-start-2')
+
+    const row = document.querySelector('[data-movie-id="108"]') as HTMLElement
+    const chip = within(row).getByRole('button', { name: /pt-BR.*loose \.srt/ })
+    expect(chip.className).toContain('py-1.5')
+    expect(chip.className).toContain('sm:py-0.5')
+    expect(chip.className).toContain('min-h-9')
+    expect(chip.className).toContain('sm:min-h-0')
+  })
 })
