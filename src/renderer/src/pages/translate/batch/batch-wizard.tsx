@@ -202,7 +202,7 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
   return (
     <div className="relative min-h-full">
       {!batchId ? <BatchBackdrop refs={backdropRefs} draw={state.draw} /> : null}
-      <div className="relative mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-5 px-6 py-7">
+      <div className="relative mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-5 px-3 py-4 sm:px-6 sm:py-7">
         <h1 className="text-xl font-semibold tracking-tight">{t('batch.title')}</h1>
 
         {batchId ? (
@@ -226,7 +226,7 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
             />
             <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
               <section
-                className="vt-wizard-step grid grid-cols-[minmax(0,1fr)] min-w-0 gap-4 rounded-md border bg-card/92 p-5"
+                className="vt-wizard-step grid grid-cols-[minmax(0,1fr)] min-w-0 gap-4 rounded-md border bg-card/92 p-3.5 sm:p-5"
                 aria-labelledby="batch-step"
               >
                 <h2

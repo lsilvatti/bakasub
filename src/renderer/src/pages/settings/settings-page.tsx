@@ -36,7 +36,7 @@ export function SettingsPage(): React.JSX.Element {
     }
   }, [tab, current, navigate])
   return (
-    <div className="mx-auto grid max-w-3xl gap-5 px-6 py-7">
+    <div className="mx-auto grid max-w-3xl gap-5 px-3 py-4 sm:px-6 sm:py-7">
       <h1 className="text-xl font-semibold tracking-tight">{t('pages.settings.title')}</h1>
       <Tabs
         value={current}
@@ -54,7 +54,7 @@ export function SettingsPage(): React.JSX.Element {
         </TabsList>
         {TABS.map(([id, Section]) =>
           !integrationsEnabled && id === 'integrations' ? null : (
-            <TabsContent key={id} value={id} className="rounded-md border bg-card/92 p-5">
+            <TabsContent key={id} value={id} className="rounded-md border bg-card/92 p-3.5 sm:p-5">
               {id === 'integrations' ? <IntegrationsSection initialSubtab={subtab} /> : <Section />}
               {id === 'about' ? (
                 <Button asChild className="mt-4">

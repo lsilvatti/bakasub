@@ -22,8 +22,8 @@ export function JobHeader({ job }: { job: Job }): React.JSX.Element {
   const m = job.media
   const ended = job.finishedAt && isTerminal(job.status) ? when(job.finishedAt, i18n.language) : ''
   return (
-    <header className="flex min-w-0 items-center gap-3">
-      <h2 className="min-w-0 flex-1 overflow-hidden text-base font-semibold">
+    <header className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
+      <h2 className="min-w-[min(100%,12rem)] flex-1 overflow-hidden text-base font-semibold">
         {m ? (
           <span className="block truncate" title={job.source}>
             {m.episode
@@ -34,7 +34,7 @@ export function JobHeader({ job }: { job: Job }): React.JSX.Element {
           <MiddleTruncate text={job.source} className="data text-sm" />
         )}
       </h2>
-      <p className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+      <p className="flex shrink-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <Badge tone="muted">{t(`jobs.kind.${job.kind}`)}</Badge>
         {job.batchId ? <Badge>{t('jobs.batch')}</Badge> : null}
         {job.memory === 'skip' ? <Badge tone="primary">{t('jobs.memory.skipped')}</Badge> : null}

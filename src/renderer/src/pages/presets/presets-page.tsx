@@ -47,7 +47,7 @@ export function PresetsPage(): React.JSX.Element {
   }
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-5 px-6 py-7">
+    <div className="mx-auto grid max-w-5xl gap-5 px-3 py-4 sm:px-6 sm:py-7">
       <div className="flex flex-wrap items-start gap-3">
         <div className="grid flex-1 gap-1">
           <h1 className="text-xl font-semibold tracking-tight">{t('pages.presets.title')}</h1>
@@ -75,7 +75,7 @@ export function PresetsPage(): React.JSX.Element {
             )}
           </section>
         </aside>
-        <section className="rounded-md border bg-card/92 p-5">
+        <section className="rounded-md border bg-card/92 p-3.5 sm:p-5">
           {selected === NEW || current ? (
             <PresetEditor
               key={editing}

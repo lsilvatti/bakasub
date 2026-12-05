@@ -3,9 +3,9 @@ import { cn } from '@renderer/lib/utils'
 
 /**
  * Action row pinned to the bottom of the scrolling area, so the primary action stays in view on a
- * tall form. It sits at the end of a `p-5` card and bleeds to its edges, 12px above the scroll
- * edge. While the card goes on below it (the bar is pinned), the content above fades into the bar
- * and the card is clipped at the bar (`usePinned`), so it stays closed with its rounding.
+ * tall form. It sits at the end of a `p-3.5 sm:p-5` card and bleeds to its edges, 12px above the
+ * scroll edge. While the card goes on below it (the bar is pinned), the content above fades into
+ * the bar and the card is clipped at the bar (`usePinned`), so it stays closed with its rounding.
  */
 export function StickyActions({
   className,
@@ -20,9 +20,9 @@ export function StickyActions({
       ref={ref}
       data-pinned={pinned || undefined}
       className={cn(
-        'sticky bottom-3 z-10 -mx-5 -mb-5 flex items-center justify-end gap-2 rounded-b-md border-t bg-card px-5 py-3',
+        'sticky bottom-3 z-10 -mx-3.5 -mb-3.5 flex flex-wrap items-center justify-end gap-2 rounded-b-md border-t bg-card px-3.5 py-3 sm:-mx-5 sm:-mb-5 sm:px-5',
         // Pinned, the bar takes over the card's side and bottom border, so the card closes here.
-        pinned && '-mx-[calc(1.25rem+1px)] border-x border-b',
+        pinned && '-mx-[calc(0.875rem+1px)] border-x border-b sm:-mx-[calc(1.25rem+1px)]',
         className
       )}
     >

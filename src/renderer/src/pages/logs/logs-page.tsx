@@ -66,7 +66,7 @@ export function LogsPage(): React.JSX.Element {
   const fail = (err: unknown): void => void toast.error(errorMessage(err))
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 px-6 py-5">
+    <div className="flex h-full min-h-0 flex-col gap-3 px-3 py-4 sm:px-6 sm:py-7">
       <div className="flex flex-wrap items-start gap-3">
         <div className="grid flex-1 gap-1">
           <h1 className="text-xl font-semibold tracking-tight">{t('pages.logs.title')}</h1>

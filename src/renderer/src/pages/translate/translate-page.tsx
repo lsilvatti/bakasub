@@ -198,7 +198,7 @@ export function TranslatePage({
 
   return (
     <div className="relative min-h-full">
-      <div className="relative mx-auto grid max-w-6xl gap-5 px-6 py-7">
+      <div className="relative mx-auto grid max-w-6xl gap-5 px-3 py-4 sm:px-6 sm:py-7">
         <h1 className="text-xl font-semibold tracking-tight">{t('pages.translate.title')}</h1>
 
         {jobId ? (
@@ -206,7 +206,7 @@ export function TranslatePage({
             ref={stepTitle}
             tabIndex={-1}
             aria-label={created?.source}
-            className="mx-auto w-full max-w-3xl rounded-md border bg-card/92 p-5"
+            className="mx-auto w-full max-w-3xl rounded-md border bg-card/92 p-3.5 sm:p-5"
           >
             <JobDetail
               id={jobId}
@@ -258,7 +258,7 @@ export function TranslatePage({
                 ) : null}
 
                 <section
-                  className="grid gap-4 rounded-md border bg-card/92 p-5"
+                  className="grid gap-4 rounded-md border bg-card/92 p-3.5 sm:p-5"
                   aria-labelledby="translate-step"
                 >
                   <h2

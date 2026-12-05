@@ -31,7 +31,7 @@ export function ModelsPage(): React.JSX.Element {
   const missing = catalog ? favorites.value.list.filter((id) => !known.has(id)) : []
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-5 px-6 py-7">
+    <div className="mx-auto grid max-w-5xl gap-5 px-3 py-4 sm:px-6 sm:py-7">
       <div className="flex flex-wrap items-start gap-3">
         <div className="grid flex-1 gap-1">
           <h1 className="text-xl font-semibold tracking-tight">{t('pages.models.title')}</h1>
@@ -89,7 +89,7 @@ export function ModelsPage(): React.JSX.Element {
         </section>
       ) : null}
 
-      <div className="rounded-md border bg-card/92 p-4">
+      <div className="rounded-md border bg-card/92 p-3.5 sm:p-5">
         <ModelPicker
           value={favorites.value}
           onChange={favorites.onChange}

@@ -223,6 +223,14 @@ describe('Queue', () => {
     expect(within(table).getAllByRole('row')).toHaveLength(5)
   })
 
+  it('opens the "Remove finished" hint popover on tap without clearing jobs', async () => {
+    const { clearCompleted } = setup('/queue')
+    await screen.findByRole('table', { name: 'Jobs' })
+    await userEvent.click(screen.getByRole('button', { name: 'What is this?' }))
+    expect(clearCompleted).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog').textContent).toContain('Removes done and cancelled jobs.')
+  })
+
   it('a batch is one row: it opens to its files and "See cost" leads to its cost review', async () => {
     const inBatch = (id: string, status: Job['status']): Job =>
       job(id, status, { batchId: 'B', source: `/anime/${id}.mkv` })

@@ -13,6 +13,8 @@ describe('StickyActions', () => {
     const bar = screen.getByRole('button', { name: 'Extract' }).parentElement
     expect(bar?.className).toContain('sticky')
     expect(bar?.className).toContain('bottom-3')
+    expect(bar?.className).toContain('-mx-3.5')
+    expect(bar?.className).toContain('sm:-mx-5')
   })
 })
 
@@ -39,5 +41,7 @@ describe('StickyActions fade', () => {
       vi.runAllTimers()
     })
     expect(bar.dataset.pinned).toBe('true')
+    expect(bar.className).toContain('-mx-[calc(0.875rem+1px)]')
+    expect(bar.className).toContain('sm:-mx-[calc(1.25rem+1px)]')
   })
 })

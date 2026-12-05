@@ -144,6 +144,17 @@ describe('Models: recommended and cost per episode', () => {
     expect(screen.queryByRole('slider', { name: 'Maximum price' })).toBeNull()
   })
 
+  it('opens the per-1M token price popover on click without toggling the favorite', async () => {
+    const { update } = setup('/models', {
+      ...onboardedSettings,
+      'models.favorites': ['a/b', 'c/d:free']
+    })
+    const costBtn = await screen.findByRole('button', { name: '≈ $0.02 per 40-min episode' })
+    await userEvent.click(costBtn)
+    expect(update).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog').textContent).toContain('$1 in · $2 out per 1M tokens')
+  })
+
   it('"See all models" opens the catalog with the filters collapsed', async () => {
     setup('/models', onboardedSettings)
     await userEvent.click(await screen.findByRole('button', { name: 'See all models' }))

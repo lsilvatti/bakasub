@@ -13,7 +13,7 @@ export function Checkbox({
     <CheckboxPrimitive.Root
       checked={checked}
       className={cn(
-        'peer grid size-4 shrink-0 place-items-center rounded-md border border-input bg-background/60 disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground',
+        "peer relative grid size-4 shrink-0 place-items-center rounded-md border border-input bg-background/60 before:absolute before:-inset-3 before:content-[''] disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground sm:before:hidden [@media(pointer:coarse)]:before:block",
         className
       )}
       {...props}
@@ -36,7 +36,7 @@ export function Switch({
   return (
     <SwitchPrimitive.Root
       className={cn(
-        'inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-transparent bg-muted transition-colors disabled:opacity-50 data-[state=checked]:bg-primary',
+        "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-transparent bg-muted transition-colors before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] disabled:opacity-50 data-[state=checked]:bg-primary sm:before:hidden [@media(pointer:coarse)]:before:block",
         className
       )}
       {...props}

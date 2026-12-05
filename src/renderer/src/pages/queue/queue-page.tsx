@@ -8,6 +8,7 @@ import { JobDetail } from '@renderer/components/jobs/job-detail'
 import { usePageBackdrop } from '@renderer/components/media/backdrop-context'
 import { Dialog, DialogContent } from '@renderer/components/ui/dialog'
 import { Button } from '@renderer/components/ui/button'
+import { HelpTip } from '@renderer/components/ui/help-tip'
 import { Tooltip } from '@renderer/components/ui/popover'
 import {
   CLEARABLE_STATUSES,
@@ -186,19 +187,24 @@ export function QueuePage(): React.JSX.Element {
                 )
               })}
             </div>
-            <div className="flex gap-2">
-              <Tooltip content={t('queue.clearDoneHint')}>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8"
-                  disabled={clearableCount === 0 || clear.isPending}
-                  onClick={clearDone}
-                >
-                  <BrushCleaning aria-hidden />
-                  {t('queue.clearDone')}
-                </Button>
-              </Tooltip>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1">
+                <Tooltip content={t('queue.clearDoneHint')}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8"
+                    disabled={clearableCount === 0 || clear.isPending}
+                    onClick={clearDone}
+                  >
+                    <BrushCleaning aria-hidden />
+                    {t('queue.clearDone')}
+                  </Button>
+                </Tooltip>
+                <HelpTip className="[@media(min-width:640px)_and_(hover:hover)]:hidden">
+                  {t('queue.clearDoneHint')}
+                </HelpTip>
+              </span>
               <Button variant="outline" size="sm" className="h-8" asChild>
                 <Link to="/translate">
                   <Plus />

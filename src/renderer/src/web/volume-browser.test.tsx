@@ -121,6 +121,27 @@ describe('VolumeBrowser', () => {
     expect(await result).toBe('/media')
   })
 
+  it('single-file mode selects on one tap and highlights Choose without needing double-click', async () => {
+    mount()
+    const result = ask({ mode: 'files', kind: 'media', multiple: false })
+    await screen.findByRole('dialog')
+    const openMedia = screen.queryByRole('button', { name: 'Open /media' })
+    if (openMedia) fireEvent.click(openMedia)
+    const ep = await screen.findByRole('button', { name: /ep01\.mkv/ })
+    expect(ep.className).toContain('min-h-11')
+    const choose = screen.getByRole('button', { name: 'Choose' }) as HTMLButtonElement
+    expect(choose.disabled).toBe(true)
+    expect(choose.dataset.highlighted).toBeUndefined()
+
+    fireEvent.click(ep)
+    expect(ep.getAttribute('aria-pressed')).toBe('true')
+    expect(choose.disabled).toBe(false)
+    expect(choose.dataset.highlighted).toBe('true')
+
+    fireEvent.click(choose)
+    expect(await result).toEqual(['/media/ep01.mkv'])
+  })
+
   it('speaks Portuguese', async () => {
     await act(() => i18n.changeLanguage('pt-BR'))
     mount()

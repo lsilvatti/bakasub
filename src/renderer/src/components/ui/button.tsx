@@ -18,11 +18,12 @@ const buttonVariants = cva(
         link: 'text-primary underline-offset-4 hover:underline'
       },
       size: {
-        sm: 'h-7 px-2.5 text-xs',
-        default: 'h-9 px-3.5 text-sm',
+        sm: 'h-9 px-3 text-xs sm:h-7 sm:px-2.5 [@media(pointer:coarse)]:min-h-9',
+        default: 'h-10 px-3.5 text-sm sm:h-9 [@media(pointer:coarse)]:min-h-10',
         lg: 'h-11 px-5 text-sm',
-        icon: 'size-8',
-        inline: 'text-sm'
+        icon: 'size-10 sm:size-8 [@media(pointer:coarse)]:size-10',
+        inline:
+          "relative text-sm before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] sm:before:hidden [@media(pointer:coarse)]:before:block"
       }
     },
     defaultVariants: { variant: 'outline', size: 'default' }

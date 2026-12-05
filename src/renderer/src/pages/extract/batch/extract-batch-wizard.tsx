@@ -97,7 +97,7 @@ export function ExtractBatchWizard({
   }
 
   return (
-    <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-5 px-6 py-7">
+    <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-5 px-3 py-4 sm:px-6 sm:py-7">
       <div className="grid gap-1">
         <h1 className="text-xl font-semibold tracking-tight">{t('extractBatch.title')}</h1>
         <p className="text-sm text-muted-foreground">{t('extractPage.body')}</p>
@@ -108,7 +108,7 @@ export function ExtractBatchWizard({
           ref={stepTitle}
           tabIndex={-1}
           aria-label={t('extractBatch.title')}
-          className="grid grid-cols-[minmax(0,1fr)] min-w-0 rounded-md border bg-card/92 p-5"
+          className="grid grid-cols-[minmax(0,1fr)] min-w-0 rounded-md border bg-card/92 p-3.5 sm:p-5"
         >
           <SimpleBatchRun
             id={batchId}
@@ -131,7 +131,7 @@ export function ExtractBatchWizard({
             onGo={go}
           />
           <section
-            className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-4 rounded-md border bg-card/92 p-5"
+            className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-4 rounded-md border bg-card/92 p-3.5 sm:p-5"
             aria-labelledby="eb-step"
           >
             <h2 ref={stepTitle} tabIndex={-1} id="eb-step" className="text-base font-semibold">

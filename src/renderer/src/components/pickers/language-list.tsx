@@ -41,10 +41,13 @@ export function LanguageList({
   const ordered = !!onMoveUp
 
   return (
-    <div className="grid w-72 gap-2">
+    <div className="grid w-full max-w-72 gap-2 sm:w-72">
       <ol className="grid divide-y border-y">
         {tags.map((tag, i) => (
-          <li key={tag} className="flex h-10 items-center gap-2 px-2.5 text-sm">
+          <li
+            key={tag}
+            className="flex min-h-11 items-center gap-2 px-2.5 py-1 text-sm sm:min-h-10 sm:py-0"
+          >
             {ordered ? (
               <span className="w-4 text-xs text-muted-foreground tabular-nums">{i + 1}</span>
             ) : null}
@@ -67,7 +70,7 @@ export function LanguageList({
               <Button
                 variant="ghost"
                 size="icon"
-                className="size-7"
+                className="relative size-9 before:absolute before:-inset-1 before:content-[''] sm:size-7 sm:before:hidden [@media(pointer:coarse)]:size-9 [@media(pointer:coarse)]:before:block"
                 disabled={disabled || i === 0}
                 aria-label={t('settings.translation.up', { name: name(tag) })}
                 onClick={() => onMoveUp(i)}
@@ -78,7 +81,7 @@ export function LanguageList({
             <Button
               variant="ghost"
               size="icon"
-              className="size-7"
+              className="relative size-9 before:absolute before:-inset-1 before:content-[''] sm:size-7 sm:before:hidden [@media(pointer:coarse)]:size-9 [@media(pointer:coarse)]:before:block"
               disabled={disabled || tags.length <= 1}
               aria-label={t('settings.translation.remove', { name: name(tag) })}
               onClick={() => onRemove(tag)}

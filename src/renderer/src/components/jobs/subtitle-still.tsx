@@ -41,7 +41,7 @@ export function SubtitleStill({
   return (
     <figure
       aria-label={t('preflight.sample')}
-      className="relative grid h-28 items-end overflow-hidden rounded-lg bg-black/40"
+      className="relative grid min-h-28 items-end overflow-hidden rounded-lg bg-black/40"
     >
       {backdropUrl ? (
         <img
@@ -56,7 +56,7 @@ export function SubtitleStill({
         {formatTimecode(line.startMs)}
       </span>
       <figcaption
-        className="relative px-6 pb-3 text-center text-base leading-snug font-medium text-white"
+        className="relative px-4 pt-7 pb-3 text-center text-base leading-snug font-medium break-words text-white sm:px-6"
         style={{ textShadow: OUTLINE }}
       >
         {rowsOf(line).map((row, i) => (
