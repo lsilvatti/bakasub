@@ -26,6 +26,10 @@ import { uiLanguage } from './services/ui-language'
 import { rm } from 'node:fs/promises'
 import { path7za } from '7zip-bin'
 import { noSidecarBinDir, wantsNoSidecar } from './config/no-sidecar'
+import {
+  DESKTOP_INTEGRATIONS_ENV,
+  resolveDesktopIntegrationsEnabled
+} from './config/desktop-integrations'
 import { AppInfoService } from './services/app-info.service'
 import { bootFailureMessage } from './services/boot-failure'
 import { shutdown } from './services/shutdown-coordinator'
@@ -67,6 +71,10 @@ if (!app.requestSingleInstanceLock()) {
       // Registered before the core => disposed after the sidecars stop using it.
       if (noSidecar)
         shutdown.register('no-sidecar-bin', () => rm(binDir, { recursive: true, force: true }))
+      const integrationsEnabled = resolveDesktopIntegrationsEnabled(process.env)
+      if (integrationsEnabled) {
+        logger.app.info(`desktop integrations enabled via ${DESKTOP_INTEGRATIONS_ENV}`)
+      }
       const core = await createAppCore({
         paths: {
           database: paths.database(),
@@ -83,6 +91,7 @@ if (!app.requestSingleInstanceLock()) {
         sevenZipPath: path7za.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1'),
         consent: inAppConsent,
         ignoreSystemTools: noSidecar,
+        integrationsEnabled,
         // Os eventos de job só começam no `core.start()` abaixo: `notifier` já existe quando chegam.
         onJobEvent: (e) => notifier.onJobEvent(e),
         setLogLevel
@@ -90,7 +99,10 @@ if (!app.requestSingleInstanceLock()) {
       const { jobs: jobModule, vault } = core
       protocol.handle(
         'bakasub-media',
-        artworkProtocolHandler(core.mediaContext.artwork, core.arrArtwork)
+        artworkProtocolHandler(
+          core.mediaContext.artwork,
+          integrationsEnabled ? core.arrArtwork : undefined
+        )
       )
 
       const notifier = new ActivityNotifier({
@@ -128,7 +140,7 @@ if (!app.requestSingleInstanceLock()) {
         log: logger.app
       })
       const operations = core.operations({
-        appInfo: new AppInfoService(),
+        appInfo: new AppInfoService({ integrationsEnabled }),
         appUpdate,
         autoCheck,
         logs: { file: logFile, keep: LOG_FILES_KEPT, watch: watchLogs, renderer: logger.renderer },

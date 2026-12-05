@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { NAV, type PageKey } from '@renderer/app/pages'
 import logo from '@renderer/assets/logo.svg'
 import { Button } from '@renderer/components/ui/button'
-import { updatePending, useAppUpdateStatus } from '@renderer/data/app'
+import { updatePending, useAppUpdateStatus, useIntegrationsEnabled } from '@renderer/data/app'
 import { useIntegration } from '@renderer/data/integrations'
 import { matchesFilter, useJobs } from '@renderer/data/jobs'
 import { isWebApp } from '@renderer/lib/runtime'
@@ -19,13 +19,18 @@ export function Sidebar(): React.JSX.Element {
   // The queue counter is what needs the person (confirm, failed, interrupted), not what is busy.
   const needsYou = (useJobs().data ?? []).filter((j) => matchesFilter(j, 'attention')).length
   const updateReady = updatePending(useAppUpdateStatus().data)
-  const sonarrEnabled = Boolean(useIntegration('sonarr').data?.enabled)
-  const radarrEnabled = Boolean(useIntegration('radarr').data?.enabled)
+  const integrationsEnabled = useIntegrationsEnabled()
+  const sonarrEnabled = Boolean(
+    useIntegration('sonarr', { enabled: integrationsEnabled }).data?.enabled
+  )
+  const radarrEnabled = Boolean(
+    useIntegration('radarr', { enabled: integrationsEnabled }).data?.enabled
+  )
   const main = NAV.find((n) => n.group === 'main')!
 
   const isNavVisible = (page: Exclude<PageKey, 'logs'>): boolean => {
-    if (page === 'series') return sonarrEnabled
-    if (page === 'movies') return radarrEnabled
+    if (page === 'series') return integrationsEnabled && sonarrEnabled
+    if (page === 'movies') return integrationsEnabled && radarrEnabled
     return true
   }
 

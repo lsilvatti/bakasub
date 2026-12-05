@@ -202,8 +202,9 @@ export function useRefreshRadarrMovieDetail(): UseMutationResult<
  * Subscribes once (app root) to `library:coverage-updated` and invalidates Sonarr/Radarr library
  * queries with leading+trailing throttling so background scans refresh cells without flooding IPC.
  */
-export function useLibraryEvents(qc: QueryClient): void {
+export function useLibraryEvents(qc: QueryClient, enabled = true): void {
   useEffect(() => {
+    if (!enabled) return
     const timers: Record<'sonarr' | 'radarr', ReturnType<typeof setTimeout> | null> = {
       sonarr: null,
       radarr: null
@@ -239,5 +240,5 @@ export function useLibraryEvents(qc: QueryClient): void {
       if (timers.sonarr !== null) clearTimeout(timers.sonarr)
       if (timers.radarr !== null) clearTimeout(timers.radarr)
     }
-  }, [qc])
+  }, [qc, enabled])
 }

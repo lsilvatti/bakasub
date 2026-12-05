@@ -290,10 +290,11 @@ export function createLibraryWizardEntryHandler(deps: {
 /** Registers the library → translate wizard entry handler for the app lifetime. */
 export function useLibraryWizardEntry(
   queryClient: QueryClient,
-  router: Pick<AppRouter, 'navigate'>
+  router: Pick<AppRouter, 'navigate'>,
+  enabled = true
 ): void {
-  useEffect(
-    () => setLibraryWizardEntryHandler(createLibraryWizardEntryHandler({ queryClient, router })),
-    [queryClient, router]
-  )
+  useEffect(() => {
+    if (!enabled) return
+    return setLibraryWizardEntryHandler(createLibraryWizardEntryHandler({ queryClient, router }))
+  }, [queryClient, router, enabled])
 }

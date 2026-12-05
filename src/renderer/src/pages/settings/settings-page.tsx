@@ -4,6 +4,7 @@ import { ScrollText } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@renderer/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@renderer/components/ui/tabs'
+import { useIntegrationsEnabled } from '@renderer/data/app'
 import { AboutSection } from './about-section'
 import { AdvancedSection } from './advanced-section'
 import { GeneralSection } from './general-section'
@@ -23,10 +24,11 @@ const TABS = [
 
 export function SettingsPage(): React.JSX.Element {
   const { t } = useTranslation()
+  const integrationsEnabled = useIntegrationsEnabled()
   // The tab lives in the URL, so the status bar (and anything else) can link to one.
   const { tab, subtab } = useSearch({ from: '/shell/settings' })
   const navigate = useNavigate({ from: '/settings' })
-  const current = resolveTab(tab)
+  const current = resolveTab(tab, { integrationsEnabled })
   // An old link keeps working and the address bar moves to the new tab.
   useEffect(() => {
     if (tab !== undefined && tab !== current) {
@@ -42,25 +44,29 @@ export function SettingsPage(): React.JSX.Element {
         className="grid gap-5"
       >
         <TabsList className="flex-wrap">
-          {TABS.map(([id]) => (
-            <TabsTrigger key={id} value={id}>
-              {t(`settings.tabs.${id}`)}
-            </TabsTrigger>
-          ))}
+          {TABS.map(([id]) =>
+            !integrationsEnabled && id === 'integrations' ? null : (
+              <TabsTrigger key={id} value={id}>
+                {t(`settings.tabs.${id}`)}
+              </TabsTrigger>
+            )
+          )}
         </TabsList>
-        {TABS.map(([id, Section]) => (
-          <TabsContent key={id} value={id} className="rounded-md border bg-card/92 p-5">
-            {id === 'integrations' ? <IntegrationsSection initialSubtab={subtab} /> : <Section />}
-            {id === 'about' ? (
-              <Button asChild className="mt-4">
-                <Link to="/logs">
-                  <ScrollText aria-hidden />
-                  {t('settings.about.logs')}
-                </Link>
-              </Button>
-            ) : null}
-          </TabsContent>
-        ))}
+        {TABS.map(([id, Section]) =>
+          !integrationsEnabled && id === 'integrations' ? null : (
+            <TabsContent key={id} value={id} className="rounded-md border bg-card/92 p-5">
+              {id === 'integrations' ? <IntegrationsSection initialSubtab={subtab} /> : <Section />}
+              {id === 'about' ? (
+                <Button asChild className="mt-4">
+                  <Link to="/logs">
+                    <ScrollText aria-hidden />
+                    {t('settings.about.logs')}
+                  </Link>
+                </Button>
+              ) : null}
+            </TabsContent>
+          )
+        )}
       </Tabs>
     </div>
   )

@@ -63,6 +63,8 @@ export interface AppCoreOptions {
   sidecarMode?: SidecarMode
   /** Dev `--no-sidecar`: the system tools are ignored, so the download can be tested. */
   ignoreSystemTools?: boolean
+  /** Gates media-server integrations and Library endpoints/warmups. Defaults to `true`. */
+  integrationsEnabled?: boolean
   env?: NodeJS.ProcessEnv
 }
 
@@ -73,6 +75,7 @@ export type HostOperationDependencies = Pick<
 >
 
 export interface AppCore {
+  integrationsEnabled: boolean
   database: DatabaseHandle
   memory: JobMemoryService
   vault: SecretVault
@@ -108,6 +111,7 @@ export interface AppCore {
  */
 export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
   const { events, shutdown } = o
+  const integrationsEnabled = o.integrationsEnabled ?? true
 
   const database = await openDatabase({ file: o.paths.database, migrations: o.paths.migrations })
   shutdown.register('database', () => database.close())
@@ -244,13 +248,15 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     if (movieId === undefined) radarrLibrary.invalidateAll()
     else radarrLibrary.invalidateMovie(movieId)
   })
-  const unsubLibraryJobs = subscribeLibraryJobInvalidation({
-    events,
-    getJob: (id) => jobModule.jobs.get(id),
-    sonarrLibrary,
-    radarrLibrary,
-    log: logger.jobs
-  })
+  const unsubLibraryJobs = integrationsEnabled
+    ? subscribeLibraryJobInvalidation({
+        events,
+        getJob: (id) => jobModule.jobs.get(id),
+        sonarrLibrary,
+        radarrLibrary,
+        log: logger.jobs
+      })
+    : () => undefined
   shutdown.register('arr-library', () => {
     unsubSonarrInvalidate()
     unsubRadarrInvalidate()
@@ -277,15 +283,18 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     onRescanned: (movieId) => radarrLibrary.invalidateMovie(movieId),
     log: logger.http
   })
-  const postJob = subscribePostJobNotifiers({
-    events,
-    getJob: (id) => jobModule.jobs.get(id),
-    notifiers: [jellyfinNotifier, bazarrNotifier, sonarrNotifier, radarrNotifier],
-    log: logger.jobs
-  })
+  const postJob: PostJobSubscription = integrationsEnabled
+    ? subscribePostJobNotifiers({
+        events,
+        getJob: (id) => jobModule.jobs.get(id),
+        notifiers: [jellyfinNotifier, bazarrNotifier, sonarrNotifier, radarrNotifier],
+        log: logger.jobs
+      })
+    : { dispose: () => undefined, getLastAttempt: () => null, idle: () => Promise.resolve() }
   shutdown.register('post-job-notifiers', () => postJob.dispose())
 
   return {
+    integrationsEnabled,
     database,
     memory,
     vault,
@@ -307,13 +316,16 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     async start(): Promise<void> {
       shutdown.register('jobs', () => jobModule.jobs.dispose(5000))
       await jobModule.jobs.init()
-      void sonarrLibrary.warmup()
-      void radarrLibrary.warmup()
+      if (integrationsEnabled) {
+        void sonarrLibrary.warmup()
+        void radarrLibrary.warmup()
+      }
     },
 
     operations(host: HostOperationDependencies): OperationRegistry {
       return createOperations({
         ...host,
+        integrationsEnabled,
         sidecars: sidecarModule.manager,
         memory,
         vault,

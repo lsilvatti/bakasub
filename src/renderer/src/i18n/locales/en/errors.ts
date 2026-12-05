@@ -91,6 +91,7 @@ const codes = {
   RADARR_UNSUPPORTED_VERSION:
     'Radarr must be version 3 or newer (API v3). Update Radarr and try again.',
   RADARR_HTTP: 'Radarr returned an unexpected error. Details are in the logs.',
+  INTEGRATIONS_DISABLED: 'Integrations are disabled in this build.',
   URL_NOT_ALLOWED: 'This link cannot be opened from BakaSub.',
   UPDATE_UNSUPPORTED:
     'Updates are only installed on an AppImage or the Windows installer. Get the new version from the download page.',

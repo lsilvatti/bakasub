@@ -12,6 +12,11 @@ describe('resolveTab', () => {
     expect(resolveTab('tools')).toBe('advanced')
   })
 
+  it('falls back to General when integrations are disabled', () => {
+    expect(resolveTab('integrations', { integrationsEnabled: false })).toBe('general')
+    expect(resolveTab('integrations', { integrationsEnabled: true })).toBe('integrations')
+  })
+
   it('falls back to General', () => {
     expect(resolveTab(undefined)).toBe('general')
     expect(resolveTab('nope')).toBe('general')

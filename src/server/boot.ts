@@ -116,6 +116,7 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
       consent: refuseDownloads,
       // The env floor wins over the setting: `BAKASUB_LOG_LEVEL=debug` stays verbose.
       setLogLevel: (level) => sink.setLevel(config.logLevel === 'debug' ? 'debug' : level),
+      integrationsEnabled: true,
       env
     })
     await core.start()
@@ -141,7 +142,8 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
       platform: process.platform,
       arch: process.arch,
       electron: '',
-      userDataPath: paths.root
+      userDataPath: paths.root,
+      integrationsEnabled: true
     }
     const operations = core.operations({
       appInfo: { get: () => info },

@@ -23,8 +23,8 @@ Windows x64, Linux x64 and Docker (`linux/amd64`) · [GPL-3.0](./LICENSE) · [We
 - **Knows what you are watching**: it reads the file name and can pull the synopsis and episode details from TMDB to improve the translation.
 - **Keeps your terms consistent** with presets (Movie, Series, Anime, Documentary, or your own) and a glossary for names, honorifics and jargon.
 - **Works in bulk**: translate, extract or mux a whole folder or season at once.
-- **Updates Jellyfin and Bazarr** (optional): notifies Jellyfin to rescan written subtitles and MKVs and asks Bazarr to run a disk scan on the affected series or movie after each job (without ever searching or downloading subtitles), with path mapping for Docker or remote libraries.
-- **Browses your Sonarr and Radarr libraries** (optional): adds **Series** and **Movies** under **Library** with target-language subtitle coverage, filtering for titles missing subtitles, one-click translation from episodes, movies, or existing tracks, and automatic post-job rescans.
+- **Updates Jellyfin and Bazarr** (Docker / server mode, optional): notifies Jellyfin to rescan written subtitles and MKVs and asks Bazarr to run a disk scan on the affected series or movie after each job (without ever searching or downloading subtitles), with path mapping for Docker or remote libraries.
+- **Browses your Sonarr and Radarr libraries** (Docker / server mode, optional): adds **Series** and **Movies** under **Library** with target-language subtitle coverage, filtering for titles missing subtitles, one-click translation from episodes, movies, or existing tracks, and automatic post-job rescans.
 - English and Brazilian Portuguese interface. No account, no telemetry; your key and your videos stay on your computer.
 
 ## Install

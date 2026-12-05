@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient } from '@tanstack/react-query'
 import { createMemoryHistory } from '@tanstack/react-router'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { IntegrationId, IntegrationState, Job, SidecarReport } from '@shared/ipc-contract'
@@ -47,9 +47,23 @@ const integration = (enabled: boolean): IntegrationState => ({
 function setup(
   path = '/',
   jobs: Job[] = [],
-  enabledIntegrations: Partial<Record<IntegrationId, boolean>> = {}
-): FakeApi {
+  enabledIntegrations: Partial<Record<IntegrationId, boolean>> = {},
+  opts: { integrationsFeatureEnabled?: boolean } = {}
+): { fake: FakeApi; router: ReturnType<typeof createAppRouter> } {
   const fake = installFakeApi({
+    app: {
+      getInfo: () =>
+        ok({
+          name: 'BakaSub',
+          version: '1.2.5',
+          platform: 'linux',
+          arch: 'x64',
+          electron: '44',
+          isDev: false,
+          userDataPath: '/u',
+          integrationsEnabled: opts.integrationsFeatureEnabled ?? false
+        })
+    },
     jobs: { list: () => ok(jobs) },
     sidecars: { check: () => ok(report(true)) },
     settings: {
@@ -66,7 +80,7 @@ function setup(
     history: createMemoryHistory({ initialEntries: [path] })
   })
   render(<App queryClient={queryClient} router={router} />)
-  return fake
+  return { fake, router }
 }
 
 afterEach(cleanup)
@@ -155,15 +169,15 @@ describe('App shell', () => {
   })
 
   it('jobs:progress events update the status bar without refetching', async () => {
-    const fake = setup('/translate', [job('a', 'awaiting-confirmation')])
+    const { fake } = setup('/translate', [job('a', 'awaiting-confirmation')])
     const bar = await screen.findByRole('contentinfo')
     expect(await within(bar).findByText(/1 needs confirmation/)).toBeTruthy()
     fake.emit('jobs:progress', { id: 'a', status: 'running', progress: { step: 'probe' } })
     expect(await within(bar).findByText(/1 running/)).toBeTruthy()
   })
 
-  it('sidebar shows Series and Movies under Library only when each integration is enabled', async () => {
-    setup('/translate', [], { sonarr: true, radarr: false })
+  it('sidebar shows Series and Movies under Library only when each integration and the desktop flag are enabled', async () => {
+    setup('/translate', [], { sonarr: true, radarr: false }, { integrationsFeatureEnabled: true })
     await screen.findByRole('button', { name: 'Select several files' })
     const nav = screen.getByRole('navigation', { name: 'Main' })
     await within(nav).findByRole('link', { name: 'Series' })
@@ -174,7 +188,7 @@ describe('App shell', () => {
     ).toEqual(['Translate', 'Series', 'Queue', 'Extract', 'Mux', 'Presets', 'Models', 'Settings'])
 
     cleanup()
-    setup('/translate', [], { sonarr: true, radarr: true })
+    setup('/translate', [], { sonarr: true, radarr: true }, { integrationsFeatureEnabled: true })
     await screen.findByRole('button', { name: 'Select several files' })
     const navBoth = screen.getByRole('navigation', { name: 'Main' })
     await within(navBoth).findByRole('link', { name: 'Movies' })
@@ -194,5 +208,20 @@ describe('App shell', () => {
       'Models',
       'Settings'
     ])
+  })
+
+  it('hides Library entries and redirects /series and /movies to /translate when desktop integrations are disabled', async () => {
+    const { router } = setup('/series', [], { sonarr: true, radarr: true })
+    expect(await screen.findByRole('button', { name: 'Select several files' })).toBeTruthy()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/translate'))
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    expect(within(nav).queryByRole('link', { name: 'Series' })).toBeNull()
+    expect(within(nav).queryByRole('link', { name: 'Movies' })).toBeNull()
+    expect(within(nav).queryByText('Library')).toBeNull()
+
+    cleanup()
+    const moviesVisit = setup('/movies/108', [], { sonarr: true, radarr: true })
+    expect(await screen.findByRole('button', { name: 'Select several files' })).toBeTruthy()
+    await waitFor(() => expect(moviesVisit.router.state.location.pathname).toBe('/translate'))
   })
 })

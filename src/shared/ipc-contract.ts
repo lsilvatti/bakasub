@@ -13,6 +13,8 @@ export interface AppInfo {
   arch: string
   electron: string
   userDataPath: string
+  /** Whether media-server integrations are active (always true on server; gated on desktop). */
+  integrationsEnabled?: boolean
 }
 
 /**

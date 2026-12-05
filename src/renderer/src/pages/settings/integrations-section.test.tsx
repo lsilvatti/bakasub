@@ -758,7 +758,8 @@ describe('IntegrationsSection', () => {
             arch: 'x64',
             electron: '44',
             isDev: false,
-            userDataPath: '/u'
+            userDataPath: '/u',
+            integrationsEnabled: true
           }),
         getUpdateState: () => ok({ state: 'not-available', current: '1.2.5' })
       }
@@ -992,7 +993,8 @@ describe('IntegrationsSection — Bazarr sub-tab', () => {
             arch: 'x64',
             electron: '44',
             isDev: false,
-            userDataPath: '/u'
+            userDataPath: '/u',
+            integrationsEnabled: true
           }),
         getUpdateState: () => ok({ state: 'not-available', current: '1.2.5' })
       }

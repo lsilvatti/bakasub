@@ -26,6 +26,10 @@ Unpackaged runs (`!app.isPackaged`) also look different from the installed app (
 - Window title `BakaSub (dev)`; Settings › About shows `BakaSub (dev) · Version x.y.z-dev`, the status bar `vx.y.z-dev` (`AppInfo.isDev`).
 - Auto-update is `unsupported` (no request, no download, no install), so dev never touches the installed copy; About says so.
 
+## Dev feature flags
+
+- `BAKASUB_ENABLE_INTEGRATIONS=1` (also accepts `true`, `yes`, `on`): enables media-server integrations (Jellyfin, Bazarr, Sonarr, Radarr), **Settings → Integrations**, and the **Library** (**Series** / **Movies**) screens on Desktop (`BAKASUB_ENABLE_INTEGRATIONS=1 npm run dev`). Disabled by default on Desktop; always enabled in Docker/server mode. See [`integrations.md`](./integrations.md#desktop-feature-flag).
+
 ## Scripts
 
 | Script                            | Purpose                                                                                                                                                                      |

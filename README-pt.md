@@ -23,8 +23,8 @@ Windows x64, Linux x64 e Docker (`linux/amd64`) · [GPL-3.0](./LICENSE) · [Site
 - **Sabe o que você está assistindo**: lê o nome do arquivo e pode buscar sinopse e dados do episódio no TMDB para melhorar a tradução.
 - **Mantém seus termos consistentes** com presets (Filme, Série, Anime, Documentário ou os seus) e um glossário para nomes, honoríficos e jargões.
 - **Trabalha em lote**: traduza, extraia ou faça o mux de uma pasta ou temporada inteira de uma vez.
-- **Atualiza o Jellyfin e a Bazarr** (opcional): avisa o Jellyfin para reescanear legendas e MKVs gravados e pede à Bazarr um escaneamento em disco da série ou do filme afetado após cada tarefa (sem nunca buscar nem baixar legendas), com mapeamento de caminhos para Docker ou bibliotecas remotas.
-- **Integra com suas bibliotecas do Sonarr e do Radarr** (opcional): adiciona **Séries** e **Filmes** em **Biblioteca** com cobertura de legendas no idioma-alvo, filtro para o que está sem legenda, abertura direta do tradutor por episódio, filme ou legenda existente e reescaneamento automático após cada tarefa.
+- **Atualiza o Jellyfin e a Bazarr** (modo Docker / servidor, opcional): avisa o Jellyfin para reescanear legendas e MKVs gravados e pede à Bazarr um escaneamento em disco da série ou do filme afetado após cada tarefa (sem nunca buscar nem baixar legendas), com mapeamento de caminhos para Docker ou bibliotecas remotas.
+- **Integra com suas bibliotecas do Sonarr e do Radarr** (modo Docker / servidor, opcional): adiciona **Séries** e **Filmes** em **Biblioteca** com cobertura de legendas no idioma-alvo, filtro para o que está sem legenda, abertura direta do tradutor por episódio, filme ou legenda existente e reescaneamento automático após cada tarefa.
 - Interface em inglês e português do Brasil. Sem conta, sem telemetria; sua chave e seus vídeos ficam no seu computador.
 
 ## Instalação

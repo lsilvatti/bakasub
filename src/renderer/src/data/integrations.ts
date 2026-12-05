@@ -42,10 +42,14 @@ function removeRemoteStatusQueries(qc: ReturnType<typeof useQueryClient>, id: In
   }
 }
 
-export const useIntegration = (id: IntegrationId): UseQueryResult<IntegrationState> =>
+export const useIntegration = (
+  id: IntegrationId,
+  opts?: { enabled?: boolean }
+): UseQueryResult<IntegrationState> =>
   useQuery({
     queryKey: qk.integrations.get(id),
-    queryFn: () => unwrap(window.api.integrations.get(id))
+    queryFn: () => unwrap(window.api.integrations.get(id)),
+    enabled: opts?.enabled ?? true
   })
 
 export function useSetIntegration(
@@ -241,12 +245,11 @@ export const useIntegrationLastAttempt = (
   })
 
 /** Subscribes once (app root) to `integrations:attempt` so Settings reflects live post-job attempts. */
-export function useIntegrationEvents(qc: ReturnType<typeof useQueryClient>): void {
-  useEffect(
-    () =>
-      window.api.events.on('integrations:attempt', ({ id, attempt }) => {
-        qc.setQueryData(qk.integrations.lastAttempt(id), attempt)
-      }),
-    [qc]
-  )
+export function useIntegrationEvents(qc: ReturnType<typeof useQueryClient>, enabled = true): void {
+  useEffect(() => {
+    if (!enabled) return
+    return window.api.events.on('integrations:attempt', ({ id, attempt }) => {
+      qc.setQueryData(qk.integrations.lastAttempt(id), attempt)
+    })
+  }, [qc, enabled])
 }

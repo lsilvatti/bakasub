@@ -10,6 +10,7 @@ import {
   type RouterHistory
 } from '@tanstack/react-router'
 import { AppShell } from '@renderer/components/layout/app-shell'
+import { isIntegrationsFeatureEnabled } from '@renderer/data/app'
 import { apiKeyStatusQuery, isOnboarded, settingsQuery } from '@renderer/data/settings'
 import { PlaceholderPage } from '@renderer/pages/placeholder-page'
 import { PAGES } from './pages'
@@ -72,10 +73,21 @@ const legacyLanguagesRoute = createRoute({
   }
 })
 
+const LIBRARY_PAGES = new Set(['series', 'movies'])
+
 const pageRoutes = PAGES.map((page) =>
   createRoute({
     getParentRoute: () => shellRoute,
     path: `/${page}`,
+    ...(LIBRARY_PAGES.has(page)
+      ? {
+          beforeLoad: async ({ context }: { context: RouterContext }) => {
+            if (!(await isIntegrationsFeatureEnabled(context.queryClient))) {
+              throw redirect({ to: '/translate', replace: true })
+            }
+          }
+        }
+      : {}),
     // `?job=` selects a job (queue, logs); `?tab=` and `?subtab=` open a Settings tab/subtab;
     // `?batch=` opens a batch on Translate. Others ignore them.
     validateSearch: (
@@ -102,6 +114,11 @@ const pageRoutes = PAGES.map((page) =>
 const seriesDetailRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/series/$seriesId',
+  beforeLoad: async ({ context }) => {
+    if (!(await isIntegrationsFeatureEnabled(context.queryClient))) {
+      throw redirect({ to: '/translate', replace: true })
+    }
+  },
   component: () => (
     <Suspense fallback={null}>
       <SeriesDetailScreen />
@@ -112,6 +129,11 @@ const seriesDetailRoute = createRoute({
 const movieDetailRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/movies/$movieId',
+  beforeLoad: async ({ context }) => {
+    if (!(await isIntegrationsFeatureEnabled(context.queryClient))) {
+      throw redirect({ to: '/translate', replace: true })
+    }
+  },
   component: () => (
     <Suspense fallback={null}>
       <MovieDetailScreen />

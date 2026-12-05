@@ -2,6 +2,17 @@
 
 Shared integration layer (`src/main/integrations/` and `src/main/operations/integrations.operations.ts`) for connecting BakaSub to external media servers, subtitle managers, and `*arr` library managers (**Jellyfin**, **Bazarr**, **Sonarr**, and **Radarr**), structured around common configuration, vault storage, HTTP execution, path-prefix mapping, and post-job coalescing primitives.
 
+## Desktop feature flag
+
+Media-server integrations (Jellyfin, Bazarr, Sonarr, Radarr, **Settings → Integrations**, and the **Library** views) are always enabled in Docker/server mode (`src/server/boot.ts`), and **disabled by default on Desktop** (`src/main/index.ts`).
+
+- **Environment variable:** `resolveDesktopIntegrationsEnabled` (`src/main/config/desktop-integrations.ts`) reads `BAKASUB_ENABLE_INTEGRATIONS` (`1`, `true`, `yes`, `on` to enable; any other value or unset keeps them disabled).
+- **Backend gating (`integrationsEnabled: false`):**
+  - `createAppCore` skips `sonarrLibrary.warmup()` / `radarrLibrary.warmup()`, `subscribeLibraryJobInvalidation`, and `subscribePostJobNotifiers` (existing vault secrets still register with `redactor`).
+  - `src/main/index.ts` omits `core.arrArtwork` from `artworkProtocolHandler` so `bakasub-media://(sonarr|radarr)/...` returns `404`.
+  - `createOperations` wraps `integrationOperations` and `libraryOperations` to reject with `AppError('INTEGRATIONS_DISABLED')` while keeping every `INVOKE_CHANNELS` entry registered.
+- **Renderer gating:** `AppInfoService` exposes `integrationsEnabled` on `app:get-info` (`true` on server, flag-controlled on Desktop). `useIntegrationsEnabled` and `isIntegrationsFeatureEnabled` (`src/renderer/src/data/app.ts`) return `true` when `isWebApp()` is set or `AppInfo.integrationsEnabled` is `true`, hiding **Settings → Integrations** (and resolving `?tab=integrations` to `general`), hiding the **Library** sidebar group, redirecting `/series*` and `/movies*` routes to `/translate`, and skipping `integrations:attempt` / `library:coverage-updated` / wizard-entry subscriptions.
+
 ```
 Settings / UI ──► integrations:set ──► IntegrationsService
                                            ├─► settings: integrations.<id> (enabled, url, pathMappings)

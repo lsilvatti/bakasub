@@ -369,6 +369,15 @@ describe('Settings', () => {
     expect(c.router.state.location.search).toEqual({ tab: 'translation' })
   })
 
+  it('hides the Integrations tab on desktop by default and redirects ?tab=integrations to General', async () => {
+    const { router } = setup([], '/settings?tab=integrations')
+    expect((await screen.findByRole('tab', { name: 'General' })).getAttribute('data-state')).toBe(
+      'active'
+    )
+    expect(screen.queryByRole('tab', { name: 'Integrations' })).toBeNull()
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: 'general' }))
+  })
+
   it('about shows the TMDB notice', async () => {
     setup()
     await tab('About')

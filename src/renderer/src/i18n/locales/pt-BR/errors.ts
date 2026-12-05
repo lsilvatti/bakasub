@@ -107,6 +107,7 @@ export const errors: LocaleShape<typeof en> = {
   RADARR_UNSUPPORTED_VERSION:
     'O Radarr precisa estar na versão 3 ou superior (API v3). Atualize o Radarr e tente de novo.',
   RADARR_HTTP: 'O Radarr respondeu com um erro inesperado. Os detalhes estão nos logs.',
+  INTEGRATIONS_DISABLED: 'As integrações estão desativadas nesta versão.',
   URL_NOT_ALLOWED: 'Este link não pode ser aberto pelo BakaSub.',
   UPDATE_UNSUPPORTED:
     'Atualizações só são instaladas no AppImage ou no instalador do Windows. Baixe a nova versão na página de download.',

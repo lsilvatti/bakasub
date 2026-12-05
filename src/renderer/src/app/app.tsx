@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { RouterProvider } from '@tanstack/react-router'
 import { I18nextProvider } from 'react-i18next'
-import { useAppUpdateEvents } from '@renderer/data/app'
+import { useAppUpdateEvents, useIntegrationsEnabled } from '@renderer/data/app'
 import { useIntegrationEvents } from '@renderer/data/integrations'
 import { useJobEvents } from '@renderer/data/jobs'
 import { useLibraryEvents } from '@renderer/data/library'
@@ -30,12 +30,13 @@ function EventBridge({
   queryClient: QueryClient
   router: AppRouter
 }): null {
+  const integrationsEnabled = useIntegrationsEnabled()
   useJobEvents(queryClient)
-  useIntegrationEvents(queryClient)
-  useLibraryEvents(queryClient)
+  useIntegrationEvents(queryClient, integrationsEnabled)
+  useLibraryEvents(queryClient, integrationsEnabled)
   useSidecarEvents(queryClient)
   useNavigationEvents(router)
-  useLibraryWizardEntry(queryClient, router)
+  useLibraryWizardEntry(queryClient, router, integrationsEnabled)
   useAppUpdateEvents(queryClient)
   useLanguageSync()
   return null

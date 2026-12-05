@@ -1,4 +1,5 @@
 import type { IntegrationId, IntegrationNotifyAttempt } from '../../shared/ipc-contract'
+import { AppError } from '../errors'
 import type { BatchService } from '../batch/batch-service'
 import type { IntegrationsService } from '../integrations/integrations.service'
 import type { RadarrLibraryService, SonarrLibraryService } from '../integrations/arr-library'
@@ -34,6 +35,7 @@ import { memoryOperations } from './memory.operations'
 import type { ExternalOpener } from './ports'
 import { presetOperations } from './presets.operations'
 import { OperationRegistry } from './registry'
+import type { AnyOperation } from './operation'
 import { settingsOperations } from './settings.operations'
 import { sidecarOperations } from './sidecars.operations'
 import { subtitleOperations, type SubtitleSourcePorts } from './subtitles.operations'
@@ -74,18 +76,31 @@ export interface OperationDependencies {
   subtitleSources: SubtitleSourcePorts
   logs: LogAccess
   opener: ExternalOpener
+  /** Gates `integrations:*` and `library:*` handlers behind the desktop feature flag. Defaults to `true`. */
+  integrationsEnabled?: boolean
   /** App language for the text of native dialogs. */
   language: () => Promise<UiLanguage>
 }
 
+function guardIntegrationsEnabled(ops: AnyOperation[], enabled: boolean): AnyOperation[] {
+  if (enabled) return ops
+  return ops.map((op) => ({
+    ...op,
+    handle: () => {
+      throw new AppError('INTEGRATIONS_DISABLED', 'Integrations are disabled on desktop')
+    }
+  }))
+}
+
 /** Composition root of the operations. One file per domain; no transport, no `electron`. */
 export function createOperations(deps: OperationDependencies): OperationRegistry {
+  const integrationsEnabled = deps.integrationsEnabled ?? true
   return new OperationRegistry([
     ...appOperations(deps),
     ...sidecarOperations(deps),
     ...memoryOperations(deps),
     ...settingsOperations(deps),
-    ...integrationOperations(deps),
+    ...guardIntegrationsEnabled(integrationOperations(deps), integrationsEnabled),
     ...presetOperations(deps),
     ...jobOperations(deps),
     ...mediaOperations(deps),
@@ -94,6 +109,6 @@ export function createOperations(deps: OperationDependencies): OperationRegistry
     ...logOperations(deps),
     ...mediaContextOperations(deps),
     ...subtitleOperations(deps),
-    ...libraryOperations(deps)
+    ...guardIntegrationsEnabled(libraryOperations(deps), integrationsEnabled)
   ])
 }

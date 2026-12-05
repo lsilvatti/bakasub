@@ -184,6 +184,19 @@ function setup(opts: SetupOptions = {}): {
   }
 
   const fake = installFakeApi({
+    app: {
+      getInfo: () =>
+        ok({
+          name: 'BakaSub',
+          version: '1.2.5',
+          platform: 'linux',
+          arch: 'x64',
+          electron: '44',
+          isDev: false,
+          userDataPath: '/u',
+          integrationsEnabled: true
+        })
+    },
     jobs: { list: () => ok(opts.jobs ?? []) },
     sidecars: { check: () => ok(sidecarOk) },
     settings: {
