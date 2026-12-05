@@ -231,7 +231,9 @@ describe('KeysSection: Dashboard API key in web mode', () => {
     expect(await screen.findByText('bsk_first_key_123456')).toBeTruthy()
     expect(screen.getByText('API key active')).toBeTruthy()
 
-    await user.click(screen.getByRole('button', { name: 'Generate a new key' }))
+    const rotateBtn = screen.getByRole('button', { name: 'Generate a new key' })
+    expect(rotateBtn.parentElement?.className).toContain('flex-wrap')
+    await user.click(rotateBtn)
     expect(await screen.findByText('bsk_second_key_789012')).toBeTruthy()
 
     const dashboardSection = screen

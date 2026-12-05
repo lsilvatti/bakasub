@@ -35,7 +35,7 @@ export function KeysSection(): React.JSX.Element {
   return (
     <div className="grid gap-6">
       <section className="grid gap-2">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">{t('settings.keys.openrouter')}</h3>
           {!or.data?.present ? <GuideDialog id="openrouter-key" /> : null}
         </div>
@@ -52,7 +52,7 @@ export function KeysSection(): React.JSX.Element {
         />
       </section>
       <section className="grid gap-2">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">{t('settings.keys.tmdb')}</h3>
           {!tmdb.data?.present ? <GuideDialog id="tmdb-key" /> : null}
         </div>
@@ -67,7 +67,7 @@ export function KeysSection(): React.JSX.Element {
         />
       </section>
       <section className="grid gap-2">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">{t('settings.keys.opensubtitles')}</h3>
           {!os.data?.keyPresent ? <GuideDialog id="opensubtitles-key" /> : null}
         </div>
@@ -140,9 +140,9 @@ function DashboardKeySection(): React.JSX.Element {
       <p className="text-xs text-muted-foreground">{t('settings.keys.dashboardHint')}</p>
       {status.data?.present ? (
         <div className="flex flex-wrap items-center gap-3 border-y py-2">
-          <CheckCircle2 aria-hidden className="size-4 text-success" />
+          <CheckCircle2 aria-hidden className="size-4 shrink-0 text-success" />
           <span className="text-sm">{t('settings.keys.dashboardActive')}</span>
-          <span className="ml-auto flex gap-1">
+          <span className="ml-auto flex flex-wrap gap-1">
             <Button size="sm" disabled={rotate.isPending} onClick={handleRotate}>
               <RefreshCw aria-hidden className={rotate.isPending ? 'animate-spin' : ''} />
               {rotate.isPending
@@ -172,7 +172,7 @@ function DashboardKeySection(): React.JSX.Element {
       {revealedKey ? (
         <div className="grid gap-2 rounded-md bg-muted/60 px-3 py-2.5">
           <p className="text-xs text-muted-foreground">{t('settings.keys.dashboardCopyHint')}</p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <code className="data min-w-0 flex-1 break-all text-xs select-all">{revealedKey}</code>
             <Button type="button" size="sm" variant="outline" onClick={copyKey}>
               {copied ? <Check aria-hidden /> : <Copy aria-hidden />}

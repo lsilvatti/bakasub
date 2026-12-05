@@ -42,11 +42,11 @@ export function LanguageList({
 
   return (
     <div className="grid w-full max-w-72 gap-2 sm:w-72">
-      <ol className="grid divide-y border-y">
+      <ol className="grid min-w-0 divide-y border-y">
         {tags.map((tag, i) => (
           <li
             key={tag}
-            className="flex min-h-11 items-center gap-2 px-2.5 py-1 text-sm sm:min-h-10 sm:py-0"
+            className="flex min-h-11 min-w-0 items-center gap-2 px-2.5 py-1 text-sm sm:min-h-10 sm:py-0"
           >
             {ordered ? (
               <span className="w-4 text-xs text-muted-foreground tabular-nums">{i + 1}</span>

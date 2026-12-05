@@ -206,7 +206,7 @@ function UpdatePanel({
             value={Math.round(status?.progress?.percent ?? 0)}
             aria-label={t('settings.about.downloadProgress')}
           />
-          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>
               {Math.round(status?.progress?.percent ?? 0)}%
               {status?.progress
