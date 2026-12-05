@@ -40,7 +40,9 @@ export const icons = {
     'm13 21 4-10 4 10',
     'M14.5 17.5h5'
   ],
-  remux: ['M4 14h16v6H4z', 'M12 4v10', 'm8 8 4-4 4 4']
+  remux: ['M4 14h16v6H4z', 'M12 4v10', 'm8 8 4-4 4 4'],
+  menu: ['M4 7h16', 'M4 12h16', 'M4 17h16'],
+  close: ['M18 6 6 18', 'M6 6l12 12']
 } as const
 
 export type IconName = keyof typeof icons

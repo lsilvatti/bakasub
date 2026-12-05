@@ -16,6 +16,8 @@ export const en = {
   'nav.githubLabel': 'BakaSub on GitHub',
   'nav.primary': 'Main',
   'nav.language': 'Language',
+  'nav.menuOpen': 'Open menu',
+  'nav.menuClose': 'Close menu',
   'hero.titleStrong': 'Extract, translate with AI and mux',
   'hero.titleRest': 'the subtitles of your .mkv and .mp4 videos.',
   'hero.lead':
