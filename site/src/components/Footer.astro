@@ -8,7 +8,8 @@ interface Props {
 }
 const { locale = 'en' } = Astro.props
 const t = useTranslations(locale)
-const linkClass = 'rounded-sm text-muted-foreground transition-colors hover:text-foreground'
+const linkClass =
+  'inline-flex min-h-10 items-center rounded-sm text-muted-foreground transition-colors hover:text-foreground sm:min-h-0'
 ---
 
 <footer class="border-t border-border bg-card/40">
@@ -17,7 +18,10 @@ const linkClass = 'rounded-sm text-muted-foreground transition-colors hover:text
       <img src={iconUrl} alt="" width="32" height="32" class="size-8" />
       <p class="text-sm text-muted-foreground">
         {t('footer.license')}
-        <a href={links.license} class="underline decoration-border underline-offset-4 hover:text-foreground">GPL-3.0</a>.
+        <a
+          href={links.license}
+          class="inline-flex min-h-10 items-center underline decoration-border underline-offset-4 hover:text-foreground sm:min-h-0"
+        >GPL-3.0</a>.
       </p>
     </div>
     <ul class="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
@@ -28,7 +32,7 @@ const linkClass = 'rounded-sm text-muted-foreground transition-colors hover:text
       <li>
         <a
           href={links.coffee}
-          class="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 transition-colors hover:border-violet/60 hover:bg-muted"
+          class="inline-flex min-h-10 items-center gap-2 rounded-md border border-border px-3 py-1.5 transition-colors hover:border-violet/60 hover:bg-muted sm:min-h-0"
         >
           <CoffeeIcon class="size-4 text-primary" />
           {t('footer.coffee')}

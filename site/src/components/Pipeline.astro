@@ -20,7 +20,7 @@ const last = pipelineSteps.length - 1
   <div class="mx-auto max-w-6xl">
     <SectionHeader id="pipeline-title" title={t('pipeline.title')} lead={t('pipeline.lead')} />
 
-    <ol class="mt-12 grid gap-4 sm:mt-16 md:grid-cols-3 md:gap-10" role="list">
+    <ol class="mt-12 grid gap-7 sm:mt-16 md:grid-cols-3 md:gap-10" role="list">
       {
         pipelineSteps.map((step, index) => (
           <li class="relative flex flex-col items-start rounded-xl border border-border bg-background p-6">
@@ -63,15 +63,16 @@ const last = pipelineSteps.length - 1
 
   /* Arrow between steps: below the card when stacked, in the gap when side by side. */
   .connector {
-    width: 2.5rem;
+    width: 1.5rem;
     height: 1rem;
     left: 50%;
-    bottom: -0.625rem;
+    bottom: -0.875rem;
     transform: translate(-50%, 50%) rotate(90deg);
   }
 
   @media (min-width: 48rem) {
     .connector {
+      width: 2.5rem;
       left: auto;
       bottom: auto;
       top: 4rem;

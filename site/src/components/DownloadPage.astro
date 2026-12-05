@@ -32,7 +32,7 @@ const dateFormat = new Intl.DateTimeFormat(tag, { dateStyle: 'long', timeZone: '
 const shortDateFormat = new Intl.DateTimeFormat(tag, { dateStyle: 'medium', timeZone: 'UTC' })
 const formatSize = (bytes: number) => sizeFormat.format(bytes / 1_000_000)
 
-const button = 'inline-flex h-9 items-center justify-center rounded-md px-4 text-sm font-semibold transition'
+const button = 'inline-flex h-10 items-center justify-center rounded-md px-4 text-sm font-semibold transition sm:h-9'
 const primary = `${button} bg-brand text-primary-foreground hover:brightness-110`
 const secondary = `${button} border border-border bg-card font-medium hover:border-violet/60 hover:bg-muted`
 const linkClass =
@@ -60,7 +60,30 @@ const linkClass =
                   date: dateFormat.format(new Date(latest.publishedAt))
                 })}
               </h2>
-              <div class="mt-4 overflow-x-auto rounded-md border border-border bg-card">
+              <ul class="mt-4 space-y-3 sm:hidden" role="list">
+                {latest.assets.map((asset) => (
+                  <li class="rounded-md border border-border bg-card p-4">
+                    <div class="flex items-baseline justify-between gap-3">
+                      <p class="text-sm font-medium text-foreground">
+                        {systemOf[asset.kind]}
+                        <span class="text-muted-foreground"> · </span>
+                        <span class="font-normal">{kindLabel(asset.kind)}</span>
+                      </p>
+                      <span class="data shrink-0 text-xs whitespace-nowrap text-muted-foreground">{formatSize(asset.size)}</span>
+                    </div>
+                    <p class="data mt-2 text-xs wrap-anywhere text-foreground">{asset.name}</p>
+                    {asset.sha256 && <p class="data mt-1 text-xs break-all text-muted-foreground">{asset.sha256}</p>}
+                    <a
+                      href={asset.url}
+                      class:list={[isInstaller(asset) ? primary : secondary, 'mt-3 w-full']}
+                      aria-label={format(t('downloadPage.buttonLabel'), { file: asset.name })}
+                    >
+                      {t('downloadPage.button')}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <div class="relative mt-4 hidden overflow-x-auto rounded-md border border-border bg-card sm:block">
                 <table class="w-full min-w-[44rem] border-collapse text-left text-sm">
                   <thead>
                     <tr class="border-b border-border bg-muted text-xs font-medium text-muted-foreground">
@@ -68,7 +91,7 @@ const linkClass =
                       <th scope="col" class="px-4 py-3">{t('downloadPage.col.package')}</th>
                       <th scope="col" class="px-4 py-3">{t('downloadPage.col.file')}</th>
                       <th scope="col" class="px-4 py-3 text-right">{t('downloadPage.col.size')}</th>
-                      <th scope="col" class="px-4 py-3">
+                      <th scope="col" class="relative px-4 py-3">
                         <span class="sr-only">{t('downloadPage.col.action')}</span>
                       </th>
                     </tr>
