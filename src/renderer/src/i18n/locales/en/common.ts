@@ -232,7 +232,9 @@ export const common = {
       output: 'Output',
       empty: 'Choose a file to get started.',
       change: 'Change',
-      edit: 'Edit {{step}}'
+      edit: 'Edit {{step}}',
+      count_one: '{{count, number}} choice',
+      count_other: '{{count, number}} choices'
     },
     existing: {
       title: 'There is already a subtitle in {{language}}',
@@ -1428,6 +1430,7 @@ export const common = {
     copyOf: '{{name}} (copy)',
     copyOfN: '{{name}} (copy {{n}})',
     body: 'Set the tone of the translation, a glossary of names and terms, and how closely the AI follows the original.',
+    select: 'Choose a preset',
     new: 'New preset',
     import: 'Import',
     export: 'Export',

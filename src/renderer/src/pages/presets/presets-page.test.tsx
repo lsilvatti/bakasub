@@ -296,4 +296,49 @@ describe('Presets', () => {
     expect(fetchMock).not.toHaveBeenCalled()
     expect(await screen.findByText(/This is not a BakaSub presets file/)).toBeTruthy()
   })
+
+  it('mobile preset selector switches presets and scrolls the editor into view under md', async () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(
+        () =>
+          ({
+            matches: true,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn()
+          }) as unknown as MediaQueryList
+      )
+    )
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      cb(0)
+      return 0
+    })
+
+    setup()
+    await userEvent.click(await screen.findByRole('button', { name: 'Duplicate to edit' }))
+    expect(await screen.findByText('Copied from Series')).toBeTruthy()
+
+    const selector = screen.getByRole('combobox', { name: 'Choose a preset' })
+    await userEvent.click(selector)
+    await userEvent.click(await screen.findByRole('option', { name: 'Series' }))
+
+    expect(await screen.findByText(/Built-in presets cannot be changed/)).toBeTruthy()
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'nearest' })
+  })
+
+  it('renders mobile labels on glossary rows and a 3-column grid on fidelity control', async () => {
+    setup()
+    await userEvent.click(await screen.findByRole('button', { name: 'New preset' }))
+    const radiogroup = screen.getByRole('radiogroup', { name: 'Fidelity' })
+    expect(radiogroup.className).toContain('grid-cols-3')
+    expect(radiogroup.className).toContain('sm:inline-flex')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add entry' }))
+    const termInput = screen.getByLabelText('Term 1')
+    const termLabel = termInput.parentElement?.querySelector('span')
+    expect(termLabel?.textContent).toBe('Term')
+    expect(termLabel?.className).toContain('sm:hidden')
+  })
 })

@@ -116,7 +116,10 @@ export function ModelPicker({
         <>
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <Select value={opts.sort} onValueChange={(v) => set({ sort: v as ModelSort })}>
-              <SelectTrigger className="h-8 w-48 text-xs" aria-label={t('models.sort.label')}>
+              <SelectTrigger
+                className="h-8 w-full text-xs sm:w-48"
+                aria-label={t('models.sort.label')}
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -131,7 +134,7 @@ export function ModelPicker({
               value={opts.family ?? ALL}
               onValueChange={(v) => set({ family: v === ALL ? null : v })}
             >
-              <SelectTrigger className="h-8 w-48 text-xs" aria-label={t('models.family')}>
+              <SelectTrigger className="h-8 w-full text-xs sm:w-48" aria-label={t('models.family')}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -170,7 +173,7 @@ export function ModelPicker({
       ) : null}
       <Command className="rounded-md border bg-background/40" loop>
         <CommandInput placeholder={t('models.search')} />
-        <CommandList className="max-h-[min(24rem,50vh)]">
+        <CommandList className="max-h-[min(24rem,50dvh)]">
           <CommandEmpty>{t('models.empty')}</CommandEmpty>
           {shownRows.map((m) => (
             <ModelRow
@@ -218,7 +221,7 @@ function ModelRow({
       value={`${m.name} ${m.id}`}
       onSelect={onToggle}
       disabled={disabled}
-      className="items-start py-2"
+      className="flex-wrap items-start py-2 sm:flex-nowrap"
     >
       <Star
         className={cn(
@@ -240,25 +243,27 @@ function ModelRow({
           <EpisodeCost model={m} free={free} />
         </span>
       </span>
-      <span className="flex shrink-0 items-center gap-1">
-        {isDefault ? (
-          <Badge tone="primary">{t('models.default')}</Badge>
-        ) : favorite ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={disabled}
-            onClick={(e) => {
-              // Inside a cmdk item: don't also toggle the star.
-              e.stopPropagation()
-              onDefault()
-            }}
-            onPointerDown={(e) => e.stopPropagation()}
-          >
-            {t('models.makeDefault')}
-          </Button>
-        ) : null}
-      </span>
+      {isDefault || favorite ? (
+        <span className="flex w-full shrink-0 items-center justify-end gap-1 pt-1 sm:w-auto sm:pt-0">
+          {isDefault ? (
+            <Badge tone="primary">{t('models.default')}</Badge>
+          ) : (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={disabled}
+              onClick={(e) => {
+                // Inside a cmdk item: don't also toggle the star.
+                e.stopPropagation()
+                onDefault()
+              }}
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              {t('models.makeDefault')}
+            </Button>
+          )}
+        </span>
+      ) : null}
     </CommandItem>
   )
 }
@@ -290,9 +295,9 @@ function PriceRange({
   const fmt = (v: number): string => `$${formatDecimal(v, i18n.language)}`
   return (
     <div className="grid gap-1.5">
-      <div className="flex items-baseline justify-between text-xs">
+      <div className="flex items-baseline justify-between gap-2 text-xs">
         <span className="text-muted-foreground">{t('models.price.label')}</span>
-        <span className="data">
+        <span className="data shrink-0 whitespace-nowrap">
           {fmt(stops[lo])} – {hi === last ? `${fmt(stops[last])}+` : fmt(stops[hi])}
         </span>
       </div>

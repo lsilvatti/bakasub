@@ -236,7 +236,9 @@ export const common: LocaleShape<typeof en> = {
       output: 'Saída',
       empty: 'Escolha um arquivo para começar.',
       change: 'Trocar',
-      edit: 'Editar {{step}}'
+      edit: 'Editar {{step}}',
+      count_one: '{{count, number}} escolha',
+      count_other: '{{count, number}} escolhas'
     },
     existing: {
       title: 'Já existe uma legenda em {{language}}',
@@ -1433,6 +1435,7 @@ export const common: LocaleShape<typeof en> = {
     copyOf: '{{name}} (cópia)',
     copyOfN: '{{name}} (cópia {{n}})',
     body: 'Definem o tom da tradução, o glossário de nomes e termos e o quanto a IA segue o original.',
+    select: 'Escolher preset',
     new: 'Novo preset',
     import: 'Importar',
     export: 'Exportar',

@@ -6,7 +6,20 @@ import { inputClass } from './input'
 import { floatingMotion } from './popover'
 
 export const Select = SelectPrimitive.Root
+export const SelectGroup = SelectPrimitive.Group
 export const SelectValue = SelectPrimitive.Value
+
+export function SelectLabel({
+  className,
+  ...props
+}: ComponentProps<typeof SelectPrimitive.Label>): React.JSX.Element {
+  return (
+    <SelectPrimitive.Label
+      className={cn('px-2 py-1 text-xs text-muted-foreground', className)}
+      {...props}
+    />
+  )
+}
 
 export function SelectTrigger({
   className,

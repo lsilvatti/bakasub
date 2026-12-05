@@ -188,6 +188,34 @@ describe('Models: guard and price range', () => {
     expect(screen.queryByText('Model AB')).toBeNull()
     expect(screen.getByText('$0 – $1')).toBeTruthy()
   })
+
+  it('uses responsive filter selects, dvh list height, and wrappable default actions', async () => {
+    const { update } = setup('/models', {
+      ...onboardedSettings,
+      'models.favorites': ['a/b', 'c/d:free'],
+      'translation.defaultModel': 'a/b'
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'See all models' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Filters' }))
+
+    const sortTrigger = screen.getByRole('combobox', { name: 'Sort' })
+    const familyTrigger = screen.getByRole('combobox', { name: 'Provider' })
+    expect(sortTrigger.className).toContain('w-full')
+    expect(sortTrigger.className).toContain('sm:w-48')
+    expect(familyTrigger.className).toContain('w-full')
+    expect(familyTrigger.className).toContain('sm:w-48')
+
+    const list = screen.getByRole('listbox')
+    expect(list.className).toContain('max-h-[min(24rem,50dvh)]')
+
+    const makeDefaultBtn = screen.getByRole('button', { name: 'Make default' })
+    expect(makeDefaultBtn.closest('[cmdk-item]')?.className).toContain('flex-wrap')
+    await userEvent.click(makeDefaultBtn)
+    expect(update).toHaveBeenCalledWith({
+      'models.favorites': ['a/b', 'c/d:free'],
+      'translation.defaultModel': 'c/d:free'
+    })
+  })
 })
 
 describe('Languages', () => {

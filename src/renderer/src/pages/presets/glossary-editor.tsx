@@ -41,45 +41,65 @@ export function GlossaryEditor({
           {rows.map((r, i) => {
             const err = errors?.[i]
             return (
-              <div key={i} className="grid gap-1">
-                <div className="grid gap-2 sm:grid-cols-[1fr_1fr_1.4fr_2rem]">
-                  <Input
-                    aria-label={`${t('presets.glossary.source')} ${i + 1}`}
-                    value={r.source}
-                    maxLength={PRESET_LIMITS.source}
-                    readOnly={readOnly}
-                    aria-invalid={err === 'source' || undefined}
-                    onChange={(e) => set(i, { source: e.target.value })}
-                  />
-                  <Input
-                    aria-label={`${t('presets.glossary.target')} ${i + 1}`}
-                    value={r.target}
-                    maxLength={PRESET_LIMITS.target}
-                    readOnly={readOnly}
-                    placeholder={i === 0 ? t('presets.glossary.targetPlaceholder') : undefined}
-                    aria-invalid={err === 'targetOrRule' || undefined}
-                    onChange={(e) => set(i, { target: e.target.value })}
-                  />
-                  <Input
-                    aria-label={`${t('presets.glossary.rule')} ${i + 1}`}
-                    value={r.rule}
-                    maxLength={PRESET_LIMITS.rule}
-                    readOnly={readOnly}
-                    placeholder={i === 0 ? t('presets.glossary.rulePlaceholder') : undefined}
-                    aria-invalid={err === 'targetOrRule' || undefined}
-                    onChange={(e) => set(i, { rule: e.target.value })}
-                  />
+              <div
+                key={i}
+                className="grid gap-1.5 border-b pb-2.5 last:border-b-0 last:pb-0 sm:border-b-0 sm:pb-0"
+              >
+                <div className="grid items-center gap-1.5 sm:grid-cols-[1fr_1fr_1.4fr_2rem] sm:gap-2">
+                  <div className="grid gap-1">
+                    <span className="text-[11px] text-muted-foreground sm:hidden">
+                      {t('presets.glossary.source')}
+                    </span>
+                    <Input
+                      aria-label={`${t('presets.glossary.source')} ${i + 1}`}
+                      value={r.source}
+                      maxLength={PRESET_LIMITS.source}
+                      readOnly={readOnly}
+                      aria-invalid={err === 'source' || undefined}
+                      onChange={(e) => set(i, { source: e.target.value })}
+                    />
+                  </div>
+                  <div className="grid gap-1">
+                    <span className="text-[11px] text-muted-foreground sm:hidden">
+                      {t('presets.glossary.target')}
+                    </span>
+                    <Input
+                      aria-label={`${t('presets.glossary.target')} ${i + 1}`}
+                      value={r.target}
+                      maxLength={PRESET_LIMITS.target}
+                      readOnly={readOnly}
+                      placeholder={i === 0 ? t('presets.glossary.targetPlaceholder') : undefined}
+                      aria-invalid={err === 'targetOrRule' || undefined}
+                      onChange={(e) => set(i, { target: e.target.value })}
+                    />
+                  </div>
+                  <div className="grid gap-1">
+                    <span className="text-[11px] text-muted-foreground sm:hidden">
+                      {t('presets.glossary.rule')}
+                    </span>
+                    <Input
+                      aria-label={`${t('presets.glossary.rule')} ${i + 1}`}
+                      value={r.rule}
+                      maxLength={PRESET_LIMITS.rule}
+                      readOnly={readOnly}
+                      placeholder={i === 0 ? t('presets.glossary.rulePlaceholder') : undefined}
+                      aria-invalid={err === 'targetOrRule' || undefined}
+                      onChange={(e) => set(i, { rule: e.target.value })}
+                    />
+                  </div>
                   {readOnly ? (
                     <span />
                   ) : (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t('presets.glossary.remove', { n: i + 1 })}
-                      onClick={() => onChange(rows.filter((_, j) => j !== i))}
-                    >
-                      <Trash2 />
-                    </Button>
+                    <div className="flex justify-end">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={t('presets.glossary.remove', { n: i + 1 })}
+                        onClick={() => onChange(rows.filter((_, j) => j !== i))}
+                      >
+                        <Trash2 />
+                      </Button>
+                    </div>
                   )}
                 </div>
                 {err ? (

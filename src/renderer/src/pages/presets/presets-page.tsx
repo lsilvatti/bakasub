@@ -1,8 +1,17 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { Preset } from '@shared/ipc-contract'
 import { Button } from '@renderer/components/ui/button'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue
+} from '@renderer/components/ui/select'
 import { usePresets } from '@renderer/data/presets'
 import { mediaTypeLabel, presetLabel } from '@renderer/lib/preset-labels'
 import { cn } from '@renderer/lib/utils'
@@ -16,11 +25,21 @@ export function PresetsPage(): React.JSX.Element {
   const { t } = useTranslation()
   const presets = usePresets().data ?? []
   const [selected, setSelected] = useState<string | null>(null)
+  const editorRef = useRef<HTMLElement>(null)
   const builtins = presets.filter((p) => p.builtin)
   const custom = presets.filter((p) => !p.builtin)
   const current =
     selected === NEW ? null : (presets.find((p) => p.id === selected) ?? builtins[0] ?? null)
   const editing = selected === NEW ? NEW : current?.id
+
+  const selectPreset = (id: string): void => {
+    setSelected(id)
+    if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches) {
+      requestAnimationFrame(() =>
+        editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      )
+    }
+  }
 
   const item = (p: Preset): React.JSX.Element => {
     const label = presetLabel(p, t)
@@ -31,7 +50,7 @@ export function PresetsPage(): React.JSX.Element {
         <button
           type="button"
           aria-current={editing === p.id ? 'true' : undefined}
-          onClick={() => setSelected(p.id)}
+          onClick={() => selectPreset(p.id)}
           className={cn(
             'flex w-full min-w-0 items-baseline gap-2 rounded-md px-2 py-1.5 text-left text-sm',
             editing === p.id ? 'bg-primary-soft/60 text-foreground' : 'hover:bg-accent'
@@ -58,15 +77,51 @@ export function PresetsPage(): React.JSX.Element {
 
       <div className="grid gap-5 md:grid-cols-[16rem_1fr]">
         <aside className="grid content-start gap-4">
-          <Button variant="outline" onClick={() => setSelected(NEW)}>
-            <Plus aria-hidden />
-            {t('presets.new')}
-          </Button>
-          <section className="grid gap-1">
+          <div className="grid gap-2 sm:grid-cols-[1fr_auto] md:grid-cols-1">
+            <div className="md:hidden">
+              <Select
+                value={selected === NEW ? '' : (current?.id ?? '')}
+                onValueChange={selectPreset}
+              >
+                <SelectTrigger aria-label={t('presets.select')}>
+                  <SelectValue
+                    placeholder={selected === NEW ? t('presets.new') : t('presets.select')}
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {builtins.length ? (
+                    <SelectGroup>
+                      <SelectLabel>{t('presets.builtin')}</SelectLabel>
+                      {builtins.map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {presetLabel(p, t)}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  ) : null}
+                  {custom.length ? (
+                    <SelectGroup>
+                      <SelectLabel>{t('presets.custom')}</SelectLabel>
+                      {custom.map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {presetLabel(p, t)}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  ) : null}
+                </SelectContent>
+              </Select>
+            </div>
+            <Button variant="outline" onClick={() => selectPreset(NEW)}>
+              <Plus aria-hidden />
+              {t('presets.new')}
+            </Button>
+          </div>
+          <section className="hidden gap-1 md:grid">
             <h2 className="px-2 text-xs text-muted-foreground">{t('presets.builtin')}</h2>
             <ul className="grid gap-0.5">{builtins.map(item)}</ul>
           </section>
-          <section className="grid gap-1">
+          <section className="hidden gap-1 md:grid">
             <h2 className="px-2 text-xs text-muted-foreground">{t('presets.custom')}</h2>
             {custom.length ? (
               <ul className="grid gap-0.5">{custom.map(item)}</ul>
@@ -75,7 +130,7 @@ export function PresetsPage(): React.JSX.Element {
             )}
           </section>
         </aside>
-        <section className="rounded-md border bg-card/92 p-3.5 sm:p-5">
+        <section ref={editorRef} className="rounded-md border bg-card/92 p-3.5 sm:p-5">
           {selected === NEW || current ? (
             <PresetEditor
               key={editing}

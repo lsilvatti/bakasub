@@ -37,7 +37,7 @@ export function ModelsPage(): React.JSX.Element {
           <h1 className="text-xl font-semibold tracking-tight">{t('pages.models.title')}</h1>
           <p className="max-w-[65ch] text-sm text-muted-foreground">{t('modelsPage.body')}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <GuideDialog id="choosing-models" label={t('guides.choosing-models')} />
           <Button
             disabled={refresh.isPending}

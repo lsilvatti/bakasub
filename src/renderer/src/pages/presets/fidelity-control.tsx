@@ -28,7 +28,7 @@ export function FidelityControl({
       id={id}
       role="radiogroup"
       aria-label={t('presets.field.temperature')}
-      className="inline-flex w-fit overflow-hidden rounded-md border"
+      className="grid w-full grid-cols-3 overflow-hidden rounded-md border sm:inline-flex sm:w-fit"
       {...aria}
     >
       {FIDELITY_POINTS.map((point) => (
@@ -39,7 +39,7 @@ export function FidelityControl({
           aria-checked={current === point.key}
           onClick={() => onChange(formatDecimal(point.temperature, i18n.language))}
           className={cn(
-            'px-3.5 py-1.5 text-sm not-first:border-l',
+            'px-2 py-1.5 text-center text-sm not-first:border-l sm:px-3.5',
             current === point.key
               ? 'bg-primary-soft/60 font-medium text-foreground'
               : 'bg-card text-muted-foreground hover:bg-accent hover:text-foreground'
