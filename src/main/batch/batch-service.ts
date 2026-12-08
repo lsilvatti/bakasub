@@ -17,7 +17,7 @@ import type {
 import type { BatchRepository, BatchRow } from '../database/repositories/batch.repository'
 import { AppError } from '../errors'
 import { cleanupSchema } from '../jobs/cleanup-schema'
-import type { JobManager } from '../jobs/job-manager'
+import type { AwaitingPreflight, JobManager } from '../jobs/job-manager'
 import {
   jobMemoryModeSchema,
   resolveJobSpec,
@@ -247,14 +247,27 @@ export class BatchService {
     return this.get(id)
   }
 
+  /** Três queries no total: os lotes, as contagens agregadas e a projeção das estimativas. */
   async list(): Promise<Batch[]> {
-    return Promise.all((await this.deps.batches.list()).map((r) => this.toDto(r)))
+    const rows = await this.deps.batches.list()
+    const ids = rows.map((r) => r.id)
+    const [counts, preflights] = await Promise.all([
+      this.deps.batches.countsMany(ids),
+      this.deps.jobs.awaitingPreflights(ids)
+    ])
+    const byBatch = new Map<string, AwaitingPreflight[]>()
+    for (const p of preflights) byBatch.set(p.batchId, [...(byBatch.get(p.batchId) ?? []), p])
+    return rows.map((r) => toDto(r, counts.get(r.id) ?? {}, byBatch.get(r.id) ?? []))
   }
 
   async get(id: string): Promise<Batch> {
     const row = await this.deps.batches.get(id)
     if (!row) throw new AppError('BATCH_NOT_FOUND', `Batch ${id} not found`)
-    return this.toDto(row)
+    const counts = await this.deps.batches.counts(id)
+    const preflights = counts['awaiting-confirmation']
+      ? await this.deps.jobs.awaitingPreflights([id])
+      : []
+    return toDto(row, counts, preflights)
   }
 
   async jobs(id: string): Promise<Job[]> {
@@ -262,18 +275,18 @@ export class BatchService {
     return this.jobsOf(id)
   }
 
-  /** Sem validar a existência: usado por `toDto` (evita get -> toDto -> jobs -> get…). */
-  private async jobsOf(id: string): Promise<Job[]> {
-    const ids = new Set(await this.deps.batches.jobIds(id))
-    return (await this.deps.jobs.list()).filter((j) => ids.has(j.id))
+  /**
+   * Todos os jobs do lote, sem validar a existência. Direto pelo `batch_id` (sem o teto global de
+   * `jobs:list`): um lote grande ou antigo não perde jobs.
+   */
+  private jobsOf(id: string): Promise<Job[]> {
+    return this.deps.jobs.listByBatch(id)
   }
 
   /** Enfileirados primeiro (para a fila não puxar o próximo do batch), depois os que rodam. */
   async cancel(id: string): Promise<Batch> {
     await this.get(id)
-    const jobs = await Promise.all(
-      (await this.deps.batches.jobIds(id)).map((j) => this.deps.jobs.get(j))
-    )
+    const jobs = await this.jobsOf(id)
     for (const status of ['queued', 'awaiting-confirmation', 'running'] as const)
       for (const j of jobs.filter((x) => x.status === status))
         await this.deps.jobs.cancel(j.id).catch((err: unknown) => {
@@ -427,37 +440,39 @@ export class BatchService {
     }
   }
 
-  /** Total dos jobs que aguardam confirmação, cada fala repetida entre arquivos contada uma vez. */
+  /** Total do lote a partir da projeção leve (uma query, sem ler artefato por job). */
   private async preflightTotals(id: string): Promise<Batch['preflight']> {
-    const waiting = (await this.jobsOf(id)).filter((j) => j.status === 'awaiting-confirmation')
-    const items: BatchEstimateItem[] = []
-    for (const j of waiting) {
-      const estimate = j.result?.preflight
-      if (!estimate) continue
-      // As chaves ficam só no artefato (grandes demais para `jobs:list`).
-      const repeats = (await this.deps.jobs.preflight(j.id).catch(() => null))?.repeats
-      items.push({ estimate, ...(repeats ? { repeats } : {}) })
-    }
-    return { awaiting: waiting.length, ...batchPreflight(items) }
+    return preflightOf(await this.deps.jobs.awaitingPreflights([id]))
   }
+}
 
-  private async toDto(r: BatchRow): Promise<Batch> {
-    const counts = await this.deps.batches.counts(r.id)
-    const total = Object.values(counts).reduce((n, c) => n + (c ?? 0), 0)
-    const active = Object.entries(counts).some(([s, c]) => c && !TERMINAL.has(s as JobStatus))
-    const preflight = counts['awaiting-confirmation'] ? await this.preflightTotals(r.id) : undefined
-    return {
-      ...(preflight ? { preflight } : {}),
-      id: r.id,
-      name: r.name || null,
-      kind: r.kind,
-      root: r.root,
-      createdAt: r.createdAt.toISOString(),
-      total,
-      counts,
-      state: active ? 'active' : 'finished',
-      ...worksOf(r.options)
-    }
+/** Total dos jobs que aguardam confirmação, cada fala repetida entre arquivos contada uma vez. */
+function preflightOf(waiting: readonly AwaitingPreflight[]): NonNullable<Batch['preflight']> {
+  const items: BatchEstimateItem[] = waiting.flatMap(({ estimate, repeats }) =>
+    estimate ? [{ estimate, ...(repeats ? { repeats } : {}) }] : []
+  )
+  return { awaiting: waiting.length, ...batchPreflight(items) }
+}
+
+function toDto(
+  r: BatchRow,
+  counts: Partial<Record<JobStatus, number>>,
+  waiting: readonly AwaitingPreflight[]
+): Batch {
+  const total = Object.values(counts).reduce((n, c) => n + (c ?? 0), 0)
+  const active = Object.entries(counts).some(([s, c]) => c && !TERMINAL.has(s as JobStatus))
+  const preflight = counts['awaiting-confirmation'] ? preflightOf(waiting) : undefined
+  return {
+    ...(preflight ? { preflight } : {}),
+    id: r.id,
+    name: r.name || null,
+    kind: r.kind,
+    root: r.root,
+    createdAt: r.createdAt.toISOString(),
+    total,
+    counts,
+    state: active ? 'active' : 'finished',
+    ...worksOf(r.options)
   }
 }
 

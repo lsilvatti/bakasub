@@ -1,4 +1,4 @@
-import { count, desc, eq } from 'drizzle-orm'
+import { count, desc, eq, inArray } from 'drizzle-orm'
 import type { JobStatus } from '../../../shared/ipc-contract'
 import type { Database } from '../init'
 import { batches, jobs } from '../schema'
@@ -51,6 +51,26 @@ export class BatchRepository {
       .where(eq(jobs.batchId, id))
       .groupBy(jobs.status)
     return Object.fromEntries(rows.map((r) => [r.status, r.n]))
+  }
+
+  /** `counts()` de vários lotes numa única query agregada (listagem sem N+1). */
+  async countsMany(
+    ids: readonly string[]
+  ): Promise<Map<string, Partial<Record<JobStatus, number>>>> {
+    const out = new Map<string, Partial<Record<JobStatus, number>>>()
+    if (ids.length === 0) return out
+    const rows = await this.db
+      .select({ batchId: jobs.batchId, status: jobs.status, n: count() })
+      .from(jobs)
+      .where(inArray(jobs.batchId, [...ids]))
+      .groupBy(jobs.batchId, jobs.status)
+    for (const r of rows) {
+      if (!r.batchId) continue
+      const c = out.get(r.batchId) ?? {}
+      c[r.status] = r.n
+      out.set(r.batchId, c)
+    }
+    return out
   }
 
   async jobIds(id: string): Promise<string[]> {

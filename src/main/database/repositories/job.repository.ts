@@ -1,4 +1,4 @@
-import { asc, count, desc, eq, inArray } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { Database } from '../init'
 import { jobs } from '../schema'
 
@@ -20,6 +20,25 @@ export type JobPatch = Partial<
     | 'finishedAt'
   >
 >
+
+export interface AwaitingPreflightRow {
+  readonly id: string
+  readonly batchId: string
+  /** `result.preflight` (JSON cru). */
+  readonly estimate: unknown
+  /** `artifacts.preflight.repeats` (JSON cru). */
+  readonly repeats: unknown
+}
+
+/** `json_extract` devolve objetos como texto JSON; ausente = `null`. */
+function parseJson(raw: string | null): unknown {
+  if (raw === null || raw === undefined) return null
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return null
+  }
+}
 
 /** Persistência dos jobs. Cada `update` é um único statement (atômico). */
 export class JobRepository {
@@ -80,9 +99,42 @@ export class JobRepository {
       .orderBy(asc(jobs.createdAt), asc(jobs.id))
   }
 
-  /** Jobs de um lote (aquecimento do cache: grupo e 1º arquivo de cada um). */
+  /**
+   * Todos os jobs de um lote, sem teto (`jobs_batch_idx`), do mais recente ao mais antigo como
+   * `list()`. Usado pelo aquecimento do cache e pelo `BatchService` (lotes de até 2.000 arquivos).
+   */
   byBatch(batchId: string): Promise<JobRow[]> {
-    return this.db.select().from(jobs).where(eq(jobs.batchId, batchId))
+    return this.db
+      .select()
+      .from(jobs)
+      .where(eq(jobs.batchId, batchId))
+      .orderBy(desc(jobs.createdAt), desc(jobs.id))
+  }
+
+  /**
+   * Projeção leve dos jobs em `awaiting-confirmation` dos lotes dados: só a estimativa
+   * (`result.preflight`) e as chaves de repetição (`artifacts.preflight.repeats`), extraídas no
+   * SQLite sem carregar `spec`, a cobertura completa nem o resto dos artefatos. Uma query para
+   * todos os lotes (sem N+1). Os valores saem como JSON cru: quem os tipa é o `JobManager`.
+   */
+  async awaitingPreflights(batchIds: readonly string[]): Promise<AwaitingPreflightRow[]> {
+    if (batchIds.length === 0) return []
+    const rows = await this.db
+      .select({
+        id: jobs.id,
+        batchId: jobs.batchId,
+        estimate: sql<string | null>`json_extract(${jobs.result}, '$.preflight')`,
+        repeats: sql<string | null>`json_extract(${jobs.artifacts}, '$.preflight.repeats')`
+      })
+      .from(jobs)
+      .where(and(inArray(jobs.batchId, [...batchIds]), eq(jobs.status, 'awaiting-confirmation')))
+      .orderBy(desc(jobs.createdAt), desc(jobs.id))
+    return rows.map((r) => ({
+      id: r.id,
+      batchId: r.batchId as string,
+      estimate: parseJson(r.estimate),
+      repeats: parseJson(r.repeats)
+    }))
   }
 
   async update(id: string, patch: JobPatch): Promise<void> {

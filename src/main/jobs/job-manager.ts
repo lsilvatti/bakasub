@@ -8,14 +8,15 @@ import type {
   JobMemoryMode,
   JobProgress,
   JobProgressEvent,
-  JobStatus
+  JobStatus,
+  PreflightEstimate
 } from '../../shared/ipc-contract'
 import type { JobRepository, JobRow } from '../database/repositories/job.repository'
 import { mediaSummary } from './media-summary'
 import { translationSummary } from './translation-summary'
 import { AppError } from '../errors'
 import { TranslationCancelled } from '../llm/translate-document'
-import { fileArtifact, isStepComplete, type Artifacts } from './artifacts'
+import { fileArtifact, isStepComplete, type Artifacts, type RepeatKeys } from './artifacts'
 import type { RunHooks, RunOutcome } from './job-runner'
 import { StepFailure } from './job-runner'
 import {
@@ -67,6 +68,15 @@ export interface JobManagerDeps {
   }
   readonly newId?: () => string
   readonly now?: () => number
+}
+
+/** Estimativa de um job de lote que aguarda confirmação (projeção de `awaitingPreflights`). */
+export interface AwaitingPreflight {
+  readonly jobId: string
+  readonly batchId: string
+  /** `null` = sem estimativa (ainda não gravada ou job antigo). */
+  readonly estimate: PreflightEstimate | null
+  readonly repeats?: RepeatKeys
 }
 
 interface Running {
@@ -187,6 +197,24 @@ export class JobManager {
 
   async list(): Promise<Job[]> {
     return (await this.deps.repo.list()).map(toDto)
+  }
+
+  /** Todos os jobs de um lote, sem o teto de `list()` (lotes de até 2.000 arquivos). */
+  async listByBatch(batchId: string): Promise<Job[]> {
+    return (await this.deps.repo.byBatch(batchId)).map(toDto)
+  }
+
+  /**
+   * Estimativas dos jobs em `awaiting-confirmation` dos lotes dados, com as chaves de repetição
+   * (que ficam só no artefato), numa única projeção leve: o total do lote sem N+1.
+   */
+  async awaitingPreflights(batchIds: readonly string[]): Promise<AwaitingPreflight[]> {
+    return (await this.deps.repo.awaitingPreflights(batchIds)).map((r) => ({
+      jobId: r.id,
+      batchId: r.batchId,
+      estimate: (r.estimate as PreflightEstimate | null) ?? null,
+      ...(r.repeats ? { repeats: r.repeats as RepeatKeys } : {})
+    }))
   }
 
   /** Colunas leves de todos os jobs para métricas da API read-only. */
