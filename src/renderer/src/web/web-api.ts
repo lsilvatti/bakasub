@@ -161,15 +161,24 @@ export function createWebApi(deps: WebApiDeps): BakaSubApi {
   }
 
   // One stream for every channel; the server forwards the bus as `event: <channel>`.
+  // Sign-out and 401 close the stream but keep `listeners`: the next `on()` reopens it
+  // and re-attaches every channel that still has subscribers.
   let source: EventSource | null = null
+  const attached = new Set<EventChannel>()
   const closeStream = (): void => {
     source?.close?.()
     source = null
+    attached.clear()
   }
   deps.onSignOut?.(closeStream)
   const listeners = new Map<EventChannel, Set<(payload: unknown) => void>>()
   const attach = (channel: EventChannel): void => {
-    source ??= deps.eventSource(EVENTS_PATH)
+    if (attached.has(channel)) return
+    if (!source) {
+      source = deps.eventSource(EVENTS_PATH)
+      for (const [other, set] of listeners) if (other !== channel && set.size > 0) attach(other)
+    }
+    attached.add(channel)
     source.addEventListener(channel, (e) => {
       let payload: unknown
       try {
@@ -190,10 +199,10 @@ export function createWebApi(deps: WebApiDeps): BakaSubApi {
         if (!set) {
           set = new Set()
           listeners.set(channel, set)
-          attach(channel)
         }
         const l = listener as (payload: unknown) => void
         set.add(l)
+        attach(channel)
         return () => void set.delete(l)
       }
     }
