@@ -33,6 +33,19 @@ describe('MkvToolnix', () => {
     expect(info.subtitles[0]).toMatchObject({ id: 2, format: 'ass', language: 'en' })
   })
 
+  it('probe pede teto de 16 MB e falha explicitamente se truncado', async () => {
+    let seen: RunOptions | undefined
+    const r = fakeRunner((_c, _a, opts) => {
+      seen = opts
+      return { code: 0, stdout: identify.slice(0, 20), stderr: '', stdoutTruncated: true }
+    })
+    await expect(new MkvToolnix(r, tools).probe('/v/big.mkv')).rejects.toMatchObject({
+      code: 'MEDIA_TOOL_FAILED',
+      message: expect.stringContaining('16 MB')
+    })
+    expect(seen?.maxStdoutBytes).toBe(16 * 1024 * 1024)
+  })
+
   it('probe com erro: MEDIA_TOOL_FAILED com a mensagem do JSON', async () => {
     const r = fakeRunner(() => ({
       code: 2,
