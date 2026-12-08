@@ -56,11 +56,13 @@ export function LogsPage(): React.JSX.Element {
   }
   const shown = entries.filter((e) => matchesLog(e, { minLevel, scope, jobId }))
   const scopes = [...new Set(entries.map((e) => e.scope))].sort()
-  const bottom = useRef<HTMLDivElement>(null)
+  const logBox = useRef<HTMLDivElement>(null)
 
-  // Follow new lines while live, like `tail -f`.
+  // Follow new lines while live, like `tail -f`. Scrolls the log box itself, vertically only:
+  // `scrollIntoView` also moved `scrollLeft` and every ancestor, clipping the start of each line.
   useEffect(() => {
-    if (live) bottom.current?.scrollIntoView({ block: 'end' })
+    const box = logBox.current
+    if (live && box) box.scrollTop = box.scrollHeight
   }, [shown.length, live])
 
   const fail = (err: unknown): void => void toast.error(errorMessage(err))
@@ -132,7 +134,8 @@ export function LogsPage(): React.JSX.Element {
       </div>
 
       <div
-        className="min-h-0 flex-1 overflow-y-auto rounded-md border bg-card/92 data text-xs"
+        ref={logBox}
+        className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto rounded-md border bg-card/92 data text-xs"
         role="log"
         aria-live="off"
       >
@@ -147,13 +150,12 @@ export function LogsPage(): React.JSX.Element {
         ) : shown.length === 0 ? (
           <p className="p-4 font-sans text-sm text-muted-foreground">{t('logsPage.empty')}</p>
         ) : (
-          <ul className="divide-y divide-border/60">
+          <ul className="min-w-0 divide-y divide-border/60">
             {shown.map((e, i) => (
               <LogLine key={`${e.time}-${i}`} entry={e} />
             ))}
           </ul>
         )}
-        <div ref={bottom} />
       </div>
     </div>
   )
@@ -185,8 +187,8 @@ function JobFilter({ jobId, onClear }: { jobId: string; onClear: () => void }): 
 function LogLine({ entry: e }: { entry: LogEntry }): React.JSX.Element {
   const { t } = useTranslation()
   return (
-    <li className="grid min-w-0 gap-1 px-3 py-1.5">
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 sm:flex-nowrap">
+    <li className="grid min-w-0 grid-cols-1 gap-1 px-3 py-1.5">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 sm:flex-nowrap">
         <span className="shrink-0 text-muted-foreground tabular-nums">{clock(e.time)}</span>
         <Badge tone={TONE[e.level]} className="w-12 shrink-0 justify-center font-sans uppercase">
           {e.level}
@@ -194,7 +196,7 @@ function LogLine({ entry: e }: { entry: LogEntry }): React.JSX.Element {
         <span className="min-w-0 truncate text-muted-foreground sm:w-16 sm:shrink-0">
           {e.scope}
         </span>
-        <span className="min-w-0 basis-full break-words whitespace-pre-wrap sm:flex-1 sm:basis-0">
+        <span className="min-w-0 basis-full whitespace-pre-wrap [overflow-wrap:anywhere] sm:flex-1 sm:basis-0">
           {e.msg}
         </span>
         {e.jobId ? (
@@ -212,7 +214,7 @@ function LogLine({ entry: e }: { entry: LogEntry }): React.JSX.Element {
           <summary className="cursor-pointer font-sans text-muted-foreground">
             {t('logsPage.details')}
           </summary>
-          <pre className="mt-1 overflow-x-auto break-words whitespace-pre-wrap text-muted-foreground">
+          <pre className="mt-1 max-w-full min-w-0 overflow-x-auto whitespace-pre-wrap [overflow-wrap:anywhere] text-muted-foreground">
             {e.detail}
           </pre>
         </details>

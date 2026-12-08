@@ -111,6 +111,26 @@ describe('Models', () => {
     })
   })
 
+  it('truncates a long missing favorite inside the alert instead of widening the page', async () => {
+    const longId = 'obsolete-provider/discontinued-ultra-long-model-identifier-v99-preview:free'
+    setup('/models', {
+      ...onboardedSettings,
+      'models.favorites': ['a/b', longId],
+      'translation.defaultModel': 'a/b'
+    })
+    const alert = await screen.findByRole('alert')
+    const code = within(alert).getByText(longId)
+    expect(code.className).toContain('truncate')
+    expect(code.className).toContain('min-w-0')
+    expect(code.getAttribute('title')).toBe(longId)
+    // Every ancestor between the ID and the page column must be allowed to shrink below its content.
+    expect(code.closest('li')?.className).toContain('min-w-0')
+    expect(code.closest('ul')?.className).toContain('grid-cols-[minmax(0,1fr)]')
+    expect(alert.className).toContain('min-w-0')
+    expect(alert.className).toContain('grid-cols-[minmax(0,1fr)]')
+    expect(alert.parentElement?.className).toContain('grid-cols-[minmax(0,1fr)]')
+  })
+
   it('refresh bypasses the cache', async () => {
     const { list } = setup('/models', onboardedSettings)
     await screen.findByText('Model AB')

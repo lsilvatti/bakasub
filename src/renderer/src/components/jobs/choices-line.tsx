@@ -51,7 +51,10 @@ export function ChoicesLine({
       className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
     >
       <Select value={setup.model ?? ''} onValueChange={onModel} disabled={disabled}>
-        <SelectTrigger aria-label={t('jobs.setup.model')} className="h-8 w-auto max-w-72">
+        <SelectTrigger
+          aria-label={t('jobs.setup.model')}
+          className="h-8 w-auto max-w-full sm:max-w-72"
+        >
           <SelectValue placeholder={t('jobs.setup.notRecorded')} />
         </SelectTrigger>
         <SelectContent>

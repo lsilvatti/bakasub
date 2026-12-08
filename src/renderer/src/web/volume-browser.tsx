@@ -88,9 +88,14 @@ export function VolumeBrowser({
       <DialogContent
         title={title}
         description={t('volumes.body')}
-        className="w-[min(48rem,calc(100vw-2rem))] grid-cols-[minmax(0,1fr)]"
+        // A column held inside the dialog's max height: only the listing scrolls, so the footer
+        // (Cancel / Choose) stays in view on short screens instead of a nested double scroll.
+        className="flex w-[min(48rem,calc(100vw-2rem))] flex-col overflow-hidden"
       >
-        <nav aria-label={t('volumes.roots')} className="flex flex-wrap items-center gap-0.5">
+        <nav
+          aria-label={t('volumes.roots')}
+          className="flex shrink-0 flex-wrap items-center gap-0.5"
+        >
           <Button
             variant="ghost"
             size="sm"
@@ -119,7 +124,10 @@ export function VolumeBrowser({
             : null}
         </nav>
 
-        <div className="max-h-[50dvh] min-h-48 overflow-y-auto border-y">
+        <div
+          data-testid="volume-listing"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-y sm:max-h-[50dvh]"
+        >
           {listing.isPending ? (
             <p role="status" className="px-2 py-3 text-sm text-muted-foreground">
               {t('volumes.loading')}
@@ -198,7 +206,7 @@ export function VolumeBrowser({
           ) : null}
         </div>
 
-        <DialogFooter className="flex-wrap items-center">
+        <DialogFooter className="shrink-0 flex-wrap items-center">
           <p
             className={cn(
               'mr-auto min-w-0 max-w-full text-sm',

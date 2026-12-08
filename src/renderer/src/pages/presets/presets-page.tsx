@@ -20,7 +20,10 @@ import { PresetEditor } from './preset-editor'
 
 const NEW = 'new'
 
-/** Built-in and custom presets on the left, the selected one (or a new one) on the right. */
+/**
+ * Built-in and custom presets on the left, the selected one (or a new one) on the right.
+ * Splits only at `lg`: from `md` the app sidebar already takes 232px, leaving the editor too narrow.
+ */
 export function PresetsPage(): React.JSX.Element {
   const { t } = useTranslation()
   const presets = usePresets().data ?? []
@@ -34,7 +37,7 @@ export function PresetsPage(): React.JSX.Element {
 
   const selectPreset = (id: string): void => {
     setSelected(id)
-    if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches) {
+    if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1023px)').matches) {
       requestAnimationFrame(() =>
         editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
       )
@@ -46,7 +49,7 @@ export function PresetsPage(): React.JSX.Element {
     // The type of a built-in is its name; a custom preset shows it only when it adds something.
     const type = p.builtin ? '' : mediaTypeLabel(p.mediaType, t)
     return (
-      <li key={p.id}>
+      <li key={p.id} className="min-w-0">
         <button
           type="button"
           aria-current={editing === p.id ? 'true' : undefined}
@@ -56,7 +59,7 @@ export function PresetsPage(): React.JSX.Element {
             editing === p.id ? 'bg-primary-soft/60 text-foreground' : 'hover:bg-accent'
           )}
         >
-          <span className="truncate">{label}</span>
+          <span className="min-w-0 truncate">{label}</span>
           {type && type.toLowerCase() !== label.toLowerCase() ? (
             <span className="ml-auto shrink-0 text-xs text-muted-foreground">{type}</span>
           ) : null}
@@ -75,10 +78,10 @@ export function PresetsPage(): React.JSX.Element {
         <ImportDialog />
       </div>
 
-      <div className="grid gap-5 md:grid-cols-[16rem_1fr]">
-        <aside className="grid content-start gap-4">
-          <div className="grid gap-2 sm:grid-cols-[1fr_auto] md:grid-cols-1">
-            <div className="md:hidden">
+      <div className="grid gap-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
+        <aside className="grid min-w-0 content-start gap-4">
+          <div className="grid gap-2 sm:grid-cols-[1fr_auto] lg:grid-cols-1">
+            <div className="min-w-0 lg:hidden">
               <Select
                 value={selected === NEW ? '' : (current?.id ?? '')}
                 onValueChange={selectPreset}
@@ -117,20 +120,20 @@ export function PresetsPage(): React.JSX.Element {
               {t('presets.new')}
             </Button>
           </div>
-          <section className="hidden gap-1 md:grid">
+          <section className="hidden min-w-0 gap-1 lg:grid">
             <h2 className="px-2 text-xs text-muted-foreground">{t('presets.builtin')}</h2>
-            <ul className="grid gap-0.5">{builtins.map(item)}</ul>
+            <ul className="grid min-w-0 gap-0.5">{builtins.map(item)}</ul>
           </section>
-          <section className="hidden gap-1 md:grid">
+          <section className="hidden min-w-0 gap-1 lg:grid">
             <h2 className="px-2 text-xs text-muted-foreground">{t('presets.custom')}</h2>
             {custom.length ? (
-              <ul className="grid gap-0.5">{custom.map(item)}</ul>
+              <ul className="grid min-w-0 gap-0.5">{custom.map(item)}</ul>
             ) : (
               <p className="px-2 text-xs text-muted-foreground">{t('presets.noCustom')}</p>
             )}
           </section>
         </aside>
-        <section ref={editorRef} className="rounded-md border bg-card/92 p-3.5 sm:p-5">
+        <section ref={editorRef} className="min-w-0 rounded-md border bg-card/92 p-3.5 sm:p-5">
           {selected === NEW || current ? (
             <PresetEditor
               key={editing}

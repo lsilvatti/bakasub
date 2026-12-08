@@ -248,4 +248,29 @@ describe('Logs', () => {
     expect(details.className).toContain('pl-2')
     expect(details.className).toContain('sm:pl-[8.5rem]')
   })
+
+  it('never scrolls the log sideways: long tokens wrap and following the tail is vertical only', async () => {
+    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+    const { fake } = setup()
+    const log = await screen.findByRole('log')
+    await within(log).findByText('mkvmerge exited 2')
+
+    expect(log.className).toContain('overflow-x-hidden')
+    expect(log.className).toContain('min-w-0')
+    expect(log.querySelector('ul')?.className).toContain('min-w-0')
+    const row = within(log).getByText('mkvmerge exited 2').closest('li')!
+    expect(row.className).toContain('grid-cols-1')
+    expect(within(log).getByText('mkvmerge exited 2').className).toContain(
+      '[overflow-wrap:anywhere]'
+    )
+    const pre = log.querySelector('pre')!
+    expect(pre.className).toContain('[overflow-wrap:anywhere]')
+    expect(pre.className).toContain('max-w-full')
+
+    act(() => fake.emit('logs:entry', [line('new line arrived')]))
+    await within(log).findByText('new line arrived')
+    expect(scrollIntoView).not.toHaveBeenCalled()
+    expect(log.scrollLeft).toBe(0)
+    scrollIntoView.mockRestore()
+  })
 })

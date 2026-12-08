@@ -31,9 +31,9 @@ export function ModelsPage(): React.JSX.Element {
   const missing = catalog ? favorites.value.list.filter((id) => !known.has(id)) : []
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-5 px-3 py-4 sm:px-6 sm:py-7">
+    <div className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-5 px-3 py-4 sm:px-6 sm:py-7">
       <div className="flex flex-wrap items-start gap-3">
-        <div className="grid flex-1 gap-1">
+        <div className="grid min-w-0 flex-1 gap-1">
           <h1 className="text-xl font-semibold tracking-tight">{t('pages.models.title')}</h1>
           <p className="max-w-[65ch] text-sm text-muted-foreground">{t('modelsPage.body')}</p>
         </div>
@@ -65,17 +65,19 @@ export function ModelsPage(): React.JSX.Element {
       {missing.length > 0 ? (
         <section
           role="alert"
-          className="grid gap-2 rounded-md border border-warning/40 bg-warning/10 p-3"
+          className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-md border border-warning/40 bg-warning/10 p-3"
         >
           <h2 className="flex items-center gap-2 text-sm font-medium text-warning">
             <AlertTriangle className="size-4" />
             {t('modelsPage.missingTitle')}
           </h2>
           <p className="text-xs text-muted-foreground">{t('modelsPage.missingBody')}</p>
-          <ul className="grid gap-1">
+          <ul className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
             {missing.map((id) => (
-              <li key={id} className="flex items-center gap-2 text-sm">
-                <code className="flex-1 truncate">{id}</code>
+              <li key={id} className="flex min-w-0 items-center gap-2 text-sm">
+                <code className="min-w-0 flex-1 truncate" title={id}>
+                  {id}
+                </code>
                 <Button
                   size="sm"
                   variant="ghost"
@@ -89,7 +91,7 @@ export function ModelsPage(): React.JSX.Element {
         </section>
       ) : null}
 
-      <div className="rounded-md border bg-card/92 p-3.5 sm:p-5">
+      <div className="min-w-0 rounded-md border bg-card/92 p-3.5 sm:p-5">
         <ModelPicker
           value={favorites.value}
           onChange={favorites.onChange}

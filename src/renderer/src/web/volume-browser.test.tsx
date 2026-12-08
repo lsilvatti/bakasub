@@ -142,6 +142,24 @@ describe('VolumeBrowser', () => {
     expect(await result).toEqual(['/media/ep01.mkv'])
   })
 
+  it('keeps the footer outside the scroll: only the listing scrolls inside the dialog', async () => {
+    mount()
+    const result = ask({ mode: 'files', kind: 'media', multiple: false })
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.className).toContain('flex-col')
+    expect(dialog.className).toContain('overflow-hidden')
+    expect(dialog.className).not.toContain('overflow-y-auto')
+    const listing = screen.getByTestId('volume-listing')
+    expect(listing.className).toContain('min-h-0')
+    expect(listing.className).toContain('flex-1')
+    expect(listing.className).toContain('overflow-y-auto')
+    const footer = screen.getByRole('button', { name: 'Choose' }).parentElement!
+    expect(listing.contains(footer)).toBe(false)
+    expect(footer.className).toContain('shrink-0')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(await result).toBeNull()
+  })
+
   it('speaks Portuguese', async () => {
     await act(() => i18n.changeLanguage('pt-BR'))
     mount()
