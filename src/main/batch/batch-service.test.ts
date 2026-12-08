@@ -464,6 +464,34 @@ describe('BatchService: estado agregado, cancel e remove', () => {
       await s.settleTotal((await svc.jobs(b.id))[1].id)
       expect((await svc.get(b.id)).counts['awaiting-confirmation']).toBe(2)
     })
+
+    it('dois jobs pausando no mesmo tick: confirmMany roda uma vez', async () => {
+      const s = withLimit(1)
+      const b = await create(s)
+      await pause(1, est(0.3))
+      await pause(2, est(0.3))
+      await until(async () => (await svc.get(b.id)).counts['awaiting-confirmation'] === 2)
+      const confirmMany = vi.spyOn(jobs, 'confirmMany')
+      const [a, c] = await svc.jobs(b.id)
+      await Promise.all([s.settleTotal(a.id), s.settleTotal(c.id), s.settleTotal(a.id)])
+      expect(confirmMany).toHaveBeenCalledTimes(1)
+      expect((await svc.get(b.id)).counts.queued).toBe(2)
+    })
+
+    it('decisão persistida: após reiniciar, uma nova estimativa não confirma sozinha', async () => {
+      const b = await create(withLimit(0.5))
+      await pause(1, est(0.3))
+      await pause(2, est(0.3))
+      await until(async () => (await svc.get(b.id)).counts['awaiting-confirmation'] === 2)
+      // Total acima do limite: fica para o usuário, e a decisão é gravada no lote.
+      await withLimit(0.5).settleTotal((await svc.jobs(b.id))[1].id)
+      expect((await new BatchRepository(t.db).get(b.id))!.options.totalDecided).toBe(true)
+      // App reiniciado (novo serviço, sem memória) e limite maior: nada é confirmado.
+      const confirmMany = vi.spyOn(jobs, 'confirmMany')
+      await withLimit(10).settleTotal((await svc.jobs(b.id))[0].id)
+      expect(confirmMany).not.toHaveBeenCalled()
+      expect((await svc.get(b.id)).counts['awaiting-confirmation']).toBe(2)
+    })
   })
 
   it('confirmBeforeTranslate repassado aos jobs', async () => {
@@ -732,5 +760,99 @@ describe('BatchService: mux', () => {
     await until(async () => (await svc.get(b.id)).state === 'finished')
     await svc.remove(b.id)
     expect(await svc.list()).toEqual([])
+  })
+})
+
+describe('BatchService: lote grande (> 200 jobs) e projeção do total', () => {
+  const N = 250
+  const est = (high: number): NonNullable<JobResult['preflight']> => ({
+    model: { id: 'a/b', pricing: { prompt: 0, completion: 0 }, catalogFetchedAt: null },
+    approximate: false,
+    lines: { total: 10, cached: 2, toTranslate: 8, copies: 0, chunks: 1 },
+    tokens: { input: { low: 1, high: 2 }, output: { low: 1, high: 2 } },
+    cost: { low: high / 2, high },
+    decision: 'needs-confirmation' as const
+  })
+
+  /** Lote com N jobs já estimados, mais antigo que 210 jobs avulsos (fora de `jobs:list`). */
+  async function seed(id: string): Promise<void> {
+    const repo = new JobRepository(t.db)
+    await new BatchRepository(t.db).insertWithJobs(
+      { id, name: 'big', kind: 'translate', root: null, options: {} },
+      Array.from({ length: N }, (_, i) => ({
+        id: `${id}-j${i}`,
+        kind: 'extract' as const,
+        spec: { kind: 'extract', source: `/v/ep${i}.mkv`, trackIds: [2] },
+        status: 'queued' as const
+      }))
+    )
+    for (let i = 0; i < N; i++)
+      await repo.update(`${id}-j${i}`, {
+        status: 'awaiting-confirmation',
+        result: { outputs: [], warnings: [], preflight: est(0.01) },
+        artifacts: { preflight: { estimate: est(0.01), coverage: {} } }
+      })
+    // `insertWithJobs` espaça o lote em 1 ms por job: os avulsos vêm depois do último.
+    const later = new JobRepository(t.db, () => Date.now() + N + 1000)
+    for (let i = 0; i < 210; i++)
+      await later.insert({
+        id: `solo-${id}-${i}`,
+        kind: 'extract',
+        spec: { kind: 'extract', source: `/v/solo${i}.mkv`, trackIds: [2] },
+        status: 'completed'
+      })
+  }
+
+  it('batches:jobs, get/list e confirm enxergam todos os jobs; nenhum fica aguardando', async () => {
+    await seed('big')
+    expect((await jobs.list()).some((j) => j.batchId === 'big')).toBe(false)
+    expect(await svc.jobs('big')).toHaveLength(N)
+
+    const preflight = vi.spyOn(jobs, 'preflight')
+    const projection = vi.spyOn(jobs, 'awaitingPreflights')
+    const [listed] = await svc.list()
+    expect(listed.preflight).toMatchObject({ awaiting: N, toTranslate: 8 * N })
+    expect(listed.preflight!.cost!.high).toBeCloseTo(0.01 * N)
+    // Sem N+1: uma projeção para a listagem inteira, nenhum artefato lido job a job.
+    expect(projection).toHaveBeenCalledTimes(1)
+    expect(preflight).not.toHaveBeenCalled()
+    expect((await svc.get('big')).preflight).toEqual(listed.preflight)
+
+    const c = await svc.confirm('big')
+    expect(c.counts['awaiting-confirmation']).toBeUndefined()
+    expect(c.preflight).toBeUndefined()
+    expect((c.counts.queued ?? 0) + (c.counts.running ?? 0)).toBe(N)
+  })
+
+  it('settleTotal decide com todos os jobs do lote grande', async () => {
+    await seed('big')
+    const s = new BatchService({
+      batches: new BatchRepository(t.db),
+      jobs,
+      mkv: { probe: probe as unknown as BatchServiceDeps['mkv']['probe'] },
+      presets: testPresetSource([TEST_PRESET]),
+      preferredSourceLangs: async () => ['en'],
+      autoConfirmBelowUsd: () => 10
+    })
+    await s.settleTotal('big-j0')
+    const counts = (await s.get('big')).counts
+    expect(counts['awaiting-confirmation']).toBeUndefined()
+    expect((counts.queued ?? 0) + (counts.running ?? 0)).toBe(N)
+  })
+
+  it('list: vários lotes numa só projeção; lote sem espera fica sem preflight', async () => {
+    await seed('b-a')
+    const b = await svc.create({
+      kind: 'extract',
+      root: null,
+      items: [{ path: join(root, 'show', 'ep1.mkv'), trackIds: [2] }]
+    })
+    const projection = vi.spyOn(jobs, 'awaitingPreflights')
+    const all = await svc.list()
+    expect(projection).toHaveBeenCalledTimes(1)
+    const byId = new Map(all.map((x) => [x.id, x]))
+    expect(byId.get('b-a')!.preflight!.awaiting).toBe(N)
+    expect(byId.get(b.id)!.preflight).toBeUndefined()
+    expect(byId.get(b.id)!.total).toBe(1)
   })
 })

@@ -1,4 +1,4 @@
-import { count, desc, eq, inArray } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { JobStatus } from '../../../shared/ipc-contract'
 import type { Database } from '../init'
 import { batches, jobs } from '../schema'
@@ -76,6 +76,24 @@ export class BatchRepository {
   async jobIds(id: string): Promise<string[]> {
     const rows = await this.db.select({ id: jobs.id }).from(jobs).where(eq(jobs.batchId, id))
     return rows.map((r) => r.id)
+  }
+
+  /**
+   * Marca `options.totalDecided` se ainda não estiver marcado (compare-and-set numa só instrução).
+   * `true` só para quem marcou: a decisão do custo total do lote acontece uma vez, mesmo após reinício.
+   */
+  async claimTotalDecision(id: string): Promise<boolean> {
+    const rows = await this.db
+      .update(batches)
+      .set({ options: sql`json_set(${batches.options}, '$.totalDecided', json('true'))` })
+      .where(
+        and(
+          eq(batches.id, id),
+          sql`coalesce(json_extract(${batches.options}, '$.totalDecided'), 0) = 0`
+        )
+      )
+      .returning({ id: batches.id })
+    return rows.length > 0
   }
 
   async delete(id: string): Promise<void> {

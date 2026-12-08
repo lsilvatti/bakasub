@@ -179,6 +179,8 @@ export class BatchService {
   private readonly newId: () => string
   /** Lotes cujo custo total já foi decidido (automático ou entregue ao usuário): decide uma vez. */
   private readonly decided = new Set<string>()
+  /** Cauda da fila de `settleTotal` por lote: dois jobs pausando juntos decidem em série. */
+  private readonly settling = new Map<string, Promise<void>>()
   constructor(private readonly deps: BatchServiceDeps) {
     this.newId = deps.newId ?? randomUUID
   }
@@ -306,18 +308,43 @@ export class BatchService {
    * Chamado quando um job do lote para na confirmação. Quando todos os arquivos já têm estimativa,
    * aplica o limite das Configurações ao custo total: abaixo dele (ou custo zero) o lote segue
    * sozinho; senão fica para o usuário confirmar uma vez. Decide uma vez por lote: uma nova
-   * estimativa pedida pelo usuário não é confirmada por ele.
+   * estimativa pedida pelo usuário não é confirmada por ele. Chamadas do mesmo lote rodam em
+   * série, e a decisão fica em `batches.options.totalDecided` (vale após reiniciar o app).
    */
   async settleTotal(jobId: string): Promise<void> {
     const limit = this.deps.autoConfirmBelowUsd
     if (!limit) return
     const batchId = (await this.deps.jobs.get(jobId)).batchId
     if (!batchId || this.decided.has(batchId)) return
+    // Serializa por lote: o teste "todos aguardando" e a marcação da decisão não podem intercalar.
+    const run = (this.settling.get(batchId) ?? Promise.resolve()).then(() =>
+      this.settle(batchId, limit)
+    )
+    const tail = run.catch(() => undefined)
+    this.settling.set(batchId, tail)
+    void tail.then(() => {
+      if (this.settling.get(batchId) === tail) this.settling.delete(batchId)
+    })
+    return run
+  }
+
+  private async settle(batchId: string, limit: () => Promise<number> | number): Promise<void> {
+    if (this.decided.has(batchId)) return
+    const row = await this.deps.batches.get(batchId)
+    if (!row) return
+    // Decidido numa execução anterior do app: reestimativas não confirmam sozinhas.
+    if (row.options.totalDecided === true) {
+      this.decided.add(batchId)
+      return
+    }
     const live = (await this.jobsOf(batchId)).filter((j) => !TERMINAL.has(j.status))
     const waiting = live.filter((j) => j.status === 'awaiting-confirmation')
     // Ainda há arquivo na fila ou sendo estimado: o total ainda não existe.
     if (!waiting.length || waiting.length !== live.length) return
     this.decided.add(batchId)
+    // Persistida antes de confirmar: uma falha depois disso deixa a confirmação para o usuário,
+    // nunca confirma duas vezes.
+    if (!(await this.deps.batches.claimTotalDecision(batchId))) return
     const estimates = waiting.map((j) => j.result?.preflight)
     // Cota free curta: o usuário precisa ver o aviso, mesmo com custo zero.
     if (estimates.some((e) => !e || e.freeQuota?.enough === false)) return
