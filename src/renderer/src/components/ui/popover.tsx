@@ -13,11 +13,13 @@ export const floatingMotion =
 export const Popover = PopoverPrimitive.Root
 export const PopoverTrigger = PopoverPrimitive.Trigger
 export const PopoverAnchor = PopoverPrimitive.Anchor
+export const PopoverClose = PopoverPrimitive.Close
 
 export function PopoverContent({
   className,
   align = 'start',
   sideOffset = 4,
+  collisionPadding = 12,
   ...props
 }: ComponentProps<typeof PopoverPrimitive.Content>): React.JSX.Element {
   return (
@@ -25,8 +27,9 @@ export function PopoverContent({
       <PopoverPrimitive.Content
         align={align}
         sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
         className={cn(
-          'z-50 w-72 rounded-md border bg-popover p-3 text-popover-foreground shadow-lg outline-none',
+          'z-50 w-72 max-w-[calc(100vw-2rem)] rounded-md border bg-popover p-3 text-popover-foreground shadow-lg outline-none',
           floatingMotion,
           className
         )}
@@ -50,16 +53,18 @@ export function Tooltip({
 }): React.JSX.Element {
   return (
     // Own provider: works anywhere (dialogs, tests) without relying on the app root.
+    // Keep the trigger mounted across `content` transitions without flipping controlled/uncontrolled.
     <TooltipPrimitive.Provider delayDuration={300}>
-      <TooltipPrimitive.Root open={content ? undefined : false}>
+      <TooltipPrimitive.Root>
         <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
         {content ? (
           <TooltipPrimitive.Portal>
             <TooltipPrimitive.Content
               side={side}
               sideOffset={6}
+              collisionPadding={12}
               className={cn(
-                'z-50 max-w-64 rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-lg',
+                'z-50 max-w-[min(16rem,calc(100vw-2rem))] rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-lg',
                 floatingMotion
               )}
             >

@@ -30,7 +30,7 @@ export function LanguageSelect({
     >
       <SelectTrigger
         id={id}
-        className={cn('w-56', className)}
+        className={cn('w-full', className ?? 'sm:w-56')}
         aria-label={t('settings.general.language')}
       >
         <SelectValue />

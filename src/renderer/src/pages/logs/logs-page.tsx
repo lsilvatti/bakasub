@@ -56,17 +56,19 @@ export function LogsPage(): React.JSX.Element {
   }
   const shown = entries.filter((e) => matchesLog(e, { minLevel, scope, jobId }))
   const scopes = [...new Set(entries.map((e) => e.scope))].sort()
-  const bottom = useRef<HTMLDivElement>(null)
+  const logBox = useRef<HTMLDivElement>(null)
 
-  // Follow new lines while live, like `tail -f`.
+  // Follow new lines while live, like `tail -f`. Scrolls the log box itself, vertically only:
+  // `scrollIntoView` also moved `scrollLeft` and every ancestor, clipping the start of each line.
   useEffect(() => {
-    if (live) bottom.current?.scrollIntoView({ block: 'end' })
+    const box = logBox.current
+    if (live && box) box.scrollTop = box.scrollHeight
   }, [shown.length, live])
 
   const fail = (err: unknown): void => void toast.error(errorMessage(err))
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 px-6 py-5">
+    <div className="flex h-full min-h-0 flex-col gap-3 px-3 py-4 sm:px-6 sm:py-7">
       <div className="flex flex-wrap items-start gap-3">
         <div className="grid flex-1 gap-1">
           <h1 className="text-xl font-semibold tracking-tight">{t('pages.logs.title')}</h1>
@@ -101,7 +103,7 @@ export function LogsPage(): React.JSX.Element {
           {t('logsPage.live')}
         </label>
         <Select value={minLevel} onValueChange={(v) => setMinLevel(v as LogLevel)}>
-          <SelectTrigger className="h-8 w-48" aria-label={t('logsPage.level')}>
+          <SelectTrigger className="h-8 w-full sm:w-48" aria-label={t('logsPage.level')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -113,7 +115,7 @@ export function LogsPage(): React.JSX.Element {
           </SelectContent>
         </Select>
         <Select value={scope ?? ALL} onValueChange={(v) => setScope(v === ALL ? null : v)}>
-          <SelectTrigger className="h-8 w-40" aria-label={t('logsPage.scope')}>
+          <SelectTrigger className="h-8 w-full sm:w-40" aria-label={t('logsPage.scope')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -132,7 +134,8 @@ export function LogsPage(): React.JSX.Element {
       </div>
 
       <div
-        className="min-h-0 flex-1 overflow-y-auto rounded-md border bg-card/92 data text-xs"
+        ref={logBox}
+        className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto rounded-md border bg-card/92 data text-xs"
         role="log"
         aria-live="off"
       >
@@ -147,13 +150,12 @@ export function LogsPage(): React.JSX.Element {
         ) : shown.length === 0 ? (
           <p className="p-4 font-sans text-sm text-muted-foreground">{t('logsPage.empty')}</p>
         ) : (
-          <ul className="divide-y divide-border/60">
+          <ul className="min-w-0 divide-y divide-border/60">
             {shown.map((e, i) => (
               <LogLine key={`${e.time}-${i}`} entry={e} />
             ))}
           </ul>
         )}
-        <div ref={bottom} />
       </div>
     </div>
   )
@@ -165,8 +167,8 @@ function JobFilter({ jobId, onClear }: { jobId: string; onClear: () => void }): 
   const { data } = useJob(jobId)
   const name = data?.source ?? jobId.slice(0, 8)
   return (
-    <span className="flex min-w-0 items-center gap-1 rounded-md border px-2 py-0.5">
-      <span className="max-w-80 truncate" title={jobId}>
+    <span className="flex max-w-full min-w-0 items-center gap-1 rounded-md border px-2 py-0.5">
+      <span className="min-w-0 max-w-80 truncate" title={jobId}>
         {t('logsPage.filteredJob', { name })}
       </span>
       <Button
@@ -185,14 +187,18 @@ function JobFilter({ jobId, onClear }: { jobId: string; onClear: () => void }): 
 function LogLine({ entry: e }: { entry: LogEntry }): React.JSX.Element {
   const { t } = useTranslation()
   return (
-    <li className="grid gap-1 px-3 py-1.5">
-      <div className="flex items-baseline gap-2">
+    <li className="grid min-w-0 grid-cols-1 gap-1 px-3 py-1.5">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 sm:flex-nowrap">
         <span className="shrink-0 text-muted-foreground tabular-nums">{clock(e.time)}</span>
         <Badge tone={TONE[e.level]} className="w-12 shrink-0 justify-center font-sans uppercase">
           {e.level}
         </Badge>
-        <span className="w-16 shrink-0 truncate text-muted-foreground">{e.scope}</span>
-        <span className="min-w-0 flex-1 break-words whitespace-pre-wrap">{e.msg}</span>
+        <span className="min-w-0 truncate text-muted-foreground sm:w-16 sm:shrink-0">
+          {e.scope}
+        </span>
+        <span className="min-w-0 basis-full whitespace-pre-wrap [overflow-wrap:anywhere] sm:flex-1 sm:basis-0">
+          {e.msg}
+        </span>
         {e.jobId ? (
           <Link
             to="/queue"
@@ -204,11 +210,11 @@ function LogLine({ entry: e }: { entry: LogEntry }): React.JSX.Element {
         ) : null}
       </div>
       {e.detail ? (
-        <details className="pl-[8.5rem]">
+        <details className="min-w-0 pl-2 sm:pl-[8.5rem]">
           <summary className="cursor-pointer font-sans text-muted-foreground">
             {t('logsPage.details')}
           </summary>
-          <pre className="mt-1 overflow-x-auto whitespace-pre-wrap text-muted-foreground">
+          <pre className="mt-1 max-w-full min-w-0 overflow-x-auto whitespace-pre-wrap [overflow-wrap:anywhere] text-muted-foreground">
             {e.detail}
           </pre>
         </details>

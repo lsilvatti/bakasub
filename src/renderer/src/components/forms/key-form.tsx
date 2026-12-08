@@ -84,7 +84,7 @@ export function KeyForm({
               onChange={(e) => setValue(e.target.value)}
             />
           </Field>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="submit"
               variant={primary ? 'default' : 'outline'}

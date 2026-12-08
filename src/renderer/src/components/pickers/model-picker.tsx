@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, Star, WifiOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { ModelSummary } from '@shared/ipc-contract'
@@ -20,7 +20,7 @@ import {
   CommandItem,
   CommandList
 } from '@renderer/components/ui/command'
-import { Tooltip } from '@renderer/components/ui/popover'
+import { Popover, PopoverContent, PopoverTrigger, Tooltip } from '@renderer/components/ui/popover'
 import { RangeSlider } from '@renderer/components/ui/range-slider'
 import { isFreeModel, useModels } from '@renderer/data/models'
 import { errorMessage } from '@renderer/i18n/error-message'
@@ -116,7 +116,10 @@ export function ModelPicker({
         <>
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <Select value={opts.sort} onValueChange={(v) => set({ sort: v as ModelSort })}>
-              <SelectTrigger className="h-8 w-48 text-xs" aria-label={t('models.sort.label')}>
+              <SelectTrigger
+                className="h-8 w-full text-xs sm:w-48"
+                aria-label={t('models.sort.label')}
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -131,7 +134,7 @@ export function ModelPicker({
               value={opts.family ?? ALL}
               onValueChange={(v) => set({ family: v === ALL ? null : v })}
             >
-              <SelectTrigger className="h-8 w-48 text-xs" aria-label={t('models.family')}>
+              <SelectTrigger className="h-8 w-full text-xs sm:w-48" aria-label={t('models.family')}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -170,7 +173,7 @@ export function ModelPicker({
       ) : null}
       <Command className="rounded-md border bg-background/40" loop>
         <CommandInput placeholder={t('models.search')} />
-        <CommandList className="max-h-[min(24rem,50vh)]">
+        <CommandList className="max-h-[min(24rem,50dvh)]">
           <CommandEmpty>{t('models.empty')}</CommandEmpty>
           {shownRows.map((m) => (
             <ModelRow
@@ -218,7 +221,7 @@ function ModelRow({
       value={`${m.name} ${m.id}`}
       onSelect={onToggle}
       disabled={disabled}
-      className="items-start py-2"
+      className="flex-wrap items-start py-2 sm:flex-nowrap"
     >
       <Star
         className={cn(
@@ -232,11 +235,7 @@ function ModelRow({
           <span className="font-medium break-words">{m.name}</span>
           {free ? <Badge tone="success">{t('models.free')}</Badge> : null}
           {m.isModerated ? (
-            <Tooltip content={t('models.moderatedHint')}>
-              <span tabIndex={-1}>
-                <Badge tone="warning">{t('models.moderated')}</Badge>
-              </span>
-            </Tooltip>
+            <ModeratedBadge hint={t('models.moderatedHint')} label={t('models.moderated')} />
           ) : null}
         </span>
         <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
@@ -244,25 +243,27 @@ function ModelRow({
           <EpisodeCost model={m} free={free} />
         </span>
       </span>
-      <span className="flex shrink-0 items-center gap-1">
-        {isDefault ? (
-          <Badge tone="primary">{t('models.default')}</Badge>
-        ) : favorite ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={disabled}
-            onClick={(e) => {
-              // Inside a cmdk item: don't also toggle the star.
-              e.stopPropagation()
-              onDefault()
-            }}
-            onPointerDown={(e) => e.stopPropagation()}
-          >
-            {t('models.makeDefault')}
-          </Button>
-        ) : null}
-      </span>
+      {isDefault || favorite ? (
+        <span className="flex w-full shrink-0 items-center justify-end gap-1 pt-1 sm:w-auto sm:pt-0">
+          {isDefault ? (
+            <Badge tone="primary">{t('models.default')}</Badge>
+          ) : (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={disabled}
+              onClick={(e) => {
+                // Inside a cmdk item: don't also toggle the star.
+                e.stopPropagation()
+                onDefault()
+              }}
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              {t('models.makeDefault')}
+            </Button>
+          )}
+        </span>
+      ) : null}
     </CommandItem>
   )
 }
@@ -294,9 +295,9 @@ function PriceRange({
   const fmt = (v: number): string => `$${formatDecimal(v, i18n.language)}`
   return (
     <div className="grid gap-1.5">
-      <div className="flex items-baseline justify-between text-xs">
+      <div className="flex items-baseline justify-between gap-2 text-xs">
         <span className="text-muted-foreground">{t('models.price.label')}</span>
-        <span className="data">
+        <span className="data shrink-0 whitespace-nowrap">
           {fmt(stops[lo])} – {hi === last ? `${fmt(stops[last])}+` : fmt(stops[hi])}
         </span>
       </div>
@@ -312,9 +313,42 @@ function PriceRange({
   )
 }
 
+function ModeratedBadge({ label, hint }: { label: string; hint: string }): React.JSX.Element {
+  const descId = useId()
+  return (
+    <Popover>
+      <Tooltip content={hint}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            aria-describedby={descId}
+            className="inline-flex rounded-md"
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <Badge tone="warning">{label}</Badge>
+          </button>
+        </PopoverTrigger>
+      </Tooltip>
+      <span id={descId} className="sr-only">
+        {hint}
+      </span>
+      <PopoverContent
+        side="top"
+        align="start"
+        className="w-auto max-w-[min(16rem,calc(100vw-2rem))] px-2.5 py-1.5 text-xs leading-relaxed"
+        onClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        {hint}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 /**
  * "≈ US$ 0,02 per 40-min episode" instead of a price per 1M tokens, which says little about what a
- * subtitle file costs. The per-token price stays in the tooltip.
+ * subtitle file costs. The per-token price stays in the tooltip and opens on tap/click via Popover.
  */
 export function EpisodeCost({
   model: m,
@@ -324,22 +358,44 @@ export function EpisodeCost({
   free: boolean
 }): React.JSX.Element {
   const { t, i18n } = useTranslation()
+  const descId = useId()
   if (free) return <span>{t('models.free')}</span>
   if (!m.pricing || m.episodeCost === null) return <span>{t('models.dynamicPrice')}</span>
   const { value, under } = formatEpisodeCost(m.episodeCost, i18n.language)
+  const detail = t('models.perMillion', {
+    input: pricePerMillion(m.pricing.prompt, i18n.language),
+    output: pricePerMillion(m.pricing.completion, i18n.language)
+  })
   return (
-    <Tooltip
-      content={t('models.perMillion', {
-        input: pricePerMillion(m.pricing.prompt, i18n.language),
-        output: pricePerMillion(m.pricing.completion, i18n.language)
-      })}
-    >
-      <span tabIndex={-1} className="data">
-        {t(under ? 'models.perEpisodeUnder' : 'models.perEpisode', {
-          cost: value,
-          minutes: REFERENCE_EPISODE.minutes
-        })}
+    <Popover>
+      <Tooltip content={detail}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            aria-describedby={descId}
+            className="data relative inline-flex items-center rounded-xs text-left underline decoration-dotted decoration-muted-foreground/60 underline-offset-2 hover:text-foreground before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] sm:before:hidden [@media(pointer:coarse)]:before:block"
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            {t(under ? 'models.perEpisodeUnder' : 'models.perEpisode', {
+              cost: value,
+              minutes: REFERENCE_EPISODE.minutes
+            })}
+          </button>
+        </PopoverTrigger>
+      </Tooltip>
+      <span id={descId} className="sr-only">
+        {detail}
       </span>
-    </Tooltip>
+      <PopoverContent
+        side="top"
+        align="start"
+        className="data w-auto max-w-[calc(100vw-2rem)] px-2.5 py-1.5 text-xs"
+        onClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        {detail}
+      </PopoverContent>
+    </Popover>
   )
 }

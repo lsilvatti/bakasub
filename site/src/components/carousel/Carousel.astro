@@ -17,9 +17,9 @@ const total = slides.length
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
 const srcOf = (file: string): string => `${base}screenshots/${file}`
 const closeButton =
-  'inline-flex h-9 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-medium transition-colors hover:border-violet/60 hover:bg-muted'
+  'inline-flex h-10 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-medium transition-colors hover:border-violet/60 hover:bg-muted sm:h-9'
 const navButton =
-  'inline-flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-violet/60 hover:bg-muted disabled:pointer-events-none disabled:opacity-40'
+  'inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-violet/60 hover:bg-muted disabled:pointer-events-none disabled:opacity-40 sm:size-10'
 ---
 
 <section aria-roledescription="carousel" aria-label={t('carousel.label')} class="carousel" data-carousel>
@@ -89,13 +89,13 @@ const navButton =
     </div>
   </dialog>
 
-  <div class="mt-6 flex items-center justify-center gap-4" role="group" aria-label={t('carousel.controls')} hidden data-carousel-controls>
+  <div class="mt-6 flex flex-wrap items-center justify-center gap-0.5 sm:gap-4" role="group" aria-label={t('carousel.controls')} hidden data-carousel-controls>
     <button type="button" class={navButton} aria-label={t('carousel.prev')} data-carousel-prev>
       <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="m15 18-6-6 6-6"></path>
       </svg>
     </button>
-    <div class="flex items-center gap-1">
+    <div class="flex items-center sm:gap-1">
       {
         slides.map((_, i) => (
           <button
@@ -187,7 +187,8 @@ const navButton =
 
   .zoom-bar {
     display: flex;
-    gap: 1rem;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
     align-items: center;
     justify-content: space-between;
     padding: 0.5rem 0.75rem;
@@ -220,9 +221,24 @@ const navButton =
 
   .dot {
     position: relative;
-    width: 1.5rem;
-    height: 1.5rem; /* 24px hit area around an 8px pill */
+    flex-shrink: 0;
+    width: 2.25rem;
+    height: 2.25rem; /* 36–40px mobile hit area around an 8px pill */
     border-radius: 9999px;
+  }
+
+  @media (min-width: 23rem) {
+    .dot {
+      width: 2.5rem;
+      height: 2.5rem;
+    }
+  }
+
+  @media (min-width: 40rem) {
+    .dot {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
   }
 
   .dot::after {

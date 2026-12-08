@@ -83,7 +83,7 @@ export function MuxBatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): 
   }
 
   return (
-    <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-5 px-6 py-7">
+    <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-5 px-3 py-4 sm:px-6 sm:py-7">
       <div className="grid gap-1">
         <h1 className="text-xl font-semibold tracking-tight">{t('muxBatch.title')}</h1>
         <p className="text-sm text-muted-foreground">{t('muxPage.body')}</p>
@@ -94,7 +94,7 @@ export function MuxBatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): 
           ref={stepTitle}
           tabIndex={-1}
           aria-label={t('muxBatch.title')}
-          className="grid grid-cols-[minmax(0,1fr)] min-w-0 rounded-md border bg-card/92 p-5"
+          className="grid grid-cols-[minmax(0,1fr)] min-w-0 rounded-md border bg-card/92 p-3.5 sm:p-5"
         >
           <SimpleBatchRun
             id={batchId}
@@ -117,7 +117,7 @@ export function MuxBatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): 
             onGo={go}
           />
           <section
-            className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-4 rounded-md border bg-card/92 p-5"
+            className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-4 rounded-md border bg-card/92 p-3.5 sm:p-5"
             aria-labelledby="mb-step"
           >
             <h2 ref={stepTitle} tabIndex={-1} id="mb-step" className="text-base font-semibold">

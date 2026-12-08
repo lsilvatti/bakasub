@@ -570,4 +570,27 @@ describe('SeriesDetailPage', () => {
     expect(await screen.findByText('Long Run Episode 305')).toBeTruthy()
     expect(screen.queryByText('Long Run Episode 001')).toBeNull()
   })
+
+  it('uses a responsive header grid for full-width coverage/synopsis on mobile and taller subtitle tag touch targets', async () => {
+    setup()
+
+    const heading = await screen.findByRole('heading', { name: 'Starlight Courier' })
+    const headerSection = heading.closest('section')!
+    expect(headerSection.className).toContain('grid-cols-[auto_minmax(0,1fr)]')
+
+    const synopsis = screen.getByText(
+      'A young courier inherits the night run of the starlight express.'
+    )
+    const bodyCol = synopsis.closest('div.col-span-2')
+    expect(bodyCol).toBeTruthy()
+    expect(bodyCol!.className).toContain('sm:col-span-1')
+    expect(bodyCol!.className).toContain('sm:col-start-2')
+
+    const row101 = document.querySelector('[data-episode-id="101"]') as HTMLElement
+    const chip = within(row101).getByRole('button', { name: /pt-BR.*loose \.srt/ })
+    expect(chip.className).toContain('py-1.5')
+    expect(chip.className).toContain('sm:py-0.5')
+    expect(chip.className).toContain('min-h-9')
+    expect(chip.className).toContain('sm:min-h-0')
+  })
 })

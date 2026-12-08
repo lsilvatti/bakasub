@@ -60,13 +60,13 @@ export function ExtractPage({
   }
 
   return (
-    <div className="mx-auto grid max-w-3xl gap-5 px-6 py-7">
+    <div className="mx-auto grid max-w-3xl gap-5 px-3 py-4 sm:px-6 sm:py-7">
       <div className="grid gap-1">
         <h1 className="text-xl font-semibold tracking-tight">{t('pages.extract.title')}</h1>
         <p className="text-sm text-muted-foreground">{t('extractPage.body')}</p>
       </div>
       {jobId ? (
-        <section className="rounded-md border bg-card/92 p-5">
+        <section className="rounded-md border bg-card/92 p-3.5 sm:p-5">
           <JobDetail
             id={jobId}
             showQueueLink
@@ -78,7 +78,7 @@ export function ExtractPage({
           />
         </section>
       ) : (
-        <section className="grid gap-5 rounded-md border bg-card/92 p-5">
+        <section className="grid gap-5 rounded-md border bg-card/92 p-3.5 sm:p-5">
           <div className="grid gap-2">
             <h2 className="text-sm font-medium">{t('extractPage.video')}</h2>
             <FileDrop

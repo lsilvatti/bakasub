@@ -67,7 +67,10 @@ function Notifications(): React.JSX.Element {
       <div
         role="group"
         aria-label={t('settings.general.notifications')}
-        className={cn('ml-3 divide-y border-l border-border pl-6', !on && 'opacity-60')}
+        className={cn(
+          'ml-1.5 divide-y border-l border-border pl-3 sm:ml-3 sm:pl-6',
+          !on && 'opacity-60'
+        )}
       >
         {CATEGORIES.map(([key, label]) => (
           <NotificationCategory key={key} setting={key} label={label} disabled={!on} />

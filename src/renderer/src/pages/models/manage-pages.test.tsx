@@ -111,6 +111,26 @@ describe('Models', () => {
     })
   })
 
+  it('truncates a long missing favorite inside the alert instead of widening the page', async () => {
+    const longId = 'obsolete-provider/discontinued-ultra-long-model-identifier-v99-preview:free'
+    setup('/models', {
+      ...onboardedSettings,
+      'models.favorites': ['a/b', longId],
+      'translation.defaultModel': 'a/b'
+    })
+    const alert = await screen.findByRole('alert')
+    const code = within(alert).getByText(longId)
+    expect(code.className).toContain('truncate')
+    expect(code.className).toContain('min-w-0')
+    expect(code.getAttribute('title')).toBe(longId)
+    // Every ancestor between the ID and the page column must be allowed to shrink below its content.
+    expect(code.closest('li')?.className).toContain('min-w-0')
+    expect(code.closest('ul')?.className).toContain('grid-cols-[minmax(0,1fr)]')
+    expect(alert.className).toContain('min-w-0')
+    expect(alert.className).toContain('grid-cols-[minmax(0,1fr)]')
+    expect(alert.parentElement?.className).toContain('grid-cols-[minmax(0,1fr)]')
+  })
+
   it('refresh bypasses the cache', async () => {
     const { list } = setup('/models', onboardedSettings)
     await screen.findByText('Model AB')
@@ -142,6 +162,17 @@ describe('Models: recommended and cost per episode', () => {
     expect(screen.queryByText('Reliable JSON')).toBeNull()
     expect(screen.queryByText(/k context/)).toBeNull()
     expect(screen.queryByRole('slider', { name: 'Maximum price' })).toBeNull()
+  })
+
+  it('opens the per-1M token price popover on click without toggling the favorite', async () => {
+    const { update } = setup('/models', {
+      ...onboardedSettings,
+      'models.favorites': ['a/b', 'c/d:free']
+    })
+    const costBtn = await screen.findByRole('button', { name: '≈ $0.02 per 40-min episode' })
+    await userEvent.click(costBtn)
+    expect(update).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog').textContent).toContain('$1 in · $2 out per 1M tokens')
   })
 
   it('"See all models" opens the catalog with the filters collapsed', async () => {
@@ -176,6 +207,34 @@ describe('Models: guard and price range', () => {
     await userEvent.keyboard('{ArrowLeft}{ArrowLeft}{ArrowLeft}')
     expect(screen.queryByText('Model AB')).toBeNull()
     expect(screen.getByText('$0 – $1')).toBeTruthy()
+  })
+
+  it('uses responsive filter selects, dvh list height, and wrappable default actions', async () => {
+    const { update } = setup('/models', {
+      ...onboardedSettings,
+      'models.favorites': ['a/b', 'c/d:free'],
+      'translation.defaultModel': 'a/b'
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'See all models' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Filters' }))
+
+    const sortTrigger = screen.getByRole('combobox', { name: 'Sort' })
+    const familyTrigger = screen.getByRole('combobox', { name: 'Provider' })
+    expect(sortTrigger.className).toContain('w-full')
+    expect(sortTrigger.className).toContain('sm:w-48')
+    expect(familyTrigger.className).toContain('w-full')
+    expect(familyTrigger.className).toContain('sm:w-48')
+
+    const list = screen.getByRole('listbox')
+    expect(list.className).toContain('max-h-[min(24rem,50dvh)]')
+
+    const makeDefaultBtn = screen.getByRole('button', { name: 'Make default' })
+    expect(makeDefaultBtn.closest('[cmdk-item]')?.className).toContain('flex-wrap')
+    await userEvent.click(makeDefaultBtn)
+    expect(update).toHaveBeenCalledWith({
+      'models.favorites': ['a/b', 'c/d:free'],
+      'translation.defaultModel': 'c/d:free'
+    })
   })
 })
 

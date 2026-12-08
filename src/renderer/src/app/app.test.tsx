@@ -143,7 +143,8 @@ describe('App shell', () => {
       job('e', 'failed'),
       job('f', 'completed')
     ])
-    const link = await screen.findByRole('link', { name: /Queue/ })
+    const nav = await screen.findByRole('navigation', { name: 'Main' })
+    const link = await within(nav).findByRole('link', { name: /Queue/ })
     const badge = await within(link).findByText('2')
     expect(badge.getAttribute('aria-label')).toBe('2 need you')
   })
@@ -152,7 +153,8 @@ describe('App shell', () => {
     setup('/translate', [job('a', 'running'), job('b', 'queued')])
     const bar = await screen.findByRole('contentinfo')
     await within(bar).findByText(/1 running/)
-    const link = screen.getByRole('link', { name: /Queue/ })
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    const link = within(nav).getByRole('link', { name: /Queue/ })
     expect(link.textContent).toBe('Queue')
   })
 
@@ -223,5 +225,37 @@ describe('App shell', () => {
     const moviesVisit = setup('/movies/108', [], { sonarr: true, radarr: true })
     expect(await screen.findByRole('button', { name: 'Select several files' })).toBeTruthy()
     await waitFor(() => expect(moviesVisit.router.state.location.pathname).toBe('/translate'))
+  })
+
+  it('mobile header shows page title, quick shortcut and attention indicator, and opens the drawer', async () => {
+    const { router } = setup('/translate', [job('a', 'awaiting-confirmation')])
+    const header = await screen.findByRole('banner')
+    expect(within(header).getByText('Translate')).toBeTruthy()
+    const menuBtn = within(header).getByRole('button', { name: /Open menu/ })
+    expect(await within(menuBtn).findByText('1 needs you')).toBeTruthy()
+
+    // On /translate, quick shortcut goes to Queue with the attention count.
+    const queueShortcut = within(header).getByRole('link', { name: /Queue/ })
+    await userEvent.click(queueShortcut)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/queue'))
+
+    // On /queue, quick shortcut switches to Translate.
+    expect(within(header).getByText('Queue')).toBeTruthy()
+    expect(within(header).getByRole('link', { name: 'Translate' })).toBeTruthy()
+
+    // Open drawer, navigate via a link inside it, and verify it closes automatically.
+    await userEvent.click(within(header).getByRole('button', { name: /Open menu/ }))
+    const drawer = await screen.findByRole('dialog')
+    expect(drawer.className).toContain('w-[min(17rem,85vw)]')
+    expect(drawer.className).toContain('h-dvh')
+    await userEvent.click(within(drawer).getByRole('link', { name: 'Presets' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(router.state.location.pathname).toBe('/presets')
+
+    // Opening again and pressing Escape closes the drawer.
+    await userEvent.click(within(header).getByRole('button', { name: /Open menu/ }))
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 })

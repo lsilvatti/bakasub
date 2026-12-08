@@ -384,4 +384,40 @@ describe('Settings', () => {
     expect(await screen.findByText(/not endorsed or certified by TMDB/)).toBeTruthy()
     expect(screen.getByText('You have the latest version.')).toBeTruthy()
   })
+
+  it('uses mobile-friendly tab scrolling, notification indentation and responsive select widths', async () => {
+    setup()
+    const tablist = await screen.findByRole('tablist')
+    expect(tablist.className).toContain('overflow-x-auto')
+    expect(tablist.className).toContain('flex-nowrap')
+    expect(tablist.className).toContain('max-w-full')
+
+    const langSelect = screen.getByRole('combobox', { name: 'Language' })
+    expect(langSelect.className).toContain('w-full')
+    expect(langSelect.className).toContain('sm:w-56')
+
+    const notifyGroup = screen.getByRole('group', { name: 'System notifications' })
+    expect(notifyGroup.className).toContain('ml-1.5')
+    expect(notifyGroup.className).toContain('pl-3')
+    expect(notifyGroup.className).toContain('sm:ml-3')
+    expect(notifyGroup.className).toContain('sm:pl-6')
+
+    await tab('Translation')
+    const presetSelect = await screen.findByRole('combobox', { name: 'Default preset' })
+    expect(presetSelect.className).toContain('w-full')
+    expect(presetSelect.className).toContain('sm:w-56')
+
+    const pruneSelect = screen.getByRole('combobox', { name: 'Remove lines not used for' })
+    expect(pruneSelect.className).toContain('w-full')
+    expect(pruneSelect.className).toContain('sm:w-48')
+
+    const addLangBtn = screen.getAllByRole('combobox', { name: 'Add language' })[0]
+    expect(addLangBtn.parentElement?.className).toContain('w-full')
+    expect(addLangBtn.parentElement?.className).toContain('max-w-72')
+
+    await tab('Advanced')
+    const tierSelect = await screen.findByRole('combobox', { name: 'Free-model tier' })
+    expect(tierSelect.className).toContain('w-full')
+    expect(tierSelect.className).toContain('sm:w-56')
+  })
 })

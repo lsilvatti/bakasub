@@ -18,6 +18,8 @@ export const pt = {
   'nav.githubLabel': 'BakaSub no GitHub',
   'nav.primary': 'Principal',
   'nav.language': 'Idioma',
+  'nav.menuOpen': 'Abrir menu',
+  'nav.menuClose': 'Fechar menu',
   'hero.titleStrong': 'Extraia, traduza com IA e faça o mux',
   'hero.titleRest': 'das legendas dos seus vídeos .mkv e .mp4.',
   'hero.lead':

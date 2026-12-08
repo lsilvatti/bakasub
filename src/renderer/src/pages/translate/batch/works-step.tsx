@@ -71,7 +71,7 @@ function WorkCard({ ctx, work: w }: { ctx: BatchCtx; work: Work }): React.JSX.El
         {others.length ? (
           <Select value="" onValueChange={(into) => ctx.setGrouping(mergeWork(g, w.id, into))}>
             <SelectTrigger
-              className="ml-auto h-8 w-44 text-xs"
+              className="h-8 w-full text-xs sm:ml-auto sm:w-44"
               aria-label={t('batch.works.mergeInto')}
             >
               <SelectValue placeholder={t('batch.works.mergeInto')} />
@@ -120,7 +120,10 @@ function WorkCard({ ctx, work: w }: { ctx: BatchCtx; work: Work }): React.JSX.El
                 {r.item.relPath}
               </span>
               <Select value="" onValueChange={(to) => ctx.setGrouping(moveFile(g, r, to))}>
-                <SelectTrigger className="h-7 w-36 text-xs" aria-label={t('batch.works.moveTo')}>
+                <SelectTrigger
+                  className="h-7 w-full text-xs sm:w-36"
+                  aria-label={t('batch.works.moveTo')}
+                >
                   <SelectValue placeholder={t('batch.works.moveTo')} />
                 </SelectTrigger>
                 <SelectContent>

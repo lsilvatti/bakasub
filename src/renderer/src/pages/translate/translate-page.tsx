@@ -198,7 +198,7 @@ export function TranslatePage({
 
   return (
     <div className="relative min-h-full">
-      <div className="relative mx-auto grid max-w-6xl gap-5 px-6 py-7">
+      <div className="relative mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-5 px-3 py-4 sm:px-6 sm:py-7">
         <h1 className="text-xl font-semibold tracking-tight">{t('pages.translate.title')}</h1>
 
         {jobId ? (
@@ -206,7 +206,7 @@ export function TranslatePage({
             ref={stepTitle}
             tabIndex={-1}
             aria-label={created?.source}
-            className="mx-auto w-full max-w-3xl rounded-md border bg-card/92 p-5"
+            className="mx-auto w-full max-w-3xl rounded-md border bg-card/92 p-3.5 sm:p-5"
           >
             <JobDetail
               id={jobId}
@@ -251,14 +251,14 @@ export function TranslatePage({
               </p>
             ) : null}
 
-            <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
-              <div className="vt-wizard-step grid min-w-0 gap-5">
+            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
+              <div className="vt-wizard-step grid grid-cols-[minmax(0,1fr)] min-w-0 gap-5">
                 {state.step === 'preset' && state.file ? (
                   <MediaPanel fileName={state.file.name} value={state.media} onChange={onMedia} />
                 ) : null}
 
                 <section
-                  className="grid gap-4 rounded-md border bg-card/92 p-5"
+                  className="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-md border bg-card/92 p-3.5 sm:p-5"
                   aria-labelledby="translate-step"
                 >
                   <h2
@@ -351,7 +351,7 @@ export function TranslatePage({
                     <Mp4Notice extracts={mp4Extracts} keepsOriginals={mp4KeepsOriginals} />
                   ) : null}
 
-                  <div className="flex items-center justify-end gap-2 border-t pt-4">
+                  <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
                     {index > 0 || onSwitchMode ? (
                       <Button
                         variant="ghost"

@@ -22,12 +22,12 @@ export function DialogContent({
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] data-[state=closed]:animate-overlay-out data-[state=open]:animate-overlay-in" />
       <DialogPrimitive.Content
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 grid max-h-[85vh] w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-md border bg-card p-5 shadow-2xl data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in',
+          'fixed top-1/2 left-1/2 z-50 grid max-h-[90dvh] w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-md border bg-card p-4 shadow-2xl data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in sm:p-5',
           className
         )}
         {...props}
       >
-        <div className="grid gap-1 pr-6">
+        <div className="grid gap-1 pr-10 sm:pr-7">
           <DialogPrimitive.Title className="text-base font-semibold">{title}</DialogPrimitive.Title>
           {description ? (
             <DialogPrimitive.Description className="text-sm text-muted-foreground">
@@ -39,7 +39,7 @@ export function DialogContent({
         </div>
         {children}
         <DialogPrimitive.Close
-          className="absolute top-4 right-4 rounded-md text-muted-foreground hover:text-foreground"
+          className="absolute top-2.5 right-2.5 inline-grid size-10 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground sm:top-3.5 sm:right-3.5 sm:size-7 [@media(pointer:coarse)]:size-10"
           aria-label="Close"
         >
           <X className="size-4" />
@@ -50,5 +50,5 @@ export function DialogContent({
 }
 
 export function DialogFooter({ className, ...props }: ComponentProps<'div'>): React.JSX.Element {
-  return <div className={cn('flex justify-end gap-2', className)} {...props} />
+  return <div className={cn('flex flex-wrap justify-end gap-2', className)} {...props} />
 }

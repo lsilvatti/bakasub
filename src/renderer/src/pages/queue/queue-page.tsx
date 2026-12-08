@@ -8,6 +8,7 @@ import { JobDetail } from '@renderer/components/jobs/job-detail'
 import { usePageBackdrop } from '@renderer/components/media/backdrop-context'
 import { Dialog, DialogContent } from '@renderer/components/ui/dialog'
 import { Button } from '@renderer/components/ui/button'
+import { HelpTip } from '@renderer/components/ui/help-tip'
 import { Tooltip } from '@renderer/components/ui/popover'
 import {
   CLEARABLE_STATUSES,
@@ -164,7 +165,7 @@ export function QueuePage(): React.JSX.Element {
                     aria-selected={filter === f}
                     onClick={() => setFilter(f)}
                     className={cn(
-                      'rounded-md px-1.5 py-1 whitespace-nowrap',
+                      'inline-flex min-h-9 items-center rounded-md px-2.5 py-1 whitespace-nowrap sm:min-h-0 sm:px-1.5 [@media(pointer:coarse)]:min-h-9',
                       filter === f
                         ? 'bg-accent font-medium text-foreground'
                         : 'text-muted-foreground hover:text-foreground'
@@ -186,20 +187,25 @@ export function QueuePage(): React.JSX.Element {
                 )
               })}
             </div>
-            <div className="flex gap-2">
-              <Tooltip content={t('queue.clearDoneHint')}>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8"
-                  disabled={clearableCount === 0 || clear.isPending}
-                  onClick={clearDone}
-                >
-                  <BrushCleaning aria-hidden />
-                  {t('queue.clearDone')}
-                </Button>
-              </Tooltip>
-              <Button variant="outline" size="sm" className="h-8" asChild>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1">
+                <Tooltip content={t('queue.clearDoneHint')}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 sm:h-8"
+                    disabled={clearableCount === 0 || clear.isPending}
+                    onClick={clearDone}
+                  >
+                    <BrushCleaning aria-hidden />
+                    {t('queue.clearDone')}
+                  </Button>
+                </Tooltip>
+                <HelpTip className="[@media(min-width:640px)_and_(hover:hover)]:hidden">
+                  {t('queue.clearDoneHint')}
+                </HelpTip>
+              </span>
+              <Button variant="outline" size="sm" className="h-9 sm:h-8" asChild>
                 <Link to="/translate">
                   <Plus />
                   {t('queue.new')}
@@ -264,11 +270,11 @@ export function QueuePage(): React.JSX.Element {
                             {/* One cell per column: a colspan would count the hidden ones. */}
                             {COLUMNS.map(([key, cls], i) =>
                               i === 0 ? (
-                                <td key={key} className="py-1 pr-3 pl-9">
+                                <td key={key} className="py-1 pr-3 pl-5 @sm:pl-9">
                                   <Button
                                     variant="ghost"
                                     size="sm"
-                                    className="h-7 px-2 text-xs text-muted-foreground"
+                                    className="h-8 px-2 text-xs text-muted-foreground sm:h-7"
                                     onClick={() => choose(e.id, 'all')}
                                   >
                                     {t('queue.showAll', { count: e.jobs.length })}
@@ -310,7 +316,7 @@ export function QueuePage(): React.JSX.Element {
       <Dialog open={!!current && !wide} onOpenChange={(open) => !open && select(undefined)}>
         <DialogContent
           title={t('queue.detail')}
-          className="top-0 right-0 left-auto h-full max-h-none w-[min(28rem,100vw)] translate-x-0 translate-y-0 content-start rounded-none border-y-0 border-r-0"
+          className="top-0 right-0 left-auto h-dvh max-h-none w-[min(28rem,100vw)] translate-x-0 translate-y-0 content-start rounded-none border-y-0 border-r-0 pb-[max(1rem,env(safe-area-inset-bottom))]"
         >
           {detail}
         </DialogContent>

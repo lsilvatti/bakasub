@@ -350,6 +350,15 @@ describe('Translate several files', () => {
         .getAllByLabelText('Season')
         .map((e) => (e as HTMLInputElement).value)
     ).toEqual(['1', '1'])
+    expect(within(show).getByRole('combobox', { name: 'Merge with…' }).className).toContain(
+      'w-full'
+    )
+    expect(within(show).getByRole('combobox', { name: 'Merge with…' }).className).toContain(
+      'sm:w-44'
+    )
+    const moveSelect = within(show).getAllByRole('combobox', { name: 'Move to…' })[0]
+    expect(moveSelect.className).toContain('w-full')
+    expect(moveSelect.className).toContain('sm:w-36')
     await next()
 
     expect(await screen.findByRole('heading', { name: 'How to translate each title' })).toBeTruthy()

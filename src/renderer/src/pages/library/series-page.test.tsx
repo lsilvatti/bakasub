@@ -399,4 +399,33 @@ describe('SeriesPage', () => {
     expect(await screen.findByText('Series 0505')).toBeTruthy()
     expect(screen.queryByText('Series 0001')).toBeNull()
   })
+
+  it('uses responsive full-width search and aligned sort/filter controls on narrow viewports', async () => {
+    setup({
+      seriesResponse: () =>
+        ok({
+          targetLang: 'pt-BR',
+          items: [seriesItem({ id: 1, title: 'Frieren' })],
+          computing: false,
+          pendingCount: 0
+        })
+    })
+
+    const searchInput = await screen.findByRole('textbox', { name: 'Search by title' })
+    const searchWrapper = searchInput.parentElement!
+    expect(searchWrapper.className).toContain('w-full')
+    expect(searchWrapper.className).toContain('sm:min-w-[190px]')
+    expect(searchWrapper.className).toContain('sm:max-w-[340px]')
+    expect(searchWrapper.className).toContain('sm:flex-1')
+
+    const sortTrigger = screen.getByRole('combobox', { name: 'Sort by' })
+    const sortGroup = sortTrigger.parentElement!
+    expect(sortGroup.className).toContain('w-full')
+    expect(sortGroup.className).toContain('sm:ml-auto')
+    expect(sortGroup.className).toContain('sm:w-auto')
+
+    const incompleteBtn = screen.getByRole('button', { name: /Incomplete/ })
+    expect(incompleteBtn.className).toContain('h-9')
+    expect(incompleteBtn.className).toContain('sm:h-8')
+  })
 })

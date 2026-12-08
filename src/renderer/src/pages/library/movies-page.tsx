@@ -20,7 +20,7 @@ import { isMovieIncomplete, orderMovieSubtitles } from './movies-list'
 const MAX_VISIBLE_SUBTITLE_CHIPS = 4
 
 const GRID_COLUMNS =
-  'grid items-center gap-2.5 px-3 grid-cols-[minmax(140px,1.2fr)_110px] @xl:grid-cols-[minmax(140px,1.2fr)_minmax(84px,0.55fr)_minmax(108px,0.72fr)_minmax(180px,1.1fr)] @3xl:grid-cols-[minmax(150px,1.2fr)_minmax(68px,0.42fr)_minmax(96px,0.58fr)_minmax(120px,0.72fr)_minmax(220px,1.25fr)]'
+  'grid items-center gap-2.5 px-3 grid-cols-[minmax(0,1.2fr)_110px] @xl:grid-cols-[minmax(140px,1.2fr)_minmax(84px,0.55fr)_minmax(108px,0.72fr)_minmax(180px,1.1fr)] @3xl:grid-cols-[minmax(150px,1.2fr)_minmax(68px,0.42fr)_minmax(96px,0.58fr)_minmax(120px,0.72fr)_minmax(220px,1.25fr)]'
 
 function MovieCoverageCell({ coverage }: { coverage: MovieCoverage }): React.JSX.Element {
   const { t } = useTranslation()

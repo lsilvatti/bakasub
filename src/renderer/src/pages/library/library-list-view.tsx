@@ -90,7 +90,7 @@ export function LibraryStatePanel({
   actions?: React.ReactNode
 }): React.JSX.Element {
   return (
-    <div className="flex flex-1 flex-col items-start justify-center gap-2.5 px-6 py-8">
+    <div className="flex flex-1 flex-col items-start justify-center gap-2.5 px-4 py-6 sm:px-6 sm:py-8">
       <h2
         className={cn('text-[15px] font-semibold', error ? 'text-destructive' : 'text-foreground')}
       >
@@ -421,8 +421,8 @@ export function LibraryListView<TItem extends LibraryListItemBase>({
         className="@container flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border bg-card/92"
       >
         <div className="flex shrink-0 flex-col gap-2.5 border-b px-3 py-2.5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-baseline gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
               <h1 id={titleId} className="text-[15px] font-semibold text-foreground">
                 {title}
               </h1>
@@ -433,7 +433,7 @@ export function LibraryListView<TItem extends LibraryListItemBase>({
             <Button
               variant="outline"
               size="sm"
-              className="h-8"
+              className="h-9 sm:h-8"
               disabled={!integration.enabled || isRefreshing}
               onClick={onRefresh}
             >
@@ -444,7 +444,7 @@ export function LibraryListView<TItem extends LibraryListItemBase>({
 
           {showControls ? (
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-[190px] max-w-[340px] flex-1">
+              <div className="relative w-full sm:min-w-[190px] sm:max-w-[340px] sm:flex-1">
                 <Search
                   className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
                   aria-hidden
@@ -459,7 +459,7 @@ export function LibraryListView<TItem extends LibraryListItemBase>({
                   }}
                   placeholder={t('library.controls.searchPlaceholder')}
                   aria-label={t('library.controls.searchLabel')}
-                  className="h-8 pr-7 pl-8 text-[13px]"
+                  className="h-9 pr-9 pl-8 text-[13px] sm:h-8 sm:pr-7"
                 />
                 {search ? (
                   <button
@@ -470,7 +470,7 @@ export function LibraryListView<TItem extends LibraryListItemBase>({
                       resetScroll()
                       searchInputRef.current?.focus()
                     }}
-                    className="absolute top-1/2 right-1.5 inline-flex size-5 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+                    className="absolute top-1/2 right-1 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground sm:right-1.5 sm:size-5"
                   >
                     <X className="size-3" aria-hidden />
                   </button>
@@ -485,7 +485,7 @@ export function LibraryListView<TItem extends LibraryListItemBase>({
                 }}
               >
                 <SelectTrigger
-                  className="h-8 w-auto min-w-[156px] bg-background/60 px-2.5 text-xs"
+                  className="h-9 min-w-0 flex-1 bg-background/60 px-2.5 text-xs sm:h-8 sm:w-auto sm:min-w-[156px] sm:flex-none"
                   aria-label={t('library.controls.targetLangLabel')}
                 >
                   <SelectValue />
@@ -511,7 +511,7 @@ export function LibraryListView<TItem extends LibraryListItemBase>({
                   resetScroll()
                 }}
                 className={cn(
-                  'inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium whitespace-nowrap transition-colors',
+                  'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium whitespace-nowrap transition-colors sm:h-8 [@media(pointer:coarse)]:min-h-9',
                   onlyIncomplete
                     ? 'border-primary/45 bg-primary-soft text-primary'
                     : 'border-border bg-background/55 text-muted-foreground hover:bg-accent hover:text-foreground'
@@ -523,7 +523,7 @@ export function LibraryListView<TItem extends LibraryListItemBase>({
                 </span>
               </button>
 
-              <div className="ml-auto flex items-center gap-1">
+              <div className="flex w-full items-center gap-1 sm:ml-auto sm:w-auto">
                 <Select
                   value={sortBy}
                   onValueChange={(v) => {
@@ -532,7 +532,7 @@ export function LibraryListView<TItem extends LibraryListItemBase>({
                   }}
                 >
                   <SelectTrigger
-                    className="h-8 w-auto min-w-[120px] bg-background/60 px-2.5 text-xs"
+                    className="h-9 min-w-0 flex-1 bg-background/60 px-2.5 text-xs sm:h-8 sm:w-auto sm:min-w-[120px] sm:flex-none"
                     aria-label={t('library.controls.sortBy')}
                   >
                     <SelectValue />
@@ -546,7 +546,7 @@ export function LibraryListView<TItem extends LibraryListItemBase>({
                 <Button
                   variant="outline"
                   size="icon"
-                  className="size-8"
+                  className="size-9 sm:size-8"
                   aria-label={
                     sortDir === 'asc'
                       ? t('library.controls.sortAsc')
@@ -706,7 +706,7 @@ export function LibraryListView<TItem extends LibraryListItemBase>({
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center justify-between gap-3 border-t px-3 py-2 text-xs text-muted-foreground">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground">
               <span>{footerText}</span>
               {resolvedCount < items.length ? (
                 <span className="data">

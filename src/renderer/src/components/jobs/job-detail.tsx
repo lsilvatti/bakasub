@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { Job, JobMemoryMode } from '@shared/ipc-contract'
 import { Button } from '@renderer/components/ui/button'
+import { HelpTip } from '@renderer/components/ui/help-tip'
 import { Tooltip } from '@renderer/components/ui/popover'
 import {
   ACTIVE_STATUSES,
@@ -288,11 +289,16 @@ function JobActions({
         </Button>
       ) : null}
       {active ? (
-        <Tooltip content={t('jobs.cancelHint')}>
-          <Button variant="ghost" disabled={busy} onClick={() => onAct('cancel')}>
-            {t('jobs.cancel')}
-          </Button>
-        </Tooltip>
+        <span className="inline-flex items-center gap-1">
+          <Tooltip content={t('jobs.cancelHint')}>
+            <Button variant="ghost" disabled={busy} onClick={() => onAct('cancel')}>
+              {t('jobs.cancel')}
+            </Button>
+          </Tooltip>
+          <HelpTip className="[@media(min-width:640px)_and_(hover:hover)]:hidden">
+            {t('jobs.cancelHint')}
+          </HelpTip>
+        </span>
       ) : null}
       {isTerminal(job.status) && job.result?.outputs.length && !isWebApp() ? (
         <Button variant="outline" disabled={reveal.isPending} onClick={showFolder}>

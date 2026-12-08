@@ -1,6 +1,7 @@
 ---
 import iconUrl from '@resources/icon.svg?url'
 import GitHubIcon from './GitHubIcon.astro'
+import Icon from './Icon.astro'
 import { useTranslations, links, locales, localeInfo, localeHomePath, localePath, sitePath, type Locale } from '../i18n'
 
 interface Props {
@@ -17,81 +18,196 @@ const download = localePath(locale, 'download/')
 const isDownload = path === 'download/'
 ---
 
-<header class="sticky top-0 z-20 border-b border-border/60 bg-background/80 backdrop-blur-md">
-  <nav aria-label={t('nav.primary')} class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-    <a href={home} class="flex items-center gap-2.5 rounded-md font-semibold tracking-tight" aria-label={t('nav.home')}>
-      <img src={iconUrl} alt="" width="28" height="28" class="size-7" />
-      <span class="text-lg">Baka<span class="text-primary">Sub</span></span>
-    </a>
-    <div class="flex items-center gap-2">
-      {/* Plain links (no JS): each points to the home page of its locale. Codes are shown, endonyms announced. */}
-      <ul class="flex items-center rounded-md border border-border p-0.5 text-xs font-medium" aria-label={t('nav.language')}>
-        {
-          locales.map((code) => {
-            const info = localeInfo[code]
-            const current = code === locale
-            return (
-              <li>
-                <a
-                  href={localePath(code, path)}
-                  hreflang={info.tag}
-                  lang={info.tag}
-                  aria-label={info.name}
-                  aria-current={current ? 'page' : undefined}
-                  class:list={[
-                    'inline-flex h-7 min-w-9 items-center justify-center rounded-sm px-2 font-mono tracking-wider transition-colors',
-                    current ? 'bg-primary-soft text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                  ]}
-                >
-                  {info.short}
-                </a>
-              </li>
-            )
-          })
-        }
-      </ul>
-      {/* Hidden on phones: the app is desktop only, and the bar has no room for it there. */}
+<header class="sticky top-0 z-20 border-b border-border/60 bg-background/80 backdrop-blur-md" data-site-nav>
+  <nav aria-label={t('nav.primary')} class="relative">
+    <div class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
       <a
-        href={download}
-        aria-current={isDownload ? 'page' : undefined}
-        class:list={[
-          'hidden h-9 items-center rounded-md px-3 text-sm transition-colors sm:inline-flex',
-          isDownload
-            ? 'bg-primary-soft text-primary font-medium'
-            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-        ]}
+        href={home}
+        class="flex min-h-11 shrink-0 items-center gap-2.5 rounded-md font-semibold tracking-tight"
+        aria-label={t('nav.home')}
       >
-        {t('nav.download')}
+        <img src={iconUrl} alt="" width="28" height="28" class="size-7 shrink-0" />
+        <span class="text-lg">Baka<span class="text-primary">Sub</span></span>
       </a>
-      <a
-        href={docker}
-        aria-current={isDocker ? 'page' : undefined}
-        class:list={[
-          'inline-flex h-9 items-center rounded-md px-3 text-sm transition-colors',
-          isDocker
-            ? 'bg-primary-soft text-primary font-medium'
-            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-        ]}
-        aria-label={t('nav.dockerLabel')}
-      >
-        {t('nav.docker')}
-      </a>
-      <a
-        href={docs}
-        hreflang="en"
-        class="inline-flex h-9 items-center rounded-md px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-        aria-label={t('nav.docsLabel')}
-      >
-        {t('nav.docs')}
-      </a>
-      <a
-        href={links.repo}
-        class="inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-        aria-label={t('nav.githubLabel')}
-      >
-        <GitHubIcon class="size-4" />
-        <span class="hidden sm:inline">{t('nav.github')}</span>
-      </a>
+      <div class="flex shrink-0 items-center gap-2">
+        {/* Plain links (no JS): each points to the matching page of its locale. Codes are shown, endonyms announced. */}
+        <ul
+          class="flex h-9 items-center rounded-md border border-border p-0.5 text-xs font-medium"
+          aria-label={t('nav.language')}
+        >
+          {
+            locales.map((code) => {
+              const info = localeInfo[code]
+              const current = code === locale
+              return (
+                <li class="h-full">
+                  <a
+                    href={localePath(code, path)}
+                    hreflang={info.tag}
+                    lang={info.tag}
+                    aria-label={info.name}
+                    aria-current={current ? 'page' : undefined}
+                    class:list={[
+                      'inline-flex h-full min-w-9 items-center justify-center rounded-sm px-2.5 font-mono tracking-wider transition-colors sm:px-2',
+                      current ? 'bg-primary-soft text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                    ]}
+                  >
+                    {info.short}
+                  </a>
+                </li>
+              )
+            })
+          }
+        </ul>
+        <div class="hidden items-center gap-2 sm:flex">
+          <a
+            href={download}
+            aria-current={isDownload ? 'page' : undefined}
+            class:list={[
+              'inline-flex h-9 items-center rounded-md px-3 text-sm transition-colors',
+              isDownload
+                ? 'bg-primary-soft text-primary font-medium'
+                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+            ]}
+          >
+            {t('nav.download')}
+          </a>
+          <a
+            href={docker}
+            aria-current={isDocker ? 'page' : undefined}
+            class:list={[
+              'inline-flex h-9 items-center rounded-md px-3 text-sm transition-colors',
+              isDocker
+                ? 'bg-primary-soft text-primary font-medium'
+                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+            ]}
+            aria-label={t('nav.dockerLabel')}
+          >
+            {t('nav.docker')}
+          </a>
+          <a
+            href={docs}
+            hreflang="en"
+            class="inline-flex h-9 items-center rounded-md px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            aria-label={t('nav.docsLabel')}
+          >
+            {t('nav.docs')}
+          </a>
+          <a
+            href={links.repo}
+            class="inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            aria-label={t('nav.githubLabel')}
+          >
+            <GitHubIcon class="size-4" />
+            <span>{t('nav.github')}</span>
+          </a>
+        </div>
+        <button
+          type="button"
+          class="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:hidden"
+          aria-expanded="false"
+          aria-controls="mobile-nav"
+          aria-label={t('nav.menuOpen')}
+          title={t('nav.menuOpen')}
+          data-menu-toggle
+          data-label-open={t('nav.menuOpen')}
+          data-label-close={t('nav.menuClose')}
+        >
+          <span data-icon-open><Icon name="menu" class="size-5" /></span>
+          <span class="hidden" data-icon-close><Icon name="close" class="size-5" /></span>
+        </button>
+      </div>
+    </div>
+    <div
+      id="mobile-nav"
+      hidden
+      data-mobile-nav
+      class="mobile-nav-panel absolute inset-x-0 top-full border-b border-border bg-card/95 backdrop-blur-md sm:hidden"
+    >
+      <div class="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-3">
+        <a
+          href={download}
+          aria-current={isDownload ? 'page' : undefined}
+          class:list={[
+            'flex min-h-11 w-full items-center rounded-md px-3 text-sm transition-colors',
+            isDownload
+              ? 'bg-primary-soft text-primary font-medium'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+          ]}
+        >
+          {t('nav.download')}
+        </a>
+        <a
+          href={docker}
+          aria-current={isDocker ? 'page' : undefined}
+          class:list={[
+            'flex min-h-11 w-full items-center rounded-md px-3 text-sm transition-colors',
+            isDocker
+              ? 'bg-primary-soft text-primary font-medium'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+          ]}
+          aria-label={t('nav.dockerLabel')}
+        >
+          {t('nav.docker')}
+        </a>
+        <a
+          href={docs}
+          hreflang="en"
+          class="flex min-h-11 w-full items-center rounded-md px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          aria-label={t('nav.docsLabel')}
+        >
+          {t('nav.docs')}
+        </a>
+        <a
+          href={links.repo}
+          class="flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          aria-label={t('nav.githubLabel')}
+        >
+          <GitHubIcon class="size-4 shrink-0" />
+          <span>{t('nav.github')}</span>
+        </a>
+      </div>
     </div>
   </nav>
 </header>
+
+<script>
+  const header = document.querySelector<HTMLElement>('[data-site-nav]')
+  const button = header?.querySelector<HTMLButtonElement>('[data-menu-toggle]')
+  const panel = header?.querySelector<HTMLElement>('[data-mobile-nav]')
+  const openIcon = button?.querySelector<HTMLElement>('[data-icon-open]')
+  const closeIcon = button?.querySelector<HTMLElement>('[data-icon-close]')
+
+  if (header && button && panel) {
+    const labelOpen = button.dataset.labelOpen ?? 'Open menu'
+    const labelClose = button.dataset.labelClose ?? 'Close menu'
+
+    const setOpen = (open: boolean, returnFocus = false): void => {
+      button.setAttribute('aria-expanded', String(open))
+      button.setAttribute('aria-label', open ? labelClose : labelOpen)
+      button.title = open ? labelClose : labelOpen
+      panel.hidden = !open
+      openIcon?.classList.toggle('hidden', open)
+      closeIcon?.classList.toggle('hidden', !open)
+      if (!open && returnFocus) button.focus()
+    }
+
+    button.addEventListener('click', () => setOpen(panel.hidden))
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !panel.hidden) setOpen(false, true)
+    })
+
+    document.addEventListener('click', (e) => {
+      if (!panel.hidden && e.target instanceof Node && !header.contains(e.target)) setOpen(false)
+    })
+
+    panel.addEventListener('click', (e) => {
+      if (e.target instanceof Element && e.target.closest('a')) setOpen(false)
+    })
+
+    window.matchMedia('(min-width: 640px)').addEventListener('change', (e) => {
+      if (e.matches && !panel.hidden) setOpen(false)
+    })
+  }
+</script>

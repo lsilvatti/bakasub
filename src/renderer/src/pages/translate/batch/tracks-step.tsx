@@ -47,7 +47,7 @@ export function TracksStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
             <label className="flex flex-wrap items-center gap-2 text-sm">
               <span className="text-muted-foreground">{t('batch.tracks.workTrack')}</span>
               <Select value={sig ?? ''} onValueChange={(s) => ctx.edit(trackEdits(rows, s))}>
-                <SelectTrigger className="h-8 w-96 max-w-full text-xs">
+                <SelectTrigger className="h-8 w-full max-w-full text-xs sm:w-96">
                   <SelectValue placeholder={t('batch.tracks.pick')} />
                 </SelectTrigger>
                 <SelectContent>

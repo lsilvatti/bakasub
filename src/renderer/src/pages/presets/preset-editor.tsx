@@ -112,7 +112,7 @@ export function PresetEditor({
           </span>
         ) : null}
         {preset ? (
-          <span className="ml-auto flex gap-1">
+          <span className="ml-auto flex flex-wrap gap-1">
             <ExportButton id={preset.id} />
             <Button type="button" size="sm" disabled={duplicate.isPending} onClick={duplicateIt}>
               <Copy aria-hidden />
@@ -212,7 +212,7 @@ export function PresetEditor({
         onChange={(glossary) => set({ glossary })}
       />
 
-      <div className="flex items-center justify-end gap-2 border-t pt-4">
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
         {dirty ? (
           <span className="mr-auto text-xs text-warning">{t('presets.unsaved')}</span>
         ) : null}

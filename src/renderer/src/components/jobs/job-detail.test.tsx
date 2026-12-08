@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@renderer/i18n'
 import type { Job, JobStatus, PreflightEstimate } from '@shared/ipc-contract'
 import { JobDetail } from './job-detail'
+import { SubtitleStill } from './subtitle-still'
 
 const state = vi.hoisted(() => ({
   job: undefined as Job | undefined,
@@ -368,5 +369,36 @@ describe('JobDetail reveal in folder', () => {
     state.job = job('running', { result: { outputs: ['/x.mkv'], warnings: [] } })
     render(<JobDetail id="j1" />)
     expect(screen.queryByRole('button', { name: 'Show in folder' })).toBeNull()
+  })
+
+  it('exposes the cancel billing hint via tap popover without cancelling the job', async () => {
+    state.job = job('running')
+    render(<JobDetail id="j1" />)
+    const help = screen.getByRole('button', { name: 'What is this?' })
+    await userEvent.click(help)
+    expect(action.mutate).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog').textContent).toContain('keep generating')
+  })
+})
+
+describe('SubtitleStill', () => {
+  it('uses min-h-28 so long wrapped dialogue lines are never clipped', () => {
+    render(
+      <SubtitleStill
+        sample={[
+          {
+            cueId: 1,
+            line: 1,
+            startMs: 12_000,
+            parts: [
+              { kind: 'text', text: 'A long line that wraps over multiple rows on narrow phones.' }
+            ]
+          }
+        ]}
+      />
+    )
+    const figure = screen.getByRole('figure', { name: 'A line from your file' })
+    expect(figure.className).toContain('min-h-28')
+    expect(figure.className).not.toMatch(/(^|\s)h-28(\s|$)/)
   })
 })

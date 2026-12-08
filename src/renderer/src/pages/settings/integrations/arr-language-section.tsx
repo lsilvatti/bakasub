@@ -102,7 +102,7 @@ export function ArrLanguageSection({
           >
             <SelectTrigger
               id={defaultLangId}
-              className="w-56"
+              className="w-full sm:w-56"
               aria-label={t('settings.integrations.arr.defaultTargetLang')}
               aria-invalid={draft.showValidation && draft.defaultLangInvalid ? true : undefined}
             >

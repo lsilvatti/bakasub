@@ -121,6 +121,45 @@ describe('VolumeBrowser', () => {
     expect(await result).toBe('/media')
   })
 
+  it('single-file mode selects on one tap and highlights Choose without needing double-click', async () => {
+    mount()
+    const result = ask({ mode: 'files', kind: 'media', multiple: false })
+    await screen.findByRole('dialog')
+    const openMedia = screen.queryByRole('button', { name: 'Open /media' })
+    if (openMedia) fireEvent.click(openMedia)
+    const ep = await screen.findByRole('button', { name: /ep01\.mkv/ })
+    expect(ep.className).toContain('min-h-11')
+    const choose = screen.getByRole('button', { name: 'Choose' }) as HTMLButtonElement
+    expect(choose.disabled).toBe(true)
+    expect(choose.dataset.highlighted).toBeUndefined()
+
+    fireEvent.click(ep)
+    expect(ep.getAttribute('aria-pressed')).toBe('true')
+    expect(choose.disabled).toBe(false)
+    expect(choose.dataset.highlighted).toBe('true')
+
+    fireEvent.click(choose)
+    expect(await result).toEqual(['/media/ep01.mkv'])
+  })
+
+  it('keeps the footer outside the scroll: only the listing scrolls inside the dialog', async () => {
+    mount()
+    const result = ask({ mode: 'files', kind: 'media', multiple: false })
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.className).toContain('flex-col')
+    expect(dialog.className).toContain('overflow-hidden')
+    expect(dialog.className).not.toContain('overflow-y-auto')
+    const listing = screen.getByTestId('volume-listing')
+    expect(listing.className).toContain('min-h-0')
+    expect(listing.className).toContain('flex-1')
+    expect(listing.className).toContain('overflow-y-auto')
+    const footer = screen.getByRole('button', { name: 'Choose' }).parentElement!
+    expect(listing.contains(footer)).toBe(false)
+    expect(footer.className).toContain('shrink-0')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(await result).toBeNull()
+  })
+
   it('speaks Portuguese', async () => {
     await act(() => i18n.changeLanguage('pt-BR'))
     mount()

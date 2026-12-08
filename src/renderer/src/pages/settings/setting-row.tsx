@@ -31,7 +31,7 @@ export function SettingRow({
         align === 'start' ? 'sm:items-start' : 'sm:items-center'
       )}
     >
-      <div className="grid gap-0.5">
+      <div className="grid min-w-0 gap-0.5">
         <span className="flex items-center gap-1.5">
           <label htmlFor={htmlFor} className="text-sm font-medium">
             {label}
@@ -42,7 +42,7 @@ export function SettingRow({
           <p className="max-w-[60ch] text-xs text-muted-foreground">{description}</p>
         ) : null}
       </div>
-      <div className="sm:justify-self-end">{children}</div>
+      <div className="min-w-0 sm:justify-self-end">{children}</div>
     </div>
   )
 }

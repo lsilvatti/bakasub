@@ -58,12 +58,14 @@ export function LibraryDetailSkeleton({
         <div className="h-7 w-32 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
         <div className="h-7 w-24 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
       </div>
-      <section className="flex items-start gap-4 rounded-md border bg-card/92 p-5 backdrop-blur-md">
-        <div className="aspect-[2/3] w-20 shrink-0 animate-pulse rounded-md bg-muted motion-reduce:animate-none sm:w-24 md:w-28" />
-        <div className="grid flex-1 gap-2.5">
-          <div className="h-6 w-60 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
-          <div className="h-4 w-44 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
-          <div className="h-4 w-72 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
+      <section className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3.5 gap-y-3 rounded-md border bg-card/92 p-3.5 backdrop-blur-md sm:grid-rows-[auto_1fr] sm:gap-x-5 sm:gap-y-2.5 sm:p-5">
+        <div className="aspect-[2/3] w-[76px] shrink-0 animate-pulse rounded-md bg-muted motion-reduce:animate-none sm:row-span-2 sm:w-24 md:w-28" />
+        <div className="grid min-w-0 gap-2">
+          <div className="h-6 w-60 max-w-full animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
+          <div className="h-4 w-44 max-w-full animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
+        </div>
+        <div className="col-span-2 grid min-w-0 gap-2.5 sm:col-span-1 sm:col-start-2">
+          <div className="h-4 w-72 max-w-full animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
           <div className="h-3.5 w-full animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
           <div className="h-3.5 w-4/5 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
         </div>
@@ -168,10 +170,12 @@ export function LibraryDetailHeader({
   path: string | null
 }): React.JSX.Element {
   return (
-    <section className="flex items-start gap-4 rounded-md border bg-card/92 p-4 backdrop-blur-md sm:gap-5 sm:p-5">
-      <LibraryMediaPoster posterUrl={posterUrl} title={title} fallbackIcon={fallbackIcon} />
+    <section className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3.5 gap-y-3 rounded-md border bg-card/92 p-3.5 backdrop-blur-md sm:grid-rows-[auto_1fr] sm:gap-x-5 sm:gap-y-2.5 sm:p-5">
+      <div className="sm:row-span-2">
+        <LibraryMediaPoster posterUrl={posterUrl} title={title} fallbackIcon={fallbackIcon} />
+      </div>
 
-      <div className="grid min-w-0 flex-1 gap-2.5">
+      <div className="grid min-w-0 gap-2">
         <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
           <h1 className="text-lg leading-tight font-semibold text-foreground sm:text-xl">
             {title}
@@ -185,7 +189,9 @@ export function LibraryDetailHeader({
             {meta}
           </div>
         ) : null}
+      </div>
 
+      <div className="col-span-2 grid min-w-0 gap-2.5 sm:col-span-1 sm:col-start-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5">{coverage}</div>
 
         {warnings}
@@ -258,7 +264,7 @@ export function LibrarySubtitleTagButton({
       title={titleText}
       onClick={() => onClick(sub, tagKey)}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap transition-colors disabled:opacity-55',
+        'inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors disabled:opacity-55 sm:min-h-0 sm:px-2 sm:py-0.5 [@media(pointer:coarse)]:min-h-9',
         isProbing ? 'disabled:opacity-100' : 'disabled:cursor-not-allowed',
         toneClass
       )}

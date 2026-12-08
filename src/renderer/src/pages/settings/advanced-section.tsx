@@ -63,7 +63,7 @@ export function AdvancedSection(): React.JSX.Element {
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-start gap-3">
-        <p className="max-w-[65ch] flex-1 text-sm text-muted-foreground">
+        <p className="min-w-[min(100%,16rem)] max-w-[65ch] flex-1 text-sm text-muted-foreground">
           {t('settings.advanced.body')}
         </p>
         <GuideDialog id="openrouter-limits" label={t('guides.openrouter-limits')} />
@@ -249,7 +249,7 @@ function FreeSettings(): React.JSX.Element {
           description={t('settings.advanced.freeTierHint')}
         >
           <Select value={tier ?? 'auto'} onValueChange={(v) => setTier(v as FreeTierSetting)}>
-            <SelectTrigger className="w-56" aria-label={t('settings.advanced.freeTier')}>
+            <SelectTrigger className="w-full sm:w-56" aria-label={t('settings.advanced.freeTier')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

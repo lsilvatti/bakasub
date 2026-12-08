@@ -157,9 +157,10 @@ describe('Setup, two screens', () => {
       true
     )
     // Only two screens: the key and the defaults.
-    expect(
-      within(screen.getByRole('list', { name: 'Setup assistant' })).getAllByRole('listitem')
-    ).toHaveLength(2)
+    const stepList = screen.getByRole('list', { name: 'Setup assistant' })
+    expect(within(stepList).getAllByRole('listitem')).toHaveLength(2)
+    expect(stepList.className).toContain('flex')
+    expect(stepList.className).toContain('md:grid')
   })
 
   it('a rejected key shows why; a valid key unlocks the defaults', async () => {

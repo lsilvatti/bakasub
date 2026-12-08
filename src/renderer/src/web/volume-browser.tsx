@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react'
-import { ArrowUp, ChevronRight, FileText, FileVideo, Folder, HardDrive } from 'lucide-react'
+import { ArrowUp, Check, ChevronRight, FileText, FileVideo, Folder, HardDrive } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { sourceKindOf } from '@shared/file-types'
 import type { VolumeEntry, VolumeShow } from '@shared/web-api'
@@ -74,6 +74,10 @@ export function VolumeBrowser({
   // Outputs are saved next to the source: a read-only folder would only fail later, at the job.
   const readOnly = data?.path != null && !data.writable
   const canChoose = request.mode === 'files' ? selected.length > 0 : data?.path != null
+  const singleFileSelected = request.mode === 'files' && !multiple && selected.length === 1
+  const selectedFileName = singleFileSelected
+    ? (data?.entries.find((e) => e.path === selected[0])?.name ?? null)
+    : null
   const choose = (): void => {
     if (!canChoose) return
     finish(request.mode === 'files' ? selected : data!.path)
@@ -84,9 +88,14 @@ export function VolumeBrowser({
       <DialogContent
         title={title}
         description={t('volumes.body')}
-        className="w-[min(48rem,calc(100vw-2rem))] grid-cols-[minmax(0,1fr)]"
+        // A column held inside the dialog's max height: only the listing scrolls, so the footer
+        // (Cancel / Choose) stays in view on short screens instead of a nested double scroll.
+        className="flex w-[min(48rem,calc(100vw-2rem))] flex-col overflow-hidden"
       >
-        <nav aria-label={t('volumes.roots')} className="flex flex-wrap items-center gap-0.5">
+        <nav
+          aria-label={t('volumes.roots')}
+          className="flex shrink-0 flex-wrap items-center gap-0.5"
+        >
           <Button
             variant="ghost"
             size="sm"
@@ -115,7 +124,10 @@ export function VolumeBrowser({
             : null}
         </nav>
 
-        <div className="max-h-[50vh] min-h-48 overflow-y-auto border-y">
+        <div
+          data-testid="volume-listing"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-y sm:max-h-[50dvh]"
+        >
           {listing.isPending ? (
             <p role="status" className="px-2 py-3 text-sm text-muted-foreground">
               {t('volumes.loading')}
@@ -126,23 +138,20 @@ export function VolumeBrowser({
             </p>
           ) : (
             <table className="w-full table-fixed text-sm">
-              <colgroup>
-                <col />
-                <col className="w-24" />
-              </colgroup>
               <thead className="sr-only">
                 <tr>
-                  <th scope="col">{t('volumes.name')}</th>
-                  <th scope="col">{t('volumes.size')}</th>
+                  <th scope="col">
+                    {t('volumes.name')} · {t('volumes.size')}
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {data!.path !== null ? (
                   <tr>
-                    <td colSpan={2}>
+                    <td>
                       <button
                         type="button"
-                        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-muted-foreground hover:bg-accent hover:text-foreground"
+                        className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-muted-foreground hover:bg-accent hover:text-foreground sm:min-h-0"
                         onClick={() => go(data!.parent)}
                       >
                         <ArrowUp aria-hidden className="size-4" />
@@ -153,8 +162,8 @@ export function VolumeBrowser({
                 ) : null}
                 {multiple && files.length > 1 ? (
                   <tr>
-                    <td colSpan={2} className="px-2 py-1.5">
-                      <label className="flex items-center gap-2 text-muted-foreground">
+                    <td className="px-2 py-1.5">
+                      <label className="flex min-h-11 items-center gap-2 text-muted-foreground sm:min-h-0">
                         <Checkbox
                           checked={allSelected}
                           onCheckedChange={(v) =>
@@ -197,18 +206,36 @@ export function VolumeBrowser({
           ) : null}
         </div>
 
-        <DialogFooter className="flex-wrap items-center">
-          <p className={cn('mr-auto text-sm', readOnly ? 'text-warning' : 'text-muted-foreground')}>
-            {readOnly
-              ? t('volumes.readOnly')
-              : multiple && selected.length
-                ? t('volumes.selected', { count: selected.length })
-                : null}
+        <DialogFooter className="shrink-0 flex-wrap items-center">
+          <p
+            className={cn(
+              'mr-auto min-w-0 max-w-full text-sm',
+              readOnly ? 'text-warning' : 'text-muted-foreground'
+            )}
+          >
+            {readOnly ? (
+              t('volumes.readOnly')
+            ) : multiple && selected.length ? (
+              t('volumes.selected', { count: selected.length })
+            ) : selectedFileName ? (
+              <span className="data block truncate text-xs text-foreground sm:hidden">
+                {selectedFileName}
+              </span>
+            ) : null}
           </p>
           <Button variant="ghost" onClick={() => finish(null)}>
             {t('volumes.cancel')}
           </Button>
-          <Button variant="default" disabled={!canChoose} onClick={choose}>
+          <Button
+            variant="default"
+            disabled={!canChoose}
+            data-highlighted={singleFileSelected || undefined}
+            className={cn(
+              singleFileSelected &&
+                'ring-2 ring-primary/60 ring-offset-2 ring-offset-card sm:ring-0 sm:ring-offset-0'
+            )}
+            onClick={choose}
+          >
             {request.mode !== 'files'
               ? t('volumes.chooseFolder')
               : multiple
@@ -239,13 +266,14 @@ function EntryRow({
   onChoose: () => void
 }): React.JSX.Element {
   const { t } = useTranslation()
-  const rowClass = 'flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left'
+  const rowClass =
+    'flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left sm:min-h-0'
   const name = <FileName text={entry.name} className="data min-w-0" />
 
   if (entry.kind === 'folder')
     return (
       <tr>
-        <td colSpan={2}>
+        <td>
           <button
             type="button"
             className={cn(rowClass, 'hover:bg-accent')}
@@ -260,14 +288,24 @@ function EntryRow({
     )
 
   const Icon = sourceKindOf(entry.name) === 'video' ? FileVideo : FileText
+  const details = (
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+      {name}
+      {size ? (
+        <span className="data shrink-0 text-xs whitespace-nowrap text-muted-foreground sm:w-20 sm:text-right">
+          {size}
+        </span>
+      ) : null}
+    </span>
+  )
   return (
-    <tr className={cn(selected && 'bg-primary-soft/40')}>
+    <tr className={cn(selected && 'bg-primary-soft/50')}>
       <td>
         {multiple ? (
           <label className={cn(rowClass, 'cursor-pointer hover:bg-accent')}>
             <Checkbox checked={selected} onCheckedChange={onToggle} />
             <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-            {name}
+            {details}
           </label>
         ) : (
           <button
@@ -278,12 +316,12 @@ function EntryRow({
             onDoubleClick={onChoose}
           >
             <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-            {name}
+            {details}
+            {selected ? (
+              <Check aria-hidden className="size-4 shrink-0 text-primary sm:hidden" />
+            ) : null}
           </button>
         )}
-      </td>
-      <td className="data px-2 text-right text-xs whitespace-nowrap text-muted-foreground">
-        {size}
       </td>
     </tr>
   )

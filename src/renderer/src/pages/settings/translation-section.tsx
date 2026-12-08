@@ -48,7 +48,10 @@ export function TranslationSection(): React.JSX.Element {
             description={t('settings.translation.defaultPresetHint')}
           >
             <Select value={preset ?? ''} onValueChange={setPreset}>
-              <SelectTrigger className="w-56" aria-label={t('settings.translation.defaultPreset')}>
+              <SelectTrigger
+                className="w-full sm:w-56"
+                aria-label={t('settings.translation.defaultPreset')}
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

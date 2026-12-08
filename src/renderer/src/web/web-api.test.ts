@@ -246,6 +246,75 @@ describe('createWebApi', () => {
     expect(close).toHaveBeenCalledTimes(1)
   })
 
+  it('reopens the event stream after sign-out and re-attaches surviving channels', () => {
+    let signOut: () => void = () => {}
+    const sources: { handlers: Map<string, (e: MessageEvent) => void>; close: () => void }[] = []
+    const eventSource = vi.fn(() => {
+      const handlers = new Map<string, (e: MessageEvent) => void>()
+      const close = vi.fn()
+      sources.push({ handlers, close })
+      return {
+        addEventListener: (name: string, h: (e: MessageEvent) => void) => handlers.set(name, h),
+        close
+      } as unknown as EventSource
+    })
+    const bridge = new PickBridge()
+    const api = createWebApi({
+      fetch: vi.fn() as unknown as typeof globalThis.fetch,
+      eventSource,
+      pick: (r) => bridge.request(r),
+      openWindow: vi.fn(),
+      download: vi.fn(),
+      onSignOut: (fn) => {
+        signOut = fn
+      }
+    })
+    const fire = (channel: string, payload: unknown): void =>
+      sources.at(-1)!.handlers.get(channel)?.({ data: JSON.stringify(payload) } as MessageEvent)
+
+    const survivor = vi.fn()
+    const offJobs = api.events.on('jobs:progress', vi.fn())
+    api.events.on('logs:entry', survivor)
+    offJobs()
+    signOut()
+    expect(sources[0]!.close).toHaveBeenCalledTimes(1)
+
+    const jobs = vi.fn()
+    api.events.on('jobs:progress', jobs)
+    expect(eventSource).toHaveBeenCalledTimes(2)
+    fire('jobs:progress', { id: 'j1' })
+    fire('logs:entry', { msg: 'ready' })
+    expect(jobs).toHaveBeenCalledWith({ id: 'j1' })
+    expect(survivor).toHaveBeenCalledWith({ msg: 'ready' })
+    expect(survivor).toHaveBeenCalledTimes(1)
+  })
+
+  it('reopens the event stream after a 401 when a channel subscribes again', async () => {
+    const fetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ ok: false, error: { code: 'UNAUTHORIZED', message: 'nope' } }),
+          { status: 401 }
+        )
+    ) as unknown as typeof globalThis.fetch
+    const eventSource = vi.fn(
+      () => ({ addEventListener: vi.fn(), close: vi.fn() }) as unknown as EventSource
+    )
+    const bridge = new PickBridge()
+    const api = createWebApi({
+      fetch,
+      eventSource,
+      pick: (r) => bridge.request(r),
+      openWindow: vi.fn(),
+      download: vi.fn()
+    })
+    const off = api.events.on('library:coverage-updated', vi.fn())
+    await api.jobs.list()
+    off()
+    api.events.on('library:coverage-updated', vi.fn())
+    expect(eventSource).toHaveBeenCalledTimes(2)
+  })
+
   it('downloads exported logs via GET /api/logs/export', async () => {
     const { api, calls, download } = setup(
       () =>

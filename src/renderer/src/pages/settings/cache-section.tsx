@@ -36,7 +36,7 @@ export function CacheSection(): React.JSX.Element {
     <div className="grid gap-4">
       <p className="max-w-[65ch] text-sm text-muted-foreground">{t('settings.cache.body')}</p>
       <div className="flex items-center gap-4 border-y py-3">
-        <Database aria-hidden className="size-6 text-violet" />
+        <Database aria-hidden className="size-6 shrink-0 text-violet" />
         {stats ? (
           stats.rows === 0 ? (
             <p className="text-sm">{t('settings.cache.empty')}</p>
@@ -59,7 +59,7 @@ export function CacheSection(): React.JSX.Element {
           value={String(scope)}
           onValueChange={(v) => setScope(v === 'all' ? 'all' : (Number(v) as MemoryPruneScope))}
         >
-          <SelectTrigger className="w-48" aria-label={t('settings.cache.prune')}>
+          <SelectTrigger className="w-full sm:w-48" aria-label={t('settings.cache.prune')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

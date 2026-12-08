@@ -158,4 +158,22 @@ describe('MediaPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Check and save' }))
     expect(await screen.findByText('An elf mage outlives her party.')).toBeTruthy()
   })
+
+  it('places compact poster + title search on top and full-width details below on narrow screens', async () => {
+    setup(identified())
+    const synopsis = await screen.findByText('An elf mage outlives her party.')
+    const section = synopsis.closest('section')!
+    const grid = section.querySelector('div.grid')!
+    expect(grid.className).toContain('grid-cols-[4rem_minmax(0,1fr)]')
+    expect(grid.className).toContain('sm:grid-cols-[7rem_minmax(0,1fr)]')
+
+    const posterWrapper = section.querySelector('img')!.parentElement!
+    expect(posterWrapper.className).toContain('w-16')
+    expect(posterWrapper.className).toContain('sm:row-span-2')
+    expect(posterWrapper.className).toContain('sm:w-28')
+
+    const detailsColumn = synopsis.closest('[class*="col-span-2"]')!
+    expect(detailsColumn.className).toContain('sm:col-span-1')
+    expect(detailsColumn.className).toContain('sm:col-start-2')
+  })
 })

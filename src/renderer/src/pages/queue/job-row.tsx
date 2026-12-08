@@ -87,7 +87,7 @@ export const JobRow = memo(function JobRow({
       <td
         className={cn(
           'min-w-0 overflow-hidden py-1 pr-3',
-          nested ? (compact ? 'pl-7' : 'pl-9') : 'pl-3'
+          nested ? (compact ? 'pl-5 @sm:pl-7' : 'pl-5 @sm:pl-9') : 'pl-3'
         )}
       >
         <button
@@ -126,15 +126,15 @@ export const JobRow = memo(function JobRow({
       </td>
       <td className="overflow-hidden px-2 py-1">
         <div className="grid min-w-0 gap-1">
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <StatusPill status={status} />
             {running && job.progress.waiting ? (
-              <WaitLabel waiting={job.progress.waiting} className="flex-1" />
+              <WaitLabel waiting={job.progress.waiting} className="w-full @lg:w-auto @lg:flex-1" />
             ) : null}
             {job.status === 'awaiting-confirmation' && !compact ? (
               <Button
                 size="sm"
-                className="h-6 px-2"
+                className="hidden h-6 px-2 sm:h-6 @lg:inline-flex"
                 onClick={(e) => {
                   e.stopPropagation()
                   onSelect(job.id)

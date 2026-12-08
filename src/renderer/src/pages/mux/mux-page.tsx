@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { unwrap } from '@renderer/lib/ipc'
 import { isMp4 } from '@shared/file-types'
 import { FileDrop } from '@renderer/components/files/file-drop'
+import { MiddleTruncate } from '@renderer/components/common/middle-truncate'
 import { JobDetail } from '@renderer/components/jobs/job-detail'
 import { Mp4Notice } from '@renderer/components/media/mp4-notice'
 import { DropOriginalNote, NamePreview } from '@renderer/components/output/output-parts'
@@ -71,9 +72,9 @@ export function MuxPage({ onSwitchMode }: { onSwitchMode?: () => void } = {}): R
 
   if (jobId)
     return (
-      <div className="mx-auto grid max-w-3xl gap-5 px-6 py-7">
+      <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-5 px-3 py-4 sm:px-6 sm:py-7">
         <h1 className="text-xl font-semibold tracking-tight">{t('pages.mux.title')}</h1>
-        <section className="rounded-md border bg-card/92 p-5">
+        <section className="rounded-md border bg-card/92 p-3.5 sm:p-5">
           <JobDetail
             id={jobId}
             showQueueLink
@@ -88,29 +89,32 @@ export function MuxPage({ onSwitchMode }: { onSwitchMode?: () => void } = {}): R
     )
 
   return (
-    <div className="mx-auto grid max-w-3xl gap-5 px-6 py-7">
+    <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-5 px-3 py-4 sm:px-6 sm:py-7">
       <div className="grid gap-1">
         <h1 className="text-xl font-semibold tracking-tight">{t('pages.mux.title')}</h1>
         <p className="text-sm text-muted-foreground">{t('muxPage.body')}</p>
       </div>
-      <section className="grid gap-5 rounded-md border bg-card/92 p-5">
-        <div className="grid gap-2">
+      <section className="grid grid-cols-[minmax(0,1fr)] gap-5 rounded-md border bg-card/92 p-3.5 sm:p-5">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
           <h2 className="text-sm font-medium">{t('muxPage.video')}</h2>
           <FileDrop path={source} accept={['video']} onFile={setSource} />
         </div>
 
-        <div className="grid gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
           <h2 className="text-sm font-medium">{t('muxPage.subtitles')}</h2>
           {rows.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t('muxPage.empty')}</p>
           ) : null}
-          <ul className="grid divide-y">
+          <ul className="@container grid grid-cols-[minmax(0,1fr)] divide-y">
             {rows.map((r) => {
               const file = r.path.split(/[\\/]/).pop() ?? r.path
               return (
-                <li key={r.path} className="grid gap-2 py-3 first:pt-0 last:pb-0">
-                  <div className="flex items-center gap-2">
-                    <span className="data min-w-0 flex-1 truncate text-sm font-medium">{file}</span>
+                <li
+                  key={r.path}
+                  className="grid grid-cols-[minmax(0,1fr)] gap-2 py-3 first:pt-0 last:pb-0"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <MiddleTruncate text={file} className="data flex-1 text-sm font-medium" />
                     <Button
                       variant="ghost"
                       size="icon"
@@ -120,7 +124,7 @@ export function MuxPage({ onSwitchMode }: { onSwitchMode?: () => void } = {}): R
                       <X />
                     </Button>
                   </div>
-                  <div className="grid items-center gap-2 sm:grid-cols-[12rem_1fr_auto]">
+                  <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-2 @lg:grid-cols-[12rem_minmax(0,1fr)_auto]">
                     <Select
                       value={r.language}
                       onValueChange={(v) => update(r.path, { language: v, guessed: false })}
@@ -178,7 +182,7 @@ export function MuxPage({ onSwitchMode }: { onSwitchMode?: () => void } = {}): R
           ) : null}
         </div>
 
-        <div className="grid gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
           <h2 className="text-sm font-medium">{t('muxPage.options')}</h2>
           <label className="flex items-center gap-2.5 text-sm">
             <Checkbox checked={setDefault} onCheckedChange={(v) => setSetDefault(v === true)} />
