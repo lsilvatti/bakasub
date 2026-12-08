@@ -297,7 +297,7 @@ describe('Presets', () => {
     expect(await screen.findByText(/This is not a BakaSub presets file/)).toBeTruthy()
   })
 
-  it('mobile preset selector switches presets and scrolls the editor into view under md', async () => {
+  it('mobile preset selector switches presets and scrolls the editor into view under lg', async () => {
     const scrollIntoView = vi.fn()
     Element.prototype.scrollIntoView = scrollIntoView
     vi.stubGlobal(
@@ -340,5 +340,22 @@ describe('Presets', () => {
     const termLabel = termInput.parentElement?.querySelector('span')
     expect(termLabel?.textContent).toBe('Term')
     expect(termLabel?.className).toContain('sm:hidden')
+  })
+
+  it('splits list and editor only from lg and keeps long names inside the 16rem track', async () => {
+    setup()
+    const aside = (await screen.findByRole('button', { name: 'Series' })).closest(
+      'aside'
+    ) as HTMLElement
+    const list = aside.querySelector('ul') as HTMLElement
+    const layout = aside.parentElement as HTMLElement
+    expect(layout.className).toContain('lg:grid-cols-[16rem_minmax(0,1fr)]')
+    expect(layout.className).not.toContain('md:grid-cols')
+    expect(aside.className).toContain('min-w-0')
+    expect(list.className).toContain('min-w-0')
+    expect(list.closest('section')?.className).toContain('min-w-0')
+    const name = list.querySelector('li button span') as HTMLElement
+    expect(name.className).toContain('truncate')
+    expect(name.closest('li')?.className).toContain('min-w-0')
   })
 })
