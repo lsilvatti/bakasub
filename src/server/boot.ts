@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net'
 import { path7za } from '7zip-bin'
 import type { FastifyInstance } from 'fastify'
 import { createAppCore } from '../main/bootstrap/create-app-core'
+import { OPENSUBTITLES_CACHE_DIR } from '../main/subtitle-sources/create-subtitle-source-module'
 import { createEventBus } from '../main/events/event-bus'
 import { LOG_FILES_KEPT, MAX_LOG_BYTES, logger, redactor, setLogSink } from '../main/logging/logger'
 import { AppUpdater, type UpdaterLike } from '../main/services/app-updater'
@@ -16,6 +17,7 @@ import { createApiV1Routes } from './http/api-v1'
 import { NodeLogSink } from './logging/node-log-sink'
 import { assertAllowedPaths } from './files/path-policy'
 import { selectionOf, selectionPicker } from './files/selection-picker'
+import { SubtitleCacheRoot } from './files/subtitle-cache-root'
 import { VolumeRoots } from './files/volume-roots'
 import { registerWebRoutes } from './http/web-routes'
 import { headlessOpener, refuseDownloads } from './platform/headless-ports'
@@ -166,6 +168,8 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
     for (const dir of volumes.missing)
       logger.app.warn(`media folder ${dir} does not exist: it is not offered in the web UI`)
     const roots = volumes.roots
+    // OpenSubtitles downloads live under /data: accepted as subtitle inputs only (path-policy.ts).
+    const subtitleCache = new SubtitleCacheRoot(join(paths.cache, OPENSUBTITLES_CACHE_DIR))
 
     const authFile = join(paths.config, AUTH_CONFIG_FILE)
     const { store: access, created } = await AuthConfigStore.open(authFile)
@@ -204,7 +208,7 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
       log: logger.http,
       context: (body) => ({
         files: selectionPicker(roots, selectionOf(body)),
-        checkPaths: (channel, payload) => assertAllowedPaths(channel, payload, roots)
+        checkPaths: (channel, payload) => assertAllowedPaths(channel, payload, roots, subtitleCache)
       }),
       auth: {
         access,

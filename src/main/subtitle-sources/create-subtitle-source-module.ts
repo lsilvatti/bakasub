@@ -5,6 +5,9 @@ import { OpenSubtitlesClient } from './opensubtitles-client'
 import { OpenSubtitlesSession } from './opensubtitles-session'
 import { SubtitleSourceService } from './subtitle-source.service'
 
+/** Folder, under the app cache, where `subtitles:download` saves OpenSubtitles files. */
+export const OPENSUBTITLES_CACHE_DIR = 'opensubtitles'
+
 export function createSubtitleSourceModule(o: {
   vault: SecretVault
   cacheDir: string
@@ -31,7 +34,7 @@ export function createSubtitleSourceModule(o: {
   const service = new SubtitleSourceService({
     client,
     session,
-    cacheDir: join(o.cacheDir, 'opensubtitles'),
+    cacheDir: join(o.cacheDir, OPENSUBTITLES_CACHE_DIR),
     hash: movieHash
   })
   return { client, session, service }

@@ -809,6 +809,46 @@ describe('headless server', () => {
     }
   })
 
+  it('accepts an OpenSubtitles download as a subtitle input only', async () => {
+    // Where `subtitles:download` saves files (`SubtitleSourceService`, `<cache>/opensubtitles`).
+    const cacheDir = join(dir, 'data', 'cache', 'opensubtitles')
+    mkdirSync(cacheDir, { recursive: true })
+    const downloaded = join(cacheDir, '4242.srt')
+    writeFileSync(downloaded, '1\n00:00:01,000 --> 00:00:02,000\nhi\n')
+    const inRootMkv = join(dir, 'media', 'Show', 'ep01.mkv')
+
+    const [inspectStatus, inspected] = await invoke('files:inspect', { path: downloaded })
+    expect(inspectStatus).toBe(200)
+    expect(inspected.ok).toBe(true)
+
+    const pipeline = { kind: 'pipeline', source: inRootMkv, subtitle: { path: downloaded } }
+    const [, preview] = await invoke('jobs:start-preview', pipeline)
+    expect(preview).toMatchObject({ ok: true })
+    // `checkPaths` runs before the handler: without a model, the job stops right after the path
+    // check, so no job is left behind for the dashboard counts below.
+    const [, created] = await invoke('jobs:create', pipeline)
+    expect(created).toMatchObject({ ok: false, error: { code: 'MODEL_NOT_SET' } })
+
+    const blocked: [string, unknown][] = [
+      ['jobs:create', { kind: 'translate', source: downloaded }],
+      [
+        'jobs:start-preview',
+        { kind: 'pipeline', source: downloaded, subtitle: { path: downloaded } }
+      ],
+      ['media:probe', { path: downloaded }],
+      ['files:inspect', { path: join(cacheDir, '..', '..', 'bakasub.db') }],
+      [
+        'jobs:create',
+        { kind: 'pipeline', source: inRootMkv, subtitle: { path: join(dir, 'data', 'x.srt') } }
+      ]
+    ]
+    for (const [ch, payload] of blocked) {
+      const [status, res] = await invoke(ch, payload)
+      expect(status, `${ch} ${JSON.stringify(payload)}`).toBe(422)
+      expect(res).toMatchObject({ ok: false, error: { code: 'INVALID_PATH' } })
+    }
+  })
+
   it('streams job progress over SSE', async () => {
     const source = join(dir, 'media', 'Show', 'bad-video.mkv')
     writeFileSync(source, 'not a video')

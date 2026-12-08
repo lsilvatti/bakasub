@@ -1,10 +1,16 @@
 import { AppError } from '../../main/errors'
 import type { InvokeChannel } from '../../shared/ipc-contract'
+import type { SubtitleCacheRoot } from './subtitle-cache-root'
 import type { VolumeRoots } from './volume-roots'
 
 interface ExtractedPaths {
   /** Paths that must exist inside the roots (`not-found` and `outside-roots` both fail). */
   required: string[]
+  /**
+   * Subtitle files the operation only reads: inside the roots, or else a subtitle saved by
+   * `subtitles:download` in the OpenSubtitles cache. Never a video, an output folder or a target.
+   */
+  subtitleInputs: string[]
   /**
    * Optional batch-plan loose files: `outside-roots` / `relative` still fail, while an
    * in-root missing file is left for `collectFiles` to place in `rejected`.
@@ -12,54 +18,55 @@ interface ExtractedPaths {
   planFiles: string[]
 }
 
-function collectJobPaths(payload: unknown): string[] {
-  if (!payload || typeof payload !== 'object') return []
-  const req = payload as Record<string, unknown>
-  const paths: string[] = []
-  if (typeof req.source === 'string') paths.push(req.source)
-  if (typeof req.outputDir === 'string') paths.push(req.outputDir)
+function collectJobPaths(req: Record<string, unknown>): ExtractedPaths {
+  const required: string[] = []
+  const subtitleInputs: string[] = []
+  if (typeof req.source === 'string') required.push(req.source)
+  if (typeof req.outputDir === 'string') required.push(req.outputDir)
   if (req.subtitle && typeof req.subtitle === 'object') {
     const subPath = (req.subtitle as Record<string, unknown>).path
-    if (typeof subPath === 'string') paths.push(subPath)
+    if (typeof subPath === 'string') subtitleInputs.push(subPath)
   }
   if (Array.isArray(req.subtitles)) {
     for (const item of req.subtitles) {
       if (item && typeof item === 'object') {
         const subPath = (item as Record<string, unknown>).path
-        if (typeof subPath === 'string') paths.push(subPath)
+        if (typeof subPath === 'string') subtitleInputs.push(subPath)
       }
     }
   }
-  return paths
+  return { required, subtitleInputs, planFiles: [] }
 }
 
 function extractPaths(channel: InvokeChannel, payload: unknown): ExtractedPaths {
-  const empty: ExtractedPaths = { required: [], planFiles: [] }
+  const empty: ExtractedPaths = { required: [], subtitleInputs: [], planFiles: [] }
   if (!payload || typeof payload !== 'object') return empty
   const req = payload as Record<string, unknown>
 
   switch (channel) {
     case 'media:probe':
+      return { ...empty, required: typeof req.path === 'string' ? [req.path] : [] }
+
     case 'files:inspect':
-      return { required: typeof req.path === 'string' ? [req.path] : [], planFiles: [] }
+      return { ...empty, subtitleInputs: typeof req.path === 'string' ? [req.path] : [] }
 
     case 'subtitles:search':
-      return { required: typeof req.videoPath === 'string' ? [req.videoPath] : [], planFiles: [] }
+      return { ...empty, required: typeof req.videoPath === 'string' ? [req.videoPath] : [] }
 
     case 'jobs:create':
     case 'jobs:start-preview':
-      return { required: collectJobPaths(req), planFiles: [] }
+      return collectJobPaths(req)
 
     case 'batches:plan': {
       const src = req.source
       if (!src || typeof src !== 'object') return empty
       const s = src as Record<string, unknown>
       if (s.type === 'folder' && typeof s.path === 'string') {
-        return { required: [s.path], planFiles: [] }
+        return { ...empty, required: [s.path] }
       }
       if (s.type === 'files' && Array.isArray(s.paths)) {
         return {
-          required: [],
+          ...empty,
           planFiles: s.paths.filter((p): p is string => typeof p === 'string')
         }
       }
@@ -86,7 +93,7 @@ function extractPaths(channel: InvokeChannel, payload: unknown): ExtractedPaths 
           }
         }
       }
-      return { required, planFiles: [] }
+      return { ...empty, required }
     }
 
     default:
@@ -97,15 +104,26 @@ function extractPaths(channel: InvokeChannel, payload: unknown): ExtractedPaths 
 /**
  * Enforces media volume confinement for every operation that accepts filesystem paths
  * over HTTP, reusing `VolumeRoots.resolve` (`realpath`, no `..`, no symlinks leaving roots).
+ * Subtitle inputs may also be OpenSubtitles downloads in `subtitleCache`; when one is not, the
+ * error from the roots stands.
  */
 export async function assertAllowedPaths(
   channel: InvokeChannel,
   payload: unknown,
-  roots: VolumeRoots
+  roots: VolumeRoots,
+  subtitleCache?: SubtitleCacheRoot
 ): Promise<void> {
-  const { required, planFiles } = extractPaths(channel, payload)
+  const { required, subtitleInputs, planFiles } = extractPaths(channel, payload)
   for (const p of required) {
     await roots.resolve(p)
+  }
+  for (const p of subtitleInputs) {
+    try {
+      await roots.resolve(p)
+    } catch (err) {
+      if (subtitleCache && (await subtitleCache.resolve(p)) !== null) continue
+      throw err
+    }
   }
   for (const p of planFiles) {
     try {
