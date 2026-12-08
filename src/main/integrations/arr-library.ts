@@ -812,7 +812,7 @@ export class SonarrLibraryService {
 // Radarr Library & Coverage Service
 // ---------------------------------------------------------------------------
 
-export type RadarrLibraryClient = Pick<RadarrClient, 'listMovies' | 'invalidate'>
+export type RadarrLibraryClient = Pick<RadarrClient, 'listMovies' | 'getMovie' | 'invalidate'>
 
 export interface RadarrLibraryOptions extends ArrLibraryCommonOptions {
   radarr: RadarrLibraryClient
@@ -994,11 +994,6 @@ export class RadarrLibraryService {
     if (!Number.isInteger(input.movieId) || input.movieId <= 0) {
       throw new AppError('INVALID_INPUT', 'Invalid Radarr movie ID')
     }
-    if (input.refresh) {
-      this.o.radarr.invalidate()
-      this.invalidateAll({ emit: false })
-    }
-
     const targetOverride = normalizeTargetLangOverride(input.targetLang)
     const [config, globalDefault] = await Promise.all([
       this.o.getConfig(),
@@ -1006,9 +1001,20 @@ export class RadarrLibraryService {
     ])
     const sig = arrConfigSignature(config)
 
-    const movies = await this.limiter.run('high', () => this.o.radarr.listMovies())
-    this.setKnownMovies(movies)
-    const movie = this.knownMoviesById.get(input.movieId)
+    let movie: RadarrMovie | undefined
+    if (input.refresh) {
+      // Scoped refresh: refetch only this movie and drop only its coverage entry, so the other
+      // movies keep their 6 h coverage cache and the background warmup keeps running.
+      const fresh = await this.limiter.run('high', () => this.o.radarr.getMovie(input.movieId))
+      this.dropMovieCoverage(input.movieId)
+      if (fresh) this.upsertKnownMovie(fresh)
+      else this.removeKnownMovie(input.movieId)
+      movie = fresh ?? undefined
+    } else {
+      const movies = await this.limiter.run('high', () => this.o.radarr.listMovies())
+      this.setKnownMovies(movies)
+      movie = this.knownMoviesById.get(input.movieId)
+    }
     if (!movie) {
       throw new AppError('INVALID_INPUT', `Radarr movie ${input.movieId} not found`)
     }
@@ -1086,6 +1092,29 @@ export class RadarrLibraryService {
   private setKnownMovies(movies: readonly RadarrMovie[]): void {
     this.knownMovies = [...movies]
     this.knownMoviesById = new Map(movies.map((m) => [m.id, m]))
+  }
+
+  private upsertKnownMovie(movie: RadarrMovie): void {
+    const idx = this.knownMovies.findIndex((m) => m.id === movie.id)
+    if (idx === -1) this.knownMovies.push(movie)
+    else this.knownMovies[idx] = movie
+    this.knownMoviesById.set(movie.id, movie)
+  }
+
+  private removeKnownMovie(movieId: number): void {
+    this.knownMovies = this.knownMovies.filter((m) => m.id !== movieId)
+    this.knownMoviesById.delete(movieId)
+  }
+
+  /**
+   * Forgets one movie's coverage without emitting: bumps its item version so an in-flight scan
+   * started before the refresh cannot write stale coverage back, and detaches that scan so the
+   * caller starts a fresh one.
+   */
+  private dropMovieCoverage(movieId: number): void {
+    this.itemVersions.set(movieId, (this.itemVersions.get(movieId) ?? 0) + 1)
+    this.cache.delete(movieId)
+    this.inFlight.delete(movieId)
   }
 
   private ensureWarmupSignal(): AbortSignal {
@@ -1228,6 +1257,8 @@ export class RadarrLibraryService {
     const gen = this.generation
     const itemVersion = this.itemVersions.get(movie.id) ?? 0
 
+    // Self-reference so the finally only clears its own slot (a refresh may detach this scan).
+    const self: { task?: Promise<CachedMovieEntry> } = {}
     const task = (async (): Promise<CachedMovieEntry> => {
       try {
         const scanned = await this.limiter.run(
@@ -1260,9 +1291,10 @@ export class RadarrLibraryService {
         }
         return entry
       } finally {
-        this.inFlight.delete(movie.id)
+        if (this.inFlight.get(movie.id) === self.task) this.inFlight.delete(movie.id)
       }
     })()
+    self.task = task
 
     this.inFlight.set(movie.id, task)
     return task

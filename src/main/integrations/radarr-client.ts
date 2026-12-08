@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type {
   ArrRootFolder,
+  IntegrationConfig,
   ArrTag,
   RadarrServerInfo,
   RadarrTestRequest
@@ -102,29 +103,85 @@ const movieFileSchema = z.looseObject({
     .nullish()
 })
 
-const moviesListSchema = z.array(
-  z.looseObject({
-    id: z.number().int(),
-    title: z.string(),
-    year: z.number().int().optional(),
-    tmdbId: z.number().int().nullish(),
-    imdbId: z.string().nullish(),
-    hasFile: z.boolean().nullish(),
-    path: z.string().nullish(),
-    originalLanguage: languageRefSchema.nullish(),
-    movieFile: movieFileSchema.nullish(),
-    overview: z.string().nullish(),
-    added: z.string().nullish(),
-    tags: z.array(z.number().int()).nullish(),
-    images: arrImageListSchema
-  })
-)
+const movieSchema = z.looseObject({
+  id: z.number().int(),
+  title: z.string(),
+  year: z.number().int().optional(),
+  tmdbId: z.number().int().nullish(),
+  imdbId: z.string().nullish(),
+  hasFile: z.boolean().nullish(),
+  path: z.string().nullish(),
+  originalLanguage: languageRefSchema.nullish(),
+  movieFile: movieFileSchema.nullish(),
+  overview: z.string().nullish(),
+  added: z.string().nullish(),
+  tags: z.array(z.number().int()).nullish(),
+  images: arrImageListSchema
+})
+
+const moviesListSchema = z.array(movieSchema)
+
+type RawRadarrMovie = z.infer<typeof movieSchema>
 
 function joinRemotePath(folder: string, relative: string): string {
   const cleanFolder = folder.replace(/[\\/]+$/, '')
   const cleanRelative = relative.replace(/^[\\/]+/, '')
   const sep = cleanFolder.includes('\\') && !cleanFolder.includes('/') ? '\\' : '/'
   return `${cleanFolder}${sep}${cleanRelative}`
+}
+
+/**
+ * Normalizes one raw `/api/v3/movie` entry: maps folder/file paths through `pathMappings` and
+ * extracts known poster/fanart files. Returns `null` for entries without a usable folder path.
+ */
+function toRadarrMovie(
+  movie: RawRadarrMovie,
+  config: IntegrationConfig
+): { movie: RadarrMovie; knownImages: ArrKnownImageMap } | null {
+  const rawFolderPath = movie.path?.trim() ?? ''
+  if (movie.id <= 0 || !rawFolderPath) return null
+  const knownImages = extractArrKnownImages(movie.images)
+
+  const mf = movie.movieFile
+  const rawFilePath =
+    mf?.path?.trim() ||
+    (mf?.relativePath?.trim() ? joinRemotePath(rawFolderPath, mf.relativePath.trim()) : '')
+
+  const embeddedSubtitles = mf
+    ? parseArrMediaLanguages(mf.mediaInfo?.subtitles, mf.mediaInfo?.subtitleStreams)
+    : []
+  const audioFromMedia = mf
+    ? (parseArrMediaLanguages(mf.mediaInfo?.audioLanguages, mf.mediaInfo?.audioStreams)[0] ?? null)
+    : null
+  const audioFromFile = mf ? normalizeArrLanguage(mf.languages?.[0]?.name) : null
+  const audioFromOriginal = normalizeArrLanguage(movie.originalLanguage?.name)
+
+  const dto: RadarrMovie = {
+    id: movie.id,
+    title: movie.title,
+    year: movie.year ?? 0,
+    tmdbId: movie.tmdbId && movie.tmdbId > 0 ? movie.tmdbId : null,
+    imdbId: movie.imdbId?.trim() || null,
+    hasFile: movie.hasFile ?? Boolean(rawFilePath),
+    path: mapPath(rawFolderPath, config.pathMappings),
+    filePath: rawFilePath ? mapPath(rawFilePath, config.pathMappings) : null,
+    embeddedSubtitles,
+    audioLanguage: audioFromMedia ?? audioFromFile ?? audioFromOriginal,
+    overview: movie.overview?.trim() || null,
+    added: movie.added?.trim() || null,
+    tags: movie.tags?.filter((tagId) => Number.isInteger(tagId) && tagId > 0) ?? [],
+    posterUrl: knownImages.poster ? arrArtworkUrl('radarr', movie.id, 'poster') : null,
+    backdropUrl: knownImages.fanart ? arrArtworkUrl('radarr', movie.id, 'fanart') : null
+  }
+  return {
+    movie: attachEmbeddedSubtitleDetails(
+      dto,
+      mf
+        ? parseArrEmbeddedSubtitleDetails(mf.mediaInfo?.subtitles, mf.mediaInfo?.subtitleStreams)
+        : []
+    ),
+    knownImages
+  }
 }
 
 function cacheKeyMovies(): string {
@@ -224,57 +281,13 @@ export class RadarrClient implements ArrArtworkSource {
     }
 
     const knownById = new Map<number, ArrKnownImageMap>()
-    const result: RadarrMovie[] = parsed.data.flatMap((movie) => {
-      const rawFolderPath = movie.path?.trim() ?? ''
-      if (movie.id <= 0 || !rawFolderPath) return []
-      const knownImages = extractArrKnownImages(movie.images)
-      if (knownImages.poster || knownImages.fanart) {
-        knownById.set(movie.id, knownImages)
+    const result: RadarrMovie[] = parsed.data.flatMap((raw) => {
+      const mapped = toRadarrMovie(raw, config)
+      if (!mapped) return []
+      if (mapped.knownImages.poster || mapped.knownImages.fanart) {
+        knownById.set(mapped.movie.id, mapped.knownImages)
       }
-
-      const mf = movie.movieFile
-      const rawFilePath =
-        mf?.path?.trim() ||
-        (mf?.relativePath?.trim() ? joinRemotePath(rawFolderPath, mf.relativePath.trim()) : '')
-
-      const embeddedSubtitles = mf
-        ? parseArrMediaLanguages(mf.mediaInfo?.subtitles, mf.mediaInfo?.subtitleStreams)
-        : []
-      const audioFromMedia = mf
-        ? (parseArrMediaLanguages(mf.mediaInfo?.audioLanguages, mf.mediaInfo?.audioStreams)[0] ??
-          null)
-        : null
-      const audioFromFile = mf ? normalizeArrLanguage(mf.languages?.[0]?.name) : null
-      const audioFromOriginal = normalizeArrLanguage(movie.originalLanguage?.name)
-
-      const dto: RadarrMovie = {
-        id: movie.id,
-        title: movie.title,
-        year: movie.year ?? 0,
-        tmdbId: movie.tmdbId && movie.tmdbId > 0 ? movie.tmdbId : null,
-        imdbId: movie.imdbId?.trim() || null,
-        hasFile: movie.hasFile ?? Boolean(rawFilePath),
-        path: mapPath(rawFolderPath, config.pathMappings),
-        filePath: rawFilePath ? mapPath(rawFilePath, config.pathMappings) : null,
-        embeddedSubtitles,
-        audioLanguage: audioFromMedia ?? audioFromFile ?? audioFromOriginal,
-        overview: movie.overview?.trim() || null,
-        added: movie.added?.trim() || null,
-        tags: movie.tags?.filter((tagId) => Number.isInteger(tagId) && tagId > 0) ?? [],
-        posterUrl: knownImages.poster ? arrArtworkUrl('radarr', movie.id, 'poster') : null,
-        backdropUrl: knownImages.fanart ? arrArtworkUrl('radarr', movie.id, 'fanart') : null
-      }
-      return [
-        attachEmbeddedSubtitleDetails(
-          dto,
-          mf
-            ? parseArrEmbeddedSubtitleDetails(
-                mf.mediaInfo?.subtitles,
-                mf.mediaInfo?.subtitleStreams
-              )
-            : []
-        )
-      ]
+      return [mapped.movie]
     })
 
     this.ctx.knownArtwork?.replace(sig, knownById)
@@ -282,7 +295,69 @@ export class RadarrClient implements ArrArtworkSource {
     return [...result]
   }
 
-  /** `POST /api/v3/command` `{ name: "RescanMovie", movieId }` and invalidates the movies cache. */
+  /**
+   * `GET /api/v3/movie/{id}` -> one normalized movie, bypassing the library cache. Patches the
+   * cached movie list (keeping its TTL) and the artwork index for that ID only, so other movies
+   * keep their cached data and artwork. Returns `null` when Radarr no longer knows the movie.
+   */
+  async getMovie(movieId: number, signal?: AbortSignal): Promise<RadarrMovie | null> {
+    if (!Number.isSafeInteger(movieId) || movieId <= 0) {
+      throw new AppError('INVALID_INPUT', 'Invalid Radarr movie ID')
+    }
+    const config = await requireEnabledArrConfig(this.ctx)
+    const sig = arrConfigSignature(config)
+
+    let body: unknown
+    try {
+      body = await executeArrRequest(this.ctx, 'GET', `/api/v3/movie/${movieId}`, {
+        config,
+        expectJson: true,
+        signal
+      })
+    } catch (err) {
+      if (err instanceof RadarrError && err.code === 'HTTP_404') {
+        this.forgetMovie(sig, movieId)
+        return null
+      }
+      throw err
+    }
+
+    const parsed = movieSchema.safeParse(body)
+    if (!parsed.success || parsed.data.id !== movieId) {
+      const msg = `Radarr returned an unexpected /api/v3/movie/${movieId} response`
+      this.ctx.log.error(msg)
+      throw new RadarrError('UNREACHABLE', msg)
+    }
+
+    const mapped = toRadarrMovie(parsed.data, config)
+    if (!mapped) {
+      this.forgetMovie(sig, movieId)
+      return null
+    }
+    const hasArtwork = Boolean(mapped.knownImages.poster || mapped.knownImages.fanart)
+    this.ctx.knownArtwork?.upsert(sig, movieId, hasArtwork ? mapped.knownImages : null)
+    this.ctx.cache.patch<RadarrMovie[]>(cacheKeyMovies(), sig, (movies) => {
+      const idx = movies.findIndex((m) => m.id === movieId)
+      return idx === -1
+        ? [...movies, mapped.movie]
+        : movies.map((m) => (m.id === movieId ? mapped.movie : m))
+    })
+    return mapped.movie
+  }
+
+  private forgetMovie(sig: string, movieId: number): void {
+    this.ctx.knownArtwork?.upsert(sig, movieId, null)
+    this.ctx.cache.patch<RadarrMovie[]>(cacheKeyMovies(), sig, (movies) =>
+      movies.filter((m) => m.id !== movieId)
+    )
+  }
+
+  /**
+   * `POST /api/v3/command` `{ name: "RescanMovie", movieId }` and invalidates the movies cache.
+   * The artwork index is kept: a rescan reads files from disk and never changes the movie's
+   * poster/fanart, and clearing it would 404 every `/artwork/radarr/...` request until the next
+   * full list fetch.
+   */
   async rescanMovie(movieId: number, signal?: AbortSignal): Promise<void> {
     if (!Number.isInteger(movieId) || movieId <= 0) {
       throw new AppError('INVALID_INPUT', 'Invalid Radarr movie ID')
@@ -295,7 +370,6 @@ export class RadarrClient implements ArrArtworkSource {
       signal
     })
     this.ctx.cache.clear()
-    this.ctx.knownArtwork?.clear()
     for (const listener of this.invalidateListeners) listener(movieId)
   }
 }

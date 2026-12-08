@@ -428,6 +428,70 @@ describe('RadarrClient', () => {
     expect(server.requests).toHaveLength(5)
   })
 
+  it('getMovie fetches one movie, patches only its cached entry and keeps the list TTL', async () => {
+    let nowMs = 1_000_000
+    let akiraVersion = 1
+    let akiraGone = false
+    const rawMovie = (id: number, title: string, file: string): Record<string, unknown> => ({
+      id,
+      title,
+      year: 2000,
+      path: `/media/movies/${title}`,
+      hasFile: true,
+      movieFile: { id: id * 10, path: `/media/movies/${title}/${file}` }
+    })
+    const server = await startFakeRadarr((req, res) => {
+      if (req.url === '/api/v3/movie' && req.method === 'GET') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(
+          JSON.stringify([rawMovie(77, 'Akira', 'a.v1.mkv'), rawMovie(88, 'Spirited', 's.mkv')])
+        )
+        return
+      }
+      if (req.url === '/api/v3/movie/77' && req.method === 'GET' && !akiraGone) {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify(rawMovie(77, 'Akira', `a.v${akiraVersion}.mkv`)))
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    activeServers.push(server)
+
+    const { client } = makeClient({
+      config: { url: server.url, pathMappings: [{ from: '/media/movies', to: '/mnt' }] },
+      apiKey: 'radarr_single_key',
+      cacheTtlMs: 180_000,
+      now: () => nowMs
+    })
+
+    await client.listMovies()
+    akiraVersion = 2
+    nowMs += 60_000
+    const fresh = await client.getMovie(77)
+    expect(fresh?.filePath).toBe('/mnt/Akira/a.v2.mkv')
+
+    // Cached list now carries the refreshed movie, the other one untouched, no full refetch.
+    const cached = await client.listMovies()
+    expect(cached.map((m) => [m.id, m.filePath])).toEqual([
+      [77, '/mnt/Akira/a.v2.mkv'],
+      [88, '/mnt/Spirited/s.mkv']
+    ])
+    expect(server.requests.map((r) => r.url)).toEqual(['/api/v3/movie', '/api/v3/movie/77'])
+
+    // The patch kept the original expiry: 180 s after the first fetch the list is refetched.
+    nowMs += 120_000
+    await client.listMovies()
+    expect(server.requests.filter((r) => r.url === '/api/v3/movie')).toHaveLength(2)
+
+    // A movie removed from Radarr resolves to null and leaves the cached list.
+    akiraGone = true
+    expect(await client.getMovie(77)).toBeNull()
+    expect((await client.listMovies()).map((m) => m.id)).toEqual([88])
+
+    await expect(client.getMovie(0)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  })
+
   it('reads the API key from IntegrationsService + SecretVault', async () => {
     const server = await startFakeRadarr((_req, res) => {
       res.writeHead(200, { 'content-type': 'application/json' })

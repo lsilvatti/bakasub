@@ -643,6 +643,98 @@ describe('SonarrLibraryService', () => {
 })
 
 describe('RadarrLibraryService', () => {
+  it('refreshes one movie detail without clearing other coverage or aborting the warmup', async () => {
+    let akiraFile = 'Akira.mkv'
+    const rawMovie = (id: number, dir: string, file: string): Record<string, unknown> => ({
+      id,
+      title: dir,
+      year: 2000,
+      path: `/movies/${dir}`,
+      hasFile: true,
+      movieFile: { id: id * 10, path: `/movies/${dir}/${file}`, mediaInfo: { subtitles: '' } }
+    })
+    const server = await startTrackedArrServer((req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      if (req.url === '/api/v3/movie') {
+        res.end(
+          JSON.stringify([
+            rawMovie(77, 'Akira', akiraFile),
+            rawMovie(88, 'Spirited', 'Spirited.mkv'),
+            rawMovie(99, 'Slow', 'Slow.mkv')
+          ])
+        )
+        return
+      }
+      if (req.url === '/api/v3/movie/77') {
+        res.end(JSON.stringify(rawMovie(77, 'Akira', akiraFile)))
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    activeServers.push(server)
+
+    const config = makeConfig(server.url)
+    const client = new RadarrClient({
+      getConfig: async () => config,
+      getApiKey: async () => 'radarr_refresh_key'
+    })
+    const invalidateSpy = vi.spyOn(client, 'invalidate')
+
+    let releaseSlow!: () => void
+    const slowGate = new Promise<void>((resolve) => (releaseSlow = resolve))
+    const readdirCalls = new Map<string, number>()
+    const readdir = vi.fn(async (dir: string) => {
+      readdirCalls.set(dir, (readdirCalls.get(dir) ?? 0) + 1)
+      if (dir === '/movies/Akira') return [akiraFile, akiraFile.replace('.mkv', '.pt-BR.srt')]
+      if (dir === '/movies/Spirited') return ['Spirited.mkv']
+      if (dir === '/movies/Slow') {
+        await slowGate
+        return ['Slow.mkv', 'Slow.pt-BR.srt']
+      }
+      return []
+    })
+
+    const service = new RadarrLibraryService({
+      radarr: client,
+      getConfig: async () => config,
+      hasApiKey: async () => true,
+      getDefaultTargetLang: async () => 'pt-BR',
+      readdir
+    })
+    activeServices.push(service)
+
+    await service.listMovies()
+    await waitUntil(() => readdirCalls.has('/movies/Akira') && readdirCalls.has('/movies/Spirited'))
+    await waitUntil(async () => (await service.listMovies()).pendingCount === 1)
+    expect(readdirCalls.get('/movies/Slow')).toBe(1)
+
+    // Radarr reports a new file for Akira; refresh only that movie while Slow is still scanning.
+    akiraFile = 'Akira.v2.mkv'
+    const detail = await service.getMovieDetail({ movieId: 77, refresh: true })
+    expect(detail.movie.filePath).toBe('/movies/Akira/Akira.v2.mkv')
+    expect(detail.coverage).toMatchObject({ state: 'ready', covered: true })
+    expect(invalidateSpy).not.toHaveBeenCalled()
+    expect(server.requests.filter((r) => r === 'GET /api/v3/movie')).toHaveLength(1)
+    expect(server.requests).toContain('GET /api/v3/movie/77')
+
+    // The warmup scan started before the refresh still lands in the cache.
+    releaseSlow()
+    await waitUntil(async () => (await service.listMovies()).pendingCount === 0)
+    expect(readdirCalls.get('/movies/Slow')).toBe(1)
+    expect(readdirCalls.get('/movies/Spirited')).toBe(1)
+    expect(readdirCalls.get('/movies/Akira')).toBe(2)
+
+    // The list cache picked up the refreshed movie and the others kept their coverage.
+    const list = await service.listMovies()
+    expect(list.items.map((m) => [m.id, m.filePath, m.coverage.state])).toEqual([
+      [77, '/movies/Akira/Akira.v2.mkv', 'ready'],
+      [88, '/movies/Spirited/Spirited.mkv', 'ready'],
+      [99, '/movies/Slow/Slow.mkv', 'ready']
+    ])
+    expect(server.requests.filter((r) => r === 'GET /api/v3/movie')).toHaveLength(1)
+  })
+
   it('discovers embedded and external subtitles, ignores forced-only embedded/external, handles missing and EACCES folders', async () => {
     const moviesPayload = [
       {
