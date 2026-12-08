@@ -1832,7 +1832,6 @@ export const common: LocaleShape<typeof en> = {
         title: 'Título',
         year: 'Ano',
         originalLang: 'Idioma original',
-        status: 'Status',
         targetLang: 'Idioma alvo',
         coverage: 'Cobertura'
       },

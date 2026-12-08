@@ -1826,7 +1826,6 @@ export const common = {
         title: 'Title',
         year: 'Year',
         originalLang: 'Original language',
-        status: 'Status',
         targetLang: 'Target language',
         coverage: 'Coverage'
       },

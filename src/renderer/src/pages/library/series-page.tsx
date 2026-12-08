@@ -18,34 +18,7 @@ import {
 import { isSeriesIncomplete } from './series-list'
 
 const GRID_COLUMNS =
-  'grid items-center gap-2.5 px-3 grid-cols-[minmax(0,1.35fr)_92px] @xl:grid-cols-[minmax(140px,1.25fr)_minmax(98px,0.68fr)_minmax(84px,0.58fr)_minmax(136px,0.92fr)] @3xl:grid-cols-[minmax(150px,1.35fr)_minmax(68px,0.45fr)_minmax(118px,0.78fr)_minmax(118px,0.78fr)_minmax(96px,0.62fr)_minmax(164px,1.08fr)]'
-
-const KNOWN_STATUSES = new Set(['continuing', 'ended', 'upcoming', 'deleted'])
-
-function SeriesStatusBadge({ status }: { status: string | null }): React.JSX.Element {
-  const { t } = useTranslation()
-  if (!status) {
-    return <span className="text-xs text-muted-foreground">—</span>
-  }
-  const normalized = status.toLowerCase()
-  const label = KNOWN_STATUSES.has(normalized)
-    ? t(`library.series.status.${normalized as 'continuing' | 'ended' | 'upcoming' | 'deleted'}`)
-    : status
-  const dotClass =
-    normalized === 'continuing'
-      ? 'bg-success'
-      : normalized === 'upcoming'
-        ? 'bg-violet'
-        : 'bg-muted-foreground/65'
-  const textClass = normalized === 'continuing' ? 'text-foreground' : 'text-muted-foreground'
-
-  return (
-    <span className={cn('inline-flex items-center gap-1.5 text-xs whitespace-nowrap', textClass)}>
-      <span className={cn('size-1.5 shrink-0 rounded-full', dotClass)} aria-hidden />
-      <span className="truncate">{label}</span>
-    </span>
-  )
-}
+  'grid items-center gap-2.5 px-3 grid-cols-[minmax(0,1fr)_112px] @xl:grid-cols-[minmax(140px,1.5fr)_minmax(98px,0.7fr)_112px] @3xl:grid-cols-[minmax(150px,1.7fr)_minmax(68px,0.45fr)_minmax(118px,0.8fr)_minmax(98px,0.7fr)_112px]'
 
 function SeriesCoverageCell({
   coverage,
@@ -72,26 +45,27 @@ function SeriesCoverageCell({
   const pct = Math.round((coverage.covered / coverage.total) * 100)
   const complete = coverage.covered === coverage.total
   const none = coverage.covered === 0
-  const textTone = complete ? 'text-success' : none ? 'text-muted-foreground' : 'text-foreground'
-  const barTone = complete ? 'bg-success' : none ? 'bg-muted-foreground' : 'bg-primary'
+  const fillTone = complete ? 'bg-success/45' : 'bg-primary/45'
 
   return (
     <span
-      className={cn(
-        'inline-flex items-center justify-end gap-2 text-xs whitespace-nowrap',
-        textTone
-      )}
+      className="relative flex h-5 w-28 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted"
+      title={`${pct}%`}
     >
       <span
-        className="hidden h-1.5 w-14 shrink-0 overflow-hidden rounded-md bg-muted @xl:block @3xl:w-[76px]"
+        className={cn(
+          'absolute inset-y-0 left-0 transition-[width] duration-300 ease-out-soft',
+          fillTone
+        )}
+        style={{ width: `${pct}%` }}
         aria-hidden
+      />
+      <span
+        className={cn(
+          'data relative text-[11px] font-medium whitespace-nowrap',
+          none ? 'text-muted-foreground' : 'text-foreground'
+        )}
       >
-        <span
-          className={cn('block h-full rounded-md transition-[width] duration-300', barTone)}
-          style={{ width: `${pct}%` }}
-        />
-      </span>
-      <span className="data">
         {formatInt(coverage.covered, lang)}/{formatInt(coverage.total, lang)}
       </span>
     </span>
@@ -131,27 +105,26 @@ const SeriesRow = memo(function SeriesRow({
         <LibraryActiveJobBadge state={activeJob} />
       </div>
 
-      <div role="cell" className="data hidden text-xs text-foreground @3xl:block">
+      <div role="cell" className="data hidden text-center text-xs text-foreground @3xl:block">
         {item.year > 0 ? item.year : '—'}
-      </div>
-
-      <div role="cell" className="hidden truncate text-xs text-muted-foreground @3xl:block">
-        {originalLang}
-      </div>
-
-      <div role="cell" className="hidden @xl:block">
-        <SeriesStatusBadge status={item.status} />
       </div>
 
       <div
         role="cell"
-        className="data hidden justify-self-center truncate text-center text-xs text-muted-foreground @xl:block"
+        className="hidden truncate text-center text-xs text-muted-foreground @3xl:block"
+      >
+        {originalLang}
+      </div>
+
+      <div
+        role="cell"
+        className="data hidden truncate text-center text-xs text-muted-foreground @xl:block"
         title={targetLangTitle}
       >
         {item.targetLang ?? '—'}
       </div>
 
-      <div role="cell" className="justify-self-end text-right">
+      <div role="cell" className="flex justify-center">
         <SeriesCoverageCell coverage={item.coverage} lang={lang} />
       </div>
     </LibraryTableRow>
@@ -239,19 +212,16 @@ export function SeriesPage(): React.JSX.Element {
       renderHeaderCells={() => (
         <>
           <div role="columnheader">{t('library.series.cols.title')}</div>
-          <div role="columnheader" className="hidden @3xl:block">
+          <div role="columnheader" className="hidden text-center @3xl:block">
             {t('library.series.cols.year')}
           </div>
-          <div role="columnheader" className="hidden @3xl:block">
+          <div role="columnheader" className="hidden text-center @3xl:block">
             {t('library.series.cols.originalLang')}
           </div>
-          <div role="columnheader" className="hidden @xl:block">
-            {t('library.series.cols.status')}
-          </div>
-          <div role="columnheader" className="hidden justify-self-center text-center @xl:block">
+          <div role="columnheader" className="hidden text-center @xl:block">
             {t('library.series.cols.targetLang')}
           </div>
-          <div role="columnheader" className="justify-self-end text-right">
+          <div role="columnheader" className="text-center">
             {t('library.series.cols.coverage')}
           </div>
         </>
