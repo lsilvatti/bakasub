@@ -115,7 +115,7 @@ One module for both dialects: `doc.format` is `'ssa'` when `ScriptType: v4.00` (
 | `Text`             | everything else; `\h` stays literal; `{` without `}` is text                                           |
 
 - **Never sent to the LLM** (decided by `classify()` from the tags, so `core/` stays format-agnostic): vector drawings (`\p1`…; not `\pos`/`\p0`) → `SKIPPED_DRAWING` (info); karaoke (`\k \kf \ko \K`) → `UNTRANSLATED_KARAOKE` (warn); unreadable events → `UNTRANSLATED_BAD_EVENT`.
-- **Repair** (`ass-repair.ts`) only unifies EOL to the dominant one (`ASS_EOL_MIXED`); `unparsed: 'drop'` removes bad events. Everything else is report-only and there is no trimming (trailing spaces in `Text` may be meaningful).
+- **Repair** (`ass-repair.ts`) only unifies EOL to the dominant one (`ASS_EOL_MIXED`); `unparsed: 'drop'` removes only the bad event's line: its `leading` (script header, `[V4+ Styles]`, `[Fonts]`, `Format:`, `Comment:`, `;` lines) carries over to the next item, or to `trailing` when none is left, with the line's own EOL removed so no blank line appears (property test: the output equals the input minus those lines). Everything else is report-only and there is no trimming (trailing spaces in `Text` may be meaningful).
 - **Translation validation** is stricter than SRT in two ways, in both formats: loose markers `<xN/>` must keep their original relative order (`MARKER_ORDER`: overrides are positional), and a `\N`/`\n` written by the model counts as a raw newline.
 - Tests use synthetic fixtures; real files should only be used locally and never committed.
 
