@@ -57,7 +57,7 @@ export function FileDrop({
   }
 
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <div
         onDragOver={(e) => {
           e.preventDefault()
@@ -67,7 +67,7 @@ export function FileDrop({
         onDrop={onDrop}
         // Centred on purpose: it is a drop target, not running text.
         className={cn(
-          'grid place-items-center gap-2 rounded-md border-2 border-dashed px-6 py-10 text-center transition-[color,background-color,border-color,scale] duration-180 ease-out-soft',
+          'grid grid-cols-[minmax(0,1fr)] place-items-center gap-2 rounded-md border-2 border-dashed px-6 py-10 text-center transition-[color,background-color,border-color,scale] duration-180 ease-out-soft',
           over ? 'scale-[1.01] border-primary bg-primary-soft/40' : 'border-border bg-background/30'
         )}
       >
@@ -78,7 +78,10 @@ export function FileDrop({
             ) : (
               <FileText aria-hidden className="size-8 text-muted-foreground" />
             )}
-            <FileName text={path.split(/[\\/]/).pop() ?? path} className="text-sm font-medium" />
+            <FileName
+              text={path.split(/[\\/]/).pop() ?? path}
+              className="max-w-full text-sm font-medium"
+            />
             <span className="text-xs text-muted-foreground">
               {kind === 'video' ? t('translate.file.video') : t('translate.file.subtitle')}
             </span>

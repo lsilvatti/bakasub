@@ -31,7 +31,10 @@ export function MiddleTruncate({
   return (
     <span title={title ?? text} className={cn('flex min-w-0', className)}>
       <span className="overflow-hidden text-ellipsis whitespace-pre">{text.slice(0, cut)}</span>
-      <span className="shrink-0 whitespace-pre">{text.slice(cut)}</span>
+      {/* Narrower than the tail alone: it loses its start, never the extension. */}
+      <span className="flex max-w-full shrink-0 justify-end overflow-hidden">
+        <span className="shrink-0 whitespace-pre">{text.slice(cut)}</span>
+      </span>
     </span>
   )
 }
