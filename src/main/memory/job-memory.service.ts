@@ -4,6 +4,7 @@ import type {
   MemoryStats
 } from '../database/repositories/job-memory.repository'
 import { AppError } from '../errors'
+import { normalizeForHash } from '../parsers'
 import { validateTranslation, type InlineLexer, type SubtitleDocument } from '../parsers'
 import { computeContextHashes, type HashedUnit } from './context-hash'
 import { canonicalLang, promptHash } from './memory-key'
@@ -136,7 +137,9 @@ export class JobMemoryService {
       const row = rows.get(u.hash)
       const valid =
         row !== undefined &&
-        row.sourceText === u.unit.payload &&
+        // Mesma normalização do hash: diferenças cosméticas (NFC, NBSP, espaços) entre releases
+        // não viram miss; texto normalizado distinto (colisão real) continua rejeitado.
+        normalizeForHash(row.sourceText) === normalizeForHash(u.unit.payload) &&
         validateTranslation(u.unit, row.translatedText, ctx.lexInline).length === 0
       if (valid) {
         hits.set(u.cueId, { translated: row.translatedText, unit: u })

@@ -135,6 +135,42 @@ describe('JobMemoryService', () => {
     expect(again.misses.map((m) => m.cueId)).toEqual([4])
   })
 
+  describe('lookup compara sourceText normalizado', () => {
+    const one = (text: string): ReturnType<typeof srtFormat.parse> =>
+      srtFormat.parse(`1\n00:00:01,000 --> 00:00:02,000\n${text}\n`)
+    const canonical = 'Café com leite está pronto agora'
+    const variants: [string, string][] = [
+      ['NBSP', 'Café com\u00A0leite está pronto agora'],
+      ['NFD', canonical.normalize('NFD')],
+      ['espaços múltiplos', 'Café  com   leite está pronto agora']
+    ]
+
+    it.each(variants)(
+      '%s gravado vira hit para a forma canônica (e vice-versa)',
+      async (_, variant) => {
+        const c = ctx()
+        const stored = computeContextHashes(one(variant))[0]
+        expect(stored.unit.payload).not.toBe(canonical)
+        await svc.commitChunk(c, [{ hashed: stored, translated: 'Coffee with milk is ready now' }])
+        const r = await svc.lookupDocument(one(canonical), c, { peek: true })
+        expect(r.hits.get(1)?.translated).toBe('Coffee with milk is ready now')
+        expect(r.misses).toHaveLength(0)
+        const back = await svc.lookupDocument(one(variant), c, { peek: true })
+        expect(back.hits.size).toBe(1)
+      }
+    )
+
+    it('colisão de hash com texto normalizado distinto continua miss', async () => {
+      const c = ctx()
+      const real = computeContextHashes(one(canonical))[0]
+      const forged = { ...real, unit: { ...real.unit, payload: 'Something else entirely here' } }
+      await svc.commitChunk(c, [{ hashed: forged, translated: 'Algo totalmente diferente aqui' }])
+      const r = await svc.lookupDocument(one(canonical), c, { peek: true })
+      expect(r.hits.size).toBe(0)
+      expect(r.misses).toHaveLength(1)
+    })
+  })
+
   it('escritas simultâneas (lanes, jobs) vão em fila: sem SQLITE_BUSY', async () => {
     // Transações do libsql pegam conexões distintas do pool; sem a fila, a 2ª dá database locked.
     const c = ctx()
