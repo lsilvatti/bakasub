@@ -129,6 +129,14 @@ export interface AuthTransport {
   log?: Pick<ScopedLogger, 'warn'>
 }
 
+/** What the HTTP server keeps from `registerAuth` for its long-lived streams. */
+export interface AuthHandle {
+  /** May this request use the UI right now? Re-checked while an `/api/events` stream is open. */
+  allowed(req: FastifyRequest): boolean
+  /** Called after sessions were revoked (sign-out, sign out everywhere, new credentials). */
+  onRevoke(listener: () => void): void
+}
+
 const failure = (code: IpcError['code'], message: string): IpcResult<never> => ({
   ok: false,
   error: { code, message }
@@ -221,8 +229,12 @@ export function registerAuth(
   app: FastifyInstance,
   opts: AuthOptions,
   transport: AuthTransport = {}
-): void {
+): AuthHandle {
   const { access } = opts
+  const revokeListeners: Array<() => void> = []
+  const revoked = (): void => {
+    for (const listener of revokeListeners) listener()
+  }
   const trustedProxy = createAddressMatcher(transport.trustProxy)
   let proxyWarned = false
   const sessions = new SignedSessions(
@@ -489,6 +501,7 @@ export function registerAuth(
 
   api.post(AUTH_LOGOUT_PATH, { config: { auth: 'public' } }, (req, reply) => {
     for (const token of sessionCookies(req)) sessions.revoke(token)
+    revoked()
     setSessionCookie(req, reply, '')
     return reply.status(200).send({ ok: true, data: { authenticated: false } })
   })
@@ -499,6 +512,7 @@ export function registerAuth(
       return reply.status(409).send(failure('INVALID_INPUT', 'Sign-in is not enabled'))
     const now = opts.now?.() ?? Date.now()
     await access.signOutEverywhere(now)
+    revoked()
     // Issued at `now`, not before it: whoever clicked stays signed in.
     startSession(req, reply)
     return reply.status(200).send({ ok: true, data: { authenticated: true } })
@@ -534,8 +548,16 @@ export function registerAuth(
         throw err
       }
       // A new user or password signs every browser out; this one gets a fresh session.
+      revoked()
       if (input.method === 'forms') startSession(req, reply)
       return reply.status(200).send({ ok: true, data: access.settings() })
     }
   )
+
+  return {
+    allowed,
+    onRevoke: (listener) => {
+      revokeListeners.push(listener)
+    }
+  }
 }
