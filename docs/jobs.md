@@ -149,6 +149,8 @@ translate (scope) → merge into base → write / mux replace the previous outpu
 ## Shutdown and housekeeping
 
 - The `jobs` disposer is registered last (runs first): abort every job, wait up to 5 s, mark leftovers `interrupted`; then sidecars, Job Memory and the database close.
+- `dispose()` is idempotent and also waits for a queue pass in flight: `start()` re-checks `disposed` after each `await` (`mkdir`, the `running` write), so a pass caught mid-I/O never reaches `runner.run()`; a job whose `running` write already landed goes back to `queued`. Jobs that made it into `running` before the flag are aborted again once the pass settles.
+- After the wait (finished or timed out) the manager is **sealed**: the leftover `running` rows are marked `interrupted` (rows that reached a final state at the deadline are left alone), and from then on late callbacks (`fail`/`finish`/`pause`/`hold`, `onStep`, `onArtifacts`, `onProgress`), woken when the sidecars are killed, neither read, write nor emit. They log one `settled … after shutdown` line instead of throwing on the closing database; the next boot handles whatever stayed `running`.
 - Boot: work dirs without a job row, and dirs of terminal jobs finished more than 7 days ago, are deleted.
 - `isBusy()` (any job running) blocks the Job Memory prune.
 

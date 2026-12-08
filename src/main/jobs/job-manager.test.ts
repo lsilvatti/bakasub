@@ -296,6 +296,116 @@ describe('JobManager', () => {
     await expect(manager.create(req())).rejects.toMatchObject({ code: 'CANCELLED' })
   })
 
+  describe('shutdown: races com start() e escritas tardias', () => {
+    it('dispose() durante start() suspenso em I/O não inicia runner.run e devolve o job à fila', async () => {
+      let release!: () => void
+      const gate = new Promise<void>((r) => (release = r))
+      const update = repo.update.bind(repo)
+      let reached = false
+      vi.spyOn(repo, 'update').mockImplementation(async (id, patch) => {
+        if (patch.status === 'running') {
+          reached = true
+          await gate
+        }
+        return update(id, patch)
+      })
+      await manager.create(req())
+      await until(() => reached)
+      const disposing = manager.dispose(1000)
+      release()
+      await disposing
+      expect(pending).toHaveLength(0)
+      expect((await repo.get('job-1'))!.status).toBe('queued')
+      expect(logged.filter((l) => /failed/.test(l.msg))).toEqual([])
+    })
+
+    it('dispose() concorrente devolve a mesma espera (idempotente)', async () => {
+      await manager.create(req())
+      await until(() => pending.length === 1)
+      const a = manager.dispose(500)
+      const b = manager.dispose(500)
+      await Promise.all([a, b])
+      expect((await repo.get('job-1'))!.status).toBe('interrupted')
+    })
+
+    it('timeout do dispose: callbacks tardios não leem nem escrevem no banco fechado', async () => {
+      await manager.dispose(10)
+      const stuck: Pending[] = []
+      const m2 = new JobManager({
+        repo,
+        // Runner que ignora o abort (sidecar travado): só termina quando o kill acontece.
+        runner: {
+          run: (input, hooks) =>
+            new Promise<RunOutcome>((resolve, reject) => {
+              stuck.push({
+                id: basename(input.workDir),
+                input,
+                hooks,
+                resolve,
+                reject,
+                logJobId: undefined
+              })
+            })
+        },
+        presets: testPresetSource(),
+        workRoot,
+        concurrency: async () => 2,
+        emit: (e) => events.push(e),
+        newId: () => `late-${++ids}`,
+        log: {
+          info: (m) => logged.push({ msg: m, jobId: undefined }),
+          warn: (m) => logged.push({ msg: m, jobId: undefined }),
+          error: (m) => logged.push({ msg: m, jobId: undefined })
+        }
+      })
+      await m2.init()
+      await m2.create(req())
+      await m2.create(req())
+      await until(() => stuck.length === 2)
+
+      await m2.dispose(20)
+      expect((await repo.get(stuck[0].id))!.status).toBe('interrupted')
+      expect((await repo.get(stuck[1].id))!.status).toBe('interrupted')
+
+      // Banco "fechado": qualquer acesso lança, como o LibSQL após `close()`.
+      const closed = (): never => {
+        throw new Error('database closed')
+      }
+      const get = vi.spyOn(repo, 'get').mockImplementation(async () => closed())
+      const update = vi.spyOn(repo, 'update').mockImplementation(async () => closed())
+      events.length = 0
+      logged.length = 0
+
+      // Kill dos sidecars acorda os handlers: um falha, o outro conclui; hooks ainda disparam.
+      await expect(stuck[0].hooks.onStep('mux')).resolves.toBeUndefined()
+      stuck[0].hooks.onProgress({
+        step: 'translate',
+        translation: { done: 1, total: 2, cached: 0 }
+      })
+      stuck[0].reject(new Error('killed by SIGTERM'))
+      done(stuck[1])
+      await tick()
+
+      expect(get).not.toHaveBeenCalled()
+      expect(update).not.toHaveBeenCalled()
+      expect(events).toEqual([])
+      expect(logged.filter((l) => /bookkeeping failed|failed unexpectedly/.test(l.msg))).toEqual([])
+      expect(logged.map((l) => l.msg)).toContain(
+        `job ${stuck[0].id} settled (failed) after shutdown; state left for next boot`
+      )
+      vi.restoreAllMocks()
+    })
+
+    it('job que termina no limite do prazo mantém o estado final', async () => {
+      await manager.create(req())
+      await until(() => pending.length === 1)
+      // Responde ao abort só depois do prazo, concluindo em vez de cancelar.
+      done(pending[0])
+      await manager.dispose(500)
+      expect((await repo.get('job-1'))!.status).toBe('completed')
+    })
+  })
+
   it('init: running vira interrupted, órfãos e terminais antigos têm o workdir removido', async () => {
     await manager.dispose(100)
     await repo.insert({ id: 'old-run', kind: 'translate', spec: {}, status: 'running' })

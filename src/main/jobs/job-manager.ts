@@ -146,6 +146,12 @@ export class JobManager {
   private readonly running = new Map<string, Running>()
   private pumping: Promise<void> = Promise.resolve()
   private disposed = false
+  /**
+   * Shutdown encerrou a espera (`dispose` retornou ou estourou o prazo): o banco pode fechar a
+   * qualquer momento. Callbacks tardios dos jobs (acordados pelo kill dos sidecars) não leem,
+   * não escrevem e não emitem mais nada; o boot seguinte trata o que ficou `running`.
+   */
+  private sealed = false
   private readonly log: NonNullable<JobManagerDeps['log']>
   private readonly newId: () => string
   private readonly now: () => number
@@ -506,18 +512,46 @@ export class JobManager {
     return active.some((r) => (r.spec as { preset?: { id: string } }).preset?.id === presetId)
   }
 
-  /** Shutdown: aborta tudo, espera até `timeoutMs` e marca o que sobrou como `interrupted`. */
+  /**
+   * Shutdown: aborta tudo, espera até `timeoutMs` e marca o que sobrou como `interrupted`.
+   * Ao retornar, o manager está selado (`sealed`): nada mais toca o banco.
+   */
   async dispose(timeoutMs = 5000): Promise<void> {
+    if (this.disposed) return this.disposing
     this.disposed = true
-    const runs = [...this.running.entries()]
-    for (const [, r] of runs) r.controller.abort()
+    this.disposing = this.shutdown(timeoutMs)
+    return this.disposing
+  }
+
+  private disposing: Promise<void> = Promise.resolve()
+
+  private async shutdown(timeoutMs: number): Promise<void> {
+    let timedOut = false
+    const deadline = new Promise<void>((resolve) =>
+      setTimeout(() => {
+        timedOut = true
+        resolve()
+      }, timeoutMs).unref()
+    )
+    for (const r of this.running.values()) r.controller.abort()
+    // Um `fill()` em voo pode estar suspenso em I/O dentro de `start()`: `start()` reverifica
+    // `disposed` antes do `runner.run()`, então o pump assenta sem iniciar nada novo. O que
+    // passou da verificação antes do `disposed` entrou em `running` e é abortado abaixo.
+    await Promise.race([this.pumping, deadline])
+    for (const r of this.running.values()) r.controller.abort()
     await Promise.race([
-      Promise.allSettled(runs.map(([, r]) => r.done)),
-      new Promise((resolve) => setTimeout(resolve, timeoutMs).unref())
+      Promise.allSettled([...this.running.values()].map((r) => r.done)),
+      deadline
     ])
-    for (const [id] of this.running)
+    if (timedOut) this.log.warn(`shutdown: ${this.running.size} job(s) did not stop in time`)
+    // Daqui em diante callbacks tardios são ignorados; só este laço ainda escreve.
+    this.sealed = true
+    for (const id of this.running.keys()) {
+      // Um job que terminou no limite do prazo já gravou seu estado final: não sobrescreve.
+      const row = await this.deps.repo.get(id).catch(() => null)
+      if (row?.status !== 'running') continue
       await this.deps.repo.update(id, { status: 'interrupted' }).catch(() => undefined)
-    await this.pumping
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -532,7 +566,7 @@ export class JobManager {
   private async fill(): Promise<void> {
     if (this.disposed) return
     const limit = await this.deps.concurrency()
-    if (this.running.size >= limit) return
+    if (this.disposed || this.running.size >= limit) return
     // Esperas do aquecimento, uma passada por lote neste consumo (`warmup.ts`).
     const held = new Map<string, Promise<Set<string>>>()
     for (const row of await this.deps.repo.queued()) {
@@ -577,12 +611,22 @@ export class JobManager {
     const throttle = createThrottle<JobProgressEvent>(PROGRESS_THROTTLE_MS, this.deps.emit)
     const workDir = this.workDir(id)
     await mkdir(workDir, { recursive: true })
+    // `dispose()` pode ter chegado durante qualquer `await`: o job continua na fila.
+    if (this.disposed) return
     await this.deps.repo.update(id, {
       status: 'running',
       step: null,
       startedAt: new Date(this.now()),
       error: null
     })
+    if (this.disposed) {
+      // Nunca rodou: volta à fila (o `dispose` espera o pump, então o banco ainda está aberto).
+      if (!this.sealed)
+        await this.deps.repo
+          .update(id, { status: 'queued', startedAt: null })
+          .catch(() => undefined)
+      return
+    }
 
     let progress: JobProgress = { step: null }
     let lastChunk = -1
@@ -591,10 +635,10 @@ export class JobManager {
       signal: controller.signal,
       onStep: async (step) => {
         progress = { step }
-        await this.deps.repo.update(id, { step, progress })
+        await this.persist(id, { step, progress })
       },
       onArtifacts: async (artifacts) => {
-        await this.deps.repo.update(id, { artifacts: artifacts as Record<string, unknown> })
+        await this.persist(id, { artifacts: artifacts as Record<string, unknown> })
         // Tradução gravada (cache incluído): libera os demais do grupo sem esperar gravação nem mux.
         if (row.batchId && artifacts.translate && !translated) {
           translated = true
@@ -605,12 +649,13 @@ export class JobManager {
       laneShare: () => this.laneShare(id),
       onProgress: (p) => {
         progress = p
+        if (this.sealed) return
         throttle.push({ id, status: 'running', progress: p })
         // Persistido por chunk de tradução (não a cada evento): o evento IPC é efêmero.
         const done = p.translation?.done ?? -1
         if (done !== lastChunk && p.translation) {
           lastChunk = done
-          void this.deps.repo.update(id, { progress: p }).catch(() => undefined)
+          void this.persist(id, { progress: p }).catch(() => undefined)
         }
       }
     }
@@ -627,16 +672,23 @@ export class JobManager {
       .then(
         (outcome) =>
           runWithJob(id, () =>
-            outcome.status === 'awaiting-confirmation'
-              ? this.pause(id, progress, outcome.result)
-              : outcome.status === 'held'
-                ? this.hold(id)
-                : this.finish(id, outcome.status, progress, {
-                    result: outcome.result,
-                    keepWorkDir: keepsTranslation(row.kind, outcome.result)
-                  })
+            this.sealed
+              ? this.lateOutcome(id, outcome.status)
+              : outcome.status === 'awaiting-confirmation'
+                ? this.pause(id, progress, outcome.result)
+                : outcome.status === 'held'
+                  ? this.hold(id)
+                  : this.finish(id, outcome.status, progress, {
+                      result: outcome.result,
+                      keepWorkDir: keepsTranslation(row.kind, outcome.result)
+                    })
           ),
-        (err) => runWithJob(id, () => this.fail(id, err, progress, controller.signal.aborted))
+        (err) =>
+          runWithJob(id, () =>
+            this.sealed
+              ? this.lateOutcome(id, 'failed')
+              : this.fail(id, err, progress, controller.signal.aborted)
+          )
       )
       .catch((err) => this.log.error(`job ${id} bookkeeping failed`, err))
       .finally(() => {
@@ -650,12 +702,15 @@ export class JobManager {
   /** Parado antes da tradução: não terminal, sem `finishedAt`, mantém o diretório de trabalho. */
   private async pause(id: string, progress: JobProgress, result: Job['result']): Promise<void> {
     const p: JobProgress = { ...progress, step: 'preflight' }
-    await this.deps.repo.update(id, {
-      status: 'awaiting-confirmation',
-      step: 'preflight',
-      progress: p,
-      result
-    })
+    if (
+      !(await this.persist(id, {
+        status: 'awaiting-confirmation',
+        step: 'preflight',
+        progress: p,
+        result
+      }))
+    )
+      return
     this.running.get(id)?.throttle.cancel()
     this.emitNow(id, 'awaiting-confirmation', p)
   }
@@ -663,7 +718,8 @@ export class JobManager {
   /** Aquecimento: volta à fila com as etapas anteriores salvas; o `fill` só o pega liberado. */
   private async hold(id: string): Promise<void> {
     const progress: JobProgress = { step: null }
-    await this.deps.repo.update(id, { status: 'queued', step: null, progress, startedAt: null })
+    if (!(await this.persist(id, { status: 'queued', step: null, progress, startedAt: null })))
+      return
     this.running.get(id)?.throttle.cancel()
     this.emitNow(id, 'queued', progress)
   }
@@ -678,6 +734,7 @@ export class JobManager {
     const cause = failure ? failure.cause : err
     const partial = failure?.partial ?? null
     const patch = ((await this.deps.repo.get(id))?.artifacts as Artifacts | null)?.patch
+    if (this.sealed) return this.lateOutcome(id, 'failed')
     if (aborted || isCancellation(cause)) {
       // Nova tentativa de falas cancelada pelo usuário: o job volta a como estava.
       if (patch && !this.disposed && (await this.restoreLineRetry(id, partial?.usage))) return
@@ -722,7 +779,7 @@ export class JobManager {
     delete finalProgress.waiting
     // Limpa antes de publicar o estado terminal: quem vê `completed` não vê o workdir.
     if (!extra.keepWorkDir) await rm(this.workDir(id), { recursive: true, force: true })
-    await this.deps.repo.update(id, {
+    const written = await this.persist(id, {
       status,
       step: extra.step ?? null,
       progress: finalProgress,
@@ -730,8 +787,27 @@ export class JobManager {
       error: extra.error ?? null,
       finishedAt: new Date(this.now())
     })
+    if (!written) return
     this.running.get(id)?.throttle.cancel()
     this.emitNow(id, status, finalProgress)
+  }
+
+  /**
+   * Escrita de estado de um job em execução. Depois do shutdown selado não escreve (o banco está
+   * fechando ou fechado) e devolve `false` para o chamador não publicar o estado.
+   */
+  private async persist(
+    id: string,
+    patch: Parameters<JobRepository['update']>[1]
+  ): Promise<boolean> {
+    if (this.sealed) return false
+    await this.deps.repo.update(id, patch)
+    return true
+  }
+
+  /** Desfecho que chegou depois do shutdown selado: só registra; o boot seguinte trata o job. */
+  private lateOutcome(id: string, status: string): void {
+    this.log.info(`job ${id} settled (${status}) after shutdown; state left for next boot`)
   }
 
   private emitNow(
