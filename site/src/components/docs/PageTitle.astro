@@ -1,0 +1,22 @@
+---
+// Starlight override: same `<h1>`, plus a Pagefind weight so a Guide page title outranks a Development one.
+import { developmentSearchWeight, docIdFor, guideFiles, guideSearchWeight } from '../../docs/paths'
+
+const { entry } = Astro.locals.starlightRoute
+const isGuide = guideFiles.some((name) => docIdFor(name) === entry.id)
+const weight = isGuide ? guideSearchWeight : developmentSearchWeight
+---
+
+<h1 id="_top" data-pagefind-weight={weight}>{entry.data.title}</h1>
+
+<style>
+  @layer starlight.core {
+    h1 {
+      margin-top: 1rem;
+      font-size: var(--sl-text-h1);
+      line-height: var(--sl-line-height-headings);
+      font-weight: 600;
+      color: var(--sl-color-white);
+    }
+  }
+</style>

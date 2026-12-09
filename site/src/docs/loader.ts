@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { glob } from 'astro/loaders'
 import type { Loader } from 'astro/loaders'
-import { docIdFor, docsDir, githubUrl } from './paths'
+import { docIdFor, docsDir, githubUrl, unpublishedDocs } from './paths'
 
 /** First `# Heading` of the file: the page title (the docs carry no frontmatter). */
 export function extractTitle(markdown: string): string | undefined {
@@ -36,7 +36,7 @@ export function extractDescription(markdown: string, maxLength = 200): string | 
 export function repoDocsLoader(): Loader {
   const inner = glob({
     base: docsDir,
-    pattern: '*.md',
+    pattern: ['*.md', ...unpublishedDocs.map((name) => `!${name}`)],
     generateId: ({ entry }) => docIdFor(entry)
   })
   return {
