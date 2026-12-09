@@ -5,6 +5,8 @@ import {
   families,
   filterAndSortModels,
   inPriceRange,
+  matchesModelQuery,
+  queryTerms,
   recommendedModels
 } from './model-list'
 
@@ -60,6 +62,46 @@ describe('filterAndSortModels', () => {
       'anthropic/b'
     )
     expect(families(list)).toEqual(['anthropic', 'google', 'meta', 'openrouter'])
+  })
+})
+
+describe('text search', () => {
+  it('matches every word against name and id, ignoring case and accents', () => {
+    const named = [
+      m('google/gemini-flash', { name: 'Gemini Flash' }),
+      m('mistral/medium', { name: 'Mistral Médium' }),
+      m('google/gemma', { name: 'Gemma' })
+    ]
+    expect(ids(filterAndSortModels(named, { ...o, query: 'GOOGLE flash' }, []))).toEqual([
+      'google/gemini-flash'
+    ])
+    expect(ids(filterAndSortModels(named, { ...o, query: 'medium' }, []))).toEqual([
+      'mistral/medium'
+    ])
+    expect(ids(filterAndSortModels(named, { ...o, query: 'médium' }, []))).toEqual([
+      'mistral/medium'
+    ])
+    expect(filterAndSortModels(named, { ...o, query: 'gpt' }, [])).toEqual([])
+  })
+
+  it('keeps the list order and the favorites first (no fuzzy ranking)', () => {
+    const query = { ...o, query: 'a', sort: 'price-asc' as const }
+    expect(ids(filterAndSortModels(list, query, ['anthropic/b']))).toEqual([
+      'anthropic/b',
+      'meta/c:free',
+      'google/a',
+      'openrouter/auto'
+    ])
+    // Same input, same output.
+    expect(filterAndSortModels(list, query, ['anthropic/b'])).toEqual(
+      filterAndSortModels(list, query, ['anthropic/b'])
+    )
+  })
+
+  it('a blank query matches everything', () => {
+    expect(queryTerms('   ')).toEqual([])
+    expect(ids(filterAndSortModels(list, { ...o, query: '  ' }, []))).toEqual(ids(list))
+    expect(matchesModelQuery(list[0], queryTerms(undefined))).toBe(true)
   })
 })
 

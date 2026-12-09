@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react'
+import { memo, useCallback, useId, useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, Star, WifiOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { ModelSummary } from '@shared/ipc-contract'
@@ -35,16 +35,23 @@ import {
   defaultModelListOptions,
   families,
   filterAndSortModels,
+  matchesModelQuery,
+  queryTerms,
   recommendedModels,
   PRICE_STOPS,
   type ModelListOptions,
   type ModelSort
 } from '@renderer/lib/model-list'
+import { useDebounced } from '@renderer/lib/use-debounced'
 import { cn } from '@renderer/lib/utils'
 
 const SORTS: readonly ModelSort[] = ['catalog', 'price-asc', 'price-desc', 'context-desc']
 const FLAGS = ['freeOnly', 'jsonOnly', 'hideModerated', 'favoritesOnly'] as const
 const ALL = '*'
+/** Rows mounted at first; scrolling near the end mounts the next page (300+ rows freeze cmdk). */
+const PAGE = 60
+/** Distance from the bottom (px) at which the next page is mounted. */
+const GROW_MARGIN = 240
 
 /**
  * Subtitle models: the curated "recommended" list by default, the whole OpenRouter catalog (with
@@ -65,6 +72,9 @@ export function ModelPicker({
   const [opts, setOpts] = useState<ModelListOptions>(defaultModelListOptions)
   const [showAll, setShowAll] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  // The input stays instant; the list is filtered once typing pauses.
+  const query = useDebounced(search, 150)
   const set = (patch: Partial<ModelListOptions>): void => setOpts((o) => ({ ...o, ...patch }))
   const all = useMemo(() => models.data?.models ?? [], [models.data])
   const familyList = useMemo(() => families(all), [all])
@@ -73,10 +83,30 @@ export function ModelPicker({
     () => recommendedModels(all, models.data?.recommended ?? [], value.list),
     [all, models.data, value.list]
   )
-  const rows = useMemo(() => filterAndSortModels(all, opts, value.list), [all, opts, value.list])
+  const recommendedMatches = useMemo(() => {
+    const terms = queryTerms(query)
+    return recommended.filter((m) => matchesModelQuery(m, terms))
+  }, [recommended, query])
+  const rows = useMemo(
+    () => filterAndSortModels(all, { ...opts, query }, value.list),
+    [all, opts, query, value.list]
+  )
   // Nothing recommended in the catalog (offline cache, renamed ids): show the catalog instead.
   const catalogView = showAll || recommended.length === 0
-  const shownRows = catalogView ? rows : recommended
+  const shownRows = catalogView ? rows : recommendedMatches
+  // A new search, filter or view starts again from the first page; starring a row does not.
+  const windowKey = `${catalogView}|${query}|${JSON.stringify(opts)}`
+  const [win, setWin] = useState({ key: windowKey, limit: PAGE })
+  const limit = win.key === windowKey ? win.limit : PAGE
+  const mountedRows = shownRows.length > limit ? shownRows.slice(0, limit) : shownRows
+  const growOnScroll = (e: React.UIEvent<HTMLDivElement>): void => {
+    const el = e.currentTarget
+    if (limit >= shownRows.length) return
+    if (el.scrollTop + el.clientHeight < el.scrollHeight - GROW_MARGIN) return
+    setWin({ key: windowKey, limit: limit + PAGE })
+  }
+  const onToggle = useCallback((id: string) => onChange(toggleItem(value, id)), [onChange, value])
+  const onDefault = useCallback((id: string) => onChange(makeDefault(value, id)), [onChange, value])
 
   if (models.isPending)
     return <p className="text-sm text-muted-foreground">{t('models.loading')}</p>
@@ -171,19 +201,20 @@ export function ModelPicker({
           {t('models.offline')}
         </p>
       ) : null}
-      <Command className="rounded-md border bg-background/40" loop>
-        <CommandInput placeholder={t('models.search')} />
-        <CommandList className="max-h-[min(24rem,50dvh)]">
+      {/* Filtering happens in `filterAndSortModels`: cmdk's own fuzzy scoring re-sorts every row per keystroke. */}
+      <Command className="rounded-md border bg-background/40" loop shouldFilter={false}>
+        <CommandInput placeholder={t('models.search')} value={search} onValueChange={setSearch} />
+        <CommandList className="max-h-[min(24rem,50dvh)]" onScroll={growOnScroll}>
           <CommandEmpty>{t('models.empty')}</CommandEmpty>
-          {shownRows.map((m) => (
+          {mountedRows.map((m) => (
             <ModelRow
               key={m.id}
               model={m}
               favorite={value.list.includes(m.id)}
               isDefault={value.default === m.id}
               disabled={disabled}
-              onToggle={() => onChange(toggleItem(value, m.id))}
-              onDefault={() => onChange(makeDefault(value, m.id))}
+              onToggle={onToggle}
+              onDefault={onDefault}
             />
           ))}
         </CommandList>
@@ -198,7 +229,8 @@ export function ModelPicker({
   )
 }
 
-function ModelRow({
+/** Memoized: typing in the search re-renders the picker, not the rows that stay listed. */
+const ModelRow = memo(function ModelRow({
   model: m,
   favorite,
   isDefault,
@@ -210,16 +242,16 @@ function ModelRow({
   favorite: boolean
   isDefault: boolean
   disabled?: boolean
-  onToggle: () => void
-  onDefault: () => void
+  onToggle: (id: string) => void
+  onDefault: (id: string) => void
 }): React.JSX.Element {
   const { t } = useTranslation()
   const free = isFreeModel(m)
   return (
     // Nothing is truncated: names, ids and prices wrap (a cut price or provider is misleading).
     <CommandItem
-      value={`${m.name} ${m.id}`}
-      onSelect={onToggle}
+      value={m.id}
+      onSelect={() => onToggle(m.id)}
       disabled={disabled}
       className="flex-wrap items-start py-2 sm:flex-nowrap"
     >
@@ -255,7 +287,7 @@ function ModelRow({
               onClick={(e) => {
                 // Inside a cmdk item: don't also toggle the star.
                 e.stopPropagation()
-                onDefault()
+                onDefault(m.id)
               }}
               onPointerDown={(e) => e.stopPropagation()}
             >
@@ -266,7 +298,7 @@ function ModelRow({
       ) : null}
     </CommandItem>
   )
-}
+})
 
 /**
  * Price filter: one range for both the input and the output price (USD per 1M tokens). The
