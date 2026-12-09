@@ -6,31 +6,39 @@ import {
   SelectTrigger,
   SelectValue
 } from '@renderer/components/ui/select'
-import { editRow, useTrackText, type BatchCtx } from './batch-ctx'
+import { editRow, useLooseText, useTrackText, type BatchCtx } from './batch-ctx'
 import { Collapsible, Issues, KindBadge, LeftOut, TrackSelect } from './batch-parts'
-import { majorityTrack, trackChoices, trackEdits, trackOf, trackSignature } from './batch-rows'
+import {
+  hasSources,
+  majorityTrack,
+  sourceSignature,
+  trackChoices,
+  trackEdits,
+  type SourceChoice
+} from './batch-rows'
 import { rowsOf } from './works'
 
 /** Exceptions first; then one card per work with its track and the per-file override. */
 export function TracksStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
   const { t } = useTranslation()
-  const text = useTrackText()
+  const trackText = useTrackText()
+  const looseText = useLooseText()
+  const text = (c: SourceChoice): string =>
+    c.loose ? looseText(c.loose) : trackText(c.track, false)
   return (
     <>
       <p className="-mt-2 text-sm text-muted-foreground">{t('batch.tracks.body')}</p>
       <Issues ctx={ctx} only="tracks" />
       {ctx.grouping.works.map((w) => {
         const idx = rowsOf(ctx.grouping, ctx.rows, w.id).filter(
-          (i) => ctx.rows[i].include && ctx.rows[i].item.tracks?.length
+          (i) => ctx.rows[i].include && hasSources(ctx.rows[i].item)
         )
         if (!idx.length) return null
         const rows = idx.map((i) => ctx.rows[i])
         const sig = majorityTrack(rows)
-        const sample = rows.map(trackOf).find((tr) => tr && trackSignature(tr) === sig)
-        const odd = rows.filter((r) => {
-          const tr = trackOf(r)
-          return !tr || trackSignature(tr) !== sig
-        }).length
+        const choices = trackChoices(rows)
+        const sample = choices.find((c) => c.signature === sig)
+        const odd = rows.filter((r) => sourceSignature(r) !== sig).length
         return (
           <Collapsible
             key={w.id}
@@ -38,7 +46,7 @@ export function TracksStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
             badge={<KindBadge work={w} />}
             summary={[
               t('batch.works.files', { count: idx.length }),
-              sample ? text(sample, false) : t('batch.tracks.pick'),
+              sample ? text(sample) : t('batch.tracks.pick'),
               odd ? t('batch.tracks.different', { count: odd }) : null
             ]
               .filter(Boolean)
@@ -51,9 +59,9 @@ export function TracksStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
                   <SelectValue placeholder={t('batch.tracks.pick')} />
                 </SelectTrigger>
                 <SelectContent>
-                  {trackChoices(rows).map((c) => (
+                  {choices.map((c) => (
                     <SelectItem key={c.signature} value={c.signature}>
-                      {text(c.track, false)} ({c.count}/{rows.length})
+                      {text(c)} ({c.count}/{rows.length})
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -65,11 +73,7 @@ export function TracksStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
                   <span className="min-w-0 flex-1 truncate" title={ctx.rows[i].item.relPath}>
                     {ctx.rows[i].item.relPath}
                   </span>
-                  <TrackSelect
-                    tracks={ctx.rows[i].item.tracks ?? []}
-                    value={ctx.rows[i].trackId}
-                    onChange={(trackId) => editRow(ctx, i, { trackId })}
-                  />
+                  <TrackSelect row={ctx.rows[i]} onChange={(e) => editRow(ctx, i, e)} />
                 </li>
               ))}
             </ul>

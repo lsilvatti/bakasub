@@ -457,17 +457,24 @@ export const common = {
       out_one: '{{count, number}} left out',
       out_other: '{{count, number}} left out',
       byYou: 'Left out by you',
-      previousOutput: 'Looks like an earlier translation (the source is in the batch)'
+      previousOutput: 'Looks like an earlier translation (the source is in the batch)',
+      noSourceHint:
+        'Videos with no text subtitle and no subtitle file next to them are left out. Translate each one on its own to search OpenSubtitles or pick a file.'
     },
     tracks: {
       heading: 'Check the subtitle tracks',
-      body: 'Picked from your “Translate from” languages. Change the track for a whole title or a single file.',
+      body: 'Picked from your “Translate from” languages, among the video’s tracks and the subtitle files next to it. Change the track for a whole title or a single file.',
       workTrack: 'Track for the whole title',
       pick: 'Pick a track',
       different_one: '{{count, number}} different',
       different_other: '{{count, number}} different',
       noLanguage: 'No language',
-      image: 'image'
+      image: 'image',
+      loose: 'Loose subtitle',
+      forced: 'forced',
+      sdh: 'SDH',
+      inVideo: 'In the video',
+      nextToVideo: 'Next to the video'
     },
     works: {
       heading: 'Check the titles',

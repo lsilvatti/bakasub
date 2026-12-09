@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { AlertTriangle, ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { SubtitleTrackInfo } from '@shared/ipc-contract'
 import { Collapse } from '@renderer/components/common/collapse'
 import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
@@ -9,7 +8,9 @@ import { Input } from '@renderer/components/ui/input'
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue
 } from '@renderer/components/ui/select'
@@ -17,25 +18,54 @@ import { TitleSearch } from '@renderer/components/media/title-search'
 import { useMediaLookup } from '@renderer/data/media'
 import { hasMp4WithoutText, skipProblem } from '@renderer/lib/skip-problem'
 import { cn } from '@renderer/lib/utils'
-import { editRow, useTrackText, type BatchCtx } from './batch-ctx'
-import type { RowProblem } from './batch-rows'
+import { editRow, useLooseText, useTrackText, type BatchCtx } from './batch-ctx'
+import {
+  hasSources,
+  looseChoices,
+  type BatchRow,
+  type RowEdit,
+  type RowProblem
+} from './batch-rows'
 import { workOf, retitle, type Work } from './works'
 
+const LOOSE = 'loose:'
+const baseName = (p: string): string => p.split(/[\\/]/).pop() ?? p
+
+/**
+ * Where a file is translated from: the video's text tracks and, when the folder has them, the
+ * subtitle files next to it (listed apart, each tagged "Loose subtitle" with its file name).
+ */
 export function TrackSelect({
-  tracks,
-  value,
+  row,
   onChange,
   className
 }: {
-  tracks: readonly SubtitleTrackInfo[]
-  value: number | null
-  onChange: (id: number) => void
+  row: BatchRow
+  onChange: (edit: RowEdit) => void
   className?: string
 }): React.JSX.Element {
   const { t } = useTranslation()
   const text = useTrackText()
+  const looseText = useLooseText()
+  const tracks = row.item.tracks ?? []
+  const loose = looseChoices(row.item)
+  const value = row.subtitle
+    ? LOOSE + row.subtitle.path
+    : row.trackId === null
+      ? ''
+      : String(row.trackId)
+  const pick = (v: string): void => {
+    if (!v.startsWith(LOOSE)) return onChange({ trackId: Number(v) })
+    const l = loose.find((x) => x.path === v.slice(LOOSE.length))
+    if (l) onChange({ subtitle: { path: l.path, ...(l.language ? { language: l.language } : {}) } })
+  }
+  const trackItems = tracks.map((tr) => (
+    <SelectItem key={tr.id} value={String(tr.id)} disabled={tr.format === null}>
+      #{tr.id} · {text(tr)}
+    </SelectItem>
+  ))
   return (
-    <Select value={value === null ? '' : String(value)} onValueChange={(v) => onChange(Number(v))}>
+    <Select value={value} onValueChange={pick}>
       <SelectTrigger
         className={cn('h-8 w-full max-w-full text-xs sm:w-80', className)}
         aria-label={t('batch.tracks.pick')}
@@ -43,11 +73,26 @@ export function TrackSelect({
         <SelectValue placeholder={t('batch.tracks.pick')} />
       </SelectTrigger>
       <SelectContent>
-        {tracks.map((tr) => (
-          <SelectItem key={tr.id} value={String(tr.id)} disabled={tr.format === null}>
-            #{tr.id} · {text(tr)}
-          </SelectItem>
-        ))}
+        {loose.length ? (
+          <>
+            {tracks.length ? (
+              <SelectGroup>
+                <SelectLabel>{t('batch.tracks.inVideo')}</SelectLabel>
+                {trackItems}
+              </SelectGroup>
+            ) : null}
+            <SelectGroup>
+              <SelectLabel>{t('batch.tracks.nextToVideo')}</SelectLabel>
+              {loose.map((l) => (
+                <SelectItem key={l.path} value={LOOSE + l.path}>
+                  {looseText(l)} · <span className="data">{baseName(l.path)}</span>
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </>
+        ) : (
+          trackItems
+        )}
       </SelectContent>
     </Select>
   )
@@ -163,12 +208,8 @@ export function Issues({
                 <Badge tone="warning">{t(`batch.problem.${ctx.problems[i]!}`)}</Badge>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {only !== 'works' && r.item.tracks?.length ? (
-                  <TrackSelect
-                    tracks={r.item.tracks}
-                    value={r.trackId}
-                    onChange={(trackId) => editRow(ctx, i, { trackId })}
-                  />
+                {only !== 'works' && hasSources(r.item) ? (
+                  <TrackSelect row={r} onChange={(e) => editRow(ctx, i, e)} />
                 ) : null}
                 {only !== 'tracks' && series ? <EpisodeFields ctx={ctx} index={i} /> : null}
                 <Button
@@ -188,6 +229,11 @@ export function Issues({
   )
 }
 
+/** Skipped for lack of a readable subtitle (and not an MP4, which has its own notice). */
+const needsAloneHint = (r: BatchRow): boolean =>
+  (r.item.skipped === 'no-supported-track' || r.item.skipped === 'no-subtitle-track') &&
+  skipProblem(r.item) !== 'mp4-no-text'
+
 /** Files that will not be translated: skipped by the plan (with why) or left out by the user. */
 export function LeftOut({ ctx }: { ctx: BatchCtx }): React.JSX.Element | null {
   const { t } = useTranslation()
@@ -197,6 +243,9 @@ export function LeftOut({ ctx }: { ctx: BatchCtx }): React.JSX.Element | null {
     <>
       {hasMp4WithoutText(list.map((i) => ctx.rows[i].item)) ? (
         <p className="text-sm text-warning">{t('mp4.noTextBatch')}</p>
+      ) : null}
+      {list.some((i) => needsAloneHint(ctx.rows[i])) ? (
+        <p className="text-sm text-warning">{t('batch.issues.noSourceHint')}</p>
       ) : null}
       <details className="border-t pt-3 text-sm">
         <summary className="cursor-pointer text-muted-foreground">

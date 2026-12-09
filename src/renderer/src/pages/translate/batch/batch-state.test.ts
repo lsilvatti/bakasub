@@ -100,7 +100,7 @@ describe('batch rows', () => {
   it('tracks by signature: majority, choices and "use for all"', () => {
     const rows = seedRows(plan, ids).slice(0, 2)
     expect(majorityTrack(rows)).toBeDefined()
-    expect(trackChoices(rows).map((c) => [c.track.name, c.count])).toEqual([
+    expect(trackChoices(rows).map((c) => [c.track?.name, c.count])).toEqual([
       ['Full', 2],
       ['Signs', 2]
     ])

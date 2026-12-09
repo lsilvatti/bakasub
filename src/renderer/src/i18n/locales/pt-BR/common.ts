@@ -461,17 +461,24 @@ export const common: LocaleShape<typeof en> = {
       out_one: '{{count, number}} fica de fora',
       out_other: '{{count, number}} ficam de fora',
       byYou: 'Deixado de fora por você',
-      previousOutput: 'Parece uma tradução anterior (o original está no lote)'
+      previousOutput: 'Parece uma tradução anterior (o original está no lote)',
+      noSourceHint:
+        'Vídeos sem legenda de texto e sem arquivo de legenda ao lado ficam de fora. Traduza cada um sozinho para buscar no OpenSubtitles ou escolher um arquivo.'
     },
     tracks: {
       heading: 'Confira as faixas de legenda',
-      body: 'Escolhidas pelos idiomas de “Traduzir de”. Troque a faixa de uma obra inteira ou de um arquivo só.',
+      body: 'Escolhidas pelos idiomas de “Traduzir de”, entre as faixas do vídeo e os arquivos de legenda ao lado dele. Troque a faixa de uma obra inteira ou de um arquivo só.',
       workTrack: 'Faixa da obra inteira',
       pick: 'Escolha a faixa',
       different_one: '{{count, number}} diferente',
       different_other: '{{count, number}} diferentes',
       noLanguage: 'Sem idioma',
-      image: 'imagem'
+      image: 'imagem',
+      loose: 'Legenda solta',
+      forced: 'forçada',
+      sdh: 'SDH',
+      inVideo: 'No vídeo',
+      nextToVideo: 'Ao lado do vídeo'
     },
     works: {
       heading: 'Confira as obras',
