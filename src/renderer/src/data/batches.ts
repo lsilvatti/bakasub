@@ -14,6 +14,7 @@ import type {
   BatchPlan,
   BatchPlanItem,
   BatchSource,
+  Job,
   MediaIdentification
 } from '@shared/ipc-contract'
 import { sourceKindOf } from '@shared/file-types'
@@ -147,11 +148,23 @@ export function useBatches(): ReadonlyMap<string, Batch> {
 export function useBatchAction(): UseMutationResult<
   Batch,
   Error,
-  { id: string; action: 'confirm' | 'cancel' }
+  { id: string; action: 'confirm' | 'cancel' | 'retryFailed' }
 > {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, action }) => unwrap(window.api.batches[action](id)),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.jobs.list() })
+  })
+}
+
+/** Removes a batch that has no active job, with its jobs (`batches:remove`). */
+export function useRemoveBatch(): UseMutationResult<{ removed: true }, Error, string> {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id) => unwrap(window.api.batches.remove(id)),
+    onSuccess: (_r, id) => {
+      qc.setQueryData<Job[]>(qk.jobs.list(), (list) => list?.filter((j) => j.batchId !== id))
+      return qc.invalidateQueries({ queryKey: qk.jobs.list() })
+    }
   })
 }

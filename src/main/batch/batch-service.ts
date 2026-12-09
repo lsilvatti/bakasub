@@ -42,6 +42,8 @@ const TERMINAL: ReadonlySet<JobStatus> = new Set([
   'cancelled',
   'interrupted'
 ])
+/** O que "Tentar de novo os que falharam" pega: o que a UI conta como falha. */
+const RETRY_FAILED: ReadonlySet<JobStatus> = new Set(['failed', 'interrupted'])
 const MAX_ITEMS = 2000
 
 const path = z.string().min(1).max(4096)
@@ -301,6 +303,18 @@ export class BatchService {
   async confirm(id: string): Promise<Batch> {
     const waiting = (await this.jobs(id)).filter((j) => j.status === 'awaiting-confirmation')
     await this.deps.jobs.confirmMany(waiting.map((j) => j.id))
+    return this.get(id)
+  }
+
+  /**
+   * Põe de volta na fila só os jobs do lote que falharam ou foram interrompidos, no mesmo lote e
+   * com o mesmo spec (cada um retoma da etapa que parou, como `jobs:retry`). Concluídos e
+   * cancelados ficam como estão. A decisão do total já foi tomada: quem parar na confirmação
+   * espera o usuário. Sem nenhum para tentar de novo, devolve o lote como está.
+   */
+  async retryFailed(id: string): Promise<Batch> {
+    const failed = (await this.jobs(id)).filter((j) => RETRY_FAILED.has(j.status))
+    if (failed.length) await this.deps.jobs.retryMany(failed.map((j) => j.id))
     return this.get(id)
   }
 

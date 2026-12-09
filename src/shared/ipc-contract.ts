@@ -1689,6 +1689,11 @@ export interface IpcInvokeContract {
   'batches:remove': { req: { id: string }; res: { removed: true } }
   /** Confirma todos os jobs do batch em `awaiting-confirmation`. */
   'batches:confirm': { req: { id: string }; res: Batch }
+  /**
+   * Volta à fila só os jobs do batch que falharam ou foram interrompidos (mesmo batch, mesmo spec,
+   * retomando da etapa que parou). Concluídos e cancelados não mudam.
+   */
+  'batches:retry-failed': { req: { id: string }; res: Batch }
   'integrations:list': { req: void; res: IntegrationsMap }
   'integrations:get': { req: { id: IntegrationId }; res: IntegrationState }
   'integrations:set': { req: IntegrationSetRequest; res: IntegrationState }
@@ -1826,6 +1831,7 @@ export const INVOKE_CHANNELS = [
   'batches:cancel',
   'batches:remove',
   'batches:confirm',
+  'batches:retry-failed',
   'jobs:confirm',
   'jobs:dismiss-consistency',
   'jobs:reveal',
@@ -1949,6 +1955,7 @@ export interface BakaSubApi {
     cancel(id: string): Promise<IpcResult<Batch>>
     remove(id: string): Promise<IpcResult<{ removed: true }>>
     confirm(id: string): Promise<IpcResult<Batch>>
+    retryFailed(id: string): Promise<IpcResult<Batch>>
   }
   jobs: {
     create(request: JobCreateRequest): Promise<IpcResult<Job>>

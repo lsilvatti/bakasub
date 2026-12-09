@@ -7,7 +7,7 @@ import type { Job, JobMemoryMode } from '@shared/ipc-contract'
 import { StatusPill } from '@renderer/components/jobs/status-pill'
 import { Button } from '@renderer/components/ui/button'
 import { Progress } from '@renderer/components/ui/tabs'
-import { useBatch, useBatchAction } from '@renderer/data/batches'
+import { useBatch, useBatchAction, useRemoveBatch } from '@renderer/data/batches'
 import { ACTIVE_STATUSES, useJobs, useSetBatchMemory } from '@renderer/data/jobs'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { batchTitle } from '@renderer/lib/batch-title'
@@ -23,16 +23,21 @@ import {
 } from './batch-progress'
 
 const baseName = (p: string): string => p.split(/[\\/]/).pop() ?? p
+const isSucceeded = (j: Job): boolean =>
+  j.status === 'completed' || j.status === 'completed-with-warnings'
 const pct = (f: number): number => Math.round(f * 100)
 
 /** After "Start": the batch screen. Its cost review and progress are driven by the jobs. */
 export function BatchRun({
   id,
   onAnother,
+  onAdjust,
   sectionRef
 }: {
   id: string
   onAnother: () => void
+  /** Back to the wizard, its choices intact. See `BatchDetail`. */
+  onAdjust?: (reviewed: readonly Job[]) => void
   /** The card, focused when the wizard moves here. */
   sectionRef?: React.Ref<HTMLElement>
 }): React.JSX.Element {
@@ -46,7 +51,7 @@ export function BatchRun({
       aria-label={t('batch.detail.label')}
       className="mx-auto grid grid-cols-[minmax(0,1fr)] w-full max-w-3xl min-w-0 rounded-md border bg-card/92 p-5"
     >
-      <BatchDetail id={id} jobs={jobs} phase={phase} onAnother={onAnother} />
+      <BatchDetail id={id} jobs={jobs} phase={phase} onAnother={onAnother} onAdjust={onAdjust} />
     </section>
   )
 }
@@ -56,23 +61,33 @@ export function BatchDetail({
   id,
   jobs,
   phase,
-  onAnother
+  onAnother,
+  onAdjust
 }: {
   id: string
   jobs: readonly Job[]
   phase: BatchPhase
   onAnother: () => void
+  /**
+   * Back to the wizard with its choices (files, titles, preset, language). Offered only while
+   * nothing went to the AI: the batch and its jobs are dropped, not kept as cancelled. Receives
+   * the files that were under review (their cache choice).
+   */
+  onAdjust?: (reviewed: readonly Job[]) => void
 }): React.JSX.Element {
   const { t } = useTranslation()
   const batch = useBatch(id).data
   const action = useBatchAction()
+  const remove = useRemoveBatch()
   const setMemory = useSetBatchMemory()
   // The files under review while their estimates are redone, so the review does not blink.
   const [held, setHeld] = useState<readonly Job[] | null>(null)
+  // The review kept on screen while the batch is dropped on the way back to the wizard.
+  const [leaving, setLeaving] = useState<readonly Job[] | null>(null)
   const fail = (err: Error): void => {
     toast.error(errorMessage(err))
   }
-  const act = (a: 'confirm' | 'cancel'): void => {
+  const act = (a: 'confirm' | 'cancel' | 'retryFailed'): void => {
     setHeld(null)
     action.mutate({ id, action: a }, { onError: fail })
   }
@@ -103,13 +118,39 @@ export function BatchDetail({
   const c = batchCounts(jobs)
   const fraction = batchFraction(jobs)
   const finished = finishedCount(jobs)
-  const underReview = holding ? held : awaiting
+  const underReview = leaving ?? (holding ? held : awaiting)
   const reviewing = underReview.length > 0
   const reviewIds = new Set(underReview.map((j) => j.id))
   // Each file appears once: in the cost review or in this list.
-  const others = jobs.filter((j) => !reviewIds.has(j.id))
+  const others = leaving ? [] : jobs.filter((j) => !reviewIds.has(j.id))
+  const busy = action.isPending || remove.isPending || leaving !== null
+  // Like the single file: once a file was sent to the AI (or retried), there is no going back.
+  const adjustable =
+    !!onAdjust &&
+    (leaving !== null ||
+      (reviewing &&
+        batch.state === 'active' &&
+        jobs.every((j) => j.attempt <= 1 && !j.progress.translation && !isSucceeded(j))))
+  const adjust = (): void => {
+    if (!onAdjust) return
+    const reviewed = underReview
+    const back = (err: Error): void => {
+      setLeaving(null)
+      fail(err)
+    }
+    setHeld(null)
+    setLeaving(reviewed)
+    action.mutate(
+      { id, action: 'cancel' },
+      {
+        onSuccess: () => remove.mutate(id, { onSuccess: () => onAdjust(reviewed), onError: back }),
+        onError: back
+      }
+    )
+  }
   // Before anything is translating, a progress bar would only show the estimate going by.
   const showProgress = !reviewing || c.translating > 0 || finished > 0
+  const retryFirst = c.failed > 0 && batch.state === 'finished'
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] min-w-0 gap-5">
@@ -148,8 +189,8 @@ export function BatchDetail({
           batch={batch}
           awaiting={underReview}
           estimating={c.estimating}
-          busy={action.isPending}
-          recalculating={holding}
+          busy={busy}
+          recalculating={holding && !leaving}
           onConfirm={() => act('confirm')}
           onMemory={changeMemory}
         />
@@ -174,20 +215,35 @@ export function BatchDetail({
       ) : null}
 
       <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
-        {batch.state === 'active' ? (
+        {adjustable ? (
+          <Button variant="ghost" className="mr-auto" disabled={busy} onClick={adjust}>
+            {t('preflight.adjust')}
+          </Button>
+        ) : null}
+        {batch.state === 'active' && !leaving ? (
           <Button
             variant="ghost"
-            className="mr-auto"
-            disabled={action.isPending}
+            className={adjustable ? undefined : 'mr-auto'}
+            disabled={busy}
             onClick={() => act('cancel')}
           >
             {t('batch.detail.cancelAll')}
           </Button>
         ) : null}
+        {c.failed > 0 && !leaving ? (
+          <Button
+            // Once the batch ended, retrying is the likely next step; while it runs, a side action.
+            variant={retryFirst ? 'default' : 'outline'}
+            disabled={busy}
+            onClick={() => act('retryFailed')}
+          >
+            {t('batch.detail.retryFailed', { count: c.failed })}
+          </Button>
+        ) : null}
         <Button variant={reviewing ? 'ghost' : 'outline'} asChild>
           <Link to="/queue">{t('batch.detail.openQueue')}</Link>
         </Button>
-        <Button variant={reviewing ? 'ghost' : 'default'} onClick={onAnother}>
+        <Button variant={reviewing || retryFirst ? 'ghost' : 'default'} onClick={onAnother}>
           {t('batch.detail.another')}
         </Button>
       </div>

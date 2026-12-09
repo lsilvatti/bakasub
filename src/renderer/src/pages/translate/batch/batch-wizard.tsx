@@ -213,6 +213,16 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
               setBatchId(null)
               dispatch({ type: 'reset' })
             }}
+            onAdjust={(reviewed) => {
+              // Like the single file: the wizard keeps its choices; only the cache choice may
+              // have changed on the cost review.
+              if (reviewed.length)
+                dispatch({
+                  type: 'options',
+                  patch: { memory: reviewed.every((j) => j.memory === 'skip') ? 'skip' : 'use' }
+                })
+              setBatchId(null)
+            }}
           />
         ) : (
           <>

@@ -41,6 +41,7 @@ export function BatchCostReview({
   const already = lines.cached + lines.copies
   const total = batch.preflight?.cost
   const shortQuota = estimates.some((e) => e.freeQuota?.enough === false)
+  const pending = estimating > 0 && !recalculating
 
   return (
     <section
@@ -83,7 +84,13 @@ export function BatchCostReview({
             </>
           )}
         </div>
-        <Button variant="default" disabled={busy || recalculating} onClick={onConfirm}>
+        <Button
+          variant="default"
+          // The total of a part of the files is not the batch's cost: confirm only once all are in.
+          disabled={busy || recalculating || estimating > 0}
+          aria-describedby={pending ? 'batch-review-pending' : undefined}
+          onClick={onConfirm}
+        >
           {t(kind === 'zero' ? 'batch.detail.generateAll' : 'batch.detail.confirmAll')}
         </Button>
       </div>
@@ -96,8 +103,8 @@ export function BatchCostReview({
         disabled={busy || recalculating || estimating > 0}
       />
       {shortQuota ? <Warning role="alert">{t('batch.review.quota')}</Warning> : null}
-      {estimating > 0 && !recalculating ? (
-        <p className="text-xs text-muted-foreground">
+      {pending ? (
+        <p id="batch-review-pending" role="status" className="text-xs text-muted-foreground">
           {t('batch.review.pending', { count: estimating })}
         </p>
       ) : null}

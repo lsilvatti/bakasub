@@ -311,11 +311,35 @@ export class JobManager {
     const row = await this.row(id)
     if (!RETRYABLE.has(row.status) || this.running.has(id))
       throw new AppError('JOB_INVALID_STATE', `Job ${id} is ${row.status}`)
+    await this.requeue(row, memory)
+    this.pump()
+    return this.get(id)
+  }
+
+  /**
+   * `retry` de vários jobs (lote), com a escolha original de cache de cada um, e só então consome
+   * a fila: como em `confirmMany`, a fila não pega um arquivo do lote antes de os outros voltarem
+   * (o aquecimento do grupo de cache vê todos). Os que não estão mais em estado de retry são
+   * ignorados. Devolve os ids que voltaram à fila.
+   */
+  async retryMany(ids: readonly string[]): Promise<string[]> {
+    const requeued: string[] = []
+    for (const id of ids) {
+      const row = await this.deps.repo.get(id)
+      if (!row || !RETRYABLE.has(row.status) || this.running.has(id)) continue
+      await this.requeue(row)
+      requeued.push(id)
+    }
+    this.pump()
+    return requeued
+  }
+
+  private async requeue(row: JobRow, memory?: JobMemoryMode): Promise<void> {
     const change = this.memoryChange(row, memory)
     const artifacts = change
       ? withoutSteps(row.artifacts, ['preflight', 'translate'])
       : await reestimateUnfinished(row.artifacts)
-    await this.deps.repo.update(id, {
+    await this.deps.repo.update(row.id, {
       ...(change ? { spec: change.spec } : {}),
       ...(artifacts ? { artifacts: artifacts as Record<string, unknown> } : {}),
       status: 'queued',
@@ -325,8 +349,6 @@ export class JobManager {
       finishedAt: null,
       progress: { step: null }
     })
-    this.pump()
-    return this.get(id)
   }
 
   /**

@@ -10,9 +10,13 @@ const state = vi.hoisted(() => ({
   batch: undefined as Batch | undefined,
   jobs: [] as Job[]
 }))
+type Callbacks = { onSuccess?: () => void; onError?: (e: Error) => void }
+const action = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }))
+const removeBatch = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }))
 vi.mock('@renderer/data/batches', () => ({
   useBatch: () => ({ data: state.batch }),
-  useBatchAction: () => ({ mutate: vi.fn(), isPending: false })
+  useBatchAction: () => action,
+  useRemoveBatch: () => removeBatch
 }))
 const setMemory = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }))
 vi.mock('@renderer/data/jobs', async (original) => ({
@@ -26,6 +30,8 @@ vi.mock('@tanstack/react-router', () => ({
 
 afterEach(async () => {
   cleanup()
+  action.mutate.mockReset()
+  removeBatch.mutate.mockReset()
   await i18n.changeLanguage('en')
 })
 
@@ -75,7 +81,8 @@ const show = (
   jobs: Job[],
   name: string | null = 'anime',
   cost: { low: number; high: number } | null = { low: 0.1, high: 1234.5 },
-  repeated = 0
+  repeated = 0,
+  onAdjust?: (reviewed: readonly Job[]) => void
 ): void => {
   state.batch = {
     id: 'b1',
@@ -94,7 +101,15 @@ const show = (
       approximate: false
     }
   }
-  render(<BatchDetail id="b1" jobs={jobs} phase="review" onAnother={() => undefined} />)
+  render(
+    <BatchDetail
+      id="b1"
+      jobs={jobs}
+      phase="review"
+      onAnother={() => undefined}
+      onAdjust={onAdjust}
+    />
+  )
 }
 
 describe('batch title', () => {
@@ -277,5 +292,141 @@ describe('batch run', () => {
     expect(screen.getByText('1 of 2 done')).toBeTruthy()
     expect(screen.getByText('1 cancelled')).toBeTruthy()
     expect(bar()).toBe('50')
+  })
+})
+
+describe('batch cost review: partial total', () => {
+  const queued = (id: string): Job => ({
+    ...job(id, {}),
+    status: 'queued',
+    step: null,
+    progress: { step: null },
+    result: null
+  })
+
+  it('cannot confirm while a file is still being estimated, and says why', async () => {
+    show([job('ep1', { total: 4, toTranslate: 4, chunks: 1 }), queued('ep2')])
+    const confirm = screen.getByRole('button', { name: 'Translate all' }) as HTMLButtonElement
+    expect(confirm.disabled).toBe(true)
+    const pending = screen.getByRole('status')
+    expect(pending.textContent).toBe(
+      '1 file still being prepared. It shows up here, and you can confirm, once its estimate is ready.'
+    )
+    expect(confirm.getAttribute('aria-describedby')).toBe(pending.id)
+    cleanup()
+    await i18n.changeLanguage('pt-BR')
+    show([job('ep1', { total: 4, toTranslate: 4, chunks: 1 }), queued('ep2'), queued('ep3')])
+    expect(
+      screen.getByText(
+        '2 arquivos ainda em preparação. Eles aparecem aqui, e dá para confirmar, quando as estimativas ficarem prontas.'
+      )
+    ).toBeTruthy()
+    expect(
+      (screen.getByRole('button', { name: 'Traduzir todos' }) as HTMLButtonElement).disabled
+    ).toBe(true)
+  })
+
+  it('confirms once every file has its estimate', async () => {
+    show([job('ep1', { total: 4, toTranslate: 4, chunks: 1 })])
+    await userEvent.click(screen.getByRole('button', { name: 'Translate all' }))
+    expect(action.mutate.mock.calls[0][0]).toEqual({ id: 'b1', action: 'confirm' })
+  })
+})
+
+describe('batch cost review: back to adjust', () => {
+  it('drops the batch, then goes back to the wizard with the reviewed files', async () => {
+    const onAdjust = vi.fn()
+    action.mutate.mockImplementation((_v, cb: Callbacks) => cb.onSuccess?.())
+    removeBatch.mutate.mockImplementation((_v, cb: Callbacks) => cb.onSuccess?.())
+    const files = [job('ep1', { total: 4, toTranslate: 4, chunks: 1 }, 'skip')]
+    show(files, 'anime', { low: 0.1, high: 0.2 }, 0, onAdjust)
+    await userEvent.click(screen.getByRole('button', { name: 'Back to adjust' }))
+    expect(action.mutate.mock.calls[0][0]).toEqual({ id: 'b1', action: 'cancel' })
+    expect(removeBatch.mutate.mock.calls[0][0]).toBe('b1')
+    expect(onAdjust).toHaveBeenCalledWith(files)
+  })
+
+  it('a failure keeps the batch on screen and says what happened', async () => {
+    const onAdjust = vi.fn()
+    action.mutate.mockImplementation((_v, cb: Callbacks) => cb.onError?.(new Error('boom')))
+    show([job('ep1', { total: 4, toTranslate: 4, chunks: 1 })], 'anime', undefined, 0, onAdjust)
+    await userEvent.click(screen.getByRole('button', { name: 'Back to adjust' }))
+    expect(onAdjust).not.toHaveBeenCalled()
+    expect(removeBatch.mutate).not.toHaveBeenCalled()
+    expect(
+      (screen.getByRole('button', { name: 'Translate all' }) as HTMLButtonElement).disabled
+    ).toBe(false)
+  })
+
+  it('is not offered once a file was translated or retried', async () => {
+    await i18n.changeLanguage('pt-BR')
+    const onAdjust = vi.fn()
+    show([job('ep1', { total: 4, toTranslate: 4, chunks: 1 })], 'anime', undefined, 0, onAdjust)
+    expect(screen.getByRole('button', { name: 'Voltar e ajustar' })).toBeTruthy()
+    cleanup()
+    show(
+      [
+        job('ep1', { total: 4, toTranslate: 4, chunks: 1 }),
+        { ...job('ep2', {}), status: 'completed', step: null }
+      ],
+      'anime',
+      undefined,
+      0,
+      onAdjust
+    )
+    expect(screen.queryByRole('button', { name: 'Voltar e ajustar' })).toBeNull()
+    cleanup()
+    show(
+      [{ ...job('ep1', { total: 4, toTranslate: 4, chunks: 1 }), attempt: 2 }],
+      'anime',
+      undefined,
+      0,
+      onAdjust
+    )
+    expect(screen.queryByRole('button', { name: 'Voltar e ajustar' })).toBeNull()
+  })
+})
+
+describe('batch run: retry the failed files', () => {
+  const run = (jobs: Job[]): void => {
+    state.jobs = jobs
+    state.batch = {
+      id: 'b1',
+      name: null,
+      kind: 'translate',
+      root: null,
+      createdAt: '',
+      total: jobs.length,
+      counts: {},
+      state: jobs.every((j) => isDone(j)) ? 'finished' : 'active'
+    }
+    render(<BatchRun id="b1" onAnother={() => undefined} />)
+  }
+  const isDone = (j: Job): boolean =>
+    ['completed', 'completed-with-warnings', 'failed', 'cancelled', 'interrupted'].includes(
+      j.status
+    )
+  const ended = (id: string, status: Job['status']): Job => ({
+    ...job(id, {}),
+    status,
+    step: null
+  })
+
+  it('retries only the failed and interrupted files, in the same batch', async () => {
+    run([ended('ep1', 'completed'), ended('ep2', 'failed'), ended('ep3', 'interrupted')])
+    const retry = screen.getByRole('button', { name: 'Retry the 2 failed files' })
+    await userEvent.click(retry)
+    expect(action.mutate.mock.calls[0][0]).toEqual({ id: 'b1', action: 'retryFailed' })
+  })
+
+  it('is the main action once the batch ended, in both languages', async () => {
+    await i18n.changeLanguage('pt-BR')
+    run([ended('ep1', 'completed'), ended('ep2', 'failed')])
+    expect(screen.getByRole('button', { name: 'Tentar de novo o arquivo que falhou' })).toBeTruthy()
+  })
+
+  it('is not offered without a failed file', () => {
+    run([ended('ep1', 'completed'), ended('ep2', 'cancelled')])
+    expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull()
   })
 })

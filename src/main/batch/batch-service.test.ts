@@ -49,7 +49,12 @@ const tracks = (lang: string): MkvInfo => ({
 let t: Awaited<ReturnType<typeof openTestDatabase>>
 let root: string
 let out: string
-let runs: { spec: JobSpec; hooks: RunHooks; resolve(o: RunOutcome): void }[]
+let runs: {
+  spec: JobSpec
+  hooks: RunHooks
+  resolve(o: RunOutcome): void
+  reject(e: unknown): void
+}[]
 let jobs: JobManager
 let svc: BatchService
 let probe: ReturnType<typeof vi.fn>
@@ -82,7 +87,7 @@ beforeEach(async () => {
     runner: {
       run: (input, hooks) =>
         new Promise<RunOutcome>((resolve, reject) => {
-          runs.push({ spec: input.spec, hooks, resolve })
+          runs.push({ spec: input.spec, hooks, resolve, reject })
           hooks.signal.addEventListener('abort', () =>
             reject(
               new StepFailure('mux', new AppError('CANCELLED', 'x'), { outputs: [], warnings: [] })
@@ -339,6 +344,57 @@ describe('BatchService: estado agregado, cancel e remove', () => {
     const c = await svc.confirm(b.id)
     expect(c.counts.queued).toBe(2)
     expect(c.preflight).toBeUndefined()
+  })
+
+  it('retryFailed põe de volta na fila só os que falharam, no mesmo lote', async () => {
+    const b = await svc.create({
+      kind: 'extract',
+      root: null,
+      items: ['ep1.mkv', 'ep2.mkv', 'S02/ep1.mkv'].map((f) => ({
+        path: join(root, 'show', f),
+        trackIds: [2]
+      }))
+    })
+    const ids = (await svc.jobs(b.id)).map((j) => j.id)
+    const status = async (): Promise<Record<string, string>> =>
+      Object.fromEntries((await svc.jobs(b.id)).map((j) => [j.id, j.status]))
+    await until(() => runs.length === 1)
+    // Nada falhou ainda: não muda nada.
+    const untouched = await status()
+    await svc.retryFailed(b.id)
+    expect(await status()).toEqual(untouched)
+    runs[0].resolve({ status: 'completed', result: { outputs: [], warnings: [] } })
+    await until(() => runs.length === 2)
+    runs[1].reject(
+      new StepFailure('extract', new AppError('MEDIA_TOOL_FAILED', 'x'), {
+        outputs: [],
+        warnings: []
+      })
+    )
+    await until(() => runs.length === 3)
+    await jobs.cancel((await svc.jobs(b.id)).find((j) => j.status === 'running')!.id)
+    await until(async () => (await svc.get(b.id)).state === 'finished')
+    const before = await status()
+    const failedId = ids.find((id) => before[id] === 'failed')!
+    expect(Object.values(before).sort()).toEqual(['cancelled', 'completed', 'failed'])
+
+    const after = await svc.retryFailed(b.id)
+    expect(after.id).toBe(b.id)
+    expect(after.state).toBe('active')
+    await until(() => runs.length === 4)
+    const now = await status()
+    expect(now[failedId]).toBe('running')
+    expect(ids.filter((id) => id !== failedId).map((id) => now[id])).toEqual(
+      ids.filter((id) => id !== failedId).map((id) => before[id])
+    )
+    expect((await jobs.get(failedId)).attempt).toBe(2)
+    // O lote não foi recriado: mesmos jobs, mesmo id.
+    expect((await svc.list()).map((x) => x.id)).toEqual([b.id])
+    expect((await svc.jobs(b.id)).map((j) => j.id).sort()).toEqual([...ids].sort())
+  })
+
+  it('retryFailed de lote inexistente é BATCH_NOT_FOUND', async () => {
+    await expect(svc.retryFailed('nope')).rejects.toMatchObject({ code: 'BATCH_NOT_FOUND' })
   })
 
   describe('limite aplicado ao total', () => {

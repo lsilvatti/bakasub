@@ -393,9 +393,9 @@ export const common: LocaleShape<typeof en> = {
       dynamic: 'Preço variável',
       quota: 'A cota diária do modelo grátis pode não bastar para todos os arquivos.',
       pending_one:
-        '{{count, number}} arquivo ainda em preparação. Ele aparece aqui quando a estimativa ficar pronta.',
+        '{{count, number}} arquivo ainda em preparação. Ele aparece aqui, e dá para confirmar, quando a estimativa ficar pronta.',
       pending_other:
-        '{{count, number}} arquivos ainda em preparação. Eles aparecem aqui quando as estimativas ficarem prontas.'
+        '{{count, number}} arquivos ainda em preparação. Eles aparecem aqui, e dá para confirmar, quando as estimativas ficarem prontas.'
     },
     files: {
       heading: 'Escolha os arquivos',
@@ -541,6 +541,8 @@ export const common: LocaleShape<typeof en> = {
       confirmAll: 'Traduzir todos',
       generateAll: 'Gerar legendas',
       cancelAll: 'Cancelar todos',
+      retryFailed_one: 'Tentar de novo o arquivo que falhou',
+      retryFailed_other: 'Tentar de novo os {{count, number}} que falharam',
       openQueue: 'Abrir na fila',
       another: 'Traduzir outros arquivos',
       files: 'Arquivos',

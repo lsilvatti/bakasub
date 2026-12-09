@@ -389,9 +389,9 @@ export const common = {
       dynamic: 'Variable price',
       quota: "The free model's daily quota may not be enough for every file.",
       pending_one:
-        '{{count, number}} file still being prepared. It shows up here when its estimate is ready.',
+        '{{count, number}} file still being prepared. It shows up here, and you can confirm, once its estimate is ready.',
       pending_other:
-        '{{count, number}} files still being prepared. They show up here when their estimates are ready.'
+        '{{count, number}} files still being prepared. They show up here, and you can confirm, once their estimates are ready.'
     },
     files: {
       heading: 'Choose the files',
@@ -537,6 +537,8 @@ export const common = {
       confirmAll: 'Translate all',
       generateAll: 'Create subtitles',
       cancelAll: 'Cancel all',
+      retryFailed_one: 'Retry the failed file',
+      retryFailed_other: 'Retry the {{count, number}} failed files',
       openQueue: 'Open in the queue',
       another: 'Translate other files',
       files: 'Files',
