@@ -41,7 +41,7 @@ export function InstallConfirmDialog({
             {rows?.map((row) => (
               <tr key={row.name} className="border-t">
                 <td className="py-1 font-medium">{row.name}</td>
-                <td className="data py-1 tabular-nums">{row.version}</td>
+                <td className="data py-1">{row.version}</td>
                 <td className="data py-1 break-all">{row.host}</td>
               </tr>
             ))}

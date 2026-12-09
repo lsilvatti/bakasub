@@ -1,6 +1,7 @@
 import { AlertTriangle, CheckCircle2, FileCheck2, XCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { FailedLine, Job, JobWarning } from '@shared/ipc-contract'
+import { Disclosure } from '@renderer/components/common/disclosure'
 import { Button } from '@renderer/components/ui/button'
 import { formatTimecode, formatUsd } from '@renderer/lib/format'
 import { jobWarningText } from '@renderer/lib/job-warnings'
@@ -130,14 +131,13 @@ export function JobResult({
         <TermConsistency jobId={job.id} report={r.consistency} mediaTitle={job.media?.title} />
       ) : null}
       {warnings.length ? (
-        <details className="text-xs text-muted-foreground">
-          <summary className="cursor-pointer">{t('jobs.warnings')}</summary>
+        <Disclosure summary={t('jobs.warnings')} className="text-xs text-muted-foreground">
           <ul className="mt-1 grid list-disc gap-0.5 pl-5">
             {[...new Set(warnings.map((w) => jobWarningText(w, t)))].map((text) => (
               <li key={text}>{text}</li>
             ))}
           </ul>
-        </details>
+        </Disclosure>
       ) : null}
     </div>
   )
@@ -150,11 +150,16 @@ const isFormattingLoss = (w: JobWarning | string): boolean =>
 export function FailedLines({ lines }: { lines: readonly FailedLine[] }): React.JSX.Element {
   const { t } = useTranslation()
   return (
-    <details className="grid gap-2 text-sm">
-      <summary className="flex cursor-pointer items-center gap-1.5 text-warning">
-        <AlertTriangle className="size-4 shrink-0" />
-        {t('jobs.untranslated', { count: lines.length })}
-      </summary>
+    <Disclosure
+      className="grid gap-2 text-sm"
+      summaryClassName="text-warning"
+      summary={
+        <>
+          <AlertTriangle className="size-4 shrink-0" />
+          {t('jobs.untranslated', { count: lines.length })}
+        </>
+      }
+    >
       <ul className="mt-2 grid max-h-64 gap-1 overflow-y-auto">
         {lines.map((l) => (
           <li
@@ -180,6 +185,6 @@ export function FailedLines({ lines }: { lines: readonly FailedLine[] }): React.
           </li>
         ))}
       </ul>
-    </details>
+    </Disclosure>
   )
 }

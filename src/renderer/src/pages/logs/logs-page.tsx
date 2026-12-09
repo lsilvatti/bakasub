@@ -13,6 +13,7 @@ import { ArrowDown, Download, FolderOpen, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { LogLevel } from '@shared/ipc-contract'
+import { Disclosure } from '@renderer/components/common/disclosure'
 import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
 import { Switch } from '@renderer/components/ui/checkbox'
@@ -47,9 +48,10 @@ const FOLLOW_SLACK_PX = 32
 /** First guess for a one-line row, before it is measured. */
 const ROW_ESTIMATE_PX = 30
 
-const clock = (iso: string): string => {
+/** Time of day in the app language (not the OS locale), so it reads like the rest of the app. */
+const clock = (iso: string, locale: string): string => {
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleTimeString(undefined, { hour12: false })
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleTimeString(locale, { hour12: false })
 }
 
 /**
@@ -298,7 +300,7 @@ const LogLine = memo(function LogLine({
   start,
   measure
 }: LogLineProps): React.JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   return (
     <li
       ref={measure}
@@ -307,7 +309,9 @@ const LogLine = memo(function LogLine({
       style={{ transform: `translateY(${start}px)` }}
     >
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 sm:flex-nowrap">
-        <span className="shrink-0 text-muted-foreground tabular-nums">{clock(e.time)}</span>
+        <span className="shrink-0 text-muted-foreground tabular-nums">
+          {clock(e.time, i18n.language)}
+        </span>
         <Badge tone={TONE[e.level]} className="w-12 shrink-0 justify-center font-sans uppercase">
           {e.level}
         </Badge>
@@ -328,14 +332,15 @@ const LogLine = memo(function LogLine({
         ) : null}
       </div>
       {e.detail ? (
-        <details className="min-w-0 pl-2 sm:pl-[8.5rem]">
-          <summary className="cursor-pointer font-sans text-muted-foreground">
-            {t('logsPage.details')}
-          </summary>
+        <Disclosure
+          className="min-w-0 pl-2 sm:pl-[8.5rem]"
+          summaryClassName="font-sans text-muted-foreground"
+          summary={t('logsPage.details')}
+        >
           <pre className="mt-1 max-w-full min-w-0 overflow-x-auto whitespace-pre-wrap [overflow-wrap:anywhere] text-muted-foreground">
             {e.detail}
           </pre>
-        </details>
+        </Disclosure>
       ) : null}
     </li>
   )

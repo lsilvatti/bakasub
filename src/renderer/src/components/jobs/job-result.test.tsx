@@ -10,7 +10,7 @@ import { FailedLines, JobResult } from './job-result'
 afterEach(cleanup)
 
 describe('FailedLines', () => {
-  it('shows each line left in the original language: where, why and the text', () => {
+  it('shows each line left in the original language: where, why and the text', async () => {
     render(
       <FailedLines
         lines={[
@@ -24,7 +24,9 @@ describe('FailedLines', () => {
         ]}
       />
     )
-    expect(screen.getByText('2 lines stayed in the original language')).toBeTruthy()
+    await userEvent.click(
+      screen.getByRole('button', { name: '2 lines stayed in the original language' })
+    )
     expect(screen.getByText('{\\an8}Row, row, fight the power!')).toBeTruthy()
     expect(screen.getByText('00:01:23')).toBeTruthy()
     expect(screen.getByText('The model kept breaking the formatting')).toBeTruthy()
@@ -153,13 +155,16 @@ describe('JobResult warnings', () => {
     startedAt: null,
     finishedAt: null
   })
-  const show = (warnings: NonNullable<Job['result']>['warnings']): string[] => {
+  /** Renders the result, opens its folded "Warnings" and returns the warning lines. */
+  const show = async (warnings: NonNullable<Job['result']>['warnings']): Promise<string[]> => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <JobResult job={warned(warnings)} />
       </QueryClientProvider>
     )
-    return screen.queryAllByRole('listitem', { hidden: true }).map((li) => li.textContent ?? '')
+    const toggle = screen.queryByRole('button', { expanded: false })
+    if (toggle) await userEvent.click(toggle)
+    return screen.queryAllByRole('listitem').map((li) => li.textContent ?? '')
   }
 
   afterEach(async () => {
@@ -175,8 +180,8 @@ describe('JobResult warnings', () => {
     { code: 'tool', message: 'The track has odd timestamps.' }
   ]
 
-  it('words each warning in English', () => {
-    expect(show(all)).toEqual([
+  it('words each warning in English', async () => {
+    expect(await show(all)).toEqual([
       'Needed ~12 free requests, with 3 left that day.',
       'The TMDB details were not sent to the AI.',
       'Only your notes went to the AI, without the TMDB details.',
@@ -188,22 +193,22 @@ describe('JobResult warnings', () => {
 
   it('follows the app language', async () => {
     await act(() => i18n.changeLanguage('pt-BR'))
-    expect(show([{ code: 'free-quota', requests: 1, remaining: 0 }])).toEqual([
+    expect(await show([{ code: 'free-quota', requests: 1, remaining: 0 }])).toEqual([
       'Precisava de ~1 requisição grátis, e restavam 0 no dia.'
     ])
   })
 
-  it('says each thing once, however many steps down the answer format went', () => {
+  it('says each thing once, however many steps down the answer format went', async () => {
     expect(
-      show([
+      await show([
         { code: 'output-mode', model: 'a/b', from: 'json_schema_strict', to: 'json_schema' },
         { code: 'output-mode', model: 'a/b', from: 'json_schema', to: 'json_object' }
       ])
     ).toHaveLength(1)
   })
 
-  it('still shows the sentences of jobs saved before the codes', () => {
-    expect(show(['odd timestamps'])).toEqual(['odd timestamps'])
+  it('still shows the sentences of jobs saved before the codes', async () => {
+    expect(await show(['odd timestamps'])).toEqual(['odd timestamps'])
   })
 })
 
@@ -273,7 +278,7 @@ describe('JobResult by state', () => {
     expect(screen.queryByText(/stayed in the original language/)).toBeNull()
   })
 
-  it('done with warnings: a warning status, and the warnings folded', () => {
+  it('done with warnings: a warning status, and the warnings folded', async () => {
     show(
       ended('completed-with-warnings', {
         outputs: [],
@@ -282,11 +287,13 @@ describe('JobResult by state', () => {
     )
     const status = screen.getByText('Done, with warnings')
     expect(status.className).toMatch(/text-xl.*text-warning|text-warning.*text-xl/)
-    const folded = screen.getByText('Warnings').closest('details')!
-    expect(folded.open).toBe(false)
+    const toggle = screen.getByRole('button', { name: 'Warnings' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    await userEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
   })
 
-  it('lines left in the original are folded under their count', () => {
+  it('lines left in the original are folded under their count', async () => {
     show(
       ended('completed-with-warnings', {
         outputs: [],
@@ -297,9 +304,11 @@ describe('JobResult by state', () => {
         ]
       })
     )
-    const folded = screen.getByText('2 lines stayed in the original language').closest('details')!
-    expect(folded.open).toBe(false)
-    expect(folded.contains(screen.getByText('Hello'))).toBe(true)
+    const toggle = screen.getByRole('button', { name: '2 lines stayed in the original language' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByText('Hello')).toBeNull()
+    await userEvent.click(toggle)
+    expect(screen.getByText('Hello')).toBeTruthy()
   })
 
   it('offers to retry only the lines left in the original', async () => {

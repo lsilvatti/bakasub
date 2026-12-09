@@ -3,6 +3,7 @@ import { Copy, Languages, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { Preset } from '@shared/ipc-contract'
+import { Disclosure } from '@renderer/components/common/disclosure'
 import { Button } from '@renderer/components/ui/button'
 import { DecimalInput } from '@renderer/components/ui/decimal-input'
 import { Dialog, DialogClose, DialogContent, DialogFooter } from '@renderer/components/ui/dialog'
@@ -178,10 +179,12 @@ export function PresetEditor({
             onChange={(temperature) => set({ temperature })}
           />
         </Field>
-        <details className="text-sm" open={errors.temperature && touched ? true : undefined}>
-          <summary className="w-fit cursor-pointer text-xs text-muted-foreground hover:text-foreground">
-            {t('presets.advanced')}
-          </summary>
+        <Disclosure
+          className="text-sm"
+          summaryClassName="text-xs text-muted-foreground hover:text-foreground"
+          open={Boolean(errors.temperature && touched)}
+          summary={t('presets.advanced')}
+        >
           <div className="mt-2 max-w-40">
             <Field label={t('presets.exactTemperature')} help={t('help.temperature')}>
               <DecimalInput
@@ -193,7 +196,7 @@ export function PresetEditor({
               />
             </Field>
           </div>
-        </details>
+        </Disclosure>
       </div>
 
       <Field

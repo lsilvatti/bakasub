@@ -146,7 +146,7 @@ function AddLanguage({
                 }}
               >
                 <span className="flex-1">{name}</span>
-                <span className="font-mono text-xs text-muted-foreground">{tag}</span>
+                <span className="data text-xs text-muted-foreground">{tag}</span>
               </CommandItem>
             ))}
           </CommandList>

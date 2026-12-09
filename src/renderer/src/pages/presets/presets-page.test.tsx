@@ -165,6 +165,7 @@ describe('Presets', () => {
       'true'
     )
     await userEvent.click(screen.getByRole('radio', { name: 'Livre' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Avançado' }))
     const field = screen.getByLabelText('Temperatura (número)') as HTMLInputElement
     expect(field.value).toBe('0,8')
     await userEvent.click(screen.getByRole('radio', { name: 'Fiel' }))
