@@ -58,7 +58,8 @@ export const en = {
   'downloadPage.unavailableLink': 'See the files on GitHub',
   'downloadPage.note.smartscreen':
     'Windows SmartScreen may warn that the installer is not code-signed. Check the SHA-256, then choose "More info" → "Run anyway".',
-  'downloadPage.note.appimage': 'On Linux, make the AppImage executable first (chmod +x), then run it.',
+  'downloadPage.note.appimage':
+    'On Linux, make the AppImage executable first (chmod +x), then run it.',
   'hero.source': 'View source',
   'hero.platforms': 'Windows x64 · Linux x64 · Free and open source',
   'screenshots.title': 'A look inside',
@@ -150,20 +151,22 @@ export const en = {
     'Your key is stored encrypted with the OS keyring when there is one. Settings, cache and logs live in your user data folder.',
   'privacy.sentTitle': 'What does leave your computer',
   'privacy.sent.openrouter':
-    'OpenRouter receives the subtitle text to translate, with neighboring lines as context. It also receives your notes, the preset instructions and glossary, and the TMDB synopsis if you include it. Timestamps and tags are not sent.',
+    'OpenRouter receives subtitle text to translate, nearby lines for context, your notes, preset instructions and glossary, and the TMDB synopsis if included.',
   'privacy.sent.tmdb':
-    'TMDB is contacted only if you add a TMDB key. It receives the title parsed from the file name, or the one you type, and, for series, the season and episode.',
+    'Only with its key, TMDB receives the title from the file name or what you type, plus season and episode for series.',
   'privacy.sent.opensubtitles':
-    'OpenSubtitles is contacted only if you add its key and open its search. It receives the title, season and episode parsed from the file name, plus a fingerprint of the video (its size and a checksum of its first and last 64 KiB). If you signed in, it also receives your account credentials.',
+    'Only on searches with its key, OpenSubtitles receives title, season, episode, a partial video hash, and your credentials if signed in.',
+  'privacy.sent.servers':
+    'Jellyfin, Bazarr, Sonarr and Radarr (if enabled, at your server) receive your API key, library queries and a post-job rescan request.',
   'privacy.sent.github':
-    "GitHub is contacted to check for app updates and to read the download list for mkvtoolnix and ffmpeg. The tools come from their publishers' sites and are checked against the SHA-256 in that list.",
+    "GitHub is contacted for updates and the mkvtoolnix and ffmpeg download list. Both download only if you confirm, from their publishers' sites.",
   'privacy.guideLink': 'Read the full privacy notes in the user guide',
   'otherVersions.title': 'Other versions and Docker',
   'otherVersions.lead':
     'Run BakaSub on a home server or NAS in a Docker container, or pick another desktop package.',
   'otherVersions.dockerTitle': 'Docker server (linux/amd64)',
   'otherVersions.dockerBody':
-    'The same app, opened in the browser. Video tools (ffmpeg and mkvtoolnix) come pre-installed, and a read-only API feeds dashboards like Homepage.',
+    'The same app, opened in the browser. Video tools (ffmpeg and mkvtoolnix) come pre-installed. Optionally, it asks Jellyfin, Bazarr, Sonarr and Radarr to rescan after each job, and a read-only API feeds dashboards like Homepage.',
   'otherVersions.dockerCta': 'Docker & Homepage guide',
   'otherVersions.ghcrCta': 'View image on GHCR',
   'otherVersions.releasesCta': 'All desktop versions',
@@ -177,7 +180,7 @@ export const en = {
     'Run BakaSub in Docker (linux/amd64) with the web UI, local volume mounts, and a read-only API for Homepage.',
   'docker.title': 'BakaSub for Docker',
   'docker.lead':
-    'The BakaSub interface, presets and translation cache, running on your server and opened in the browser.',
+    'The BakaSub interface, presets and translation cache, running on your server and opened in the browser. Optionally, it asks Jellyfin, Bazarr, Sonarr and Radarr to rescan after each job.',
   'docker.ghcrCta': 'View image on GHCR',
   'docker.docsCta': 'Docker documentation',
   'docker.apiDocsCta': 'API documentation',
@@ -211,7 +214,8 @@ export const en = {
     'Any folder you mount appears in the file browser under the same path. Must be writable by UID/GID 1000: subtitles are saved next to each video and muxing replaces it.',
   'docker.installTitle': 'Install and run',
   'docker.installLead': 'Docker Compose is recommended. No environment variable is required.',
-  'docker.composeStep1': '1. Save docker-compose.yml pointing to your media folder. Outputs are saved next to the videos.',
+  'docker.composeStep1':
+    '1. Save docker-compose.yml pointing to your media folder. Outputs are saved next to the videos.',
   'docker.composeStep1Label': 'docker-compose.yml',
   'docker.composeStep2':
     '2. Start the container, copy the setup code from docker logs bakasub, then open http://localhost:6565 and enter it. Choose a user name and password, or "No sign-in".',

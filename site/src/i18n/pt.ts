@@ -59,7 +59,8 @@ export const pt = {
   'downloadPage.unavailableLink': 'Ver os arquivos no GitHub',
   'downloadPage.note.smartscreen':
     'O Windows pode avisar do SmartScreen porque o instalador não é assinado. Confira o SHA-256 e escolha "Mais informações" → "Executar assim mesmo".',
-  'downloadPage.note.appimage': 'No Linux, dê permissão de execução ao AppImage (chmod +x) e então execute-o.',
+  'downloadPage.note.appimage':
+    'No Linux, dê permissão de execução ao AppImage (chmod +x) e então execute-o.',
   'hero.source': 'Ver código-fonte',
   'hero.platforms': 'Windows x64 · Linux x64 · Software livre e de código aberto',
   'screenshots.title': 'Por dentro do app',
@@ -152,20 +153,22 @@ export const pt = {
     'Sua chave é guardada criptografada no chaveiro do sistema, quando houver um. Configurações, cache e logs ficam na sua pasta de dados do usuário.',
   'privacy.sentTitle': 'O que sai do seu computador',
   'privacy.sent.openrouter':
-    'O OpenRouter recebe o texto a traduzir, com as falas vizinhas como contexto. Recebe também suas notas, as instruções e o glossário do preset e, se você incluir, a sinopse do TMDB. Timestamps e tags não são enviados.',
+    'O OpenRouter recebe as falas e as vizinhas, notas, instruções e glossário do preset e, se incluída, a sinopse do TMDB.',
   'privacy.sent.tmdb':
-    'O TMDB só recebe dados se você adicionar a chave dele. Recebe o título tirado do nome do arquivo, ou o que você digitar, e, em séries, a temporada e o episódio.',
+    'Só com a chave dele, o TMDB recebe título do nome do arquivo ou digitado, mais temporada e episódio em séries.',
   'privacy.sent.opensubtitles':
-    'O OpenSubtitles só entra se você adicionar a chave dele e abrir a busca. Ele recebe o título, a temporada e o episódio tirados do nome do arquivo, além de uma impressão digital do vídeo (o tamanho e um checksum dos primeiros e últimos 64 KiB). Se você entrou na conta, recebe também suas credenciais.',
+    'Só em buscas com a chave, o OpenSubtitles recebe título, temporada, episódio, hash parcial do vídeo e, se você entrou, suas credenciais.',
+  'privacy.sent.servers':
+    'Jellyfin, Bazarr, Sonarr e Radarr (se ativados, no seu servidor) recebem sua chave, consultas à biblioteca e um pedido de reescaneamento pós-tarefa.',
   'privacy.sent.github':
-    'O GitHub é consultado para verificar atualizações do app e ler a lista de downloads do mkvtoolnix e do ffmpeg. As ferramentas vêm dos sites dos próprios autores e são conferidas pelo SHA-256 dessa lista.',
+    'O GitHub é consultado para atualizações e a lista do mkvtoolnix e ffmpeg. Só baixam se você confirmar, dos sites dos autores.',
   'privacy.guideLink': 'Leia as notas completas de privacidade no guia do usuário (em inglês)',
   'otherVersions.title': 'Outras versões e Docker',
   'otherVersions.lead':
     'Rode o BakaSub em um servidor doméstico ou NAS com Docker, ou escolha outro pacote desktop.',
   'otherVersions.dockerTitle': 'Servidor Docker (linux/amd64)',
   'otherVersions.dockerBody':
-    'O mesmo app, aberto no navegador. As ferramentas de vídeo (ffmpeg e mkvtoolnix) já vêm na imagem, e uma API somente leitura alimenta painéis como o Homepage.',
+    'O mesmo app, aberto no navegador. As ferramentas de vídeo (ffmpeg e mkvtoolnix) já vêm na imagem. Opcionalmente, pede um reescaneamento ao Jellyfin, Bazarr, Sonarr e Radarr após cada tarefa, e uma API somente leitura alimenta painéis como o Homepage.',
   'otherVersions.dockerCta': 'Guia do Docker e Homepage',
   'otherVersions.ghcrCta': 'Ver imagem no GHCR',
   'otherVersions.releasesCta': 'Todas as versões desktop',
@@ -179,7 +182,7 @@ export const pt = {
     'Rode o BakaSub em Docker (linux/amd64) com interface web, volumes locais e API somente leitura para o Homepage.',
   'docker.title': 'BakaSub no Docker',
   'docker.lead':
-    'A interface, os presets e o cache de tradução do BakaSub, rodando no seu servidor e abertos pelo navegador.',
+    'A interface, os presets e o cache de tradução do BakaSub, rodando no seu servidor e abertos pelo navegador. Opcionalmente, pede um reescaneamento ao Jellyfin, Bazarr, Sonarr e Radarr após cada tarefa.',
   'docker.ghcrCta': 'Ver imagem no GHCR',
   'docker.docsCta': 'Documentação do Docker (em inglês)',
   'docker.apiDocsCta': 'Documentação da API (em inglês)',

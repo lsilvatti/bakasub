@@ -120,6 +120,10 @@ const linkClass =
                   </tbody>
                 </table>
               </div>
+              <div class="mt-3 space-y-1 text-sm leading-relaxed text-pretty text-muted-foreground">
+                <p>{t('downloadPage.note.smartscreen')}</p>
+                <p>{t('downloadPage.note.appimage')}</p>
+              </div>
               <div class="mt-4 flex flex-wrap items-center gap-x-8 gap-y-3">
                 {latest.checksumsUrl && (
                   <a href={latest.checksumsUrl} class={linkClass}>
