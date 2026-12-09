@@ -58,13 +58,13 @@ const TEXT: Record<NotificationLanguage, Texts> = {
   'pt-BR': {
     job: {
       completed: 'Tarefa concluída',
-      'completed-with-warnings': 'Concluída, com avisos',
+      'completed-with-warnings': 'Tarefa concluída, com avisos',
       failed: 'A tarefa falhou',
       'awaiting-confirmation': 'Confirme o custo para traduzir'
     },
     unnamedBatch: (n) => `${count(n, 'pt-BR')} ${n === 1 ? 'arquivo' : 'arquivos'}`,
     batchDone: 'Lote concluído',
-    batchFailed: 'Lote concluído com falhas',
+    batchFailed: 'Lote finalizado com falhas',
     batchBody: (s) =>
       `${s.name}: ${count(s.ok, 'pt-BR')} de ${count(s.total, 'pt-BR')} ${s.total === 1 ? 'concluído' : 'concluídos'}` +
       (s.failed ? `, ${count(s.failed, 'pt-BR')} com falha` : ''),

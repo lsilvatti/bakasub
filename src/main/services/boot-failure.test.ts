@@ -32,14 +32,14 @@ describe('bootFailureMessage', () => {
     expect(m.body).toContain('/logs/main.log')
   })
 
-  it('anything else: the error message and the log path', () => {
+  it('anything else: the log path, never the raw exception message', () => {
     const m = bootFailureMessage(new Error('EACCES: permission denied'), {
       packaged: true,
       lang: 'en',
       dbPath: db,
       logPath: '/logs/main.log'
     })
-    expect(m.body).toContain('EACCES: permission denied')
+    expect(m.body).not.toContain('EACCES')
     expect(m.body).toContain('/logs/main.log')
   })
 
@@ -51,7 +51,7 @@ describe('bootFailureMessage', () => {
     expect(mismatch.body).toContain('Instale a versão mais recente')
 
     const other = bootFailureMessage(new Error('EACCES: permission denied'), o)
-    expect(other.body).toContain('EACCES: permission denied')
+    expect(other.body).not.toContain('EACCES')
     expect(other.body).toContain('Tente abrir o BakaSub de novo')
     expect(other.body).toContain('/logs/main.log')
 
