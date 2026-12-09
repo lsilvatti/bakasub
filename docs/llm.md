@@ -12,6 +12,7 @@ translateDocument
         ├─ PromptBuilder (system + <context>/<target> | repair)
         ├─ LlmSession.request                → in-flight slot, transport retry, structured output, usage
         ├─ parseTranslations (Zod)           → validateTranslation per line
+        ├─ inspectChunk (content guard)      → block duplication / shift, echo, length ratio
         ├─ accept valid → memory.commitChunk (one transaction, process-wide write queue)
         └─ repair only the invalid lines (≤ 3 attempts per line)
   → applyTranslation on every known cue → { doc, failed, usage, cache, status }
@@ -31,6 +32,7 @@ translateDocument
 | `prompt-builder.ts`     | glossary parsing, System Prompt, translate/repair messages, strict JSON Schema                      |
 | `response-parser.ts`    | tolerant JSON extraction + Zod shape check                                                          |
 | `reasoning.ts`          | reasoning control per model (`planReasoning`) and "budget spent on reasoning" detection             |
+| `chunk-guard.ts`        | deterministic content guard: block duplication (shift), untranslated echo, length ratio             |
 | `chunk-translator.ts`   | translate → validate → accept → repair loop, `length`/moderation splits, reasoning budget growth    |
 | `translate-document.ts` | orchestration of the lanes, failure threshold, drain/cancellation, progress timeline, final doc     |
 
@@ -63,7 +65,7 @@ A file is cut into **K contiguous lanes** that run at the same time. Each lane i
 - **User**: `<context>` (`<before>`/`<after>`), `<target>` with `<line id="N">payload</line>` (or `<line id="N" speaker="Name">` when the line has a speaker; same in `<context>` and in repair messages).
 - **Provider routing** <a id="provider-routing"></a>: every request sends `provider.sort: 'price'`, so OpenRouter tries the cheapest provider of the model first and falls back to the next one on errors. Provider prices for one model can differ by 3× or more (a promotional discount on one, a cloud provider at the top), and with sticky routing (below) the whole file stays on the provider of its first request, so without this the bill could land far above the estimate. `model-endpoints.ts` reads `GET /models/{id}/endpoints` (memory cache, 1 h; a failure keeps the last value or falls back to the list price) into `ModelInfo.routing`: `floorPricing` (cheapest endpoint, prices added up, among those supporting structured outputs when the model uses them) for the [preflight](./preflight.md) and `quantizations`, an allowlist without `fp4`/`int4` sent as `provider.quantizations` only when the model has another endpoint (never narrowing routing to nothing). `withRouting` adds it to the catalog's `find` used by the preflight and the translation.
 - **`session_id`**: every request of one translation carries the same `session_id` (a UUID per `translateDocument` call). OpenRouter's sticky routing then keeps the model on the same provider endpoint, so the automatic prompt cache (OpenAI, DeepSeek, Gemini 2.5+, Grok, Moonshot…) keeps hitting across chunks and lanes. Fallback on provider errors still applies. `cachedTokens` comes back in `usage`.
-- **Repair**: same System; for each failing line, `<source>`, what was `<returned>` and the concrete `<problems>` (e.g. `<g1>…</g1> is missing`, `expected exactly 2 <br/>, got 1`).
+- **Repair**: same System; for each failing line, `<source>`, what was `<returned>` and the concrete `<problems>` (e.g. `<g1>…</g1> is missing`, `expected exactly 2 <br/>, got 1`, or a content-guard problem such as `has the same translation as line 12`).
 - Snapshots in `prompt-builder.test.ts` pin the exact text.
 - **`PROMPT_RULES_VERSION`** (`prompt-builder.ts`): version of the fixed System Prompt text (rules + `language-notes.ts`). It is part of the Job Memory `prompt_hash`, so lines cached with older rules are retranslated. **Bump it in every PR that changes the fixed text** and add the new fingerprint to `prompt-rules-version.test.ts` (the test fails otherwise; never edit an existing entry). See [`job-memory.md`](./job-memory.md#key).
 
@@ -116,6 +118,7 @@ The client reads `usage.completion_tokens_details.reasoning_tokens` (`Usage.reas
 | Failure                                                   | Policy                                                                                                                      |
 | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | line fails validation / missing from the answer           | accept the valid lines (written to the cache), repair only the failing ones; ≤ 3 attempts per line                          |
+| content guard flags a line (see below)                    | not written to the cache; repaired like a validation failure; on the last attempt accepted with a `content guard` warning   |
 | unparseable JSON                                          | counts as an attempt for every pending line; retried with the translate prompt                                              |
 | truncated JSON (single line, or `stop`)                   | complete pairs are validated like a normal answer; the cut ones count as missing and are repaired                           |
 | `finish_reason: length`, budget spent on reasoning        | same chunk again with `max_tokens` ×2, then ×4 (no split, no content attempt spent); still starved → `LLM_REASONING_BUDGET` |
@@ -128,6 +131,18 @@ The client reads `usage.completion_tokens_details.reasoning_tokens` (`Usage.reas
 | 401 / 402 (or 403 budget) / 400                           | fail the job: `LLM_AUTH` / `LLM_CREDITS` / `LLM_BAD_REQUEST`                                                                |
 | 404 "No endpoints found…"                                 | never repeated as is: one output-mode step down for the whole job (see Output); last step → `LLM_NO_ENDPOINT`               |
 | transport attempts exhausted                              | extra chunk rounds after 60 s, 120 s (only the missing lines); then `LLM_UNAVAILABLE`                                       |
+
+### Content guard
+
+`chunk-guard.ts` runs on the lines that passed marker validation, before anything reaches the Job Memory. It is deterministic (no extra request) and catches answers that are well-formed but misaligned:
+
+- **Block duplication / shift**: 2+ lines whose sources are long (> 3 words or > 20 characters) and different (case, punctuation and symbols ignored) get the same normalized translation. Lines already accepted earlier in the same chunk take part in the comparison but are never flagged. Since a shift (`1→T2, 2→T3, 3→T3`) also corrupts lines before the duplicate and the start is unknown, **every line of that answer is held**: the duplicates with `DUPLICATE_TRANSLATION`, the rest with `MISALIGNED_ANSWER` (the repair prompt asks to check that each translation matches its own `<source>`).
+- **Untranslated echo**: the translation equals the source (same normalization) on a long line.
+- **Length ratio**: translation / source length above 4× (text from another line) or below 0.2× (part of the line left out), on a long line.
+
+Echo and ratio only apply to lines of at least 40 weighted characters, and only when source and target languages are both known and differ by primary subtag (`Intl.Locale`, so `eng`/`en-US` → `en`; `und` or no source language skips both checks: the file may already be in the target language). CJK characters (Han, kana, hangul, full-width) weigh 2.5 in the length, so CJK ↔ Latin pairs stay near 1×.
+
+Guard problems are soft: on a line's last attempt (`MAX_CONTENT_ATTEMPTS`) the translation is accepted and logged as `content guard: accepted on the last attempt despite [id:CODE …]` (a quote kept in the original, two lines that really translate the same). In a `length` split, held lines are not kept before the cut and go to the split with the rest.
 
 "Budget spent on reasoning" (`reasoningStarved`): `reasoning_tokens ≥ 50%` of `completion_tokens`; without the field, the visible content (estimated) is under 25% of `completion_tokens`; without `usage`, empty content. Splitting does not help there (every half reasons again and repeats the System Prompt and `<context>`). The budget factor belongs to the lane's `ChunkTranslator` and stays raised for its next chunks (the same model reasons alike; `max_tokens` is a cap, not a charge, though OpenRouter's in-flight budget weighs requests by it), so a job pays at most 2 extra requests per lane. The factor stops at 4× or at the model's `max_completion_tokens`; when it cannot grow any more the job fails with `LLM_REASONING_BUDGET` ("the model spent its whole answer reasoning"), not `LLM_UNAVAILABLE`, and gets no extra rounds.
 

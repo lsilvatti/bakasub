@@ -347,6 +347,8 @@ export async function translateDocument<F>(
         timeline,
         known,
         lexInline: input.format.lexInline,
+        sourceLang: input.sourceLang,
+        targetLang: input.targetLang,
         maxCompletionTokens: model.maxCompletionTokens,
         reasoningSlack: planReasoning(model).needsSlack ? REASONING_SLACK_TOKENS : 0,
         log

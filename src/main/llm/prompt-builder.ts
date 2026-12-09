@@ -1,5 +1,6 @@
 import { GlossaryEntrySchema } from '../presets/preset.schema'
 import type { Issue, TranslationUnit } from '../parsers'
+import type { GuardIssue } from './chunk-guard'
 import type { ChunkContext } from './chunker'
 import { hasGenderAgreement, languageNotes } from './language-notes'
 
@@ -167,8 +168,20 @@ function markerLabel(unit: TranslationUnit, id: number): string {
   return m.kind === 'pair' ? `<g${id}>…</g${id}>` : `<x${id}/>`
 }
 
-/** Problema de validação em linguagem direta para o prompt de reparo. */
-export function describeIssue(unit: TranslationUnit, issue: Issue): string {
+/** Problema de validação (marcadores ou guarda de conteúdo) em linguagem direta para o reparo. */
+export function describeIssue(unit: TranslationUnit, issue: Issue | GuardIssue): string {
+  switch (issue.code) {
+    case 'DUPLICATE_TRANSLATION':
+      return `has the same translation as line ${issue.id}, but the source lines are different; translate this <source> on its own`
+    case 'MISALIGNED_ANSWER':
+      return 'other lines of your answer got the same translation, so the ids may be shifted; check that this translation matches this <source> and no other line'
+    case 'UNTRANSLATED_ECHO':
+      return 'was returned untranslated; translate it, keeping the original only for words that must stay in the original language'
+    case 'LENGTH_RATIO':
+      return issue.direction === 'long'
+        ? 'is far longer than the source; it may include text from another line; translate only this <source>'
+        : 'is far shorter than the source; it may leave part of the line out; translate all of this <source>'
+  }
   const id = issue.id ?? 0
   switch (issue.code) {
     case 'MISSING_MARKER':
@@ -198,7 +211,7 @@ export function buildRepairMessage(input: {
     unit: TranslationUnit
     speaker?: string
     returned: string | null
-    issues: readonly Issue[]
+    issues: readonly (Issue | GuardIssue)[]
   }[]
 }): string {
   const lines = input.failures.map(({ unit, speaker, returned, issues }) => {
@@ -213,7 +226,7 @@ ${problems}
 </problems>
 </line>`
   })
-  return `${contextBlock(input.context)}Your previous translations of these lines broke the marker rules. Translate each <source> again, fixing every listed problem. Answer with the same JSON format, only for these ids.
+  return `${contextBlock(input.context)}Your previous translations of these lines had problems. Translate each <source> again, fixing every listed problem. Answer with the same JSON format, only for these ids.
 
 <target>
 ${lines.join('\n')}

@@ -1069,3 +1069,107 @@ describe('translateDocument: diagnóstico de respostas inválidas', () => {
     ])
   })
 })
+
+describe('translateDocument: guarda de conteúdo (shift, duplicação, eco)', () => {
+  const S1 = 'Where did you put the keys yesterday?'
+  const S2 = 'I parked the car behind the station.'
+  const S3 = 'We should go before it gets dark.'
+  const ECHO = 'I told you a hundred times not to touch my things.'
+
+  /** Traduções que chegaram ao Job Memory, por cue. */
+  const committed = (): Map<number, string[]> => {
+    const out = new Map<number, string[]>()
+    const original = memory.commitChunk.bind(memory)
+    vi.spyOn(memory, 'commitChunk').mockImplementation(async (ctx, entries) => {
+      for (const e of entries)
+        out.set(e.hashed.cueId, [...(out.get(e.hashed.cueId) ?? []), e.translated])
+      return original(ctx, entries)
+    })
+    return out
+  }
+  const warnLog = (): { log: LlmLog; warns: string[] } => {
+    const warns: string[] = []
+    const noop = (): void => {}
+    return { warns, log: { info: noop, debug: noop, warn: (m: string) => warns.push(m) } }
+  }
+
+  it('shift com fala duplicada: nada da rodada vai ao Job Memory e o chunk inteiro vai a reparo', async () => {
+    const memo = committed()
+    const d = deps((req, call) =>
+      call === 1 ? ok(JSON.stringify({ '1': tr(S2), '2': tr(S3), '3': tr(S3) })) : echo(req)
+    )
+    const r = await translateDocument(input(srt(S1, S2, S3)), d)
+    expect(d.calls).toHaveLength(2)
+    expect([...targetLines(d.calls[1]).keys()]).toEqual([1, 2, 3])
+    const repair = d.calls[1].messages[1].content
+    expect(repair).toContain('has the same translation as line 3')
+    expect(repair).toContain('the ids may be shifted')
+    // Só as traduções corretas da segunda rodada foram gravadas.
+    expect(memo).toEqual(
+      new Map([
+        [1, [tr(S1)]],
+        [2, [tr(S2)]],
+        [3, [tr(S3)]]
+      ])
+    )
+    expect(r.status).toBe('completed')
+    expect(srtFormat.serialize(r.doc as never)).toContain(tr(S1))
+  })
+
+  it('eco verbatim em fala longa (en → pt-BR) pede reparo só daquela linha', async () => {
+    const d = deps((req, call) =>
+      call === 1 ? ok(JSON.stringify({ '1': tr(S1), '2': ECHO })) : echo(req)
+    )
+    const r = await translateDocument(input(srt(S1, ECHO), { sourceLang: 'eng' }), d)
+    expect(d.calls).toHaveLength(2)
+    expect([...targetLines(d.calls[1]).keys()]).toEqual([2])
+    expect(d.calls[1].messages[1].content).toContain('was returned untranslated')
+    expect(r.status).toBe('completed')
+  })
+
+  it('eco que persiste na última tentativa: aceito com aviso, sem falhar a linha nem o job', async () => {
+    const memo = committed()
+    const { log, warns } = warnLog()
+    const d = deps(
+      (req) =>
+        ok(
+          JSON.stringify(
+            Object.fromEntries(
+              [...targetLines(req)].map(([id, p]) => [id, id === 1 ? ECHO : tr(p)])
+            )
+          )
+        ),
+      { log }
+    )
+    const r = await translateDocument(input(srt(ECHO, S1), { sourceLang: 'en' }), d)
+    expect(d.calls).toHaveLength(3)
+    expect(r.status).toBe('completed')
+    expect(r.failed).toEqual([])
+    expect(memo.get(1)).toEqual([ECHO])
+    expect(
+      warns.filter((w) => w.startsWith('content guard: accepted on the last attempt'))
+    ).toEqual([expect.stringContaining('[1:UNTRANSLATED_ECHO]')])
+  })
+
+  it('sem idioma de origem o eco não é checado (pode ser legenda já no idioma de destino)', async () => {
+    const d = deps((req) =>
+      ok(JSON.stringify(Object.fromEntries([...targetLines(req)].map(([id]) => [id, ECHO]))))
+    )
+    const r = await translateDocument(input(srt(ECHO)), d)
+    expect(d.calls).toHaveLength(1)
+    expect(r.status).toBe('completed')
+  })
+
+  it('resposta cortada: linhas duplicadas antes do corte não são aceitas, vão para a divisão', async () => {
+    const memo = committed()
+    const d = deps((req, call) =>
+      call === 1
+        ? ok(`{"1":${JSON.stringify(tr(S2))},"2":${JSON.stringify(tr(S2))},"3":"PT We sh`, 'length')
+        : echo(req)
+    )
+    const r = await translateDocument(input(srt(S1, S2, S3)), d)
+    expect(d.calls.map((c) => [...targetLines(c).keys()])).toEqual([[1, 2, 3], [1, 2], [3]])
+    expect(memo.get(1)).toEqual([tr(S1)])
+    expect(r.status).toBe('completed')
+  })
+})

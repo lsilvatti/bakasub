@@ -1,5 +1,6 @@
 import type { HashedUnit } from '../memory/context-hash'
 import { validateTranslation, type InlineLexer, type Issue } from '../parsers'
+import { inspectChunk, type GuardIssue, type GuardLine } from './chunk-guard'
 import { buildContext, DEFAULT_CONTEXT_WINDOW } from './chunker'
 import { FatalLlmError, type LlmLog, type LlmSession, type SessionResponse } from './llm-session'
 import { buildRepairMessage, buildTranslateMessage } from './prompt-builder'
@@ -37,14 +38,19 @@ export interface ChunkSink {
 interface Attempt {
   count: number
   returned: string | null
-  issues: Issue[]
+  /** Do validador de marcadores ou da guarda de conteúdo (`chunk-guard`). */
+  issues: (Issue | GuardIssue)[]
 }
 
+type Entry = { unit: HashedUnit; translated: string }
+
 /**
- * Ciclo de um chunk: traduzir -> validar por linha -> aceitar as válidas -> reparar só as
- * inválidas (até 3 tentativas por linha). `length` com a saída gasta em raciocínio repete o
- * mesmo chunk com orçamento maior; `length` com texto longo divide ao meio; moderação divide
- * até isolar. Sequencial: cada rodada usa as traduções já conhecidas como contexto.
+ * Ciclo de um chunk: traduzir -> validar por linha (marcadores, depois a guarda de conteúdo:
+ * duplicação em bloco, eco, razão de tamanho) -> aceitar as válidas -> reparar só as inválidas
+ * (até 3 tentativas por linha; na última, problemas só da guarda são aceitos com aviso).
+ * `length` com a saída gasta em raciocínio repete o mesmo chunk com orçamento maior; `length`
+ * com texto longo divide ao meio; moderação divide até isolar. Sequencial: cada rodada usa as
+ * traduções já conhecidas como contexto.
  */
 export class ChunkTranslator {
   /**
@@ -62,6 +68,9 @@ export class ChunkTranslator {
       known: Map<number, string>
       lexInline: InlineLexer
       maxCompletionTokens: number | null
+      /** Idiomas do job: a guarda só checa eco e tamanho quando os dois são conhecidos e diferem. */
+      sourceLang?: string
+      targetLang: string
       /** Tokens somados ao `max_tokens` quando o raciocínio não pode ser desligado. */
       reasoningSlack?: number
       log: LlmLog
@@ -78,6 +87,12 @@ export class ChunkTranslator {
       lines.map((u) => [u.cueId, { count: 0, returned: null, issues: [] }])
     )
     let pending = [...lines]
+    /** Já aceitas nesta chamada: entram na checagem de duplicação das rodadas seguintes. */
+    const acceptedHere: GuardLine[] = []
+    const accept = async (entries: Entry[]): Promise<void> => {
+      await this.acceptAll(entries)
+      for (const e of entries) acceptedHere.push(guardLine(e))
+    }
 
     while (pending.length > 0) {
       const repair = pending.some((u) => attempts.get(u.cueId)!.count > 0)
@@ -126,7 +141,7 @@ export class ChunkTranslator {
       if (res.finishReason === 'length' && pending.length > 1) {
         // Resposta cortada: aceita as linhas completas e válidas antes do corte (sem gastar
         // tentativa) e divide só o resto ao meio.
-        const kept: { unit: HashedUnit; translated: string }[] = []
+        const valid: Entry[] = []
         if (parsed.ok)
           for (const u of pending) {
             const value = parsed.values.get(u.cueId)
@@ -134,14 +149,19 @@ export class ChunkTranslator {
               value !== undefined &&
               validateTranslation(u.unit, value, this.env.lexInline).length === 0
             )
-              kept.push({ unit: u, translated: value })
+              valid.push({ unit: u, translated: value })
           }
+        // Sem tentativa para gastar: o que a guarda segura vai para a divisão junto com o resto.
+        const held = this.guard(valid, acceptedHere)
+        const kept = valid.filter((e) => !held.has(e.unit.cueId))
+        if (held.size)
+          this.env.log.warn(`content guard held truncated lines: [${formatHeld(held)}]`)
         this.env.log.warn(
           `truncated response: kept ${kept.length}/${pending.length} lines, splitting the rest ` +
             describe(res)
         )
         this.logContent(res)
-        await this.acceptAll(kept)
+        await accept(kept)
         const keptIds = new Set(kept.map((e) => e.unit.cueId))
         const rest = pending.filter((u) => !keptIds.has(u.cueId))
         if (rest.length > 1)
@@ -150,7 +170,7 @@ export class ChunkTranslator {
         return
       }
 
-      const accepted: { unit: HashedUnit; translated: string }[] = []
+      const accepted: Entry[] = []
       if (!parsed.ok) {
         this.env.log.warn(`unparseable response (${parsed.problem}) ${describe(res)}`)
         this.logContent(res)
@@ -164,6 +184,7 @@ export class ChunkTranslator {
       } else {
         if (parsed.extra.length) this.env.log.debug(`ignored extra ids: ${parsed.extra.join(',')}`)
         const problems: string[] = []
+        const valid: Entry[] = []
         for (const u of pending) {
           const a = attempts.get(u.cueId)!
           a.count++
@@ -175,13 +196,37 @@ export class ChunkTranslator {
             continue
           }
           const issues = validateTranslation(u.unit, value, this.env.lexInline)
-          if (issues.length === 0) accepted.push({ unit: u, translated: value })
+          if (issues.length === 0) valid.push({ unit: u, translated: value })
           else {
             a.returned = value
             a.issues = issues
             problems.push(`${u.cueId}:${issues.map(formatIssue).join('+')}`)
           }
         }
+        const held = this.guard(valid, acceptedHere)
+        const waived: string[] = []
+        for (const e of valid) {
+          const soft = held.get(e.unit.cueId)
+          if (!soft) {
+            accepted.push(e)
+            continue
+          }
+          const a = attempts.get(e.unit.cueId)!
+          const codes = `${e.unit.cueId}:${soft.map(formatIssue).join('+')}`
+          if (a.count >= MAX_CONTENT_ATTEMPTS) {
+            // Pode ser legítimo (citação no original, falas que coincidem): melhor que falhar.
+            accepted.push(e)
+            waived.push(codes)
+            continue
+          }
+          a.returned = e.translated
+          a.issues = soft
+          problems.push(codes)
+        }
+        if (waived.length)
+          this.env.log.warn(
+            `content guard: accepted on the last attempt despite [${waived.join(' ')}] ${describe(res)}`
+          )
         if (parsed.truncated)
           this.env.log.warn(
             `truncated response: recovered ${parsed.values.size}/${pending.length} lines ${describe(res)}`
@@ -197,7 +242,7 @@ export class ChunkTranslator {
         }
       }
 
-      await this.acceptAll(accepted)
+      await accept(accepted)
 
       const done = new Set(accepted.map((e) => e.unit.cueId))
       const next: HashedUnit[] = []
@@ -208,7 +253,8 @@ export class ChunkTranslator {
           this.sink.fail({
             cueId: u.cueId,
             reason: 'UNTRANSLATED_VALIDATION_FAILED',
-            issues: a.issues
+            // Problemas só da guarda nunca chegam aqui (são aceitos na última tentativa).
+            issues: a.issues.filter(isMarkerIssue)
           })
         else next.push(u)
       }
@@ -216,7 +262,18 @@ export class ChunkTranslator {
     }
   }
 
-  private async acceptAll(entries: { unit: HashedUnit; translated: string }[]): Promise<void> {
+  private guard(
+    round: readonly Entry[],
+    accepted: readonly GuardLine[]
+  ): Map<number, GuardIssue[]> {
+    if (!round.length) return new Map()
+    return inspectChunk(round.map(guardLine), accepted, {
+      sourceLang: this.env.sourceLang,
+      targetLang: this.env.targetLang
+    })
+  }
+
+  private async acceptAll(entries: Entry[]): Promise<void> {
     if (!entries.length) return
     await this.sink.accept(entries)
     for (const e of entries) this.env.known.set(e.unit.cueId, e.translated)
@@ -284,7 +341,31 @@ export function describe(res: OkResponse): string {
   )
 }
 
-function formatIssue(i: Issue): string {
+function guardLine(e: Entry): GuardLine {
+  return { cueId: e.unit.cueId, plain: e.unit.plain, translated: e.translated }
+}
+
+const GUARD_CODES: ReadonlySet<string> = new Set<GuardIssue['code']>([
+  'DUPLICATE_TRANSLATION',
+  'MISALIGNED_ANSWER',
+  'UNTRANSLATED_ECHO',
+  'LENGTH_RATIO'
+])
+
+function isMarkerIssue(i: Issue | GuardIssue): i is Issue {
+  return !GUARD_CODES.has(i.code)
+}
+
+function formatHeld(held: ReadonlyMap<number, readonly GuardIssue[]>): string {
+  return [...held].map(([id, issues]) => `${id}:${issues.map(formatIssue).join('+')}`).join(' ')
+}
+
+function formatIssue(i: Issue | GuardIssue): string {
+  if (!isMarkerIssue(i)) {
+    if (i.code === 'DUPLICATE_TRANSLATION') return `${i.code}(id=${i.id})`
+    if (i.code === 'LENGTH_RATIO') return `${i.code}(${i.direction})`
+    return i.code
+  }
   const extra = [
     i.id !== undefined ? `id=${i.id}` : null,
     i.expected !== undefined ? `expected=${i.expected}` : null,
