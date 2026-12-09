@@ -129,7 +129,7 @@ const { path, env } = await sidecars.resolve('mkvmerge')
 
 `mkvextract` writes `.srt` files with a UTF-8 BOM; the lexer strips it before reading the first cue.
 
-## Feature status (1.0.0)
+## Feature status
 
 - [x] Strict IPC, logging, database with migrations, graceful shutdown
 - [x] Sidecars: manifests, verifiable download, resume, pruning, consent
@@ -147,5 +147,9 @@ const { path, env } = await sidecars.resolve('mkvmerge')
 - [x] **Rate limits and retries**: per-lane limiter, 429 cooldown, free-model daily quota
 - [x] **Frontend**: onboarding, Translate wizard, queue, Extract, Mux, Presets, Models, Logs, Settings; English and Brazilian Portuguese
 - [x] **Parser diagnostics and encoding confidence** for subtitle files in the Translate wizard preflight
+- [x] **Subtitle cleanup** before translation (SRT and WebVTT): optional steps, applied before the cost estimate; ASS/SSA stay untouched
+- [x] **Per-line retry**: lines kept in the original can be sent again on their own, with the rest of the file as context, up to 7 days after the job ends
+- [x] **Docker / headless server**: the same core behind an HTTP API and web UI (see [server.md](./server.md), [docker.md](./docker.md))
+- [x] **Media-server integrations**: Jellyfin, Bazarr, Sonarr and Radarr (always on in Docker, off by default on Desktop; see [integrations.md](./integrations.md))
 
 Known gaps: no batch view after leaving the page that created it and no "remove batch" (`batches:list` is unused); no encoding override in `jobs:create`; videos and the queue detail do not show parser diagnostics.
