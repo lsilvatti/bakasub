@@ -290,8 +290,14 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
         notifiers: [jellyfinNotifier, bazarrNotifier, sonarrNotifier, radarrNotifier],
         log: logger.jobs
       })
-    : { dispose: () => undefined, getLastAttempt: () => null, idle: () => Promise.resolve() }
-  shutdown.register('post-job-notifiers', () => postJob.dispose())
+    : {
+        dispose: () => undefined,
+        flushAndDispose: () => Promise.resolve(),
+        getLastAttempt: () => null,
+        idle: () => Promise.resolve()
+      }
+  // Registered before `jobs` (LIFO): jobs settle first, then pending notifications get a bounded flush.
+  shutdown.register('post-job-notifiers', () => postJob.flushAndDispose())
 
   return {
     integrationsEnabled,

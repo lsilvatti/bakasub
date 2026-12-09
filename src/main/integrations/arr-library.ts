@@ -18,6 +18,7 @@ import type {
 } from '../../shared/ipc-contract'
 import { AppError } from '../errors'
 import type { EventBus } from '../events/event-bus'
+import { trackJobTransition } from '../jobs/job-transitions'
 import { logger, type ScopedLogger } from '../logging/logger'
 import { canonicalTag } from '../media/languages'
 import { arrConfigSignature, getEmbeddedSubtitleDetails, resolveArrTargetLang } from './arr-client'
@@ -1325,9 +1326,7 @@ export function subscribeLibraryJobInvalidation(o: {
   const unsub = o.events.subscribe((event) => {
     if (disposed || event.channel !== 'jobs:progress') return
     const { id, status, restored } = event.payload
-    const prev = lastStatus.get(id)
-    if (prev === status) return
-    lastStatus.set(id, status)
+    if (!trackJobTransition(lastStatus, id, status)) return
     if (restored || !SUCCEEDED_JOB_STATUSES.has(status)) return
 
     chain = chain

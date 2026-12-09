@@ -6,6 +6,7 @@ import type {
 } from '../../shared/ipc-contract'
 import { AppError } from '../errors'
 import type { EventBus } from '../events/event-bus'
+import { trackJobTransition } from '../jobs/job-transitions'
 import { logger, type ScopedLogger } from '../logging/logger'
 import type { IntegrationsService } from './integrations.service'
 import { resolveRadarrMovieIds, resolveSonarrSeriesIds } from './arr-rescan'
@@ -18,8 +19,33 @@ import { sonarrAppErrorCode, SonarrError, type SonarrClient } from './sonarr-cli
 
 export const POST_JOB_DEBOUNCE_MS = 5_000
 export const POST_JOB_MAX_WAIT_MS = 30_000
+/**
+ * Budget for the best-effort flush on app shutdown. The `ShutdownCoordinator` runs the job
+ * disposer (5 s) before this one under an 8 s global ceiling, so 2.5 s still fits.
+ */
+export const POST_JOB_SHUTDOWN_FLUSH_MS = 2_500
 
 const SUCCEEDED_STATUSES: ReadonlySet<JobStatus> = new Set(['completed', 'completed-with-warnings'])
+
+/** Resolves `true` when `work` settles within `ms`, `false` on timeout. Never rejects. */
+async function settleWithin(work: Promise<unknown>, ms: number): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined
+  const deadline = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), ms)
+    timer.unref?.()
+  })
+  try {
+    return await Promise.race([
+      work.then(
+        () => true,
+        () => true
+      ),
+      deadline
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 /** Pluggable destination for coalesced post-job notifications (Jellyfin, Sonarr/Radarr, Bazarr). */
 export interface PostJobTarget<T = string> {
@@ -69,13 +95,17 @@ export class PostJobNotifier<T = string> {
 
   private readonly pending = new Map<string, T>()
   private readonly inFlightControllers = new Set<AbortController>()
-  private readonly inFlightFlushes = new Set<Promise<void>>()
   private readonly attemptListeners = new Set<(attempt: IntegrationNotifyAttempt) => void>()
   private enqueueChain: Promise<void> = Promise.resolve()
 
   private debounceTimer: NodeJS.Timeout | null = null
   private maxWaitTimer: NodeJS.Timeout | null = null
   private lastAttempt: IntegrationNotifyAttempt | null = null
+  /** Single drain loop: `flush()` never runs concurrently on one instance. */
+  private flushing: Promise<void> | null = null
+  private flushRequested = false
+  /** Set by `flushAndDispose`: no new items are accepted, already queued ones still land. */
+  private closing = false
   private disposed = false
 
   constructor(private readonly o: PostJobNotifierOptions<T>) {
@@ -101,7 +131,7 @@ export class PostJobNotifier<T = string> {
   }
 
   enqueue(items: readonly T[]): Promise<void> {
-    if (this.disposed) return Promise.resolve()
+    if (this.disposed || this.closing) return Promise.resolve()
     const valid = items.filter((item) => this.keyOf(item).length > 0)
     if (valid.length === 0) return Promise.resolve()
 
@@ -117,9 +147,31 @@ export class PostJobNotifier<T = string> {
   /** Test helper: resolves once all queued `enqueue` and in-flight `flush` calls have settled. */
   async idle(): Promise<void> {
     await this.enqueueChain
-    while (this.inFlightFlushes.size > 0) {
-      await Promise.allSettled([...this.inFlightFlushes])
+    while (this.flushing) {
+      await this.flushing
     }
+  }
+
+  /**
+   * Best-effort shutdown: stops accepting items, waits for queued `enqueue` calls, sends what is
+   * still pending in the debounce window right away and then disposes. Bounded by `timeoutMs`;
+   * whatever is still in flight at the deadline is aborted. In memory only, nothing is persisted.
+   */
+  async flushAndDispose(timeoutMs = POST_JOB_SHUTDOWN_FLUSH_MS): Promise<void> {
+    if (this.disposed) return
+    this.closing = true
+    const work = (async () => {
+      await this.enqueueChain
+      this.clearTimers()
+      while (!this.disposed && (this.pending.size > 0 || this.flushing)) {
+        await (this.pending.size > 0 ? this.requestFlush() : this.flushing)
+      }
+    })()
+    const settled = await settleWithin(work, timeoutMs)
+    if (!settled && this.pending.size + this.inFlightControllers.size > 0) {
+      this.log.warn(`post-job flush on shutdown timed out after ${timeoutMs} ms (${this.id})`)
+    }
+    this.dispose()
   }
 
   /** Synchronously discards pending items, clears timers and aborts in-flight requests. */
@@ -145,7 +197,8 @@ export class PostJobNotifier<T = string> {
         this.pending.set(key, item)
       }
     }
-    this.scheduleFlush()
+    // While closing, `flushAndDispose` sends the batch itself: no debounce timers.
+    if (!this.closing) this.scheduleFlush()
   }
 
   private scheduleFlush(): void {
@@ -156,14 +209,14 @@ export class PostJobNotifier<T = string> {
     }
     this.debounceTimer = setTimeout(() => {
       this.debounceTimer = null
-      this.triggerFlush()
+      void this.requestFlush()
     }, this.debounceMs)
     this.debounceTimer.unref?.()
 
     if (!this.maxWaitTimer) {
       this.maxWaitTimer = setTimeout(() => {
         this.maxWaitTimer = null
-        this.triggerFlush()
+        void this.requestFlush()
       }, this.maxWaitMs)
       this.maxWaitTimer.unref?.()
     }
@@ -180,11 +233,32 @@ export class PostJobNotifier<T = string> {
     }
   }
 
-  private triggerFlush(): void {
-    const p = this.flush().finally(() => {
-      this.inFlightFlushes.delete(p)
-    })
-    this.inFlightFlushes.add(p)
+  /**
+   * Asks for a flush. Calls made while one runs are coalesced into one more pass after it, so
+   * `lastAttempt` is always written in send order and no two batches are in flight together.
+   */
+  private requestFlush(): Promise<void> {
+    this.flushRequested = true
+    this.flushing ??= this.drainFlushes()
+    return this.flushing
+  }
+
+  private async drainFlushes(): Promise<void> {
+    // Yield once so `this.flushing` is assigned before the `finally` below can clear it.
+    await Promise.resolve()
+    try {
+      while (this.flushRequested && !this.disposed) {
+        this.flushRequested = false
+        try {
+          await this.flush()
+        } catch (err) {
+          if (!this.disposed) this.log.warn(`post-job flush failed (${this.id})`, err)
+        }
+      }
+    } finally {
+      this.flushRequested = false
+      this.flushing = null
+    }
   }
 
   private async flush(): Promise<void> {
@@ -466,7 +540,13 @@ export interface PostJobSubscription {
   getLastAttempt(id: IntegrationId): IntegrationNotifyAttempt | null
   /** Test helper: waits until all pending event lookups and flushes settle. */
   idle(): Promise<void>
+  /** Hard stop: drops pending items and aborts in-flight requests. */
   dispose(): void
+  /**
+   * Shutdown path: stops listening, lets queued job lookups finish and sends pending items
+   * best-effort before disposing, all within `timeoutMs`.
+   */
+  flushAndDispose(timeoutMs?: number): Promise<void>
 }
 
 /**
@@ -484,6 +564,7 @@ export function subscribePostJobNotifiers(o: {
   const lastStatus = new Map<string, JobStatus>()
   let chain: Promise<void> = Promise.resolve()
   let disposed = false
+  let closing = false
 
   const unsubAttempts = o.notifiers.map((n) =>
     n.onAttempt((attempt) => {
@@ -492,11 +573,9 @@ export function subscribePostJobNotifiers(o: {
   )
 
   const unsubscribe = o.events.subscribe((event) => {
-    if (disposed || event.channel !== 'jobs:progress') return
+    if (disposed || closing || event.channel !== 'jobs:progress') return
     const { id, status, restored } = event.payload
-    const prev = lastStatus.get(id)
-    if (prev === status) return
-    lastStatus.set(id, status)
+    if (!trackJobTransition(lastStatus, id, status)) return
     if (restored || !SUCCEEDED_STATUSES.has(status)) return
 
     chain = chain
@@ -513,19 +592,34 @@ export function subscribePostJobNotifiers(o: {
       })
   })
 
+  const dispose = (): void => {
+    if (disposed) return
+    disposed = true
+    unsubscribe()
+    for (const off of unsubAttempts) off()
+    for (const n of o.notifiers) {
+      n.dispose()
+    }
+  }
+
   return {
     getLastAttempt: (id) => byId.get(id)?.getLastAttempt() ?? null,
     idle: async () => {
       await chain
       await Promise.all(o.notifiers.map((n) => n.idle()))
     },
-    dispose: () => {
-      disposed = true
+    dispose,
+    flushAndDispose: async (timeoutMs = POST_JOB_SHUTDOWN_FLUSH_MS) => {
+      if (disposed || closing) return
+      closing = true
       unsubscribe()
-      for (const off of unsubAttempts) off()
-      for (const n of o.notifiers) {
-        n.dispose()
-      }
+      // One budget for both phases: lookups of jobs that already completed, then the sends.
+      const work = (async () => {
+        await chain
+        await Promise.allSettled(o.notifiers.map((n) => n.flushAndDispose(timeoutMs)))
+      })()
+      await settleWithin(work, timeoutMs)
+      dispose()
     }
   }
 }

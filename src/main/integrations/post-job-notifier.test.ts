@@ -12,6 +12,7 @@ import { openTestDatabase } from '../database/test-db'
 import { AppError } from '../errors'
 import { createEventBus, type EventBus } from '../events/event-bus'
 import { JobManager } from '../jobs/job-manager'
+import { trackJobTransition } from '../jobs/job-transitions'
 import { testPresetSource } from '../presets/test-presets'
 import { ShutdownCoordinator } from '../services/shutdown-coordinator'
 import { SecretVault } from '../settings/secret-vault'
@@ -27,6 +28,7 @@ import {
   createSonarrPostJobNotifier,
   POST_JOB_DEBOUNCE_MS,
   POST_JOB_MAX_WAIT_MS,
+  POST_JOB_SHUTDOWN_FLUSH_MS,
   PostJobNotifier,
   subscribePostJobNotifiers
 } from './post-job-notifier'
@@ -548,6 +550,188 @@ describe('PostJobNotifier (generic & Jellyfin)', () => {
 
     offAttempt()
     sub.dispose()
+  })
+
+  describe('shutdown flush, flush serialization and status tracking', () => {
+    function deferred(): { promise: Promise<void>; resolve: () => void } {
+      let resolve!: () => void
+      const promise = new Promise<void>((r) => {
+        resolve = r
+      })
+      return { promise, resolve }
+    }
+
+    it('flushes paths still in the debounce window on shutdown, without waiting 5 s', async () => {
+      await integrations.set({
+        id: 'jellyfin',
+        enabled: true,
+        url: 'http://jellyfin.local:8096',
+        apiKey: 'jf-secret-key'
+      })
+      const shutdown = new ShutdownCoordinator()
+      const { sub } = buildJellyfinSubscription()
+      shutdown.register('post-job-notifiers', () => sub.flushAndDispose())
+
+      emitJob('j-pending', 'completed', ['/media/pending.srt'])
+      await flushMicrotasks()
+      expect(notifyPathsUpdated).not.toHaveBeenCalled()
+
+      await shutdown.run()
+
+      expect(notifyPathsUpdated).toHaveBeenCalledTimes(1)
+      expect(notifyPathsUpdated.mock.calls[0]?.[0]).toEqual(['/media/pending.srt'])
+
+      // Disposed afterwards: neither the old timers nor new jobs reach Jellyfin again.
+      emitJob('j-late', 'completed', ['/media/late.srt'])
+      await vi.advanceTimersByTimeAsync(POST_JOB_MAX_WAIT_MS + 5_000)
+      expect(notifyPathsUpdated).toHaveBeenCalledTimes(1)
+    })
+
+    it('caps the shutdown flush at 2500 ms and aborts the request still in flight', async () => {
+      const signals: AbortSignal[] = []
+      const warn = vi.fn<(...data: unknown[]) => void>()
+      const notifier = new PostJobNotifier({
+        target: {
+          id: 'jellyfin',
+          isActive: async () => true,
+          notify: (_items, signal) => {
+            signals.push(signal)
+            return new Promise<void>(() => undefined)
+          }
+        },
+        log: { warn }
+      })
+      await notifier.enqueue(['/media/hang.srt'])
+
+      let done = false
+      const stop = notifier.flushAndDispose().then(() => {
+        done = true
+      })
+      await vi.advanceTimersByTimeAsync(POST_JOB_SHUTDOWN_FLUSH_MS - 1)
+      expect(signals).toHaveLength(1)
+      expect(done).toBe(false)
+      expect(signals[0]?.aborted).toBe(false)
+
+      await vi.advanceTimersByTimeAsync(1)
+      await stop
+      expect(done).toBe(true)
+      expect(signals[0]?.aborted).toBe(true)
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('timed out after 2500 ms'))
+    })
+
+    it('ignores items enqueued after the shutdown flush started', async () => {
+      const notify = vi
+        .fn<(items: readonly string[]) => Promise<void>>()
+        .mockResolvedValue(undefined)
+      const notifier = new PostJobNotifier({
+        target: { id: 'jellyfin', isActive: async () => true, notify }
+      })
+      await notifier.enqueue(['/media/a.srt'])
+      const stop = notifier.flushAndDispose()
+      await notifier.enqueue(['/media/b.srt'])
+      await stop
+      expect(notify).toHaveBeenCalledTimes(1)
+      expect(notify.mock.calls[0]?.[0]).toEqual(['/media/a.srt'])
+    })
+
+    it('runs overlapping flushes one after the other and records attempts in send order', async () => {
+      const gates: Array<{ promise: Promise<void>; resolve: () => void }> = []
+      const sent: string[][] = []
+      let inFlight = 0
+      let maxInFlight = 0
+      let clock = 0
+      const notifier = new PostJobNotifier({
+        target: {
+          id: 'jellyfin',
+          isActive: async () => true,
+          notify: async (items) => {
+            sent.push([...items])
+            inFlight++
+            maxInFlight = Math.max(maxInFlight, inFlight)
+            const gate = deferred()
+            gates.push(gate)
+            await gate.promise
+            inFlight--
+          }
+        },
+        debounceMs: 100,
+        maxWaitMs: 1_000,
+        now: () => ++clock
+      })
+      const attempts: number[] = []
+      notifier.onAttempt((a) => attempts.push(a.count))
+
+      await notifier.enqueue(['/media/a.srt'])
+      await vi.advanceTimersByTimeAsync(100)
+      expect(sent).toEqual([['/media/a.srt']])
+
+      // Second window closes while the first request is still pending: it must wait its turn.
+      await notifier.enqueue(['/media/b.srt', '/media/c.srt'])
+      await vi.advanceTimersByTimeAsync(100)
+      expect(sent).toHaveLength(1)
+
+      gates[0]?.resolve()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(sent).toEqual([['/media/a.srt'], ['/media/b.srt', '/media/c.srt']])
+
+      gates[1]?.resolve()
+      await notifier.idle()
+      expect(maxInFlight).toBe(1)
+      expect(attempts).toEqual([1, 2])
+      expect(notifier.getLastAttempt()?.count).toBe(2)
+      notifier.dispose()
+    })
+
+    it('forgets a job once it reaches a terminal status', () => {
+      const lastStatus = new Map<string, JobStatus>()
+      expect(trackJobTransition(lastStatus, 'j1', 'running')).toBe(true)
+      expect(trackJobTransition(lastStatus, 'j1', 'running')).toBe(false)
+      expect(lastStatus.get('j1')).toBe('running')
+
+      for (const [id, status] of [
+        ['j1', 'completed'],
+        ['j2', 'completed-with-warnings'],
+        ['j3', 'failed'],
+        ['j4', 'cancelled'],
+        ['j5', 'interrupted']
+      ] as const) {
+        trackJobTransition(lastStatus, id, 'running')
+        expect(trackJobTransition(lastStatus, id, status)).toBe(true)
+      }
+      expect(lastStatus.size).toBe(0)
+
+      // A retry starts a fresh cycle.
+      expect(trackJobTransition(lastStatus, 'j1', 'queued')).toBe(true)
+      expect(lastStatus.get('j1')).toBe('queued')
+    })
+
+    it('still notifies a retried job that completes again', async () => {
+      await integrations.set({
+        id: 'jellyfin',
+        enabled: true,
+        url: 'http://jellyfin.local:8096',
+        apiKey: 'jf-secret-key'
+      })
+      const { sub } = buildJellyfinSubscription()
+      emitJob('j-retry', 'running', [])
+      emitJob('j-retry', 'completed', ['/media/one.srt'])
+      await flushMicrotasks()
+      await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+      await sub.idle()
+
+      emitJob('j-retry', 'queued', [])
+      emitJob('j-retry', 'running', [])
+      emitJob('j-retry', 'completed', ['/media/two.srt'])
+      await flushMicrotasks()
+      await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
+      await sub.idle()
+
+      expect(notifyPathsUpdated.mock.calls.map((c) => c[0])).toEqual([
+        ['/media/one.srt'],
+        ['/media/two.srt']
+      ])
+      sub.dispose()
+    })
   })
 })
 
