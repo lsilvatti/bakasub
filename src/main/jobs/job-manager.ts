@@ -68,6 +68,8 @@ export interface JobManagerDeps {
   }
   readonly newId?: () => string
   readonly now?: () => number
+  /** Lotes sem jobs restantes saem com a limpeza da fila e a coleta periódica. */
+  readonly batches?: { deleteOrphans(): Promise<string[]> }
 }
 
 /** Estimativa de um job de lote que aguarda confirmação (projeção de `awaitingPreflights`). */
@@ -109,6 +111,16 @@ function toDto(r: JobRow): Job {
     startedAt: r.startedAt?.toISOString() ?? null,
     finishedAt: r.finishedAt?.toISOString() ?? null
   }
+}
+
+/**
+ * Cópia dos artefatos sem as chaves de repetição do preflight: só servem ao total do lote enquanto
+ * o job aguarda confirmação (`batch-preflight.ts`) e pesam uma entrada por fala enviada à IA.
+ */
+function withoutRepeats(raw: unknown): Artifacts {
+  const a = structuredClone((raw ?? {}) as Artifacts)
+  if (a.preflight) delete a.preflight.repeats
+  return a
 }
 
 /** Cópia dos artefatos sem as etapas dadas (refeitas na próxima execução). */
@@ -173,13 +185,23 @@ export class JobManager {
     this.now = deps.now ?? Date.now
   }
 
-  /** Boot: recupera o estado e limpa diretórios de trabalho, depois começa a consumir a fila. */
+  /** Boot: recupera o estado e faz a coleta de lixo, depois começa a consumir a fila. */
   async init(): Promise<void> {
     const n = await this.deps.repo.markInterrupted()
     if (n) this.log.warn(`${n} job(s) were interrupted by the last shutdown`)
     await mkdir(this.deps.workRoot, { recursive: true })
-    await this.collectWorkDirs()
+    await this.collectGarbage()
     this.pump()
+  }
+
+  /**
+   * Remove diretórios de trabalho órfãos ou vencidos e lotes sem jobs. No boot e na manutenção
+   * periódica (`maintenance/periodic-maintenance.ts`), que só a chama com a fila ociosa.
+   */
+  async collectGarbage(): Promise<void> {
+    if (this.disposed) return
+    await this.collectWorkDirs()
+    await this.deleteOrphanBatches()
   }
 
   async create(request: JobCreateRequest): Promise<Job> {
@@ -243,7 +265,13 @@ export class JobManager {
       await run.done
     } else if (row.status === 'queued' || row.status === 'awaiting-confirmation') {
       if (await this.restoreLineRetry(id, undefined)) return this.get(id)
-      await this.deps.repo.update(id, { status: 'cancelled', finishedAt: new Date(this.now()) })
+      await this.deps.repo.update(id, {
+        status: 'cancelled',
+        finishedAt: new Date(this.now()),
+        ...(row.status === 'awaiting-confirmation'
+          ? { artifacts: withoutRepeats(row.artifacts) as Record<string, unknown> }
+          : {})
+      })
       this.emitNow(id, 'cancelled', row.progress)
       // O 1º arquivo de um grupo de cache cancelado na fila libera os demais (`warmup.ts`).
       this.pump()
@@ -275,7 +303,7 @@ export class JobManager {
   }
 
   private async markConfirmed(row: JobRow): Promise<void> {
-    const artifacts = structuredClone(row.artifacts) as Artifacts
+    const artifacts = withoutRepeats(row.artifacts)
     if (artifacts.preflight) artifacts.preflight.estimate.decision = 'confirmed'
     await this.deps.repo.update(row.id, {
       status: 'queued',
@@ -535,12 +563,14 @@ export class JobManager {
   }
 
   /**
-   * Remove de uma vez os jobs concluídos/cancelados: um único DELETE, depois os workdirs.
-   * Os diretórios que falharem ao apagar são recolhidos pelo `collectWorkDirs` (sem job = órfão).
+   * Remove de uma vez os jobs concluídos/cancelados: um único DELETE, depois os lotes que ficaram
+   * sem jobs e os workdirs. Os diretórios que falharem ao apagar são recolhidos pelo
+   * `collectWorkDirs` (sem job = órfão).
    */
   async clearFinished(): Promise<string[]> {
     const ids = (await this.deps.repo.idsByStatus(FINISHED)).filter((id) => !this.running.has(id))
     await this.deps.repo.deleteMany(ids)
+    if (ids.length) await this.deleteOrphanBatches()
     await Promise.allSettled(
       ids.map((id) => rm(this.workDir(id), { recursive: true, force: true }))
     )
@@ -877,6 +907,11 @@ export class JobManager {
 
   private workDir(id: string): string {
     return join(this.deps.workRoot, id)
+  }
+
+  private async deleteOrphanBatches(): Promise<void> {
+    const removed = (await this.deps.batches?.deleteOrphans()) ?? []
+    if (removed.length) this.log.info(`removed ${removed.length} batch(es) with no jobs left`)
   }
 
   /** Remove diretórios sem job e de jobs terminais há mais de 7 dias. */

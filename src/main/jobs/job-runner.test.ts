@@ -688,6 +688,24 @@ describe('JobRunner', () => {
     })
   })
 
+  it('arquivo de lote que segue sem confirmação: as chaves não são gravadas', async () => {
+    const h = hooks()
+    const r = await runner().run(
+      {
+        spec: pipeline({
+          confirmBeforeTranslate: false,
+          deferConfirmToBatch: true
+        } as Partial<JobSpec>),
+        artifacts: {},
+        workDir
+      },
+      h
+    )
+    expect(r.result.preflight?.decision).toBe('auto-confirmed')
+    expect(h.saved.find((a) => a.preflight)?.preflight?.repeats).toBeUndefined()
+    expect(h.saved.at(-1)?.preflight?.repeats).toBeUndefined()
+  })
+
   it("arquivo de lote com memory 'skip': sem chaves, cobrado por inteiro", async () => {
     const h = hooks()
     await runner().run(

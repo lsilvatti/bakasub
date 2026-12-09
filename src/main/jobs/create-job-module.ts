@@ -173,8 +173,10 @@ export function createJobModule(o: JobModuleOptions): {
     preflight: preflightDeps,
     log: o.log.jobs
   })
+  const batchRepo = new BatchRepository(o.db)
   const jobs = new JobManager({
     repo: new JobRepository(o.db),
+    batches: batchRepo,
     runner: new JobRunner({
       mkv,
       ffmpeg: new Ffmpeg(o.runner, o.tools),
@@ -197,7 +199,7 @@ export function createJobModule(o: JobModuleOptions): {
   })
   jobsRef = jobs
   const batches = new BatchService({
-    batches: new BatchRepository(o.db),
+    batches: batchRepo,
     jobs,
     mkv,
     presets: presetSource,

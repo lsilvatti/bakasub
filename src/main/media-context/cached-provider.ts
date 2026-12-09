@@ -71,6 +71,18 @@ export class CachedMediaProvider implements MediaProvider {
     return this.through(`tmdb:find:tvdb:${tvdbId}`, DETAILS_TTL, () => load(tvdbId, signal))
   }
 
+  /**
+   * Limpeza periódica: apaga o que passou do TTL do seu tipo (buscas > 1 dia, o resto > 30 dias).
+   * Uma entrada vencida ainda serve offline, mas sem isto `media_cache` cresce a cada busca nova.
+   */
+  pruneExpired(): Promise<number> {
+    const now = this.now()
+    return this.cache.deleteStale([
+      { prefix: 'tmdb:search:', before: now - SEARCH_TTL },
+      { prefix: 'tmdb:', before: now - DETAILS_TTL }
+    ])
+  }
+
   private async through<T>(key: string, ttl: number, load: () => Promise<T>): Promise<T> {
     const hit = await this.cache.get(key)
     if (hit && this.now() - hit.fetchedAt < ttl) return hit.value as T

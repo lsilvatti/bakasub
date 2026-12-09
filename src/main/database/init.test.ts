@@ -123,4 +123,57 @@ describe('initDatabase', () => {
       /* Windows: libsql pode manter o arquivo aberto; limpeza best-effort */
     }
   })
+
+  it('0002: índice (batch_id, status) e chaves de repetição apagadas fora da confirmação', async () => {
+    // Pasta de migrações até a 0001: o banco de quem ainda guarda `preflight.repeats`.
+    const dir = mkdtempSync(join(tmpdir(), 'bakasub-mig-'))
+    const old = join(dir, 'drizzle')
+    cpSync(MIGRATIONS, old, { recursive: true })
+    rmSync(join(old, '0002_jobs_batch_status_idx.sql'))
+    const journalPath = join(old, 'meta', '_journal.json')
+    const journal = JSON.parse(readFileSync(journalPath, 'utf8'))
+    journal.entries = journal.entries.slice(0, 2)
+    writeFileSync(journalPath, JSON.stringify(journal))
+
+    const client = createClient({ url: `file:${join(dir, 't.db')}` })
+    await initDatabase(client, old)
+    const artifacts = JSON.stringify({
+      preflight: { estimate: { decision: 'confirmed' }, repeats: { group: 'g', hashes: ['h'] } }
+    })
+    for (const [id, status] of [
+      ['done', 'completed'],
+      ['waiting', 'awaiting-confirmation']
+    ])
+      await client.execute({
+        sql: "INSERT INTO jobs (id, kind, status, spec, progress, artifacts) VALUES (?, 'translate', ?, '{}', '{}', ?)",
+        args: [id, status, artifacts]
+      })
+
+    await initDatabase(client, MIGRATIONS)
+    const repeats = async (id: string): Promise<unknown> =>
+      (
+        await client.execute({
+          sql: "SELECT json_extract(artifacts, '$.preflight.repeats') AS r, json_extract(artifacts, '$.preflight.estimate.decision') AS d FROM jobs WHERE id = ?",
+          args: [id]
+        })
+      ).rows[0]
+    expect(await repeats('done')).toMatchObject({ r: null, d: 'confirmed' })
+    expect((await repeats('waiting')) as { r: unknown }).toMatchObject({ r: expect.any(String) })
+
+    const idx = (await client.execute("SELECT name FROM pragma_index_list('jobs')")).rows.map(
+      (r) => r.name
+    )
+    expect(idx).toContain('jobs_batch_status_idx')
+    expect(idx).not.toContain('jobs_batch_idx')
+    const cols = (await client.execute('PRAGMA index_info(jobs_batch_status_idx)')).rows.map(
+      (r) => r.name
+    )
+    expect(cols).toEqual(['batch_id', 'status'])
+    client.close()
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+    } catch {
+      /* Windows: libsql pode manter o arquivo aberto; limpeza best-effort */
+    }
+  })
 })

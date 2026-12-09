@@ -100,7 +100,7 @@ export class JobRepository {
   }
 
   /**
-   * Todos os jobs de um lote, sem teto (`jobs_batch_idx`), do mais recente ao mais antigo como
+   * Todos os jobs de um lote, sem teto (`jobs_batch_status_idx`), do mais recente ao mais antigo como
    * `list()`. Usado pelo aquecimento do cache e pelo `BatchService` (lotes de até 2.000 arquivos).
    */
   byBatch(batchId: string): Promise<JobRow[]> {

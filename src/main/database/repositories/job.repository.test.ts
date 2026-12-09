@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { openTestDatabase } from '../test-db'
+import { batches } from '../schema'
 import { JobRepository, type NewJob } from './job.repository'
 
 let t: Awaited<ReturnType<typeof openTestDatabase>>
@@ -89,5 +90,68 @@ describe('JobRepository', () => {
     const filtered = await repo.listPage({ limit: 10, offset: 0, status: 'completed' })
     expect(filtered.total).toBe(2)
     expect(filtered.rows.map((r) => r.id)).toEqual(['j3', 'j1'])
+  })
+})
+
+describe('JobRepository: lotes', () => {
+  const inBatch = (id: string, batchId: string): NewJob => ({ ...job(id), batchId })
+
+  it('byBatch: todos os jobs do lote, sem o teto de list(), mais recentes primeiro', async () => {
+    await t.db.insert(batches).values({
+      id: 'b1',
+      name: '',
+      kind: 'translate',
+      root: null,
+      options: {},
+      createdAt: new Date(now)
+    })
+    for (let i = 0; i < 250; i++) {
+      await repo.insert(inBatch(`j${String(i).padStart(3, '0')}`, 'b1'))
+      now += 1
+    }
+    // Mais de 200 jobs avulsos mais novos: o lote fica fora de `list()`.
+    for (let i = 0; i < 210; i++) {
+      await repo.insert(job(`x${i}`))
+      now += 1
+    }
+    expect((await repo.list()).some((j) => j.batchId === 'b1')).toBe(false)
+    const rows = await repo.byBatch('b1')
+    expect(rows).toHaveLength(250)
+    expect(rows[0].id).toBe('j249')
+    expect(rows.at(-1)!.id).toBe('j000')
+  })
+
+  it('awaitingPreflights: só os que aguardam, dos lotes pedidos, com estimativa e repeats', async () => {
+    for (const id of ['b1', 'b2', 'b3'])
+      await t.db.insert(batches).values({
+        id,
+        name: '',
+        kind: 'translate',
+        root: null,
+        options: {},
+        createdAt: new Date(now)
+      })
+    const estimate = { cost: { low: 1, high: 2 } }
+    const repeats = { group: 'g', hashes: ['h1'], tokens: [3] }
+    await repo.insert(inBatch('a', 'b1'))
+    await repo.update('a', {
+      status: 'awaiting-confirmation',
+      result: { outputs: [], warnings: [], preflight: estimate as never },
+      artifacts: { preflight: { estimate, coverage: { big: 'x' }, repeats } }
+    })
+    now += 1
+    // Aguardando sem estimativa gravada: conta em `awaiting`, sem dados.
+    await repo.insert(inBatch('b', 'b2'))
+    await repo.update('b', { status: 'awaiting-confirmation' })
+    await repo.insert(inBatch('c', 'b1'))
+    await repo.insert(inBatch('d', 'b3'))
+    await repo.update('d', { status: 'awaiting-confirmation' })
+
+    const rows = await repo.awaitingPreflights(['b1', 'b2'])
+    expect(rows).toEqual([
+      { id: 'b', batchId: 'b2', estimate: null, repeats: null },
+      { id: 'a', batchId: 'b1', estimate, repeats }
+    ])
+    expect(await repo.awaitingPreflights([])).toEqual([])
   })
 })

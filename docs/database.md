@@ -33,10 +33,11 @@ Schema files live in `src/main/database/schema/` and are re-exported from `index
 
 **Incremental only.** `0000` was mutable until the first public release; released databases now exist, so every schema change is a new migration (`npm run db:generate -- --name <what>`) and an applied migration is never edited: `assertMigrationHistory` refuses to boot (`DB_SCHEMA_MISMATCH`) when an applied migration is missing or changed locally (Drizzle's migrator alone only compares the last timestamp). History:
 
-| Migration                     | Change                                                                                     |
-| ----------------------------- | ------------------------------------------------------------------------------------------ |
-| `0000_lonely_gambit`          | initial schema                                                                             |
-| `0001_job_memory_media_scope` | `job_memory.media_scope` (default `''`, existing rows get `''`) + rebuilt unique key index |
+| Migration                     | Change                                                                                                                            |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `0000_lonely_gambit`          | initial schema                                                                                                                    |
+| `0001_job_memory_media_scope` | `job_memory.media_scope` (default `''`, existing rows get `''`) + rebuilt unique key index                                        |
+| `0002_jobs_batch_status_idx`  | `jobs_batch_idx` replaced by `(batch_id, status)`; `artifacts.preflight.repeats` removed from jobs not in `awaiting-confirmation` |
 
 ## Tables
 
@@ -105,14 +106,14 @@ Repository: `src/main/database/repositories/job-memory.repository.ts` (`lookupMa
 | `attempt`                                                  | integer, default 1 | incremented by `jobs:retry`                                              |
 | `created_at` / `updated_at` / `started_at` / `finished_at` | integer (ms)       |                                                                          |
 
-Indexes: `(status, created_at)` (FIFO queue), `batch_id`. Every transition is a single `UPDATE`.
+Indexes: `(status, created_at)` (FIFO queue), `(batch_id, status)` (a batch's jobs, per-batch counts, the batch's `awaiting-confirmation` projection). Every transition is a single `UPDATE`.
 
 ### `media_cache`
 
-`key` text PK (`tmdb:search:<query>`, `tmdb:movie:<id>`, `tmdb:tv:<id>`, `tmdb:episode:<id>:<s>:<e>`), `value` JSON (normalized response), `fetched_at` (ms). TTL is applied on read (searches 1 day, details 30 days; expired entries are still served offline). See [`media-context.md`](./media-context.md). Secrets: the TMDB credential lives in `secrets` as `tmdb.credential`.
+`key` text PK (`tmdb:search:<query>`, `tmdb:movie:<id>`, `tmdb:tv:<id>`, `tmdb:episode:<id>:<s>:<e>`), `value` JSON (normalized response), `fetched_at` (ms). TTL is applied on read (searches 1 day, details 30 days; expired entries are still served offline). The periodic maintenance deletes entries past their TTL (`CachedMediaProvider.pruneExpired`). See [`media-context.md`](./media-context.md). Secrets: the TMDB credential lives in `secrets` as `tmdb.credential`.
 
 ### `batches`
 
-`id` text PK, `name` (the name given at creation or the folder name; `''` for a loose-file batch, read as `null` by `BatchService` so each reader builds the "N files" label in its own language; batches created by older versions keep their stored name), `kind` (`extract` / `translate` / `pipeline`), `root` (source folder or `null`), `options` (JSON: preset id, notes, languages, output dir, mux options), `created_at`. Created together with its jobs in one transaction (`BatchRepository.insertWithJobs`); status is aggregated from `jobs.batch_id`.
+`id` text PK, `name` (the name given at creation or the folder name; `''` for a loose-file batch, read as `null` by `BatchService` so each reader builds the "N files" label in its own language; batches created by older versions keep their stored name), `kind` (`extract` / `translate` / `pipeline`), `root` (source folder or `null`), `options` (JSON: preset id, notes, languages, output dir, mux options), `created_at`. Created together with its jobs in one transaction (`BatchRepository.insertWithJobs`); status is aggregated from `jobs.batch_id`. A batch left with no job (removed from the queue) is deleted by `jobs:clear-completed` and by the job garbage collection (`BatchRepository.deleteOrphans`).
 
 Repositories: `preset.repository.ts` (custom presets; validation and built-ins in `PresetService`), `job.repository.ts`, `batch.repository.ts`.

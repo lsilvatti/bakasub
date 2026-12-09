@@ -70,4 +70,16 @@ describe('BatchRepository', () => {
     })
     expect((await batches.countsMany([])).size).toBe(0)
   })
+
+  it('deleteOrphans apaga só lotes sem nenhum job restante', async () => {
+    await batches.insertWithJobs(batch, [job('a'), job('b')])
+    await batches.insertWithJobs({ ...batch, id: 'b2' }, [job('c')])
+    await jobs.deleteMany(['a'])
+    expect(await batches.deleteOrphans()).toEqual([])
+    await jobs.deleteMany(['b'])
+    expect(await batches.deleteOrphans()).toEqual(['b1'])
+    expect(await batches.get('b1')).toBeNull()
+    expect(await batches.get('b2')).not.toBeNull()
+    expect(await batches.deleteOrphans()).toEqual([])
+  })
 })

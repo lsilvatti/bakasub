@@ -40,7 +40,7 @@ export interface Artifacts {
     /**
      * Chaves de cache das falas que vão à IA, para o total do lote contar uma vez as repetidas
      * entre arquivos (`batch/batch-preflight.ts`). Só jobs de lote que usam o cache, fora de nova
-     * tentativa de falas.
+     * tentativa de falas, e só enquanto aguardam confirmação: confirmar ou cancelar as apaga.
      */
     repeats?: RepeatKeys
   }

@@ -16,7 +16,7 @@ import type {
   PreflightEstimate
 } from '../../shared/ipc-contract'
 import { testPresetSource } from '../presets/test-presets'
-import { JobRepository } from '../database/repositories/job.repository'
+import { JobRepository, type NewJob } from '../database/repositories/job.repository'
 import { openTestDatabase } from '../database/test-db'
 import { AppError } from '../errors'
 import { fileArtifact, type Artifacts } from './artifacts'
@@ -74,6 +74,7 @@ beforeEach(async () => {
   repo = new JobRepository(t.db)
   manager = new JobManager({
     repo,
+    batches: new BatchRepository(t.db),
     runner: {
       run: (input, hooks) =>
         new Promise<RunOutcome>((resolve, reject) => {
@@ -275,6 +276,35 @@ describe('JobManager', () => {
     // O que roda (job-1) não é tocado.
     expect((await manager.get('job-1')).status).toBe('running')
     expect(await manager.clearFinished()).toEqual([])
+  })
+
+  it('clearFinished apaga os lotes que ficaram sem jobs', async () => {
+    const batches = new BatchRepository(t.db)
+    const b = { name: '', kind: 'translate' as const, root: null, options: {} }
+    const job = (id: string, status: 'cancelled' | 'failed'): NewJob => ({
+      id,
+      kind: 'translate' as const,
+      spec: { source: join(root, 'a.srt') },
+      status
+    })
+    await batches.insertWithJobs({ ...b, id: 'b1' }, [job('x1', 'cancelled')])
+    await batches.insertWithJobs({ ...b, id: 'b2' }, [job('x2', 'cancelled'), job('x3', 'failed')])
+    expect((await manager.clearFinished()).sort()).toEqual(['x1', 'x2'])
+    expect(await batches.get('b1')).toBeNull()
+    // Falhas ficam na fila (pedem ação): o lote também.
+    expect(await batches.get('b2')).not.toBeNull()
+  })
+
+  it('collectGarbage remove workdirs órfãos e lotes sem jobs', async () => {
+    const batches = new BatchRepository(t.db)
+    await batches.insertWithJobs(
+      { id: 'b1', name: '', kind: 'translate', root: null, options: {} },
+      []
+    )
+    mkdirSync(join(workRoot, 'ghost'), { recursive: true })
+    await manager.collectGarbage()
+    expect(existsSync(join(workRoot, 'ghost'))).toBe(false)
+    expect(await batches.get('b1')).toBeNull()
   })
 
   it('isPresetInUse considera jobs não terminais', async () => {
@@ -715,6 +745,34 @@ describe('JobManager', () => {
     await expect(manager.dismissConsistency('job-2')).rejects.toMatchObject({
       code: 'JOB_INVALID_STATE'
     })
+  })
+
+  it('as chaves de repetição do preflight saem ao confirmar e ao cancelar', async () => {
+    concurrency = 2
+    await manager.create(req())
+    await manager.create(req())
+    await until(() => pending.length === 2)
+    const estimate = { decision: 'needs-confirmation' } as unknown as PreflightEstimate
+    const repeats = { group: 'g', hashes: ['h1', 'h2'], tokens: [3, 4] }
+    for (const p of pending.slice(0, 2)) {
+      await p.hooks.onArtifacts({ preflight: { estimate, coverage: {} as never, repeats } })
+      p.resolve({ status: 'awaiting-confirmation', result: { outputs: [], warnings: [] } })
+    }
+    const stored = async (id: string): Promise<Artifacts> =>
+      (await repo.get(id))!.artifacts as Artifacts
+    await until(async () => (await manager.get('job-2')).status === 'awaiting-confirmation')
+    expect((await stored('job-1')).preflight?.repeats).toEqual(repeats)
+    expect((await manager.awaitingPreflights([])).length).toBe(0)
+
+    await manager.confirm('job-1')
+    expect((await stored('job-1')).preflight).toMatchObject({ estimate: { decision: 'confirmed' } })
+    expect((await stored('job-1')).preflight?.repeats).toBeUndefined()
+    await until(() => pending.length === 3)
+    expect(pending[2].input.artifacts.preflight?.repeats).toBeUndefined()
+
+    expect((await manager.cancel('job-2')).status).toBe('cancelled')
+    expect((await stored('job-2')).preflight?.repeats).toBeUndefined()
+    expect((await stored('job-2')).preflight?.estimate).toEqual(estimate)
   })
 
   it('awaiting-confirmation sobrevive ao reinício (não vira interrupted) e pode ser cancelado', async () => {

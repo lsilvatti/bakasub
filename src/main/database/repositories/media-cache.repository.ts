@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq, lt, or, sql } from 'drizzle-orm'
 import type { Database } from '../init'
 import { mediaCache } from '../schema'
 
@@ -17,5 +17,28 @@ export class MediaCacheRepository {
       .insert(mediaCache)
       .values({ key, value, fetchedAt: at })
       .onConflictDoUpdate({ target: mediaCache.key, set: { value, fetchedAt: at } })
+  }
+
+  /**
+   * Apaga as entradas de cada prefixo de chave gravadas antes do instante dado (a política de
+   * TTL por tipo de chave é de quem chama). Prefixo comparado literalmente, sem `LIKE`.
+   * Devolve quantas linhas saíram.
+   */
+  async deleteStale(rules: readonly { prefix: string; before: number }[]): Promise<number> {
+    if (rules.length === 0) return 0
+    const rows = await this.db
+      .delete(mediaCache)
+      .where(
+        or(
+          ...rules.map((r) =>
+            and(
+              sql`substr(${mediaCache.key}, 1, ${r.prefix.length}) = ${r.prefix}`,
+              lt(mediaCache.fetchedAt, new Date(r.before))
+            )
+          )
+        )
+      )
+      .returning({ key: mediaCache.key })
+    return rows.length
   }
 }

@@ -99,4 +99,16 @@ export class BatchRepository {
   async delete(id: string): Promise<void> {
     await this.db.delete(batches).where(eq(batches.id, id))
   }
+
+  /**
+   * Apaga os lotes sem nenhum job (todos removidos da fila). Seguro contra criação concorrente:
+   * `insertWithJobs` grava lote e jobs na mesma transação. Devolve os ids apagados.
+   */
+  async deleteOrphans(): Promise<string[]> {
+    const rows = await this.db
+      .delete(batches)
+      .where(sql`not exists (select 1 from ${jobs} where ${jobs.batchId} = ${batches.id})`)
+      .returning({ id: batches.id })
+    return rows.map((r) => r.id)
+  }
 }

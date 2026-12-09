@@ -7,6 +7,7 @@ import { srtFormat } from '../parsers/srt'
 import type { ModelInfo } from './model-catalog'
 import { LlmError, type ChatRequest, type ChatResult } from './openrouter-client'
 import type { LlmLog } from './llm-session'
+import { MAX_CONTENT_ATTEMPTS } from './chunk-translator'
 import { RateLimiter } from './rate-limiter'
 import {
   DEFAULT_RETRY_SETTINGS,
@@ -277,6 +278,35 @@ describe('translateDocument', () => {
     // As 7 primeiras fecharam antes do corte; só a 8ª volta (sozinha, sem dividir de novo).
     expect(d.calls.map((c) => [...targetLines(c).keys()])).toEqual([[1, 2, 3, 4, 5, 6, 7, 8], [8]])
     expect(r.status).toBe('completed')
+  })
+
+  it('length contínuo: divide no máximo MAX_LENGTH_SPLITS níveis e depois gasta tentativas', async () => {
+    const d = deps(() => ok('{"1":"PT', 'length'))
+    const err = await translateDocument(input(longSrt(40)), d).catch((e) => e)
+    expect(err).toMatchObject({ code: 'LLM_TOO_MANY_FAILURES' })
+    // 40 -> 20 -> 10 -> 5 (3 níveis = 1 + 2 + 4 requisições), depois 8 folhas × 3 tentativas.
+    expect(d.calls).toHaveLength(1 + 2 + 4 + 8 * MAX_CONTENT_ATTEMPTS)
+    expect(Math.min(...d.calls.map((c) => targetLines(c).size))).toBe(5)
+  })
+
+  it('divisão por length herda as tentativas já gastas pelas linhas', async () => {
+    const d = deps((req, call) => {
+      if (call === 2) return ok('{"1":"PT', 'length')
+      if (targetLines(req).has(1)) return ok('desculpe, não sei')
+      return echo(req)
+    })
+    await translateDocument(
+      input(srt('Aa bb cc dd.', 'Ee ff gg hh.', 'Ii jj kk ll.', 'Mm nn oo pp.')),
+      d
+    ).catch(() => undefined)
+    // 1ª rodada gastou 1 tentativa; a metade [1, 2] só tem mais 2 (sem zerar na divisão).
+    expect(d.calls.map((c) => [...targetLines(c).keys()])).toEqual([
+      [1, 2, 3, 4],
+      [1, 2, 3, 4],
+      [1, 2],
+      [1, 2],
+      [3, 4]
+    ])
   })
 
   it('moderação: divide até isolar; linha bloqueada vira CONTENT_FILTERED e não conta para o limite', async () => {
