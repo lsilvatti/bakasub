@@ -244,8 +244,8 @@ Errors use the same envelope as other channels: `INVALID_INPUT` (payload), `INVA
 
 - No line-length/reflow checks on translated text (belongs to the LLM QC layer).
 - The context hash lives in the Job Memory module ([`job-memory.md`](./job-memory.md)); this layer only exposes `cuePlainText()` (tags removed, breaks and ASS `\\h` as spaces) and `normalizeForHash()` (NFC, `\\h` → space, collapsed whitespace, trim, case preserved).
-- No style filter in the parser API (`Cue.style` is exposed; filtering belongs to a later jobs/presets iteration).
+- No style filter in the parser API (`Cue.style` is exposed; filtering belongs to the jobs/presets layer).
 - ASS `[Fonts]`/`[Graphics]`, `\\t` animations and `\\clip` are kept raw as trivia/tags; nothing is interpreted beyond what is listed above.
 - WebVTT `STYLE`/`REGION` contents and cue settings are kept raw; they are not validated or interpreted.
-- Cleanup covers SRT and WebVTT only and runs only before a translation. Not done: common, uppercase or OCR fixes, cleaning without translating, ASS/SSA (their positioning would be lost), a before/after list of removed text, or `seconv` as the engine (it would need an extra download and rewrites the file outside this parser).
-- Image-based subtitles (PGS, VobSub, DVB) are out of scope: OCR was evaluated and dropped for its size and complexity. Their tracks stay visible as `image-based` and cannot be selected.
+- Cleanup covers SRT and WebVTT only and runs only before a translation. Not done: common, uppercase or OCR fixes, cleaning without translating, ASS/SSA (their positioning would be lost), a before/after list of removed text.
+- Image-based subtitles (PGS, VobSub, DVB) are out of scope. Their tracks stay visible as `image-based` and cannot be selected.

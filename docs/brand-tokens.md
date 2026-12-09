@@ -2,7 +2,7 @@
 
 The visual identity (palette, radius, font stacks, gradient) lives in one place, `src/shared/brand/`, so the app and the site cannot drift apart. Changing a color there changes both on their next build.
 
-How the tokens may be used is set by the [UI and writing guidelines](./ui-guidelines.md). The colours below stay as they are; only the radius is moving from 0.625rem to 6px.
+How the tokens may be used is set by the [UI and writing guidelines](./ui-guidelines.md).
 
 ## Files
 
