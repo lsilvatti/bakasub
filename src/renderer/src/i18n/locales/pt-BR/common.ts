@@ -798,7 +798,7 @@ export const common: LocaleShape<typeof en> = {
     style: 'Estilo do preset',
     tmdb: 'Detalhes do TMDB',
     episode: 'Sinopse do episódio',
-    notes: 'Suas notas',
+    notes: 'Vão com cada parte do arquivo. Fatos curtos funcionam melhor: quem são os personagens, como falam.',
     noMedia: 'Sem detalhes do TMDB',
     unavailable: 'Não foi possível buscar os detalhes do TMDB, que não serão enviados. {{reason}}',
     tokens: 'Instruções: {{value}} tokens, enviadas em cada requisição',
@@ -1000,7 +1000,7 @@ export const common: LocaleShape<typeof en> = {
     enterEpisode: 'Informe a temporada e o episódio para carregar a sinopse.',
     noEpisode: 'O TMDB não tem o episódio {{code}} desta obra.',
     noEpisodeSynopsis: 'Sem sinopse para {{code}} no TMDB.',
-    include: 'Enviar estes detalhes para a IA',
+    include: 'A IA recebe as sinopses. O TMDB recebe o título e, em séries, a temporada e o episódio.',
     attribution: 'Metadados e imagens do TMDB',
     inEnglish: 'Detalhes em inglês, como a IA os recebe',
     showMore: 'Ver mais',
@@ -1415,15 +1415,15 @@ export const common: LocaleShape<typeof en> = {
     notes:
       'Vão para a IA com cada parte do arquivo. Prefira fatos curtos sobre os personagens, o jeito de falar e as palavras a manter.',
     fidelity:
-      'Quanto a tradução fica perto do original. Fiel é literal e consistente. Equilibrado soa mais natural. Livre adapta mais e pode improvisar. O número exato fica em Avançado.',
+      'Fiel fica literal e consistente. Livre adapta mais e pode improvisar. O valor exato fica em Avançado.',
     temperature:
-      'O número por trás da fidelidade, de 0 a 2. Fiel é 0,2, Equilibrado 0,4 e Livre 0,8. Acima de 1, a IA começa a improvisar.',
+      'De 0 a 2. Fiel é 0,2, Equilibrado 0,4, Livre 0,8. Acima de 1, a IA começa a improvisar.',
     mediaType:
       'O tipo de mídia, com suas palavras (anime, sitcom, documentário…). Também vai para a IA como contexto.',
     prompt:
-      'Instruções de tom e registro, como formal, casual, manter piadas ou adaptar expressões. O BakaSub já acrescenta as regras que protegem tempo e formatação.',
+      'Tom e registro, como formal ou casual. O BakaSub já acrescenta as regras de tempo e formatação.',
     glossary:
-      'Termos que a IA deve traduzir sempre igual, como nomes e lugares. Cada um precisa de uma tradução ou de uma regra, como “manter honoríficos”. Presets do BakaSub não têm glossário. Duplique um ou crie o seu.',
+      'Termos que a IA sempre traduz igual. Cada um precisa de tradução ou regra. Presets do BakaSub não têm.',
     include:
       'A IA recebe o título, os gêneros e as sinopses da obra e do episódio, para acertar nomes e tom. O TMDB recebe o título e, em séries, a temporada e o episódio.',
     concurrency:

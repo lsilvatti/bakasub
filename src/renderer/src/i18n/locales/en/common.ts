@@ -794,7 +794,7 @@ export const common = {
     style: 'Preset style',
     tmdb: 'TMDB details',
     episode: 'Episode synopsis',
-    notes: 'Your notes',
+    notes: 'Sent with every part of the file. Short facts work best: who the characters are, how they speak.',
     noMedia: 'No TMDB details',
     unavailable: 'The TMDB details could not be fetched and will not be sent. {{reason}}',
     tokens: 'Instructions: {{value}} tokens, sent with every request',
@@ -996,7 +996,7 @@ export const common = {
     enterEpisode: 'Enter the season and episode to load its synopsis.',
     noEpisode: 'TMDB has no episode {{code}} for this title.',
     noEpisodeSynopsis: 'No synopsis for {{code}} on TMDB.',
-    include: 'Send these details to the AI',
+    include: 'The AI gets the synopses for names and tone. TMDB receives the title and, for series, the season and episode.',
     attribution: 'Metadata and images from TMDB',
     inEnglish: 'Details in English, as the AI receives them',
     showMore: 'Show more',
@@ -1411,15 +1411,15 @@ export const common = {
     notes:
       'Sent to the AI with every part of the file. Short facts work best, such as who the characters are, how they speak and which words to keep.',
     fidelity:
-      'How close the translation stays to the original. Faithful is literal and consistent. Balanced reads more naturally. Free adapts more and can improvise. The exact number is under Advanced.',
+      'Faithful stays literal and consistent. Free adapts more and can improvise. The exact value is under Advanced.',
     temperature:
-      'The number behind fidelity, from 0 to 2. Faithful is 0.2, Balanced 0.4 and Free 0.8. Above 1 the AI starts to improvise.',
+      'From 0 to 2. Faithful is 0.2, Balanced 0.4, Free 0.8. Above 1 the AI starts to improvise.',
     mediaType:
       'The kind of media, in your own words (anime, sitcom, documentary…). Also given to the AI as context.',
     prompt:
-      'Instructions on tone and register, such as formal or casual, keeping jokes or adapting idioms. BakaSub adds the rules that protect timing and formatting.',
+      'Tone and register, such as formal or casual. BakaSub adds the rules that protect timing and formatting.',
     glossary:
-      'Terms the AI must always translate the same way, such as names and places. Each needs a translation or a rule, like “keep honorifics”. Built-in presets have no glossary. Duplicate one or create your own.',
+      'Terms the AI always translates the same way. Each needs a translation or a rule. Built-in presets have none.',
     include:
       'The AI gets the title, genres and synopses of the movie or series and the episode, to get names and tone right. TMDB receives the title and, for series, the season and episode.',
     concurrency: 'More jobs at once finish sooner, but they share the same OpenRouter limits.',
