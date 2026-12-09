@@ -1,6 +1,8 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
+import { assFormat } from '../ass'
 import { srtFormat } from '../srt'
+import { vttFormat } from '../vtt'
 import { analyzeCoverage } from './coverage'
 import { toTranslationUnit } from './segmentation/segmenter'
 import type { Cue } from './types'
@@ -163,5 +165,35 @@ describe('classificador único (Q15)', () => {
       }),
       { numRuns: 500 }
     )
+  })
+})
+
+describe('causa do bloco não parseável por formato', () => {
+  const causeOf = (report: ReturnType<typeof analyzeCoverage>): (string | undefined)[] =>
+    report.entries.filter((e) => e.ref.kind === 'block').map((e) => e.cause)
+
+  it('.vtt reporta VTT_UNPARSEABLE_BLOCK', () => {
+    const vtt = vttFormat.parse(
+      'WEBVTT\n\nlixo solto\n\n00:01.000 --> 00:02.000\nA\n\n00:0x --> 1\nB\n'
+    )
+    expect(vtt.format).toBe('vtt')
+    expect(causeOf(analyzeCoverage(vtt))).toEqual([
+      'VTT_UNPARSEABLE_BLOCK',
+      'VTT_UNPARSEABLE_BLOCK'
+    ])
+  })
+
+  it('.srt segue reportando SRT_UNPARSEABLE_BLOCK', () => {
+    expect(causeOf(analyzeCoverage(doc))).toContain('SRT_UNPARSEABLE_BLOCK')
+  })
+
+  it('.ass segue reportando ASS_UNPARSEABLE_EVENT', () => {
+    const ass = assFormat.parse(
+      '[Script Info]\nScriptType: v4.00+\n\n[Events]\n' +
+        'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n' +
+        'Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Olá\n' +
+        'Dialogue: 0,lixo\n'
+    )
+    expect(causeOf(analyzeCoverage(ass))).toEqual(['ASS_UNPARSEABLE_EVENT'])
   })
 })

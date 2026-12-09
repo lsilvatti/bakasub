@@ -1,5 +1,6 @@
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { assFormat } from '../../ass'
 import { srtFormat } from '../../srt'
 import { tokenizePayload } from './payload-codec'
 import { nodesRaw } from '../nodes'
@@ -236,5 +237,70 @@ describe('propriedades', () => {
 
   it('o payload nunca contém quebra de linha crua', () => {
     fc.assert(fc.property(body, (b) => withUnit(b, (_c, unit) => !/[\r\n]/.test(unit.payload))))
+  })
+})
+
+describe('overrides intra-palavra: fronteiras de grafema', () => {
+  const ASS_HEAD =
+    '[Script Info]\nScriptType: v4.00+\n\n[Events]\n' +
+    'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n'
+  const assCue = (body: string): Cue<unknown> =>
+    assFormat.parse(`${ASS_HEAD}Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,${body}\n`)
+      .items[0] as Cue<unknown>
+  const OVERRIDE = '{\\blur3}'
+
+  /** Aplica a tradução e devolve os nós; confere que todo nó de texto é UTF-16 bem formado. */
+  const applyAss = (body: string, translated: string): ReturnType<typeof nodesRaw> => {
+    const cue = assCue(body)
+    const unit = toTranslationUnit(cue)!
+    const r = applyTranslation(cue, unit, translated, assFormat.lexInline)
+    if (!r.ok) throw new Error(r.issues.map((i) => i.code).join())
+    for (const n of r.cue.nodes) if (n.type === 'text') expect(n.value.isWellFormed()).toBe(true)
+    expect(r.cue.nodes.filter((n) => n.type === 'tag')).toHaveLength(1)
+    return nodesRaw(r.cue.nodes)
+  }
+
+  it('não corta par substituto (CJK Ext B) na posição proporcional', () => {
+    // ratio 0,5 sobre 6 unidades UTF-16 cairia em 3, no meio do 2º ideograma.
+    const raw = applyAss(`ab${OVERRIDE}cd`, '𠮷𠮷𠮷')
+    expect(raw).toBe(`𠮷𠮷${OVERRIDE}𠮷`)
+  })
+
+  it('não corta emoji nem sequência ZWJ quando não há letra dos dois lados', () => {
+    const family = '👨‍👩‍👧'
+    const raw = applyAss(`ab${OVERRIDE}cd`, `${family}${family}`)
+    expect([`${family}${OVERRIDE}${family}`, `${OVERRIDE}${family}${family}`]).toContain(raw)
+  })
+
+  it('NFD: não separa a letra-base da marca combinante', () => {
+    const nfd = 'cafe\u0301s'
+    // Posição proporcional (3) cai entre 'e' e o acento; a fronteira válida é antes do 'e'.
+    const raw = applyAss(`ca${OVERRIDE}fe`, nfd)
+    expect(raw).toBe(`caf${OVERRIDE}e\u0301s`)
+    expect(raw.includes(`e${OVERRIDE}\u0301`)).toBe(false)
+  })
+
+  it('NFD sem fronteira entre letras: cai numa fronteira de grafema', () => {
+    const raw = applyAss(`a${OVERRIDE}b`, 'e\u0301')
+    expect(raw).not.toContain(`e${OVERRIDE}\u0301`)
+  })
+
+  it('NFC continua posicionando dentro da palavra', () => {
+    expect(applyAss(`Ti${OVERRIDE}me`, 'Tempo')).toBe(`Tem${OVERRIDE}po`)
+  })
+
+  it('Intl.Segmenter não roda quando não há override intra-palavra', () => {
+    const spy = vi.spyOn(Intl.Segmenter.prototype, 'segment')
+    try {
+      const cue = assCue('Olá {\\an8}mundo')
+      const unit = toTranslationUnit(cue)!
+      expect(unit.skeleton.inline).toHaveLength(0)
+      spy.mockClear()
+      const r = applyTranslation(cue, unit, 'Hello <x1/>world', assFormat.lexInline)
+      expect(r.ok).toBe(true)
+      expect(spy).not.toHaveBeenCalled()
+    } finally {
+      spy.mockRestore()
+    }
   })
 })
