@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ModelInfo } from './model-catalog'
-import { ENDPOINTS_TTL_MS, ModelEndpoints, routingOf, withRouting } from './model-endpoints'
+import {
+  ENDPOINTS_TTL_MS,
+  ModelEndpoints,
+  PROMPT_TO_COMPLETION_RATIO,
+  routingOf,
+  withRouting
+} from './model-endpoints'
 
 const ep = (
   quantization: string | null,
@@ -53,6 +59,16 @@ describe('routingOf', () => {
     expect(r.floorPricing).toEqual({ prompt: 0.03e-6, completion: 0.05e-6 })
   })
 
+  it('floor weighs input against output as a translation spends them (~3:1), not 1:1', () => {
+    expect(PROMPT_TO_COMPLETION_RATIO).toBe(3)
+    // A: 0.1 + 1.0 = 1.1 (1:1, pricier) but 0.3 + 1.0 = 1.3 weighted; B: 0.8 (1:1) but 1.4 weighted.
+    const r = routingOf(
+      [ep('fp8', '0.0000003', '0.0000005'), ep('fp8', '0.0000001', '0.000001')],
+      model()
+    )
+    expect(r.floorPricing).toEqual({ prompt: 0.1e-6, completion: 1e-6 })
+  })
+
   it('nothing parseable: no routing data', () => {
     expect(routingOf([{ pricing: { prompt: '-1', completion: '-1' } }, 'x'], model())).toEqual({})
   })
@@ -85,5 +101,95 @@ describe('ModelEndpoints', () => {
     expect(found?.routing?.floorPricing).toEqual({ prompt: 0.07e-6, completion: 0.14e-6 })
     catalog.find.mockResolvedValueOnce(null as never)
     expect(await withRouting(catalog, e).find('x')).toBeNull()
+  })
+
+  it('simultaneous calls for the same model share one request', async () => {
+    const release: Array<(v: unknown[]) => void> = []
+    const listEndpoints = vi.fn(() => new Promise<unknown[]>((r) => release.push(r)))
+    const e = new ModelEndpoints({ listEndpoints })
+    const calls = [e.routing(model()), e.routing(model()), e.routing(model())]
+    // `structuredOutputs` muda o piso: outra chave, outra requisição.
+    const other = e.routing(model({ structuredOutputs: false }))
+    await vi.waitFor(() => expect(release).toHaveLength(2))
+    release[0]([ep('fp8', '0.00000007', '0.00000014')])
+    release[1]([])
+    const results = await Promise.all(calls)
+    expect(results.every((r) => r === results[0])).toBe(true)
+    expect(results[0]?.floorPricing).toEqual({ prompt: 0.07e-6, completion: 0.14e-6 })
+    expect(await other).toEqual({})
+    await e.routing(model())
+    expect(listEndpoints).toHaveBeenCalledTimes(2)
+  })
+
+  it('a shared failure is reported once and every waiter gets the fallback', async () => {
+    const onError = vi.fn()
+    const listEndpoints = vi.fn(async () => {
+      throw new Error('offline')
+    })
+    const e = new ModelEndpoints({ listEndpoints }, { onError })
+    expect(await Promise.all([e.routing(model()), e.routing(model())])).toEqual([
+      undefined,
+      undefined
+    ])
+    expect(listEndpoints).toHaveBeenCalledOnce()
+    expect(onError).toHaveBeenCalledOnce()
+    // Terminada (com falha), a próxima chamada tenta de novo.
+    await e.routing(model())
+    expect(listEndpoints).toHaveBeenCalledTimes(2)
+  })
+
+  it('one waiter giving up keeps the request alive for the others', async () => {
+    let release!: (v: unknown[]) => void
+    let sourceSignal: AbortSignal | undefined
+    const listEndpoints = vi.fn((_id: string, signal?: AbortSignal) => {
+      sourceSignal = signal
+      return new Promise<unknown[]>((r) => (release = r))
+    })
+    const e = new ModelEndpoints({ listEndpoints })
+    const ctrl = new AbortController()
+    const leaving = e.routing(model(), ctrl.signal)
+    const staying = e.routing(model(), new AbortController().signal)
+    await Promise.resolve()
+    ctrl.abort()
+    await expect(leaving).rejects.toThrow()
+    expect(sourceSignal?.aborted).toBe(false)
+    release([ep('fp8', '0.00000007', '0.00000014')])
+    expect((await staying)?.floorPricing).toEqual({ prompt: 0.07e-6, completion: 0.14e-6 })
+  })
+
+  it('every waiter giving up aborts the request; the next call starts a new one', async () => {
+    const signals: AbortSignal[] = []
+    const onError = vi.fn()
+    const listEndpoints = vi.fn(
+      (_id: string, signal?: AbortSignal) =>
+        new Promise<unknown[]>((resolve, reject) => {
+          signals.push(signal!)
+          signal!.addEventListener('abort', () => reject(signal!.reason))
+          if (signals.length > 1) resolve([ep('fp8', '0.00000007', '0.00000014')])
+        })
+    )
+    const e = new ModelEndpoints({ listEndpoints }, { onError })
+    const a = new AbortController()
+    const b = new AbortController()
+    const calls = [e.routing(model(), a.signal), e.routing(model(), b.signal)]
+    await Promise.resolve()
+    a.abort()
+    expect(signals[0].aborted).toBe(false)
+    b.abort()
+    expect(signals[0].aborted).toBe(true)
+    for (const c of calls) await expect(c).rejects.toThrow()
+    const routing = await e.routing(model())
+    expect(listEndpoints).toHaveBeenCalledTimes(2)
+    expect(routing?.floorPricing).toEqual({ prompt: 0.07e-6, completion: 0.14e-6 })
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('an already aborted signal throws without a request', async () => {
+    const listEndpoints = vi.fn(async () => [])
+    const e = new ModelEndpoints({ listEndpoints })
+    const ctrl = new AbortController()
+    ctrl.abort()
+    await expect(e.routing(model(), ctrl.signal)).rejects.toThrow()
+    expect(listEndpoints).not.toHaveBeenCalled()
   })
 })

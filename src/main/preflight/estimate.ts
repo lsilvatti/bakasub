@@ -1,4 +1,5 @@
 import type { PreflightEstimate, Range } from '../../shared/ipc-contract'
+import { REASONING_SLACK_TOKENS } from '../llm/chunk-translator'
 import {
   buildContext,
   DEFAULT_CHUNK_LIMITS,
@@ -12,6 +13,7 @@ import {
   parseGlossary,
   responseSchema
 } from '../llm/prompt-builder'
+import { planReasoning } from '../llm/reasoning'
 import { planLanes } from '../llm/segmenter'
 import type { DocumentLookup, MemoryHitResult } from '../memory/job-memory.service'
 import type { SubtitleDocument } from '../parsers'
@@ -105,7 +107,13 @@ export function estimatePreflight(input: EstimateInput): Omit<PreflightEstimate,
         }
       : { low: base, high: Math.ceil(base * RETRY_MARGIN) }
   }
-  const tokens = { input: range(inputTokens), output: range(outputTokens) }
+  const output = range(outputTokens)
+  // Raciocínio obrigatório: cada requisição pode gastar a folga inteira de `max_tokens`, cobrada
+  // como saída. Só no teto (o piso é o texto visível); contado pelo provedor, sem a faixa do
+  // tokenizer local, mas com os retries.
+  if (planReasoning(model).needsSlack)
+    output.high += Math.ceil(chunks.length * REASONING_SLACK_TOKENS * RETRY_MARGIN)
+  const tokens = { input: range(inputTokens), output }
   const p = model.pricing
   // Pedidos vão primeiro ao provedor mais barato (`provider.sort: 'price'`): o piso é o preço
   // dele; o teto, o maior entre ele e o de vitrine (para onde o fallback pode ir).

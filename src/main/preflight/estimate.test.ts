@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { REASONING_SLACK_TOKENS } from '../llm/chunk-translator'
 import type { ModelInfo } from '../llm/model-catalog'
 import { computeContextHashes } from '../memory/context-hash'
 import type { DocumentLookup } from '../memory/job-memory.service'
@@ -116,6 +117,29 @@ describe('estimatePreflight', () => {
       12
     )
     expect(e.model.pricing).toEqual(GPT.pricing)
+  })
+
+  it('raciocínio obrigatório: o teto da saída e do custo inclui a folga de cada requisição', () => {
+    const plain = estimatePreflight({ ...base, model: GPT, lookup: allMisses() })
+    const reasoning = {
+      mandatory: true,
+      supportedEfforts: ['low', 'high'],
+      supportsMaxTokens: false
+    } as const
+    const e = estimatePreflight({ ...base, model: { ...GPT, reasoning }, lookup: allMisses() })
+    const slack = Math.ceil(e.lines.chunks * REASONING_SLACK_TOKENS * 1.15)
+    expect(e.tokens.input).toEqual(plain.tokens.input)
+    expect(e.tokens.output.low).toBe(plain.tokens.output.low)
+    expect(e.tokens.output.high).toBe(plain.tokens.output.high + slack)
+    expect(e.cost!.low).toBeCloseTo(plain.cost!.low, 12)
+    expect(e.cost!.high).toBeCloseTo(plain.cost!.high + slack * GPT.pricing!.completion, 12)
+    // Desligável: nada de folga.
+    const off = estimatePreflight({
+      ...base,
+      model: { ...GPT, reasoning: { ...reasoning, mandatory: false } },
+      lookup: allMisses()
+    })
+    expect(off.tokens.output).toEqual(plain.tokens.output)
   })
 
   it('preço dinâmico: tokens sem custo', () => {
