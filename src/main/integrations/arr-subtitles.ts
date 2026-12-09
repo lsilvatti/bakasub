@@ -1,27 +1,10 @@
 import type { Dirent } from 'node:fs'
 import { readdir as fsReaddir } from 'node:fs/promises'
 import { posix, win32 } from 'node:path'
-import type {
-  LibraryItemWarning,
-  LibrarySubtitle,
-  SubtitleTextFormat
-} from '../../shared/ipc-contract'
+import type { LibraryItemWarning, LibrarySubtitle } from '../../shared/ipc-contract'
 import { logger, type ScopedLogger } from '../logging/logger'
-import { canonicalTag, toBcp47 } from '../media/languages'
-
-const SUBTITLE_EXTENSIONS: ReadonlySet<string> = new Set(['.srt', '.ass', '.ssa', '.vtt'])
-
-const IGNORED_LANG_TOKENS = new Set(['', 'und', 'mul', 'zxx', 'mis'])
-const LANG_TOKEN_RE = /^[a-z]{2,3}(?:[-_][a-z0-9]{2,8})*$/i
-const TRACK_INDEX_RE = /^\d{1,2}$/
-const KNOWN_DISPLAY = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' })
-
-export interface ParsedLooseSubtitle {
-  format: SubtitleTextFormat
-  language: string | null
-  forced: boolean
-  sdh: boolean
-}
+import { canonicalTag } from '../media/languages'
+import { parseLooseSubtitleFilename } from '../media/loose-subtitles'
 
 export interface ArrEmbeddedSubtitleDetail {
   language: string
@@ -70,122 +53,6 @@ function isErrnoCode(err: unknown, codes: readonly string[]): boolean {
   if (!err || typeof err !== 'object' || !('code' in err)) return false
   const code = (err as { code?: unknown }).code
   return typeof code === 'string' && codes.includes(code)
-}
-
-/**
- * Normalizes a filename language token (ISO 639-1, ISO 639-2, `pob`, `pt_BR`, `es-419`,
- * `zh-Hans`, etc.) into a canonical BCP-47 tag, or `null` if the token is not a known language.
- */
-export function normalizeSubtitleLangToken(raw: string): string | null {
-  const trimmed = raw.trim()
-  if (!trimmed) return null
-  const lower = trimmed.toLowerCase()
-  if (IGNORED_LANG_TOKENS.has(lower)) return null
-
-  const exactIso = toBcp47(lower)
-  if (exactIso) return exactIso
-
-  if (!LANG_TOKEN_RE.test(trimmed)) return null
-  const hyphenated = trimmed.replace(/_/g, '-')
-  const parts = hyphenated.split('-')
-  const primaryLower = parts[0].toLowerCase()
-
-  const mappedPrimary = toBcp47(primaryLower)
-  if (mappedPrimary) {
-    if (parts.length === 1) return mappedPrimary
-    const rest = parts.slice(1).join('-')
-    return canonicalTag(`${mappedPrimary.split('-')[0]}-${rest}`) ?? null
-  }
-
-  if (!KNOWN_DISPLAY.of(primaryLower)) return null
-  return canonicalTag(hyphenated) ?? null
-}
-
-/**
- * Parses a loose subtitle filename against the video base name (`<base>.<lang>[.forced|.sdh].ext`
- * or `<base>[.forced|.sdh].ext` without language). Returns `null` when the file does not belong
- * to `videoBase` or carries unrecognized suffix tokens.
- */
-export function parseLooseSubtitleFilename(
-  fileName: string,
-  videoBase: string
-): ParsedLooseSubtitle | null {
-  const dotIdx = fileName.lastIndexOf('.')
-  if (dotIdx <= 0) return null
-
-  const ext = fileName.slice(dotIdx).toLowerCase()
-  if (!SUBTITLE_EXTENSIONS.has(ext)) return null
-  const format = ext.slice(1) as SubtitleTextFormat
-
-  const stem = fileName.slice(0, dotIdx)
-  const stemLower = stem.toLowerCase()
-  const baseLower = videoBase.toLowerCase()
-
-  if (stemLower === baseLower) {
-    return { format, language: null, forced: false, sdh: false }
-  }
-
-  if (stemLower.length <= baseLower.length) return null
-  if (!stemLower.startsWith(baseLower) || stem[baseLower.length] !== '.') return null
-
-  const rawSuffix = stem.slice(videoBase.length + 1)
-  if (!rawSuffix) return null
-
-  const tokens = rawSuffix.split('.')
-  if (tokens.some((t) => t.length === 0)) return null
-
-  // Disambiguate `.hi.` (Hindi vs Hearing Impaired): treat as SDH when another language is present.
-  const hasOtherLang = tokens.some(
-    (t) => t.toLowerCase() !== 'hi' && normalizeSubtitleLangToken(t) !== null
-  )
-
-  let language: string | null = null
-  let forced = false
-  let sdh = false
-  let hasTrackIndex = false
-  let sawMeaningfulToken = false
-
-  for (const token of tokens) {
-    const lower = token.toLowerCase()
-
-    if (lower === 'forced') {
-      forced = true
-      sawMeaningfulToken = true
-      continue
-    }
-    if (lower === 'sdh' || lower === 'cc') {
-      sdh = true
-      sawMeaningfulToken = true
-      continue
-    }
-    if (lower === 'hi' && hasOtherLang) {
-      sdh = true
-      sawMeaningfulToken = true
-      continue
-    }
-    if (lower === 'default' || lower === 'full' || lower === 'bakasub') {
-      sawMeaningfulToken = true
-      continue
-    }
-    if (IGNORED_LANG_TOKENS.has(lower)) {
-      sawMeaningfulToken = true
-      continue
-    }
-    if (TRACK_INDEX_RE.test(token)) {
-      hasTrackIndex = true
-      continue
-    }
-
-    const lang = normalizeSubtitleLangToken(token)
-    if (!lang) return null
-    if (language !== null && language !== lang) return null
-    language = lang
-    sawMeaningfulToken = true
-  }
-
-  if (hasTrackIndex && !sawMeaningfulToken) return null
-
-  return { format, language, forced, sdh }
 }
 
 /**
