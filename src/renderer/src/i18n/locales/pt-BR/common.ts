@@ -5,7 +5,7 @@ export const common: LocaleShape<typeof en> = {
   appName: 'BakaSub',
   nav: {
     library: 'Biblioteca',
-    work: 'Trabalho',
+    work: 'Ferramentas',
     manage: 'Gerenciar',
     menu: 'Navegação',
     openMenu: 'Abrir menu',
@@ -18,8 +18,8 @@ export const common: LocaleShape<typeof en> = {
     presets: 'Presets',
     models: 'Modelos',
     settings: 'Configurações',
-    needsYou_one: '{{count, number}} precisa de você',
-    needsYou_other: '{{count, number}} precisam de você'
+    needsYou_one: '{{count, number}} pendente',
+    needsYou_other: '{{count, number}} pendentes'
   },
   status: {
     reconnecting: 'Reconectando ao servidor…',
@@ -83,7 +83,7 @@ export const common: LocaleShape<typeof en> = {
     checking: 'Conferindo…',
     howTo: 'Como conseguir',
     noKeyring:
-      'Seu sistema não tem chaveiro. A chave fica sem proteção, e quem acessar sua conta de usuário pode lê-la.'
+      'Seu sistema não tem cofre de senhas. A chave fica salva sem proteção na sua conta de usuário.'
   },
   models: {
     search: 'Buscar modelos',
@@ -297,7 +297,7 @@ export const common: LocaleShape<typeof en> = {
         series: 'Sugerido: série no TMDB',
         documentary: 'Sugerido: documentário no TMDB'
       },
-      suggestedByName: 'Sugerido: o nome do preset bate com a mídia',
+      suggestedByName: 'Sugerido para este tipo de mídia',
       useSuggestion: 'Voltar à sugestão ({{preset}})',
       noSuggestion: 'Sem obra do TMDB. Usando o preset padrão.',
       preset: 'Preset',
@@ -324,10 +324,10 @@ export const common: LocaleShape<typeof en> = {
       mode: {
         label: 'O que salvar',
         mux: 'Embutir no vídeo',
-        muxHint: 'A tradução vira uma faixa do próprio vídeo. De um MP4, sai um MKV ao lado.',
+        muxHint: 'A tradução vira uma faixa do próprio vídeo. De um MP4, sai um MKV na mesma pasta.',
         subtitle: 'Só o arquivo de legenda',
         subtitleHint:
-          'Um arquivo separado, com o nome do vídeo, ao lado dele. O player carrega sozinho e o vídeo fica como está.',
+          'Um arquivo separado, com o nome do vídeo, na mesma pasta dele. O player carrega sozinho e o vídeo fica como está.',
         both: 'Vídeo e arquivo de legenda',
         bothHint: 'Embute no vídeo e também salva o arquivo separado.'
       },
@@ -436,8 +436,8 @@ export const common: LocaleShape<typeof en> = {
     status: {
       ready_one: '{{count, number}} pronto',
       ready_other: '{{count, number}} prontos',
-      attention_one: '{{count, number}} precisa de você',
-      attention_other: '{{count, number}} precisam de você',
+      attention_one: '{{count, number}} pendente',
+      attention_other: '{{count, number}} pendentes',
       out_one: '{{count, number}} fica de fora',
       out_other: '{{count, number}} ficam de fora',
       works_one: '{{count, number}} obra reconhecida',
@@ -453,8 +453,8 @@ export const common: LocaleShape<typeof en> = {
       'no-episode': 'Episódio não reconhecido'
     },
     issues: {
-      title_one: 'Precisa de você ({{count, number}})',
-      title_other: 'Precisam de você ({{count, number}})',
+      title_one: 'Pendente ({{count, number}})',
+      title_other: 'Pendentes ({{count, number}})',
       leaveOut: 'Deixar de fora',
       include: 'Incluir',
       out_one: '{{count, number}} fica de fora',
@@ -687,7 +687,7 @@ export const common: LocaleShape<typeof en> = {
       'Remove as tarefas concluídas e canceladas. As que falharam ou foram interrompidas ficam.',
     cleared_one: '{{count, number}} tarefa removida',
     cleared_other: '{{count, number}} tarefas removidas',
-    filters: { all: 'Todas', active: 'Ativas', attention: 'Precisam de você', done: 'Concluídas' },
+    filters: { all: 'Todas', active: 'Ativas', attention: 'Atenção', done: 'Concluídas' },
     empty: {
       all: 'Nenhuma tarefa ainda. Traduza um arquivo para vê-la aqui.',
       active: 'Nada em andamento.',
@@ -808,7 +808,7 @@ export const common: LocaleShape<typeof en> = {
   termConsistency: {
     heading_one: '{{count, number}} termo traduzido de formas diferentes',
     heading_other: '{{count, number}} termos traduzidos de formas diferentes',
-    hint: 'Verificado no seu computador, sem usar a IA. Escolha a tradução certa de cada termo e salve no glossário para as próximas tarefas. Termos que já estão nele não aparecem.',
+    hint: 'Escolha a tradução de cada termo para salvar no glossário. Os que já estão lá não aparecem.',
     builtin: '“{{name}}” é do BakaSub e não pode ser editado. Salve os termos num preset seu:',
     newName: 'Nome do novo preset',
     newDetails:
@@ -828,8 +828,8 @@ export const common: LocaleShape<typeof en> = {
     presetGone: 'O preset desta tarefa (“{{name}}”) não existe mais.',
     lines_one: 'em {{count, number}} fala',
     lines_other: 'em {{count, number}} falas',
-    unmatched_one: '{{count, number}} fala reformulou',
-    unmatched_other: '{{count, number}} falas reformularam',
+    unmatched_one: '{{count, number}} fala usou outra expressão',
+    unmatched_other: '{{count, number}} falas usaram outra expressão',
     glossaryIgnored: 'Glossário diz “{{target}}”',
     kept: 'mantido como no original',
     choose: 'Usar “{{target}}” para “{{term}}”',
@@ -1067,7 +1067,7 @@ export const common: LocaleShape<typeof en> = {
       connectedAs: 'Conectado como {{username}}',
       disconnect: 'Sair',
       opensubtitlesNoKeyring:
-        'Seu sistema não tem chaveiro. A chave de API e a senha ficam sem proteção, e quem acessar sua conta de usuário pode lê-las.',
+        'Seu sistema não tem cofre de senhas. A chave e a senha ficam salvas sem proteção na sua conta.',
       access: 'Acesso',
       accessHint:
         'Como os navegadores entram no BakaSub. Trocar o usuário ou a senha desconecta os outros navegadores.',
@@ -1123,18 +1123,18 @@ export const common: LocaleShape<typeof en> = {
         noLibraries: 'Nenhuma biblioteca encontrada no Jellyfin.'
       },
       bazarr: {
-        enable: 'Ativar Bazarr',
-        enableHint: 'Pede à Bazarr para reescanear a série ou o filme afetado após cada tarefa.',
+        enable: 'Ativar o Bazarr',
+        enableHint: 'Pede ao Bazarr para reescanear a série ou o filme afetado após cada tarefa.',
         urlPlaceholderDesktop: 'http://localhost:6767',
         urlPlaceholderServer: 'http://bazarr:6767',
-        keyPlaceholder: 'Cole a chave das configurações da Bazarr',
+        keyPlaceholder: 'Cole a chave das configurações do Bazarr',
         connected: 'Conectado · Bazarr {{version}}',
-        embeddedSubsTitle: '“Usar legendas embutidas” está desligado na Bazarr',
+        embeddedSubsTitle: '“Usar legendas embutidas” está desligado no Bazarr',
         embeddedSubsWarning:
-          'Com essa opção desligada, a Bazarr não vê as legendas que o BakaSub embute no MKV e pode baixar outra.',
+          'Com essa opção desligada, o Bazarr não vê as legendas que o BakaSub embute no MKV e pode baixar outra.',
         mappingDescription:
-          'Preencha apenas se o BakaSub e a Bazarr acessarem as mesmas pastas por caminhos diferentes.',
-        inBazarr: 'Na Bazarr',
+          'Preencha apenas se o BakaSub e o Bazarr acessarem as mesmas pastas por caminhos diferentes.',
+        inBazarr: 'No Bazarr',
         placeholderFrom: '/data/anime',
         lastScanTitle: 'Escaneamento',
         never: 'Nenhum escaneamento pedido ainda.',
@@ -1228,8 +1228,8 @@ export const common: LocaleShape<typeof en> = {
           invalidFrom: 'Use um caminho absoluto no BakaSub.',
           invalidTo: 'Use um caminho absoluto no servidor.',
           duplicateFrom: 'Este caminho do BakaSub já foi mapeado.',
-          invalidBazarr: 'Use um caminho absoluto na Bazarr.',
-          duplicateBazarr: 'Este caminho da Bazarr já foi mapeado.',
+          invalidBazarr: 'Use um caminho absoluto no Bazarr.',
+          duplicateBazarr: 'Este caminho do Bazarr já foi mapeado.',
           invalidService: 'Use um caminho absoluto no {{service}}.',
           duplicateService: 'Este caminho do {{service}} já foi mapeado.'
         }
@@ -1301,7 +1301,7 @@ export const common: LocaleShape<typeof en> = {
         'over-10': 'US$ 10 ou mais comprados (1000 requisições/dia)',
         unknown: 'desconhecido (assumindo 50 requisições/dia)'
       },
-      freeTier: 'Patamar dos modelos grátis',
+      freeTier: 'Nível da conta grátis',
       freeTierHint: 'Detectado pela sua conta. Mude só se estiver errado.',
       tierOptions: {
         auto: 'Automático',
@@ -1318,7 +1318,7 @@ export const common: LocaleShape<typeof en> = {
       maxDelay: 'Maior espera entre tentativas',
       chunkRounds: 'Rodadas extras para uma parte que falhou',
       chunkRoundsHint:
-        'Espera 1 minuto, depois 2, antes de tentar essa parte de novo. 0 falha na hora.',
+        'Espera 1 minuto, depois 2, antes de tentar essa parte de novo. Com 0, falha na hora.',
       seconds: 's',
       parallelBody:
         'O arquivo é dividido em partes traduzidas ao mesmo tempo, cada uma com o contexto anterior. O custo não muda.',
@@ -1338,9 +1338,9 @@ export const common: LocaleShape<typeof en> = {
       requestCount_one: '{{count, number}} requisição',
       requestCount_other: '{{count, number}} requisições',
       starved_one:
-        '{{count, number}} tarefa × {{requestText}} = {{wanted, number}}, acima do limite de {{limit, number}}. Algumas requisições vão esperar a vez.',
+        '{{count, number}} tarefa usa até {{requestText}}, acima do limite de {{limit, number}}. Algumas vão esperar a vez.',
       starved_other:
-        '{{count, number}} tarefas × {{requestText}} = {{wanted, number}}, acima do limite de {{limit, number}}. Algumas requisições vão esperar a vez.',
+        '{{count, number}} tarefas usam até {{requestText}} cada, {{wanted, number}} no total, acima do limite de {{limit, number}}. Algumas vão esperar a vez.',
       restore: 'Restaurar padrões',
       restored: 'Padrões restaurados.'
     },
@@ -1387,7 +1387,7 @@ export const common: LocaleShape<typeof en> = {
       author: 'Feito por {{name}}',
       checkUpdate: 'Verificar atualizações',
       repository: 'Repositório',
-      coffee: 'Me pague um café',
+      coffee: 'Pague um café',
       data: 'Pasta de dados',
       tmdb: 'Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Os metadados e imagens de filmes e séries vêm do The Movie Database (TMDB).',
       logs: 'Abrir logs',
@@ -1482,7 +1482,7 @@ export const common: LocaleShape<typeof en> = {
       source: 'Termo',
       target: 'Tradução',
       rule: 'Regra',
-      targetPlaceholder: 'Repita para manter',
+      targetPlaceholder: 'Igual ao termo para não traduzir',
       rulePlaceholder: 'ex.: manter o honorífico',
       add: 'Adicionar entrada',
       remove: 'Remover entrada {{n}}',
@@ -1554,7 +1554,7 @@ export const common: LocaleShape<typeof en> = {
     searching: 'Buscando na pasta inteira…',
     noMatch: 'Nenhum item com “{{query}}” no nome.',
     readOnly:
-      'Esta pasta é somente leitura, então o BakaSub não consegue salvar ao lado destes arquivos.',
+      'Esta pasta é somente leitura, então o BakaSub não consegue salvar na mesma pasta destes arquivos.',
     selectAll: 'Selecionar todos os arquivos',
     selected_one: '{{count, number}} arquivo selecionado',
     selected_other: '{{count, number}} arquivos selecionados',
@@ -1878,7 +1878,7 @@ export const common: LocaleShape<typeof en> = {
         coverage: 'Cobertura',
         subtitles: 'Legendas'
       },
-      coverageCovered: 'Coberto',
+      coverageCovered: 'Com legenda',
       coverageMissing: 'Faltando',
       coverageFileMissing: 'Arquivo ausente',
       coverageNoFile: 'Sem arquivo',

@@ -31,11 +31,11 @@ export const errors: LocaleShape<typeof en> = {
     'O modelo atingiu o limite interno antes de gerar a tradução. Escolha outro modelo.',
   INVALID_PATH: 'Este arquivo ou pasta não pode ser usado. Escolha de novo.',
   OUTPUT_NOT_WRITABLE:
-    'O BakaSub não consegue gravar na pasta deste arquivo. As saídas ficam ao lado da origem, então permita a escrita nessa pasta.',
+    'O BakaSub não consegue gravar na pasta deste arquivo. Os resultados são salvos nessa pasta, então permita a escrita nela.',
   FILE_IN_USE:
     'Outro programa está usando o vídeo, então ele não pôde ser substituído. Feche-o (um player, por exemplo) e tente de novo.',
   DISK_FULL:
-    'Não há espaço livre em disco ao lado do arquivo de origem. Libere espaço e tente de novo.',
+    'Não há espaço livre em disco onde está o arquivo de origem. Libere espaço e tente de novo.',
   PRESET_NOT_FOUND: 'Este preset não existe mais. Escolha outro.',
   PRESET_IN_USE:
     'Uma tarefa na fila ou em andamento usa este preset. Espere terminar ou cancele a tarefa.',
@@ -77,14 +77,14 @@ export const errors: LocaleShape<typeof en> = {
   JELLYFIN_TIMEOUT: 'O Jellyfin demorou demais para responder. Confira o servidor e tente de novo.',
   JELLYFIN_HTTP: 'O Jellyfin respondeu com um erro inesperado. Os detalhes estão nos logs.',
   BAZARR_DISABLED:
-    'A integração com a Bazarr está desligada. Ative em Configurações → Integrações.',
+    'A integração com o Bazarr está desligada. Ative em Configurações → Integrações.',
   BAZARR_UNCONFIGURED:
-    'Adicione a URL do servidor e a chave de API da Bazarr em Configurações → Integrações.',
-  BAZARR_AUTH: 'A Bazarr recusou a chave de API. Confira em Configurações → Integrações.',
+    'Adicione a URL do servidor e a chave de API do Bazarr em Configurações → Integrações.',
+  BAZARR_AUTH: 'O Bazarr recusou a chave de API. Confira em Configurações → Integrações.',
   BAZARR_UNREACHABLE:
     'Não foi possível acessar o servidor Bazarr. Confira a URL e se ele está no ar.',
-  BAZARR_TIMEOUT: 'A Bazarr demorou demais para responder. Confira o servidor e tente de novo.',
-  BAZARR_HTTP: 'A Bazarr respondeu com um erro inesperado. Os detalhes estão nos logs.',
+  BAZARR_TIMEOUT: 'O Bazarr demorou demais para responder. Confira o servidor e tente de novo.',
+  BAZARR_HTTP: 'O Bazarr respondeu com um erro inesperado. Os detalhes estão nos logs.',
   SONARR_DISABLED:
     'A integração com o Sonarr está desligada. Ative em Configurações → Integrações.',
   SONARR_UNCONFIGURED:

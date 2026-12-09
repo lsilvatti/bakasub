@@ -268,7 +268,7 @@ describe('MoviesPage', () => {
     expect(await screen.findByText('Spirited Away')).toBeTruthy()
     expect(screen.getByText('Translating')).toBeTruthy()
     expect(screen.getByText('Queued')).toBeTruthy()
-    expect(screen.getByText('Covered')).toBeTruthy()
+    expect(screen.getByText('Has subtitle')).toBeTruthy()
     expect(screen.getByText('Checking…')).toBeTruthy()
     expect(screen.getByText('Checking coverage: 1/2')).toBeTruthy()
 

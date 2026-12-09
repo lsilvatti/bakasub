@@ -80,7 +80,7 @@ export const common = {
     checking: 'Checking…',
     howTo: 'How to get one',
     noKeyring:
-      'Your system has no keyring. The key is stored unprotected, so anyone with access to your user account can read it.'
+      'Your system has no password vault. The key is saved unprotected in your user account.'
   },
   models: {
     search: 'Search models',
@@ -293,7 +293,7 @@ export const common = {
         series: 'Suggested: a series on TMDB',
         documentary: 'Suggested: a documentary on TMDB'
       },
-      suggestedByName: 'Suggested: the preset name matches the media',
+      suggestedByName: 'Suggested for this media type',
       useSuggestion: 'Back to the suggestion ({{preset}})',
       noSuggestion: 'No TMDB title. Using the default preset.',
       preset: 'Preset',
@@ -804,7 +804,7 @@ export const common = {
   termConsistency: {
     heading_one: '{{count, number}} term translated in different ways',
     heading_other: '{{count, number}} terms translated in different ways',
-    hint: 'Checked on your computer, without the AI. Pick the right translation of each term and save it to the glossary for future jobs. Terms already there are not listed.',
+    hint: 'Pick the translation of each term to save it to the glossary. Terms already there are not listed.',
     builtin: '“{{name}}” is built-in and cannot be edited. Save the terms in a preset of your own:',
     newName: 'New preset name',
     newDetails:
@@ -824,8 +824,8 @@ export const common = {
     presetGone: 'The preset of this job (“{{name}}”) no longer exists.',
     lines_one: 'in {{count, number}} line',
     lines_other: 'in {{count, number}} lines',
-    unmatched_one: '{{count, number}} line rephrased it',
-    unmatched_other: '{{count, number}} lines rephrased it',
+    unmatched_one: '{{count, number}} line used different wording',
+    unmatched_other: '{{count, number}} lines used different wording',
     glossaryIgnored: 'Glossary says “{{target}}”',
     kept: 'kept as in the original',
     choose: 'Use “{{target}}” for “{{term}}”',
@@ -1063,7 +1063,7 @@ export const common = {
       connectedAs: 'Signed in as {{username}}',
       disconnect: 'Sign out',
       opensubtitlesNoKeyring:
-        'Your system has no keyring. The API key and password are stored unprotected, so anyone with access to your user account can read them.',
+        'Your system has no password vault. The API key and password are saved unprotected in your user account.',
       access: 'Access',
       accessHint:
         'How browsers sign in to BakaSub. A new user name or password signs out the other browsers.',
@@ -1315,7 +1315,7 @@ export const common = {
       baseDelay: 'First wait between attempts',
       maxDelay: 'Longest wait between attempts',
       chunkRounds: 'Extra rounds for a failed part',
-      chunkRoundsHint: 'Waits 1 minute, then 2, before retrying that part. 0 fails right away.',
+      chunkRoundsHint: 'Waits 1 minute, then 2, before retrying that part. With 0, it fails right away.',
       seconds: 's',
       parallelBody:
         'The file is split into parts translated at the same time, each with the preceding context. Cost stays the same.',
@@ -1333,9 +1333,9 @@ export const common = {
       requestCount_one: '{{count, number}} request',
       requestCount_other: '{{count, number}} requests',
       starved_one:
-        '{{count, number}} job × {{requestText}} = {{wanted, number}}, above the limit of {{limit, number}}. Some requests will wait their turn.',
+        '{{count, number}} job uses up to {{requestText}}, above the limit of {{limit, number}}. Some will wait their turn.',
       starved_other:
-        '{{count, number}} jobs × {{requestText}} = {{wanted, number}}, above the limit of {{limit, number}}. Some requests will wait their turn.',
+        '{{count, number}} jobs use up to {{requestText}} each, {{wanted, number}} in total, above the limit of {{limit, number}}. Some will wait their turn.',
       restore: 'Restore defaults',
       restored: 'Defaults restored.'
     },
@@ -1477,7 +1477,7 @@ export const common = {
       source: 'Term',
       target: 'Translation',
       rule: 'Rule',
-      targetPlaceholder: 'Same term to keep it',
+      targetPlaceholder: 'Same as the term to keep it',
       rulePlaceholder: 'e.g. keep the honorific',
       add: 'Add entry',
       remove: 'Remove entry {{n}}',
@@ -1872,7 +1872,7 @@ export const common = {
         coverage: 'Coverage',
         subtitles: 'Subtitles'
       },
-      coverageCovered: 'Covered',
+      coverageCovered: 'Has subtitle',
       coverageMissing: 'Missing',
       coverageFileMissing: 'File missing',
       coverageNoFile: 'No file',

@@ -859,10 +859,10 @@ describe('IntegrationsSection — Bazarr sub-tab', () => {
     ).toBeTruthy()
 
     await i18n.changeLanguage('pt-BR')
-    expect(screen.getByText('“Usar legendas embutidas” está desligado na Bazarr')).toBeTruthy()
+    expect(screen.getByText('“Usar legendas embutidas” está desligado no Bazarr')).toBeTruthy()
     expect(
       screen.getByText(
-        'Com essa opção desligada, a Bazarr não vê as legendas que o BakaSub embute no MKV e pode baixar outra.'
+        'Com essa opção desligada, o Bazarr não vê as legendas que o BakaSub embute no MKV e pode baixar outra.'
       )
     ).toBeTruthy()
 

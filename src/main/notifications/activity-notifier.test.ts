@@ -114,7 +114,7 @@ describe('ActivityNotifier: batches', () => {
     notifier.onJobEvent(ev('a', 'completed'))
     await notifier.idle()
     expect(sent.map((s) => s.body)).toEqual([
-      '1 arquivo: 1 arquivo aguarda você',
+      '1 arquivo: 1 arquivo aguarda confirmação',
       '1 arquivo: 1 de 1 concluído'
     ])
   })
@@ -213,7 +213,7 @@ describe('ActivityNotifier: batches', () => {
       {
         kind: 'batch',
         title: 'Confirm the batch cost',
-        body: 'S1: 2 files wait for you',
+        body: 'S1: 2 files wait for confirmation',
         target: { kind: 'batch', id: 'b1' }
       }
     ])

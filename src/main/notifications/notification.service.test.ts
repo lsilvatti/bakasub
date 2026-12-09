@@ -156,7 +156,7 @@ describe('notificationText', () => {
     )
     expect(notificationText('en').batchBody(summary)).toBe('S: 1,200 of 1,500 done, 1,100 failed')
     expect(notificationText('pt-BR').batchConfirmBody('S', 1200)).toBe(
-      'S: 1.200 arquivos aguardam você'
+      'S: 1.200 arquivos aguardam confirmação'
     )
   })
 })
