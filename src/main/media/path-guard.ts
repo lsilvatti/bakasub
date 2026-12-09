@@ -2,6 +2,7 @@ import { constants } from 'node:fs'
 import { access, realpath, stat, statfs } from 'node:fs/promises'
 import { extname, isAbsolute } from 'node:path'
 import { AppError } from '../errors'
+import { logger } from '../logging/logger'
 
 import { MEDIA_EXTENSIONS, SUBTITLE_EXTENSIONS } from '../../shared/file-types'
 
@@ -69,9 +70,29 @@ export async function validateOutputDir(path: string): Promise<string> {
   return real
 }
 
-/** Falha cedo (`DISK_FULL`) em vez de quebrar no meio de um mux/extract. */
+const STATFS_UNSUPPORTED = new Set(['ENOSYS', 'EOPNOTSUPP', 'EINVAL'])
+
+/**
+ * Falha cedo (`DISK_FULL`) em vez de quebrar no meio de um mux/extract. Montagens NAS/SMB/NFS/FUSE
+ * podem não suportar `statfs` ou reportar 0 blocos: espaço indeterminado, segue com aviso (uma
+ * falha real de escrita é tratada pela limpeza do `.partial`).
+ */
 export async function ensureFreeSpace(dir: string, bytes: number): Promise<void> {
-  const fs = await statfs(dir)
+  let fs: Awaited<ReturnType<typeof statfs>>
+  try {
+    fs = await statfs(dir)
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code
+    if (code && STATFS_UNSUPPORTED.has(code)) {
+      logger.jobs.warn(`statfs unsupported on ${dir} (${code}); skipping free-space check`)
+      return
+    }
+    throw err
+  }
+  if (Number(fs.blocks) === 0 || Number(fs.bsize) === 0) {
+    logger.jobs.warn(`statfs reported no capacity for ${dir}; skipping free-space check`)
+    return
+  }
   const free = Number(fs.bavail) * Number(fs.bsize)
   if (free < bytes)
     throw new AppError('DISK_FULL', `Not enough disk space: need ${bytes} bytes, have ${free}`)

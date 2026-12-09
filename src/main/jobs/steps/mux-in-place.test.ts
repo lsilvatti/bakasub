@@ -6,6 +6,7 @@ import type { SubtitleTrackInfo } from '../../../shared/ipc-contract'
 import type { Artifacts } from '../artifacts'
 import type { JobSpec } from '../job-spec'
 import type { StepContext } from '../step-context'
+import * as pathGuard from '../../media/path-guard'
 import { muxStep } from './mux.step'
 import { probeStep } from './probe.step'
 
@@ -145,5 +146,13 @@ describe('mux in place', () => {
   it('probe refuses a track that is already the BakaSub translation into the target language', async () => {
     const c = ctx(spec(), [track(2, 'Brazilian Portuguese (BakaSub)')])
     await expect(probeStep(c.ctx)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  })
+
+  it('checks free space on the directory of the final file', async () => {
+    const spy = vi.spyOn(pathGuard, 'ensureFreeSpace')
+    const c = ctx(spec({ outputDir: join(dir, 'elsewhere') }), [track(2, 'English', 'en')])
+    await muxStep(c.ctx)
+    expect(spy).toHaveBeenCalledWith(dir, expect.any(Number))
+    spy.mockRestore()
   })
 })

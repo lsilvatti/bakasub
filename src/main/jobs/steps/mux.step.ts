@@ -1,4 +1,5 @@
 import { unlink } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import { AppError } from '../../errors'
 import { languageName } from '../../llm/prompt-builder'
 import { outputNames } from '../../media/naming'
@@ -69,7 +70,7 @@ export const muxStep: Step = async (ctx) => {
     async () => {
       const partial = outputNames.partial(final)
       await ensureFreeSpace(
-        spec.outputDir,
+        dirname(final),
         Math.ceil((spec.sourceSize + subtitleBytes) * SPACE_MARGIN)
       )
       // Lido agora, e não no probe: outro job (ou uma tentativa anterior deste) pode já ter

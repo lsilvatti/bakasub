@@ -1,7 +1,18 @@
 import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+
+const statfsMock = vi.hoisted(() =>
+  vi.fn((real: (...a: unknown[]) => unknown, ...a: unknown[]) => real(...a))
+)
+vi.mock('node:fs/promises', async (orig) => {
+  const real = await orig<typeof import('node:fs/promises')>()
+  return {
+    ...real,
+    statfs: (...a: Parameters<typeof real.statfs>) => statfsMock(real.statfs, ...a)
+  }
+})
 import { ensureFreeSpace, validateInputFile, validateOutputDir } from './path-guard'
 
 let dir: string
@@ -68,5 +79,29 @@ describe('ensureFreeSpace', () => {
     await expect(ensureFreeSpace(dir, Number.MAX_SAFE_INTEGER)).rejects.toMatchObject({
       code: 'DISK_FULL'
     })
+  })
+})
+
+describe('ensureFreeSpace on virtual mounts', () => {
+  const fail = (code: string): void =>
+    statfsMock.mockImplementationOnce(async () => {
+      throw Object.assign(new Error(code), { code })
+    })
+  for (const code of ['ENOSYS', 'EOPNOTSUPP', 'EINVAL'])
+    it(`${code} is indeterminate, not DISK_FULL`, async () => {
+      fail(code)
+      await expect(ensureFreeSpace(dir, 1e12)).resolves.toBeUndefined()
+    })
+  it('blocks === 0 is indeterminate', async () => {
+    statfsMock.mockImplementationOnce(async () => ({ blocks: 0n, bsize: 4096n, bavail: 0n }))
+    await expect(ensureFreeSpace(dir, 1e12)).resolves.toBeUndefined()
+  })
+  it('real shortage still fails', async () => {
+    statfsMock.mockImplementationOnce(async () => ({ blocks: 100n, bsize: 4096n, bavail: 1n }))
+    await expect(ensureFreeSpace(dir, 1e6)).rejects.toMatchObject({ code: 'DISK_FULL' })
+  })
+  it('other errors propagate', async () => {
+    fail('EACCES')
+    await expect(ensureFreeSpace(dir, 1)).rejects.toMatchObject({ code: 'EACCES' })
   })
 })
