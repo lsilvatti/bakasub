@@ -1,6 +1,7 @@
 import { AppError } from '../../errors'
 import { outputNames, playerNames, resolveOutputPath } from '../../media/naming'
 import { atomicCopy } from '../artifacts'
+import { withPathLock } from '../path-lock'
 import type { Step } from '../step-context'
 
 /**
@@ -19,7 +20,7 @@ export const writeStep: Step = async (ctx) => {
       : files.map((f) => outputNames.extracted(spec.source, f.trackId, f.language, f.format))
     for (const [i, f] of files.entries()) {
       const final = await resolveOutputPath(spec.outputDir, names[i], opts)
-      await atomicCopy(f.path, final)
+      await withPathLock(final, () => atomicCopy(f.path, final), ctx.signal)
       outputs.push(final)
     }
   } else if (spec.kind === 'translate' || spec.kind === 'pipeline') {
@@ -36,7 +37,7 @@ export const writeStep: Step = async (ctx) => {
             outputNames.subtitle(spec.source, spec.targetLang, t.file.format),
             opts
           )
-    await atomicCopy(t.file.path, final)
+    await withPathLock(final, () => atomicCopy(t.file.path, final), ctx.signal)
     outputs.push(final)
   }
   ctx.artifacts.write = { outputs }
