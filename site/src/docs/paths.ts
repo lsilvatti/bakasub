@@ -22,10 +22,25 @@ export const docsRoute = 'docs'
 /** The page served at `/docs/` itself. */
 export const docsIndexFile = 'user-guide.md'
 
-/** Markdown files published by the site: every top-level `docs/*.md`, sorted. */
+/** Pages for people using the app (the sidebar "Guide" group); every other published doc is "Development". */
+export const guideFiles = [docsIndexFile, 'docker.md', 'api.md', 'reporting-issues.md']
+
+/** Pagefind weight of the Guide pages, so a search hits them before the developer docs. */
+export const guideSearchWeight = 10
+
+/** Pagefind weight of the Development pages (the default is 1; the lower bound is 0). */
+export const developmentSearchWeight = 0.2
+
+/**
+ * Contributor-process docs kept on GitHub only: they are not pages, not in the search index and
+ * links to them become GitHub URLs (see `remark-repo-docs.ts`).
+ */
+export const unpublishedDocs = ['ui-guidelines.md', 'site.md', 'brand-tokens.md']
+
+/** Markdown files published by the site: every top-level `docs/*.md` except `unpublishedDocs`, sorted. */
 export function listDocFiles(): string[] {
   return readdirSync(docsDir)
-    .filter((name) => name.endsWith('.md'))
+    .filter((name) => name.endsWith('.md') && !unpublishedDocs.includes(name))
     .sort()
 }
 
@@ -36,7 +51,11 @@ export function docIdFor(fileName: string): string {
 
 /** True when `absPath` is a file directly inside `docs/` (subfolders are not published). */
 export function isPublishedDoc(absPath: string): boolean {
-  return dirname(resolve(absPath)) === resolve(docsDir) && absPath.endsWith('.md')
+  return (
+    dirname(resolve(absPath)) === resolve(docsDir) &&
+    absPath.endsWith('.md') &&
+    !unpublishedDocs.includes(basename(absPath))
+  )
 }
 
 /** GitHub URL of a repository path (`blob` also redirects to `tree` for folders). */

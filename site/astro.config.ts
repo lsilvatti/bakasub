@@ -57,9 +57,12 @@ export default defineConfig({
       sidebar: docsSidebar(),
       customCss: ['@brand/fonts.css', '@brand/tokens.css', './src/styles/docs.css'],
       components: {
+        PageTitle: './src/components/docs/PageTitle.astro',
         ThemeProvider: './src/components/docs/ThemeProvider.astro',
         ThemeSelect: './src/components/docs/ThemeSelect.astro'
       },
+      // A long Guide page must not lose to a short developer doc just for its length (see docs/site.md).
+      pagefind: { ranking: { pageLength: 0 } },
       routeMiddleware: './src/docs/route-middleware.ts',
       // GitHub Pages serves one 404.html for the whole site; Starlight's would replace the landing's look.
       disable404Route: true,

@@ -1,7 +1,4 @@
-import { docIdFor, docsIndexFile, listDocFiles } from './paths'
-
-/** Pages for people using the app; every other `docs/*.md` goes under "Development". */
-const guideFiles = [docsIndexFile, 'docker.md', 'api.md', 'reporting-issues.md']
+import { docIdFor, guideFiles, listDocFiles } from './paths'
 
 /** Reading order of the developer docs; files not listed here are appended alphabetically. */
 const developmentOrder = [
@@ -24,9 +21,7 @@ const developmentOrder = [
   'logging.md',
   'notifications.md',
   'renderer.md',
-  'brand-tokens.md',
-  'release.md',
-  'site.md'
+  'release.md'
 ]
 
 interface SidebarGroup {

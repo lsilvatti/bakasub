@@ -1,6 +1,13 @@
 import { existsSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
-import { docIdFor, githubUrl, isPublishedDoc } from './paths'
+import {
+  developmentSearchWeight,
+  docIdFor,
+  githubUrl,
+  guideFiles,
+  guideSearchWeight,
+  isPublishedDoc
+} from './paths'
 
 /* Minimal mdast shapes: avoids a direct dependency on `@types/mdast` / `unified`. */
 interface Node {
@@ -27,6 +34,7 @@ const external = /^([a-z][a-z\d+.-]*:|\/\/|#|\/)/i
  * - `./jobs.md#x` -> `/docs/jobs/#x` (the user guide is `/docs/`);
  * - any other relative link (`../src/...`, `../README.md`, a folder) -> its GitHub URL on `main`,
  *   since only `docs/*.md` is published.
+ * - wraps the Guide pages in a Pagefind-weighted `<div>`, so search ranks them above the developer docs.
  * Absolute URLs, root paths and `#anchors` are left alone. Heading ids follow github-slugger on
  * both sides, so in-page anchors keep working.
  */
@@ -64,5 +72,24 @@ export function remarkRepoDocs({ base }: Options): (tree: Node, file: File) => v
       node.children?.forEach(visit)
     }
     visit(tree)
+
+    if (tree.children) {
+      const weight = String(
+        guideFiles.includes(basename(filePath)) ? guideSearchWeight : developmentSearchWeight
+      )
+      // Pagefind gives headings their own weight, which a wrapper does not override: set it on each.
+      const weigh = (node: Node): void => {
+        if (node.type === 'heading')
+          Object.assign(node, { data: { hProperties: { 'data-pagefind-weight': weight } } })
+        node.children?.forEach(weigh)
+      }
+      weigh(tree)
+      const wrapper = {
+        type: 'paragraph',
+        data: { hName: 'div', hProperties: { 'data-pagefind-weight': weight } },
+        children: tree.children.splice(0)
+      }
+      tree.children.push(wrapper)
+    }
   }
 }
