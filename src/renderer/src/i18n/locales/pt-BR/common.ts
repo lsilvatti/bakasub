@@ -1812,6 +1812,7 @@ export const common: LocaleShape<typeof en> = {
       clearFilters: 'Limpar filtros',
       openSettings: 'Configurações → Integrações',
       computing: 'Calculando…',
+      notComputed: 'Não calculado. Atualize para tentar de novo.',
       computingFooter: 'Calculando cobertura: {{done, number}}/{{total, number}}'
     },
     job: {

@@ -65,8 +65,22 @@ export function LibraryActiveJobBadge({
   return null
 }
 
-export function LibraryPendingCell(): React.JSX.Element {
+/**
+ * Coverage not resolved yet. While the backend is computing it reads "Checking…"; once nothing
+ * is computing (e.g. the worker stopped on an auth error) it shows "—" instead of a fake progress.
+ */
+export function LibraryPendingCell({ computing }: { computing: boolean }): React.JSX.Element {
   const { t } = useTranslation()
+  if (!computing) {
+    return (
+      <span
+        className="data text-xs text-muted-foreground"
+        title={t('library.controls.notComputed')}
+      >
+        —
+      </span>
+    )
+  }
   return (
     <span
       className="inline-flex items-center gap-1.5 text-[11px] whitespace-nowrap text-muted-foreground"
@@ -157,7 +171,7 @@ export interface LibraryListViewProps<TItem extends LibraryListItemBase> {
     isError: boolean
     isFetching: boolean
     error: unknown
-    data: { targetLang: string | null; items: TItem[] } | undefined
+    data: { targetLang: string | null; items: TItem[]; computing?: boolean } | undefined
     refetch: () => void
   }
   selectedTargetLang: string
@@ -192,6 +206,7 @@ export interface LibraryListViewProps<TItem extends LibraryListItemBase> {
     rowIndex: number
     activeJob: ActiveLibraryJobState | undefined
     lang: string
+    computing: boolean
     onOpen: (id: number) => void
   }) => React.ReactNode
 }
@@ -403,6 +418,7 @@ export function LibraryListView<TItem extends LibraryListItemBase>({
 
   const isFiltered = search.trim() !== '' || onlyIncomplete
   const resolvedCount = items.filter((item) => item.coverage.state !== 'pending').length
+  const computing = listQuery.data?.computing ?? false
   const showControls =
     integration.enabled && !listQuery.isError && !listQuery.isPending && items.length > 0
 
@@ -700,6 +716,7 @@ export function LibraryListView<TItem extends LibraryListItemBase>({
                       rowIndex: idx + 2,
                       activeJob: activeJobsByItemId.get(item.id),
                       lang: i18n.language,
+                      computing,
                       onOpen: onOpenItem
                     })
                   })}
@@ -708,7 +725,7 @@ export function LibraryListView<TItem extends LibraryListItemBase>({
 
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground">
               <span>{footerText}</span>
-              {resolvedCount < items.length ? (
+              {computing && resolvedCount < items.length ? (
                 <span className="data">
                   {t('library.controls.computingFooter', {
                     done: resolvedCount,

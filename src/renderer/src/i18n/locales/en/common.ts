@@ -1806,6 +1806,7 @@ export const common = {
       clearFilters: 'Clear filters',
       openSettings: 'Settings → Integrations',
       computing: 'Checking…',
+      notComputed: 'Not checked. Refresh to try again.',
       computingFooter: 'Checking coverage: {{done, number}}/{{total, number}}'
     },
     job: {

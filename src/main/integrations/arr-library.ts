@@ -109,7 +109,10 @@ export class PrioritySemaphore {
   }
 }
 
-function isFatalArrError(err: unknown): boolean {
+/** How long a fatal warmup error (401/403, disabled, unsupported) is replayed by `listSeries`. */
+export const ARR_FATAL_ERROR_HOLD_MS = 30_000
+
+export function isFatalArrError(err: unknown): boolean {
   if (!err || typeof err !== 'object' || !('code' in err)) return false
   const code = String(err.code)
   return (
@@ -390,6 +393,7 @@ export class SonarrLibraryService {
   private generation = 0
   private activeWorkers = 0
   private warmupAbort: AbortController | null = null
+  private fatalError: { error: unknown; sig: string; expiresAt: number } | null = null
   private disposed = false
 
   constructor(private readonly o: SonarrLibraryOptions) {
@@ -454,6 +458,10 @@ export class SonarrLibraryService {
       targetOverride !== undefined ? Promise.resolve(null) : this.o.getDefaultTargetLang()
     ])
     const sig = arrConfigSignature(config)
+    // A fatal coverage error invalidated the cached list: replay it instead of re-enqueueing
+    // the whole library while the credentials are still being rejected.
+    const fatal = this.activeFatalError(sig)
+    if (fatal !== undefined) throw fatal
     const seriesList = await this.httpLimiter.run('high', () => this.o.sonarr.listSeries())
     this.knownSeries = seriesList
     this.knownSeriesSig = sig
@@ -584,6 +592,7 @@ export class SonarrLibraryService {
   invalidateAll(opts?: { emit?: boolean }): void {
     this.generation++
     this.abortWarmup()
+    this.fatalError = null
     this.cache.clear()
     this.inFlight.clear()
     this.knownSeries = []
@@ -721,15 +730,36 @@ export class SonarrLibraryService {
       } catch (err) {
         if (this.disposed || signal.aborted || gen !== this.generation) return
         if (isFatalArrError(err)) {
-          this.abortWarmup()
-          this.pendingVisible = []
-          this.pendingBackground = []
-          this.backgroundHead = 0
-          this.queuedIds.clear()
+          this.handleFatalWarmupError(err, sig)
           return
         }
       }
     }
+  }
+
+  /**
+   * A 401/403 (or disabled/unsupported) while computing coverage means every remaining series
+   * would fail the same way. Stops the loop, drops the cached series list (client + service) and
+   * emits `invalidated` so the renderer refetches and surfaces the error instead of leaving rows
+   * on "pending" forever.
+   */
+  private handleFatalWarmupError(err: unknown, sig: string): void {
+    this.log.warn('sonarr coverage warmup stopped by fatal error', err)
+    const gen = this.generation
+    // In production the client's invalidate listener calls invalidateAll() (which emits).
+    this.o.sonarr.invalidate()
+    if (this.generation === gen) this.invalidateAll()
+    this.fatalError = { error: err, sig, expiresAt: this.now() + ARR_FATAL_ERROR_HOLD_MS }
+  }
+
+  private activeFatalError(sig: string): unknown {
+    const fatal = this.fatalError
+    if (!fatal) return undefined
+    if (fatal.sig !== sig || this.now() >= fatal.expiresAt) {
+      this.fatalError = null
+      return undefined
+    }
+    return fatal.error
   }
 
   private computeAndCacheSeries(

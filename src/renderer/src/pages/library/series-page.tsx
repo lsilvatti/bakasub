@@ -22,14 +22,16 @@ const GRID_COLUMNS =
 
 function SeriesCoverageCell({
   coverage,
-  lang
+  lang,
+  computing
 }: {
   coverage: SeriesCoverage
   lang: string
+  computing: boolean
 }): React.JSX.Element {
   const { t } = useTranslation()
   if (coverage.state === 'pending') {
-    return <LibraryPendingCell />
+    return <LibraryPendingCell computing={computing} />
   }
   if (coverage.state === 'error') {
     return (
@@ -78,6 +80,7 @@ const SeriesRow = memo(function SeriesRow({
   rowIndex,
   activeJob,
   lang,
+  computing,
   onOpen
 }: {
   item: SonarrLibrarySeriesItem
@@ -85,6 +88,7 @@ const SeriesRow = memo(function SeriesRow({
   rowIndex: number
   activeJob: ActiveLibraryJobState | undefined
   lang: string
+  computing: boolean
   onOpen: (id: number) => void
 }): React.JSX.Element {
   const originalLang = item.audioLanguage ? languageName(item.audioLanguage, lang) : '—'
@@ -125,7 +129,7 @@ const SeriesRow = memo(function SeriesRow({
       </div>
 
       <div role="cell" className="flex justify-center">
-        <SeriesCoverageCell coverage={item.coverage} lang={lang} />
+        <SeriesCoverageCell coverage={item.coverage} lang={lang} computing={computing} />
       </div>
     </LibraryTableRow>
   )
@@ -226,7 +230,7 @@ export function SeriesPage(): React.JSX.Element {
           </div>
         </>
       )}
-      renderRow={({ item, topPx, rowIndex, activeJob, lang, onOpen }) => (
+      renderRow={({ item, topPx, rowIndex, activeJob, lang, computing, onOpen }) => (
         <SeriesRow
           key={item.id}
           item={item}
@@ -234,6 +238,7 @@ export function SeriesPage(): React.JSX.Element {
           rowIndex={rowIndex}
           activeJob={activeJob}
           lang={lang}
+          computing={computing}
           onOpen={onOpen}
         />
       )}
