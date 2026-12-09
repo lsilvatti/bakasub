@@ -106,13 +106,15 @@ function matchCompiledOutput(
   } else if (sameDirMovies.length > 1) {
     const outFile = output.compareSegments[output.compareSegments.length - 1]
     const outStem = fileStem(outFile)
+    // No fallback to sameDirMovies[0]: in a flat folder with several movies a wrong guess would
+    // trigger scan-disk on the wrong title.
     bestMovie =
       sameDirMovies.find(
         (m) =>
           outFile === m.parsed.compareSegments[m.parsed.compareSegments.length - 1] ||
           outFile.startsWith(`${m.stem}.`) ||
           outStem === m.stem
-      ) ?? sameDirMovies[0]
+      ) ?? null
   }
 
   if (bestSeries && bestMovie) {
@@ -157,10 +159,16 @@ export function resolveBazarrTargets(
  * to `sonarrSeriesId` or `radarrId`. On any cache miss, reloads the lists at most once
  * per resolution pass and ignores paths that remain outside Bazarr's libraries.
  */
-export class BazarrLibraryIndex {
-  private cache: { url: string; data: BazarrLibraryData } | null = null
+export const BAZARR_MISS_RELOAD_COOLDOWN_MS = 60_000
 
-  constructor(private readonly client: BazarrLibraryClient) {}
+export class BazarrLibraryIndex {
+  private cache: { url: string; data: BazarrLibraryData; loadedAt: number } | null = null
+  private inFlightReload: { url: string; promise: Promise<void> } | null = null
+
+  constructor(
+    private readonly client: BazarrLibraryClient,
+    private readonly now: () => number = Date.now
+  ) {}
 
   invalidate(): void {
     this.cache = null
@@ -187,15 +195,24 @@ export class BazarrLibraryIndex {
       loadedFresh = true
     }
 
-    const firstPass = resolveBazarrTargets(nonEmpty, this.cache!.data, config.pathMappings)
+    // A concurrent invalidate() may have cleared the cache while awaiting.
+    if (!this.cache) return []
+    const firstPass = resolveBazarrTargets(nonEmpty, this.cache.data, config.pathMappings)
     if (firstPass.unmatched.length === 0 || loadedFresh) {
       return firstPass.targets
     }
 
+    // Cache-miss reloads are rate-limited: stray jobs outside Bazarr's libraries must not refetch
+    // the full lists every time.
+    if (this.now() - this.cache.loadedAt < BAZARR_MISS_RELOAD_COOLDOWN_MS) {
+      return firstPass.targets
+    }
+
     await this.reload(config.url, signal)
+    if (!this.cache) return firstPass.targets
     const secondPass = resolveBazarrTargets(
       firstPass.unmatched,
-      this.cache!.data,
+      this.cache.data,
       config.pathMappings
     )
 
@@ -206,11 +223,22 @@ export class BazarrLibraryIndex {
     return [...merged.values()]
   }
 
-  private async reload(url: string, signal?: AbortSignal): Promise<void> {
-    const [series, movies] = await Promise.all([
-      this.client.listSeries(signal),
-      this.client.listMovies(signal)
-    ])
-    this.cache = { url, data: { series, movies } }
+  /** Concurrent callers share one in-flight fetch (single-flight). */
+  private reload(url: string, signal?: AbortSignal): Promise<void> {
+    if (this.inFlightReload && this.inFlightReload.url === url) return this.inFlightReload.promise
+    const promise = (async () => {
+      const [series, movies] = await Promise.all([
+        this.client.listSeries(signal),
+        this.client.listMovies(signal)
+      ])
+      this.cache = { url, data: { series, movies }, loadedAt: this.now() }
+    })()
+    const entry = { url, promise }
+    this.inFlightReload = entry
+    const clear = (): void => {
+      if (this.inFlightReload === entry) this.inFlightReload = null
+    }
+    promise.then(clear, clear)
+    return promise
   }
 }

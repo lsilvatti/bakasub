@@ -18,6 +18,7 @@ import { ShutdownCoordinator } from '../services/shutdown-coordinator'
 import { SecretVault } from '../settings/secret-vault'
 import { SettingsService } from '../settings/settings.service'
 import { IntegrationsService } from './integrations.service'
+import { BAZARR_MISS_RELOAD_COOLDOWN_MS } from './bazarr-library'
 import { BazarrClient, type BazarrMovie, type BazarrSeries } from './bazarr-client'
 import { BazarrLibraryIndex } from './bazarr-library'
 import { JellyfinClient, JellyfinError } from './jellyfin-client'
@@ -1134,7 +1135,8 @@ describe('PostJobNotifier (Bazarr with fake server & fake timers)', () => {
     expect(requests.filter((r) => r.method === 'GET')).toHaveLength(2)
     expect(requests.filter((r) => r.method === 'PATCH')).toHaveLength(2)
 
-    // Batch 3: new series added in Bazarr -> cache miss triggers 1 reload (2 GETs) + 1 PATCH.
+    // Batch 3: new series added in Bazarr -> after the miss cooldown, 1 reload (2 GETs) + 1 PATCH.
+    await vi.advanceTimersByTimeAsync(BAZARR_MISS_RELOAD_COOLDOWN_MS)
     series = [...series, { sonarrSeriesId: 22, path: '/tv/BrandNewShow' }]
     emitJob('b3', ['/tv/BrandNewShow/ep01.srt'])
     await flushMicrotasks()
