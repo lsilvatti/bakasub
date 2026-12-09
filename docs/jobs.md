@@ -174,7 +174,7 @@ dialog:open-folder | dialog:open-files (multiple) | drag & drop
 
 - **Scan** (`scan-files.ts`): folder from the native dialog, optional recursion, natural order (`ep2` before `ep10`), root files before subfolders, hidden entries skipped, symlinked directories not followed, at most 2,000 files and 10 levels (`truncated` in the plan). Every file goes through the same path guard as single jobs; loose files the guard rejects come back in `plan.rejected` with the reason.
 - **Automatic track selection** (`track-selection.ts`):
-  - `pipeline`: one track, by preferred source language (setting `tracks.preferredSourceLangs`, default `['en']`, list order, `en-US` matches `en`) → ASS/SSA before SRT → not forced → name not matching `sign|song|karaoke|lyric` → most events → lowest id.
+  - `pipeline`: one source, embedded track or loose subtitle next to the video, by the single rule of [Choosing the source](./subtitle-sources.md#choosing-the-source): preferred source language (setting `tracks.preferredSourceLangs`, default `['en']`, list order, `en-US` matches `en`) → not forced → ASS/SSA before SRT → dialogue before signs/songs → embedded before loose on an exact tie → most events → lowest id. A loose source goes to the item as `subtitle`, not as a track.
   - `extract`: every supported text track.
   - Files without a usable track stay in the plan with `skipped` (`no-subtitle-track`, `no-supported-track`, `probe-failed` + `error`).
 - **Cleanup**: the batch-level `cleanup` goes to every `translate` / `pipeline` job (see [subtitle cleanup](#subtitle-cleanup-cleanup)); works have no override.

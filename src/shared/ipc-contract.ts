@@ -1178,6 +1178,11 @@ export type BatchSource =
 export interface BatchPlanRequest {
   kind: Exclude<BatchKind, 'mux'>
   source: BatchSource
+  /**
+   * `pipeline`: language the batch will translate into. It lets the plan recognize the file the
+   * app writes for it (`<base>.<target>.<ext>`) as an earlier output, never a source.
+   */
+  targetLang?: string
 }
 
 /** Plano do batch `mux`: pasta ou arquivos soltos com MKVs e legendas misturados. */
@@ -1194,6 +1199,13 @@ export interface BatchPlanItem {
   tracks?: SubtitleTrackInfo[]
   /** Seleção automática: várias no `extract`, uma no `pipeline`, nenhuma no `translate`. */
   selected: number[]
+  /**
+   * `pipeline`: a legenda solta escolhida como fonte do item (vazio `selected`). Mesma forma do
+   * `subtitle` de `batches:create`. Só existe quando ela venceu o ranqueamento.
+   */
+  subtitle?: { path: string; language?: string }
+  /** `pipeline`: legendas soltas ao lado do vídeo, em ordem natural de nome (alternativas na UI). */
+  looseSubtitles?: LooseSubtitleInfo[]
   /** Arquivo sem o que processar (o usuário pode removê-lo do plano ou escolher outra faixa). */
   skipped?: 'no-subtitle-track' | 'no-supported-track' | 'probe-failed'
   error?: string

@@ -37,6 +37,22 @@ The source language is the request's `sourceLang`. Without it, the job uses `sub
 
 The job does not copy the subtitle into its work directory. If the file is moved or deleted before the job runs, the job fails when it tries to read it. The cache cleanup never deletes a file a job can still read (see [Cache cleanup](#cache-cleanup)).
 
+## Choosing the source
+
+One rule picks the source among the embedded text tracks and the loose subtitles of a video: `rankSubtitleSources` / `pickSubtitleSource` in `src/shared/subtitle-source.ts`. The single-file wizard (`pickSource` / `pickTrack` in `lib/tracks.ts`) and the batch plan (`selectTranslationSource` in `batch/track-selection.ts`) both call it, so the same video gets the same source in both.
+
+The first criterion that tells two sources apart decides:
+
+1. **Language.** The position of the language in Settings → Translation → "Translate from" (`en-US` matches `en`). A language that is unknown or not in the list comes after every preferred one.
+2. **Full before forced.**
+3. **Format and content.** ASS/SSA before SRT/VTT, then dialogue before signs and songs (an embedded track named like `sign`, `song`, `karaoke` or `lyric`).
+4. **Tie between embedded and loose.** When language, forced flag and format are the same, **the embedded track wins**. It is the source the release came with and does not depend on a file that may have been downloaded separately. The loose file stays in the list as an alternative.
+5. **Remaining ties**, always the same answer: more events (between embedded tracks only, because a file does not report a count), a file that is not SDH, and finally the lowest track id or the path in alphabetical order.
+
+An earlier BakaSub output is never a source. It is a loose file named `<base>.<target>.<ext>` or with the `.bakasub.` tag, or an embedded track named `<Language> (BakaSub)`. The ranking lists it after every other source, and the automatic pick skips it even when nothing else is left.
+
+A video whose only text sources are loose files is not skipped in a batch: the `pipeline` plan item has `selected: []` and `subtitle: { path, language? }`, which `batches:create` accepts as is. Without any usable source the item keeps `no-subtitle-track` (no tracks at all) or `no-supported-track` (tracks, but only image-based ones or earlier outputs). `BatchPlanRequest.targetLang` is optional and lets the plan recognize the file the app writes for that language as an earlier output.
+
 ## OpenSubtitles (`src/main/subtitle-sources/`)
 
 | File                               | Role                                                                                              |
@@ -141,7 +157,7 @@ A job created from an old cached file between the moment `inUse` is read and the
 
 ## Loose subtitles in a batch
 
-`media:probe` returns `looseSubtitles` next to `subtitles`: the `.srt`, `.ass`, `.ssa` and `.vtt` files in the video's folder whose name starts with the video's name (`LooseSubtitleInfo`: `path`, `format`, `language`, `forced`, `sdh`, `bakasubOutput`). The folder is listed flat and in natural name order. An unreadable folder, or, on the server, one outside the media roots, gives an empty list and a log line; the probe itself does not fail. `targetLang` in the request marks the file the app writes for that language (`<base>.<target>.<ext>`) as `bakasubOutput`, like any `.bakasub.` file: an earlier output is never a source. The field is filled by `media:probe` only; batch planning does not return it.
+`media:probe` returns `looseSubtitles` next to `subtitles`: the `.srt`, `.ass`, `.ssa` and `.vtt` files in the video's folder whose name starts with the video's name (`LooseSubtitleInfo`: `path`, `format`, `language`, `forced`, `sdh`, `bakasubOutput`). The folder is listed flat and in natural name order. An unreadable folder, or, on the server, one outside the media roots, gives an empty list and a log line; the probe itself does not fail. `targetLang` in the request marks the file the app writes for that language (`<base>.<target>.<ext>`) as `bakasubOutput`, like any `.bakasub.` file: an earlier output is never a source. `media:probe` fills the field. A `pipeline` batch plan lists the same files in `looseSubtitles` of each item, and applies the ranking below.
 
 A `pipeline` batch item takes the same `subtitle: { path, language? }` as `jobs:create`, instead of `trackIds`:
 

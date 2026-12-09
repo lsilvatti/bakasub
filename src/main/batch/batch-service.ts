@@ -59,7 +59,8 @@ export const BatchPlanRequestSchema = z.object({
   source: z.discriminatedUnion('type', [
     z.object({ type: z.literal('folder'), path, recursive: z.boolean().optional() }),
     z.object({ type: z.literal('files'), paths: z.array(path).min(1).max(MAX_ITEMS) })
-  ])
+  ]),
+  targetLang: z.string().min(1).max(64).optional()
 })
 
 const episodeNumber = z.number().int().min(0).max(9999)
@@ -181,6 +182,11 @@ type ParsedPathItem = Exclude<ParsedItem, { video: string }>
 const isMuxItem = (item: ParsedItem): item is Extract<ParsedItem, { video: string }> =>
   'video' in item
 
+/** Confinamento de caminho do transporte (servidor): vale para a pasta que o plano lista. */
+export interface PlanOptions {
+  readonly confine?: (path: string) => Promise<string>
+}
+
 export interface BatchServiceDeps {
   readonly batches: BatchRepository
   readonly jobs: JobManager
@@ -208,14 +214,24 @@ export class BatchService {
     this.newId = deps.newId ?? randomUUID
   }
 
-  plan(raw: BatchMuxPlanRequest): Promise<BatchMuxPlan>
-  plan(raw: BatchPlanRequest): Promise<BatchPlan>
-  plan(raw: BatchPlanRequest | BatchMuxPlanRequest): Promise<BatchPlan | BatchMuxPlan>
-  async plan(raw: BatchPlanRequest | BatchMuxPlanRequest): Promise<BatchPlan | BatchMuxPlan> {
+  plan(raw: BatchMuxPlanRequest, opts?: PlanOptions): Promise<BatchMuxPlan>
+  plan(raw: BatchPlanRequest, opts?: PlanOptions): Promise<BatchPlan>
+  plan(
+    raw: BatchPlanRequest | BatchMuxPlanRequest,
+    opts?: PlanOptions
+  ): Promise<BatchPlan | BatchMuxPlan>
+  async plan(
+    raw: BatchPlanRequest | BatchMuxPlanRequest,
+    opts: PlanOptions = {}
+  ): Promise<BatchPlan | BatchMuxPlan> {
     const req = parse(BatchPlanRequestSchema, raw)
     return req.kind === 'mux'
       ? planMuxBatch({ kind: req.kind, source: req.source })
-      : planBatch({ kind: req.kind, source: req.source }, this.deps)
+      : planBatch(
+          { kind: req.kind, source: req.source, targetLang: req.targetLang },
+          this.deps,
+          opts
+        )
   }
 
   async create(raw: BatchCreateRequest): Promise<Batch> {
