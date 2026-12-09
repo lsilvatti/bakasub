@@ -37,8 +37,8 @@ export function isEpisodeSelectable(ep: Pick<SonarrEpisodeItem, 'fileMissing' | 
 }
 
 /**
- * Groups episodes with files by season. Regular seasons (1..N) sort ascending, followed by
- * Specials (season 0) at the end; episodes inside a season sort by episodeNumber ascending.
+ * Groups episodes with files by season. Regular seasons (> 0) sort descending (newest first);
+ * Specials (season 0) and any other non-regular season always come after the oldest regular one; episodes inside a season sort by episodeNumber ascending.
  */
 export function groupEpisodesBySeason(episodes: readonly SonarrEpisodeItem[]): SeasonGroup[] {
   const map = new Map<number, SonarrEpisodeItem[]>()
@@ -49,9 +49,10 @@ export function groupEpisodesBySeason(episodes: readonly SonarrEpisodeItem[]): S
   }
 
   const seasonNumbers = [...map.keys()].sort((a, b) => {
-    if (a === 0 && b !== 0) return 1
-    if (b === 0 && a !== 0) return -1
-    return a - b
+    const aRegular = a > 0
+    const bRegular = b > 0
+    if (aRegular !== bRegular) return aRegular ? -1 : 1
+    return b - a
   })
 
   return seasonNumbers.map((seasonNumber) => {
