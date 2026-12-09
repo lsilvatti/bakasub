@@ -1758,6 +1758,9 @@ export const common: LocaleShape<typeof en> = {
     jobEmpty: 'Nenhuma linha de log desta tarefa. As linhas antigas são removidas com o tempo.',
     loading: 'Lendo o log…',
     loadFailed: 'Não foi possível ler o log.',
+    search: 'Buscar',
+    searchHint: 'Texto, nível ou área',
+    toEnd: 'Voltar ao fim',
     details: 'Detalhes',
     count_one: '{{shown, number}} de {{count, number}} linha',
     count_other: '{{shown, number}} de {{count, number}} linhas'

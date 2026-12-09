@@ -1752,6 +1752,9 @@ export const common = {
     jobEmpty: 'No log lines for this job. Older lines are removed over time.',
     loading: 'Reading the log…',
     loadFailed: 'Could not read the log.',
+    search: 'Search',
+    searchHint: 'Text, level or area',
+    toEnd: 'Jump to the end',
     details: 'Details',
     count_one: '{{shown, number}} of {{count, number}} line',
     count_other: '{{shown, number}} of {{count, number}} lines'
