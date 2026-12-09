@@ -164,7 +164,7 @@ export function PresetEditor({
       </div>
       <datalist id="media-type-suggestions">
         {MEDIA_TYPE_SUGGESTIONS.map((m) => (
-          <option key={m} value={m} />
+          <option key={m} value={t(`mediaTypes.${m}`)} />
         ))}
       </datalist>
 

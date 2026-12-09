@@ -28,8 +28,8 @@ describe('errorMessage', () => {
   })
 
   it('non-IPC errors become the generic message', () => {
-    expect(errorMessage(new Error('boom'))).toBe(i18n.t('errors:unknown', { code: 'UNEXPECTED' }))
-    expect(errorMessage('weird')).toBe(i18n.t('errors:unknown', { code: 'UNEXPECTED' }))
+    expect(errorMessage(new Error('boom'))).toBe(i18n.t('errors:unexpected'))
+    expect(errorMessage('weird')).toBe(i18n.t('errors:unexpected'))
   })
 
   it('Docker: missing tools point to the image, not to an install button', () => {

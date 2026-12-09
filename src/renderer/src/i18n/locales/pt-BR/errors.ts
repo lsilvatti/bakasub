@@ -137,6 +137,8 @@ export const errors: LocaleShape<typeof en> = {
     'O servidor não tem um mkvtoolnix compatível. Instale na imagem do contêiner ou no PATH do servidor e reinicie.',
   FFMPEG_MISSING_web:
     'O servidor não tem um ffmpeg compatível. Instale na imagem do contêiner ou no PATH do servidor e reinicie.',
+  unexpected:
+    'Algo deu errado. Tente de novo. Se continuar, veja Configurações → Sobre → Abrir logs.',
   unknown:
     'Algo deu errado ({{code}}). Tente de novo. Se continuar, veja Configurações → Sobre → Abrir logs.'
 }

@@ -121,6 +121,8 @@ export const errors = {
     'The server has no compatible mkvtoolnix. Install it in the container image or on the server PATH, then restart.',
   FFMPEG_MISSING_web:
     'The server has no compatible ffmpeg. Install it in the container image or on the server PATH, then restart.',
+  unexpected:
+    'Something went wrong. Try again. If it keeps happening, check Settings → About → Open logs.',
   unknown:
     'Something went wrong ({{code}}). Try again. If it keeps happening, check Settings → About → Open logs.'
 }

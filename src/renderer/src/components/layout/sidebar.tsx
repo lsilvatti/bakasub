@@ -36,7 +36,7 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }): React.JSX.Elem
 
   return (
     <>
-      <nav aria-label="Main" className="grid gap-5 px-2.5">
+      <nav aria-label={t('nav.menu')} className="grid gap-5 px-2.5">
         {/* Translate is the core of the app: on its own and larger. Border and gradient only while active; otherwise a plain outlined item. */}
         <Link
           to={`/${main.page}`}

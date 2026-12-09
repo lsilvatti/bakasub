@@ -1252,7 +1252,8 @@ export const common = {
           auth: 'key rejected',
           http: 'HTTP error',
           disabled: 'disabled',
-          unconfigured: 'not configured'
+          unconfigured: 'not configured',
+          unknown: 'unknown reason'
         }
       }
     },

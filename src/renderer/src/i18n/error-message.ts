@@ -24,6 +24,6 @@ function codeText(code: ErrorCode): string {
  */
 export function errorMessage(err: unknown): string {
   if (err instanceof IpcCallError && isKnown(err.code)) return codeText(err.code)
-  const code = err instanceof IpcCallError ? err.code : 'UNEXPECTED'
-  return i18n.t('errors:unknown', { code })
+  if (!(err instanceof IpcCallError)) return i18n.t('errors:unexpected')
+  return i18n.t('errors:unknown', { code: err.code })
 }

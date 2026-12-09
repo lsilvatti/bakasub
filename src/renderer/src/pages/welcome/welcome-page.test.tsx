@@ -152,7 +152,7 @@ describe('Setup, two screens', () => {
     expect(
       await screen.findByRole('heading', { name: 'Connect your OpenRouter account' })
     ).toBeTruthy()
-    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull()
+    expect(screen.queryByRole('navigation', { name: 'Navigation' })).toBeNull()
     expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(
       true
     )

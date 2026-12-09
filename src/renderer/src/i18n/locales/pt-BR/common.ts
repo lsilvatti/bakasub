@@ -1254,7 +1254,8 @@ export const common: LocaleShape<typeof en> = {
           auth: 'chave recusada',
           http: 'erro HTTP',
           disabled: 'desligado',
-          unconfigured: 'não configurado'
+          unconfigured: 'não configurado',
+          unknown: 'motivo desconhecido'
         }
       }
     },
