@@ -452,7 +452,7 @@ describe('Library wizard entry', () => {
 
     // Navigate via clicking a row or dispatching; dispatching 10 episodes checks WorksStep directly via navigation:
     // Use router link to Translate by clicking sidebar link:
-    const nav = screen.getByRole('navigation', { name: 'Main' })
+    const nav = screen.getByRole('navigation', { name: 'Navigation' })
     await userEvent.click(within(nav).getByRole('link', { name: 'Translate' }))
     expect(await screen.findByRole('heading', { name: 'Check the subtitle tracks' })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
@@ -578,7 +578,7 @@ describe('Library wizard entry', () => {
     const jaTag = within(row).getByRole('button', { name: /ja.*embedded/i })
     await userEvent.click(jaTag)
 
-    expect(await within(row).findByText('Probing file…')).toBeTruthy()
+    expect(await within(row).findByText('Reading the video…')).toBeTruthy()
     expect(singleProbe.probeSpy).toHaveBeenCalledTimes(1)
     expect(singleProbe.probeSpy).toHaveBeenCalledWith('/media/anime/Frieren/ep05.mkv')
 

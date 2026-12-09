@@ -51,26 +51,26 @@ const TEXT: Record<NotificationLanguage, Texts> = {
       (s.failed ? `, ${count(s.failed, 'en')} failed` : ''),
     batchConfirm: 'Confirm the batch cost',
     batchConfirmBody: (name, n) =>
-      `${name}: ${count(n, 'en')} ${n === 1 ? 'file waits' : 'files wait'} for you`,
+      `${name}: ${count(n, 'en')} ${n === 1 ? 'file waits' : 'files wait'} for confirmation`,
     updateTitle: 'Update available',
     updateBody: (v) => `BakaSub ${v} is available. Open Settings → About to update.`
   },
   'pt-BR': {
     job: {
       completed: 'Tarefa concluída',
-      'completed-with-warnings': 'Concluída, com avisos',
+      'completed-with-warnings': 'Tarefa concluída, com avisos',
       failed: 'A tarefa falhou',
       'awaiting-confirmation': 'Confirme o custo para traduzir'
     },
     unnamedBatch: (n) => `${count(n, 'pt-BR')} ${n === 1 ? 'arquivo' : 'arquivos'}`,
     batchDone: 'Lote concluído',
-    batchFailed: 'Lote concluído com falhas',
+    batchFailed: 'Lote finalizado com falhas',
     batchBody: (s) =>
       `${s.name}: ${count(s.ok, 'pt-BR')} de ${count(s.total, 'pt-BR')} ${s.total === 1 ? 'concluído' : 'concluídos'}` +
       (s.failed ? `, ${count(s.failed, 'pt-BR')} com falha` : ''),
     batchConfirm: 'Confirme o custo do lote',
     batchConfirmBody: (name, n) =>
-      `${name}: ${count(n, 'pt-BR')} ${n === 1 ? 'arquivo aguarda' : 'arquivos aguardam'} você`,
+      `${name}: ${count(n, 'pt-BR')} ${n === 1 ? 'arquivo aguarda' : 'arquivos aguardam'} confirmação`,
     updateTitle: 'Atualização disponível',
     updateBody: (v) => `O BakaSub ${v} está disponível. Abra Configurações → Sobre para atualizar.`
   }

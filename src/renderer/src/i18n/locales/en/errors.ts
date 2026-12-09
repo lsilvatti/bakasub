@@ -11,9 +11,11 @@ const codes = {
   PROCESS_TIMEOUT: 'A video tool took too long and was stopped. Try again.',
   UNSUPPORTED_PLATFORM: 'This tool is not available for your system.',
   SIDECAR_BUSY: 'The video tools are already being installed. Wait for them to finish.',
-  SIDECAR_MISSING: 'mkvtoolnix is not installed. Install it to work with video files.',
-  FFMPEG_MISSING: 'ffmpeg was not found. It is needed to extract subtitles from MP4.',
-  UNKNOWN_TOOL: 'Unknown tool. Details are in the logs.',
+  SIDECAR_MISSING:
+    'mkvtoolnix is not installed. Install it in Settings → Advanced → Video tools.',
+  FFMPEG_MISSING:
+    'ffmpeg was not found. It is needed to extract subtitles from MP4. Download it in Settings → Advanced → Video tools, or install it on your system.',
+  UNKNOWN_TOOL: 'Unknown tool. Try again. If it keeps happening, check Settings → About → Open logs.',
   CANCELLED: 'Cancelled.',
   MEMORY_BUSY: 'The translation cache is busy. Try again when the running jobs finish.',
   LLM_AUTH: 'OpenRouter rejected the API key. Check it in Settings.',
@@ -25,9 +27,9 @@ const codes = {
   LLM_UNKNOWN_MODEL: 'This model is no longer available on OpenRouter. Pick another one.',
   LLM_TOO_MANY_FAILURES: 'Too many lines failed to translate. Try another model or preset.',
   LLM_NO_ENDPOINT:
-    'No OpenRouter provider accepted this model for your account. Check allowed providers, ignored providers and ZDR in your OpenRouter privacy settings, or pick another model.',
+    'No provider accepted this model under your OpenRouter privacy settings. Review them there or pick another model.',
   LLM_REASONING_BUDGET:
-    'The model spent its whole answer reasoning and returned no translation. Pick another model.',
+    'The model hit its internal limit before it produced a translation. Pick another model.',
   INVALID_PATH: 'This file or folder cannot be used. Choose it again.',
   OUTPUT_NOT_WRITABLE:
     'BakaSub cannot write in the folder of this file. Files are saved next to the source, so allow writing to that folder.',
@@ -46,7 +48,8 @@ const codes = {
   JOB_INVALID_STATE:
     'This action is not available for the job right now. Check its status in the Queue.',
   BATCH_NOT_FOUND: 'This batch no longer exists. Check the Queue.',
-  MEDIA_TOOL_FAILED: 'mkvtoolnix could not process this file. Details are in the logs.',
+  MEDIA_TOOL_FAILED:
+    'mkvtoolnix could not process this file. Try again, or check that the file plays. If it keeps failing, see Settings → About → Open logs.',
   INVALID_SUBTITLE: 'This subtitle file could not be read. Choose another file.',
   CLEANUP_REMOVED_ALL:
     'Cleanup would remove every line of this subtitle. Create the job again with fewer cleanup options.',
@@ -68,29 +71,31 @@ const codes = {
   JELLYFIN_UNREACHABLE:
     'Could not reach the Jellyfin server. Check the URL and whether it is running.',
   JELLYFIN_TIMEOUT: 'Jellyfin took too long to respond. Check the server and try again.',
-  JELLYFIN_HTTP: 'Jellyfin returned an unexpected error. Details are in the logs.',
+  JELLYFIN_HTTP:
+    'Jellyfin returned an unexpected error. Try again. If it keeps happening, check Jellyfin and Settings → About → Open logs.',
   BAZARR_DISABLED: 'Bazarr integration is turned off. Turn it on in Settings → Integrations.',
   BAZARR_UNCONFIGURED: 'Add the Bazarr server URL and API key in Settings → Integrations.',
   BAZARR_AUTH: 'Bazarr rejected the API key. Check it in Settings → Integrations.',
   BAZARR_UNREACHABLE: 'Could not reach the Bazarr server. Check the URL and whether it is running.',
   BAZARR_TIMEOUT: 'Bazarr took too long to respond. Check the server and try again.',
-  BAZARR_HTTP: 'Bazarr returned an unexpected error. Details are in the logs.',
+  BAZARR_HTTP:
+    'Bazarr returned an unexpected error. Try again. If it keeps happening, check Bazarr and Settings → About → Open logs.',
   SONARR_DISABLED: 'Sonarr integration is turned off. Turn it on in Settings → Integrations.',
   SONARR_UNCONFIGURED: 'Add the Sonarr server URL and API key in Settings → Integrations.',
   SONARR_AUTH: 'Sonarr rejected the API key. Check it in Settings → Integrations.',
   SONARR_UNREACHABLE: 'Could not reach the Sonarr server. Check the URL and whether it is running.',
   SONARR_TIMEOUT: 'Sonarr took too long to respond. Check the server and try again.',
-  SONARR_UNSUPPORTED_VERSION:
-    'Sonarr must be version 3 or newer (API v3). Update Sonarr and try again.',
-  SONARR_HTTP: 'Sonarr returned an unexpected error. Details are in the logs.',
+  SONARR_UNSUPPORTED_VERSION: 'Sonarr must be version 3 or newer. Update Sonarr and try again.',
+  SONARR_HTTP:
+    'Sonarr returned an unexpected error. Try again. If it keeps happening, check Sonarr and Settings → About → Open logs.',
   RADARR_DISABLED: 'Radarr integration is turned off. Turn it on in Settings → Integrations.',
   RADARR_UNCONFIGURED: 'Add the Radarr server URL and API key in Settings → Integrations.',
   RADARR_AUTH: 'Radarr rejected the API key. Check it in Settings → Integrations.',
   RADARR_UNREACHABLE: 'Could not reach the Radarr server. Check the URL and whether it is running.',
   RADARR_TIMEOUT: 'Radarr took too long to respond. Check the server and try again.',
-  RADARR_UNSUPPORTED_VERSION:
-    'Radarr must be version 3 or newer (API v3). Update Radarr and try again.',
-  RADARR_HTTP: 'Radarr returned an unexpected error. Details are in the logs.',
+  RADARR_UNSUPPORTED_VERSION: 'Radarr must be version 3 or newer. Update Radarr and try again.',
+  RADARR_HTTP:
+    'Radarr returned an unexpected error. Try again. If it keeps happening, check Radarr and Settings → About → Open logs.',
   INTEGRATIONS_DISABLED: 'Integrations are disabled in this build.',
   URL_NOT_ALLOWED: 'This link cannot be opened from BakaSub.',
   UPDATE_UNSUPPORTED:
@@ -104,11 +109,20 @@ const codes = {
   INVALID_SETUP_CODE: 'Wrong setup code. Copy it again from the server log.',
   FORBIDDEN: 'The request was blocked. Reload BakaSub.',
   RATE_LIMITED: 'Too many failed attempts. Wait a moment and try again.',
-  INTERNAL: 'Something went wrong inside BakaSub. Details are in the logs.',
+  INTERNAL:
+    'Something went wrong inside BakaSub. Try again. If it keeps happening, check Settings → About → Open logs.',
   SERVER_UNREACHABLE: 'The BakaSub server did not answer. Check that it is running and try again.'
 } satisfies Record<ErrorCode, string>
 
 export const errors = {
   ...codes,
-  unknown: 'Something went wrong ({{code}}). Details are in the logs.'
+  // Docker: the server never downloads tools and Settings has no install button.
+  SIDECAR_MISSING_web:
+    'The server has no compatible mkvtoolnix. Install it in the container image or on the server PATH, then restart.',
+  FFMPEG_MISSING_web:
+    'The server has no compatible ffmpeg. Install it in the container image or on the server PATH, then restart.',
+  unexpected:
+    'Something went wrong. Try again. If it keeps happening, check Settings → About → Open logs.',
+  unknown:
+    'Something went wrong ({{code}}). Try again. If it keeps happening, check Settings → About → Open logs.'
 }

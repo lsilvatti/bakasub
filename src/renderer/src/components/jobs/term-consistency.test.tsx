@@ -129,7 +129,7 @@ describe('TermConsistency', () => {
     renderWith([mine], report(), { update })
     expect(await screen.findByText('2 terms translated in different ways')).toBeTruthy()
     expect(screen.getByText('in 46 lines')).toBeTruthy()
-    expect(screen.getByText('2 lines rephrased it')).toBeTruthy()
+    expect(screen.getByText('2 lines used different wording')).toBeTruthy()
     expect(screen.getByText('00:01:01 · Valeu, mano.')).toBeTruthy()
 
     // Bro → keep "Bro" instead of the most used; Shire → left out (click the chosen one again).

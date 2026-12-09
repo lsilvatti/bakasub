@@ -23,7 +23,7 @@ describe('EncodingIndicator', () => {
     )
     expect(screen.getByText('Low confidence')).toBeTruthy()
     expect(screen.getByRole('alert').textContent).toContain('Uncertain encoding')
-    expect(screen.getByRole('alert').textContent).toContain('0.31')
+    expect(screen.getByRole('alert').textContent).not.toContain('0.31')
   })
 })
 
@@ -50,7 +50,7 @@ describe('DiagnosticsList', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(toggle)
     expect(screen.getByText('A line overlaps the next one')).toBeTruthy()
-    expect(screen.getByText(/Line 12 · col 1/)).toBeTruthy()
+    expect(screen.getByText(/Line 12 · column 1/)).toBeTruthy()
     expect(screen.getByText('Warning')).toBeTruthy()
     // A code this UI does not know yet still renders.
     expect(screen.getByText('Unrecognized problem (NEW_CODE)')).toBeTruthy()

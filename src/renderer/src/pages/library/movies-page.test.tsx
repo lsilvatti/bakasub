@@ -157,7 +157,7 @@ describe('MoviesPage', () => {
   it('hides Movies entry in sidebar and shows disabled state with link to Settings → Integrations when Radarr is off', async () => {
     setup({ radarrEnabled: false })
     expect(await screen.findByRole('heading', { name: 'Radarr is off' })).toBeTruthy()
-    const nav = screen.getByRole('navigation', { name: 'Main' })
+    const nav = screen.getByRole('navigation', { name: 'Navigation' })
     expect(within(nav).queryByRole('link', { name: 'Movies' })).toBeNull()
 
     await userEvent.click(screen.getByRole('link', { name: 'Settings → Integrations' }))
@@ -268,7 +268,7 @@ describe('MoviesPage', () => {
     expect(await screen.findByText('Spirited Away')).toBeTruthy()
     expect(screen.getByText('Translating')).toBeTruthy()
     expect(screen.getByText('Queued')).toBeTruthy()
-    expect(screen.getByText('Covered')).toBeTruthy()
+    expect(screen.getByText('Has subtitle')).toBeTruthy()
     expect(screen.getByText('Checking…')).toBeTruthy()
     expect(screen.getByText('Checking coverage: 1/2')).toBeTruthy()
 

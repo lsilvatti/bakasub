@@ -152,7 +152,7 @@ describe('Mux', () => {
     await userEvent.click(await screen.findByRole('combobox', { name: 'Language: ep01.srt' }))
     await userEvent.click(await screen.findByRole('option', { name: 'Japanese' }))
     await userEvent.click(screen.getByRole('button', { name: 'Embed subtitles' }))
-    expect(await screen.findByRole('button', { name: 'Mux another video' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Embed in another video' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Translate another file' })).toBeNull()
   })
 })

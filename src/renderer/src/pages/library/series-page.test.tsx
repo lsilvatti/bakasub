@@ -142,7 +142,7 @@ describe('SeriesPage', () => {
   it('hides Series entry in sidebar and shows disabled state with link to Settings → Integrations when Sonarr is off', async () => {
     setup({ sonarrEnabled: false })
     expect(await screen.findByRole('heading', { name: 'Sonarr is off' })).toBeTruthy()
-    const nav = screen.getByRole('navigation', { name: 'Main' })
+    const nav = screen.getByRole('navigation', { name: 'Navigation' })
     expect(within(nav).queryByRole('link', { name: 'Series' })).toBeNull()
 
     await userEvent.click(screen.getByRole('link', { name: 'Settings → Integrations' }))

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Job, LogEntry, LogTailQuery } from '@shared/ipc-contract'
 import { App } from '@renderer/app/app'
 import { createAppRouter } from '@renderer/app/router'
+import { i18n } from '@renderer/i18n'
 import { markWebApp, resetRuntime } from '@renderer/lib/runtime'
 import { installFakeApi, ok, type FakeApi } from '@renderer/test/fake-api'
 import { onboardedSettings } from '@renderer/test/fixtures'
@@ -126,8 +127,20 @@ describe('Logs', () => {
     const log = await screen.findByRole('log')
     expect(await within(log).findByText('app started')).toBeTruthy()
     expect(within(log).queryByText('verbose thing')).toBeNull()
+    expect(within(log).queryByText('stderr: bad track')).toBeNull()
+    await userEvent.click(within(log).getByRole('button', { name: 'Details' }))
     expect(within(log).getByText('stderr: bad track')).toBeTruthy()
     expect(within(log).getByRole('link', { name: 'Job job-1234' })).toBeTruthy()
+  })
+
+  it('timestamps follow the app language, not the OS locale', async () => {
+    const spy = vi.spyOn(Date.prototype, 'toLocaleTimeString')
+    setup()
+    await screen.findByRole('log')
+    await act(() => i18n.changeLanguage('pt-BR'))
+    expect(spy.mock.calls.at(-1)?.[0]).toBe('pt-BR')
+    await act(() => i18n.changeLanguage('en'))
+    expect(spy.mock.calls.at(-1)?.[0]).toBe('en')
   })
 
   it('live lines arrive while the screen is open; leaving stops the feed', async () => {
@@ -258,9 +271,9 @@ describe('Logs', () => {
     expect(msgSpan.className).toContain('sm:basis-0')
     expect(msgSpan.parentElement?.className).toContain('flex-wrap')
 
-    const details = within(log).getByText('Details').closest('details')!
-    expect(details.className).toContain('pl-2')
-    expect(details.className).toContain('sm:pl-[8.5rem]')
+    const disclosure = within(log).getByRole('button', { name: 'Details' }).parentElement!
+    expect(disclosure.className).toContain('pl-2')
+    expect(disclosure.className).toContain('sm:pl-[8.5rem]')
   })
 
   it('never scrolls the log sideways: long tokens wrap and following the tail is vertical only', async () => {
@@ -277,6 +290,7 @@ describe('Logs', () => {
     expect(within(log).getByText('mkvmerge exited 2').className).toContain(
       '[overflow-wrap:anywhere]'
     )
+    await userEvent.click(within(row).getByRole('button', { name: 'Details' }))
     const pre = log.querySelector('pre')!
     expect(pre.className).toContain('[overflow-wrap:anywhere]')
     expect(pre.className).toContain('max-w-full')

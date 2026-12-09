@@ -9,7 +9,7 @@ import { installFakeApi, ok } from '@renderer/test/fake-api'
 import '@renderer/i18n'
 import { KeysSection } from './keys-section'
 
-const warning = /API key and password are stored unprotected/
+const warning = /API key and password are saved unprotected/
 
 function setup(protection: ApiKeyStatus['protection'], os: OpenSubtitlesStatus): void {
   installFakeApi({
@@ -174,7 +174,7 @@ describe('KeysSection: OpenSubtitles without a system keyring', () => {
     expect(await within(openSubtitles()).findByText(warning)).toBeTruthy()
     expect(within(openSubtitles()).getByLabelText('Password')).toBeTruthy()
     // Said once: the key-only warning is not repeated in this section.
-    expect(within(openSubtitles()).queryByText(/The key is stored unprotected/)).toBeNull()
+    expect(within(openSubtitles()).queryByText(/The key is saved unprotected/)).toBeNull()
   })
 
   it('keeps the warning while signed in', async () => {
@@ -186,7 +186,7 @@ describe('KeysSection: OpenSubtitles without a system keyring', () => {
   it('says nothing while there is no OpenSubtitles key', async () => {
     setup('none', { keyPresent: false, username: null })
     // The OpenRouter warning proves the protection status has arrived.
-    expect(await screen.findByText(/The key is stored unprotected/)).toBeTruthy()
+    expect(await screen.findByText(/The key is saved unprotected/)).toBeTruthy()
     expect(screen.queryByText(warning)).toBeNull()
   })
 

@@ -12,7 +12,7 @@ const TEXT: Record<
     title: string
     newerDatabase: (p: Paths) => string
     devDatabase: (p: Paths, detail: string) => string
-    other: (p: Paths, message: string) => string
+    other: (p: Paths) => string
   }
 > = {
   en: {
@@ -21,8 +21,8 @@ const TEXT: Record<
       `The database was created by a newer version of BakaSub, or it was changed outside the app.\n\nInstall the latest version. Details are in ${logPath}.`,
     devDatabase: ({ dbPath }, detail) =>
       `The development database does not match this version (${detail}). This happens after migration 0000 was regenerated.\n\nDelete ${dbPath}* and start the app again.`,
-    other: ({ logPath }, message) =>
-      `${message}\n\nTry opening BakaSub again. Details are in ${logPath}.`
+    other: ({ logPath }) =>
+      `Something went wrong while starting.\n\nTry opening BakaSub again. If it keeps happening, open the log at ${logPath} and report it.`
   },
   'pt-BR': {
     title: 'O BakaSub não conseguiu abrir',
@@ -30,8 +30,8 @@ const TEXT: Record<
       `O banco de dados foi criado por uma versão mais nova do BakaSub ou foi alterado fora do app.\n\nInstale a versão mais recente. Os detalhes estão em ${logPath}.`,
     devDatabase: ({ dbPath }, detail) =>
       `O banco de desenvolvimento não corresponde a esta versão (${detail}). Isso acontece depois que a migration 0000 é gerada de novo.\n\nApague ${dbPath}* e abra o app outra vez.`,
-    other: ({ logPath }, message) =>
-      `${message}\n\nTente abrir o BakaSub de novo. Os detalhes estão em ${logPath}.`
+    other: ({ logPath }) =>
+      `Algo deu errado ao abrir.\n\nTente abrir o BakaSub de novo. Se continuar, abra o log em ${logPath} e relate o problema.`
   }
 }
 
@@ -45,6 +45,5 @@ export function bootFailureMessage(
     const body = o.packaged ? t.newerDatabase(o) : t.devDatabase(o, err.detail)
     return { title: t.title, body }
   }
-  const message = err instanceof Error ? err.message : String(err)
-  return { title: t.title, body: t.other(o, message) }
+  return { title: t.title, body: t.other(o) }
 }

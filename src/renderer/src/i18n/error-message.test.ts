@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ERROR_CODES } from '@shared/error-codes'
 import { IpcCallError } from '@renderer/lib/ipc'
 import { i18n } from '.'
+import { markWebApp, resetRuntime } from '@renderer/lib/runtime'
 import { errorMessage } from './error-message'
 
 describe('errorMessage', () => {
@@ -27,7 +28,19 @@ describe('errorMessage', () => {
   })
 
   it('non-IPC errors become the generic message', () => {
-    expect(errorMessage(new Error('boom'))).toBe(i18n.t('errors:unknown', { code: 'UNEXPECTED' }))
-    expect(errorMessage('weird')).toBe(i18n.t('errors:unknown', { code: 'UNEXPECTED' }))
+    expect(errorMessage(new Error('boom'))).toBe(i18n.t('errors:unexpected'))
+    expect(errorMessage('weird')).toBe(i18n.t('errors:unexpected'))
+  })
+
+  it('Docker: missing tools point to the image, not to an install button', () => {
+    const desktop = errorMessage(new IpcCallError('SIDECAR_MISSING', 'x'))
+    expect(desktop).toContain('Settings')
+    markWebApp()
+    try {
+      expect(errorMessage(new IpcCallError('SIDECAR_MISSING', 'x'))).toContain('container image')
+      expect(errorMessage(new IpcCallError('FFMPEG_MISSING', 'x'))).toContain('container image')
+    } finally {
+      resetRuntime()
+    }
   })
 })

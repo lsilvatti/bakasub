@@ -80,7 +80,7 @@ export const common = {
     checking: 'Checking…',
     howTo: 'How to get one',
     noKeyring:
-      'Your system has no keyring. The key is stored unprotected, so anyone with access to your user account can read it.'
+      'Your system has no password vault. The key is saved unprotected in your user account.'
   },
   models: {
     search: 'Search models',
@@ -120,7 +120,7 @@ export const common = {
     allFamilies: 'All providers',
     filter: {
       freeOnly: 'Free only',
-      jsonOnly: 'Reliable JSON',
+      jsonOnly: 'Reliable formatting',
       hideModerated: 'Not moderated',
       favoritesOnly: 'Favorites only'
     },
@@ -179,7 +179,7 @@ export const common = {
       },
       confirm: {
         title: 'Download video tools?',
-        body: 'Each file is checked against its SHA-256 before it is installed.',
+        body: 'Each file goes through an integrity check before it is installed.',
         tool: 'Tool',
         version: 'Version',
         from: 'From',
@@ -293,7 +293,7 @@ export const common = {
         series: 'Suggested: a series on TMDB',
         documentary: 'Suggested: a documentary on TMDB'
       },
-      suggestedByName: 'Suggested: the preset name matches the media',
+      suggestedByName: 'Suggested for this media type',
       useSuggestion: 'Back to the suggestion ({{preset}})',
       noSuggestion: 'No TMDB title. Using the default preset.',
       preset: 'Preset',
@@ -306,7 +306,7 @@ export const common = {
       style: 'Style',
       model: 'Model',
       language: 'Translate into',
-      notes: 'Notes for the translator (optional)',
+      notes: 'Notes for the AI (optional)',
       notesCount: '{{used, number}}/{{max, number}}',
       notesTooLong: 'Too long: {{used, number}}/{{max, number}} characters.',
       notesPlaceholder: 'e.g. Mira is an elf mage who speaks formally. Keep honorifics like -san.'
@@ -371,7 +371,7 @@ export const common = {
     toMany: 'Select several files',
     toSingle: 'Translate a single file',
     toSingleExtract: 'Extract from a single file',
-    toSingleMux: 'Mux a single video'
+    toSingleMux: 'Embed in a single video'
   },
   batch: {
     title: 'Translate several files',
@@ -647,14 +647,14 @@ export const common = {
       onlyNotes: 'Only your notes went to the AI, without the TMDB details.',
       autoFixed: 'Problems fixed in the saved file: {{list}}.',
       outputMode:
-        '{{model}} did not accept the stricter answer format, so BakaSub used a simpler one.',
+        '{{model}} did not accept the safer format. Check whether any line was left untranslated.',
       tool: 'mkvtoolnix: {{message}}'
     },
     remove: 'Remove',
     kind: {
       extract: 'Extract',
       translate: 'Translate',
-      mux: 'Mux',
+      mux: 'Embed',
       pipeline: 'Video translation'
     },
     batch: 'Batch',
@@ -685,9 +685,9 @@ export const common = {
     filters: { all: 'All', active: 'Active', attention: 'Needs you', done: 'Done' },
     empty: {
       all: 'No jobs yet. Translate a file to see it here.',
-      active: 'Nothing is running.',
-      attention: 'Nothing needs your attention.',
-      done: 'No jobs done yet.'
+      active: 'Nothing is running. Switch the filter or translate a file.',
+      attention: 'Nothing needs your attention. Switch the filter to see other jobs.',
+      done: 'No jobs done yet. Switch the filter or translate a file.'
     },
     select: 'Select a job to see its details.',
     pill: {
@@ -794,7 +794,7 @@ export const common = {
     style: 'Preset style',
     tmdb: 'TMDB details',
     episode: 'Episode synopsis',
-    notes: 'Your notes',
+    notes: 'Sent with every part of the file. Short facts work best: who the characters are, how they speak.',
     noMedia: 'No TMDB details',
     unavailable: 'The TMDB details could not be fetched and will not be sent. {{reason}}',
     tokens: 'Instructions: {{value}} tokens, sent with every request',
@@ -804,7 +804,7 @@ export const common = {
   termConsistency: {
     heading_one: '{{count, number}} term translated in different ways',
     heading_other: '{{count, number}} terms translated in different ways',
-    hint: 'Checked on your computer, without the AI. Pick the right translation of each term and save it to the glossary for future jobs. Terms already there are not listed.',
+    hint: 'Pick the translation of each term to save it to the glossary. Terms already there are not listed.',
     builtin: '“{{name}}” is built-in and cannot be edited. Save the terms in a preset of your own:',
     newName: 'New preset name',
     newDetails:
@@ -824,8 +824,8 @@ export const common = {
     presetGone: 'The preset of this job (“{{name}}”) no longer exists.',
     lines_one: 'in {{count, number}} line',
     lines_other: 'in {{count, number}} lines',
-    unmatched_one: '{{count, number}} line rephrased it',
-    unmatched_other: '{{count, number}} lines rephrased it',
+    unmatched_one: '{{count, number}} line used different wording',
+    unmatched_other: '{{count, number}} lines used different wording',
     glossaryIgnored: 'Glossary says “{{target}}”',
     kept: 'kept as in the original',
     choose: 'Use “{{target}}” for “{{term}}”',
@@ -839,7 +839,7 @@ export const common = {
     heading: 'File check',
     encHeading: 'Encoding',
     enc: 'Detected as {{name}}',
-    bom: 'with BOM',
+    bom: 'with UTF-8 signature',
     conf: {
       certain: 'Certain',
       high: 'High confidence',
@@ -847,13 +847,13 @@ export const common = {
       low: 'Low confidence'
     },
     lowWarn:
-      'Uncertain encoding ({{name}}, score {{score}}). Accented letters may come out garbled. Save the file as UTF-8 in a text editor and choose it again.',
+      'Uncertain encoding ({{name}}). Accented letters may come out garbled. Save the file as UTF-8 in a text editor and choose it again.',
     medWarn:
       'Encoding ({{name}}) detected with medium confidence. Check the accents in the lines below.',
     eol: {
-      lf: 'LF',
-      crlf: 'CRLF',
-      cr: 'CR',
+      lf: 'Unix line endings',
+      crlf: 'Windows line endings',
+      cr: 'old Mac line endings',
       mixed: 'mixed line endings'
     },
     diagHeading: 'File warnings',
@@ -868,7 +868,7 @@ export const common = {
     hide: 'Hide list',
     fixAuto: 'fixed on export',
     fixReport: 'report only',
-    col: 'col {{column}}',
+    col: 'column {{column}}',
     truncated_one: 'Only {{count, number}} item is listed.',
     truncated_other: 'Only the first {{count, number}} are listed.',
     unknown: 'Unrecognized problem ({{code}})',
@@ -884,7 +884,7 @@ export const common = {
       SRT_INDEX_DUPLICATE: 'Repeated line number',
       SRT_INDEX_GAP: 'Gap in the line numbering',
       SRT_TIME_DOT_SEPARATOR: 'Timestamp uses a dot instead of a comma',
-      SRT_TIME_PADDING: 'Timestamp is not zero-padded',
+      SRT_TIME_PADDING: 'Timestamp written with fewer digits than the standard',
       SRT_ARROW_SPACING: 'Odd spacing around the “-->” arrow',
       SRT_MISSING_BLANK_LINE: 'No blank row between subtitle lines',
       SRT_EOL_MIXED: 'Mixed line endings',
@@ -898,8 +898,8 @@ export const common = {
       ASS_EOL_MIXED: 'Mixed line endings',
       ASS_TIME_FORMAT: 'Timestamp in an unusual format',
       ASS_END_BEFORE_START: 'A line ends before it starts',
-      ASS_FORMAT_MISSING: 'The “Format:” line is missing',
-      ASS_UNPARSEABLE_EVENT: 'An event line could not be read',
+      ASS_FORMAT_MISSING: 'The file does not describe how its lines are laid out',
+      ASS_UNPARSEABLE_EVENT: 'A subtitle line could not be read',
       VTT_HEADER_MISSING: 'The WEBVTT header is missing',
       VTT_TIME_FORMAT: 'Timestamp in an unusual format',
       VTT_MISSING_BLANK_LINE: 'No blank row between subtitle lines',
@@ -908,7 +908,7 @@ export const common = {
       VTT_END_BEFORE_START: 'A line ends before it starts',
       VTT_EMPTY_CUE: 'Empty subtitle line',
       VTT_UNPARSEABLE_BLOCK: 'A block could not be read',
-      SEG_MARKER_COLLISION: 'Text looks like a marker BakaSub uses'
+      SEG_MARKER_COLLISION: 'The text contains codes that prevent a safe translation of this line'
     }
   },
   coverage: {
@@ -927,7 +927,8 @@ export const common = {
       SKIPPED_FRAGMENT: 'Karaoke fragment (one letter or syllable per line)',
       UNTRANSLATED_ORPHAN_TEXT: 'Text without timing after a blank line',
       UNTRANSLATED_BAD_TIMING: 'The timing line could not be read',
-      UNTRANSLATED_MARKER_COLLISION: 'Text looks like a marker BakaSub uses',
+      UNTRANSLATED_MARKER_COLLISION:
+        'The text contains codes that prevent a safe translation of this line',
       UNTRANSLATED_KARAOKE: 'Karaoke line (translating would break the syllable timing)',
       UNTRANSLATED_BAD_EVENT: 'Dialogue line that could not be read',
       UNTRANSLATED_VALIDATION_FAILED: 'The model kept breaking the formatting',
@@ -995,7 +996,7 @@ export const common = {
     enterEpisode: 'Enter the season and episode to load its synopsis.',
     noEpisode: 'TMDB has no episode {{code}} for this title.',
     noEpisodeSynopsis: 'No synopsis for {{code}} on TMDB.',
-    include: 'Send these details to the AI',
+    include: 'The AI gets the synopses for names and tone. TMDB receives the title and, for series, the season and episode.',
     attribution: 'Metadata and images from TMDB',
     inEnglish: 'Details in English, as the AI receives them',
     showMore: 'Show more',
@@ -1062,7 +1063,7 @@ export const common = {
       connectedAs: 'Signed in as {{username}}',
       disconnect: 'Sign out',
       opensubtitlesNoKeyring:
-        'Your system has no keyring. The API key and password are stored unprotected, so anyone with access to your user account can read them.',
+        'Your system has no password vault. The API key and password are saved unprotected in your user account.',
       access: 'Access',
       accessHint:
         'How browsers sign in to BakaSub. A new user name or password signs out the other browsers.',
@@ -1098,7 +1099,8 @@ export const common = {
       discard: 'Discard changes',
       url: {
         label: 'Server URL',
-        invalid: 'Use http:// or https://, without a username, password, query or fragment.'
+        invalid:
+          'Use http:// or https://, with only the server address (no username, password, “?” or “#”).'
       },
       test: {
         button: 'Test',
@@ -1206,8 +1208,8 @@ export const common = {
           'Only fill this in if BakaSub and {{service}} reach the same folders through different paths.',
         inBakaSub: 'In BakaSub',
         inService: 'In {{service}}',
-        serverRoots: 'Mounted server volumes',
-        noServerRoots: 'No server folders mounted.',
+        serverRoots: 'Server folders',
+        noServerRoots: 'No server folders available.',
         desktopFolders: 'Local computer folders',
         desktopNote: 'Any local folder you pick when translating.',
         desktopExample: 'e.g. D:\\Anime or /home/user/Videos',
@@ -1250,7 +1252,8 @@ export const common = {
           auth: 'key rejected',
           http: 'HTTP error',
           disabled: 'disabled',
-          unconfigured: 'not configured'
+          unconfigured: 'not configured',
+          unknown: 'unknown reason'
         }
       }
     },
@@ -1260,7 +1263,7 @@ export const common = {
       entries_one: '{{count, number}} line',
       entries_other: '{{count, number}} lines',
       oldest: 'Oldest last use: {{date}}',
-      empty: 'The cache is empty.',
+      empty: 'The cache is empty. Translate a file and its lines are kept here.',
       prune: 'Remove lines not used for',
       days_one: 'more than {{count, number}} day',
       days_other: 'more than {{count, number}} days',
@@ -1313,7 +1316,7 @@ export const common = {
       baseDelay: 'First wait between attempts',
       maxDelay: 'Longest wait between attempts',
       chunkRounds: 'Extra rounds for a failed part',
-      chunkRoundsHint: 'Waits 1 minute, then 2, before retrying that part. 0 fails right away.',
+      chunkRoundsHint: 'Waits 1 minute, then 2, before retrying that part. With 0, it fails right away.',
       seconds: 's',
       parallelBody:
         'The file is split into parts translated at the same time, each with the preceding context. Cost stays the same.',
@@ -1331,9 +1334,9 @@ export const common = {
       requestCount_one: '{{count, number}} request',
       requestCount_other: '{{count, number}} requests',
       starved_one:
-        '{{count, number}} job × {{requestText}} = {{wanted, number}}, above the limit of {{limit, number}}. Some requests will wait their turn.',
+        '{{count, number}} job uses up to {{requestText}}, above the limit of {{limit, number}}. Some will wait their turn.',
       starved_other:
-        '{{count, number}} jobs × {{requestText}} = {{wanted, number}}, above the limit of {{limit, number}}. Some requests will wait their turn.',
+        '{{count, number}} jobs use up to {{requestText}} each, {{wanted, number}} in total, above the limit of {{limit, number}}. Some will wait their turn.',
       restore: 'Restore defaults',
       restored: 'Defaults restored.'
     },
@@ -1409,15 +1412,15 @@ export const common = {
     notes:
       'Sent to the AI with every part of the file. Short facts work best, such as who the characters are, how they speak and which words to keep.',
     fidelity:
-      'How close the translation stays to the original. Faithful is literal and consistent. Balanced reads more naturally. Free adapts more and can improvise. The exact number is under Advanced.',
+      'Faithful stays literal and consistent. Free adapts more and can improvise. The exact value is under Advanced.',
     temperature:
-      'The number behind fidelity, from 0 to 2. Faithful is 0.2, Balanced 0.4 and Free 0.8. Above 1 the AI starts to improvise.',
+      'From 0 to 2. Faithful is 0.2, Balanced 0.4, Free 0.8. Above 1 the AI starts to improvise.',
     mediaType:
       'The kind of media, in your own words (anime, sitcom, documentary…). Also given to the AI as context.',
     prompt:
-      'Instructions on tone and register, such as formal or casual, keeping jokes or adapting idioms. BakaSub adds the rules that protect timing and formatting.',
+      'Tone and register, such as formal or casual. BakaSub adds the rules that protect timing and formatting.',
     glossary:
-      'Terms the AI must always translate the same way, such as names and places. Each needs a translation or a rule, like “keep honorifics”. Built-in presets have no glossary. Duplicate one or create your own.',
+      'Terms the AI always translates the same way. Each needs a translation or a rule. Built-in presets have none.',
     include:
       'The AI gets the title, genres and synopses of the movie or series and the episode, to get names and tone right. TMDB receives the title and, for series, the season and episode.',
     concurrency: 'More jobs at once finish sooner, but they share the same OpenRouter limits.',
@@ -1475,11 +1478,11 @@ export const common = {
       source: 'Term',
       target: 'Translation',
       rule: 'Rule',
-      targetPlaceholder: 'Same term to keep it',
+      targetPlaceholder: 'Same as the term to keep it',
       rulePlaceholder: 'e.g. keep the honorific',
       add: 'Add entry',
       remove: 'Remove entry {{n}}',
-      empty: 'No entries.',
+      empty: 'No entries yet. Add one to keep a name or term the same in every translation.',
       tooMany: 'At most 500 entries.',
       rowError: {
         source: 'Enter the term.',
@@ -1539,7 +1542,7 @@ export const common = {
     loading: 'Opening the folder…',
     emptyFiles: 'This folder has no subfolders or files you can choose.',
     emptyFolders: 'This folder has no subfolders.',
-    noRoots: 'No server folders are available. Mount a folder as a volume of the container.',
+    noRoots: 'No server folders are available. Add a media folder to the server.',
     truncated_one: 'Only the first {{count, number}} item is listed.',
     truncated_other: 'Only the first {{count, number}} items are listed.',
     filter: 'Filter by name',
@@ -1629,7 +1632,7 @@ export const common = {
     }
   },
   muxBatch: {
-    title: 'Mux several videos',
+    title: 'Embed in several videos',
     steps: { files: 'Files', pairing: 'Pairing', output: 'Output' },
     files: {
       heading: 'Choose the videos and subtitles',
@@ -1690,16 +1693,16 @@ export const common = {
     start_other: 'Embed in {{count, number}} videos',
     starting: 'Starting…',
     run: {
-      running: 'Muxing…',
+      running: 'Embedding…',
       done: 'Batch done.',
       progress_one: '{{done, number}} of {{count, number}} done',
       progress_other: '{{done, number}} of {{count, number}} done',
-      another: 'Mux other videos',
+      another: 'Embed in other videos',
       count: {
         queued_one: '{{count, number}} waiting',
         queued_other: '{{count, number}} waiting',
-        running_one: '{{count, number}} muxing',
-        running_other: '{{count, number}} muxing',
+        running_one: '{{count, number}} embedding',
+        running_other: '{{count, number}} embedding',
         done_one: '{{count, number}} done',
         done_other: '{{count, number}} done',
         failed_one: '{{count, number}} failed',
@@ -1714,7 +1717,7 @@ export const common = {
     video: 'Video',
     subtitles: 'Subtitles to add',
     add: 'Add subtitle files',
-    empty: 'No subtitles yet.',
+    empty: 'No subtitles yet. Add subtitle files to put into the video.',
     language: 'Language',
     name: 'Track name',
     namePlaceholder: 'Defaults to the language name',
@@ -1727,7 +1730,7 @@ export const common = {
     setDefault: 'Remove the default mark from the subtitles already in the video',
     keepOriginal: 'Keep the subtitles already in the video',
     start: 'Embed subtitles',
-    another: 'Mux another video',
+    another: 'Embed in another video',
     max: 'At most 32 subtitles.'
   },
   logsPage: {
@@ -1861,7 +1864,7 @@ export const common = {
       count_other: '{{count, number}} movies',
       filteredCount: '{{shown, number}} of {{total, number}}',
       incomplete: 'Incomplete',
-      incompleteHint: 'Missing target-language subtitle',
+      incompleteHint: 'Missing subtitle in the target language',
       footer: 'Select a movie to inspect tracks and create subtitles.',
       cols: {
         title: 'Title',
@@ -1870,16 +1873,16 @@ export const common = {
         coverage: 'Coverage',
         subtitles: 'Subtitles'
       },
-      coverageCovered: 'Covered',
+      coverageCovered: 'Has subtitle',
       coverageMissing: 'Missing',
       coverageFileMissing: 'File missing',
       coverageNoFile: 'No file',
       coverageError: 'Error',
-      unknownLang: 'und',
-      tagEmbedded: 'emb.',
+      unknownLang: '—',
+      tagEmbedded: 'embedded',
       tagLoose: 'loose',
       tagForced: 'forced',
-      tagSdh: 'SDH',
+      tagSdh: 'Hearing impaired',
       moreSubtitles_one: '+{{count, number}}',
       moreSubtitles_other: '+{{count, number}}',
       disabledTitle: 'Radarr is off',
@@ -1928,14 +1931,14 @@ export const common = {
       seasonMissing_one: 'Missing {{count, number}}',
       seasonMissing_other: 'Missing {{count, number}}',
       audioLabel: 'Audio',
-      unknownLang: 'und',
+      unknownLang: '—',
       embedded: 'embedded',
       loose: 'loose',
       forced: 'forced',
-      sdh: 'SDH',
-      probingTag: 'Probing file…',
+      sdh: 'Hearing impaired',
+      probingTag: 'Reading the video…',
       tagTitleLoose: 'Translate from this loose subtitle',
-      tagTitleEmbedded: 'Probe this video and translate this track',
+      tagTitleEmbedded: 'Read this video and translate this track',
       fileNotFoundTitle: 'File not found on this computer',
       fileNotFoundDesc: 'The path returned by Sonarr does not exist. Fix the path mapping.',
       folderUnreadableWarning: 'Could not read folder to check loose subtitles.',
@@ -1953,9 +1956,9 @@ export const common = {
       invalidIdTitle: 'Movie not found',
       invalidIdBody: 'This movie ID is invalid.',
       coverageOkWithLang: 'Has {{lang}} subtitle',
-      coverageOkGeneric: 'Has target-language subtitle',
+      coverageOkGeneric: 'Has subtitle in the target language',
       coverageMissingWithLang: 'Missing full {{lang}} subtitle',
-      coverageMissingGeneric: 'Missing full target-language subtitle',
+      coverageMissingGeneric: 'Missing full subtitle in the target language',
       coverageNoFile: 'No file recorded in Radarr',
       forcedOnly: 'forced only',
       fileHeading: 'Movie file',

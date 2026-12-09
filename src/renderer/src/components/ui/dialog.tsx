@@ -1,4 +1,5 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog'
+import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '@renderer/lib/utils'
@@ -17,6 +18,7 @@ export function DialogContent({
   title: ReactNode
   description?: ReactNode
 }): React.JSX.Element {
+  const { t } = useTranslation()
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] data-[state=closed]:animate-overlay-out data-[state=open]:animate-overlay-in" />
@@ -40,7 +42,7 @@ export function DialogContent({
         {children}
         <DialogPrimitive.Close
           className="absolute top-2.5 right-2.5 inline-grid size-10 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground sm:top-3.5 sm:right-3.5 sm:size-7 [@media(pointer:coarse)]:size-10"
-          aria-label="Close"
+          aria-label={t('actions.close')}
         >
           <X className="size-4" />
         </DialogPrimitive.Close>

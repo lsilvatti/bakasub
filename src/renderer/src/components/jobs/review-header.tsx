@@ -6,7 +6,7 @@ import { episodeCode } from '@renderer/lib/episode'
 export function ReviewHeader({ job: { media, source } }: { job: Job }): React.JSX.Element {
   if (!media)
     return (
-      <h2 className="min-w-0 font-mono text-sm font-semibold">
+      <h2 className="data min-w-0 text-sm font-semibold">
         <MiddleTruncate text={source} />
       </h2>
     )
@@ -18,7 +18,7 @@ export function ReviewHeader({ job: { media, source } }: { job: Job }): React.JS
           ? `${title} · ${episodeCode(episode.season, episode.episode)}`
           : `${title}${year ? ` (${year})` : ''}`}
       </h2>
-      <p className="min-w-0 font-mono text-xs text-muted-foreground">
+      <p className="data min-w-0 text-xs text-muted-foreground">
         <MiddleTruncate text={source} />
       </p>
     </header>

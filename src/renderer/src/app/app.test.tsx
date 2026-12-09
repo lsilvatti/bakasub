@@ -89,7 +89,7 @@ describe('App shell', () => {
   it('opens on Translate, inside the sidebar layout', async () => {
     setup('/')
     expect(await screen.findByRole('button', { name: 'Select several files' })).toBeTruthy()
-    const nav = screen.getByRole('navigation', { name: 'Main' })
+    const nav = screen.getByRole('navigation', { name: 'Navigation' })
     expect(within(nav).getByRole('link', { name: 'Translate' }).getAttribute('aria-current')).toBe(
       'page'
     )
@@ -127,7 +127,7 @@ describe('App shell', () => {
   it('sidebar: Translate, Queue, Extract, Mux, Presets, Models, Settings; no Languages or Logs', async () => {
     setup('/translate')
     await screen.findByRole('button', { name: 'Select several files' })
-    const nav = screen.getByRole('navigation', { name: 'Main' })
+    const nav = screen.getByRole('navigation', { name: 'Navigation' })
     expect(
       within(nav)
         .getAllByRole('link')
@@ -143,7 +143,7 @@ describe('App shell', () => {
       job('e', 'failed'),
       job('f', 'completed')
     ])
-    const nav = await screen.findByRole('navigation', { name: 'Main' })
+    const nav = await screen.findByRole('navigation', { name: 'Navigation' })
     const link = await within(nav).findByRole('link', { name: /Queue/ })
     const badge = await within(link).findByText('2')
     expect(badge.getAttribute('aria-label')).toBe('2 need you')
@@ -153,7 +153,7 @@ describe('App shell', () => {
     setup('/translate', [job('a', 'running'), job('b', 'queued')])
     const bar = await screen.findByRole('contentinfo')
     await within(bar).findByText(/1 running/)
-    const nav = screen.getByRole('navigation', { name: 'Main' })
+    const nav = screen.getByRole('navigation', { name: 'Navigation' })
     const link = within(nav).getByRole('link', { name: /Queue/ })
     expect(link.textContent).toBe('Queue')
   })
@@ -181,7 +181,7 @@ describe('App shell', () => {
   it('sidebar shows Series and Movies under Library only when each integration and the desktop flag are enabled', async () => {
     setup('/translate', [], { sonarr: true, radarr: false }, { integrationsFeatureEnabled: true })
     await screen.findByRole('button', { name: 'Select several files' })
-    const nav = screen.getByRole('navigation', { name: 'Main' })
+    const nav = screen.getByRole('navigation', { name: 'Navigation' })
     await within(nav).findByRole('link', { name: 'Series' })
     expect(
       within(nav)
@@ -192,7 +192,7 @@ describe('App shell', () => {
     cleanup()
     setup('/translate', [], { sonarr: true, radarr: true }, { integrationsFeatureEnabled: true })
     await screen.findByRole('button', { name: 'Select several files' })
-    const navBoth = screen.getByRole('navigation', { name: 'Main' })
+    const navBoth = screen.getByRole('navigation', { name: 'Navigation' })
     await within(navBoth).findByRole('link', { name: 'Movies' })
     expect(within(navBoth).getByText('Library')).toBeTruthy()
     expect(
@@ -216,7 +216,7 @@ describe('App shell', () => {
     const { router } = setup('/series', [], { sonarr: true, radarr: true })
     expect(await screen.findByRole('button', { name: 'Select several files' })).toBeTruthy()
     await waitFor(() => expect(router.state.location.pathname).toBe('/translate'))
-    const nav = screen.getByRole('navigation', { name: 'Main' })
+    const nav = screen.getByRole('navigation', { name: 'Navigation' })
     expect(within(nav).queryByRole('link', { name: 'Series' })).toBeNull()
     expect(within(nav).queryByRole('link', { name: 'Movies' })).toBeNull()
     expect(within(nav).queryByText('Library')).toBeNull()

@@ -323,13 +323,13 @@ describe('MovieDetailPage', () => {
 
     const embeddedChip = within(row).getByRole('button', { name: /ja.*embedded/ })
     await userEvent.click(embeddedChip)
-    expect(await within(row).findByText('Probing file…')).toBeTruthy()
+    expect(await within(row).findByText('Reading the video…')).toBeTruthy()
     expect(
-      (within(row).getByRole('button', { name: /Probing file/ }) as HTMLButtonElement).disabled
+      (within(row).getByRole('button', { name: /Reading the video/ }) as HTMLButtonElement).disabled
     ).toBe(true)
 
     resolveProbe()
-    await waitFor(() => expect(within(row).queryByText('Probing file…')).toBeNull())
+    await waitFor(() => expect(within(row).queryByText('Reading the video…')).toBeNull())
 
     cleanup()
     const coveredDetail = makeMovieDetail()

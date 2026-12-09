@@ -6,7 +6,7 @@ Modules log through the scoped `logger` of `src/main/logging/logger.ts` (`app`, 
 
 - `userData/logs/main.log`, **one JSON object per line** (`LogEntry`: `time`, `level`, `scope`, `msg`, `jobId?`, `detail?`). The console keeps electron-log's readable format.
 - Rotation at 5 MB keeping **5 files** (`main.log`, `main.1.log` … `main.4.log`), by `rotateLogs` as electron-log's `archiveLogFn`.
-- Level: setting `logs.level` (`info` default, `debug` = "Verbose logging" in Settings), applied immediately through `setLogLevel`. Console: `debug` in development, `warn` when packaged.
+- Level: setting `logs.level` (`info` default, `debug` = **Detailed logs** in Settings), applied immediately through `setLogLevel`. Console: `debug` in development, `warn` when packaged.
 - Scopes: `app`, `db`, `ipc`, `sidecar`, `llm`, `jobs`, `renderer`.
 - `toLogEntry`: the first string argument is the message; any other argument becomes `detail` (an `Error` keeps its `code` and stack). `detail` is capped at 16,000 chars. Lines written before the JSON format are still read (best effort) by `parseLogLine`.
 

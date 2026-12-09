@@ -10,7 +10,7 @@ No endpoint under `/api/v1` creates, modifies, or cancels jobs.
 - Pass the read-only dashboard API key (`bsk_…`), generated and rotated in **Settings → Keys**, in either:
   - `x-api-key: <key>` (recommended for Homepage)
   - `Authorization: Bearer <key>`
-- The web sign-in cookie (`bakasub_session`, or `__Host-bakasub_session` over HTTPS) is also accepted on `/api/v1/*`, whereas the read-only API key is rejected (`403 FORBIDDEN`) on UI/control routes (`/api/invoke/*`, `/api/events`, `/api/fs/list`, `/artwork/*`) and on non-`GET` methods.
+- The web sign-in cookie (`bakasub_session`, or `__Host-bakasub_session` over HTTPS) is also accepted on `/api/v1/*`, whereas the read-only API key is rejected (`403 FORBIDDEN`) on every other route (the ones the web interface itself uses) and on non-`GET` methods.
 - `GET /healthz` stays unauthenticated for container liveness checks (`{ "status": "ok" }`).
 
 ## Privacy & Redaction
@@ -95,7 +95,7 @@ The job aggregate is kept in memory and reused while the `jobs` table is unchang
 | `cacheHits`                | `number`  | Translation cache hits (jobs that skipped the cache are not counted).            |
 | `cacheMisses`              | `number`  | Translation cache misses (jobs that skipped the cache are not counted).          |
 | `cacheHitRate`             | `number`  | Cache hit percentage `0..100` (rounded to 1 decimal place; `0` when no lookups). |
-| `memoryEntries`            | `number`  | Current number of cached lines in `job_memory`.                                  |
+| `memoryEntries`            | `number`  | Current number of cached translated lines.                                  |
 | `totalCostUsd`             | `number`  | Accumulated USD cost across all jobs (including line retries and active jobs).   |
 | `costIncomplete`           | `boolean` | `true` if any job had dynamic/missing OpenRouter pricing.                        |
 

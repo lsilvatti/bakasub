@@ -23,8 +23,8 @@ Windows x64, Linux x64 and Docker (`linux/amd64`) · [GPL-3.0](./LICENSE) · [We
 - **Knows what you are watching**: it reads the file name and can pull the synopsis and episode details from TMDB to improve the translation.
 - **Keeps your terms consistent** with presets (Movie, Series, Anime, Documentary, or your own) and a glossary for names, honorifics and jargon.
 - **Works in bulk**: translate, extract or mux a whole folder or season at once.
-- **Updates Jellyfin and Bazarr** (Docker / server mode, optional): notifies Jellyfin to rescan written subtitles and MKVs and asks Bazarr to run a disk scan on the affected series or movie after each job (without ever searching or downloading subtitles), with path mapping for Docker or remote libraries.
-- **Browses your Sonarr and Radarr libraries** (Docker / server mode, optional): adds **Series** and **Movies** under **Library** with target-language subtitle coverage, filtering for titles missing subtitles, one-click translation from episodes, movies, or existing tracks, and automatic post-job rescans.
+- **Updates Jellyfin and Bazarr** (Docker / server mode, optional): after each job, Jellyfin rescans the new files and Bazarr rescans the disk. Neither searches or downloads subtitles.
+- **Browses your Sonarr and Radarr libraries** (Docker / server mode, optional): see which titles lack a subtitle in your language and translate them in one click.
 - English and Brazilian Portuguese interface. No account, no telemetry; your key and your videos stay on your computer.
 
 ## Install
@@ -41,13 +41,7 @@ You can check a download against `SHA256SUMS.txt` from the same release.
 
 ### Docker & server mode
 
-BakaSub also runs headless via [`src/server/`](./src/server/) (Fastify HTTP + SSE serving the same React UI without Electron) and ships as a `linux/amd64` image with `ffmpeg` and `mkvtoolnix` pre-installed (it never downloads them):
-
-- **Volumes:** mount `/data` on **local disk** (never NFS/SMB, because SQLite WAL requires POSIX locking), `/config` as a separate volume, and your media folders (e.g. `/media`), writable, since outputs are saved next to each video: every folder you mount appears in the web UI under the same path.
-- **No required environment:** on first boot the server generates the vault master key in `/config/master_key` (back it up). On first access the web UI asks for the one-time setup code printed in the container log (`docker logs bakasub`) and how to sign in: a user name and password (optionally not asked on the local network) or no sign-in. The choice lives in `/config/auth.json` and can be changed in **Settings → Keys**.
-- **Hardened by default:** the example compose publishes the port on `127.0.0.1` only (use a reverse proxy with HTTPS for remote access, and set `BAKASUB_TRUST_PROXY`) and runs read-only, without capabilities and with `no-new-privileges`.
-- **Auth & dashboard API:** web UI routes use an `HttpOnly` session cookie (`bakasub_session`), while `/api/v1/{health,stats,jobs}` accepts a read-only `bsk_…` key generated in **Settings → Keys** (for integrations such as [Homepage](https://gethomepage.dev) `customapi`). See [`docs/docker.md`](./docs/docker.md), [`docs/server.md`](./docs/server.md) and [`docs/api.md`](./docs/api.md).
-- **From source:** `npm run build:web && npm run build:server`, then `npm run start:server -- --root ./local` (`./local/{data,config,media,output}`).
+The image runs the same app headless, with a web UI. Mount `/data` and `/config` as separate volumes on local disk (not NFS/SMB) and your media folders, writable. Start it, open the web UI and enter the setup code from `docker logs bakasub`. Volumes, permissions, remote access and the Homepage integration are in the [Docker guide](./docs/docker.md). How the server works is in [`docs/server.md`](./docs/server.md); the dashboard API is in [`docs/api.md`](./docs/api.md).
 
 ## Getting started
 
@@ -74,7 +68,7 @@ None of them left a line in English or put a line out of place. Nine other model
 
 ## Good to know
 
-- **Cost and privacy.** You pay OpenRouter directly for what you translate. The subtitle text, your notes and the glossary are sent to OpenRouter. If you add a TMDB key, TMDB receives the title from the file name, or the one you type, and, for series, the season and episode. If you add an OpenSubtitles key and search there, it receives the title, season and episode and a fingerprint of the video file. If you enable Jellyfin, Bazarr, Sonarr, or Radarr, BakaSub only talks to the servers you configured from its backend (API keys stay encrypted and never reach the browser; Sonarr/Radarr artwork is proxied and cached locally), sending only library queries, path updates, or single-item disk-scan/rescan requests (never triggering subtitle downloads in Bazarr). Nothing is sent without an action of yours, and nothing goes to the author. Details in the [user guide](./docs/user-guide.md#privacy-what-leaves-your-computer).
+- **Cost and privacy.** You pay OpenRouter directly for what you translate. The subtitle text, your notes and the glossary are sent to OpenRouter. If you add a TMDB key, TMDB receives the title from the file name, or the one you type, and, for series, the season and episode. If you add an OpenSubtitles key and search there, it receives the title, season and episode, a partial hash of the video file (its size and its first and last 64 KiB) and, if you signed in, your credentials. The video is never uploaded. If you enable Jellyfin, Bazarr, Sonarr, or Radarr, BakaSub only talks to the servers you configured from its backend (API keys stay encrypted and never reach the browser; Sonarr/Radarr artwork is proxied and cached locally), sending only library queries, path updates, or single-item disk-scan/rescan requests (never triggering subtitle downloads in Bazarr). BakaSub also contacts GitHub to check for app updates and to read the download list for mkvtoolnix and ffmpeg, which are downloaded from their publishers' sites only if you confirm. Apart from that, nothing is sent without an action of yours, and nothing goes to the author. Details in the [user guide](./docs/user-guide.md#privacy-what-leaves-your-computer).
 - **Your data** stays in your user data folder. Updating or uninstalling the app does not delete it. Development versions (`npm run dev`) use a separate folder, so they never touch the installed app's data:
 
   |         | Installed           | Development             |
@@ -89,9 +83,9 @@ None of them left a line in English or put a line out of place. Nine other model
 
 ## Documentation
 
-- **Using the app**: [User guide](./docs/user-guide.md) · [Reporting a problem](./docs/reporting-issues.md)
+- **Using the app**: [User guide](./docs/user-guide.md) · [Docker](./docs/docker.md) · [Read-only API](./docs/api.md) · [Reporting a problem](./docs/reporting-issues.md)
 - **Contributing**: [CONTRIBUTING.md](./CONTRIBUTING.md) · [Development](./docs/development.md) · [Architecture](./docs/architecture.md)
-- **Internals** (English): [IPC](./docs/ipc.md) · [Docker](./docs/docker.md) · [Headless server](./docs/server.md) · [Read-only API](./docs/api.md) · [Sidecars](./docs/sidecars.md) · [Database](./docs/database.md) · [Subtitle parsing](./docs/parsing.md) · [Translation cache](./docs/job-memory.md) · [LLM translation](./docs/llm.md) · [Jobs](./docs/jobs.md) · [Preflight](./docs/preflight.md) · [Rate limits](./docs/rate-limits.md) · [Presets](./docs/presets.md) · [Media context](./docs/media-context.md) · [External subtitles](./docs/subtitle-sources.md) · [Integrations](./docs/integrations.md) · [Logging](./docs/logging.md) · [Renderer](./docs/renderer.md) · [Brand tokens](./docs/brand-tokens.md) · [UI and writing guidelines](./docs/ui-guidelines.md) · [Website](./docs/site.md) · [Build and release](./docs/release.md)
+- **Internals**: [IPC](./docs/ipc.md) · [Headless server](./docs/server.md) · [Sidecars](./docs/sidecars.md) · [Database](./docs/database.md) · [Subtitle parsing](./docs/parsing.md) · [Translation cache](./docs/job-memory.md) · [LLM translation](./docs/llm.md) · [Jobs](./docs/jobs.md) · [Preflight](./docs/preflight.md) · [Rate limits](./docs/rate-limits.md) · [Presets](./docs/presets.md) · [Media context](./docs/media-context.md) · [External subtitles](./docs/subtitle-sources.md) · [Integrations](./docs/integrations.md) · [Logging](./docs/logging.md) · [Notifications](./docs/notifications.md) · [Renderer](./docs/renderer.md) · [Brand tokens](./docs/brand-tokens.md) · [UI and writing guidelines](./docs/ui-guidelines.md) · [Website](./docs/site.md) · [Build and release](./docs/release.md)
 
 ## Support and contributing
 

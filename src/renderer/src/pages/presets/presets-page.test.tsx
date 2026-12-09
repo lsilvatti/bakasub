@@ -165,6 +165,7 @@ describe('Presets', () => {
       'true'
     )
     await userEvent.click(screen.getByRole('radio', { name: 'Livre' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Avançado' }))
     const field = screen.getByLabelText('Temperatura (número)') as HTMLInputElement
     expect(field.value).toBe('0,8')
     await userEvent.click(screen.getByRole('radio', { name: 'Fiel' }))
@@ -406,7 +407,7 @@ describe('Presets', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add entry' }))
     await userEvent.type(screen.getByLabelText('Term 1'), 'Frieren')
 
-    const nav = screen.getByRole('navigation', { name: 'Main' })
+    const nav = screen.getByRole('navigation', { name: 'Navigation' })
     await userEvent.click(within(nav).getByRole('link', { name: /Queue/ }))
     expect(screen.queryByLabelText('Name')).toBeNull()
     await userEvent.click(within(nav).getByRole('link', { name: 'Presets' }))

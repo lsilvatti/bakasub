@@ -25,7 +25,7 @@ The container image is built by [`Dockerfile`](../Dockerfile) (`debian:forky-sli
 
 ## Manifests
 
-Fetched by `ManifestClient` from `manifests/sidecar.json` in this repository, through `https://raw.githubusercontent.com/lsilvatti/bakasub/main/manifests` (`src/main/config/remote.ts`; the repo must stay public), 10 s timeout, validated with Zod (`manifest.schema.ts`). The old `bakasub-manifests` repository and `version.json` are gone: app updates now go through GitHub Releases (see [`release.md`](./release.md)).
+Fetched by `ManifestClient` from `manifests/sidecar.json` in this repository, through `https://raw.githubusercontent.com/lsilvatti/bakasub/main/manifests` (`src/main/config/remote.ts`; the repo must stay public), 10 s timeout, validated with Zod (`manifest.schema.ts`). App updates go through GitHub Releases (see [`release.md`](./release.md)).
 
 - `sidecar.json`: `tools[]` with `name`, `version`, `executableName` and `artifacts[platform][arch] = { url (https), sha256, archiveType: zip|7z|appimage, binaryRelativePath }`.
 - Last valid manifest is cached in `userData/cache/manifests/`. The cache is used **only when the network fails**; an invalid remote manifest raises `INVALID_MANIFEST` instead of silently falling back.

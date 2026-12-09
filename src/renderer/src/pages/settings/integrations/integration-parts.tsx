@@ -304,7 +304,7 @@ export function AttemptFailedNotice({
   const reasonKey = shortAttemptReasonKey(attempt.error)
   const reason = reasonKey
     ? t(`settings.integrations.refresh.reasons.${reasonKey}`)
-    : (attempt.error ?? 'INTERNAL')
+    : t('settings.integrations.refresh.reasons.unknown')
   return (
     <span role="alert" className="flex items-start gap-1.5 text-[13px] text-warning">
       <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />

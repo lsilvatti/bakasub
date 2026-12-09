@@ -28,7 +28,7 @@ Wiring lives in `src/main/index.ts`: the job module's `emit` forwards each event
 
 ## Click → navigation
 
-The click restores/shows/focuses the main window (recreating it on macOS when every window was closed) and sends the `app:navigate` event (`NavigationTarget`) to it, after `did-finish-load` when the window is new or still loading. The renderer (`app/navigation-events.ts`, mounted in `EventBridge`) maps the target:
+The click restores/shows/focuses the main window and sends the `app:navigate` event (`NavigationTarget`) to it, after `did-finish-load` when the window is new or still loading. The renderer (`app/navigation-events.ts`, mounted in `EventBridge`) maps the target:
 
 | Target                               | Route                                                                                                             |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
@@ -42,6 +42,5 @@ Live `Notification` objects are kept in a set until `click`/`close`/`failed`: ot
 
 - **Windows**: toasts require the AppUserModelId to match the installed shortcut. `electronApp.setAppUserModelId('com.bakasub.app')` runs at `ready` and equals `appId` in `electron-builder.yml` (in dev the toolkit uses `process.execPath`). The toast shows the app icon.
 - **Linux**: goes through the desktop's notification server (libnotify/D-Bus); the payload carries `resources/icon.png`. Whether the click is delivered depends on the server (GNOME, KDE and most others support the default action).
-- **macOS**: the app icon is used; the user may have to allow notifications in System Settings on first use.
 
 Out of scope: action buttons, custom sounds, an in-app notification center, tray badges.

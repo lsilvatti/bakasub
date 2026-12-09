@@ -118,10 +118,16 @@ describe('JobDetail translation setup', () => {
     'interrupted'
   ]
 
-  it.each(statuses)('shows the frozen model, preset and languages while %s', (status) => {
+  /** The setup sits under the collapsed "Details" toggle: open it, then return the setup. */
+  const openSetup = async (): Promise<HTMLElement> => {
+    await userEvent.click(screen.getByRole('button', { name: 'Details' }))
+    return screen.getByLabelText('Translation setup')
+  }
+
+  it.each(statuses)('shows the frozen model, preset and languages while %s', async (status) => {
     state.job = job(status)
     render(<JobDetail id="j1" />)
-    const dl = screen.getByLabelText('Translation setup')
+    const dl = await openSetup()
     const q = within(dl)
     expect(q.getByText('Google: Gemini 2.5 Flash')).toBeTruthy()
     expect(q.getByText('google/gemini-2.5-flash')).toBeTruthy()
@@ -130,7 +136,7 @@ describe('JobDetail translation setup', () => {
     expect(q.queryByText('Not recorded')).toBeNull()
   })
 
-  it('names built-in presets in the app language and shows ids the catalog lacks', () => {
+  it('names built-in presets in the app language and shows ids the catalog lacks', async () => {
     state.job = job('completed', {
       translation: {
         model: 'acme/retired-model',
@@ -139,26 +145,24 @@ describe('JobDetail translation setup', () => {
       }
     })
     render(<JobDetail id="j1" />)
-    const q = within(screen.getByLabelText('Translation setup'))
+    const q = within(await openSetup())
     expect(q.getByText('acme/retired-model')).toBeTruthy()
     expect(q.getByText('Anime')).toBeTruthy()
     expect(q.getByText('Detected automatically → English')).toBeTruthy()
   })
 
-  it('opens a job created before the setup was recorded and says so', () => {
+  it('opens a job created before the setup was recorded and says so', async () => {
     state.job = job('completed', { translation: {} })
     render(<JobDetail id="j1" />)
-    const q = within(screen.getByLabelText('Translation setup'))
+    const q = within(await openSetup())
     // Model, preset and target language.
     expect(q.getAllByText('Not recorded')).toHaveLength(3)
   })
 
-  it('treats a DTO without the summary as not recorded', () => {
+  it('treats a DTO without the summary as not recorded', async () => {
     state.job = job('failed', { translation: undefined })
     render(<JobDetail id="j1" />)
-    expect(
-      within(screen.getByLabelText('Translation setup')).getAllByText('Not recorded')
-    ).toHaveLength(3)
+    expect(within(await openSetup()).getAllByText('Not recorded')).toHaveLength(3)
   })
 
   it('is absent from jobs that do not translate', () => {
@@ -208,12 +212,16 @@ describe('JobDetail header', () => {
 })
 
 describe('JobDetail details', () => {
-  it('folds the setup under "Details" instead of repeating it in the header', () => {
+  it('folds the setup under "Details" instead of repeating it in the header', async () => {
     state.job = job('completed')
     render(<JobDetail id="j1" />)
-    const details = screen.getByText('Details').closest('details')!
-    expect(details.open).toBe(false)
-    expect(details.contains(screen.getByLabelText('Translation setup'))).toBe(true)
+    const toggle = screen.getByRole('button', { name: 'Details' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByLabelText('Translation setup')).toBeNull()
+
+    await userEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByLabelText('Translation setup')).toBeTruthy()
   })
 
   it('is absent from jobs that do not translate', () => {

@@ -78,7 +78,7 @@ function LineList({
                   <span className="ml-auto">{t('coverage.omitted')}</span>
                 ) : null}
               </span>
-              <code className="truncate font-mono text-foreground/90">{e.excerpt}</code>
+              <code className="data truncate text-foreground/90">{e.excerpt}</code>
             </li>
           ))}
         </ul>

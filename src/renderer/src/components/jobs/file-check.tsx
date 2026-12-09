@@ -11,7 +11,6 @@ import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
 import { useInspectSubtitle } from '@renderer/data/media'
 import { errorMessage } from '@renderer/i18n/error-message'
-import { formatDecimal } from '@renderer/lib/format'
 import { cn } from '@renderer/lib/utils'
 
 const CONFIDENCE_TONE = {
@@ -29,13 +28,11 @@ const SEVERITY_STYLE: Record<DiagnosticSeverity, { icon: typeof Info; className:
 
 /** Detected encoding with its confidence; a low or medium one gets a visible warning. */
 export function EncodingIndicator({ encoding }: { encoding: DetectedEncoding }): React.JSX.Element {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const name = encoding.name.toUpperCase()
-  const score =
-    encoding.score === null ? '' : formatDecimal(encoding.score, i18n.language, { digits: 2 })
   const warn =
     encoding.confidence === 'low'
-      ? t('fileCheck.lowWarn', { name, score })
+      ? t('fileCheck.lowWarn', { name })
       : encoding.confidence === 'medium'
         ? t('fileCheck.medWarn', { name })
         : null

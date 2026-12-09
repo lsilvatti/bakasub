@@ -8,7 +8,7 @@ Source of truth: [`src/shared/ipc-contract.ts`](../src/shared/ipc-contract.ts). 
 
 ## Operations and transports
 
-The logic behind each channel lives in an **operation** (`src/main/operations/`), not in the IPC layer. IPC is one thin adapter over them; the HTTP server of the Docker version will be another.
+The logic behind each channel lives in an **operation** (`src/main/operations/`), not in the IPC layer. IPC is one thin adapter over them; the HTTP server of the Docker version is another.
 
 ```
 src/main/operations/
@@ -162,4 +162,4 @@ Rules the UI can rely on:
 - `app:install-update` with running jobs: `UPDATE_JOBS_ACTIVE` unless `confirmJobs: true`. With confirmation the Main aborts jobs (marked `interrupted`; they stay so after the restart until the user retries them, while queued jobs start on the next boot), disposes sidecars/Job Memory/DB through the `ShutdownCoordinator`, then installs and relaunches.
 - A silent automatic check runs once per session, `AUTO_CHECK_DELAY_MS` (3 s) after it is armed, when `updates.autoCheck` (default `true`) is on. It only emits `app:update-state`; it never downloads.
 - Onboarding gate (`scheduleAutoCheck`): the Main evaluates the shared rule `isOnboarded` (`src/shared/onboarding.ts`: API key + `translation.defaultModel` + `translation.defaultTargetLang`, the same one the router guard uses) at boot. Already onboarded: armed at boot. Otherwise nothing is checked while `/welcome` is open, not even once the key is saved (the defaults are confirmed last, and a tools screen may follow them); the wizard's "Start translating" sends `app:onboarding-finished` (`{ acknowledged: true }`, idempotent), which re-evaluates the rule and arms the check. A rule read failure defers instead of checking. `app:check-update` (Settings → About) is never gated.
-- `AppUpdateInfo` (from `app:check-update`) keeps its old fields (`current`, `latest`, `updateAvailable`, `publishedAt`, `offline`) and adds optional `notes`, `size`, `state`, `fallbackUrl`, `error`.
+- `AppUpdateInfo` (from `app:check-update`) carries `current`, `latest`, `updateAvailable`, `publishedAt`, `offline` and the optional `notes`, `size`, `state`, `fallbackUrl`, `error`.

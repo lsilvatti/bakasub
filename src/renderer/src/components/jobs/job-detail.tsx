@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { Job, JobMemoryMode } from '@shared/ipc-contract'
+import { Disclosure } from '@renderer/components/common/disclosure'
 import { Button } from '@renderer/components/ui/button'
 import { HelpTip } from '@renderer/components/ui/help-tip'
 import { Tooltip } from '@renderer/components/ui/popover'
@@ -215,15 +216,14 @@ export function JobDetail({
       )}
 
       {translates ? (
-        <details className="text-sm text-muted-foreground">
-          <summary className="cursor-pointer">{t('jobs.details')}</summary>
+        <Disclosure summary={t('jobs.details')} className="text-sm text-muted-foreground">
           <div className="mt-3 grid gap-4">
             <JobSetup setup={job.translation ?? {}} />
             {!active && preflight.data ? (
               <PromptSummary prompt={preflight.data.prompt ?? null} />
             ) : null}
           </div>
-        </details>
+        </Disclosure>
       ) : null}
 
       {retryable ? (

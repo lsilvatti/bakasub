@@ -5,7 +5,7 @@
 export const en = {
   'meta.title': 'BakaSub: AI subtitle translator for MKV and MP4',
   'meta.description':
-    'Extract, translate with AI and mux the subtitles of your .mkv and .mp4 videos, from a desktop app, on your own machine.',
+    'Extract, translate with AI and embed subtitles in your .mkv and .mp4 videos, from a desktop app, on your own machine.',
   'nav.home': 'BakaSub home',
   'nav.download': 'Download',
   'nav.docker': 'Docker',
@@ -18,10 +18,10 @@ export const en = {
   'nav.language': 'Language',
   'nav.menuOpen': 'Open menu',
   'nav.menuClose': 'Close menu',
-  'hero.titleStrong': 'Extract, translate with AI and mux',
-  'hero.titleRest': 'the subtitles of your .mkv and .mp4 videos.',
+  'hero.titleStrong': 'Extract, translate with AI and embed',
+  'hero.titleRest': 'subtitles in your .mkv and .mp4 videos.',
   'hero.lead':
-    'A desktop app that runs on your own machine with your OpenRouter key. The video is never uploaded, but the subtitle text goes to OpenRouter.',
+    'Windows and Linux app with your OpenRouter key. Videos stay local; only the subtitle text goes to the AI.',
   'download.windows': 'Download for Windows (.exe)',
   'download.linux': 'Download for Linux (.AppImage)',
   'download.others': 'Other versions',
@@ -54,8 +54,12 @@ export const en = {
   'downloadPage.col.date': 'Date',
   'downloadPage.dockerQuestion': 'Running it on a home server or NAS?',
   'downloadPage.dockerLink': 'Use the Docker version',
-  'downloadPage.unavailable': 'The download list could not be loaded when this page was built.',
+  'downloadPage.unavailable': 'The download list could not be loaded right now.',
   'downloadPage.unavailableLink': 'See the files on GitHub',
+  'downloadPage.note.smartscreen':
+    'Windows SmartScreen may warn that the installer is not code-signed. Check the SHA-256, then choose "More info" → "Run anyway".',
+  'downloadPage.note.appimage':
+    'On Linux, make the AppImage executable first (chmod +x), then run it.',
   'hero.source': 'View source',
   'hero.platforms': 'Windows x64 · Linux x64 · Free and open source',
   'screenshots.title': 'A look inside',
@@ -72,11 +76,11 @@ export const en = {
   'carousel.placeholder': 'Screenshot coming soon.',
   'screenshots.wizard.caption': 'Translation wizard',
   'screenshots.wizard.alt': 'The translation wizard picking a subtitle track from an .mkv file.',
-  'screenshots.cost.caption': 'Cost estimate',
+  'screenshots.cost.caption': 'Cost review',
   'screenshots.cost.alt':
     'Cost review with the estimated cost and how many lines go to the AI or come from the cache.',
   'screenshots.queue.caption': 'Job queue',
-  'screenshots.queue.alt': 'The job queue with translations running, waiting and finished.',
+  'screenshots.queue.alt': 'The job queue with translations running, waiting and done.',
   'screenshots.tmdb.caption': 'TMDB context',
   'screenshots.tmdb.alt':
     'Media context fetched from TMDB, with the backdrop and synopsis of the episode.',
@@ -92,34 +96,34 @@ export const en = {
   'features.lead':
     'Translates .srt, .ass, .ssa and .vtt with any model from OpenRouter, and also handles the video.',
   'features.cost.sample': '$0.042 · 18,240 tokens',
-  'features.cost.title': 'Shows the cost before you pay',
+  'features.cost.title': 'Cost before you pay',
   'features.cost.body':
     'A token count and a price estimate from live OpenRouter pricing, plus a list of what will not be translated.',
   'features.memory.sample': '312 of 412 lines cached',
-  'features.memory.title': 'Remembers what it translated',
+  'features.memory.title': 'Local translation cache',
   'features.memory.body':
     'Translated lines are kept in a local cache. Reprocessing a file, or another one with the same lines, is nearly free.',
   'features.opensubtitles.sample': 'Starlight.Courier.S01E07.srt',
-  'features.opensubtitles.title': 'Works when the video has no subtitle',
+  'features.opensubtitles.title': 'OpenSubtitles search',
   'features.opensubtitles.body':
     'Bring your own subtitle file or search OpenSubtitles from the app, then translate it like any other.',
   'features.tmdb.sample': 'S01E07 · Starlight Courier',
-  'features.tmdb.title': 'Knows what you are watching',
+  'features.tmdb.title': 'Context from TMDB',
   'features.tmdb.body':
     'It reads the file name and can pull the synopsis and episode details from TMDB to improve the translation.',
   'features.presets.sample': 'senpai → senpai',
-  'features.presets.title': 'Keeps your terms consistent',
+  'features.presets.title': 'Presets and glossary',
   'features.presets.body':
     'Presets for Movie, Series, Anime, Documentary or your own, and a glossary for names, honorifics and jargon.',
   'features.batch.sample': 'Season 1 · 12 files',
-  'features.batch.title': 'Works in bulk',
-  'features.batch.body': 'Translate, extract or mux a whole folder or season at once.',
+  'features.batch.title': 'Folders and seasons in batch',
+  'features.batch.body': 'Translate, extract or embed subtitles for a whole folder or season at once.',
   'features.tags.sample': '{\\an8}Wait for me!',
-  'features.tags.title': 'Leaves the formatting alone',
+  'features.tags.title': 'Formatting stays intact',
   'features.tags.body':
     'Only the text goes to the model: timestamps, styles and tags come back exactly where they were.',
   'features.clean.sample': '[DOOR SLAMS] Run! → Run!',
-  'features.clean.title': 'Cleans SRT and WebVTT before translating',
+  'features.clean.title': 'SRT and WebVTT cleanup',
   'features.clean.body':
     'Optional: removes hearing-impaired text, style tags and emoji, so they stay out of the result.',
   'pipeline.title': 'Three steps, one job',
@@ -147,20 +151,22 @@ export const en = {
     'Your key is stored encrypted with the OS keyring when there is one. Settings, cache and logs live in your user data folder.',
   'privacy.sentTitle': 'What does leave your computer',
   'privacy.sent.openrouter':
-    'OpenRouter receives the subtitle text to translate, with neighboring lines as context. It also receives your notes, the preset instructions and glossary, and the TMDB synopsis if you include it. Timestamps and tags are not sent.',
+    'OpenRouter receives subtitle text to translate, nearby lines for context, your notes, preset instructions and glossary, and the TMDB synopsis if included.',
   'privacy.sent.tmdb':
-    'TMDB is contacted only if you add a TMDB key. It receives the title parsed from the file name, or the one you type, and, for series, the season and episode.',
+    'Only with its key, TMDB receives the title from the file name or what you type, plus season and episode for series.',
   'privacy.sent.opensubtitles':
-    'OpenSubtitles is contacted only if you add its key and open its search. It receives the title, season and episode parsed from the file name, plus a fingerprint of the video (its size and a checksum of its first and last 64 KiB). If you signed in, it also receives your account credentials.',
+    'Only on searches with its key, OpenSubtitles receives title, season, episode, a partial video hash, and your credentials if signed in.',
+  'privacy.sent.servers':
+    'Jellyfin, Bazarr, Sonarr and Radarr (if enabled, at your server) receive your API key, library queries and a post-job rescan request.',
   'privacy.sent.github':
-    "GitHub is contacted to check for app updates and to read the download list for mkvtoolnix and ffmpeg. The tools come from their publishers' sites and are checked against the SHA-256 in that list.",
+    "GitHub is contacted for updates and the mkvtoolnix and ffmpeg download list. Both download only if you confirm, from their publishers' sites.",
   'privacy.guideLink': 'Read the full privacy notes in the user guide',
   'otherVersions.title': 'Other versions and Docker',
   'otherVersions.lead':
     'Run BakaSub on a home server or NAS in a Docker container, or pick another desktop package.',
   'otherVersions.dockerTitle': 'Docker server (linux/amd64)',
   'otherVersions.dockerBody':
-    'The same app, opened in the browser. Video tools (ffmpeg and mkvtoolnix) come pre-installed, and a read-only API feeds dashboards like Homepage.',
+    'The same app, opened in the browser. Video tools (ffmpeg and mkvtoolnix) come pre-installed. Optionally, it asks Jellyfin, Bazarr, Sonarr and Radarr to rescan after each job, and a read-only API feeds dashboards like Homepage.',
   'otherVersions.dockerCta': 'Docker & Homepage guide',
   'otherVersions.ghcrCta': 'View image on GHCR',
   'otherVersions.releasesCta': 'All desktop versions',
@@ -174,7 +180,7 @@ export const en = {
     'Run BakaSub in Docker (linux/amd64) with the web UI, local volume mounts, and a read-only API for Homepage.',
   'docker.title': 'BakaSub for Docker',
   'docker.lead':
-    'The BakaSub interface, presets and translation cache, running on your server and opened in the browser.',
+    'The BakaSub interface, presets and translation cache, running on your server and opened in the browser. Optionally, it asks Jellyfin, Bazarr, Sonarr and Radarr to rescan after each job.',
   'docker.ghcrCta': 'View image on GHCR',
   'docker.docsCta': 'Docker documentation',
   'docker.apiDocsCta': 'API documentation',
@@ -200,7 +206,7 @@ export const en = {
   'docker.volumes.data.purpose': 'SQLite database (bakasub.db), logs and translation cache',
   'docker.volumes.data.notes': 'Local disk only (ext4, xfs, btrfs). Never put /data on NFS or SMB.',
   'docker.volumes.config.purpose':
-    'Vault master key (master_key) and sign-in settings (auth.json), generated on first boot',
+    'Master key that encrypts API keys (master_key) and sign-in settings (auth.json), generated on first boot',
   'docker.volumes.config.notes':
     'Use a named volume or folder, kept apart from /data, and back it up.',
   'docker.volumes.media.purpose': 'Source videos and subtitles',
@@ -208,10 +214,11 @@ export const en = {
     'Any folder you mount appears in the file browser under the same path. Must be writable by UID/GID 1000: subtitles are saved next to each video and muxing replaces it.',
   'docker.installTitle': 'Install and run',
   'docker.installLead': 'Docker Compose is recommended. No environment variable is required.',
-  'docker.composeStep1': '1. Save docker-compose.yml with your media and output folders.',
+  'docker.composeStep1':
+    '1. Save docker-compose.yml pointing to your media folder. Outputs are saved next to the videos.',
   'docker.composeStep1Label': 'docker-compose.yml',
   'docker.composeStep2':
-    '2. Start the container and open http://localhost:6565. Choose a user name and password, or "No sign-in".',
+    '2. Start the container, copy the setup code from docker logs bakasub, then open http://localhost:6565 and enter it. Choose a user name and password, or "No sign-in".',
   'docker.composeStep2Label': 'Start the container',
   'docker.composeStep3':
     '3. Back up the master key from /config. Without it, the saved API keys are lost.',
@@ -219,23 +226,25 @@ export const en = {
   'docker.runTitle': 'Or run with docker run',
   'docker.runLabel': 'docker run',
   'docker.proxyNote':
-    'The port only answers on this machine. For other devices, use a reverse proxy with HTTPS: forward Host and X-Forwarded-Proto: https, disable buffering on /api/events and set BAKASUB_TRUST_PROXY.',
+    'The port only answers on this machine. For other devices, use a reverse proxy with HTTPS: forward Host and X-Forwarded-Proto: https, disable buffering on /api/events and set BAKASUB_TRUST_PROXY. Also list your domain in BAKASUB_ALLOWED_HOSTS, or every request gets 403 Host not allowed.',
   'docker.envTitle': 'Optional environment variables',
   'docker.env.colName': 'Variable',
   'docker.env.colDefault': 'Default',
   'docker.env.colDesc': 'What it controls',
   'docker.env.trustProxy':
     'IPs or networks of your reverse proxy, comma-separated. Keeps the sign-in limits and the local network check per visitor.',
+  'docker.env.allowedHosts':
+    'Domain names of your reverse proxy, comma-separated, without scheme or port (bakasub.example.com). Required for a public domain; IPs, localhost and home names (.local, .lan) need nothing.',
   'docker.signInTitle': 'Forgot the password',
   'docker.signInLead':
     'Delete auth.json from /config and restart the container. BakaSub asks how to sign in again, and every browser is signed out.',
   'docker.signInLabel': 'Reset the sign-in',
   'docker.apiTitle': 'Homepage widget & read-only API',
   'docker.apiLead':
-    'Connect dashboards like Homepage using a read-only API key generated in Settings → Keys. The key never exposes file paths, subtitle lines, prompts or saved keys, and cannot start or cancel jobs.',
+    'Connect dashboards like Homepage with a Dashboard API key. It exposes no paths, lines, prompts or keys, and cannot control jobs.',
   'docker.apiStepsTitle': 'Set up in Homepage',
   'docker.apiStep1':
-    '1. Sign in to BakaSub, open Settings → Keys, and generate a read-only API key (bsk_…).',
+    '1. Sign in to BakaSub, open Settings → Keys, and generate a Dashboard API key (bsk_…).',
   'docker.apiStep2': '2. Add the customapi block below to your Homepage services.yaml.',
   'docker.apiStep3': '3. Compact Homepage cards show up to 4 fields. Pick the 4 you want.',
   'docker.apiYamlLabel': 'Homepage services.yaml (customapi)',

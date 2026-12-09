@@ -587,7 +587,7 @@ describe('IntegrationsSection', () => {
     render(<App queryClient={queryClient} router={router} />)
 
     expect(await screen.findByRole('tab', { name: 'Integrations' })).toBeTruthy()
-    expect(await screen.findByText('Mounted server volumes')).toBeTruthy()
+    expect(await screen.findByText('Server folders')).toBeTruthy()
     expect(await screen.findByText('/media/anime')).toBeTruthy()
     expect(screen.getByText('/media/movies')).toBeTruthy()
     expect(await screen.findByText('/data/anime')).toBeTruthy()
@@ -859,10 +859,10 @@ describe('IntegrationsSection — Bazarr sub-tab', () => {
     ).toBeTruthy()
 
     await i18n.changeLanguage('pt-BR')
-    expect(screen.getByText('“Usar legendas embutidas” está desligado na Bazarr')).toBeTruthy()
+    expect(screen.getByText('“Usar legendas embutidas” está desligado no Bazarr')).toBeTruthy()
     expect(
       screen.getByText(
-        'Com essa opção desligada, a Bazarr não vê as legendas que o BakaSub embute no MKV e pode baixar outra.'
+        'Com essa opção desligada, o Bazarr não vê as legendas que o BakaSub embute no MKV e pode baixar outra.'
       )
     ).toBeTruthy()
 
@@ -1044,7 +1044,7 @@ describe('IntegrationsSection — Bazarr sub-tab', () => {
     })
     await openBazarrTab(user)
 
-    expect(await screen.findByText('Mounted server volumes')).toBeTruthy()
+    expect(await screen.findByText('Server folders')).toBeTruthy()
     expect(await screen.findByText('/media/anime')).toBeTruthy()
   })
 })
@@ -1059,9 +1059,9 @@ describe('IntegrationsSection — Sonarr and Radarr sub-tabs', () => {
       rootPath: '/tv',
       mappedTo: '/media/tv',
       unsupportedCode: 'SONARR_UNSUPPORTED_VERSION',
-      unsupportedEn: 'Sonarr must be version 3 or newer (API v3). Update Sonarr and try again.',
+      unsupportedEn: 'Sonarr must be version 3 or newer. Update Sonarr and try again.',
       unsupportedPt:
-        'O Sonarr precisa estar na versão 3 ou superior (API v3). Atualize o Sonarr e tente de novo.',
+        'O Sonarr precisa estar na versão 3 ou superior. Atualize o Sonarr e tente de novo.',
       unreachableCode: 'SONARR_UNREACHABLE',
       unreachableEn: 'Could not reach the Sonarr server. Check the URL and whether it is running.',
       neverText: 'No rescans requested yet.',
@@ -1075,9 +1075,9 @@ describe('IntegrationsSection — Sonarr and Radarr sub-tabs', () => {
       rootPath: '/movies',
       mappedTo: '/media/movies',
       unsupportedCode: 'RADARR_UNSUPPORTED_VERSION',
-      unsupportedEn: 'Radarr must be version 3 or newer (API v3). Update Radarr and try again.',
+      unsupportedEn: 'Radarr must be version 3 or newer. Update Radarr and try again.',
       unsupportedPt:
-        'O Radarr precisa estar na versão 3 ou superior (API v3). Atualize o Radarr e tente de novo.',
+        'O Radarr precisa estar na versão 3 ou superior. Atualize o Radarr e tente de novo.',
       unreachableCode: 'RADARR_UNREACHABLE',
       unreachableEn: 'Could not reach the Radarr server. Check the URL and whether it is running.',
       neverText: 'No rescans requested yet.',
@@ -1365,7 +1365,7 @@ describe('IntegrationsSection — Sonarr and Radarr sub-tabs', () => {
       await openArrTab(user, svc.name)
 
       expect(await screen.findByText(`${svc.name} root folders`)).toBeTruthy()
-      expect(await screen.findByText('Mounted server volumes')).toBeTruthy()
+      expect(await screen.findByText('Server folders')).toBeTruthy()
       expect(await screen.findByText(svc.rootPath)).toBeTruthy()
       expect(await screen.findByText(svc.mappedTo)).toBeTruthy()
       expect(await screen.findByText(svc.neverText)).toBeTruthy()
@@ -1466,8 +1466,8 @@ describe('IntegrationsSection — Sonarr and Radarr sub-tabs', () => {
 
       // Verify pt-BR copy renders cleanly
       await i18n.changeLanguage('pt-BR')
-      expect(screen.getByText('Idiomas-alvo')).toBeTruthy()
-      expect(screen.getByText('Idioma-alvo padrão')).toBeTruthy()
+      expect(screen.getByText('Idiomas de destino')).toBeTruthy()
+      expect(screen.getByText('Idioma de destino padrão')).toBeTruthy()
       expect(screen.getByText('Sobrescrever por tag')).toBeTruthy()
       expect(screen.getByRole('button', { name: 'Adicionar regra' })).toBeTruthy()
     })

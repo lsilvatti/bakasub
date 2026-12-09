@@ -548,8 +548,8 @@ describe('Translate several files', () => {
       expect(await screen.findByRole('heading', { name: 'How to translate' })).toBeTruthy()
       expect(screen.queryByRole('heading', { name: 'Check the titles' })).toBeNull()
       expect(await screen.findByText('Suggested: Japanese animation on TMDB')).toBeTruthy()
-      expect(screen.getByLabelText('Notes for the translator (optional)')).toBeTruthy()
-      await userEvent.type(screen.getByLabelText('Notes for the translator (optional)'), 'Hi')
+      expect(screen.getByLabelText('Notes for the AI (optional)')).toBeTruthy()
+      await userEvent.type(screen.getByLabelText('Notes for the AI (optional)'), 'Hi')
       await next()
 
       await screen.findByRole('heading', { name: 'Output' })

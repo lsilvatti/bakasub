@@ -35,7 +35,7 @@ export function ToolsPanel(): React.JSX.Element {
           <li key={tool.name} className="grid gap-0.5 text-sm">
             <div className="flex items-center gap-2">
               <span className="font-medium">{tool.name}</span>
-              <span className="data text-xs text-muted-foreground tabular-nums">
+              <span className="data text-xs text-muted-foreground">
                 {/* Missing: the version the download would bring, if there is one. */}
                 {tool.installedVersion ?? (tool.required ? tool.requiredVersion : null)}
               </span>
