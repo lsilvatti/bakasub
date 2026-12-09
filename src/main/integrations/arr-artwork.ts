@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { ArtworkCache } from '../media-context/artwork-cache'
+import { ARR_MAX_CONCURRENT, PrioritySemaphore } from './arr-library'
 
 export type ArrArtworkServiceKind = 'sonarr' | 'radarr'
 export type ArrArtworkKind = 'poster' | 'fanart'
@@ -145,13 +146,19 @@ export function arrUrlCacheHash(url: string): string {
  * before any network request is made.
  */
 export class ArrArtworkService {
+  private readonly limiters: Record<ArrArtworkServiceKind, PrioritySemaphore>
+
   constructor(
     private readonly o: {
       cache: Pick<ArtworkCache, 'getOrFetch'>
       sonarr: ArrArtworkSource
       radarr: ArrArtworkSource
+      maxConcurrent?: number
     }
-  ) {}
+  ) {
+    const max = o.maxConcurrent ?? ARR_MAX_CONCURRENT
+    this.limiters = { sonarr: new PrioritySemaphore(max), radarr: new PrioritySemaphore(max) }
+  }
 
   async get(
     service: ArrArtworkServiceKind,
@@ -167,7 +174,11 @@ export class ArrArtworkService {
     const cacheKey = `${service}_${known.urlHash}_${id}_${kind}`
     try {
       return await this.o.cache.getOrFetch(cacheKey, () =>
-        source.fetchArtwork(id, known.candidates, signal)
+        this.limiters[service].run(
+          'normal',
+          () => source.fetchArtwork(id, known.candidates, signal),
+          signal
+        )
       )
     } catch (err) {
       if (err instanceof ArrArtworkNotFoundError) return null

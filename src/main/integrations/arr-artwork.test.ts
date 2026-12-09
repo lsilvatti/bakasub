@@ -471,3 +471,31 @@ describe('ArrArtworkService', () => {
     expect(await artwork.get('radarr', 77, 'poster')).not.toBeNull()
   })
 })
+
+describe('ArrArtworkService concurrency', () => {
+  it('limits concurrent fetchArtwork calls to 4 per service', async () => {
+    const dir = makeCacheDir()
+    const cache = new ArtworkCache({ dir, maxBytes: 10_000_000 })
+    let active = 0
+    let peak = 0
+    const make = (): {
+      getKnownArtwork: (id: number) => Promise<{ urlHash: string; candidates: string[] }>
+      fetchArtwork: () => Promise<{ body: Uint8Array; contentType: string }>
+    } => ({
+      getKnownArtwork: async () => ({ urlHash: 'h', candidates: ['poster.jpg'] }),
+      fetchArtwork: async () => {
+        active++
+        peak = Math.max(peak, active)
+        await new Promise((r) => setTimeout(r, 20))
+        active--
+        return { body: new Uint8Array(10), contentType: 'image/jpeg' }
+      }
+    })
+    const artwork = new ArrArtworkService({ cache, sonarr: make(), radarr: make() })
+    const out = await Promise.all(
+      Array.from({ length: 12 }, (_, i) => artwork.get('sonarr', i + 1, 'poster'))
+    )
+    expect(out.every((r) => r !== null)).toBe(true)
+    expect(peak).toBe(4)
+  })
+})

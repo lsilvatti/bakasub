@@ -1,5 +1,4 @@
-import { mkdir, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
+import { access, mkdir, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { AppError } from '../errors'
 import { ARTWORK_SIZES, type ArtworkSize } from './tmdb-client'
@@ -7,6 +6,13 @@ import { ARTWORK_SIZES, type ArtworkSize } from './tmdb-client'
 const CDN = 'https://image.tmdb.org/t/p'
 export const MAX_ARTWORK_BYTES = 10 * 1024 * 1024
 const FILE = /^[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/
+async function exists(path: string): Promise<boolean> {
+  return access(path).then(
+    () => true,
+    () => false
+  )
+}
+
 const CACHE_KEY = /^[A-Za-z0-9_-]+$/
 const IMAGE_EXTS = ['jpg', 'png', 'webp'] as const
 type ImageExt = (typeof IMAGE_EXTS)[number]
@@ -58,6 +64,11 @@ export function parseArtworkUrl(raw: string): { size: ArtworkSize; file: string 
 export class ArtworkCache {
   private readonly inflight = new Map<string, Promise<{ path: string; contentType: string }>>()
   private readonly fetch: typeof fetch
+  /** Files written but not yet protected by a finished eviction pass. */
+  private readonly protectedNames = new Set<string>()
+  private evictRunning: Promise<void> | null = null
+  private evictQueued = false
+  private skippedProtected = false
 
   constructor(private readonly o: { dir: string; maxBytes: number; fetch?: typeof fetch }) {
     this.fetch = o.fetch ?? globalThis.fetch
@@ -73,7 +84,7 @@ export class ArtworkCache {
     const pending = this.inflight.get(inflightKey)
     if (pending) return pending
     const task = (async () => {
-      if (existsSync(path)) {
+      if (await exists(path)) {
         await this.touchHit(path)
         return { path, contentType }
       }
@@ -103,7 +114,7 @@ export class ArtworkCache {
     const task = (async () => {
       for (const ext of IMAGE_EXTS) {
         const candidate = join(this.o.dir, `${key}.${ext}`)
-        if (existsSync(candidate)) {
+        if (await exists(candidate)) {
           await this.touchHit(candidate)
           return { path: candidate, contentType: MIME_BY_EXT[ext] }
         }
@@ -154,12 +165,46 @@ export class ArtworkCache {
       await rm(partial, { force: true }).catch(() => undefined)
       throw err
     }
-    await this.evict(fileName)
+    this.protectedNames.add(fileName)
+    try {
+      await this.scheduleEvict()
+    } finally {
+      this.protectedNames.delete(fileName)
+      // A pass may have skipped over-budget files only because they were protected: retry once
+      // the last protection is released.
+      if (this.skippedProtected && this.protectedNames.size === 0) {
+        this.skippedProtected = false
+        void this.scheduleEvict()
+      }
+    }
     return path
   }
 
-  /** Deletes least recently used files until the cache fits. Never deletes `keep`. */
-  private async evict(keep: string): Promise<void> {
+  /**
+   * Coalesces eviction: at most one pass runs at a time and any number of requests arriving during
+   * it collapse into a single follow-up pass. Callers resolve once a pass that started after their
+   * write has finished.
+   */
+  private scheduleEvict(): Promise<void> {
+    if (!this.evictRunning) {
+      this.evictRunning = this.runEvictLoop().finally(() => {
+        this.evictRunning = null
+      })
+      return this.evictRunning
+    }
+    this.evictQueued = true
+    return this.evictRunning
+  }
+
+  private async runEvictLoop(): Promise<void> {
+    do {
+      this.evictQueued = false
+      await this.evict().catch(() => undefined)
+    } while (this.evictQueued)
+  }
+
+  /** Deletes least recently used files until the cache fits. Never deletes in-progress writes. */
+  private async evict(): Promise<void> {
     const names = await readdir(this.o.dir).catch(() => [] as string[])
     const stats = await Promise.all(
       names
@@ -174,7 +219,10 @@ export class ArtworkCache {
     let total = files.reduce((sum, f) => sum + f.size, 0)
     for (const f of files.sort((a, b) => a.used - b.used)) {
       if (total <= this.o.maxBytes) break
-      if (f.n === keep) continue
+      if (this.protectedNames.has(f.n)) {
+        this.skippedProtected = true
+        continue
+      }
       await rm(join(this.o.dir, f.n), { force: true })
       total -= f.size
     }
