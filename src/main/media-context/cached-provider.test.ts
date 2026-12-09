@@ -89,4 +89,21 @@ describe('CachedMediaProvider', () => {
     await cached.findByTvdbId(999)
     expect(upstream.findByTvdbId).toHaveBeenCalledTimes(3)
   })
+
+  it('pruneExpired removes entries past the TTL of their kind only', async () => {
+    const repo = new MediaCacheRepository(t.db)
+    await repo.set('tmdb:search:old', [], now - 2 * DAY)
+    await repo.set('tmdb:search:fresh', [], now - DAY / 2)
+    await repo.set('tmdb:movie:1', details, now - 2 * DAY)
+    await repo.set('tmdb:tv:2', details, now - 31 * DAY)
+    // Not a key of this provider: never touched.
+    await repo.set('other:x', 1, now - 365 * DAY)
+    expect(await cached.pruneExpired()).toBe(2)
+    expect(await repo.get('tmdb:search:old')).toBeNull()
+    expect(await repo.get('tmdb:tv:2')).toBeNull()
+    expect(await repo.get('tmdb:search:fresh')).not.toBeNull()
+    expect(await repo.get('tmdb:movie:1')).not.toBeNull()
+    expect(await repo.get('other:x')).not.toBeNull()
+    expect(await cached.pruneExpired()).toBe(0)
+  })
 })

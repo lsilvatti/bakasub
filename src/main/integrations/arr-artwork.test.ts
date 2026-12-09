@@ -404,4 +404,98 @@ describe('ArrArtworkService', () => {
     expect(readdirSync(dir)).toEqual([])
     expect(JSON.stringify(errorLog.mock.calls)).not.toContain(secret)
   })
+
+  it('keeps Radarr artwork known after rescanMovie and after a single-movie getMovie refresh', async () => {
+    const dir = makeCacheDir()
+    const movie = (id: number, withPoster = true): Record<string, unknown> => ({
+      id,
+      title: `Movie ${id}`,
+      path: `/movies/${id}`,
+      images: withPoster ? [{ coverType: 'poster', url: `/MediaCover/${id}/poster.jpg` }] : []
+    })
+    let movie88HasPoster = true
+    const server = await startFakeServer((req, res) => {
+      if (req.url === '/api/v3/movie') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify([movie(77), movie(88)]))
+        return
+      }
+      if (req.url === '/api/v3/movie/88') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify(movie(88, movie88HasPoster)))
+        return
+      }
+      if (req.url === '/api/v3/command' && req.method === 'POST') {
+        res.writeHead(201, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ id: 1 }))
+        return
+      }
+      const match = /^\/api\/v3\/mediacover\/(\d+)\/poster-250\.jpg$/.exec(req.url)
+      if (match) {
+        res.writeHead(200, { 'content-type': 'image/jpeg' })
+        res.end(Buffer.from([0xff, 0xd8, 0xff, Number(match[1])]))
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    servers.push(server)
+
+    const config: IntegrationConfig = { enabled: true, url: server.url, pathMappings: [] }
+    const radarr = new RadarrClient({
+      getConfig: async () => config,
+      getApiKey: async () => 'radarr_rescan_key'
+    })
+    const sonarr = new SonarrClient({
+      getConfig: async () => ({ enabled: false, url: '', pathMappings: [] }),
+      getApiKey: async () => null
+    })
+    const artwork = new ArrArtworkService({
+      cache: new ArtworkCache({ dir, maxBytes: 1024 * 1024 }),
+      sonarr,
+      radarr
+    })
+
+    await radarr.listMovies()
+    await radarr.rescanMovie(77)
+
+    // Rescan must not forget artwork: both the rescanned movie and the others keep serving.
+    expect(await artwork.get('radarr', 77, 'poster')).not.toBeNull()
+    expect(await artwork.get('radarr', 88, 'poster')).not.toBeNull()
+    expect(server.requests.filter((r) => r.url === '/api/v3/movie')).toHaveLength(1)
+
+    // A single-movie refresh updates only that movie's artwork entry.
+    movie88HasPoster = false
+    await radarr.getMovie(88)
+    expect(await artwork.get('radarr', 88, 'poster')).toBeNull()
+    expect(await artwork.get('radarr', 77, 'poster')).not.toBeNull()
+  })
+})
+
+describe('ArrArtworkService concurrency', () => {
+  it('limits concurrent fetchArtwork calls to 4 per service', async () => {
+    const dir = makeCacheDir()
+    const cache = new ArtworkCache({ dir, maxBytes: 10_000_000 })
+    let active = 0
+    let peak = 0
+    const make = (): {
+      getKnownArtwork: (id: number) => Promise<{ urlHash: string; candidates: string[] }>
+      fetchArtwork: () => Promise<{ body: Uint8Array; contentType: string }>
+    } => ({
+      getKnownArtwork: async () => ({ urlHash: 'h', candidates: ['poster.jpg'] }),
+      fetchArtwork: async () => {
+        active++
+        peak = Math.max(peak, active)
+        await new Promise((r) => setTimeout(r, 20))
+        active--
+        return { body: new Uint8Array(10), contentType: 'image/jpeg' }
+      }
+    })
+    const artwork = new ArrArtworkService({ cache, sonarr: make(), radarr: make() })
+    const out = await Promise.all(
+      Array.from({ length: 12 }, (_, i) => artwork.get('sonarr', i + 1, 'poster'))
+    )
+    expect(out.every((r) => r !== null)).toBe(true)
+    expect(peak).toBe(4)
+  })
 })

@@ -39,9 +39,47 @@ describe('BatchRepository', () => {
     expect(await jobs.get('x')).toBeNull()
   })
 
+  it('claimTotalDecision: marca uma vez e preserva as outras opções', async () => {
+    await batches.insertWithJobs({ ...batch, options: { presetId: 'p' } }, [])
+    const claims = await Promise.all([
+      batches.claimTotalDecision('b1'),
+      batches.claimTotalDecision('b1')
+    ])
+    expect(claims.filter(Boolean)).toHaveLength(1)
+    expect(await batches.claimTotalDecision('b1')).toBe(false)
+    expect(await batches.claimTotalDecision('nope')).toBe(false)
+    expect((await batches.get('b1'))!.options).toEqual({ presetId: 'p', totalDecided: true })
+  })
+
   it('delete remove o batch (os jobs são removidos pelo serviço)', async () => {
     await batches.insertWithJobs(batch, [])
     await batches.delete('b1')
     expect(await batches.get('b1')).toBeNull()
+  })
+
+  it('countsMany: contagens de vários lotes numa query; lote vazio fica de fora', async () => {
+    await batches.insertWithJobs(batch, [job('a'), job('b'), job('c')])
+    await batches.insertWithJobs({ ...batch, id: 'b2' }, [job('d')])
+    await batches.insertWithJobs({ ...batch, id: 'b3' }, [job('e')])
+    await jobs.update('b', { status: 'completed' })
+    await jobs.update('d', { status: 'awaiting-confirmation' })
+    const got = await batches.countsMany(['b1', 'b2', 'nope'])
+    expect(Object.fromEntries(got)).toEqual({
+      b1: { queued: 2, completed: 1 },
+      b2: { 'awaiting-confirmation': 1 }
+    })
+    expect((await batches.countsMany([])).size).toBe(0)
+  })
+
+  it('deleteOrphans apaga só lotes sem nenhum job restante', async () => {
+    await batches.insertWithJobs(batch, [job('a'), job('b')])
+    await batches.insertWithJobs({ ...batch, id: 'b2' }, [job('c')])
+    await jobs.deleteMany(['a'])
+    expect(await batches.deleteOrphans()).toEqual([])
+    await jobs.deleteMany(['b'])
+    expect(await batches.deleteOrphans()).toEqual(['b1'])
+    expect(await batches.get('b1')).toBeNull()
+    expect(await batches.get('b2')).not.toBeNull()
+    expect(await batches.deleteOrphans()).toEqual([])
   })
 })

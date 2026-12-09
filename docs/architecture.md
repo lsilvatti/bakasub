@@ -90,7 +90,7 @@ bakasub.db            SQLite (WAL)
 logs/main.log         JSON lines, rotates at 5 MB (5 files kept)
 cache/manifests/      last valid remote manifest (offline fallback)
 cache/artwork/        TMDB artwork (LRU, 200 MB)
-cache/opensubtitles/  subtitles downloaded from OpenSubtitles (<fileId>.srt)
+cache/opensubtitles/  subtitles downloaded from OpenSubtitles (<fileId>.srt), pruned by the periodic maintenance
 cache/jobs/<id>/      per-job work directory
 bin/                  sidecars (+ installed.json)
 ```

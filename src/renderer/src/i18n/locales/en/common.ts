@@ -19,6 +19,7 @@ export const common = {
     needsYou_other: '{{count, number}} need you'
   },
   status: {
+    reconnecting: 'Reconnecting to the server…',
     running_one: '{{count, number}} running',
     running_other: '{{count, number}} running',
     awaiting_one: '{{count, number}} needs confirmation',
@@ -388,9 +389,9 @@ export const common = {
       dynamic: 'Variable price',
       quota: "The free model's daily quota may not be enough for every file.",
       pending_one:
-        '{{count, number}} file still being prepared. It shows up here when its estimate is ready.',
+        '{{count, number}} file still being prepared. It shows up here, and you can confirm, once its estimate is ready.',
       pending_other:
-        '{{count, number}} files still being prepared. They show up here when their estimates are ready.'
+        '{{count, number}} files still being prepared. They show up here, and you can confirm, once their estimates are ready.'
     },
     files: {
       heading: 'Choose the files',
@@ -536,6 +537,8 @@ export const common = {
       confirmAll: 'Translate all',
       generateAll: 'Create subtitles',
       cancelAll: 'Cancel all',
+      retryFailed_one: 'Retry the failed file',
+      retryFailed_other: 'Retry the {{count, number}} failed files',
       openQueue: 'Open in the queue',
       another: 'Translate other files',
       files: 'Files',
@@ -1539,6 +1542,10 @@ export const common = {
     noRoots: 'No server folders are available. Mount a folder as a volume of the container.',
     truncated_one: 'Only the first {{count, number}} item is listed.',
     truncated_other: 'Only the first {{count, number}} items are listed.',
+    filter: 'Filter by name',
+    filterHint: 'Filter by name to search the whole folder.',
+    searching: 'Searching the whole folder…',
+    noMatch: 'No items with “{{query}}” in the name.',
     readOnly: 'This folder is read-only, so BakaSub cannot save next to these files.',
     selectAll: 'Select all files',
     selected_one: '{{count, number}} file selected',
@@ -1745,6 +1752,9 @@ export const common = {
     jobEmpty: 'No log lines for this job. Older lines are removed over time.',
     loading: 'Reading the log…',
     loadFailed: 'Could not read the log.',
+    search: 'Search',
+    searchHint: 'Text, level or area',
+    toEnd: 'Jump to the end',
     details: 'Details',
     count_one: '{{shown, number}} of {{count, number}} line',
     count_other: '{{shown, number}} of {{count, number}} lines'
@@ -1806,6 +1816,7 @@ export const common = {
       clearFilters: 'Clear filters',
       openSettings: 'Settings → Integrations',
       computing: 'Checking…',
+      notComputed: 'Not checked. Refresh to try again.',
       computingFooter: 'Checking coverage: {{done, number}}/{{total, number}}'
     },
     job: {
@@ -1826,7 +1837,6 @@ export const common = {
         title: 'Title',
         year: 'Year',
         originalLang: 'Original language',
-        status: 'Status',
         targetLang: 'Target language',
         coverage: 'Coverage'
       },

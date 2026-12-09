@@ -41,9 +41,11 @@ export const preflightStep: Step = async (ctx) => {
       // `enough: false` is only decided with a known count.
       remaining: estimate.freeQuota!.remaining ?? 0
     })
-  // Só o total do lote usa as chaves; `cacheGroupKey` é `null` com `memory: 'skip'` (sem desconto).
+  // Só o total do lote usa as chaves, e só enquanto o job aguarda confirmação (o `JobManager` as
+  // apaga ao confirmar ou cancelar); `cacheGroupKey` é `null` com `memory: 'skip'` (sem desconto).
   const batched = 'deferConfirmToBatch' in ctx.spec && ctx.spec.deferConfirmToBatch === true
-  const group = batched && !input.retry ? cacheGroupKey(ctx.spec) : null
+  const waits = decision === 'needs-confirmation'
+  const group = batched && waits && !input.retry ? cacheGroupKey(ctx.spec) : null
   ctx.artifacts.preflight = {
     estimate: {
       ...estimate,

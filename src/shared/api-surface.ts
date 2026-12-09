@@ -105,7 +105,8 @@ export function createApiSurface(invoke: Invoke, host: ApiHostParts): BakaSubApi
       jobs: (id) => invoke('batches:jobs', { id }),
       cancel: (id) => invoke('batches:cancel', { id }),
       remove: (id) => invoke('batches:remove', { id }),
-      confirm: (id) => invoke('batches:confirm', { id })
+      confirm: (id) => invoke('batches:confirm', { id }),
+      retryFailed: (id) => invoke('batches:retry-failed', { id })
     },
     jobs: {
       create: (request) => invoke('jobs:create', request),

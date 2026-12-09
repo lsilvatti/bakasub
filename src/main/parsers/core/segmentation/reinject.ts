@@ -84,34 +84,65 @@ function verticalNodes(translated: string, br: Node): Node[] {
   return out
 }
 
-const LETTER = /\p{L}/u
+const LEADING_LETTER = /^\p{L}/u
 
-/** Fronteira `p` com letra dos dois lados (`s[p-1]` e `s[p]`): o override fica dentro da palavra. */
-const insideWord = (s: string, p: number): boolean =>
-  p > 0 && p < s.length && LETTER.test(s[p - 1]) && LETTER.test(s[p])
+/** Grafemas do segmento e o índice UTF-16 em que cada um começa (mais o fim, `value.length`). */
+interface GraphemeMap {
+  readonly parts: readonly string[]
+  readonly indexAt: ReadonlyMap<number, number>
+}
+
+function graphemeMap(value: string): GraphemeMap {
+  const parts = graphemes(value)
+  const indexAt = new Map<number, number>()
+  let offset = 0
+  parts.forEach((part, i) => {
+    indexAt.set(offset, i)
+    offset += part.length
+  })
+  indexAt.set(offset, parts.length)
+  return { parts, indexAt }
+}
+
+/**
+ * Fronteira `p` de grafema com letra dos dois lados: o override fica dentro da palavra. A letra
+ * de cada lado é o caractere-base do grafema vizinho (NFD: `e` + acento; par substituto: CJK Ext B).
+ */
+function insideWord({ parts, indexAt }: GraphemeMap, p: number): boolean {
+  const i = indexAt.get(p)
+  if (i === undefined || i === 0 || i === parts.length) return false
+  return LEADING_LETTER.test(parts[i - 1]) && LEADING_LETTER.test(parts[i])
+}
 
 /**
  * Posição para o override intra-palavra: a mesma fração do segmento traduzido, ajustada para a
- * fronteira entre letras mais próxima a partir de `min` (mantém a ordem original). Sem nenhuma,
- * fica na posição proporcional.
+ * fronteira de grafema entre letras mais próxima a partir de `min` (mantém a ordem original).
+ * Sem nenhuma, fica na fronteira de grafema mais próxima da posição proporcional, nunca no meio
+ * de um par substituto ou de uma marca combinante. `min` já é uma fronteira (0 ou um `at` anterior).
  */
-function placeInline(s: string, ratio: number, min: number): number {
+function placeInline(s: string, map: GraphemeMap, ratio: number, min: number): number {
   const target = Math.min(s.length, Math.max(min, Math.round(ratio * s.length)))
+  let nearest = -1
   for (let d = 0; d <= s.length; d++) {
-    if (insideWord(s, target + d)) return target + d
-    if (target - d >= min && insideWord(s, target - d)) return target - d
+    if (insideWord(map, target + d)) return target + d
+    if (target - d >= min && insideWord(map, target - d)) return target - d
+    if (nearest < 0) {
+      if (map.indexAt.has(target + d)) nearest = target + d
+      else if (target - d >= min && map.indexAt.has(target - d)) nearest = target - d
+    }
   }
-  return target
+  return nearest < 0 ? s.length : nearest
 }
 
 /** Texto do segmento com os overrides intra-palavra dele reinseridos; nunca perde um override. */
 function withInlineTags(value: string, inline: readonly InlineTag[], segment: number): Node[] {
   const tags = inline.filter((t) => t.segment === segment)
   if (tags.length === 0) return value ? [text(value)] : []
+  const map = graphemeMap(value) // só aqui: sem overrides intra-palavra o Segmenter nem roda
   const out: Node[] = []
   let cursor = 0
   for (const tag of tags) {
-    const at = placeInline(value, tag.ratio, cursor)
+    const at = placeInline(value, map, tag.ratio, cursor)
     if (at > cursor) out.push(text(value.slice(cursor, at)))
     out.push(tag.node)
     cursor = at

@@ -18,6 +18,7 @@ import { AuthConfigError, type AuthUpdate } from './auth-config'
 import { parseCookies, serializeCookie } from './cookies'
 import { createAddressMatcher, isLocalAddress } from './local-address'
 import { rateLimitKey } from './rate-key'
+import type { RevokedSessions } from './revoked-sessions'
 import { timingSafeEqualText } from './secret-compare'
 import { SignedSessions } from './session-token'
 import { setupCodeMatches } from './setup-code'
@@ -115,6 +116,8 @@ export interface AuthOptions {
    */
   setupCode?: string | null
   sessionTtlMs?: number
+  /** Where single-browser sign-outs are kept; omitted = in memory only (lost on restart). */
+  revokedSessions?: RevokedSessions
   loginRateLimit?: { maxAttempts: number; windowMs: number }
   apiRateLimit?: { maxAttempts: number; windowMs: number }
   /** Password checks (scrypt, 32 MiB each) allowed at once across all clients; excess gets 429. */
@@ -127,6 +130,14 @@ export interface AuthTransport {
   /** `BAKASUB_TRUST_PROXY` entries, the same list Fastify uses to set `req.ip`. */
   trustProxy?: readonly string[]
   log?: Pick<ScopedLogger, 'warn'>
+}
+
+/** What the HTTP server keeps from `registerAuth` for its long-lived streams. */
+export interface AuthHandle {
+  /** May this request use the UI right now? Re-checked while an `/api/events` stream is open. */
+  allowed(req: FastifyRequest): boolean
+  /** Called after sessions were revoked (sign-out, sign out everywhere, new credentials). */
+  onRevoke(listener: () => void): void
 }
 
 const failure = (code: IpcError['code'], message: string): IpcResult<never> => ({
@@ -160,28 +171,42 @@ function extractPresentedApiKey(req: FastifyRequest): string | null {
   return null
 }
 
+/** At most one `Origin` scheme warning per window, so a misconfigured proxy does not flood the log. */
+export const ORIGIN_SCHEME_WARN_INTERVAL_MS = 10 * 60 * 1000
+
+const ORIGIN_SCHEME_WARNING = (origin: string, served: string): string =>
+  `Refused Origin ${origin}: this server sees the request as ${served}. If a reverse proxy ` +
+  'terminates HTTPS in front of BakaSub, set BAKASUB_TRUST_PROXY to its IP or Docker network ' +
+  'so the forwarded scheme is believed.'
+
+/** `scheme-mismatch`: same host, but `http` against `https` (typically an untrusted proxy). */
+type OriginCheck = 'ok' | 'forbidden' | 'scheme-mismatch'
+
 /**
  * Same-origin only: the UI is served by this server, and dashboards fetch server-side (no
  * `Origin`). Requests without `Origin` pass; `Origin: null` and other origins do not.
  */
-function checkOrigin(req: FastifyRequest): boolean {
+function checkOrigin(req: FastifyRequest): OriginCheck {
   const rawOrigin = req.headers.origin
-  if (rawOrigin === undefined) return true
+  if (rawOrigin === undefined) return 'ok'
 
   let parsed: URL
   try {
     parsed = new URL(rawOrigin)
   } catch {
-    return false
+    return 'forbidden'
   }
   if (
     (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
     parsed.origin !== rawOrigin
   ) {
-    return false
+    return 'forbidden'
   }
   const host = req.headers.host?.trim()
-  return host ? `${req.protocol}://${host}` === parsed.origin : false
+  if (!host) return 'forbidden'
+  if (`${req.protocol}://${host}` === parsed.origin) return 'ok'
+  const otherScheme = req.protocol === 'https' ? 'http' : 'https'
+  return `${otherScheme}://${host}` === parsed.origin ? 'scheme-mismatch' : 'forbidden'
 }
 
 /**
@@ -221,17 +246,29 @@ export function registerAuth(
   app: FastifyInstance,
   opts: AuthOptions,
   transport: AuthTransport = {}
-): void {
+): AuthHandle {
   const { access } = opts
+  const revokeListeners: Array<() => void> = []
+  const revoked = (): void => {
+    for (const listener of revokeListeners) listener()
+  }
   const trustedProxy = createAddressMatcher(transport.trustProxy)
   let proxyWarned = false
+  const now = opts.now ?? ((): number => Date.now())
+  let originWarnedAt: number | null = null
+  const warnOriginScheme = (req: FastifyRequest): void => {
+    const t = now()
+    if (originWarnedAt !== null && t - originWarnedAt < ORIGIN_SCHEME_WARN_INTERVAL_MS) return
+    originWarnedAt = t
+    transport.log?.warn(ORIGIN_SCHEME_WARNING(String(req.headers.origin), req.protocol))
+  }
   const sessions = new SignedSessions(
     {
       secret: () => access.sessionSecret,
       stamp: () => access.credentialStamp(),
       notBefore: () => access.sessionsNotBefore()
     },
-    { ttlMs: opts.sessionTtlMs, now: opts.now }
+    { ttlMs: opts.sessionTtlMs, now: opts.now, revoked: opts.revokedSessions }
   )
   const loginLimiter = new AuthRateLimiter({
     maxAttempts: opts.loginRateLimit?.maxAttempts ?? 10,
@@ -275,12 +312,18 @@ export function registerAuth(
   const startSession = (req: FastifyRequest, reply: FastifyReply): void =>
     setSessionCookie(req, reply, sessions.issue())
 
-  /** Both names are read, so a session from before HTTPS support keeps working. */
+  /**
+   * Over HTTPS only `__Host-` is read: the plain name can be planted by a sibling subdomain or
+   * a plain-HTTP response on the same host (cookie tossing), so it must not open a session.
+   * Over plain HTTP both are read (a `__Host-` cookie can only have been set over HTTPS).
+   */
   const sessionCookies = (req: FastifyRequest): string[] => {
     const cookies = parseCookies(req.headers.cookie)
-    return [cookies[SECURE_SESSION_COOKIE], cookies[SESSION_COOKIE]].filter(
-      (token): token is string => token !== undefined
-    )
+    const names =
+      req.protocol === 'https' ? [SECURE_SESSION_COOKIE] : [SECURE_SESSION_COOKIE, SESSION_COOKIE]
+    return names
+      .map((name) => cookies[name])
+      .filter((token): token is string => token !== undefined)
   }
 
   /** The renewed cookie of the first valid session presented, when it is past half its life. */
@@ -337,7 +380,9 @@ export function registerAuth(
       .send(failure('RATE_LIMITED', 'Too many authentication attempts'))
 
   app.addHook('onRequest', async (req, reply) => {
-    if (!checkOrigin(req)) {
+    const origin = checkOrigin(req)
+    if (origin !== 'ok') {
+      if (origin === 'scheme-mismatch') warnOriginScheme(req)
       return reply.status(403).send(failure('FORBIDDEN', 'Origin not allowed'))
     }
     if (req.method === 'OPTIONS') {
@@ -487,8 +532,18 @@ export function registerAuth(
     }
   )
 
-  api.post(AUTH_LOGOUT_PATH, { config: { auth: 'public' } }, (req, reply) => {
-    for (const token of sessionCookies(req)) sessions.revoke(token)
+  api.post(AUTH_LOGOUT_PATH, { config: { auth: 'public' } }, async (req, reply) => {
+    // Every name presented is revoked, the plain one too over HTTPS: signing out must not leave
+    // an older session usable over HTTP.
+    const cookies = parseCookies(req.headers.cookie)
+    const tokens = [cookies[SECURE_SESSION_COOKIE], cookies[SESSION_COOKIE]]
+    try {
+      await Promise.all(tokens.map((token) => sessions.revoke(token)))
+    } catch (err) {
+      // Refused in memory already; only a restart before the cookie expires would bring it back.
+      transport.log?.warn(`could not save the sign-out: ${(err as Error).message}`)
+    }
+    revoked()
     setSessionCookie(req, reply, '')
     return reply.status(200).send({ ok: true, data: { authenticated: false } })
   })
@@ -499,6 +554,7 @@ export function registerAuth(
       return reply.status(409).send(failure('INVALID_INPUT', 'Sign-in is not enabled'))
     const now = opts.now?.() ?? Date.now()
     await access.signOutEverywhere(now)
+    revoked()
     // Issued at `now`, not before it: whoever clicked stays signed in.
     startSession(req, reply)
     return reply.status(200).send({ ok: true, data: { authenticated: true } })
@@ -534,8 +590,16 @@ export function registerAuth(
         throw err
       }
       // A new user or password signs every browser out; this one gets a fresh session.
+      revoked()
       if (input.method === 'forms') startSession(req, reply)
       return reply.status(200).send({ ok: true, data: access.settings() })
     }
   )
+
+  return {
+    allowed,
+    onRevoke: (listener) => {
+      revokeListeners.push(listener)
+    }
+  }
 }

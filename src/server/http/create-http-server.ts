@@ -14,9 +14,10 @@ import {
   type IpcError,
   type IpcResult
 } from '../../shared/ipc-contract'
-import { EventStreams } from './event-stream'
+import { EventStreams, type EventStreamLimits } from './event-stream'
 import { createHostPolicy } from './allowed-host'
 import { registerAuth, type AuthOptions } from './auth'
+import { rateLimitKey } from './rate-key'
 import type { ReadRouteRegistry } from './read-route-registry'
 
 export interface HttpServerOptions {
@@ -33,6 +34,10 @@ export interface HttpServerOptions {
   /** Authentication, session cookies, rate limiting, and Origin/CORS policy. */
   auth?: AuthOptions
   heartbeatMs?: number
+  /** Last `/api/events` stream closed: reset per-viewer state such as the log watch count. */
+  onNoStreams?: () => void
+  /** Caps on `/api/events` (`DEFAULT_EVENT_STREAM_LIMITS` for what is not given). */
+  eventStreamLimits?: Partial<EventStreamLimits>
   /**
    * `BAKASUB_TRUST_PROXY`: proxies whose `X-Forwarded-For` sets `req.ip` (rate limiting, local
    * network check). Empty = trust none, `req.ip` is the socket peer, and a forwarding header
@@ -101,7 +106,13 @@ export function createHttpServer(o: HttpServerOptions): FastifyInstance {
   app.setValidatorCompiler(validatorCompiler)
   app.setSerializerCompiler(serializerCompiler)
 
-  const streams = new EventStreams(o.events, o.heartbeatMs)
+  const streams = new EventStreams(
+    o.events,
+    o.heartbeatMs,
+    o.eventStreamLimits,
+    o.log,
+    o.onNoStreams
+  )
   app.addHook('preClose', async () => streams.closeAll())
 
   app.addHook('onResponse', async (req, reply) => {
@@ -135,7 +146,8 @@ export function createHttpServer(o: HttpServerOptions): FastifyInstance {
 
   const api = app.withTypeProvider<ZodTypeProvider>()
 
-  if (o.auth) registerAuth(app, o.auth, { trustProxy: o.trustProxy, log: o.log })
+  const auth = o.auth ? registerAuth(app, o.auth, { trustProxy: o.trustProxy, log: o.log }) : null
+  auth?.onRevoke(() => streams.revalidate())
 
   // Liveness only: the version stays out of anonymous responses (it is on `/api/v1/health`).
   api.get('/healthz', { config: { auth: 'public' } }, () => ({ status: 'ok' as const }))
@@ -149,7 +161,9 @@ export function createHttpServer(o: HttpServerOptions): FastifyInstance {
         return reply
           .status(404)
           .send(failure('INVALID_INPUT', `Unknown operation: ${req.params.channel}`))
-      const result = await runOperation(op, req.body, o.context(req.body), o.log)
+      const result = await runOperation(op, req.body, o.context(req.body), o.log, {
+        maskInternal: true
+      })
       return reply.status(statusFor(result)).send(result)
     }
   )
@@ -158,8 +172,25 @@ export function createHttpServer(o: HttpServerOptions): FastifyInstance {
     '/api/events',
     { schema: { querystring: z.object({ channels: z.string().max(512).optional() }) } },
     (req, reply) => {
+      const client = rateLimitKey(req.ip)
+      const refusal = streams.refusal(client)
+      if (refusal) {
+        o.log.warn(`refused event stream from ${client}: ${refusal} limit reached`)
+        void reply
+          .header('retry-after', '30')
+          .status(refusal === 'global' ? 503 : 429)
+          .send(failure('RATE_LIMITED', 'Too many open event streams'))
+        return
+      }
+      // Headers set by `onRequest` (the renewed session cookie) are on the reply, which
+      // `hijack()` bypasses: hand them to the raw response.
+      const headers = reply.getHeaders()
       reply.hijack()
-      streams.attach(reply.raw, parseChannels(req.query.channels))
+      streams.attach(reply.raw, parseChannels(req.query.channels), {
+        client,
+        headers,
+        allowed: auth ? () => auth.allowed(req) : undefined
+      })
     }
   )
 

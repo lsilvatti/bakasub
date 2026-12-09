@@ -16,6 +16,12 @@ export interface ToolResolver {
   resolve(name: string): Promise<{ path: string; env: Record<string, string> }>
 }
 
+/**
+ * Teto do JSON de `mkvmerge -J`: MKVs com muitas faixas, capítulos e fontes anexadas
+ * passam com folga de 1 MB.
+ */
+export const PROBE_MAX_STDOUT_BYTES = 16 * 1024 * 1024
+
 export interface ToolRunOptions {
   signal?: AbortSignal
   /** 0..1 */
@@ -35,7 +41,17 @@ export class MkvToolnix {
 
   async probe(path: string, signal?: AbortSignal): Promise<MkvInfo> {
     const tool = await this.tools.resolve('mkvmerge')
-    const r = await this.runner.run(tool.path, ['-J', path], { env: tool.env, signal })
+    const r = await this.runner.run(tool.path, ['-J', path], {
+      env: tool.env,
+      signal,
+      maxStdoutBytes: PROBE_MAX_STDOUT_BYTES
+    })
+    if (r.stdoutTruncated) {
+      throw new AppError(
+        'MEDIA_TOOL_FAILED',
+        `mkvmerge: saída de identificação acima de ${PROBE_MAX_STDOUT_BYTES / 1024 / 1024} MB`
+      )
+    }
     let json: { errors?: unknown } | null
     try {
       json = JSON.parse(r.stdout) as { errors?: unknown }

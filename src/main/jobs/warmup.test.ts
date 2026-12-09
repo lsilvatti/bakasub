@@ -161,4 +161,25 @@ describe('warmupLaneShare', () => {
     expect(warmupLaneShare(leader, batch, 4)).toBe(2)
     expect(warmupLaneShare(otherLeader, batch, 4)).toBe(2)
   })
+
+  it('lote grande: seguidores contados por Map, sem recalcular o hash do grupo por job', () => {
+    const { leader, rest } = group(1999)
+    const batch = [leader, ...rest]
+    const started = performance.now()
+    expect(warmupLaneShare(leader, batch, 4)).toBe(4)
+    expect(performance.now() - started).toBeLessThan(2000)
+    // Todos esperam o mesmo líder: 1 + 1999 seguidores, limitado por jobs.concurrency.
+    expect(warmupLaneShare(leader, batch, 3000)).toBe(2000)
+  })
+
+  it('só seguidores do próprio grupo contam, mesmo com a chave repetida em outro grupo', () => {
+    const { leader, rest } = group(2)
+    const otherLeader = row(spec({ source: '/m/B - 01.srt', targetLang: 'es' }), 'running')
+    const otherRest = [2, 3, 4].map((i) =>
+      row(spec({ source: `/m/B - 0${i}.srt`, targetLang: 'es' }))
+    )
+    const batch = [...rest, ...otherRest, leader, otherLeader]
+    expect(warmupLaneShare(leader, batch, 8)).toBe(3)
+    expect(warmupLaneShare(otherLeader, batch, 8)).toBe(4)
+  })
 })

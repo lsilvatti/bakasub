@@ -48,12 +48,26 @@ export interface WaitInfo {
 
 const WINDOW_MS = 60_000
 
+interface QueueEntry {
+  /** Chamado quando a entrada vira a cabeça da fila. */
+  start(): void
+}
+
+/** Lugar na fila: `ready` resolve quando chega a vez; `leave` é idempotente e passa a vez. */
+interface Turn {
+  ready: Promise<void>
+  leave(): void
+}
+
 interface LaneState {
   /** Horários das requisições liberadas na última janela. */
   sent: number[]
   cooldownUntil: number
-  /** Fim da fila de espera: atende na ordem de chegada. */
-  tail: Promise<void>
+  /**
+   * Fila de espera explícita (ordem de chegada). `queue[0]` é quem está com a vez (esperando
+   * janela, cooldown ou vaga em voo); os demais esperam a vez e saem na hora se cancelados.
+   */
+  queue: QueueEntry[]
   inFlight: number
   /** Teto lido da config no último `acquire`. */
   cap: number
@@ -89,7 +103,7 @@ export class RateLimiter {
     const lane = (): LaneState => ({
       sent: [],
       cooldownUntil: 0,
-      tail: Promise.resolve(),
+      queue: [],
       inFlight: 0,
       cap: Infinity,
       limit: null,
@@ -111,11 +125,10 @@ export class RateLimiter {
     o: { signal?: AbortSignal; onWait?: (w: WaitInfo) => void } = {}
   ): Promise<Lease> {
     const s = this.lanes[lane]
-    const prev = s.tail
-    let release!: () => void
-    s.tail = new Promise((r) => (release = r))
+    if (o.signal?.aborted) throw o.signal.reason
+    const turn = this.enqueue(s, o.signal)
     try {
-      await prev
+      await turn.ready
       for (;;) {
         if (o.signal?.aborted) throw o.signal.reason
         const wait = await this.waitFor(lane)
@@ -134,7 +147,47 @@ export class RateLimiter {
         return this.lease(s)
       }
     } finally {
-      release()
+      turn.leave()
+    }
+  }
+
+  /**
+   * Entra na fila da faixa. Enquanto espera a vez, escuta `signal`: se cancelado, sai da fila e
+   * rejeita na hora, sem esperar a cabeça terminar um cooldown de 429 (até 60 s) nem atrasar o
+   * shutdown. Depois de ganhar a vez, o cancelamento fica com o laço de `acquire` (`sleep` e
+   * `slotFreed` já são abortáveis).
+   */
+  private enqueue(s: LaneState, signal?: AbortSignal): Turn {
+    let resolve!: () => void
+    let reject!: (reason: unknown) => void
+    const ready = new Promise<void>((res, rej) => {
+      resolve = res
+      reject = rej
+    })
+    const onAbort = (): void => {
+      const i = s.queue.indexOf(entry)
+      // Só sai por aqui quem ainda não tem a vez (a cabeça desliga este listener em `start`).
+      if (i > 0) s.queue.splice(i, 1)
+      reject(signal?.reason)
+    }
+    const entry: QueueEntry = {
+      start: () => {
+        signal?.removeEventListener('abort', onAbort)
+        resolve()
+      }
+    }
+    s.queue.push(entry)
+    if (s.queue.length === 1) entry.start()
+    else signal?.addEventListener('abort', onAbort, { once: true })
+    return {
+      ready,
+      leave: () => {
+        signal?.removeEventListener('abort', onAbort)
+        const i = s.queue.indexOf(entry)
+        if (i < 0) return
+        s.queue.splice(i, 1)
+        if (i === 0) s.queue[0]?.start()
+      }
     }
   }
 

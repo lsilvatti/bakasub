@@ -17,6 +17,8 @@ export interface ModelListOptions {
    */
   priceMin: number | null
   priceMax: number | null
+  /** Text search over name and id; every word must match (case- and accent-insensitive). */
+  query?: string
 }
 
 export const defaultModelListOptions: ModelListOptions = {
@@ -31,6 +33,27 @@ export const defaultModelListOptions: ModelListOptions = {
 }
 
 export const familyOf = (id: string): string => id.split('/')[0] ?? id
+
+/** Lower-case, accent-free form used by the text search. */
+const fold = (text: string): string =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+
+/** Search words of `query`; empty when the query is blank. */
+export const queryTerms = (query: string | undefined): string[] =>
+  query ? fold(query).split(/\s+/).filter(Boolean) : []
+
+/**
+ * Plain substring match, so the result keeps the list order (no fuzzy ranking reshuffling rows as
+ * the person types): every term must appear in the model's name or id.
+ */
+export function matchesModelQuery(m: ModelSummary, terms: readonly string[]): boolean {
+  if (terms.length === 0) return true
+  const haystack = fold(`${m.name} ${m.id}`)
+  return terms.every((t) => haystack.includes(t))
+}
 
 const isFree = (m: ModelSummary): boolean =>
   m.id.endsWith(':free') ||
@@ -54,8 +77,10 @@ export function filterAndSortModels(
   favorites: readonly string[]
 ): ModelSummary[] {
   const fav = new Set(favorites)
+  const terms = queryTerms(o.query)
   const shown = models.filter(
     (m) =>
+      matchesModelQuery(m, terms) &&
       (!o.favoritesOnly || fav.has(m.id)) &&
       (o.family === null || familyOf(m.id) === o.family) &&
       (!o.freeOnly || isFree(m)) &&

@@ -26,14 +26,26 @@ const series: Preset = {
   createdAt: null
 }
 
-function setup(uiLanguage: 'en' | 'pt-BR' = 'en'): {
+const custom = (id: string, name: string, prompt: string): Preset => ({
+  ...series,
+  id,
+  builtin: false,
+  name,
+  prompt,
+  createdAt: '2026-11-19T00:00:00.000Z'
+})
+
+function setup(
+  uiLanguage: 'en' | 'pt-BR' = 'en',
+  initial: Preset[] = [series]
+): {
   create: ReturnType<typeof vi.fn>
   duplicate: ReturnType<typeof vi.fn>
   remove: ReturnType<typeof vi.fn>
   exp: ReturnType<typeof vi.fn>
   imp: ReturnType<typeof vi.fn>
 } {
-  let presets: Preset[] = [series]
+  let presets: Preset[] = initial
   const create = vi.fn(async (input: PresetInput) => {
     const p: Preset = {
       ...input,
@@ -357,5 +369,56 @@ describe('Presets', () => {
     const name = list.querySelector('li button span') as HTMLElement
     expect(name.className).toContain('truncate')
     expect(name.closest('li')?.className).toContain('min-w-0')
+  })
+
+  it('switching presets keeps unsaved edits, marks them in the list and discards on request', async () => {
+    setup('en', [series, custom('c1', 'Mine A', 'Old A'), custom('c2', 'Mine B', 'Old B')])
+    await userEvent.click(await screen.findByRole('button', { name: /^Mine A/ }))
+    const prompt = screen.getByLabelText('Style instructions')
+    await userEvent.clear(prompt)
+    await userEvent.type(prompt, 'New A')
+    expect(screen.getByRole('button', { name: /^Mine A.*Unsaved changes/ })).toBeTruthy()
+
+    await userEvent.click(screen.getByRole('button', { name: /^Mine B/ }))
+    expect((screen.getByLabelText('Style instructions') as HTMLTextAreaElement).value).toBe('Old B')
+    await userEvent.click(screen.getByRole('button', { name: /^Mine A.*Unsaved changes/ }))
+    expect((screen.getByLabelText('Style instructions') as HTMLTextAreaElement).value).toBe('New A')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Discard changes' }))
+    expect((screen.getByLabelText('Style instructions') as HTMLTextAreaElement).value).toBe('Old A')
+    expect(screen.queryByText('Unsaved changes')).toBeNull()
+  })
+
+  it('editing back to the saved values leaves no draft behind', async () => {
+    setup('en', [series, custom('c1', 'Mine A', 'Old A')])
+    await userEvent.click(await screen.findByRole('button', { name: /^Mine A/ }))
+    const prompt = screen.getByLabelText('Style instructions')
+    await userEvent.type(prompt, '!')
+    expect(screen.getByRole('button', { name: /^Mine A.*Unsaved changes/ })).toBeTruthy()
+    await userEvent.type(prompt, '{Backspace}')
+    expect(screen.queryByText('Unsaved changes')).toBeNull()
+  })
+
+  it('leaving for the queue and coming back keeps the new preset draft until it is saved', async () => {
+    const { create } = setup()
+    await userEvent.click(await screen.findByRole('button', { name: 'New preset' }))
+    await userEvent.type(screen.getByLabelText('Name'), 'Anime')
+    await userEvent.click(screen.getByRole('button', { name: 'Add entry' }))
+    await userEvent.type(screen.getByLabelText('Term 1'), 'Frieren')
+
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    await userEvent.click(within(nav).getByRole('link', { name: /Queue/ }))
+    expect(screen.queryByLabelText('Name')).toBeNull()
+    await userEvent.click(within(nav).getByRole('link', { name: 'Presets' }))
+
+    expect(((await screen.findByLabelText('Name')) as HTMLInputElement).value).toBe('Anime')
+    expect((screen.getByLabelText('Term 1') as HTMLInputElement).value).toBe('Frieren')
+    expect(screen.getByRole('button', { name: 'New preset, Unsaved changes' })).toBeTruthy()
+
+    await userEvent.type(screen.getByLabelText('Translation 1'), 'Frieren')
+    await userEvent.click(screen.getByRole('button', { name: 'Save preset' }))
+    expect(create).toHaveBeenCalled()
+    expect(await screen.findByRole('button', { name: 'New preset' })).toBeTruthy()
+    expect(screen.queryByText('Unsaved changes')).toBeNull()
   })
 })

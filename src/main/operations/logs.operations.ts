@@ -2,7 +2,7 @@ import { homedir } from 'node:os'
 import { dirname } from 'node:path'
 import { writeFile } from 'node:fs/promises'
 import { z } from 'zod'
-import { readLogTail, readLogsForExport } from '../logging/log-files'
+import { readLogTail, readLogsForExport, streamLogsForExport } from '../logging/log-files'
 import { RateLimiter } from '../logging/log-stream'
 import { redactor } from '../logging/secrets'
 import { dialogText } from '../services/dialog-texts'
@@ -26,6 +26,10 @@ const Level = z.enum(['debug', 'info', 'warn', 'error'])
 
 export function suggestedLogFilename(now = new Date()): string {
   return `bakasub-logs-${now.toISOString().slice(0, 10)}.log`
+}
+
+export function streamLogsText(logs: Pick<LogAccess, 'file' | 'keep'>): AsyncGenerator<string> {
+  return streamLogsForExport(logs.file(), { keep: logs.keep, home: homedir(), redactor })
 }
 
 export async function exportLogsText(logs: Pick<LogAccess, 'file' | 'keep'>): Promise<string> {

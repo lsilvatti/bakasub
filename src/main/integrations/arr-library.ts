@@ -18,6 +18,7 @@ import type {
 } from '../../shared/ipc-contract'
 import { AppError } from '../errors'
 import type { EventBus } from '../events/event-bus'
+import { trackJobTransition } from '../jobs/job-transitions'
 import { logger, type ScopedLogger } from '../logging/logger'
 import { canonicalTag } from '../media/languages'
 import { arrConfigSignature, getEmbeddedSubtitleDetails, resolveArrTargetLang } from './arr-client'
@@ -108,7 +109,10 @@ export class PrioritySemaphore {
   }
 }
 
-function isFatalArrError(err: unknown): boolean {
+/** How long a fatal warmup error (401/403, disabled, unsupported) is replayed by `listSeries`. */
+export const ARR_FATAL_ERROR_HOLD_MS = 30_000
+
+export function isFatalArrError(err: unknown): boolean {
   if (!err || typeof err !== 'object' || !('code' in err)) return false
   const code = String(err.code)
   return (
@@ -389,6 +393,7 @@ export class SonarrLibraryService {
   private generation = 0
   private activeWorkers = 0
   private warmupAbort: AbortController | null = null
+  private fatalError: { error: unknown; sig: string; expiresAt: number } | null = null
   private disposed = false
 
   constructor(private readonly o: SonarrLibraryOptions) {
@@ -453,6 +458,10 @@ export class SonarrLibraryService {
       targetOverride !== undefined ? Promise.resolve(null) : this.o.getDefaultTargetLang()
     ])
     const sig = arrConfigSignature(config)
+    // A fatal coverage error invalidated the cached list: replay it instead of re-enqueueing
+    // the whole library while the credentials are still being rejected.
+    const fatal = this.activeFatalError(sig)
+    if (fatal !== undefined) throw fatal
     const seriesList = await this.httpLimiter.run('high', () => this.o.sonarr.listSeries())
     this.knownSeries = seriesList
     this.knownSeriesSig = sig
@@ -583,6 +592,7 @@ export class SonarrLibraryService {
   invalidateAll(opts?: { emit?: boolean }): void {
     this.generation++
     this.abortWarmup()
+    this.fatalError = null
     this.cache.clear()
     this.inFlight.clear()
     this.knownSeries = []
@@ -720,15 +730,36 @@ export class SonarrLibraryService {
       } catch (err) {
         if (this.disposed || signal.aborted || gen !== this.generation) return
         if (isFatalArrError(err)) {
-          this.abortWarmup()
-          this.pendingVisible = []
-          this.pendingBackground = []
-          this.backgroundHead = 0
-          this.queuedIds.clear()
+          this.handleFatalWarmupError(err, sig)
           return
         }
       }
     }
+  }
+
+  /**
+   * A 401/403 (or disabled/unsupported) while computing coverage means every remaining series
+   * would fail the same way. Stops the loop, drops the cached series list (client + service) and
+   * emits `invalidated` so the renderer refetches and surfaces the error instead of leaving rows
+   * on "pending" forever.
+   */
+  private handleFatalWarmupError(err: unknown, sig: string): void {
+    this.log.warn('sonarr coverage warmup stopped by fatal error', err)
+    const gen = this.generation
+    // In production the client's invalidate listener calls invalidateAll() (which emits).
+    this.o.sonarr.invalidate()
+    if (this.generation === gen) this.invalidateAll()
+    this.fatalError = { error: err, sig, expiresAt: this.now() + ARR_FATAL_ERROR_HOLD_MS }
+  }
+
+  private activeFatalError(sig: string): unknown {
+    const fatal = this.fatalError
+    if (!fatal) return undefined
+    if (fatal.sig !== sig || this.now() >= fatal.expiresAt) {
+      this.fatalError = null
+      return undefined
+    }
+    return fatal.error
   }
 
   private computeAndCacheSeries(
@@ -812,7 +843,7 @@ export class SonarrLibraryService {
 // Radarr Library & Coverage Service
 // ---------------------------------------------------------------------------
 
-export type RadarrLibraryClient = Pick<RadarrClient, 'listMovies' | 'invalidate'>
+export type RadarrLibraryClient = Pick<RadarrClient, 'listMovies' | 'getMovie' | 'invalidate'>
 
 export interface RadarrLibraryOptions extends ArrLibraryCommonOptions {
   radarr: RadarrLibraryClient
@@ -994,11 +1025,6 @@ export class RadarrLibraryService {
     if (!Number.isInteger(input.movieId) || input.movieId <= 0) {
       throw new AppError('INVALID_INPUT', 'Invalid Radarr movie ID')
     }
-    if (input.refresh) {
-      this.o.radarr.invalidate()
-      this.invalidateAll({ emit: false })
-    }
-
     const targetOverride = normalizeTargetLangOverride(input.targetLang)
     const [config, globalDefault] = await Promise.all([
       this.o.getConfig(),
@@ -1006,9 +1032,20 @@ export class RadarrLibraryService {
     ])
     const sig = arrConfigSignature(config)
 
-    const movies = await this.limiter.run('high', () => this.o.radarr.listMovies())
-    this.setKnownMovies(movies)
-    const movie = this.knownMoviesById.get(input.movieId)
+    let movie: RadarrMovie | undefined
+    if (input.refresh) {
+      // Scoped refresh: refetch only this movie and drop only its coverage entry, so the other
+      // movies keep their 6 h coverage cache and the background warmup keeps running.
+      const fresh = await this.limiter.run('high', () => this.o.radarr.getMovie(input.movieId))
+      this.dropMovieCoverage(input.movieId)
+      if (fresh) this.upsertKnownMovie(fresh)
+      else this.removeKnownMovie(input.movieId)
+      movie = fresh ?? undefined
+    } else {
+      const movies = await this.limiter.run('high', () => this.o.radarr.listMovies())
+      this.setKnownMovies(movies)
+      movie = this.knownMoviesById.get(input.movieId)
+    }
     if (!movie) {
       throw new AppError('INVALID_INPUT', `Radarr movie ${input.movieId} not found`)
     }
@@ -1086,6 +1123,29 @@ export class RadarrLibraryService {
   private setKnownMovies(movies: readonly RadarrMovie[]): void {
     this.knownMovies = [...movies]
     this.knownMoviesById = new Map(movies.map((m) => [m.id, m]))
+  }
+
+  private upsertKnownMovie(movie: RadarrMovie): void {
+    const idx = this.knownMovies.findIndex((m) => m.id === movie.id)
+    if (idx === -1) this.knownMovies.push(movie)
+    else this.knownMovies[idx] = movie
+    this.knownMoviesById.set(movie.id, movie)
+  }
+
+  private removeKnownMovie(movieId: number): void {
+    this.knownMovies = this.knownMovies.filter((m) => m.id !== movieId)
+    this.knownMoviesById.delete(movieId)
+  }
+
+  /**
+   * Forgets one movie's coverage without emitting: bumps its item version so an in-flight scan
+   * started before the refresh cannot write stale coverage back, and detaches that scan so the
+   * caller starts a fresh one.
+   */
+  private dropMovieCoverage(movieId: number): void {
+    this.itemVersions.set(movieId, (this.itemVersions.get(movieId) ?? 0) + 1)
+    this.cache.delete(movieId)
+    this.inFlight.delete(movieId)
   }
 
   private ensureWarmupSignal(): AbortSignal {
@@ -1228,6 +1288,8 @@ export class RadarrLibraryService {
     const gen = this.generation
     const itemVersion = this.itemVersions.get(movie.id) ?? 0
 
+    // Self-reference so the finally only clears its own slot (a refresh may detach this scan).
+    const self: { task?: Promise<CachedMovieEntry> } = {}
     const task = (async (): Promise<CachedMovieEntry> => {
       try {
         const scanned = await this.limiter.run(
@@ -1260,9 +1322,10 @@ export class RadarrLibraryService {
         }
         return entry
       } finally {
-        this.inFlight.delete(movie.id)
+        if (this.inFlight.get(movie.id) === self.task) this.inFlight.delete(movie.id)
       }
     })()
+    self.task = task
 
     this.inFlight.set(movie.id, task)
     return task
@@ -1293,9 +1356,7 @@ export function subscribeLibraryJobInvalidation(o: {
   const unsub = o.events.subscribe((event) => {
     if (disposed || event.channel !== 'jobs:progress') return
     const { id, status, restored } = event.payload
-    const prev = lastStatus.get(id)
-    if (prev === status) return
-    lastStatus.set(id, status)
+    if (!trackJobTransition(lastStatus, id, status)) return
     if (restored || !SUCCEEDED_JOB_STATUSES.has(status)) return
 
     chain = chain

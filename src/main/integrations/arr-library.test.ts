@@ -5,6 +5,8 @@ import type { IntegrationConfig } from '../../shared/ipc-contract'
 import { createEventBus } from '../events/event-bus'
 import {
   ARR_COVERAGE_TTL_MS,
+  ARR_FATAL_ERROR_HOLD_MS,
+  isFatalArrError,
   RadarrLibraryService,
   SonarrLibraryService,
   subscribeLibraryJobInvalidation
@@ -640,9 +642,248 @@ describe('SonarrLibraryService', () => {
     })
     expect(list.targetLang).toBe('pt-BR')
   })
+
+  it.each([401, 403])(
+    'stops the coverage worker on %i, drops the cached series list and replays the error',
+    async (status) => {
+      const allSeries = Array.from({ length: 20 }, (_, i) => ({
+        id: i + 1,
+        title: `Show ${i + 1}`,
+        year: 2021,
+        path: `/tv/Show ${i + 1}`
+      }))
+      let episodeCalls = 0
+      const server = await startTrackedArrServer(async (req, res) => {
+        await sleep(2)
+        if (req.url === '/api/v3/series') {
+          res.writeHead(200, { 'content-type': 'application/json' })
+          res.end(JSON.stringify(allSeries))
+          return
+        }
+        if (req.url?.startsWith('/api/v3/episode')) episodeCalls++
+        // The key was revoked after the series list was cached.
+        res.writeHead(status)
+        res.end()
+      })
+      activeServers.push(server)
+
+      let nowMs = 1_000_000
+      const config = makeConfig(server.url)
+      const client = new SonarrClient({
+        getConfig: async () => config,
+        getApiKey: async () => 'revoked_key'
+      })
+      const events = createEventBus()
+      const invalidations: number[][] = []
+      events.subscribe((e) => {
+        if (e.channel === 'library:coverage-updated' && e.payload.invalidated) {
+          invalidations.push(e.payload.ids)
+        }
+      })
+      const service = new SonarrLibraryService({
+        sonarr: client,
+        getConfig: async () => config,
+        hasApiKey: async () => true,
+        getDefaultTargetLang: async () => 'pt-BR',
+        events,
+        readdir: async () => [],
+        now: () => nowMs,
+        log: { warn: () => undefined }
+      })
+      activeServices.push(service)
+      // Same wiring as create-app-core: a client-wide invalidate resets the library service.
+      const unsub = client.onInvalidate((id) => {
+        if (id === undefined) service.invalidateAll()
+      })
+
+      const first = await service.listSeries()
+      expect(first.items).toHaveLength(20)
+      expect(first.items.every((s) => s.coverage.state === 'pending')).toBe(true)
+
+      await waitUntil(() => invalidations.length > 0)
+      expect(invalidations).toEqual([[]])
+      await sleep(30)
+      // The loop stopped instead of walking the whole library.
+      expect(episodeCalls).toBeLessThanOrEqual(4)
+      const seriesRequests = (): number =>
+        server.requests.filter((r) => r.endsWith('/api/v3/series')).length
+      expect(seriesRequests()).toBe(1)
+
+      // The renderer refetches on `invalidated`: it gets the auth error, not a pending list.
+      await expect(service.listSeries()).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+      expect(seriesRequests()).toBe(1)
+      expect(episodeCalls).toBeLessThanOrEqual(4)
+
+      // After the hold, the dropped cache forces a real request to Sonarr again.
+      nowMs += ARR_FATAL_ERROR_HOLD_MS
+      const again = await service.listSeries()
+      expect(again.items).toHaveLength(20)
+      expect(seriesRequests()).toBe(2)
+
+      unsub()
+    }
+  )
+
+  it('clears a held fatal error on an explicit refresh', async () => {
+    let reject = true
+    const server = await startTrackedArrServer(async (req, res) => {
+      if (req.url === '/api/v3/series') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify([{ id: 1, title: 'Show', year: 2021, path: '/tv/Show' }]))
+        return
+      }
+      if (reject) {
+        res.writeHead(401)
+        res.end()
+        return
+      }
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end('[]')
+    })
+    activeServers.push(server)
+
+    const config = makeConfig(server.url)
+    const client = new SonarrClient({
+      getConfig: async () => config,
+      getApiKey: async () => 'key'
+    })
+    const events = createEventBus()
+    let invalidated = 0
+    events.subscribe((e) => {
+      if (e.channel === 'library:coverage-updated' && e.payload.invalidated) invalidated++
+    })
+    // No onInvalidate wiring: the service must invalidate itself.
+    const service = new SonarrLibraryService({
+      sonarr: client,
+      getConfig: async () => config,
+      hasApiKey: async () => true,
+      getDefaultTargetLang: async () => 'pt-BR',
+      events,
+      readdir: async () => [],
+      log: { warn: () => undefined }
+    })
+    activeServices.push(service)
+
+    await service.listSeries()
+    await waitUntil(() => invalidated > 0)
+    await expect(service.listSeries()).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+
+    reject = false
+    const refreshed = await service.listSeries({ refresh: true })
+    expect(refreshed.items).toHaveLength(1)
+    await waitUntil(async () => (await service.listSeries()).pendingCount === 0)
+  })
+})
+
+describe('isFatalArrError', () => {
+  it('treats auth, disabled, unconfigured and unsupported version as fatal', () => {
+    for (const code of ['UNAUTHORIZED', 'DISABLED', 'UNCONFIGURED', 'UNSUPPORTED_VERSION']) {
+      expect(isFatalArrError({ code })).toBe(true)
+    }
+  })
+
+  it('keeps per-series failures non-fatal', () => {
+    for (const code of ['UNREACHABLE', 'TIMEOUT', 'HTTP_404', 'HTTP_500', 'CANCELLED']) {
+      expect(isFatalArrError({ code })).toBe(false)
+    }
+    expect(isFatalArrError(new Error('boom'))).toBe(false)
+    expect(isFatalArrError(null)).toBe(false)
+  })
 })
 
 describe('RadarrLibraryService', () => {
+  it('refreshes one movie detail without clearing other coverage or aborting the warmup', async () => {
+    let akiraFile = 'Akira.mkv'
+    const rawMovie = (id: number, dir: string, file: string): Record<string, unknown> => ({
+      id,
+      title: dir,
+      year: 2000,
+      path: `/movies/${dir}`,
+      hasFile: true,
+      movieFile: { id: id * 10, path: `/movies/${dir}/${file}`, mediaInfo: { subtitles: '' } }
+    })
+    const server = await startTrackedArrServer((req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      if (req.url === '/api/v3/movie') {
+        res.end(
+          JSON.stringify([
+            rawMovie(77, 'Akira', akiraFile),
+            rawMovie(88, 'Spirited', 'Spirited.mkv'),
+            rawMovie(99, 'Slow', 'Slow.mkv')
+          ])
+        )
+        return
+      }
+      if (req.url === '/api/v3/movie/77') {
+        res.end(JSON.stringify(rawMovie(77, 'Akira', akiraFile)))
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    activeServers.push(server)
+
+    const config = makeConfig(server.url)
+    const client = new RadarrClient({
+      getConfig: async () => config,
+      getApiKey: async () => 'radarr_refresh_key'
+    })
+    const invalidateSpy = vi.spyOn(client, 'invalidate')
+
+    let releaseSlow!: () => void
+    const slowGate = new Promise<void>((resolve) => (releaseSlow = resolve))
+    const readdirCalls = new Map<string, number>()
+    const readdir = vi.fn(async (dir: string) => {
+      readdirCalls.set(dir, (readdirCalls.get(dir) ?? 0) + 1)
+      if (dir === '/movies/Akira') return [akiraFile, akiraFile.replace('.mkv', '.pt-BR.srt')]
+      if (dir === '/movies/Spirited') return ['Spirited.mkv']
+      if (dir === '/movies/Slow') {
+        await slowGate
+        return ['Slow.mkv', 'Slow.pt-BR.srt']
+      }
+      return []
+    })
+
+    const service = new RadarrLibraryService({
+      radarr: client,
+      getConfig: async () => config,
+      hasApiKey: async () => true,
+      getDefaultTargetLang: async () => 'pt-BR',
+      readdir
+    })
+    activeServices.push(service)
+
+    await service.listMovies()
+    await waitUntil(() => readdirCalls.has('/movies/Akira') && readdirCalls.has('/movies/Spirited'))
+    await waitUntil(async () => (await service.listMovies()).pendingCount === 1)
+    expect(readdirCalls.get('/movies/Slow')).toBe(1)
+
+    // Radarr reports a new file for Akira; refresh only that movie while Slow is still scanning.
+    akiraFile = 'Akira.v2.mkv'
+    const detail = await service.getMovieDetail({ movieId: 77, refresh: true })
+    expect(detail.movie.filePath).toBe('/movies/Akira/Akira.v2.mkv')
+    expect(detail.coverage).toMatchObject({ state: 'ready', covered: true })
+    expect(invalidateSpy).not.toHaveBeenCalled()
+    expect(server.requests.filter((r) => r === 'GET /api/v3/movie')).toHaveLength(1)
+    expect(server.requests).toContain('GET /api/v3/movie/77')
+
+    // The warmup scan started before the refresh still lands in the cache.
+    releaseSlow()
+    await waitUntil(async () => (await service.listMovies()).pendingCount === 0)
+    expect(readdirCalls.get('/movies/Slow')).toBe(1)
+    expect(readdirCalls.get('/movies/Spirited')).toBe(1)
+    expect(readdirCalls.get('/movies/Akira')).toBe(2)
+
+    // The list cache picked up the refreshed movie and the others kept their coverage.
+    const list = await service.listMovies()
+    expect(list.items.map((m) => [m.id, m.filePath, m.coverage.state])).toEqual([
+      [77, '/movies/Akira/Akira.v2.mkv', 'ready'],
+      [88, '/movies/Spirited/Spirited.mkv', 'ready'],
+      [99, '/movies/Slow/Slow.mkv', 'ready']
+    ])
+    expect(server.requests.filter((r) => r === 'GET /api/v3/movie')).toHaveLength(1)
+  })
+
   it('discovers embedded and external subtitles, ignores forced-only embedded/external, handles missing and EACCES folders', async () => {
     const moviesPayload = [
       {

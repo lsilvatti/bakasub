@@ -7,12 +7,18 @@ import { createEventBus } from '../../main/events/event-bus'
 import { OperationRegistry } from '../../main/operations'
 import { defineOperation } from '../../main/operations/operation'
 import { headlessFilePicker } from '../platform/headless-ports'
-import { AuthRateLimiter, timingSafeEqualText, type AuthAccess } from './auth'
+import {
+  AuthRateLimiter,
+  ORIGIN_SCHEME_WARN_INTERVAL_MS,
+  timingSafeEqualText,
+  type AuthAccess
+} from './auth'
 import { AuthConfigStore } from './auth-config'
 import { memoryAccess } from './auth-test-support'
 import { createHttpServer } from './create-http-server'
 import { isLocalAddress } from './local-address'
 import { rateLimitKey } from './rate-key'
+import { RevokedSessions } from './revoked-sessions'
 import { SignedSessions } from './session-token'
 
 const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
@@ -32,6 +38,7 @@ function buildServer(
     allowedHosts?: string[]
     trustProxy?: string[]
     setupCode?: string | null
+    revokedSessions?: RevokedSessions
   } = {}
 ): FastifyInstance {
   const operations = new OperationRegistry([defineOperation('jobs:list', { handle: () => [] })])
@@ -50,7 +57,8 @@ function buildServer(
       now: opts.now,
       setupCode: opts.setupCode === undefined ? SETUP_CODE : opts.setupCode,
       loginRateLimit: opts.loginRateLimit,
-      maxConcurrentLogins: opts.maxConcurrentLogins
+      maxConcurrentLogins: opts.maxConcurrentLogins,
+      revokedSessions: opts.revokedSessions
     },
     routes: async (app) => {
       app.get('/api/readonly/stats', { config: { auth: 'readonly' } }, () => ({
@@ -549,7 +557,7 @@ describe('HTTP authentication, API keys, rate limit and Origin', () => {
       await app.close()
     })
 
-    it('names the cookie __Host- over HTTPS, reads both names and clears both on sign-out', async () => {
+    it('names the cookie __Host- over HTTPS, refuses the plain name there and clears both on sign-out', async () => {
       const app = buildServer({ trustProxy: ['172.18.0.0/16'] })
       const invoke = (
         cookie: string,
@@ -572,11 +580,19 @@ describe('HTTP authentication, API keys, rate limit and Origin', () => {
       const secureCookie = sessionCookieFrom(secure)
       expect((await invoke(secureCookie)).statusCode).toBe(200)
 
-      // Plain HTTP (no forwarded scheme): the session keeps the plain name, and HTTPS reads it.
+      // Plain HTTP (no forwarded scheme): the session keeps the plain name and works over HTTP,
+      // but over HTTPS only `__Host-` is read (a tossed plain cookie must not open a session).
       const plain = await login(app, {})
       expect(String(plain.headers['set-cookie'])).toMatch(/^bakasub_session=/)
       const plainCookie = sessionCookieFrom(plain)
-      expect((await invoke(plainCookie)).statusCode).toBe(200)
+      expect((await invoke(plainCookie, {})).statusCode).toBe(200)
+      expect((await invoke(plainCookie)).statusCode).toBe(401)
+      // A valid __Host- session still works when a plain cookie is planted next to it.
+      expect((await invoke(`${plainCookie}; ${secureCookie}`)).statusCode).toBe(200)
+      // The secure session's value under the plain name is refused over HTTPS too.
+      const tossed = secureCookie.replace(/^__Host-/, '')
+      expect((await invoke(tossed)).statusCode).toBe(401)
+      expect((await invoke(tossed, {})).statusCode).toBe(200)
 
       // Sign-out over HTTPS revokes both sessions and clears both names.
       const logout = await app.inject({
@@ -592,7 +608,7 @@ describe('HTTP authentication, API keys, rate limit and Origin', () => {
       ])
       expect(cleared.every((c) => /Max-Age=0/.test(c))).toBe(true)
       expect((await invoke(secureCookie)).statusCode).toBe(401)
-      expect((await invoke(plainCookie)).statusCode).toBe(401)
+      expect((await invoke(plainCookie, {})).statusCode).toBe(401)
       await app.close()
     })
 
@@ -606,6 +622,32 @@ describe('HTTP authentication, API keys, rate limit and Origin', () => {
       const trusted = buildServer({ allowedHosts, trustProxy: ['172.18.0.0/16'] })
       expect((await login(trusted, { ...origin, ...HTTPS_HEADERS })).statusCode).toBe(200)
       await trusted.close()
+    })
+
+    it('warns, throttled, when Origin differs from the request only by scheme', async () => {
+      log.warn.mockClear()
+      let t = 1_000_000
+      const app = buildServer({ allowedHosts: ['bakasub.example.com'], now: () => t })
+      const headers = { host: 'bakasub.example.com', origin: 'https://bakasub.example.com' }
+      const schemeWarnings = (): unknown[][] =>
+        log.warn.mock.calls.filter(([m]) => String(m).startsWith('Refused Origin'))
+
+      for (let i = 0; i < 5; i++) expect((await login(app, headers)).statusCode).toBe(403)
+      expect(schemeWarnings()).toHaveLength(1)
+      expect(String(schemeWarnings()[0][0])).toContain('BAKASUB_TRUST_PROXY')
+
+      // A foreign origin is refused without this hint.
+      const evil = { host: 'bakasub.example.com', origin: 'https://evil.example' }
+      expect((await login(app, evil)).statusCode).toBe(403)
+      expect(schemeWarnings()).toHaveLength(1)
+
+      t += ORIGIN_SCHEME_WARN_INTERVAL_MS - 1
+      expect((await login(app, headers)).statusCode).toBe(403)
+      expect(schemeWarnings()).toHaveLength(1)
+      t += 1
+      expect((await login(app, headers)).statusCode).toBe(403)
+      expect(schemeWarnings()).toHaveLength(2)
+      await app.close()
     })
   })
 })
@@ -1142,6 +1184,48 @@ describe('sign out everywhere and sliding sessions', () => {
       expect((await invoke(restarted, mine)).statusCode).toBe(401)
       expect((await invoke(restarted, fresh)).statusCode).toBe(200)
       await restarted.close()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('keeps a single sign-out refused after a restart', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bakasub-auth-'))
+    const authFile = join(dir, 'auth.json')
+    const revokedFile = join(dir, 'revoked-sessions.json')
+    try {
+      let time = 1_000_000
+      const now = (): number => time
+      const { store } = await AuthConfigStore.open(authFile)
+      await store.update({ method: 'forms', required: 'enabled', ...CREDENTIALS })
+      const { store: revoked } = await RevokedSessions.open(revokedFile, time)
+      const app = buildServer({ access: store, now, revokedSessions: revoked })
+      const gone = await signIn(app)
+      const kept = await signIn(app)
+      const logout = await app.inject({
+        method: 'POST',
+        url: '/api/auth/logout',
+        remoteAddress: REMOTE,
+        headers: { cookie: gone }
+      })
+      expect(logout.statusCode).toBe(200)
+      expect((await invoke(app, gone)).statusCode).toBe(401)
+      await app.close()
+
+      // Restart: both files read again, a new server with empty memory.
+      time += 1_000
+      const { store: reopened } = await AuthConfigStore.open(authFile)
+      const { store: reread, unreadable } = await RevokedSessions.open(revokedFile, time)
+      expect(unreadable).toBe(false)
+      const restarted = buildServer({ access: reopened, now, revokedSessions: reread })
+      expect((await invoke(restarted, gone)).statusCode).toBe(401)
+      expect((await invoke(restarted, kept)).statusCode).toBe(200)
+      await restarted.close()
+
+      // Without the file, the same restart would let the signed-out cookie back in.
+      const forgetful = buildServer({ access: reopened, now })
+      expect((await invoke(forgetful, gone)).statusCode).toBe(200)
+      await forgetful.close()
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

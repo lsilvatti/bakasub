@@ -3,7 +3,11 @@ import type { FailedLine } from '../../../shared/ipc-contract'
 import type { LineFailure } from '../../llm/chunk-translator'
 import { TranslationCancelled } from '../../llm/translate-document'
 import { analyzeCoverage, type SubtitleDocument } from '../../parsers'
-import { analyzeTermConsistency, describeVariations } from '../../quality/term-consistency'
+import {
+  analyzeTermConsistency,
+  describeGlossaryDeviations,
+  describeVariations
+} from '../../quality/term-consistency'
 import { fileArtifact } from '../artifacts'
 import { mergeRetriedLines } from '../line-retry'
 import type { Step } from '../step-context'
@@ -74,6 +78,8 @@ export const translateStep: Step = async (ctx) => {
     skipCueIds: new Set(result.failed.map((f) => f.cueId))
   })
   ctx.deps.log?.info(describeVariations(consistency))
+  const glossaryLine = describeGlossaryDeviations(consistency)
+  if (glossaryLine) ctx.deps.log?.info(glossaryLine)
   ctx.artifacts.translate = {
     file: { ...(await fileArtifact(out)), format: id },
     failedLines: describeFailures(doc, result.failed),

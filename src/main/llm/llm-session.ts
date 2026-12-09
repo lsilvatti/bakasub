@@ -80,6 +80,10 @@ export type SessionResponse =
       mode: OutputMode
       /** Caracteres de `delta.reasoning` no stream (0 = nenhum). */
       reasoningChars: number
+      /** Provedor upstream informado no stream; `null` quando ausente. */
+      provider: string | null
+      /** Tokens de prompt servidos do cache do provedor; `null` sem `usage`. */
+      cachedTokens: number | null
     }
   | { type: 'moderated' }
 
@@ -208,7 +212,8 @@ export class LlmSession {
         this.deps.log.info(
           `chat ok model=${this.params.model.id} ids=${ids.length} finish=${res.finishReason} ` +
             `max=${maxTokens} tokens=${res.usage?.promptTokens ?? '?'}/${res.usage?.completionTokens ?? '?'} ` +
-            `reasoning=${res.usage?.reasoningTokens ?? '?'} cost=${res.usage?.cost ?? '?'}`
+            `reasoning=${res.usage?.reasoningTokens ?? '?'} cached=${res.usage?.cachedTokens ?? '?'} ` +
+            `provider=${res.provider ?? '?'} cost=${res.usage?.cost ?? '?'}`
         )
         return {
           type: 'ok',
@@ -218,7 +223,9 @@ export class LlmSession {
           reasoningTokens: res.usage?.reasoningTokens ?? null,
           model: this.params.model.id,
           mode,
-          reasoningChars: res.reasoningChars ?? 0
+          reasoningChars: res.reasoningChars ?? 0,
+          provider: res.provider ?? null,
+          cachedTokens: res.usage?.cachedTokens ?? null
         }
       } catch (err) {
         // Libera antes de qualquer espera: backoff não segura vaga em voo de outras lanes.

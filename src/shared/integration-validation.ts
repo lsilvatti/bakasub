@@ -19,7 +19,7 @@ export interface ParsedMappingPath {
 }
 
 export type MappingPathInvalidReason =
-  'empty' | 'too_long' | 'control_char' | 'not_absolute' | 'traversal'
+  'empty' | 'too_long' | 'control_char' | 'not_absolute' | 'traversal' | 'ambiguous_unc'
 
 export type InspectMappingPathResult =
   { ok: true; parsed: ParsedMappingPath } | { ok: false; reason: MappingPathInvalidReason }
@@ -127,6 +127,10 @@ export function inspectMappingPath(raw: string): InspectMappingPathResult {
       }
     }
   }
+
+  // `//server/share` is neither a valid POSIX root nor a backslash UNC path; collapsing it to
+  // `/server/share` would silently point at a different location.
+  if (/^\/\/[^\\/]/.test(raw)) return { ok: false, reason: 'ambiguous_unc' }
 
   if (raw.startsWith('/')) {
     const segments = parsePathSegments(raw.slice(1))

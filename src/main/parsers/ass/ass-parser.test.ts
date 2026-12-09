@@ -372,6 +372,54 @@ describe('reparo ASS', () => {
     )
     expect(r.applied.map((x) => x.code)).toEqual(['ASS_UNPARSEABLE_EVENT'])
   })
+
+  describe("unparsed: 'drop' preserva a trivia do evento descartado", () => {
+    const OK1 = 'Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Um'
+    const OK2 = 'Dialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,,Dois'
+    const BAD = 'Dialogue: 0,xx,0:00:02.00,Default,,0,0,0,,Ruim'
+    const FONTS = '[Fonts]\nfontname: a.ttf\n!!!!\n\n'
+    const drop = (src: string): string => repairAss(parseAss(src), { unparsed: 'drop' }).text
+
+    it('primeiro evento: mantém [Script Info], [V4+ Styles], [Fonts] e Format:', () => {
+      const head = HEADER.replace('[Events]', `${FONTS}[Events]`)
+      expect(drop(`${head}${BAD}\n${OK1}\n`)).toBe(`${head}${OK1}\n`)
+    })
+    it('primeiro e único evento descartado: o cabeçalho vai para o fim', () => {
+      const src = `${HEADER}Comment: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,c\n${BAD}\n${OK1}\n`
+      const parsed = parseAss(src)
+      // Só o evento ruim; o cabeçalho e o Comment estão no leading dele.
+      const d = { ...parsed, items: parsed.items.slice(0, 1) }
+      expect(repairAss(d, { unparsed: 'drop' }).text).toBe(
+        `${HEADER}Comment: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,c\n`
+      )
+    })
+    it('evento intermediário: Comment: e seção anteriores ficam, sem linha em branco extra', () => {
+      const src = `${HEADER}${OK1}\nComment: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,nota\n; obs\n${BAD}\n${OK2}\n`
+      expect(drop(src)).toBe(
+        `${HEADER}${OK1}\nComment: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,nota\n; obs\n${OK2}\n`
+      )
+    })
+    it('eventos ruins consecutivos acumulam a trivia de todos', () => {
+      const src = `${HEADER}${OK1}\n; a\n${BAD}\n; b\n${BAD}\n${OK2}\n`
+      expect(drop(src)).toBe(`${HEADER}${OK1}\n; a\n; b\n${OK2}\n`)
+    })
+    it('último evento: a trivia vai para o fim do arquivo', () => {
+      expect(drop(`${HEADER}${OK1}\n; fim\n${BAD}\n`)).toBe(`${HEADER}${OK1}\n; fim\n`)
+      expect(drop(`${HEADER}${OK1}\n${BAD}\n\n[Fonts]\n`)).toBe(`${HEADER}${OK1}\n\n[Fonts]\n`)
+    })
+    it('último evento sem EOL final: não acrescenta EOL', () => {
+      expect(drop(`${HEADER}${OK1}\n${BAD}`)).toBe(`${HEADER}${OK1}`)
+    })
+    it('unifica o EOL da trivia herdada', () => {
+      const src = `${HEADER}${BAD}\n${OK1}\n`
+        .replace(/\n/g, '\r\n')
+        .replace('\r\n[Events]', '\n[Events]')
+      expect(drop(src)).toBe(`${HEADER}${OK1}\n`.replace(/\n/g, '\r\n'))
+    })
+    it('\\r antes e \\n depois do evento descartado não viram um único \\r\\n', () => {
+      expect(drop(`[Events]\n${OK1}\r${BAD}\n\n`)).toBe(`[Events]\n${OK1}\n\n`)
+    })
+  })
 })
 
 describe('propriedade: serialize(parse(s)) === s', () => {
@@ -411,6 +459,19 @@ describe('propriedade: serialize(parse(s)) === s', () => {
         // reparo não lança e é idempotente
         const r = repairAss(d)
         expect(repairAss(parseAss(r.text)).text).toBe(r.text)
+      }),
+      { numRuns: 400 }
+    )
+  })
+
+  it("unparsed: 'drop' remove exatamente as linhas dos eventos descartados", () => {
+    const lines = (s: string): string[] => s.split(/\r\n|\r|\n/)
+    fc.assert(
+      fc.property(doc, (s) => {
+        const d = parseAss(s)
+        const dropped = new Set(d.items.filter((i) => i.kind === 'unparsed').map((i) => i.line))
+        const expected = lines(s).filter((_, i) => !dropped.has(i + 1))
+        expect(lines(repairAss(d, { unparsed: 'drop' }).text)).toEqual(expected)
       }),
       { numRuns: 400 }
     )

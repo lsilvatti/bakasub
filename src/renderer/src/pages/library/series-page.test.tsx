@@ -184,6 +184,67 @@ describe('SeriesPage', () => {
     expect(await screen.findByText('Frieren')).toBeTruthy()
   })
 
+  it.each([401, 403])(
+    'replaces pending rows with the Sonarr error and Settings link when warmup gets %i',
+    async (status) => {
+      let rejected = false
+      const { fake } = setup({
+        seriesResponse: () =>
+          rejected
+            ? Promise.resolve({
+                ok: false,
+                error: {
+                  code: 'SONARR_AUTH',
+                  message: `Sonarr rejected API key (${status}) on GET /api/v3/episode`
+                }
+              })
+            : ok({
+                targetLang: 'pt-BR',
+                items: [
+                  seriesItem({ id: 1, title: 'Frieren', coverage: { state: 'pending' } }),
+                  seriesItem({ id: 2, title: 'Dungeon Meshi', coverage: { state: 'pending' } })
+                ],
+                computing: true,
+                pendingCount: 2
+              })
+      })
+
+      expect(await screen.findByText('Frieren')).toBeTruthy()
+      expect(screen.getAllByText('Checking…')).toHaveLength(2)
+
+      // The worker hit the fatal error: backend dropped the cached list and replays the error.
+      rejected = true
+      fake.emit('library:coverage-updated', { service: 'sonarr', ids: [], invalidated: true })
+
+      expect(
+        await screen.findByText('Sonarr rejected the API key. Check it in Settings → Integrations.')
+      ).toBeTruthy()
+      expect(screen.getByRole('link', { name: 'Settings → Integrations' })).toBeTruthy()
+      expect(screen.queryByText('Frieren')).toBeNull()
+      expect(screen.queryByText('Checking…')).toBeNull()
+    }
+  )
+
+  it('never shows "Checking…" for pending rows once nothing is computing', async () => {
+    setup({
+      seriesResponse: () =>
+        ok({
+          targetLang: 'pt-BR',
+          items: [
+            seriesItem({ id: 1, title: 'Frieren' }),
+            seriesItem({ id: 2, title: 'Dungeon Meshi', coverage: { state: 'pending' } })
+          ],
+          computing: false,
+          pendingCount: 1
+        })
+    })
+
+    expect(await screen.findByText('Dungeon Meshi')).toBeTruthy()
+    expect(screen.queryByText('Checking…')).toBeNull()
+    expect(screen.queryByText(/Checking coverage/)).toBeNull()
+    expect(screen.getByTitle('Not checked. Refresh to try again.').textContent).toBe('—')
+  })
+
   it('shows active job badges, prioritizes pending visible rows, and updates coverage on library:coverage-updated', async () => {
     const prioritize = vi.fn(() => ok({ queued: 1 }))
     let pendingState: 'pending' | 'ready' = 'pending'

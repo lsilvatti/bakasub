@@ -140,6 +140,8 @@ export interface ChatResult {
    * visível, igual a ausente; o provedor pode raciocinar sem expor, ver `Usage.reasoningTokens`).
    */
   readonly reasoningChars?: number
+  /** Provedor upstream que o OpenRouter escolheu (`provider` dos chunks SSE); ausente se não veio. */
+  readonly provider?: string
 }
 
 export interface GenerationCost {
@@ -256,6 +258,8 @@ function kindForStatus(status: number, body: ErrorBody | null): LlmErrorKind {
 }
 
 interface StreamChunk {
+  id?: unknown
+  provider?: unknown
   error?: { code?: unknown; message?: unknown }
   choices?: { delta?: { content?: unknown; reasoning?: unknown }; finish_reason?: unknown }[]
   usage?: {
@@ -378,6 +382,7 @@ export class OpenRouterClient {
       let reasoningChars = 0
       let finishReason: string | null = null
       let usage: Usage | null = null
+      let provider: string | null = null
       let done = false
       const stream = readSse(res.body as unknown as AsyncIterable<Uint8Array>, () => idle.reset())
       for await (const ev of stream) {
@@ -391,6 +396,9 @@ export class OpenRouterClient {
         } catch {
           continue
         }
+        // Sem `x-generation-id` no header, o `id` do chunk é o mesmo id da geração.
+        if (generationId === null && typeof c.id === 'string' && c.id) generationId = c.id
+        if (provider === null && typeof c.provider === 'string' && c.provider) provider = c.provider
         if (c.error) {
           const msg = typeof c.error.message === 'string' ? c.error.message : 'stream error'
           // Limite atingido no meio do stream chega como evento, não como HTTP 429.
@@ -420,7 +428,14 @@ export class OpenRouterClient {
         throw new LlmError('moderation', 'Blocked by content filter', { generationId })
       if (!done && finishReason === null)
         throw new LlmError('stream-error', 'Stream ended unexpectedly', { generationId })
-      return { content, finishReason, usage, generationId, reasoningChars }
+      return {
+        content,
+        finishReason,
+        usage,
+        generationId,
+        reasoningChars,
+        ...(provider !== null ? { provider } : {})
+      }
     } catch (err) {
       return fail(err)
     } finally {

@@ -6,10 +6,18 @@ import { IpcCallError, unwrap } from '@renderer/lib/ipc'
 import { isWebApp } from '@renderer/lib/runtime'
 import { authSession } from './auth'
 
-/** One folder of the server's mounted roots (`null` = the roots). Not part of `window.api`. */
-export async function listVolume(path: string | null, show: VolumeShow): Promise<VolumeListing> {
+/**
+ * One folder of the server's mounted roots (`null` = the roots). Not part of `window.api`.
+ * `query` asks the server to keep only matching names, for folders it lists partially.
+ */
+export async function listVolume(
+  path: string | null,
+  show: VolumeShow,
+  query = ''
+): Promise<VolumeListing> {
   const q = new URLSearchParams({ show })
   if (path) q.set('path', path)
+  if (query) q.set('query', query)
   let res: Response
   try {
     res = await fetch(`${FS_LIST_PATH}?${q}`)
@@ -27,11 +35,14 @@ export async function listVolume(path: string | null, show: VolumeShow): Promise
 
 export const useVolumeListing = (
   path: string | null,
-  show: VolumeShow
+  show: VolumeShow,
+  query = '',
+  enabled = true
 ): UseQueryResult<VolumeListing> =>
   useQuery({
-    queryKey: qk.files.volume(show, path),
-    queryFn: () => listVolume(path, show),
+    queryKey: qk.files.volume(show, path, query),
+    queryFn: () => listVolume(path, show, query),
+    enabled,
     // Files appear while the person browses (a download finishing): always read again.
     staleTime: 0,
     gcTime: 60_000,

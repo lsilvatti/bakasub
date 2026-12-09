@@ -22,6 +22,10 @@ function rulesFor(
   ]
 }
 
+/** Rótulo de falante exige ":" no texto visível. */
+const mayHaveLabel = (cue: Cue<unknown>): boolean =>
+  cue.nodes.some((n) => n.type === 'text' && n.value.includes(':'))
+
 /** A cue limpa; o rótulo tirado vira o falante quando o formato não trazia um. */
 function changedCue<F>(
   cue: Cue<F>,
@@ -47,8 +51,18 @@ export function cleanDocument<F>(
   if (!dialect) return untouched
   const withoutLabels = rulesFor(options, dialect, false)
   if (withoutLabels.length === 0) return untouched
-  const labels = options.hearingImpaired && !isMostlyUppercase(doc, withoutLabels, dialect)
-  const rules = labels ? rulesFor(options, dialect, true) : withoutLabels
+  // Uma única passada de `cleanCue` por fala. O rótulo de falante só muda o resultado de falas com
+  // ":" no texto; só essas são refeitas quando a decisão do arquivo é usar rótulos.
+  const outcomes: (CueOutcome | undefined)[] = doc.items.map((item) =>
+    item.kind === 'cue' ? cleanCue(item.nodes, withoutLabels, dialect) : undefined
+  )
+  if (options.hearingImpaired && !isMostlyUppercase(doc, outcomes)) {
+    const withLabels = rulesFor(options, dialect, true)
+    doc.items.forEach((item, i) => {
+      if (item.kind === 'cue' && mayHaveLabel(item))
+        outcomes[i] = cleanCue(item.nodes, withLabels, dialect)
+    })
+  }
 
   const eol = doc.meta.dominantEol
   const items: Item<F>[] = []
@@ -57,10 +71,9 @@ export function cleanDocument<F>(
   /** Texto que antecedia as falas removidas, a entregar ao próximo item. */
   let pending: string | null = null
 
-  for (const item of doc.items) {
+  for (const [i, item] of doc.items.entries()) {
     const leading: string = pending === null ? item.leading : joinGaps(pending, item.leading, eol)
-    const outcome: CueOutcome =
-      item.kind === 'cue' ? cleanCue(item.nodes, rules, dialect) : { kind: 'unchanged' }
+    const outcome: CueOutcome = outcomes[i] ?? { kind: 'unchanged' }
     if (outcome.kind === 'removed') {
       removedCues++
       pending = leading

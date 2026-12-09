@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest'
+import { REASONING_SLACK_TOKENS } from '../llm/chunk-translator'
+import { buildContext, DEFAULT_CHUNK_LIMITS, DEFAULT_CONTEXT_WINDOW } from '../llm/chunker'
 import type { ModelInfo } from '../llm/model-catalog'
+import { buildSystemPrompt, buildTranslateMessage } from '../llm/prompt-builder'
+import { planLanes } from '../llm/segmenter'
 import { computeContextHashes } from '../memory/context-hash'
 import type { DocumentLookup } from '../memory/job-memory.service'
 import { assFormat } from '../parsers/ass'
 import { srtFormat } from '../parsers/srt'
 import { estimatePreflight } from './estimate'
+import { countMessageTokens } from './token-counter'
 
 const GPT: ModelInfo = {
   id: 'openai/gpt-x',
@@ -118,6 +123,29 @@ describe('estimatePreflight', () => {
     expect(e.model.pricing).toEqual(GPT.pricing)
   })
 
+  it('raciocínio obrigatório: o teto da saída e do custo inclui a folga de cada requisição', () => {
+    const plain = estimatePreflight({ ...base, model: GPT, lookup: allMisses() })
+    const reasoning = {
+      mandatory: true,
+      supportedEfforts: ['low', 'high'],
+      supportsMaxTokens: false
+    } as const
+    const e = estimatePreflight({ ...base, model: { ...GPT, reasoning }, lookup: allMisses() })
+    const slack = Math.ceil(e.lines.chunks * REASONING_SLACK_TOKENS * 1.15)
+    expect(e.tokens.input).toEqual(plain.tokens.input)
+    expect(e.tokens.output.low).toBe(plain.tokens.output.low)
+    expect(e.tokens.output.high).toBe(plain.tokens.output.high + slack)
+    expect(e.cost!.low).toBeCloseTo(plain.cost!.low, 12)
+    expect(e.cost!.high).toBeCloseTo(plain.cost!.high + slack * GPT.pricing!.completion, 12)
+    // Desligável: nada de folga.
+    const off = estimatePreflight({
+      ...base,
+      model: { ...GPT, reasoning: { ...reasoning, mandatory: false } },
+      lookup: allMisses()
+    })
+    expect(off.tokens.output).toEqual(plain.tokens.output)
+  })
+
   it('preço dinâmico: tokens sem custo', () => {
     const e = estimatePreflight({ ...base, model: { ...GPT, pricing: null }, lookup: allMisses() })
     expect(e.cost).toBeNull()
@@ -136,6 +164,34 @@ describe('estimatePreflight', () => {
       lookup: allMisses()
     })
     expect(withGlossary.tokens.input.low).toBeGreaterThan(plain.tokens.input.low + 2 * 8)
+  })
+
+  it('System Prompt tokenizado uma vez: mesma entrada de somar [system, user] por chunk', () => {
+    const model = { ...GPT, structuredOutputs: false }
+    const preset = { glossary: [] as unknown[], prompt: 'Anime: keep honorifics.' }
+    const e = estimatePreflight({ ...base, preset, model, lookup: allMisses() })
+    const misses = computeContextHashes(doc)
+    const system = buildSystemPrompt({
+      targetLang: base.targetLang,
+      glossary: [],
+      stylePrompt: preset.prompt
+    })
+    const [lane] = planLanes(misses, { maxLanes: 1, limits: DEFAULT_CHUNK_LIMITS })
+    const known = new Map<number, string>()
+    let expected = 0
+    for (const chunk of lane) {
+      const user = buildTranslateMessage({
+        context: buildContext(misses, chunk, known, DEFAULT_CONTEXT_WINDOW),
+        targets: chunk.map((u) => ({ cueId: u.cueId, payload: u.unit.payload, speaker: u.speaker }))
+      })
+      expected += countMessageTokens([
+        { role: 'system', content: system },
+        { role: 'user', content: user }
+      ])
+      for (const u of chunk) known.set(u.cueId, u.unit.payload)
+    }
+    expect(lane.length).toBe(2)
+    expect(e.tokens.input.low).toBe(expected)
   })
 
   it('nada a traduzir: zero', () => {

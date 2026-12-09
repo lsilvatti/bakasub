@@ -17,6 +17,7 @@ import { useLibraryWizardEntry } from '@renderer/lib/library-wizard-handler'
 import { authSession } from '@renderer/web/auth'
 import { WebLoginPage } from '@renderer/web/login-page'
 import { WebSetupPage } from '@renderer/web/setup-page'
+import { useStreamResync } from '@renderer/web/use-stream-resync'
 import { VolumeBrowserHost } from '@renderer/web/volume-browser'
 import { UpdateDialog } from './update-dialog'
 import { useNavigationEvents } from './navigation-events'
@@ -38,6 +39,7 @@ function EventBridge({
   useNavigationEvents(router)
   useLibraryWizardEntry(queryClient, router, integrationsEnabled)
   useAppUpdateEvents(queryClient)
+  useStreamResync(queryClient)
   useLanguageSync()
   return null
 }

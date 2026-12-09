@@ -1,7 +1,7 @@
 import type { DiagnosticCode, ItemRef } from './diagnostics'
 import { nodeRaw } from './nodes'
 import { classify, type SkipReason, type UntranslatedReason } from './segmentation/segmenter'
-import type { Cue, Item, SubtitleDocument } from './types'
+import type { Cue, FormatId, Item, SubtitleDocument } from './types'
 
 export type CoverageReason = SkipReason | UntranslatedReason
 
@@ -70,6 +70,14 @@ function excerptOf(raw: string): string {
   return chars.length > EXCERPT_MAX ? chars.slice(0, EXCERPT_MAX - 1).join('') + '…' : visible
 }
 
+/** Código do diagnóstico de bloco/evento não parseável de cada formato. */
+const UNPARSEABLE_CAUSE: Readonly<Record<FormatId, DiagnosticCode>> = {
+  srt: 'SRT_UNPARSEABLE_BLOCK',
+  vtt: 'VTT_UNPARSEABLE_BLOCK',
+  ass: 'ASS_UNPARSEABLE_EVENT',
+  ssa: 'ASS_UNPARSEABLE_EVENT'
+}
+
 function cueRaw(cue: Cue<unknown>): string {
   return cue.nodes.map(nodeRaw).join('')
 }
@@ -100,7 +108,7 @@ function toEntry(
       location: { line: item.line, endLine: item.endLine },
       excerpt: excerptOf(item.raw),
       outcome: opts.unparsed === 'drop' ? 'omitted' : 'kept-original',
-      cause: format === 'srt' ? 'SRT_UNPARSEABLE_BLOCK' : 'ASS_UNPARSEABLE_EVENT',
+      cause: UNPARSEABLE_CAUSE[format],
       actions: c.status === 'skipped' ? ['ignore'] : ['edit-raw', 'ignore']
     }
   }

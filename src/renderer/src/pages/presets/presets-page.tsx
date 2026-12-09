@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { Preset } from '@shared/ipc-contract'
@@ -14,11 +14,22 @@ import {
 } from '@renderer/components/ui/select'
 import { usePresets } from '@renderer/data/presets'
 import { mediaTypeLabel, presetLabel } from '@renderer/lib/preset-labels'
+import { usePageState } from '@renderer/lib/page-state'
 import { cn } from '@renderer/lib/utils'
 import { ImportDialog } from './import-dialog'
 import { PresetEditor } from './preset-editor'
+import { NEW_PRESET as NEW, usePresetDrafts } from './preset-drafts'
 
-const NEW = 'new'
+/** Marks a preset with unsaved changes; the text is for screen readers and the tooltip. */
+function UnsavedMark(): React.JSX.Element {
+  const { t } = useTranslation()
+  return (
+    <span title={t('presets.unsaved')} className="inline-flex shrink-0 items-center">
+      <span aria-hidden className="size-1.5 rounded-full bg-warning" />
+      <span className="sr-only">, {t('presets.unsaved')}</span>
+    </span>
+  )
+}
 
 /**
  * Built-in and custom presets on the left, the selected one (or a new one) on the right.
@@ -27,7 +38,9 @@ const NEW = 'new'
 export function PresetsPage(): React.JSX.Element {
   const { t } = useTranslation()
   const presets = usePresets().data ?? []
-  const [selected, setSelected] = useState<string | null>(null)
+  // Page state: coming back from another screen reopens the preset (and its draft) left open.
+  const [selected, setSelected] = usePageState<string | null>('presets.selected', null)
+  const { drafts } = usePresetDrafts()
   const editorRef = useRef<HTMLElement>(null)
   const builtins = presets.filter((p) => p.builtin)
   const custom = presets.filter((p) => !p.builtin)
@@ -60,6 +73,7 @@ export function PresetsPage(): React.JSX.Element {
           )}
         >
           <span className="min-w-0 truncate">{label}</span>
+          {p.id in drafts ? <UnsavedMark /> : null}
           {type && type.toLowerCase() !== label.toLowerCase() ? (
             <span className="ml-auto shrink-0 text-xs text-muted-foreground">{type}</span>
           ) : null}
@@ -107,7 +121,10 @@ export function PresetsPage(): React.JSX.Element {
                       <SelectLabel>{t('presets.custom')}</SelectLabel>
                       {custom.map((p) => (
                         <SelectItem key={p.id} value={p.id}>
-                          {presetLabel(p, t)}
+                          <span className="flex items-center gap-2">
+                            {presetLabel(p, t)}
+                            {p.id in drafts ? <UnsavedMark /> : null}
+                          </span>
                         </SelectItem>
                       ))}
                     </SelectGroup>
@@ -118,6 +135,7 @@ export function PresetsPage(): React.JSX.Element {
             <Button variant="outline" onClick={() => selectPreset(NEW)}>
               <Plus aria-hidden />
               {t('presets.new')}
+              {NEW in drafts ? <UnsavedMark /> : null}
             </Button>
           </div>
           <section className="hidden min-w-0 gap-1 lg:grid">

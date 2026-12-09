@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { QueryClient } from '@tanstack/react-query'
 import { createMemoryHistory } from '@tanstack/react-router'
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Job, LogEntry, LogTailQuery } from '@shared/ipc-contract'
 import { App } from '@renderer/app/app'
 import { createAppRouter } from '@renderer/app/router'
@@ -100,7 +100,21 @@ function setup(
   return { fake, watch, tail, exp }
 }
 
+// jsdom has no layout. A 600 px log box, 24 px rows, and a scroll height that follows the list, so
+// the virtualizer renders a window of rows and following the end can be checked.
+const BOX_PX = 600
+const ROW_PX = 24
+beforeEach(() => {
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(BOX_PX)
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(ROW_PX)
+  vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function (this: Element) {
+    const list = this.querySelector(':scope > ul') as HTMLElement | null
+    return list ? Number.parseFloat(list.style.height) || 0 : 0
+  })
+})
+
 afterEach(() => {
+  vi.restoreAllMocks()
   cleanup()
   resetRuntime()
   authSession.reset('unknown')
@@ -272,5 +286,112 @@ describe('Logs', () => {
     expect(scrollIntoView).not.toHaveBeenCalled()
     expect(log.scrollLeft).toBe(0)
     scrollIntoView.mockRestore()
+  })
+
+  it('2,000 debug lines keep a small DOM; a new line does not remount the rows on screen', async () => {
+    const many = Array.from({ length: 2000 }, (_, i) =>
+      line(`bulk line ${i}`, { level: 'debug', time: `2026-11-19T10:00:00.${i}Z` })
+    )
+    const tail = vi.fn(() => ok(many))
+    const fake = installFakeApi({
+      jobs: { list: () => ok([]) },
+      sidecars: {
+        check: () =>
+          ok({
+            checkedAt: '',
+            manifestUpdatedAt: '',
+            offline: false,
+            installDir: '',
+            tools: [],
+            ready: true
+          })
+      },
+      settings: {
+        apiKeyStatus: () => ok({ present: true, protection: 'os' as const }),
+        get: () => ok(onboardedSettings)
+      },
+      logs: {
+        tail,
+        watch: vi.fn(async (on: boolean) => ({ ok: true as const, data: { watching: on } }))
+      }
+    })
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const router = createAppRouter({
+      queryClient,
+      history: createMemoryHistory({ initialEntries: ['/logs'] })
+    })
+    render(<App queryClient={queryClient} router={router} />)
+    const log = await screen.findByRole('log')
+    await userEvent.click(screen.getByRole('combobox', { name: 'Level' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Everything' }))
+
+    // Follows the end: the last line is on screen, and only a window of rows is in the DOM. jsdom
+    // does not fire `scroll` for a programmatic scroll the way a browser does.
+    await within(log).findByText('bulk line 0')
+    fireEvent.scroll(log)
+    const last = await within(log).findByText('bulk line 1999')
+    expect(log.querySelectorAll('li').length).toBeLessThan(60)
+    expect(within(log).queryByText('bulk line 0')).toBeNull()
+    const row = last.closest('li')
+
+    act(() => fake.emit('logs:entry', [line('one more', { level: 'debug' })]))
+    expect(await within(log).findByText('one more')).toBeTruthy()
+    expect(within(log).getByText('bulk line 1999').closest('li')).toBe(row)
+    expect(screen.getByText('2,000 of 2,000 lines')).toBeTruthy()
+  })
+
+  it('scrolling up stops following and shows "Jump to the end", which follows again', async () => {
+    const { fake } = setup()
+    const log = await screen.findByRole('log')
+    await within(log).findByText('mkvmerge exited 2')
+    expect(screen.queryByRole('button', { name: 'Jump to the end' })).toBeNull()
+
+    log.scrollTop = 0
+    fireEvent.scroll(log)
+    // The box is taller than the list here, so the reader is always "at the end": grow the list.
+    act(() =>
+      fake.emit(
+        'logs:entry',
+        Array.from({ length: 60 }, (_, i) => line(`more ${i}`))
+      )
+    )
+    await within(log).findByText('more 59')
+    log.scrollTop = 0
+    fireEvent.scroll(log)
+    const jump = await screen.findByRole('button', { name: 'Jump to the end' })
+
+    // New lines while scrolled up do not pull the view down.
+    act(() => fake.emit('logs:entry', [line('while reading')]))
+    expect(log.scrollTop).toBe(0)
+
+    await userEvent.click(jump)
+    expect(log.scrollTop).toBe(log.scrollHeight)
+    expect(screen.queryByRole('button', { name: 'Jump to the end' })).toBeNull()
+  })
+
+  it('search filters by message, level and area and keeps the other filters', async () => {
+    setup()
+    const log = await screen.findByRole('log')
+    await within(log).findByText('mkvmerge exited 2')
+    const search = screen.getByRole('searchbox', { name: 'Search' })
+
+    await userEvent.type(search, 'MKVMERGE')
+    expect(await screen.findByText('1 of 4 lines')).toBeTruthy()
+    expect(within(log).queryByText('app started')).toBeNull()
+
+    await userEvent.clear(search)
+    await userEvent.type(search, 'warn')
+    expect(await within(log).findByText('chat failed kind=rate-limit')).toBeTruthy()
+    expect(within(log).queryByText('mkvmerge exited 2')).toBeNull()
+
+    await userEvent.clear(search)
+    await userEvent.type(search, 'app')
+    expect(await within(log).findByText('app started')).toBeTruthy()
+    expect(within(log).queryByText('chat failed kind=rate-limit')).toBeNull()
+
+    // "Info and above" still hides the debug line that matches the text.
+    await userEvent.clear(search)
+    await userEvent.type(search, 'verbose')
+    expect(await screen.findByText('No log lines match the filters.')).toBeTruthy()
   })
 })

@@ -54,6 +54,34 @@ describe('LogStream', () => {
   })
 })
 
+describe('LogStream with several watchers', () => {
+  it('one watcher leaving keeps the feed for the others', () => {
+    const emit = vi.fn()
+    const s = new LogStream(emit, { intervalMs: 250 })
+    s.watch(true)
+    s.watch(true)
+    s.watch(false)
+    s.publish(e('a'))
+    vi.advanceTimersByTime(250)
+    expect(emit).toHaveBeenCalledWith([e('a')])
+    s.watch(false)
+    expect(s.watching).toBe(false)
+    s.publish(e('b'))
+    vi.advanceTimersByTime(250)
+    expect(emit).toHaveBeenCalledTimes(1)
+  })
+
+  it('extra unwatch calls never go negative; reset drops every watcher', () => {
+    const s = new LogStream(vi.fn())
+    s.watch(false)
+    s.watch(true)
+    expect(s.watching).toBe(true)
+    s.watch(true)
+    s.reset()
+    expect(s.watching).toBe(false)
+  })
+})
+
 describe('RateLimiter', () => {
   it('allows N per window, then refuses until the window slides', () => {
     const r = new RateLimiter(2, 60_000, () => Date.now())

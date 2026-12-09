@@ -30,6 +30,10 @@ export function batchOperations(deps: { batches: BatchService }): AnyOperation[]
       input: byId,
       handle: ({ id }) => deps.batches.confirm(id)
     }),
+    defineOperation('batches:retry-failed', {
+      input: byId,
+      handle: ({ id }) => deps.batches.retryFailed(id)
+    }),
     defineOperation('batches:remove', {
       input: byId,
       handle: async ({ id }) => {

@@ -12,10 +12,11 @@ const MEDIA_EXT = /\.(mkv|mp4|avi|m4v|webm|srt|ass|ssa|vtt|sub|idx|sup)$/i
 /** Trailing subtitle tags: `.en`, `.pt-BR`, `.forced`, `.sdh`… (lowercase language codes only). */
 const SUB_SUFFIX = /\.(?:[a-z]{2,3}(?:-[A-Za-z]{2,4})?|forced|sdh|cc|hi)$/
 const QUALITY =
-  /\b(?:2160p|1080p|720p|576p|480p|4k|uhd|hdr|web-?dl|web-?rip|web|blu-?ray|bdrip|brrip|hdtv|dvdrip|remux|x264|x265|h\.?264|h\.?265|hevc|avc|aac|ddp?\d|dts|atmos|proper|repack|multi|dual|10bit)\b/i
+  /\b(?:2160p|1080p|720p|576p|480p|4k|uhd|hdr|web-?dl|web-?rip|web(?= (?:x26[45]|h\.?26[45]|hevc|avc|aac|ddp?\d|10bit|proper|repack))|blu-?ray|bdrip|brrip|hdtv|dvdrip|remux|x264|x265|h\.?264|h\.?265|hevc|avc|aac|ddp?\d|dts|atmos|proper|repack|multi|dual|10bit)\b/i
 const SXXEYY = /\bS(\d{1,2}) ?E(\d{1,3})\b/i
 const NXNN = /\b(\d{1,2})x(\d{2,3})\b/
-const ABSOLUTE = / - (\d{1,4})(?:v\d)?\b/
+/** `Show - 12`, `Show - 120v2`. 1900..2099 without a version suffix is a year (`Movie - 2024`). */
+const ABSOLUTE = / - (\d{1,4})(v\d)?\b/
 const YEAR = /\b(?:19|20)\d{2}\b/g
 
 function baseName(path: string): string {
@@ -55,7 +56,7 @@ export function parseReleaseName(path: string): ReleaseInfo {
     cut = se.index
   } else {
     const abs = ABSOLUTE.exec(text)
-    if (abs) {
+    if (abs && (abs[2] || Number(abs[1]) < 1900 || Number(abs[1]) > 2099)) {
       out.absoluteEpisode = Number(abs[1])
       cut = abs.index
     }

@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net'
 import { path7za } from '7zip-bin'
 import type { FastifyInstance } from 'fastify'
 import { createAppCore } from '../main/bootstrap/create-app-core'
+import { OPENSUBTITLES_CACHE_DIR } from '../main/subtitle-sources/create-subtitle-source-module'
 import { createEventBus } from '../main/events/event-bus'
 import { LOG_FILES_KEPT, MAX_LOG_BYTES, logger, redactor, setLogSink } from '../main/logging/logger'
 import { AppUpdater, type UpdaterLike } from '../main/services/app-updater'
@@ -16,10 +17,12 @@ import { createApiV1Routes } from './http/api-v1'
 import { NodeLogSink } from './logging/node-log-sink'
 import { assertAllowedPaths } from './files/path-policy'
 import { selectionOf, selectionPicker } from './files/selection-picker'
+import { SubtitleCacheRoot } from './files/subtitle-cache-root'
 import { VolumeRoots } from './files/volume-roots'
 import { registerWebRoutes } from './http/web-routes'
 import { headlessOpener, refuseDownloads } from './platform/headless-ports'
 import { AUTH_CONFIG_FILE, AuthConfigStore } from './http/auth-config'
+import { REVOKED_SESSIONS_FILE, RevokedSessions } from './http/revoked-sessions'
 import { generateSetupCode } from './http/setup-code'
 import { ensureMasterKey, MasterKeyStorage } from './platform/master-key'
 import { detectMountedVolumes } from './files/mounted-volumes'
@@ -166,11 +169,24 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
     for (const dir of volumes.missing)
       logger.app.warn(`media folder ${dir} does not exist: it is not offered in the web UI`)
     const roots = volumes.roots
+    // OpenSubtitles downloads live under /data: accepted as subtitle inputs only (path-policy.ts).
+    const subtitleCache = new SubtitleCacheRoot(join(paths.cache, OPENSUBTITLES_CACHE_DIR))
 
     const authFile = join(paths.config, AUTH_CONFIG_FILE)
     const { store: access, created } = await AuthConfigStore.open(authFile)
     redactor.add(access.sessionSecret)
     if (created) logger.app.info(`web access settings created in ${authFile}`)
+    const revokedFile = join(paths.config, REVOKED_SESSIONS_FILE)
+    const { store: revokedSessions, unreadable } = await RevokedSessions.open(revokedFile)
+    if (unreadable) {
+      // The browsers that signed out are unknown: refuse every session issued so far.
+      await access.signOutEverywhere(Date.now())
+      logger.app.warn(`${revokedFile} could not be read: every browser was signed out`)
+      // Replaced by an empty list, so the next boot does not sign everyone out again.
+      await revokedSessions
+        .flush()
+        .catch((err: Error) => logger.app.warn(`could not rewrite ${revokedFile}: ${err.message}`))
+    }
     const settings = access.settings()
     // Only in memory and in the log: a restart before setup prints a new one.
     const setupCode = settings ? null : generateSetupCode()
@@ -187,6 +203,7 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
       version: o.version,
       jobs: core.jobs.jobs,
       memory: core.memory,
+      events,
       dbPing: async () => {
         try {
           await core.database.db.get(sql`SELECT 1 AS ok`)
@@ -200,15 +217,17 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
     const http = createHttpServer({
       operations,
       events,
+      onNoStreams: () => sink.stream.reset(),
       version: o.version,
       log: logger.http,
       context: (body) => ({
         files: selectionPicker(roots, selectionOf(body)),
-        checkPaths: (channel, payload) => assertAllowedPaths(channel, payload, roots)
+        checkPaths: (channel, payload) => assertAllowedPaths(channel, payload, roots, subtitleCache)
       }),
       auth: {
         access,
         getReadApiKey: () => core.vault.get('server.apiKey'),
+        revokedSessions,
         setupCode
       },
       heartbeatMs: o.heartbeatMs,

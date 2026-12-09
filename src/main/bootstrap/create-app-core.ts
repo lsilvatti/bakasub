@@ -29,6 +29,7 @@ import { logger, redactor } from '../logging/logger'
 import { createMediaContextModule } from '../media-context/create-media-context-module'
 import { JobMemoryService } from '../memory/job-memory.service'
 import { createOperations, type OperationDependencies, type OperationRegistry } from '../operations'
+import { PeriodicMaintenance } from '../services/periodic-maintenance'
 import type { ShutdownCoordinator } from '../services/shutdown-coordinator'
 import { uiLanguage, type UiLanguage } from '../services/ui-language'
 import { SecretVault, type SafeStorageLike } from '../settings/secret-vault'
@@ -100,6 +101,11 @@ export interface AppCore {
   /** Logs where each tool comes from, its path and version (never blocks the boot). */
   checkTools(): void
 }
+
+/** Limpeza periódica (servidor headless de vida longa): diária, adiada de hora em hora se ocupada. */
+const MAINTENANCE_FIRST_DELAY_MS = 10 * 60_000
+const MAINTENANCE_INTERVAL_MS = 24 * 60 * 60_000
+const MAINTENANCE_RETRY_MS = 60 * 60_000
 
 /**
  * Composition root shared by the desktop Main and the headless server: database, Job Memory,
@@ -290,8 +296,14 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
         notifiers: [jellyfinNotifier, bazarrNotifier, sonarrNotifier, radarrNotifier],
         log: logger.jobs
       })
-    : { dispose: () => undefined, getLastAttempt: () => null, idle: () => Promise.resolve() }
-  shutdown.register('post-job-notifiers', () => postJob.dispose())
+    : {
+        dispose: () => undefined,
+        flushAndDispose: () => Promise.resolve(),
+        getLastAttempt: () => null,
+        idle: () => Promise.resolve()
+      }
+  // Registered before `jobs` (LIFO): jobs settle first, then pending notifications get a bounded flush.
+  shutdown.register('post-job-notifiers', () => postJob.flushAndDispose())
 
   return {
     integrationsEnabled,
@@ -316,6 +328,24 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     async start(): Promise<void> {
       shutdown.register('jobs', () => jobModule.jobs.dispose(5000))
       await jobModule.jobs.init()
+      // LIFO: registrado depois de `jobs`, para antes deles e bem antes do banco fechar.
+      const maintenance = new PeriodicMaintenance({
+        tasks: [
+          { name: 'job garbage collection', run: () => jobModule.jobs.collectGarbage() },
+          { name: 'expired media cache', run: () => mediaContext.pruneCache() },
+          {
+            name: 'opensubtitles cache',
+            run: async () => subtitleSources.service.pruneCache(await jobModule.jobs.inputsInUse())
+          }
+        ],
+        isBusy: () => jobModule.jobs.isBusy(),
+        firstDelayMs: MAINTENANCE_FIRST_DELAY_MS,
+        intervalMs: MAINTENANCE_INTERVAL_MS,
+        retryMs: MAINTENANCE_RETRY_MS,
+        log: logger.app
+      })
+      shutdown.register('maintenance', () => maintenance.dispose())
+      maintenance.start()
       if (integrationsEnabled) {
         void sonarrLibrary.warmup()
         void radarrLibrary.warmup()

@@ -57,23 +57,6 @@ export interface ArrClientOptions {
   now?: () => number
 }
 
-const EXTRA_ISO_639_2: Readonly<Record<string, string>> = {
-  afr: 'af',
-  alb: 'sq',
-  sqi: 'sq',
-  baq: 'eu',
-  eus: 'eu',
-  bos: 'bs',
-  cym: 'cy',
-  wel: 'cy',
-  glg: 'gl',
-  ice: 'is',
-  isl: 'is',
-  mac: 'mk',
-  mkd: 'mk',
-  pob: 'pt-BR'
-}
-
 const KNOWN_DISPLAY_CODES = [
   'af',
   'ar',
@@ -183,7 +166,7 @@ export function normalizeArrLanguage(raw: string | null | undefined): string | n
   const lower = trimmed.toLowerCase()
   if (IGNORED_LANG_TOKENS.has(lower)) return null
 
-  const fromIso = toBcp47(lower) ?? EXTRA_ISO_639_2[lower]
+  const fromIso = toBcp47(lower)
   if (fromIso) return fromIso
 
   const fromName = ENGLISH_NAME_TO_TAG.get(lower)
@@ -366,6 +349,18 @@ export class ArrMemoryCache {
     })
   }
 
+  /**
+   * Rewrites a live entry in place, keeping its expiry. No-op when the entry is missing, stale or
+   * belongs to another config signature (the next full fetch rebuilds it).
+   */
+  patch<T>(key: string, sig: string, update: (value: T) => T): void {
+    const current = this.get<T>(key, sig)
+    if (current === undefined) return
+    const entry = this.entries.get(key)!
+    const next = update(current)
+    entry.value = Array.isArray(next) ? [...next] : next
+  }
+
   delete(key: string): void {
     this.entries.delete(key)
   }
@@ -415,6 +410,16 @@ export class ArrKnownArtworkIndex {
 
   replace(sig: string, byId: Map<number, ArrKnownImageMap>): void {
     this.state = { sig, byId }
+  }
+
+  /** Updates (or removes, with `null`) one ID without touching the others. */
+  upsert(sig: string, id: number, images: ArrKnownImageMap | null): void {
+    if (!this.state || this.state.sig !== sig) {
+      if (!images) return
+      this.state = { sig, byId: new Map() }
+    }
+    if (images) this.state.byId.set(id, images)
+    else this.state.byId.delete(id)
   }
 
   get(sig: string, id: number, kind: ArrArtworkKind): string | null {

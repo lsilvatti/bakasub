@@ -126,4 +126,23 @@ describe('ArtworkCache', () => {
     }))
     expect(readdirSync(dir)).toEqual(['radarr_def_77_poster.webp'])
   })
+  it('concurrent writes coalesce eviction and never delete a freshly written file', async () => {
+    const cache = new ArtworkCache({ dir, maxBytes: 1000 })
+    const evict = vi.spyOn(cache as unknown as { evict: () => Promise<void> }, 'evict')
+    const results = await Promise.all(
+      Array.from({ length: 8 }, (_, i) =>
+        cache.getOrFetch(`k${i}`, async () => ({
+          body: new Uint8Array(300),
+          contentType: 'image/png'
+        }))
+      )
+    )
+    // 8 writes, at most 2 sequential passes would be ideal; never one pass per write in parallel.
+    expect(evict.mock.calls.length).toBeLessThan(8)
+    expect(results).toHaveLength(8)
+    await new Promise((r) => setTimeout(r, 50))
+    const left = readdirSync(dir)
+    expect(left.length).toBeLessThanOrEqual(3)
+    expect(left.length).toBeGreaterThan(0)
+  })
 })

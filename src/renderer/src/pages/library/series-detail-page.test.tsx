@@ -299,17 +299,23 @@ describe('SeriesDetailPage', () => {
     ) as HTMLImageElement | null
     expect(backdropImg).toBeTruthy()
 
-    // Season 1 starts open, Season 2 starts collapsed
-    expect(screen.getByText('The Platform Nine Express')).toBeTruthy()
-    expect(screen.queryByText('Mercury Rails')).toBeNull()
+    // Newest season comes first and starts open; older seasons start collapsed
+    const seasonButtons = screen.getAllByRole('button', { name: /^Season \d/ })
+    expect(seasonButtons.map((b) => b.textContent)).toEqual([
+      expect.stringContaining('Season 2'),
+      expect.stringContaining('Season 1')
+    ])
+    expect(screen.getByText('Mercury Rails')).toBeTruthy()
+    expect(screen.queryByText('The Platform Nine Express')).toBeNull()
 
-    await userEvent.click(screen.getByRole('button', { name: /Season 2/ }))
-    expect(await screen.findByText('Mercury Rails')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: /Season 1/ }))
+    expect(await screen.findByText('The Platform Nine Express')).toBeTruthy()
   })
 
   it('supports full season selection, partial indeterminate state, clear, and batch wizard callback', async () => {
     const { onWizardEntry } = setup()
 
+    await userEvent.click(await screen.findByRole('button', { name: /Season 1/ }))
     await screen.findByText('The Platform Nine Express')
 
     const season1Checkbox = screen.getByRole('checkbox', {
@@ -586,6 +592,7 @@ describe('SeriesDetailPage', () => {
     expect(bodyCol!.className).toContain('sm:col-span-1')
     expect(bodyCol!.className).toContain('sm:col-start-2')
 
+    await userEvent.click(screen.getByRole('button', { name: /Season 1/ }))
     const row101 = document.querySelector('[data-episode-id="101"]') as HTMLElement
     const chip = within(row101).getByRole('button', { name: /pt-BR.*loose \.srt/ })
     expect(chip.className).toContain('py-1.5')

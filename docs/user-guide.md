@@ -54,7 +54,7 @@ The search needs your own free OpenSubtitles API key (Settings → Keys; the in-
 - **Made for this file** marks subtitles made for this exact video file: their timing matches. Other results match by title and may be out of sync; BakaSub does not adjust timing. A note above the list says so. When no result has the mark, it warns that sync is not confirmed.
 - A result without the mark whose frame rate differs from your video’s shows both values (fps), since it may be out of sync. Matching rates do not guarantee sync: another cut or opening also shifts the timing. Some results and videos do not state a frame rate, so no warning is not a confirmation. You can still download any result.
 - **Machine translated** results are a poor source to translate from.
-- Downloads are limited per day by OpenSubtitles (searching is not). Signing in to your OpenSubtitles account in Settings → Keys raises the limit. A subtitle already downloaded is kept and costs nothing to pick again.
+- Downloads are limited per day by OpenSubtitles (searching is not). Signing in to your OpenSubtitles account in Settings → Keys raises the limit. A subtitle already downloaded is kept for 30 days after you last pick it and costs nothing to pick again in that time.
 
 Several files or a folder (below) do not search OpenSubtitles: videos without a usable subtitle are skipped there.
 
@@ -88,7 +88,7 @@ Before anything is billed, each translation stops at **awaiting confirmation** a
 - **Retrying some lines**: one line says that only those lines go to the AI and the rest of the file stays as it is. The cost covers only them. **Cancel** returns to the result; there is no **Back to adjust**.
 - **Back to adjust**, when you came from the wizard: drops the job, which had sent nothing, and returns to the wizard with your choices.
 
-A batch has the same screen, once for the whole batch: the total cost and **Translate all** first, then the files. A season is confirmed once, on the total. A line sent to the AI by more than one file of the batch (same title, model, preset and language) is counted once in the total, as **repeated in the batch**: the first file translates it and the others take it from the cache. Each file's own line count stays as if it were alone. With **Translate again without the cache**, every file pays in full.
+A batch has the same screen, once for the whole batch: the total cost and **Translate all** first, then the files. A season is confirmed once, on the total. A line sent to the AI by more than one file of the batch (same title, model, preset and language) is counted once in the total, as **repeated in the batch**: the first file translates it and the others take it from the cache. Each file's own line count stays as if it were alone. With **Translate again without the cache**, every file pays in full. **Translate all** waits until every file has its estimate. **Back to adjust** drops the batch, which had sent nothing, and returns to the wizard with your choices. When files fail, **Retry the failed files** puts only those back in the queue, in the same batch.
 
 By default only a translation that costs nothing starts without asking. In Settings → Translation you can set a cost below which it starts without asking (for a batch, the total of all its files). Jobs awaiting confirmation survive restarts.
 
@@ -129,6 +129,8 @@ Four built-in presets (**Movie, Series, Anime, Documentary**) are read-only: the
 - a name and media type, a **fidelity** (Faithful, Balanced or Free; the exact number is under Advanced) and style instructions. Write the style instructions in English whatever the target language;
 - a **glossary**: source term, optional translation and optional rule, sent to the AI as rules it must follow. Useful to keep honorifics (`-san`, `-sensei`), names and jargon. After a translation, the result lists recurring terms that were translated in different ways, so you can save the translation you choose to the preset;
 - **Export** on each preset, and **Import**, as JSON (with rename or skip when a name is taken).
+
+Changes you have not saved stay in the editor when you open another preset or another screen, and a dot marks that preset in the list. **Save preset** keeps them; **Discard changes** goes back to the saved version. Closing the app drops them.
 
 A preset in use by a queued or running job cannot be deleted.
 

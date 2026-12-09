@@ -24,6 +24,8 @@ let nowMs: number
 let busy: boolean
 let dbHealthy: boolean
 let app: FastifyInstance
+let bus: ReturnType<typeof createEventBus>
+let statsRows: ReturnType<typeof vi.fn<() => ReturnType<JobRepository['statsRows']>>>
 
 beforeEach(async () => {
   dbHandle = await openTestDatabase()
@@ -33,15 +35,19 @@ beforeEach(async () => {
   jobRepo = new JobRepository(dbHandle.db, () => nowMs)
   memRepo = new JobMemoryRepository(dbHandle.db, () => nowMs)
   memory = new JobMemoryService(memRepo, { now: () => nowMs })
+  bus = createEventBus()
+  statsRows = vi.fn(() => jobRepo.statsRows())
 
   const readRoutes = createApiV1Routes({
     version: '1.1.0',
     jobs: {
-      statsRows: () => jobRepo.statsRows(),
+      statsRows,
+      statsFingerprint: () => jobRepo.statsFingerprint(),
       listPage: (opts) => jobRepo.listPage(opts),
       isBusy: () => busy
     },
     memory,
+    events: bus,
     dbPing: async () => {
       if (!dbHealthy) return false
       await dbHandle.db.get(sql`SELECT 1 AS ok`)
@@ -53,7 +59,7 @@ beforeEach(async () => {
 
   app = createHttpServer({
     operations: new OperationRegistry([defineOperation('jobs:list', { handle: () => [] })]),
-    events: createEventBus(),
+    events: bus,
     version: '1.1.0',
     log,
     context: () => ({ files: headlessFilePicker }),
@@ -365,6 +371,104 @@ describe('GET /api/v1/* read-only dashboard API', () => {
       memoryEntries: 2,
       totalCostUsd: 0.05,
       costIncomplete: true
+    })
+  })
+
+  describe('GET /api/v1/stats cache', () => {
+    const getStats = async (): Promise<{
+      totalJobs: number
+      queuedJobs: number
+      activeJobs: number
+      translatedLines: number
+    }> => {
+      const res = await app.inject({
+        method: 'GET',
+        url: '/api/v1/stats',
+        headers: { 'x-api-key': READ_KEY }
+      })
+      expect(res.statusCode).toBe(200)
+      return res.json()
+    }
+
+    beforeEach(async () => {
+      await jobRepo.insert({
+        id: 'c1',
+        kind: 'translate',
+        spec: { source: '/a/1.srt' },
+        status: 'queued'
+      })
+    })
+
+    it('serves consecutive polls from the snapshot without re-reading the jobs table', async () => {
+      expect((await getStats()).totalJobs).toBe(1)
+      expect((await getStats()).totalJobs).toBe(1)
+      expect((await getStats()).totalJobs).toBe(1)
+      expect(statsRows).toHaveBeenCalledTimes(1)
+    })
+
+    it('shares one read between concurrent polls', async () => {
+      await Promise.all([getStats(), getStats(), getStats()])
+      expect(statsRows).toHaveBeenCalledTimes(1)
+    })
+
+    it('recomputes after a job is created or removed, even without an event', async () => {
+      await getStats()
+      await jobRepo.insert({
+        id: 'c2',
+        kind: 'translate',
+        spec: { source: '/a/2.srt' },
+        status: 'queued'
+      })
+      expect((await getStats()).totalJobs).toBe(2)
+      await jobRepo.delete('c2')
+      expect((await getStats()).totalJobs).toBe(1)
+      expect(statsRows).toHaveBeenCalledTimes(3)
+    })
+
+    it('recomputes after a job row is updated (retry, confirm) without an event', async () => {
+      await getStats()
+      nowMs += 1
+      await jobRepo.update('c1', { status: 'running' })
+      const stats = await getStats()
+      expect(stats.queuedJobs).toBe(0)
+      expect(stats.activeJobs).toBe(1)
+    })
+
+    it('a jobs:progress event drops the snapshot even when the fingerprint did not move', async () => {
+      await getStats()
+      // Same millisecond: count and MAX(updated_at) are unchanged, only the event says so.
+      await jobRepo.update('c1', {
+        status: 'running',
+        progress: { step: 'translate', translation: { done: 7, total: 10, cached: 0 } }
+      })
+      expect((await getStats()).activeJobs).toBe(0)
+
+      bus.emit('jobs:progress', {
+        id: 'c1',
+        status: 'running',
+        progress: { step: 'translate', translation: { done: 7, total: 10, cached: 0 } }
+      })
+      const stats = await getStats()
+      expect(stats.activeJobs).toBe(1)
+      expect(stats.translatedLines).toBe(7)
+      expect(statsRows).toHaveBeenCalledTimes(2)
+    })
+
+    it('completion events invalidate the snapshot', async () => {
+      await getStats()
+      await jobRepo.update('c1', {
+        status: 'completed',
+        result: { outputs: [], warnings: [], cache: { hits: 4, misses: 6 } }
+      })
+      bus.emit('jobs:progress', { id: 'c1', status: 'completed', progress: { step: null } })
+      expect((await getStats()).translatedLines).toBe(10)
+    })
+
+    it('ignores unrelated events', async () => {
+      await getStats()
+      bus.emit('sidecars:changed', null)
+      await getStats()
+      expect(statsRows).toHaveBeenCalledTimes(1)
     })
   })
 

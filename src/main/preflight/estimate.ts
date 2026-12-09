@@ -1,8 +1,10 @@
 import type { PreflightEstimate, Range } from '../../shared/ipc-contract'
+import { REASONING_SLACK_TOKENS } from '../llm/chunk-translator'
 import {
   buildContext,
   DEFAULT_CHUNK_LIMITS,
   DEFAULT_CONTEXT_WINDOW,
+  SortedTimeline,
   type ChunkLimits
 } from '../llm/chunker'
 import type { ModelInfo } from '../llm/model-catalog'
@@ -12,10 +14,11 @@ import {
   parseGlossary,
   responseSchema
 } from '../llm/prompt-builder'
+import { planReasoning } from '../llm/reasoning'
 import { planLanes } from '../llm/segmenter'
 import type { DocumentLookup, MemoryHitResult } from '../memory/job-memory.service'
 import type { SubtitleDocument } from '../parsers'
-import { countMessageTokens, countTokens, isExactTokenizer } from './token-counter'
+import { countMessageTokens, countTokens, isExactTokenizer, PER_MESSAGE } from './token-counter'
 
 /** Tradução ~20% maior que a origem (pt/es a partir de en) + overhead do JSON por linha. */
 const OUTPUT_RATIO = 1.2
@@ -64,7 +67,7 @@ export function estimatePreflight(input: EstimateInput): Omit<PreflightEstimate,
   const fixed = [...(lookup.context?.values() ?? [])]
   for (const f of fixed) cached.set(f.unit.cueId, f.translated)
   const counted = [...lookup.hits.values()].map((h) => h.unit)
-  const timeline = [...counted, ...fixed.map((f) => f.unit), ...lookup.misses]
+  const timeline = new SortedTimeline([...counted, ...fixed.map((f) => f.unit), ...lookup.misses])
   const lanes = planLanes(lookup.misses, {
     maxLanes: input.maxLanes ?? 1,
     limits: { ...DEFAULT_CHUNK_LIMITS, ...input.limits }
@@ -73,6 +76,8 @@ export function estimatePreflight(input: EstimateInput): Omit<PreflightEstimate,
   // Cópias (mesmo context hash de um miss) não vão ao LLM: reaplicam a tradução do representante.
   const copies = [...lookup.copies.values()].reduce((n, g) => n + g.length, 0)
 
+  // O System Prompt é o mesmo em todo chunk: tokenizado uma vez, fora do laço.
+  const systemTokens = countTokens(system) + PER_MESSAGE
   let inputTokens = 0
   let outputTokens = 0
   for (const lane of lanes) {
@@ -83,10 +88,7 @@ export function estimatePreflight(input: EstimateInput): Omit<PreflightEstimate,
         context,
         targets: chunk.map((u) => ({ cueId: u.cueId, payload: u.unit.payload, speaker: u.speaker }))
       })
-      inputTokens += countMessageTokens([
-        { role: 'system', content: system },
-        { role: 'user', content: user }
-      ])
+      inputTokens += systemTokens + countMessageTokens([{ role: 'user', content: user }])
       if (model.structuredOutputs)
         inputTokens += countTokens(JSON.stringify(responseSchema(chunk.map((u) => u.cueId))))
       const target = chunk.reduce((n, u) => n + countTokens(u.unit.payload), 0)
@@ -105,7 +107,13 @@ export function estimatePreflight(input: EstimateInput): Omit<PreflightEstimate,
         }
       : { low: base, high: Math.ceil(base * RETRY_MARGIN) }
   }
-  const tokens = { input: range(inputTokens), output: range(outputTokens) }
+  const output = range(outputTokens)
+  // Raciocínio obrigatório: cada requisição pode gastar a folga inteira de `max_tokens`, cobrada
+  // como saída. Só no teto (o piso é o texto visível); contado pelo provedor, sem a faixa do
+  // tokenizer local, mas com os retries.
+  if (planReasoning(model).needsSlack)
+    output.high += Math.ceil(chunks.length * REASONING_SLACK_TOKENS * RETRY_MARGIN)
+  const tokens = { input: range(inputTokens), output }
   const p = model.pricing
   // Pedidos vão primeiro ao provedor mais barato (`provider.sort: 'price'`): o piso é o preço
   // dele; o teto, o maior entre ele e o de vitrine (para onde o fallback pode ir).

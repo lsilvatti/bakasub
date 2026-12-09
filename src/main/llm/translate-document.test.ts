@@ -7,6 +7,7 @@ import { srtFormat } from '../parsers/srt'
 import type { ModelInfo } from './model-catalog'
 import { LlmError, type ChatRequest, type ChatResult } from './openrouter-client'
 import type { LlmLog } from './llm-session'
+import { MAX_CONTENT_ATTEMPTS } from './chunk-translator'
 import { RateLimiter } from './rate-limiter'
 import {
   DEFAULT_RETRY_SETTINGS,
@@ -277,6 +278,35 @@ describe('translateDocument', () => {
     // As 7 primeiras fecharam antes do corte; só a 8ª volta (sozinha, sem dividir de novo).
     expect(d.calls.map((c) => [...targetLines(c).keys()])).toEqual([[1, 2, 3, 4, 5, 6, 7, 8], [8]])
     expect(r.status).toBe('completed')
+  })
+
+  it('length contínuo: divide no máximo MAX_LENGTH_SPLITS níveis e depois gasta tentativas', async () => {
+    const d = deps(() => ok('{"1":"PT', 'length'))
+    const err = await translateDocument(input(longSrt(40)), d).catch((e) => e)
+    expect(err).toMatchObject({ code: 'LLM_TOO_MANY_FAILURES' })
+    // 40 -> 20 -> 10 -> 5 (3 níveis = 1 + 2 + 4 requisições), depois 8 folhas × 3 tentativas.
+    expect(d.calls).toHaveLength(1 + 2 + 4 + 8 * MAX_CONTENT_ATTEMPTS)
+    expect(Math.min(...d.calls.map((c) => targetLines(c).size))).toBe(5)
+  })
+
+  it('divisão por length herda as tentativas já gastas pelas linhas', async () => {
+    const d = deps((req, call) => {
+      if (call === 2) return ok('{"1":"PT', 'length')
+      if (targetLines(req).has(1)) return ok('desculpe, não sei')
+      return echo(req)
+    })
+    await translateDocument(
+      input(srt('Aa bb cc dd.', 'Ee ff gg hh.', 'Ii jj kk ll.', 'Mm nn oo pp.')),
+      d
+    ).catch(() => undefined)
+    // 1ª rodada gastou 1 tentativa; a metade [1, 2] só tem mais 2 (sem zerar na divisão).
+    expect(d.calls.map((c) => [...targetLines(c).keys()])).toEqual([
+      [1, 2, 3, 4],
+      [1, 2, 3, 4],
+      [1, 2],
+      [1, 2],
+      [3, 4]
+    ])
   })
 
   it('moderação: divide até isolar; linha bloqueada vira CONTENT_FILTERED e não conta para o limite', async () => {
@@ -848,8 +878,10 @@ describe('translateDocument em lanes', () => {
     expect(await peakOf(4, 2)).toEqual([MAX_LANES, 8])
     expect(await peakOf(2, 3)).toEqual([6, 8])
     expect(await peakOf(4, 1)).toEqual([4, 8])
-    // perJob 1 é escolha do usuário (sequencial): as vagas extras não mudam isso.
-    expect(await peakOf(1, 4)).toEqual([1, 8])
+    // perJob 1 também escala: as vagas são da fila (`jobs.concurrency`) e ficariam ociosas.
+    expect(await peakOf(1, 4)).toEqual([4, 8])
+    expect(await peakOf(1, 2)).toEqual([2, 8])
+    expect(await peakOf(1, 1)).toEqual([1, 8])
   })
 
   it('laneShare: as lanes extras passam pelo mesmo limitador (teto de requisições em voo)', async () => {
@@ -998,16 +1030,17 @@ describe('translateDocument: diagnóstico de respostas inválidas', () => {
               content: '',
               finishReason: 'stop',
               generationId: 'g',
-              usage: { promptTokens: 10, completionTokens: 37, cachedTokens: 0, cost: 0 },
-              reasoningChars: 120
+              usage: { promptTokens: 10, completionTokens: 37, cachedTokens: 8, cost: 0 },
+              reasoningChars: 120,
+              provider: 'DeepInfra'
             }
           : echo(req),
       { log }
     )
     await translateDocument(input(srt('Hello there friend.')), d)
     expect(warns(lines, 'unparseable response')).toEqual([
-      'unparseable response (empty content) model=a/b mode=json_schema_strict finish=stop ' +
-        'out=37 reasoning_tokens=? reasoning_streamed=120ch chars=0'
+      'unparseable response (empty content) model=a/b provider=DeepInfra mode=json_schema_strict ' +
+        'finish=stop out=37 reasoning_tokens=? cached=8 reasoning_streamed=120ch chars=0'
     ])
   })
 
@@ -1067,5 +1100,109 @@ describe('translateDocument: diagnóstico de respostas inválidas', () => {
     expect(warns(lines, 'chat failed body')).toEqual([
       'chat failed body model=a/b mode=json_schema_strict status=500: {"error":{"code":500}}'
     ])
+  })
+})
+
+describe('translateDocument: guarda de conteúdo (shift, duplicação, eco)', () => {
+  const S1 = 'Where did you put the keys yesterday?'
+  const S2 = 'I parked the car behind the station.'
+  const S3 = 'We should go before it gets dark.'
+  const ECHO = 'I told you a hundred times not to touch my things.'
+
+  /** Traduções que chegaram ao Job Memory, por cue. */
+  const committed = (): Map<number, string[]> => {
+    const out = new Map<number, string[]>()
+    const original = memory.commitChunk.bind(memory)
+    vi.spyOn(memory, 'commitChunk').mockImplementation(async (ctx, entries) => {
+      for (const e of entries)
+        out.set(e.hashed.cueId, [...(out.get(e.hashed.cueId) ?? []), e.translated])
+      return original(ctx, entries)
+    })
+    return out
+  }
+  const warnLog = (): { log: LlmLog; warns: string[] } => {
+    const warns: string[] = []
+    const noop = (): void => {}
+    return { warns, log: { info: noop, debug: noop, warn: (m: string) => warns.push(m) } }
+  }
+
+  it('shift com fala duplicada: nada da rodada vai ao Job Memory e o chunk inteiro vai a reparo', async () => {
+    const memo = committed()
+    const d = deps((req, call) =>
+      call === 1 ? ok(JSON.stringify({ '1': tr(S2), '2': tr(S3), '3': tr(S3) })) : echo(req)
+    )
+    const r = await translateDocument(input(srt(S1, S2, S3)), d)
+    expect(d.calls).toHaveLength(2)
+    expect([...targetLines(d.calls[1]).keys()]).toEqual([1, 2, 3])
+    const repair = d.calls[1].messages[1].content
+    expect(repair).toContain('has the same translation as line 3')
+    expect(repair).toContain('the ids may be shifted')
+    // Só as traduções corretas da segunda rodada foram gravadas.
+    expect(memo).toEqual(
+      new Map([
+        [1, [tr(S1)]],
+        [2, [tr(S2)]],
+        [3, [tr(S3)]]
+      ])
+    )
+    expect(r.status).toBe('completed')
+    expect(srtFormat.serialize(r.doc as never)).toContain(tr(S1))
+  })
+
+  it('eco verbatim em fala longa (en → pt-BR) pede reparo só daquela linha', async () => {
+    const d = deps((req, call) =>
+      call === 1 ? ok(JSON.stringify({ '1': tr(S1), '2': ECHO })) : echo(req)
+    )
+    const r = await translateDocument(input(srt(S1, ECHO), { sourceLang: 'eng' }), d)
+    expect(d.calls).toHaveLength(2)
+    expect([...targetLines(d.calls[1]).keys()]).toEqual([2])
+    expect(d.calls[1].messages[1].content).toContain('was returned untranslated')
+    expect(r.status).toBe('completed')
+  })
+
+  it('eco que persiste na última tentativa: aceito com aviso, sem falhar a linha nem o job', async () => {
+    const memo = committed()
+    const { log, warns } = warnLog()
+    const d = deps(
+      (req) =>
+        ok(
+          JSON.stringify(
+            Object.fromEntries(
+              [...targetLines(req)].map(([id, p]) => [id, id === 1 ? ECHO : tr(p)])
+            )
+          )
+        ),
+      { log }
+    )
+    const r = await translateDocument(input(srt(ECHO, S1), { sourceLang: 'en' }), d)
+    expect(d.calls).toHaveLength(3)
+    expect(r.status).toBe('completed')
+    expect(r.failed).toEqual([])
+    expect(memo.get(1)).toEqual([ECHO])
+    expect(
+      warns.filter((w) => w.startsWith('content guard: accepted on the last attempt'))
+    ).toEqual([expect.stringContaining('[1:UNTRANSLATED_ECHO]')])
+  })
+
+  it('sem idioma de origem o eco não é checado (pode ser legenda já no idioma de destino)', async () => {
+    const d = deps((req) =>
+      ok(JSON.stringify(Object.fromEntries([...targetLines(req)].map(([id]) => [id, ECHO]))))
+    )
+    const r = await translateDocument(input(srt(ECHO)), d)
+    expect(d.calls).toHaveLength(1)
+    expect(r.status).toBe('completed')
+  })
+
+  it('resposta cortada: linhas duplicadas antes do corte não são aceitas, vão para a divisão', async () => {
+    const memo = committed()
+    const d = deps((req, call) =>
+      call === 1
+        ? ok(`{"1":${JSON.stringify(tr(S2))},"2":${JSON.stringify(tr(S2))},"3":"PT We sh`, 'length')
+        : echo(req)
+    )
+    const r = await translateDocument(input(srt(S1, S2, S3)), d)
+    expect(d.calls.map((c) => [...targetLines(c).keys()])).toEqual([[1, 2, 3], [1, 2], [3]])
+    expect(memo.get(1)).toEqual([tr(S1)])
+    expect(r.status).toBe('completed')
   })
 })

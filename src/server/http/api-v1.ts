@@ -1,10 +1,12 @@
 import { posix } from 'node:path'
 import { z } from 'zod'
 import type { JobRow } from '../../main/database/repositories/job.repository'
+import type { EventBus } from '../../main/events/event-bus'
 import { mediaSummary } from '../../main/jobs/media-summary'
 import { translationSummary } from '../../main/jobs/translation-summary'
 import type { JobMemoryService } from '../../main/memory/job-memory.service'
 import type { JobKind, JobStatus, JobStep } from '../../shared/ipc-contract'
+import { FingerprintedCache } from './fingerprinted-cache'
 import { defineReadRoute, ReadRouteRegistry } from './read-route-registry'
 
 const JOB_STATUS_VALUES = [
@@ -80,6 +82,8 @@ export interface ApiV1Deps {
   readonly version: string
   readonly jobs: {
     statsRows(): Promise<Pick<JobRow, 'status' | 'progress' | 'result'>[]>
+    /** Changes whenever a job is created, updated or removed; keys the `/stats` cache. */
+    statsFingerprint(): Promise<string>
     listPage(opts: {
       limit: number
       offset: number
@@ -88,6 +92,8 @@ export interface ApiV1Deps {
     isBusy(): boolean
   }
   readonly memory: Pick<JobMemoryService, 'stats'>
+  /** Job events (`jobs:progress`) drop the cached `/stats` snapshot at once. */
+  readonly events?: Pick<EventBus, 'subscribe'>
   readonly dbPing: () => Promise<boolean>
   readonly startedAt?: number
   readonly now?: () => number
@@ -170,6 +176,82 @@ function toJobItem(row: JobRow): ApiV1JobItem {
   }
 }
 
+type JobStatsSnapshot = Omit<ApiV1Stats, 'memoryEntries'>
+
+/** Aggregates the lightweight job rows (status/progress/result) into the `/stats` job metrics. */
+function aggregateJobStats(
+  rows: Pick<JobRow, 'status' | 'progress' | 'result'>[]
+): JobStatsSnapshot {
+  const stats: JobStatsSnapshot = {
+    totalJobs: rows.length,
+    activeJobs: 0,
+    queuedJobs: 0,
+    awaitingConfirmationJobs: 0,
+    completedJobs: 0,
+    failedJobs: 0,
+    interruptedJobs: 0,
+    cancelledJobs: 0,
+    translatedLines: 0,
+    cacheHits: 0,
+    cacheMisses: 0,
+    cacheHitRate: 0,
+    totalCostUsd: 0,
+    costIncomplete: false
+  }
+
+  let costSum = 0
+  for (const r of rows) {
+    switch (r.status) {
+      case 'running':
+        stats.activeJobs++
+        break
+      case 'queued':
+        stats.queuedJobs++
+        break
+      case 'awaiting-confirmation':
+        stats.awaitingConfirmationJobs++
+        break
+      case 'completed':
+      case 'completed-with-warnings':
+        stats.completedJobs++
+        break
+      case 'failed':
+        stats.failedJobs++
+        break
+      case 'interrupted':
+        stats.interruptedJobs++
+        break
+      case 'cancelled':
+        stats.cancelledJobs++
+        break
+    }
+
+    const cache = r.result?.cache
+    if (cache) {
+      const lines = Math.max(0, cache.hits + cache.misses - (r.result?.failedLines?.length ?? 0))
+      stats.translatedLines += lines
+      if (!cache.skipped) {
+        stats.cacheHits += cache.hits
+        stats.cacheMisses += cache.misses
+      }
+    } else if (r.progress?.translation) {
+      stats.translatedLines += r.progress.translation.done
+    }
+
+    costSum +=
+      (r.result?.usage?.cost ?? r.progress?.cost ?? 0) + (r.result?.lineRetry?.usage?.cost ?? 0)
+    if (r.result?.usage?.costIncomplete || r.result?.lineRetry?.usage?.costIncomplete) {
+      stats.costIncomplete = true
+    }
+  }
+
+  const totalCacheLookups = stats.cacheHits + stats.cacheMisses
+  stats.cacheHitRate =
+    totalCacheLookups > 0 ? round1((stats.cacheHits / totalCacheLookups) * 100) : 0
+  stats.totalCostUsd = roundUsd(costSum)
+  return stats
+}
+
 /**
  * Registers the versioned read-only dashboard endpoints under `/api/v1`.
  * To add new read-only routes later, append a `defineReadRoute(...)` entry here.
@@ -177,6 +259,15 @@ function toJobItem(row: JobRow): ApiV1JobItem {
 export function createApiV1Routes(deps: ApiV1Deps): ReadRouteRegistry {
   const now = deps.now ?? Date.now
   const startedAt = deps.startedAt ?? now()
+
+  // Polls hit the snapshot; only a changed `jobs` table (fingerprint) or a job event re-reads it.
+  const jobStatsCache = new FingerprintedCache({
+    fingerprint: () => deps.jobs.statsFingerprint(),
+    compute: async () => aggregateJobStats(await deps.jobs.statsRows())
+  })
+  deps.events?.subscribe((event) => {
+    if (event.channel === 'jobs:progress') jobStatsCache.invalidate()
+  })
 
   return new ReadRouteRegistry([
     defineReadRoute({
@@ -196,81 +287,11 @@ export function createApiV1Routes(deps: ApiV1Deps): ReadRouteRegistry {
     defineReadRoute({
       path: '/stats',
       handle: async (): Promise<ApiV1Stats> => {
-        const [rows, memoryStats] = await Promise.all([deps.jobs.statsRows(), deps.memory.stats()])
-        const stats: ApiV1Stats = {
-          totalJobs: rows.length,
-          activeJobs: 0,
-          queuedJobs: 0,
-          awaitingConfirmationJobs: 0,
-          completedJobs: 0,
-          failedJobs: 0,
-          interruptedJobs: 0,
-          cancelledJobs: 0,
-          translatedLines: 0,
-          cacheHits: 0,
-          cacheMisses: 0,
-          cacheHitRate: 0,
-          memoryEntries: memoryStats.rows,
-          totalCostUsd: 0,
-          costIncomplete: false
-        }
-
-        let costSum = 0
-        for (const r of rows) {
-          switch (r.status) {
-            case 'running':
-              stats.activeJobs++
-              break
-            case 'queued':
-              stats.queuedJobs++
-              break
-            case 'awaiting-confirmation':
-              stats.awaitingConfirmationJobs++
-              break
-            case 'completed':
-            case 'completed-with-warnings':
-              stats.completedJobs++
-              break
-            case 'failed':
-              stats.failedJobs++
-              break
-            case 'interrupted':
-              stats.interruptedJobs++
-              break
-            case 'cancelled':
-              stats.cancelledJobs++
-              break
-          }
-
-          const cache = r.result?.cache
-          if (cache) {
-            const lines = Math.max(
-              0,
-              cache.hits + cache.misses - (r.result?.failedLines?.length ?? 0)
-            )
-            stats.translatedLines += lines
-            if (!cache.skipped) {
-              stats.cacheHits += cache.hits
-              stats.cacheMisses += cache.misses
-            }
-          } else if (r.progress?.translation) {
-            stats.translatedLines += r.progress.translation.done
-          }
-
-          costSum +=
-            (r.result?.usage?.cost ?? r.progress?.cost ?? 0) +
-            (r.result?.lineRetry?.usage?.cost ?? 0)
-          if (r.result?.usage?.costIncomplete || r.result?.lineRetry?.usage?.costIncomplete) {
-            stats.costIncomplete = true
-          }
-        }
-
-        const totalCacheLookups = stats.cacheHits + stats.cacheMisses
-        stats.cacheHitRate =
-          totalCacheLookups > 0 ? round1((stats.cacheHits / totalCacheLookups) * 100) : 0
-        stats.totalCostUsd = roundUsd(costSum)
-
-        return stats
+        const [jobStats, memoryStats] = await Promise.all([
+          jobStatsCache.get(),
+          deps.memory.stats()
+        ])
+        return { ...jobStats, memoryEntries: memoryStats.rows }
       }
     }),
 

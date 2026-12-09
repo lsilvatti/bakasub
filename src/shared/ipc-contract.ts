@@ -381,6 +381,12 @@ export interface SubtitleSearchResponse {
   query: string
   season?: number
   episode?: number
+  /**
+   * `ErrorCode` do `/login` quando a conta salva não entrou e a busca rodou anônima:
+   * `OPENSUBTITLES_AUTH` = usuário ou senha recusados (entrar de novo); outro código = falha
+   * passageira. Ausente = sem conta salva ou login aceito.
+   */
+  accountError?: string
   results: SubtitleSearchResult[]
 }
 
@@ -940,6 +946,21 @@ export interface TermVariation {
 }
 
 /**
+ * Entrada do glossário (com `target`) cujo alvo não aparece em algumas falas onde o termo de
+ * origem aparece. Só informativo: nunca falha nem bloqueia o job.
+ */
+export interface GlossaryDeviation {
+  source: string
+  target: string
+  /** Falas traduzidas com o termo de origem. */
+  cues: number
+  /** Dessas, as que não trazem o alvo. */
+  deviations: number
+  /** Até 3 falas sem o alvo. */
+  examples: TermOccurrence[]
+}
+
+/**
  * Passada local de consistência após a tradução (sem LLM): termos recorrentes da origem (nomes,
  * apelidos, termos capitalizados) e as formas diferentes como foram traduzidos.
  */
@@ -952,6 +973,8 @@ export interface TermConsistencyReport {
   terms: TermVariation[]
   /** Preset do job: onde fixar a variante escolhida. */
   preset: { id: string; name: string }
+  /** Aderência ao glossário do preset (só entradas com desvio). Informativo. */
+  glossaryDeviations?: GlossaryDeviation[]
 }
 
 /**
@@ -1689,6 +1712,11 @@ export interface IpcInvokeContract {
   'batches:remove': { req: { id: string }; res: { removed: true } }
   /** Confirma todos os jobs do batch em `awaiting-confirmation`. */
   'batches:confirm': { req: { id: string }; res: Batch }
+  /**
+   * Volta à fila só os jobs do batch que falharam ou foram interrompidos (mesmo batch, mesmo spec,
+   * retomando da etapa que parou). Concluídos e cancelados não mudam.
+   */
+  'batches:retry-failed': { req: { id: string }; res: Batch }
   'integrations:list': { req: void; res: IntegrationsMap }
   'integrations:get': { req: { id: IntegrationId }; res: IntegrationState }
   'integrations:set': { req: IntegrationSetRequest; res: IntegrationState }
@@ -1826,6 +1854,7 @@ export const INVOKE_CHANNELS = [
   'batches:cancel',
   'batches:remove',
   'batches:confirm',
+  'batches:retry-failed',
   'jobs:confirm',
   'jobs:dismiss-consistency',
   'jobs:reveal',
@@ -1949,6 +1978,7 @@ export interface BakaSubApi {
     cancel(id: string): Promise<IpcResult<Batch>>
     remove(id: string): Promise<IpcResult<{ removed: true }>>
     confirm(id: string): Promise<IpcResult<Batch>>
+    retryFailed(id: string): Promise<IpcResult<Batch>>
   }
   jobs: {
     create(request: JobCreateRequest): Promise<IpcResult<Job>>

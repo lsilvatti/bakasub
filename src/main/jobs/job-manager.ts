@@ -8,19 +8,21 @@ import type {
   JobMemoryMode,
   JobProgress,
   JobProgressEvent,
-  JobStatus
+  JobStatus,
+  PreflightEstimate
 } from '../../shared/ipc-contract'
 import type { JobRepository, JobRow } from '../database/repositories/job.repository'
 import { mediaSummary } from './media-summary'
 import { translationSummary } from './translation-summary'
 import { AppError } from '../errors'
 import { TranslationCancelled } from '../llm/translate-document'
-import { fileArtifact, isStepComplete, type Artifacts } from './artifacts'
+import { fileArtifact, isStepComplete, type Artifacts, type RepeatKeys } from './artifacts'
 import type { RunHooks, RunOutcome } from './job-runner'
 import { StepFailure } from './job-runner'
 import {
   jobMemoryMode,
   resolveJobSpec,
+  specInputPaths,
   type JobSpec,
   type PresetSource,
   type MediaLookupSource
@@ -40,6 +42,15 @@ const TERMINAL: ReadonlySet<JobStatus> = new Set([
 const FINISHED: readonly JobStatus[] = ['completed', 'completed-with-warnings', 'cancelled']
 const RETRYABLE: ReadonlySet<JobStatus> = new Set(['failed', 'cancelled', 'interrupted'])
 const COMPLETED: ReadonlySet<JobStatus> = new Set(['completed', 'completed-with-warnings'])
+/** Ainda podem ler as suas entradas: na fila, rodando, aguardando ou à espera de um retry. */
+const MAY_RUN: readonly JobStatus[] = [
+  'queued',
+  'running',
+  'awaiting-confirmation',
+  'failed',
+  'cancelled',
+  'interrupted'
+]
 const PROGRESS_THROTTLE_MS = 250
 const WORKDIR_RETENTION_MS = 7 * 86_400_000
 
@@ -67,6 +78,17 @@ export interface JobManagerDeps {
   }
   readonly newId?: () => string
   readonly now?: () => number
+  /** Lotes sem jobs restantes saem com a limpeza da fila e a coleta periódica. */
+  readonly batches?: { deleteOrphans(): Promise<string[]> }
+}
+
+/** Estimativa de um job de lote que aguarda confirmação (projeção de `awaitingPreflights`). */
+export interface AwaitingPreflight {
+  readonly jobId: string
+  readonly batchId: string
+  /** `null` = sem estimativa (ainda não gravada ou job antigo). */
+  readonly estimate: PreflightEstimate | null
+  readonly repeats?: RepeatKeys
 }
 
 interface Running {
@@ -99,6 +121,16 @@ function toDto(r: JobRow): Job {
     startedAt: r.startedAt?.toISOString() ?? null,
     finishedAt: r.finishedAt?.toISOString() ?? null
   }
+}
+
+/**
+ * Cópia dos artefatos sem as chaves de repetição do preflight: só servem ao total do lote enquanto
+ * o job aguarda confirmação (`batch-preflight.ts`) e pesam uma entrada por fala enviada à IA.
+ */
+function withoutRepeats(raw: unknown): Artifacts {
+  const a = structuredClone((raw ?? {}) as Artifacts)
+  if (a.preflight) delete a.preflight.repeats
+  return a
 }
 
 /** Cópia dos artefatos sem as etapas dadas (refeitas na próxima execução). */
@@ -146,6 +178,16 @@ export class JobManager {
   private readonly running = new Map<string, Running>()
   private pumping: Promise<void> = Promise.resolve()
   private disposed = false
+  /**
+   * Shutdown encerrou a espera (`dispose` retornou ou estourou o prazo): o banco pode fechar a
+   * qualquer momento. Callbacks tardios dos jobs (acordados pelo kill dos sidecars) não leem,
+   * não escrevem e não emitem mais nada; o boot seguinte trata o que ficou `running`.
+   */
+  private sealed = false
+  /** Cauda da fila de escritas de cada job em execução: tudo que o job grava passa em ordem. */
+  private readonly writeTails = new Map<string, Promise<void>>()
+  /** Último progresso por gravar de cada job (coalescido: só o mais recente interessa). */
+  private readonly progressSlots = new Map<string, JobProgress>()
   private readonly log: NonNullable<JobManagerDeps['log']>
   private readonly newId: () => string
   private readonly now: () => number
@@ -157,13 +199,23 @@ export class JobManager {
     this.now = deps.now ?? Date.now
   }
 
-  /** Boot: recupera o estado e limpa diretórios de trabalho, depois começa a consumir a fila. */
+  /** Boot: recupera o estado e faz a coleta de lixo, depois começa a consumir a fila. */
   async init(): Promise<void> {
     const n = await this.deps.repo.markInterrupted()
     if (n) this.log.warn(`${n} job(s) were interrupted by the last shutdown`)
     await mkdir(this.deps.workRoot, { recursive: true })
-    await this.collectWorkDirs()
+    await this.collectGarbage()
     this.pump()
+  }
+
+  /**
+   * Remove diretórios de trabalho órfãos ou vencidos e lotes sem jobs. No boot e na manutenção
+   * periódica (`maintenance/periodic-maintenance.ts`), que só a chama com a fila ociosa.
+   */
+  async collectGarbage(): Promise<void> {
+    if (this.disposed) return
+    await this.collectWorkDirs()
+    await this.deleteOrphanBatches()
   }
 
   async create(request: JobCreateRequest): Promise<Job> {
@@ -183,9 +235,32 @@ export class JobManager {
     return (await this.deps.repo.list()).map(toDto)
   }
 
+  /** Todos os jobs de um lote, sem o teto de `list()` (lotes de até 2.000 arquivos). */
+  async listByBatch(batchId: string): Promise<Job[]> {
+    return (await this.deps.repo.byBatch(batchId)).map(toDto)
+  }
+
+  /**
+   * Estimativas dos jobs em `awaiting-confirmation` dos lotes dados, com as chaves de repetição
+   * (que ficam só no artefato), numa única projeção leve: o total do lote sem N+1.
+   */
+  async awaitingPreflights(batchIds: readonly string[]): Promise<AwaitingPreflight[]> {
+    return (await this.deps.repo.awaitingPreflights(batchIds)).map((r) => ({
+      jobId: r.id,
+      batchId: r.batchId,
+      estimate: (r.estimate as PreflightEstimate | null) ?? null,
+      ...(r.repeats ? { repeats: r.repeats as RepeatKeys } : {})
+    }))
+  }
+
   /** Colunas leves de todos os jobs para métricas da API read-only. */
   statsRows(): Promise<Pick<JobRow, 'status' | 'progress' | 'result'>[]> {
     return this.deps.repo.statsRows()
+  }
+
+  /** Muda quando qualquer job é criado, alterado ou removido (ver `JobRepository`). */
+  statsFingerprint(): Promise<string> {
+    return this.deps.repo.statsFingerprint()
   }
 
   /** Página de jobs mais recentes (sem expor `JobManager` interno à camada HTTP). */
@@ -209,7 +284,13 @@ export class JobManager {
       await run.done
     } else if (row.status === 'queued' || row.status === 'awaiting-confirmation') {
       if (await this.restoreLineRetry(id, undefined)) return this.get(id)
-      await this.deps.repo.update(id, { status: 'cancelled', finishedAt: new Date(this.now()) })
+      await this.deps.repo.update(id, {
+        status: 'cancelled',
+        finishedAt: new Date(this.now()),
+        ...(row.status === 'awaiting-confirmation'
+          ? { artifacts: withoutRepeats(row.artifacts) as Record<string, unknown> }
+          : {})
+      })
       this.emitNow(id, 'cancelled', row.progress)
       // O 1º arquivo de um grupo de cache cancelado na fila libera os demais (`warmup.ts`).
       this.pump()
@@ -241,7 +322,7 @@ export class JobManager {
   }
 
   private async markConfirmed(row: JobRow): Promise<void> {
-    const artifacts = structuredClone(row.artifacts) as Artifacts
+    const artifacts = withoutRepeats(row.artifacts)
     if (artifacts.preflight) artifacts.preflight.estimate.decision = 'confirmed'
     await this.deps.repo.update(row.id, {
       status: 'queued',
@@ -277,11 +358,35 @@ export class JobManager {
     const row = await this.row(id)
     if (!RETRYABLE.has(row.status) || this.running.has(id))
       throw new AppError('JOB_INVALID_STATE', `Job ${id} is ${row.status}`)
+    await this.requeue(row, memory)
+    this.pump()
+    return this.get(id)
+  }
+
+  /**
+   * `retry` de vários jobs (lote), com a escolha original de cache de cada um, e só então consome
+   * a fila: como em `confirmMany`, a fila não pega um arquivo do lote antes de os outros voltarem
+   * (o aquecimento do grupo de cache vê todos). Os que não estão mais em estado de retry são
+   * ignorados. Devolve os ids que voltaram à fila.
+   */
+  async retryMany(ids: readonly string[]): Promise<string[]> {
+    const requeued: string[] = []
+    for (const id of ids) {
+      const row = await this.deps.repo.get(id)
+      if (!row || !RETRYABLE.has(row.status) || this.running.has(id)) continue
+      await this.requeue(row)
+      requeued.push(id)
+    }
+    this.pump()
+    return requeued
+  }
+
+  private async requeue(row: JobRow, memory?: JobMemoryMode): Promise<void> {
     const change = this.memoryChange(row, memory)
     const artifacts = change
       ? withoutSteps(row.artifacts, ['preflight', 'translate'])
       : await reestimateUnfinished(row.artifacts)
-    await this.deps.repo.update(id, {
+    await this.deps.repo.update(row.id, {
       ...(change ? { spec: change.spec } : {}),
       ...(artifacts ? { artifacts: artifacts as Record<string, unknown> } : {}),
       status: 'queued',
@@ -291,8 +396,6 @@ export class JobManager {
       finishedAt: null,
       progress: { step: null }
     })
-    this.pump()
-    return this.get(id)
   }
 
   /**
@@ -479,12 +582,14 @@ export class JobManager {
   }
 
   /**
-   * Remove de uma vez os jobs concluídos/cancelados: um único DELETE, depois os workdirs.
-   * Os diretórios que falharem ao apagar são recolhidos pelo `collectWorkDirs` (sem job = órfão).
+   * Remove de uma vez os jobs concluídos/cancelados: um único DELETE, depois os lotes que ficaram
+   * sem jobs e os workdirs. Os diretórios que falharem ao apagar são recolhidos pelo
+   * `collectWorkDirs` (sem job = órfão).
    */
   async clearFinished(): Promise<string[]> {
     const ids = (await this.deps.repo.idsByStatus(FINISHED)).filter((id) => !this.running.has(id))
     await this.deps.repo.deleteMany(ids)
+    if (ids.length) await this.deleteOrphanBatches()
     await Promise.allSettled(
       ids.map((id) => rm(this.workDir(id), { recursive: true, force: true }))
     )
@@ -501,23 +606,60 @@ export class JobManager {
     return this.running.size > 0
   }
 
+  /**
+   * Arquivos de entrada (caminhos reais, como o spec congela) de todo job que ainda pode rodar,
+   * retry incluído. Quem limpa um cache de entradas (`cache/opensubtitles`) não apaga estes.
+   */
+  async inputsInUse(): Promise<Set<string>> {
+    const specs = await this.deps.repo.specsByStatus(MAY_RUN)
+    return new Set(specs.flatMap(specInputPaths))
+  }
+
   async isPresetInUse(presetId: string): Promise<boolean> {
     const active = await this.deps.repo.active()
     return active.some((r) => (r.spec as { preset?: { id: string } }).preset?.id === presetId)
   }
 
-  /** Shutdown: aborta tudo, espera até `timeoutMs` e marca o que sobrou como `interrupted`. */
+  /**
+   * Shutdown: aborta tudo, espera até `timeoutMs` e marca o que sobrou como `interrupted`.
+   * Ao retornar, o manager está selado (`sealed`): nada mais toca o banco.
+   */
   async dispose(timeoutMs = 5000): Promise<void> {
+    if (this.disposed) return this.disposing
     this.disposed = true
-    const runs = [...this.running.entries()]
-    for (const [, r] of runs) r.controller.abort()
+    this.disposing = this.shutdown(timeoutMs)
+    return this.disposing
+  }
+
+  private disposing: Promise<void> = Promise.resolve()
+
+  private async shutdown(timeoutMs: number): Promise<void> {
+    let timedOut = false
+    const deadline = new Promise<void>((resolve) =>
+      setTimeout(() => {
+        timedOut = true
+        resolve()
+      }, timeoutMs).unref()
+    )
+    for (const r of this.running.values()) r.controller.abort()
+    // Um `fill()` em voo pode estar suspenso em I/O dentro de `start()`: `start()` reverifica
+    // `disposed` antes do `runner.run()`, então o pump assenta sem iniciar nada novo. O que
+    // passou da verificação antes do `disposed` entrou em `running` e é abortado abaixo.
+    await Promise.race([this.pumping, deadline])
+    for (const r of this.running.values()) r.controller.abort()
     await Promise.race([
-      Promise.allSettled(runs.map(([, r]) => r.done)),
-      new Promise((resolve) => setTimeout(resolve, timeoutMs).unref())
+      Promise.allSettled([...this.running.values()].map((r) => r.done)),
+      deadline
     ])
-    for (const [id] of this.running)
+    if (timedOut) this.log.warn(`shutdown: ${this.running.size} job(s) did not stop in time`)
+    // Daqui em diante callbacks tardios são ignorados; só este laço ainda escreve.
+    this.sealed = true
+    for (const id of this.running.keys()) {
+      // Um job que terminou no limite do prazo já gravou seu estado final: não sobrescreve.
+      const row = await this.deps.repo.get(id).catch(() => null)
+      if (row?.status !== 'running') continue
       await this.deps.repo.update(id, { status: 'interrupted' }).catch(() => undefined)
-    await this.pumping
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -532,7 +674,7 @@ export class JobManager {
   private async fill(): Promise<void> {
     if (this.disposed) return
     const limit = await this.deps.concurrency()
-    if (this.running.size >= limit) return
+    if (this.disposed || this.running.size >= limit) return
     // Esperas do aquecimento, uma passada por lote neste consumo (`warmup.ts`).
     const held = new Map<string, Promise<Set<string>>>()
     for (const row of await this.deps.repo.queued()) {
@@ -543,7 +685,7 @@ export class JobManager {
       if (row.batchId && (row.artifacts as Artifacts | null)?.preflight) {
         const batchId = row.batchId
         if (!held.has(batchId))
-          held.set(batchId, this.deps.repo.byBatch(batchId).then(heldForWarmup))
+          held.set(batchId, this.deps.repo.warmupRowsByBatch(batchId).then(heldForWarmup))
         if ((await held.get(batchId)!).has(row.id)) continue
       }
       await this.start(row)
@@ -554,7 +696,7 @@ export class JobManager {
   private async isHeld(id: string): Promise<boolean> {
     const row = await this.deps.repo.get(id)
     if (!row?.batchId) return false
-    return heldForWarmup(await this.deps.repo.byBatch(row.batchId)).has(id)
+    return heldForWarmup(await this.deps.repo.warmupRowsByBatch(row.batchId)).has(id)
   }
 
   /** Vagas que a tradução do job pode usar: mais de 1 só no 1º arquivo de um grupo com espera. */
@@ -563,7 +705,7 @@ export class JobManager {
     if (!row?.batchId) return 1
     const share = warmupLaneShare(
       row,
-      await this.deps.repo.byBatch(row.batchId),
+      await this.deps.repo.warmupRowsByBatch(row.batchId),
       await this.deps.concurrency()
     )
     if (share > 1)
@@ -577,12 +719,22 @@ export class JobManager {
     const throttle = createThrottle<JobProgressEvent>(PROGRESS_THROTTLE_MS, this.deps.emit)
     const workDir = this.workDir(id)
     await mkdir(workDir, { recursive: true })
+    // `dispose()` pode ter chegado durante qualquer `await`: o job continua na fila.
+    if (this.disposed) return
     await this.deps.repo.update(id, {
       status: 'running',
       step: null,
       startedAt: new Date(this.now()),
       error: null
     })
+    if (this.disposed) {
+      // Nunca rodou: volta à fila (o `dispose` espera o pump, então o banco ainda está aberto).
+      if (!this.sealed)
+        await this.deps.repo
+          .update(id, { status: 'queued', startedAt: null })
+          .catch(() => undefined)
+      return
+    }
 
     let progress: JobProgress = { step: null }
     let lastChunk = -1
@@ -591,10 +743,14 @@ export class JobManager {
       signal: controller.signal,
       onStep: async (step) => {
         progress = { step }
-        await this.deps.repo.update(id, { step, progress })
+        await this.persist(id, { step, progress }, { whileRunning: true })
       },
       onArtifacts: async (artifacts) => {
-        await this.deps.repo.update(id, { artifacts: artifacts as Record<string, unknown> })
+        await this.persist(
+          id,
+          { artifacts: artifacts as Record<string, unknown> },
+          { whileRunning: true }
+        )
         // Tradução gravada (cache incluído): libera os demais do grupo sem esperar gravação nem mux.
         if (row.batchId && artifacts.translate && !translated) {
           translated = true
@@ -605,12 +761,13 @@ export class JobManager {
       laneShare: () => this.laneShare(id),
       onProgress: (p) => {
         progress = p
+        if (this.sealed) return
         throttle.push({ id, status: 'running', progress: p })
         // Persistido por chunk de tradução (não a cada evento): o evento IPC é efêmero.
         const done = p.translation?.done ?? -1
         if (done !== lastChunk && p.translation) {
           lastChunk = done
-          void this.deps.repo.update(id, { progress: p }).catch(() => undefined)
+          this.queueProgress(id, p)
         }
       }
     }
@@ -627,20 +784,28 @@ export class JobManager {
       .then(
         (outcome) =>
           runWithJob(id, () =>
-            outcome.status === 'awaiting-confirmation'
-              ? this.pause(id, progress, outcome.result)
-              : outcome.status === 'held'
-                ? this.hold(id)
-                : this.finish(id, outcome.status, progress, {
-                    result: outcome.result,
-                    keepWorkDir: keepsTranslation(row.kind, outcome.result)
-                  })
+            this.sealed
+              ? this.lateOutcome(id, outcome.status)
+              : outcome.status === 'awaiting-confirmation'
+                ? this.pause(id, progress, outcome.result)
+                : outcome.status === 'held'
+                  ? this.hold(id)
+                  : this.finish(id, outcome.status, progress, {
+                      result: outcome.result,
+                      keepWorkDir: keepsTranslation(row.kind, outcome.result)
+                    })
           ),
-        (err) => runWithJob(id, () => this.fail(id, err, progress, controller.signal.aborted))
+        (err) =>
+          runWithJob(id, () =>
+            this.sealed
+              ? this.lateOutcome(id, 'failed')
+              : this.fail(id, err, progress, controller.signal.aborted)
+          )
       )
       .catch((err) => this.log.error(`job ${id} bookkeeping failed`, err))
       .finally(() => {
         throttle.cancel()
+        this.progressSlots.delete(id)
         this.running.delete(id)
         this.pump()
       })
@@ -650,12 +815,15 @@ export class JobManager {
   /** Parado antes da tradução: não terminal, sem `finishedAt`, mantém o diretório de trabalho. */
   private async pause(id: string, progress: JobProgress, result: Job['result']): Promise<void> {
     const p: JobProgress = { ...progress, step: 'preflight' }
-    await this.deps.repo.update(id, {
-      status: 'awaiting-confirmation',
-      step: 'preflight',
-      progress: p,
-      result
-    })
+    if (
+      !(await this.persist(id, {
+        status: 'awaiting-confirmation',
+        step: 'preflight',
+        progress: p,
+        result
+      }))
+    )
+      return
     this.running.get(id)?.throttle.cancel()
     this.emitNow(id, 'awaiting-confirmation', p)
   }
@@ -663,7 +831,8 @@ export class JobManager {
   /** Aquecimento: volta à fila com as etapas anteriores salvas; o `fill` só o pega liberado. */
   private async hold(id: string): Promise<void> {
     const progress: JobProgress = { step: null }
-    await this.deps.repo.update(id, { status: 'queued', step: null, progress, startedAt: null })
+    if (!(await this.persist(id, { status: 'queued', step: null, progress, startedAt: null })))
+      return
     this.running.get(id)?.throttle.cancel()
     this.emitNow(id, 'queued', progress)
   }
@@ -678,6 +847,7 @@ export class JobManager {
     const cause = failure ? failure.cause : err
     const partial = failure?.partial ?? null
     const patch = ((await this.deps.repo.get(id))?.artifacts as Artifacts | null)?.patch
+    if (this.sealed) return this.lateOutcome(id, 'failed')
     if (aborted || isCancellation(cause)) {
       // Nova tentativa de falas cancelada pelo usuário: o job volta a como estava.
       if (patch && !this.disposed && (await this.restoreLineRetry(id, partial?.usage))) return
@@ -722,7 +892,7 @@ export class JobManager {
     delete finalProgress.waiting
     // Limpa antes de publicar o estado terminal: quem vê `completed` não vê o workdir.
     if (!extra.keepWorkDir) await rm(this.workDir(id), { recursive: true, force: true })
-    await this.deps.repo.update(id, {
+    const written = await this.persist(id, {
       status,
       step: extra.step ?? null,
       progress: finalProgress,
@@ -730,8 +900,66 @@ export class JobManager {
       error: extra.error ?? null,
       finishedAt: new Date(this.now())
     })
+    if (!written) return
     this.running.get(id)?.throttle.cancel()
     this.emitNow(id, status, finalProgress)
+  }
+
+  /**
+   * Escrita de estado de um job em execução. Entra na fila de escritas do job (ordem estrita,
+   * depois de qualquer progresso pendente). Depois do shutdown selado não escreve (o banco está
+   * fechando ou fechado) e devolve `false` para o chamador não publicar o estado.
+   * `whileRunning`: o UPDATE só vale enquanto o job estiver `running` (escritas que não mudam o
+   * status). As transições de status (`pause`, `hold`, `finish`) escrevem sem a guarda.
+   */
+  private async persist(
+    id: string,
+    patch: Parameters<JobRepository['update']>[1],
+    opts: { whileRunning?: boolean } = {}
+  ): Promise<boolean> {
+    if (this.sealed) return false
+    return this.enqueueWrite(id, async () => {
+      // O shutdown pode selar enquanto a escrita esperava a vez.
+      if (this.sealed) return false
+      if (opts.whileRunning) await this.deps.repo.updateWhileRunning(id, patch)
+      else await this.deps.repo.update(id, patch)
+      return true
+    })
+  }
+
+  /**
+   * Progresso por chunk de tradução, sem esperar. Coalescido: enquanto uma escrita está na fila, os
+   * snapshots seguintes só trocam o conteúdo dela. Guardado por `status = 'running'`.
+   */
+  private queueProgress(id: string, progress: JobProgress): void {
+    const queued = this.progressSlots.has(id)
+    this.progressSlots.set(id, progress)
+    if (queued) return
+    void this.enqueueWrite(id, async () => {
+      const latest = this.progressSlots.get(id)
+      this.progressSlots.delete(id)
+      if (!latest || this.sealed) return
+      await this.deps.repo.updateWhileRunning(id, { progress: latest })
+    }).catch(() => undefined)
+  }
+
+  /** Executa `write` depois de tudo que já está na fila do job; um erro não trava a fila. */
+  private enqueueWrite<T>(id: string, write: () => Promise<T>): Promise<T> {
+    const run = (this.writeTails.get(id) ?? Promise.resolve()).then(write)
+    const tail = run.then(
+      () => undefined,
+      () => undefined
+    )
+    this.writeTails.set(id, tail)
+    void tail.then(() => {
+      if (this.writeTails.get(id) === tail) this.writeTails.delete(id)
+    })
+    return run
+  }
+
+  /** Desfecho que chegou depois do shutdown selado: só registra; o boot seguinte trata o job. */
+  private lateOutcome(id: string, status: string): void {
+    this.log.info(`job ${id} settled (${status}) after shutdown; state left for next boot`)
   }
 
   private emitNow(
@@ -751,6 +979,11 @@ export class JobManager {
 
   private workDir(id: string): string {
     return join(this.deps.workRoot, id)
+  }
+
+  private async deleteOrphanBatches(): Promise<void> {
+    const removed = (await this.deps.batches?.deleteOrphans()) ?? []
+    if (removed.length) this.log.info(`removed ${removed.length} batch(es) with no jobs left`)
   }
 
   /** Remove diretórios sem job e de jobs terminais há mais de 7 dias. */

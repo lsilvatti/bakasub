@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { IntegrationConfig } from '../../shared/ipc-contract'
 import {
+  BAZARR_MISS_RELOAD_COOLDOWN_MS,
   BazarrLibraryIndex,
   resolveBazarrTargets,
   type BazarrLibraryClient
@@ -96,6 +97,21 @@ describe('resolveBazarrTargets', () => {
   })
 })
 
+describe('flat folder with multiple movies', () => {
+  it('returns null (unmatched) when stem disambiguation fails', () => {
+    const data = {
+      series: [],
+      movies: [
+        { radarrId: 1, path: '/movies/flat/Alpha (2020).mkv' },
+        { radarrId: 2, path: '/movies/flat/Beta (2021).mkv' }
+      ]
+    }
+    const r = resolveBazarrTargets(['/movies/flat/Gamma (2022).pt-BR.srt'], data, [])
+    expect(r.targets).toEqual([])
+    expect(r.unmatched).toEqual(['/movies/flat/Gamma (2022).pt-BR.srt'])
+  })
+})
+
 describe('BazarrLibraryIndex', () => {
   it('caches lists in memory, reloads once on a cache miss, and ignores files still outside libraries', async () => {
     let seriesList = [{ sonarrSeriesId: 10, path: '/tv/Existing Show' }]
@@ -104,7 +120,8 @@ describe('BazarrLibraryIndex', () => {
     const listSeries = vi.fn(async () => seriesList)
     const listMovies = vi.fn(async () => moviesList)
     const client: BazarrLibraryClient = { listSeries, listMovies }
-    const index = new BazarrLibraryIndex(client)
+    let clock = 1_000_000
+    const index = new BazarrLibraryIndex(client, () => clock)
     const config = makeConfig({
       pathMappings: [
         { from: '/tv', to: '/media/tv' },
@@ -126,6 +143,7 @@ describe('BazarrLibraryIndex', () => {
     expect(listSeries).toHaveBeenCalledTimes(1)
     expect(listMovies).toHaveBeenCalledTimes(1)
 
+    clock += BAZARR_MISS_RELOAD_COOLDOWN_MS
     // Cache miss triggers ONE reload and resolves newly added series.
     seriesList = [...seriesList, { sonarrSeriesId: 11, path: '/tv/New Show' }]
     expect(
@@ -137,10 +155,54 @@ describe('BazarrLibraryIndex', () => {
     expect(listSeries).toHaveBeenCalledTimes(2)
     expect(listMovies).toHaveBeenCalledTimes(2)
 
-    // File still outside after reload -> reloads once from warm cache, returns [], no loop.
+    // Still outside, within cooldown -> no refetch.
+    expect(await index.resolvePaths(['/downloads/unrelated/video.pt-BR.srt'], config)).toEqual([])
+    expect(listSeries).toHaveBeenCalledTimes(2)
+
+    // After cooldown -> exactly one reload, returns [], no loop.
+    clock += BAZARR_MISS_RELOAD_COOLDOWN_MS
     expect(await index.resolvePaths(['/downloads/unrelated/video.pt-BR.srt'], config)).toEqual([])
     expect(listSeries).toHaveBeenCalledTimes(3)
     expect(listMovies).toHaveBeenCalledTimes(3)
+  })
+
+  it('does not refetch for repeated stray jobs within the cooldown (fake timers)', async () => {
+    vi.useFakeTimers()
+    try {
+      const listSeries = vi.fn(async () => [{ sonarrSeriesId: 1, path: '/tv/A' }])
+      const listMovies = vi.fn(async () => [])
+      const index = new BazarrLibraryIndex({ listSeries, listMovies })
+      const config = makeConfig()
+      await index.resolvePaths(['/x/1.srt'], config)
+      await index.resolvePaths(['/x/2.srt'], config)
+      await index.resolvePaths(['/x/3.srt'], config)
+      expect(listSeries).toHaveBeenCalledTimes(1)
+      expect(listMovies).toHaveBeenCalledTimes(1)
+      vi.advanceTimersByTime(BAZARR_MISS_RELOAD_COOLDOWN_MS)
+      await index.resolvePaths(['/x/4.srt'], config)
+      expect(listSeries).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('shares one in-flight reload between concurrent calls', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const listSeries = vi.fn(async () => {
+      await gate
+      return [{ sonarrSeriesId: 1, path: '/tv/A' }]
+    })
+    const listMovies = vi.fn(async () => [])
+    const index = new BazarrLibraryIndex({ listSeries, listMovies })
+    const config = makeConfig()
+    const a = index.resolvePaths(['/tv/A/e1.srt'], config)
+    const b = index.resolvePaths(['/tv/A/e2.srt'], config)
+    release()
+    expect(await a).toEqual([{ kind: 'series', id: 1 }])
+    expect(await b).toEqual([{ kind: 'series', id: 1 }])
+    expect(listSeries).toHaveBeenCalledTimes(1)
+    expect(listMovies).toHaveBeenCalledTimes(1)
   })
 
   it('clears cache when URL changes or when disabled', async () => {

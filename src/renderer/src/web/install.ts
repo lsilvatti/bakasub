@@ -1,6 +1,7 @@
 import { markWebApp } from '@renderer/lib/runtime'
 import { authSession } from './auth'
 import { pickBridge } from './pick-bridge'
+import { streamStatus } from './stream-status'
 import { createWebApi } from './web-api'
 
 export function triggerBrowserDownload(filename: string, data: BlobPart, type: string): void {
@@ -32,7 +33,9 @@ export function installWebApiIfNeeded(): void {
     onSignOut: (close) =>
       void authSession.subscribe((status) => {
         if (status === 'unauthenticated') close()
-      })
+      }),
+    onStreamStatus: (status) => streamStatus.set(status),
+    onResync: () => streamStatus.resynced()
   })
   Object.defineProperty(window, 'api', { value: api, configurable: false, writable: false })
   markWebApp()

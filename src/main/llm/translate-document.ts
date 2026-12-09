@@ -17,7 +17,7 @@ import {
   type Item,
   type SubtitleDocument
 } from '../parsers'
-import { DEFAULT_CHUNK_LIMITS, type ChunkLimits } from './chunker'
+import { DEFAULT_CHUNK_LIMITS, SortedTimeline, type ChunkLimits } from './chunker'
 import { ChunkTranslator, REASONING_SLACK_TOKENS, type LineFailure } from './chunk-translator'
 import {
   CancelRequested,
@@ -193,11 +193,12 @@ export async function translateDocument<F>(
   for (const [cueId, hit] of lookup.hits) known.set(cueId, hit.translated)
   for (const [cueId, fixed] of lookup.context) known.set(cueId, fixed.translated)
   // Contexto do LLM: cache + traduções fixas + representantes. As cópias repetiriam a mesma fala.
-  const timeline: HashedUnit[] = [
+  // Ordenada uma vez: `buildContext` roda a cada chunk e reparo.
+  const timeline = new SortedTimeline([
     ...[...lookup.hits.values()].map((h) => h.unit),
     ...[...lookup.context.values()].map((c) => c.unit),
     ...lookup.misses
-  ]
+  ])
   const copyUnits = [...lookup.copies.values()].flat()
   // Linhas do job: as fixas (contexto) ficam de fora das contas e do resultado.
   const allUnits = [...[...lookup.hits.values()].map((h) => h.unit), ...lookup.misses, ...copyUnits]
@@ -214,7 +215,7 @@ export async function translateDocument<F>(
 
   const perJob = Math.max(1, (await deps.lanes?.()) ?? 1)
   const share = Math.max(1, Math.floor(options.laneShare ?? 1))
-  const boosted = share > 1 && perJob > 1
+  const boosted = share > 1
   const lanes = planLanes(lookup.misses, {
     maxLanes: boosted ? Math.max(perJob, Math.min(MAX_LANES, perJob * share)) : perJob,
     // Os outros arquivos do grupo esperam este: o tempo vale mais que o `before` traduzido na
@@ -347,6 +348,8 @@ export async function translateDocument<F>(
         timeline,
         known,
         lexInline: input.format.lexInline,
+        sourceLang: input.sourceLang,
+        targetLang: input.targetLang,
         maxCompletionTokens: model.maxCompletionTokens,
         reasoningSlack: planReasoning(model).needsSlack ? REASONING_SLACK_TOKENS : 0,
         log

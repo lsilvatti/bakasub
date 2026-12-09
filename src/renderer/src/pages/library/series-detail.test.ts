@@ -50,12 +50,24 @@ describe('series-detail helpers', () => {
       episode({ id: 4, seasonNumber: 1, episodeNumber: 1, covered: true })
     ])
 
-    expect(groups.map((g) => g.seasonNumber)).toEqual([1, 2, 0])
-    expect(groups[0].episodes.map((e) => e.episodeNumber)).toEqual([1, 2])
-    expect(groups[0].coveredCount).toBe(1)
-    expect(groups[0].totalCount).toBe(2)
-    expect(groups[0].selectableCount).toBe(1)
-    expect(groups[0].missingCount).toBe(1)
+    expect(groups.map((g) => g.seasonNumber)).toEqual([2, 1, 0])
+    expect(groups[1].episodes.map((e) => e.episodeNumber)).toEqual([1, 2])
+    expect(groups[1].coveredCount).toBe(1)
+    expect(groups[1].totalCount).toBe(2)
+    expect(groups[1].selectableCount).toBe(1)
+    expect(groups[1].missingCount).toBe(1)
+  })
+
+  it('keeps specials and other non-regular seasons after the oldest regular season', () => {
+    const groups = groupEpisodesBySeason([
+      episode({ id: 1, seasonNumber: 0, episodeNumber: 1 }),
+      episode({ id: 2, seasonNumber: 1, episodeNumber: 1 }),
+      episode({ id: 3, seasonNumber: -1, episodeNumber: 1 }),
+      episode({ id: 4, seasonNumber: 3, episodeNumber: 1 }),
+      episode({ id: 5, seasonNumber: 2, episodeNumber: 1 })
+    ])
+
+    expect(groups.map((g) => g.seasonNumber)).toEqual([3, 2, 1, 0, -1])
   })
 
   it('toggles season selection excluding missing files and tracks indeterminate state', () => {

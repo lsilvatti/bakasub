@@ -25,7 +25,7 @@ Deterministic, no library: `Title.S01E05`, `Title.1x05`, `Title.2024`, `Title (2
 
 ## Cache (`cached-provider.ts`, table `media_cache`)
 
-Read-through cache of normalized responses: searches 1 day, details and episodes 30 days. When TMDB is unreachable (`NETWORK`) an expired entry is still served; auth errors always surface; "not found" is not cached.
+Read-through cache of normalized responses: searches 1 day, details and episodes 30 days. When TMDB is unreachable (`NETWORK`) an expired entry is still served; auth errors always surface; "not found" is not cached. So the table does not grow with every new search, the periodic maintenance (see [jobs](./jobs.md)) calls `pruneExpired()`: searches older than 1 day and the other `tmdb:` entries older than 30 days are deleted (`MediaCacheRepository.deleteStale`, prefix compared with `substr`, not `LIKE`). An entry pruned that way is no longer available offline.
 
 ## Automatic identification (`media-context.service.ts`)
 

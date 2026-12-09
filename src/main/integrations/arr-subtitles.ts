@@ -11,23 +11,6 @@ import { canonicalTag, toBcp47 } from '../media/languages'
 
 const SUBTITLE_EXTENSIONS: ReadonlySet<string> = new Set(['.srt', '.ass', '.ssa', '.vtt'])
 
-const EXTRA_ISO_639_2: Readonly<Record<string, string>> = {
-  afr: 'af',
-  alb: 'sq',
-  sqi: 'sq',
-  baq: 'eu',
-  eus: 'eu',
-  bos: 'bs',
-  cym: 'cy',
-  wel: 'cy',
-  glg: 'gl',
-  ice: 'is',
-  isl: 'is',
-  mac: 'mk',
-  mkd: 'mk',
-  pob: 'pt-BR'
-}
-
 const IGNORED_LANG_TOKENS = new Set(['', 'und', 'mul', 'zxx', 'mis'])
 const LANG_TOKEN_RE = /^[a-z]{2,3}(?:[-_][a-z0-9]{2,8})*$/i
 const TRACK_INDEX_RE = /^\d{1,2}$/
@@ -72,6 +55,17 @@ function dirCacheKey(dir: string): string {
   return isWindowsPath(dir) ? cleaned.toLowerCase() : cleaned
 }
 
+/** Case-insensitive on Windows paths, exact match on POSIX (where `Sub.srt` and `sub.srt` differ). */
+export function hasFile(
+  entries: readonly CachedDirEntry[],
+  fileName: string,
+  caseInsensitive: boolean
+): boolean {
+  if (!caseInsensitive) return entries.some((e) => e.name === fileName)
+  const lower = fileName.toLowerCase()
+  return entries.some((e) => e.lower === lower)
+}
+
 function isErrnoCode(err: unknown, codes: readonly string[]): boolean {
   if (!err || typeof err !== 'object' || !('code' in err)) return false
   const code = (err as { code?: unknown }).code
@@ -88,7 +82,7 @@ export function normalizeSubtitleLangToken(raw: string): string | null {
   const lower = trimmed.toLowerCase()
   if (IGNORED_LANG_TOKENS.has(lower)) return null
 
-  const exactIso = toBcp47(lower) ?? EXTRA_ISO_639_2[lower]
+  const exactIso = toBcp47(lower)
   if (exactIso) return exactIso
 
   if (!LANG_TOKEN_RE.test(trimmed)) return null
@@ -96,7 +90,7 @@ export function normalizeSubtitleLangToken(raw: string): string | null {
   const parts = hyphenated.split('-')
   const primaryLower = parts[0].toLowerCase()
 
-  const mappedPrimary = toBcp47(primaryLower) ?? EXTRA_ISO_639_2[primaryLower]
+  const mappedPrimary = toBcp47(primaryLower)
   if (mappedPrimary) {
     if (parts.length === 1) return mappedPrimary
     const rest = parts.slice(1).join('-')
@@ -269,18 +263,28 @@ export interface DirScanner {
  * its listing across all episodes/files sharing that folder. Missing paths yield `fileMissing: true`,
  * while unreadable folders (`EACCES`/`EPERM`) yield empty external subtitles + a warning without throwing.
  */
+/** Max directory listings retained per scanner (LRU); bounds heap on libraries with thousands of folders. */
+export const DIR_CACHE_MAX_ENTRIES = 96
+
 export function createDirScanner(opts?: {
   readdir?: ReaddirFn
   log?: Pick<ScopedLogger, 'warn'>
+  maxCachedDirs?: number
 }): DirScanner {
   const readdir: ReaddirFn = opts?.readdir ?? ((dir) => fsReaddir(dir, { withFileTypes: true }))
   const log = opts?.log ?? logger.http
+  const maxCachedDirs = Math.max(1, opts?.maxCachedDirs ?? DIR_CACHE_MAX_ENTRIES)
+  // Insertion-ordered Map used as an LRU: hits are re-inserted, the oldest key is evicted first.
   const dirPromises = new Map<string, Promise<DirScanResult>>()
 
   const readFolder = (dir: string): Promise<DirScanResult> => {
     const key = dirCacheKey(dir)
     const existing = dirPromises.get(key)
-    if (existing) return existing
+    if (existing) {
+      dirPromises.delete(key)
+      dirPromises.set(key, existing)
+      return existing
+    }
 
     const promise = (async (): Promise<DirScanResult> => {
       try {
@@ -306,6 +310,11 @@ export function createDirScanner(opts?: {
     })()
 
     dirPromises.set(key, promise)
+    while (dirPromises.size > maxCachedDirs) {
+      const oldest = dirPromises.keys().next().value
+      if (oldest === undefined) break
+      dirPromises.delete(oldest)
+    }
     return promise
   }
 
@@ -333,8 +342,7 @@ export function createDirScanner(opts?: {
         }
       }
 
-      const fileNameLower = fileName.toLowerCase()
-      const fileExists = folder.entries.some((e) => e.lower === fileNameLower)
+      const fileExists = hasFile(folder.entries, fileName, isWindowsPath(mappedVideoPath))
       const external: LibrarySubtitle[] = []
 
       for (const entry of folder.entries) {

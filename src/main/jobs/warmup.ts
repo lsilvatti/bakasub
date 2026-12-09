@@ -91,7 +91,12 @@ export function warmupLeader(row: WarmupRow, batch: readonly WarmupRow[]): Warmu
  * Uma passada pelo lote (a chave tem um sha256): a fila chama isto a cada consumo.
  */
 export function heldForWarmup(batch: readonly WarmupRow[]): Set<string> {
-  const { keyOf, leaderOf } = leaders(batch)
+  return heldWith(batch, leaders(batch))
+}
+
+/** `heldForWarmup` com os líderes já calculados (a chave tem um sha256: uma vez por consulta). */
+function heldWith(batch: readonly WarmupRow[], groups: ReturnType<typeof leaders>): Set<string> {
+  const { keyOf, leaderOf } = groups
   const held = new Set<string>()
   for (const r of batch) {
     const key = keyOf.get(r.id)
@@ -124,14 +129,16 @@ export function warmupLaneShare(
 ): number {
   if (!row.batchId || (row.artifacts as Artifacts | null)?.patch) return 1
   const rows = [...batch.filter((r) => r.id !== row.id), row]
-  const key = cacheGroupKey(row.spec)
-  if (!key || warmupLeader(row, rows)?.id !== row.id) return 1
+  const groups = leaders(rows)
+  const key = groups.keyOf.get(row.id)
+  if (!key || groups.leaderOf.get(key)?.id !== row.id) return 1
+  const byId = new Map(rows.map((r) => [r.id, r]))
   let waiting = 0
-  for (const id of heldForWarmup(rows)) {
-    const r = rows.find((x) => x.id === id)!
+  for (const id of heldWith(rows, groups)) {
+    const r = byId.get(id)!
     // Só quem vai traduzir quando ele liberar (na fila ou até a tradução, antes de voltar a ela).
-    if ((r.status === 'queued' || r.status === 'running') && cacheGroupKey(r.spec) === key)
-      waiting++
+    // `keyOf` já tem a chave de todos: sem recalcular o hash por job.
+    if ((r.status === 'queued' || r.status === 'running') && groups.keyOf.get(id) === key) waiting++
   }
   return Math.max(1, Math.min(Math.floor(concurrency), 1 + waiting))
 }

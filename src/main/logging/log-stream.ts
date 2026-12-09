@@ -5,7 +5,8 @@ import type { LogEntry } from '../../shared/ipc-contract'
  * sent in batches so a chatty job cannot flood IPC. Logging must never fail because of this.
  */
 export class LogStream {
-  private watching = false
+  /** Active watchers (one per open Logs screen / tab). */
+  private watchers = 0
   private buffer: LogEntry[] = []
   private timer: ReturnType<typeof setTimeout> | null = null
   private readonly intervalMs: number
@@ -19,13 +20,29 @@ export class LogStream {
     this.maxBatch = o.maxBatch ?? 500
   }
 
+  get watching(): boolean {
+    return this.watchers > 0
+  }
+
+  /**
+   * Counted: each `watch(true)` must be paired with a `watch(false)`, so one tab closing does not
+   * stop the feed of the others. Extra `false` calls never go below zero.
+   */
   watch(on: boolean): void {
-    this.watching = on
-    if (!on) {
-      this.buffer = []
-      if (this.timer) clearTimeout(this.timer)
-      this.timer = null
-    }
+    this.watchers = on ? this.watchers + 1 : Math.max(0, this.watchers - 1)
+    if (this.watchers === 0) this.clear()
+  }
+
+  /** No watcher can still be listening (every event stream closed): drop all counts. */
+  reset(): void {
+    this.watchers = 0
+    this.clear()
+  }
+
+  private clear(): void {
+    this.buffer = []
+    if (this.timer) clearTimeout(this.timer)
+    this.timer = null
   }
 
   publish(entry: LogEntry): void {

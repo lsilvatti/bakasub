@@ -16,7 +16,7 @@ import type {
 import { unwrap } from '@renderer/lib/ipc'
 import { qk } from './query-keys'
 
-const COVERAGE_INVALIDATE_THROTTLE_MS = 250
+export const COVERAGE_INVALIDATE_THROTTLE_MS = 1000
 
 export function useSonarrSeries(opts: {
   targetLang?: string
@@ -198,30 +198,73 @@ export function useRefreshRadarrMovieDetail(): UseMutationResult<
   })
 }
 
+type LibraryService = 'sonarr' | 'radarr'
+
+/** Coverage changes collected between two flushes of one service. */
+interface PendingCoverage {
+  ids: Set<number>
+  /** A global invalidation (`invalidated` with no ids): every query of the service refetches. */
+  all: boolean
+}
+
+const DETAIL_KIND: Record<LibraryService, string> = {
+  sonarr: 'series-detail',
+  radarr: 'movie-detail'
+}
+
+/**
+ * Whether a `['library', service, ...]` query must refetch for `pending`. List queries always do
+ * (any item's coverage cell may have changed); a detail query only when its own id was touched or
+ * on a global invalidation, so warmup of other items never refetches the open detail screen.
+ */
+export function shouldInvalidateLibraryQuery(
+  queryKey: readonly unknown[],
+  service: LibraryService,
+  pending: { ids: ReadonlySet<number>; all: boolean }
+): boolean {
+  if (queryKey[0] !== 'library' || queryKey[1] !== service) return false
+  if (pending.all || queryKey[2] !== DETAIL_KIND[service]) return true
+  return typeof queryKey[3] === 'number' && pending.ids.has(queryKey[3])
+}
+
 /**
  * Subscribes once (app root) to `library:coverage-updated` and invalidates Sonarr/Radarr library
- * queries with leading+trailing throttling so background scans refresh cells without flooding IPC.
+ * queries with leading+trailing throttling, so background warmup refreshes list cells at most once
+ * per `COVERAGE_INVALIDATE_THROTTLE_MS` instead of on every 25 ms main-process batch. Ids are
+ * accumulated across the window and only matching detail queries are invalidated.
  */
 export function useLibraryEvents(qc: QueryClient, enabled = true): void {
   useEffect(() => {
     if (!enabled) return
-    const timers: Record<'sonarr' | 'radarr', ReturnType<typeof setTimeout> | null> = {
+    const timers: Record<LibraryService, ReturnType<typeof setTimeout> | null> = {
       sonarr: null,
       radarr: null
     }
-    const lastFlush: Record<'sonarr' | 'radarr', number> = { sonarr: 0, radarr: 0 }
+    const lastFlush: Record<LibraryService, number> = { sonarr: 0, radarr: 0 }
+    const pending: Record<LibraryService, PendingCoverage> = {
+      sonarr: { ids: new Set(), all: false },
+      radarr: { ids: new Set(), all: false }
+    }
 
-    const flush = (service: 'sonarr' | 'radarr'): void => {
+    const flush = (service: LibraryService): void => {
       if (timers[service] !== null) {
         clearTimeout(timers[service]!)
         timers[service] = null
       }
       lastFlush[service] = Date.now()
-      const queryKey = service === 'sonarr' ? qk.library.sonarr() : qk.library.radarr()
-      void qc.invalidateQueries({ queryKey })
+      const batch = pending[service]
+      pending[service] = { ids: new Set(), all: false }
+      void qc.invalidateQueries({
+        queryKey: service === 'sonarr' ? qk.library.sonarr() : qk.library.radarr(),
+        predicate: (q) => shouldInvalidateLibraryQuery(q.queryKey, service, batch)
+      })
     }
 
     const unsub = window.api.events.on('library:coverage-updated', (e) => {
+      const acc = pending[e.service]
+      for (const id of e.ids) acc.ids.add(id)
+      if (e.invalidated && e.ids.length === 0) acc.all = true
+
       const elapsed = Date.now() - lastFlush[e.service]
       if (e.invalidated || elapsed >= COVERAGE_INVALIDATE_THROTTLE_MS) {
         flush(e.service)

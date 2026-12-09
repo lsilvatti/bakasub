@@ -13,10 +13,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   JobCreateRequest,
   JobProgressEvent,
+  JobStatus,
   PreflightEstimate
 } from '../../shared/ipc-contract'
 import { testPresetSource } from '../presets/test-presets'
-import { JobRepository } from '../database/repositories/job.repository'
+import { JobRepository, type NewJob } from '../database/repositories/job.repository'
 import { openTestDatabase } from '../database/test-db'
 import { AppError } from '../errors'
 import { fileArtifact, type Artifacts } from './artifacts'
@@ -74,6 +75,7 @@ beforeEach(async () => {
   repo = new JobRepository(t.db)
   manager = new JobManager({
     repo,
+    batches: new BatchRepository(t.db),
     runner: {
       run: (input, hooks) =>
         new Promise<RunOutcome>((resolve, reject) => {
@@ -277,6 +279,71 @@ describe('JobManager', () => {
     expect(await manager.clearFinished()).toEqual([])
   })
 
+  it('inputsInUse: entradas de todo job que ainda pode rodar (retry incluído), não dos concluídos', async () => {
+    const insert = (id: string, status: JobStatus, spec: unknown): Promise<unknown> =>
+      repo.insert({ id, kind: 'pipeline', spec, status })
+    await insert('q', 'queued', {
+      kind: 'pipeline',
+      source: '/v/q.mkv',
+      externalSubtitle: { path: '/c/1.srt' }
+    })
+    await insert('f', 'failed', {
+      kind: 'pipeline',
+      source: '/v/f.mkv',
+      externalSubtitle: { path: '/c/2.srt' }
+    })
+    await insert('i', 'interrupted', { kind: 'translate', source: '/c/3.srt' })
+    await insert('x', 'cancelled', {
+      kind: 'mux',
+      source: '/v/x.mkv',
+      subtitles: [{ path: '/c/4.srt' }]
+    })
+    await insert('d', 'completed', {
+      kind: 'pipeline',
+      source: '/v/d.mkv',
+      externalSubtitle: { path: '/c/5.srt' }
+    })
+    await insert('w', 'completed-with-warnings', { kind: 'translate', source: '/c/6.srt' })
+    expect([...(await manager.inputsInUse())].sort()).toEqual([
+      '/c/1.srt',
+      '/c/2.srt',
+      '/c/3.srt',
+      '/c/4.srt',
+      '/v/f.mkv',
+      '/v/q.mkv',
+      '/v/x.mkv'
+    ])
+  })
+
+  it('clearFinished apaga os lotes que ficaram sem jobs', async () => {
+    const batches = new BatchRepository(t.db)
+    const b = { name: '', kind: 'translate' as const, root: null, options: {} }
+    const job = (id: string, status: 'cancelled' | 'failed'): NewJob => ({
+      id,
+      kind: 'translate' as const,
+      spec: { source: join(root, 'a.srt') },
+      status
+    })
+    await batches.insertWithJobs({ ...b, id: 'b1' }, [job('x1', 'cancelled')])
+    await batches.insertWithJobs({ ...b, id: 'b2' }, [job('x2', 'cancelled'), job('x3', 'failed')])
+    expect((await manager.clearFinished()).sort()).toEqual(['x1', 'x2'])
+    expect(await batches.get('b1')).toBeNull()
+    // Falhas ficam na fila (pedem ação): o lote também.
+    expect(await batches.get('b2')).not.toBeNull()
+  })
+
+  it('collectGarbage remove workdirs órfãos e lotes sem jobs', async () => {
+    const batches = new BatchRepository(t.db)
+    await batches.insertWithJobs(
+      { id: 'b1', name: '', kind: 'translate', root: null, options: {} },
+      []
+    )
+    mkdirSync(join(workRoot, 'ghost'), { recursive: true })
+    await manager.collectGarbage()
+    expect(existsSync(join(workRoot, 'ghost'))).toBe(false)
+    expect(await batches.get('b1')).toBeNull()
+  })
+
   it('isPresetInUse considera jobs não terminais', async () => {
     concurrency = 1
     await manager.create(req())
@@ -294,6 +361,116 @@ describe('JobManager', () => {
     await manager.dispose(500)
     expect((await manager.get('job-1')).status).toBe('interrupted')
     await expect(manager.create(req())).rejects.toMatchObject({ code: 'CANCELLED' })
+  })
+
+  describe('shutdown: races com start() e escritas tardias', () => {
+    it('dispose() durante start() suspenso em I/O não inicia runner.run e devolve o job à fila', async () => {
+      let release!: () => void
+      const gate = new Promise<void>((r) => (release = r))
+      const update = repo.update.bind(repo)
+      let reached = false
+      vi.spyOn(repo, 'update').mockImplementation(async (id, patch) => {
+        if (patch.status === 'running') {
+          reached = true
+          await gate
+        }
+        return update(id, patch)
+      })
+      await manager.create(req())
+      await until(() => reached)
+      const disposing = manager.dispose(1000)
+      release()
+      await disposing
+      expect(pending).toHaveLength(0)
+      expect((await repo.get('job-1'))!.status).toBe('queued')
+      expect(logged.filter((l) => /failed/.test(l.msg))).toEqual([])
+    })
+
+    it('dispose() concorrente devolve a mesma espera (idempotente)', async () => {
+      await manager.create(req())
+      await until(() => pending.length === 1)
+      const a = manager.dispose(500)
+      const b = manager.dispose(500)
+      await Promise.all([a, b])
+      expect((await repo.get('job-1'))!.status).toBe('interrupted')
+    })
+
+    it('timeout do dispose: callbacks tardios não leem nem escrevem no banco fechado', async () => {
+      await manager.dispose(10)
+      const stuck: Pending[] = []
+      const m2 = new JobManager({
+        repo,
+        // Runner que ignora o abort (sidecar travado): só termina quando o kill acontece.
+        runner: {
+          run: (input, hooks) =>
+            new Promise<RunOutcome>((resolve, reject) => {
+              stuck.push({
+                id: basename(input.workDir),
+                input,
+                hooks,
+                resolve,
+                reject,
+                logJobId: undefined
+              })
+            })
+        },
+        presets: testPresetSource(),
+        workRoot,
+        concurrency: async () => 2,
+        emit: (e) => events.push(e),
+        newId: () => `late-${++ids}`,
+        log: {
+          info: (m) => logged.push({ msg: m, jobId: undefined }),
+          warn: (m) => logged.push({ msg: m, jobId: undefined }),
+          error: (m) => logged.push({ msg: m, jobId: undefined })
+        }
+      })
+      await m2.init()
+      await m2.create(req())
+      await m2.create(req())
+      await until(() => stuck.length === 2)
+
+      await m2.dispose(20)
+      expect((await repo.get(stuck[0].id))!.status).toBe('interrupted')
+      expect((await repo.get(stuck[1].id))!.status).toBe('interrupted')
+
+      // Banco "fechado": qualquer acesso lança, como o LibSQL após `close()`.
+      const closed = (): never => {
+        throw new Error('database closed')
+      }
+      const get = vi.spyOn(repo, 'get').mockImplementation(async () => closed())
+      const update = vi.spyOn(repo, 'update').mockImplementation(async () => closed())
+      events.length = 0
+      logged.length = 0
+
+      // Kill dos sidecars acorda os handlers: um falha, o outro conclui; hooks ainda disparam.
+      await expect(stuck[0].hooks.onStep('mux')).resolves.toBeUndefined()
+      stuck[0].hooks.onProgress({
+        step: 'translate',
+        translation: { done: 1, total: 2, cached: 0 }
+      })
+      stuck[0].reject(new Error('killed by SIGTERM'))
+      done(stuck[1])
+      await tick()
+
+      expect(get).not.toHaveBeenCalled()
+      expect(update).not.toHaveBeenCalled()
+      expect(events).toEqual([])
+      expect(logged.filter((l) => /bookkeeping failed|failed unexpectedly/.test(l.msg))).toEqual([])
+      expect(logged.map((l) => l.msg)).toContain(
+        `job ${stuck[0].id} settled (failed) after shutdown; state left for next boot`
+      )
+      vi.restoreAllMocks()
+    })
+
+    it('job que termina no limite do prazo mantém o estado final', async () => {
+      await manager.create(req())
+      await until(() => pending.length === 1)
+      // Responde ao abort só depois do prazo, concluindo em vez de cancelar.
+      done(pending[0])
+      await manager.dispose(500)
+      expect((await repo.get('job-1'))!.status).toBe('completed')
+    })
   })
 
   it('init: running vira interrupted, órfãos e terminais antigos têm o workdir removido', async () => {
@@ -331,6 +508,121 @@ describe('JobManager', () => {
     await tick()
     expect((await manager.get('job-1')).progress.translation?.done).toBe(41)
     expect(events.filter((e) => e.status === 'running').length).toBeLessThanOrEqual(2)
+  })
+
+  describe('escritas de progresso: ordem e guarda', () => {
+    const chunk = (done: number): Parameters<RunHooks['onProgress']>[0] => ({
+      step: 'translate',
+      translation: { done, total: 100, cached: 0 }
+    })
+
+    /** Atrasa só as escritas de progresso (latência assimétrica frente às transições). */
+    function slowProgress(): { release(): void; writes: number[] } {
+      let release!: () => void
+      const gate = new Promise<void>((r) => (release = r))
+      const writes: number[] = []
+      const guarded = repo.updateWhileRunning.bind(repo)
+      vi.spyOn(repo, 'updateWhileRunning').mockImplementation(async (id, patch) => {
+        if (patch.progress?.translation) {
+          await gate
+          writes.push(patch.progress.translation.done)
+        }
+        return guarded(id, patch)
+      })
+      return { release, writes }
+    }
+
+    it('progresso lento não sobrescreve o estado final após finish()', async () => {
+      await manager.create(req())
+      await until(() => pending.length === 1)
+      const slow = slowProgress()
+      pending[0].hooks.onProgress(chunk(40))
+      done(pending[0])
+      await tick()
+      // A transição terminal espera o progresso pendente: nada terminou ainda.
+      expect((await repo.get('job-1'))!.status).toBe('running')
+      slow.release()
+      await until(async () => (await repo.get('job-1'))!.status === 'completed')
+      const row = (await repo.get('job-1'))!
+      expect(slow.writes).toEqual([40])
+      // Uma escrita atrasada pós-`finish` traria `step: 'translate'` de volta.
+      expect(row.progress.step).toBeNull()
+    })
+
+    it('snapshots pendentes coalescem numa escrita só com o mais recente', async () => {
+      await manager.create(req())
+      await until(() => pending.length === 1)
+      const slow = slowProgress()
+      for (const n of [10, 20, 30, 40]) pending[0].hooks.onProgress(chunk(n))
+      await tick()
+      slow.release()
+      await until(() => slow.writes.length >= 1)
+      await tick()
+      expect(slow.writes).toEqual([40])
+      expect((await repo.get('job-1'))!.progress.translation?.done).toBe(40)
+    })
+
+    it('onStep espera o progresso pendente e vence na ordem', async () => {
+      await manager.create(req())
+      await until(() => pending.length === 1)
+      const slow = slowProgress()
+      pending[0].hooks.onProgress(chunk(40))
+      const step = pending[0].hooks.onStep('mux')
+      await tick()
+      expect((await repo.get('job-1'))!.step).toBeNull()
+      slow.release()
+      await step
+      const row = (await repo.get('job-1'))!
+      expect(row.step).toBe('mux')
+      expect(row.progress).toEqual({ step: 'mux' })
+    })
+
+    it('progresso tardio não reverte pause (awaiting-confirmation)', async () => {
+      await manager.create(req())
+      await until(() => pending.length === 1)
+      const slow = slowProgress()
+      pending[0].hooks.onProgress(chunk(40))
+      pending[0].resolve({ status: 'awaiting-confirmation', result: { outputs: [], warnings: [] } })
+      slow.release()
+      await until(async () => (await repo.get('job-1'))!.status === 'awaiting-confirmation')
+      await tick()
+      const row = (await repo.get('job-1'))!
+      expect(row.status).toBe('awaiting-confirmation')
+      expect(row.progress.step).toBe('preflight')
+    })
+
+    it('escrita de progresso em job que saiu de running não altera o banco', async () => {
+      await manager.create(req())
+      await until(() => pending.length === 1)
+      // Estado terminal gravado por fora (ex.: outro caminho já encerrou o job).
+      await repo.update('job-1', { status: 'cancelled', progress: { step: null } })
+      pending[0].hooks.onProgress(chunk(40))
+      await tick()
+      const row = (await repo.get('job-1'))!
+      expect(row.status).toBe('cancelled')
+      expect(row.progress).toEqual({ step: null })
+    })
+
+    it('falha numa escrita de progresso não trava as seguintes', async () => {
+      await manager.create(req())
+      await until(() => pending.length === 1)
+      const guarded = repo.updateWhileRunning.bind(repo)
+      let first = true
+      vi.spyOn(repo, 'updateWhileRunning').mockImplementation(async (id, patch) => {
+        if (first && patch.progress?.translation) {
+          first = false
+          throw new Error('SQLITE_BUSY')
+        }
+        return guarded(id, patch)
+      })
+      pending[0].hooks.onProgress(chunk(10))
+      await tick()
+      pending[0].hooks.onProgress(chunk(20))
+      await tick()
+      expect((await repo.get('job-1'))!.progress.translation?.done).toBe(20)
+      done(pending[0])
+      await until(async () => (await repo.get('job-1'))!.status === 'completed')
+    })
   })
 
   it('awaiting-confirmation libera o slot; confirm retoma com a decisão confirmada', async () => {
@@ -605,6 +897,34 @@ describe('JobManager', () => {
     await expect(manager.dismissConsistency('job-2')).rejects.toMatchObject({
       code: 'JOB_INVALID_STATE'
     })
+  })
+
+  it('as chaves de repetição do preflight saem ao confirmar e ao cancelar', async () => {
+    concurrency = 2
+    await manager.create(req())
+    await manager.create(req())
+    await until(() => pending.length === 2)
+    const estimate = { decision: 'needs-confirmation' } as unknown as PreflightEstimate
+    const repeats = { group: 'g', hashes: ['h1', 'h2'], tokens: [3, 4] }
+    for (const p of pending.slice(0, 2)) {
+      await p.hooks.onArtifacts({ preflight: { estimate, coverage: {} as never, repeats } })
+      p.resolve({ status: 'awaiting-confirmation', result: { outputs: [], warnings: [] } })
+    }
+    const stored = async (id: string): Promise<Artifacts> =>
+      (await repo.get(id))!.artifacts as Artifacts
+    await until(async () => (await manager.get('job-2')).status === 'awaiting-confirmation')
+    expect((await stored('job-1')).preflight?.repeats).toEqual(repeats)
+    expect((await manager.awaitingPreflights([])).length).toBe(0)
+
+    await manager.confirm('job-1')
+    expect((await stored('job-1')).preflight).toMatchObject({ estimate: { decision: 'confirmed' } })
+    expect((await stored('job-1')).preflight?.repeats).toBeUndefined()
+    await until(() => pending.length === 3)
+    expect(pending[2].input.artifacts.preflight?.repeats).toBeUndefined()
+
+    expect((await manager.cancel('job-2')).status).toBe('cancelled')
+    expect((await stored('job-2')).preflight?.repeats).toBeUndefined()
+    expect((await stored('job-2')).preflight?.estimate).toEqual(estimate)
   })
 
   it('awaiting-confirmation sobrevive ao reinício (não vira interrupted) e pode ser cancelado', async () => {

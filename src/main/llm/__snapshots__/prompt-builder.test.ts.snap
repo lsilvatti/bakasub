@@ -36,7 +36,7 @@ Output: a single JSON object mapping each <target> line id (as a string) to its 
 `;
 
 exports[`mensagens > repair: descreve cada problema com o marcador concreto 1`] = `
-"Your previous translations of these lines broke the marker rules. Translate each <source> again, fixing every listed problem. Answer with the same JSON format, only for these ids.
+"Your previous translations of these lines had problems. Translate each <source> again, fixing every listed problem. Answer with the same JSON format, only for these ids.
 
 <target>
 <line id="1">

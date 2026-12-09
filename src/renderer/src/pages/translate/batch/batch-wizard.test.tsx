@@ -153,6 +153,8 @@ function setup(
   create: ReturnType<typeof vi.fn>
   confirm: ReturnType<typeof vi.fn>
   planCall: ReturnType<typeof vi.fn>
+  cancel: ReturnType<typeof vi.fn>
+  remove: ReturnType<typeof vi.fn>
 } {
   let jobs: Job[] = []
   const batch: Batch = {
@@ -179,12 +181,20 @@ function setup(
     return { ok: true as const, data: batch }
   })
   const confirm = vi.fn(async () => ok({ ...batch, preflight: undefined, counts: { queued: 3 } }))
+  const cancel = vi.fn(async () => {
+    jobs = jobs.map((j) => ({ ...j, status: 'cancelled' as const }))
+    return ok({ ...batch, preflight: undefined, state: 'finished' as const })
+  })
+  const remove = vi.fn(async () => {
+    jobs = []
+    return ok({ removed: true as const })
+  })
   const planCall = vi.fn(async (req: { kind: string }) =>
     ok(req.kind === 'pipeline' ? tracksPlan : { ...plan, kind: 'translate' as const, items: [] })
   )
   installFakeApi({
     jobs: { list: () => ok(jobs) },
-    batches: { plan: planCall as never, create, get: () => ok(batch), confirm },
+    batches: { plan: planCall as never, create, get: () => ok(batch), confirm, cancel, remove },
     dialog: { openFolder: () => ok({ path: '/anime' }) },
     media: {
       identify: (name: string) => ok((media.identify ?? identify)(name)),
@@ -257,7 +267,7 @@ function setup(
     history: createMemoryHistory({ initialEntries: ['/translate'] })
   })
   render(<App queryClient={queryClient} router={router} />)
-  return { create, confirm, planCall }
+  return { create, confirm, planCall, cancel, remove }
 }
 
 afterEach(cleanup)
@@ -443,6 +453,33 @@ describe('Translate several files', () => {
   }
 
   const toSettings = (): Promise<void> => toStep('How to translate each title')
+
+  it('back to adjust from the cost review: the wizard keeps every choice', async () => {
+    const { create, confirm, cancel, remove } = setup()
+    await toStep('Output')
+    await userEvent.click(screen.getByRole('button', { name: 'Translate 3 files' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Back to adjust' }))
+
+    // Dropped, not kept as cancelled; nothing confirmed.
+    expect(await screen.findByRole('heading', { name: 'Output' })).toBeTruthy()
+    expect(cancel).toHaveBeenCalledWith('b1')
+    expect(remove).toHaveBeenCalledWith('b1')
+    expect(confirm).not.toHaveBeenCalled()
+    expect(summaryRows()).toEqual([
+      'Source',
+      'Files',
+      'Tracks',
+      'Titles',
+      'Preset',
+      'Model',
+      'Into',
+      'Write'
+    ])
+    // Same files, titles (TMDB), presets and language as the first time.
+    await userEvent.click(screen.getByRole('button', { name: 'Translate 3 files' }))
+    expect(create).toHaveBeenCalledTimes(2)
+    expect(create.mock.calls[1][0]).toEqual(create.mock.calls[0][0])
+  })
 
   const srtMovie: BatchPlan = {
     ...plan,

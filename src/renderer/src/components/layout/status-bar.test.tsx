@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
 import { QueryClient } from '@tanstack/react-query'
 import { createMemoryHistory } from '@tanstack/react-router'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AppInfo, Job, SidecarReport, SidecarToolStatus } from '@shared/ipc-contract'
 import { App } from '@renderer/app/app'
 import { createAppRouter } from '@renderer/app/router'
 import { installFakeApi, ok } from '@renderer/test/fake-api'
 import { onboardedSettings } from '@renderer/test/fixtures'
 import { apiKeyStatusQuery } from '@renderer/data/settings'
+import { streamStatus } from '@renderer/web/stream-status'
 
 const now = (): string => new Date().toISOString()
 
@@ -63,6 +64,7 @@ const appInfo: AppInfo = {
 
 interface Opts {
   jobs?: Job[]
+  listJobs?: () => ReturnType<typeof ok<Job[]>>
   tools?: SidecarReport
   tmdb?: boolean
 }
@@ -70,7 +72,7 @@ interface Opts {
 function setup(opts: Opts = {}): { router: ReturnType<typeof createAppRouter>; qc: QueryClient } {
   installFakeApi({
     app: { getInfo: () => ok(appInfo) },
-    jobs: { list: () => ok(opts.jobs ?? []) },
+    jobs: { list: opts.listJobs ?? (() => ok(opts.jobs ?? [])) },
     sidecars: {
       check: () => ok(opts.tools ?? report([tool('mkvmerge', '88.0'), tool('ffmpeg', '7.1')], true))
     },
@@ -91,9 +93,34 @@ function setup(opts: Opts = {}): { router: ReturnType<typeof createAppRouter>; q
 
 const statusBar = (): Promise<HTMLElement> => screen.findByRole('contentinfo')
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  streamStatus.set('idle')
+})
 
 describe('status bar', () => {
+  it('says when the web UI is reconnecting to the server, and stops once it is back', async () => {
+    setup()
+    await within(await statusBar()).findByText(`v${appInfo.version}`)
+    expect(within(await statusBar()).queryByText('Reconnecting to the server…')).toBeNull()
+    act(() => streamStatus.set('reconnecting'))
+    expect(within(await statusBar()).getByRole('status').textContent).toBe(
+      'Reconnecting to the server…'
+    )
+    act(() => streamStatus.set('connected'))
+    expect(within(await statusBar()).queryByText('Reconnecting to the server…')).toBeNull()
+  })
+
+  it('reads the queue again when the event stream comes back', async () => {
+    const listJobs = vi.fn(() => ok<Job[]>([]))
+    setup({ listJobs })
+    await within(await statusBar()).findByText(`v${appInfo.version}`)
+    await waitFor(() => expect(listJobs).toHaveBeenCalled())
+    const before = listJobs.mock.calls.length
+    act(() => streamStatus.resynced())
+    await waitFor(() => expect(listJobs.mock.calls.length).toBeGreaterThan(before))
+  })
+
   it('stays silent when nothing needs the person: only the version', async () => {
     setup()
     await within(await statusBar()).findByText(`v${appInfo.version}`)

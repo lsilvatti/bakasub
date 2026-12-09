@@ -155,4 +155,73 @@ describe('analyzeTermConsistency', () => {
     ])
     expect(ms).toBeLessThan(1500)
   })
+
+  describe('sameFamily (via variants)', () => {
+    const fixture = (a: string, b: string): ReturnType<typeof docs> =>
+      docs([
+        ['The Rei came.', `O ${a} veio.`],
+        ['Rei, listen.', `${a}, escute.`],
+        ['Hail the Rei!', `Salve o ${a}!`],
+        ['Rei is here.', `${b} está aqui.`],
+        ['See the Rei.', `Veja o ${b}.`]
+      ])
+
+    it('does not merge distinct short words (rei/reino, sol/solo)', () => {
+      for (const [a, b] of [
+        ['rei', 'reino'],
+        ['sol', 'solo']
+      ]) {
+        const { source, translated } = fixture(a, b)
+        const r = analyzeTermConsistency(source, translated, PRESET)
+        const rei = r.terms.find((t) => t.term === 'Rei')
+        expect(rei?.variants.map((v) => v.text.toLowerCase()).sort()).toEqual([a, b].sort())
+      }
+    })
+
+    it('still merges plain inflections of a >= 4 char word (mano/manos)', () => {
+      const { source, translated } = docs([
+        ['Bro, wait!', 'Mano, espera!'],
+        ['Thanks, Bro.', 'Valeu, mano.'],
+        ['Hey Bro!', 'Ei, manos!'],
+        ['Come, Bro.', 'Vem, mano.']
+      ])
+      expect(analyzeTermConsistency(source, translated, PRESET).terms).toEqual([])
+    })
+  })
+
+  describe('glossary adherence', () => {
+    it('reports multi-word, lowercase and CJK deviations as informational data', () => {
+      const { source, translated } = docs([
+        ['The dark lord rises.', 'O senhor sombrio surge.'],
+        ['Fear the dark lord.', 'Tema o lorde das trevas.'],
+        ['お兄ちゃん、待って!', 'Irmão, espera!'],
+        ['お兄ちゃん!', 'Onii-chan!'],
+        ['A darkly lordly day.', 'Um dia qualquer.']
+      ])
+      const r = analyzeTermConsistency(source, translated, PRESET, {
+        glossary: [
+          { source: 'Dark Lord', target: 'Lorde das Trevas' },
+          { source: 'お兄ちゃん', target: 'Onii-chan' },
+          { source: 'ignored', rule: 'no target' }
+        ]
+      })
+      const byTerm = new Map(r.glossaryDeviations!.map((d) => [d.source, d]))
+      expect(byTerm.get('Dark Lord')).toMatchObject({ cues: 2, deviations: 1 })
+      expect(byTerm.get('Dark Lord')!.examples[0].cueId).toBe(1)
+      // "darkly lordly" não é a palavra inteira.
+      expect(byTerm.get('お兄ちゃん')).toMatchObject({ cues: 2, deviations: 1 })
+      expect(byTerm.has('ignored')).toBe(false)
+    })
+
+    it('omits the field when the glossary is followed or empty', () => {
+      const { source, translated } = docs([['Bro, wait!', 'Mano, espera!']])
+      const ok = analyzeTermConsistency(source, translated, PRESET, {
+        glossary: [{ source: 'bro', target: 'mano' }]
+      })
+      expect(ok).not.toHaveProperty('glossaryDeviations')
+      expect(analyzeTermConsistency(source, translated, PRESET)).not.toHaveProperty(
+        'glossaryDeviations'
+      )
+    })
+  })
 })

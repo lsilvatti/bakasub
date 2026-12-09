@@ -57,6 +57,8 @@ Server and database readiness without sensitive details.
 
 Aggregated queue counts, translation cache hit rate, and accumulated translation cost across all persisted jobs.
 
+The job aggregate is kept in memory and reused while the `jobs` table is unchanged (a cheap `COUNT(*)` + `MAX(updated_at)` probe) and no `jobs:progress` event arrived, so frequent polling does not re-read every job. `memoryEntries` is always read live.
+
 **Response (`200 OK`)**
 
 ```json

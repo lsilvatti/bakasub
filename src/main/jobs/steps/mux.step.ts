@@ -1,4 +1,5 @@
 import { unlink } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import { AppError } from '../../errors'
 import { languageName } from '../../llm/prompt-builder'
 import { outputNames } from '../../media/naming'
@@ -64,41 +65,45 @@ export const muxStep: Step = async (ctx) => {
       ? (ctx.artifacts.patch?.previous.mkv ?? ctx.artifacts.replace?.mkv)
       : undefined
   const final = previous ?? outputNames.muxed(spec.source)
-  await withPathLock(final, async () => {
-    const partial = outputNames.partial(final)
-    await ensureFreeSpace(
-      spec.outputDir,
-      Math.ceil((spec.sourceSize + subtitleBytes) * SPACE_MARGIN)
-    )
-    // Lido agora, e não no probe: outro job (ou uma tentativa anterior deste) pode já ter
-    // substituído o arquivo. Uma tradução anterior do BakaSub no mesmo idioma sai, não duplica.
-    const tracks =
-      final === spec.source
-        ? (await ctx.deps.mkv.probe(spec.source, ctx.signal)).subtitles
-        : (ctx.artifacts.probe?.tracks ?? [])
-    const stale =
-      spec.kind === 'pipeline'
-        ? tracks.filter((t) => t.name === bakasubTrackName(lang)).map((t) => t.id)
-        : []
-    try {
-      const { warnings } = await ctx.deps.mkv.mux(
-        {
-          source: spec.source,
-          output: partial,
-          subtitles,
-          sourceSubtitleTrackIds: tracks.map((t) => t.id).filter((id) => !stale.includes(id)),
-          dropSubtitleTrackIds: stale,
-          setDefault: spec.setDefault,
-          keepOriginalSubtitles: spec.keepOriginalSubtitles
-        },
-        { signal: ctx.signal, onProgress: (f) => ctx.progress({ stepFraction: f }) }
+  await withPathLock(
+    final,
+    async () => {
+      const partial = outputNames.partial(final)
+      await ensureFreeSpace(
+        dirname(final),
+        Math.ceil((spec.sourceSize + subtitleBytes) * SPACE_MARGIN)
       )
-      await replaceFile(partial, final)
-      warnings.forEach((message) => ctx.warn({ code: 'tool', message }))
-      ctx.artifacts.mux = { output: final, warnings }
-    } catch (err) {
-      await unlink(partial).catch(() => undefined)
-      throw err
-    }
-  })
+      // Lido agora, e não no probe: outro job (ou uma tentativa anterior deste) pode já ter
+      // substituído o arquivo. Uma tradução anterior do BakaSub no mesmo idioma sai, não duplica.
+      const tracks =
+        final === spec.source
+          ? (await ctx.deps.mkv.probe(spec.source, ctx.signal)).subtitles
+          : (ctx.artifacts.probe?.tracks ?? [])
+      const stale =
+        spec.kind === 'pipeline'
+          ? tracks.filter((t) => t.name === bakasubTrackName(lang)).map((t) => t.id)
+          : []
+      try {
+        const { warnings } = await ctx.deps.mkv.mux(
+          {
+            source: spec.source,
+            output: partial,
+            subtitles,
+            sourceSubtitleTrackIds: tracks.map((t) => t.id).filter((id) => !stale.includes(id)),
+            dropSubtitleTrackIds: stale,
+            setDefault: spec.setDefault,
+            keepOriginalSubtitles: spec.keepOriginalSubtitles
+          },
+          { signal: ctx.signal, onProgress: (f) => ctx.progress({ stepFraction: f }) }
+        )
+        await replaceFile(partial, final)
+        warnings.forEach((message) => ctx.warn({ code: 'tool', message }))
+        ctx.artifacts.mux = { output: final, warnings }
+      } catch (err) {
+        await unlink(partial).catch(() => undefined)
+        throw err
+      }
+    },
+    ctx.signal
+  )
 }

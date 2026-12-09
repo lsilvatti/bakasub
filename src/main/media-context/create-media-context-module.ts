@@ -18,15 +18,18 @@ export function createMediaContextModule(o: {
   tmdb: TmdbClient
   service: MediaContextService
   artwork: ArtworkCache
+  /** Apaga do `media_cache` o que passou do TTL (manutenção periódica). */
+  pruneCache: () => Promise<number>
 } {
   const tmdb = new TmdbClient({ credential: () => o.vault.get('tmdb.credential') })
+  const provider = new CachedMediaProvider(tmdb, new MediaCacheRepository(o.db))
   const service = new MediaContextService({
-    provider: new CachedMediaProvider(tmdb, new MediaCacheRepository(o.db)),
+    provider,
     hasKey: () => o.vault.has('tmdb.credential')
   })
   const artwork = new ArtworkCache({
     dir: join(o.cacheDir, 'artwork'),
     maxBytes: ARTWORK_CACHE_BYTES
   })
-  return { tmdb, service, artwork }
+  return { tmdb, service, artwork, pruneCache: () => provider.pruneExpired() }
 }

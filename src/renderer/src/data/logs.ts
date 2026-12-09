@@ -9,19 +9,44 @@ export const MAX_LOG_LINES = 2000
 /** History loaded for the general view (newest lines of every job). */
 export const GENERAL_TAIL_LINES = 1000
 
+/** A log line with an id that stays the same while it is on screen (React key, scroll anchor). */
+export interface LogLine extends LogEntry {
+  id: number
+}
+
+// Module-wide so two hook instances (or a job switch) never hand out the same id twice.
+let nextLogId = 0
+/** Tags lines with increasing ids, once, when they enter the store. */
+export const withLogIds = (lines: readonly LogEntry[]): LogLine[] =>
+  lines.map((e) => ({ ...e, id: nextLogId++ }))
+
+/** Keeps the newest {@link MAX_LOG_LINES}; the lines kept are the same objects (memoized rows). */
+export const appendLogs = (prev: LogLine[], added: LogLine[]): LogLine[] =>
+  added.length === 0 ? prev : [...prev, ...added].slice(-MAX_LOG_LINES)
+
 export interface LogFilter {
   minLevel: LogLevel
   scope: string | null
   jobId: string | null
+  /** Free text, matched case-insensitively against message, level and area. */
+  query?: string
 }
 
-export const matchesLog = (e: LogEntry, f: LogFilter): boolean =>
-  RANK[e.level] >= RANK[f.minLevel] &&
-  (f.scope === null || e.scope === f.scope) &&
-  (f.jobId === null || e.jobId === f.jobId)
+const contains = (haystack: string, needle: string): boolean =>
+  haystack.toLowerCase().includes(needle)
+
+export const matchesLog = (e: LogEntry, f: LogFilter): boolean => {
+  if (RANK[e.level] < RANK[f.minLevel]) return false
+  if (f.scope !== null && e.scope !== f.scope) return false
+  if (f.jobId !== null && e.jobId !== f.jobId) return false
+  const q = f.query?.trim().toLowerCase()
+  if (!q) return true
+  return contains(e.msg, q) || contains(e.level, q) || contains(e.scope, q)
+}
 
 /**
- * History, then live lines (`logs:watch` on while mounted and `live`).
+ * History, then live lines, each with a stable {@link LogLine.id} (`logs:watch` on while mounted
+ * and `live`).
  *
  * - `jobId === null`: the last {@link GENERAL_TAIL_LINES} lines of every job.
  * - `jobId` set: the Main filters by job across every rotated file, so an old job is complete
@@ -36,11 +61,11 @@ export function useLiveLogs(
   live: boolean,
   jobId: string | null = null
 ): {
-  entries: LogEntry[]
+  entries: LogLine[]
   loading: boolean
   error: unknown
 } {
-  const [entries, setEntries] = useState<LogEntry[]>([])
+  const [entries, setEntries] = useState<LogLine[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
   // Live lines received while the history request is in flight (null once it resolved).
@@ -68,7 +93,7 @@ export function useLiveLogs(
         const last = tail.at(-1)?.time ?? ''
         const arrived = (pending.current ?? []).filter((e) => e.time > last)
         pending.current = null
-        setEntries([...tail, ...arrived].slice(-MAX_LOG_LINES))
+        setEntries(withLogIds([...tail, ...arrived].slice(-MAX_LOG_LINES)))
         setLoading(false)
       },
       (err: unknown) => {
@@ -91,7 +116,10 @@ export function useLiveLogs(
       const mine = job ? batch.filter((e) => e.jobId === job) : batch
       if (mine.length === 0) return
       if (pending.current) pending.current.push(...mine)
-      else setEntries((prev) => [...prev, ...mine].slice(-MAX_LOG_LINES))
+      else {
+        const tagged = withLogIds(mine)
+        setEntries((prev) => appendLogs(prev, tagged))
+      }
     })
     return () => {
       off()

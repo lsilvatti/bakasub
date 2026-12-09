@@ -35,7 +35,7 @@ The source language is the request's `sourceLang`. Without it, the job uses `sub
 
 `options.includeSourceSubtitle` adds the external subtitle to the MKV. It is off by default and shows in the Output step as "Also add the original subtitle to the video". It needs an MKV to be written, so `outputMode: 'subtitle'` turns it off. The track goes after the translated one and is never the default. It is tagged with the source language, or `und` and the name `Original` when the language is unknown. `mkvmerge` receives the file as is, like the subtitles of a `mux` job.
 
-The job does not copy the subtitle into its work directory. If the file is moved or the cache is cleared before the job runs, the job fails when it tries to read it.
+The job does not copy the subtitle into its work directory. If the file is moved or deleted before the job runs, the job fails when it tries to read it. The cache cleanup never deletes a file a job can still read (see [Cache cleanup](#cache-cleanup)).
 
 ## OpenSubtitles (`src/main/subtitle-sources/`)
 
@@ -44,7 +44,8 @@ The job does not copy the subtitle into its work directory. If the file is moved
 | `opensubtitles-client.ts`          | Stateless client of the REST API (`https://api.opensubtitles.com/api/v1`), with injected `fetch`. |
 | `opensubtitles-session.ts`         | Optional user session. Keeps the token in memory and logs in again once if it is rejected.        |
 | `movie-hash.ts`                    | OSDb hash of the video file.                                                                      |
-| `subtitle-source.service.ts`       | Search, download, validation and cache.                                                           |
+| `subtitle-source.service.ts`       | Search, download, validation, cache and cache cleanup.                                            |
+| `shared-flight.ts`                 | One task per key shared by concurrent callers, each with its own `AbortSignal`.                   |
 | `create-subtitle-source-module.ts` | Composition root (vault, cache dir, `User-Agent`).                                                |
 
 ### Credentials
@@ -60,7 +61,11 @@ Logging out (or clearing the API key) cannot be undone by a login still in fligh
 - a background re-login returns no token, so the call that waited on it runs anonymously and nothing is kept;
 - an explicit login neither stores the credentials nor keeps the token, and fails with `CANCELLED` instead of reporting success. A newer login supersedes an older one the same way.
 
-Vault writes go through one queue, so the `delete` of a logout always runs after a `set` already under way, and a `set` queued after a logout is skipped. The request to `/login` itself is not cancelled.
+Vault writes go through one queue, so the `delete` of a logout always runs after a `set` already under way, and a `set` queued after a logout is skipped. A logout does not cancel the request to `/login` itself.
+
+The background re-login is one `SharedFlight` per generation. Every call waiting on it waits with its own `AbortSignal`: aborting one call rejects only that call with `CANCELLED`. The `/login` request gets a signal of its own, aborted only when every waiting call gave up.
+
+`session.run(call, { signal, optionalAuth })`. Without `optionalAuth`, a failed `/login` fails the call (download: it spends the account's quota, so it never silently falls back to the anonymous one). With it (search), a failed `/login` of the saved account lets the call run anonymously and hands the error to the callback. `CANCELLED`, `OPENSUBTITLES_KEY_MISSING` and errors that are not an `AppError` never fall back: an anonymous call would fail the same way, or the error is a bug. The same applies when a token is rejected mid-call and the re-login fails.
 
 With vault protection `none` (no OS keyring, see [database](./database.md)), Settings → Keys shows one warning for the API key and the password while a key is saved, signed in or not. The renderer reads the protection from `settings:api-key-status`: it belongs to the vault, not to one secret. Nothing is blocked.
 
@@ -76,6 +81,10 @@ Every request sends `User-Agent: BakaSub v<version>`, which the API requires. It
 2. One by title. It uses the user's query when there is one. Otherwise it uses the title, season and episode parsed from the file name (`src/shared/release-name.ts`).
 
 The service merges the results by file id. A result counts as a hash match ("Made for this file") only when its `moviehash_match` is `true`; coming from the hash search is not enough, and an item with the field `false` or absent gets neither the badge nor the ranking boost. In the live API (2026-11-30) every item of a hash search with hits had `true`, title searches omit the field, and no `false` item was observed. The service orders the results by hash match, then human over machine translation, then trusted uploader, then download count. The response includes what was searched, so the form can show it and the user can refine it. The form does not depend on that response: the renderer runs the same parser on the video path, so title, season and episode are filled while the search is running and stay there if it fails. Pressing Search again with unchanged fields retries a failed search.
+
+The two requests are independent (`Promise.allSettled`): a transient error in one keeps the other's results, and is logged. The search fails only when the title search failed and the hash search returned nothing, with the title search's error; a cancelled search fails with `CANCELLED`. The caller's `AbortSignal` reaches both the session and the client.
+
+The account is optional for a search. If the saved account cannot log in (password changed, `/login` down), the search runs anonymously and the response carries `accountError`, the code of the `/login` failure: `OPENSUBTITLES_AUTH` means the user name or password was refused and the user has to log in again; any other code is transient. The failure is not hidden: it is logged and returned on every search until the login works.
 
 Query parameters are sent lower-cased and sorted, because the API redirects otherwise. Searching spends no download quota. A file smaller than 64 KiB has no hash and is searched by title only.
 
@@ -99,12 +108,25 @@ Equal frame rates prove nothing: another cut or opening also shifts the timing. 
 
 `subtitles:download` takes a file id and does this:
 
-1. If `cache/opensubtitles/<fileId>.srt` exists and still parses, it returns that file. No request is made and no quota is spent.
+Concurrent downloads of the same file id share one run (`SharedFlight`, keyed by file id): two clicks make a single `POST /download`, so quota is spent once, and both get the same answer. Each caller can give up with its own signal; the download is aborted only when every caller gave up.
+
+1. If `cache/opensubtitles/<fileId>.srt` exists and still parses, it returns that file and sets its modification time to now (the cache cleanup counts age from the last use). No request is made and no quota is spent.
 2. It asks the API for a temporary link, always converted to SRT.
 3. It fetches the link only if it is HTTPS on `opensubtitles.com` or `opensubtitles.org`, or one of their subdomains, with no credentials in the URL. Redirects are followed by hand (`redirect: 'manual'`): each `Location`, relative ones resolved against the current URL, must pass the same rule before it is requested. At most 3 redirects are followed. This relies on Node's `fetch`, which returns the 3xx response with its `Location`; switching to Electron's `net.fetch` changes that behaviour. A 30 s deadline covers the whole chain, body included, and the 50 MB cap applies while the body streams in.
-4. It writes the body to `.partial` and parses it with the SRT parser. The file is renamed into the cache only if it parses.
+4. It writes the body to `<fileId>.srt.<uuid>.partial` and parses it with the SRT parser. The file is renamed into the cache only if it parses. The random suffix keeps an older download still writing (one that every caller abandoned) from sharing the temporary file with the current one.
 
 The local file name is built from the id. The remote file name never reaches the file system.
+
+### Cache cleanup
+
+`SubtitleSourceService.pruneCache(inUse)` runs in the periodic maintenance ([jobs](./jobs.md)), only while no job runs. `inUse` is `JobManager.inputsInUse()`: the real paths of every input (`source`, `externalSubtitle.path`, mux `subtitles[].path`) of jobs that can still run, retries included (`queued`, `running`, `awaiting-confirmation`, `failed`, `cancelled`, `interrupted`). In the cache folder it:
+
+1. never touches a file in `inUse`, a `<fileId>.srt` whose download is in flight, or a name it did not create;
+2. deletes `.partial` files older than 1 hour (left by a process that died mid-write);
+3. deletes subtitles unused for more than 30 days (modification time, refreshed by every cache hit);
+4. above 200 files (protected ones included in the count), deletes the least recently used unprotected ones until the count fits.
+
+A job created from an old cached file between the moment `inUse` is read and the delete would lose its input. The window is small: the wizard's download refreshes the file's time, so a file just picked is never the oldest.
 
 ### Errors
 

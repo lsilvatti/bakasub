@@ -137,6 +137,11 @@ const { path, env } = await sidecars.resolve('mkvmerge')
 
 `path` is absolute and `source` says where it came from. `env` is mandatory for AppImage-derived binaries: without `LD_LIBRARY_PATH=<root>/usr/lib` they fail to load their libraries. Spawn through `ProcessRunner` (optional timeout, SIGTERM → SIGKILL after a grace period, stderr logged, `onStdoutLine` for line-based progress such as mkvtoolnix `--gui-mode`, children tracked and killed by `disposeAll()` on shutdown).
 
+`ProcessRunner` stdout handling:
+- Captured stdout is capped at `maxStdoutBytes` (UTF-8 bytes, default 1 MB). Past it the rest is dropped and `RunResult.stdoutTruncated` is `true`, so callers fail explicitly instead of on an opaque `JSON.parse`. `MkvToolnix.probe` asks for 16 MB (`PROBE_MAX_STDOUT_BYTES`; MKVs with many tracks, chapters or attached fonts exceed 1 MB) and throws `MEDIA_TOOL_FAILED` when truncated.
+- `captureStdout` defaults to `true`, except when `onStdoutLine` consumes the stream (`--gui-mode`): then only an 8 KB tail is kept, and the stdout summary in the exit log is built only when `code !== 0`.
+- `disposeAll(graceMs)` sends SIGTERM and resolves as soon as every child has closed, or after `graceMs`, whichever comes first; survivors get SIGKILL.
+
 ## Layout under `userData/bin`
 
 ```

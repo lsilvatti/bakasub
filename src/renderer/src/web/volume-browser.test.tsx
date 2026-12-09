@@ -18,7 +18,8 @@ const folders: Record<string, VolumeListing> = {
     root: null,
     entries: [
       { name: '/media', path: '/media', kind: 'folder' },
-      { name: '/output', path: '/output', kind: 'folder' }
+      { name: '/output', path: '/output', kind: 'folder' },
+      { name: '/nas', path: '/nas', kind: 'folder' }
     ],
     truncated: false,
     writable: false
@@ -33,6 +34,17 @@ const folders: Record<string, VolumeListing> = {
       { name: 'ep02.mkv', path: '/media/ep02.mkv', kind: 'file', size: 10 }
     ],
     truncated: false,
+    writable: true
+  },
+  '/nas': {
+    path: '/nas',
+    parent: null,
+    root: '/nas',
+    entries: [
+      { name: 'ep0001.mkv', path: '/nas/ep0001.mkv', kind: 'file', size: 1 },
+      { name: 'ep0002.mkv', path: '/nas/ep0002.mkv', kind: 'file', size: 1 }
+    ],
+    truncated: true,
     writable: true
   },
   '/output': {
@@ -59,7 +71,20 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
-      const path = new URL(url, 'http://x').searchParams.get('path') ?? ''
+      const params = new URL(url, 'http://x').searchParams
+      const path = params.get('path') ?? ''
+      const query = params.get('query')
+      if (path === '/nas' && query)
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            data: {
+              ...folders['/nas'],
+              truncated: false,
+              entries: [{ name: 'Zeta Special.mkv', path: '/nas/zeta.mkv', kind: 'file', size: 1 }]
+            }
+          })
+        )
       return new Response(JSON.stringify({ ok: true, data: folders[path] }))
     })
   )
@@ -158,6 +183,46 @@ describe('VolumeBrowser', () => {
     expect(footer.className).toContain('shrink-0')
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(await result).toBeNull()
+  })
+
+  it('filters the listed names locally, ignoring case', async () => {
+    mount()
+    const result = ask({ mode: 'files', kind: 'media', multiple: true })
+    fireEvent.click(await screen.findByRole('button', { name: 'Server folders' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open /media' }))
+    expect(await screen.findByText('1.5 MB')).toBeTruthy()
+    const filter = screen.getByRole('searchbox', { name: 'Filter by name' })
+    fireEvent.change(filter, { target: { value: 'EP02' } })
+    expect(screen.queryByText('ep01.mkv')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open Show' })).toBeNull()
+    expect(screen.getByText('ep02.mkv')).toBeTruthy()
+    fireEvent.change(filter, { target: { value: 'nothing' } })
+    expect(screen.getByText('No items with “nothing” in the name.')).toBeTruthy()
+    expect(vi.mocked(fetch).mock.calls.some(([u]) => String(u).includes('query='))).toBe(false)
+    // Opening a folder clears the filter.
+    fireEvent.change(filter, { target: { value: 'show' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Open Show' }))
+    expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(await result).toBeNull()
+  })
+
+  it('asks the server to search a folder it listed partially', async () => {
+    mount()
+    const result = ask({ mode: 'files', kind: 'media', multiple: false })
+    fireEvent.click(await screen.findByRole('button', { name: 'Server folders' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open /nas' }))
+    expect(await screen.findByText(/Filter by name to search the whole folder\./)).toBeTruthy()
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Filter by name' }), {
+      target: { value: 'special' }
+    })
+    expect(screen.getByText('Searching the whole folder…')).toBeTruthy()
+    const found = await screen.findByRole('button', { name: /Zeta Special\.mkv/ })
+    const urls = vi.mocked(fetch).mock.calls.map(([u]) => String(u))
+    expect(urls.some((u) => u.includes('path=%2Fnas') && u.includes('query=special'))).toBe(true)
+    fireEvent.click(found)
+    fireEvent.click(screen.getByRole('button', { name: 'Choose' }))
+    expect(await result).toEqual(['/nas/zeta.mkv'])
   })
 
   it('speaks Portuguese', async () => {

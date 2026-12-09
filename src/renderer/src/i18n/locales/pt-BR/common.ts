@@ -22,6 +22,7 @@ export const common: LocaleShape<typeof en> = {
     needsYou_other: '{{count, number}} precisam de você'
   },
   status: {
+    reconnecting: 'Reconectando ao servidor…',
     running_one: '{{count, number}} em andamento',
     running_other: '{{count, number}} em andamento',
     awaiting_one: '{{count, number}} aguarda confirmação',
@@ -392,9 +393,9 @@ export const common: LocaleShape<typeof en> = {
       dynamic: 'Preço variável',
       quota: 'A cota diária do modelo grátis pode não bastar para todos os arquivos.',
       pending_one:
-        '{{count, number}} arquivo ainda em preparação. Ele aparece aqui quando a estimativa ficar pronta.',
+        '{{count, number}} arquivo ainda em preparação. Ele aparece aqui, e dá para confirmar, quando a estimativa ficar pronta.',
       pending_other:
-        '{{count, number}} arquivos ainda em preparação. Eles aparecem aqui quando as estimativas ficarem prontas.'
+        '{{count, number}} arquivos ainda em preparação. Eles aparecem aqui, e dá para confirmar, quando as estimativas ficarem prontas.'
     },
     files: {
       heading: 'Escolha os arquivos',
@@ -540,6 +541,8 @@ export const common: LocaleShape<typeof en> = {
       confirmAll: 'Traduzir todos',
       generateAll: 'Gerar legendas',
       cancelAll: 'Cancelar todos',
+      retryFailed_one: 'Tentar de novo o arquivo que falhou',
+      retryFailed_other: 'Tentar de novo os {{count, number}} que falharam',
       openQueue: 'Abrir na fila',
       another: 'Traduzir outros arquivos',
       files: 'Arquivos',
@@ -1544,6 +1547,10 @@ export const common: LocaleShape<typeof en> = {
     noRoots: 'Nenhuma pasta do servidor está disponível. Monte uma pasta como volume do container.',
     truncated_one: 'Só aparece o primeiro {{count, number}} item.',
     truncated_other: 'Só aparecem os primeiros {{count, number}} itens.',
+    filter: 'Filtrar por nome',
+    filterHint: 'Filtre pelo nome para buscar na pasta inteira.',
+    searching: 'Buscando na pasta inteira…',
+    noMatch: 'Nenhum item com “{{query}}” no nome.',
     readOnly:
       'Esta pasta é somente leitura, então o BakaSub não consegue salvar ao lado destes arquivos.',
     selectAll: 'Selecionar todos os arquivos',
@@ -1751,6 +1758,9 @@ export const common: LocaleShape<typeof en> = {
     jobEmpty: 'Nenhuma linha de log desta tarefa. As linhas antigas são removidas com o tempo.',
     loading: 'Lendo o log…',
     loadFailed: 'Não foi possível ler o log.',
+    search: 'Buscar',
+    searchHint: 'Texto, nível ou área',
+    toEnd: 'Voltar ao fim',
     details: 'Detalhes',
     count_one: '{{shown, number}} de {{count, number}} linha',
     count_other: '{{shown, number}} de {{count, number}} linhas'
@@ -1812,6 +1822,7 @@ export const common: LocaleShape<typeof en> = {
       clearFilters: 'Limpar filtros',
       openSettings: 'Configurações → Integrações',
       computing: 'Calculando…',
+      notComputed: 'Não calculado. Atualize para tentar de novo.',
       computingFooter: 'Calculando cobertura: {{done, number}}/{{total, number}}'
     },
     job: {
@@ -1832,7 +1843,6 @@ export const common: LocaleShape<typeof en> = {
         title: 'Título',
         year: 'Ano',
         originalLang: 'Idioma original',
-        status: 'Status',
         targetLang: 'Idioma alvo',
         coverage: 'Cobertura'
       },

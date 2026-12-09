@@ -73,7 +73,10 @@ export const AUTH_PASSWORD_MIN_LENGTH = 8
 export const INVOKE_PATH = '/api/invoke/'
 /** `GET /api/events`: the event bus as Server-Sent Events. */
 export const EVENTS_PATH = '/api/events'
-/** `GET /api/fs/list[?path=&show=]`: one folder of the mounted roots (`VolumeListing`). */
+/**
+ * `GET /api/fs/list[?path=&show=&query=]`: one folder of the mounted roots (`VolumeListing`);
+ * `query` keeps only the names containing it (before the entry cap).
+ */
 export const FS_LIST_PATH = '/api/fs/list'
 /**
  * `GET /artwork/tmdb/<size>/<file>` and `GET /artwork/(sonarr|radarr)/<id>/(poster|fanart)`:
