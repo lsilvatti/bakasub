@@ -685,9 +685,9 @@ export const common = {
     filters: { all: 'All', active: 'Active', attention: 'Needs you', done: 'Done' },
     empty: {
       all: 'No jobs yet. Translate a file to see it here.',
-      active: 'Nothing is running.',
-      attention: 'Nothing needs your attention.',
-      done: 'No jobs done yet.'
+      active: 'Nothing is running. Switch the filter or translate a file.',
+      attention: 'Nothing needs your attention. Switch the filter to see other jobs.',
+      done: 'No jobs done yet. Switch the filter or translate a file.'
     },
     select: 'Select a job to see its details.',
     pill: {
@@ -1262,7 +1262,7 @@ export const common = {
       entries_one: '{{count, number}} line',
       entries_other: '{{count, number}} lines',
       oldest: 'Oldest last use: {{date}}',
-      empty: 'The cache is empty.',
+      empty: 'The cache is empty. Translate a file and its lines are kept here.',
       prune: 'Remove lines not used for',
       days_one: 'more than {{count, number}} day',
       days_other: 'more than {{count, number}} days',
@@ -1481,7 +1481,7 @@ export const common = {
       rulePlaceholder: 'e.g. keep the honorific',
       add: 'Add entry',
       remove: 'Remove entry {{n}}',
-      empty: 'No entries.',
+      empty: 'No entries yet. Add one to keep a name or term the same in every translation.',
       tooMany: 'At most 500 entries.',
       rowError: {
         source: 'Enter the term.',
@@ -1716,7 +1716,7 @@ export const common = {
     video: 'Video',
     subtitles: 'Subtitles to add',
     add: 'Add subtitle files',
-    empty: 'No subtitles yet.',
+    empty: 'No subtitles yet. Add subtitle files to put into the video.',
     language: 'Language',
     name: 'Track name',
     namePlaceholder: 'Defaults to the language name',

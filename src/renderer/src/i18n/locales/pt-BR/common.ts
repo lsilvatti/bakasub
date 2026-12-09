@@ -690,9 +690,9 @@ export const common: LocaleShape<typeof en> = {
     filters: { all: 'Todas', active: 'Ativas', attention: 'Atenção', done: 'Concluídas' },
     empty: {
       all: 'Nenhuma tarefa ainda. Traduza um arquivo para vê-la aqui.',
-      active: 'Nada em andamento.',
-      attention: 'Nada precisa da sua atenção.',
-      done: 'Nenhuma tarefa concluída.'
+      active: 'Nada em andamento. Troque o filtro ou traduza um arquivo.',
+      attention: 'Nada precisa da sua atenção. Troque o filtro para ver outras tarefas.',
+      done: 'Nenhuma tarefa concluída. Troque o filtro ou traduza um arquivo.'
     },
     select: 'Selecione uma tarefa para ver os detalhes.',
     pill: {
@@ -1264,7 +1264,7 @@ export const common: LocaleShape<typeof en> = {
       entries_one: '{{count, number}} fala',
       entries_other: '{{count, number}} falas',
       oldest: 'Uso mais antigo: {{date}}',
-      empty: 'O cache está vazio.',
+      empty: 'O cache está vazio. Traduza um arquivo e as linhas ficam guardadas aqui.',
       prune: 'Remover falas não usadas há',
       days_one: 'mais de {{count, number}} dia',
       days_other: 'mais de {{count, number}} dias',
@@ -1486,7 +1486,7 @@ export const common: LocaleShape<typeof en> = {
       rulePlaceholder: 'ex.: manter o honorífico',
       add: 'Adicionar entrada',
       remove: 'Remover entrada {{n}}',
-      empty: 'Nenhuma entrada.',
+      empty: 'Nenhuma entrada ainda. Adicione uma para manter um nome ou termo igual em todas as traduções.',
       tooMany: 'No máximo 500 entradas.',
       rowError: {
         source: 'Informe o termo.',
@@ -1722,7 +1722,7 @@ export const common: LocaleShape<typeof en> = {
     video: 'Vídeo',
     subtitles: 'Legendas para adicionar',
     add: 'Adicionar arquivos de legenda',
-    empty: 'Nenhuma legenda ainda.',
+    empty: 'Nenhuma legenda ainda. Adicione arquivos de legenda para colocar no vídeo.',
     language: 'Idioma',
     name: 'Nome da faixa',
     namePlaceholder: 'Por padrão, o nome do idioma',
