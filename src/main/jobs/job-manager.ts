@@ -184,6 +184,10 @@ export class JobManager {
    * não escrevem e não emitem mais nada; o boot seguinte trata o que ficou `running`.
    */
   private sealed = false
+  /** Cauda da fila de escritas de cada job em execução: tudo que o job grava passa em ordem. */
+  private readonly writeTails = new Map<string, Promise<void>>()
+  /** Último progresso por gravar de cada job (coalescido: só o mais recente interessa). */
+  private readonly progressSlots = new Map<string, JobProgress>()
   private readonly log: NonNullable<JobManagerDeps['log']>
   private readonly newId: () => string
   private readonly now: () => number
@@ -739,10 +743,14 @@ export class JobManager {
       signal: controller.signal,
       onStep: async (step) => {
         progress = { step }
-        await this.persist(id, { step, progress })
+        await this.persist(id, { step, progress }, { whileRunning: true })
       },
       onArtifacts: async (artifacts) => {
-        await this.persist(id, { artifacts: artifacts as Record<string, unknown> })
+        await this.persist(
+          id,
+          { artifacts: artifacts as Record<string, unknown> },
+          { whileRunning: true }
+        )
         // Tradução gravada (cache incluído): libera os demais do grupo sem esperar gravação nem mux.
         if (row.batchId && artifacts.translate && !translated) {
           translated = true
@@ -759,7 +767,7 @@ export class JobManager {
         const done = p.translation?.done ?? -1
         if (done !== lastChunk && p.translation) {
           lastChunk = done
-          void this.persist(id, { progress: p }).catch(() => undefined)
+          this.queueProgress(id, p)
         }
       }
     }
@@ -797,6 +805,7 @@ export class JobManager {
       .catch((err) => this.log.error(`job ${id} bookkeeping failed`, err))
       .finally(() => {
         throttle.cancel()
+        this.progressSlots.delete(id)
         this.running.delete(id)
         this.pump()
       })
@@ -897,16 +906,55 @@ export class JobManager {
   }
 
   /**
-   * Escrita de estado de um job em execução. Depois do shutdown selado não escreve (o banco está
+   * Escrita de estado de um job em execução. Entra na fila de escritas do job (ordem estrita,
+   * depois de qualquer progresso pendente). Depois do shutdown selado não escreve (o banco está
    * fechando ou fechado) e devolve `false` para o chamador não publicar o estado.
+   * `whileRunning`: o UPDATE só vale enquanto o job estiver `running` (escritas que não mudam o
+   * status). As transições de status (`pause`, `hold`, `finish`) escrevem sem a guarda.
    */
   private async persist(
     id: string,
-    patch: Parameters<JobRepository['update']>[1]
+    patch: Parameters<JobRepository['update']>[1],
+    opts: { whileRunning?: boolean } = {}
   ): Promise<boolean> {
     if (this.sealed) return false
-    await this.deps.repo.update(id, patch)
-    return true
+    return this.enqueueWrite(id, async () => {
+      // O shutdown pode selar enquanto a escrita esperava a vez.
+      if (this.sealed) return false
+      if (opts.whileRunning) await this.deps.repo.updateWhileRunning(id, patch)
+      else await this.deps.repo.update(id, patch)
+      return true
+    })
+  }
+
+  /**
+   * Progresso por chunk de tradução, sem esperar. Coalescido: enquanto uma escrita está na fila, os
+   * snapshots seguintes só trocam o conteúdo dela. Guardado por `status = 'running'`.
+   */
+  private queueProgress(id: string, progress: JobProgress): void {
+    const queued = this.progressSlots.has(id)
+    this.progressSlots.set(id, progress)
+    if (queued) return
+    void this.enqueueWrite(id, async () => {
+      const latest = this.progressSlots.get(id)
+      this.progressSlots.delete(id)
+      if (!latest || this.sealed) return
+      await this.deps.repo.updateWhileRunning(id, { progress: latest })
+    }).catch(() => undefined)
+  }
+
+  /** Executa `write` depois de tudo que já está na fila do job; um erro não trava a fila. */
+  private enqueueWrite<T>(id: string, write: () => Promise<T>): Promise<T> {
+    const run = (this.writeTails.get(id) ?? Promise.resolve()).then(write)
+    const tail = run.then(
+      () => undefined,
+      () => undefined
+    )
+    this.writeTails.set(id, tail)
+    void tail.then(() => {
+      if (this.writeTails.get(id) === tail) this.writeTails.delete(id)
+    })
+    return run
   }
 
   /** Desfecho que chegou depois do shutdown selado: só registra; o boot seguinte trata o job. */

@@ -510,6 +510,121 @@ describe('JobManager', () => {
     expect(events.filter((e) => e.status === 'running').length).toBeLessThanOrEqual(2)
   })
 
+  describe('escritas de progresso: ordem e guarda', () => {
+    const chunk = (done: number): Parameters<RunHooks['onProgress']>[0] => ({
+      step: 'translate',
+      translation: { done, total: 100, cached: 0 }
+    })
+
+    /** Atrasa só as escritas de progresso (latência assimétrica frente às transições). */
+    function slowProgress(): { release(): void; writes: number[] } {
+      let release!: () => void
+      const gate = new Promise<void>((r) => (release = r))
+      const writes: number[] = []
+      const guarded = repo.updateWhileRunning.bind(repo)
+      vi.spyOn(repo, 'updateWhileRunning').mockImplementation(async (id, patch) => {
+        if (patch.progress?.translation) {
+          await gate
+          writes.push(patch.progress.translation.done)
+        }
+        return guarded(id, patch)
+      })
+      return { release, writes }
+    }
+
+    it('progresso lento não sobrescreve o estado final após finish()', async () => {
+      await manager.create(req())
+      await until(() => pending.length === 1)
+      const slow = slowProgress()
+      pending[0].hooks.onProgress(chunk(40))
+      done(pending[0])
+      await tick()
+      // A transição terminal espera o progresso pendente: nada terminou ainda.
+      expect((await repo.get('job-1'))!.status).toBe('running')
+      slow.release()
+      await until(async () => (await repo.get('job-1'))!.status === 'completed')
+      const row = (await repo.get('job-1'))!
+      expect(slow.writes).toEqual([40])
+      // Uma escrita atrasada pós-`finish` traria `step: 'translate'` de volta.
+      expect(row.progress.step).toBeNull()
+    })
+
+    it('snapshots pendentes coalescem numa escrita só com o mais recente', async () => {
+      await manager.create(req())
+      await until(() => pending.length === 1)
+      const slow = slowProgress()
+      for (const n of [10, 20, 30, 40]) pending[0].hooks.onProgress(chunk(n))
+      await tick()
+      slow.release()
+      await until(() => slow.writes.length >= 1)
+      await tick()
+      expect(slow.writes).toEqual([40])
+      expect((await repo.get('job-1'))!.progress.translation?.done).toBe(40)
+    })
+
+    it('onStep espera o progresso pendente e vence na ordem', async () => {
+      await manager.create(req())
+      await until(() => pending.length === 1)
+      const slow = slowProgress()
+      pending[0].hooks.onProgress(chunk(40))
+      const step = pending[0].hooks.onStep('mux')
+      await tick()
+      expect((await repo.get('job-1'))!.step).toBeNull()
+      slow.release()
+      await step
+      const row = (await repo.get('job-1'))!
+      expect(row.step).toBe('mux')
+      expect(row.progress).toEqual({ step: 'mux' })
+    })
+
+    it('progresso tardio não reverte pause (awaiting-confirmation)', async () => {
+      await manager.create(req())
+      await until(() => pending.length === 1)
+      const slow = slowProgress()
+      pending[0].hooks.onProgress(chunk(40))
+      pending[0].resolve({ status: 'awaiting-confirmation', result: { outputs: [], warnings: [] } })
+      slow.release()
+      await until(async () => (await repo.get('job-1'))!.status === 'awaiting-confirmation')
+      await tick()
+      const row = (await repo.get('job-1'))!
+      expect(row.status).toBe('awaiting-confirmation')
+      expect(row.progress.step).toBe('preflight')
+    })
+
+    it('escrita de progresso em job que saiu de running não altera o banco', async () => {
+      await manager.create(req())
+      await until(() => pending.length === 1)
+      // Estado terminal gravado por fora (ex.: outro caminho já encerrou o job).
+      await repo.update('job-1', { status: 'cancelled', progress: { step: null } })
+      pending[0].hooks.onProgress(chunk(40))
+      await tick()
+      const row = (await repo.get('job-1'))!
+      expect(row.status).toBe('cancelled')
+      expect(row.progress).toEqual({ step: null })
+    })
+
+    it('falha numa escrita de progresso não trava as seguintes', async () => {
+      await manager.create(req())
+      await until(() => pending.length === 1)
+      const guarded = repo.updateWhileRunning.bind(repo)
+      let first = true
+      vi.spyOn(repo, 'updateWhileRunning').mockImplementation(async (id, patch) => {
+        if (first && patch.progress?.translation) {
+          first = false
+          throw new Error('SQLITE_BUSY')
+        }
+        return guarded(id, patch)
+      })
+      pending[0].hooks.onProgress(chunk(10))
+      await tick()
+      pending[0].hooks.onProgress(chunk(20))
+      await tick()
+      expect((await repo.get('job-1'))!.progress.translation?.done).toBe(20)
+      done(pending[0])
+      await until(async () => (await repo.get('job-1'))!.status === 'completed')
+    })
+  })
+
   it('awaiting-confirmation libera o slot; confirm retoma com a decisão confirmada', async () => {
     concurrency = 1
     await manager.create(req())

@@ -46,6 +46,17 @@ describe('JobRepository', () => {
     expect(j.updatedAt.getTime()).toBe(now)
   })
 
+  it('updateWhileRunning: só altera jobs em running', async () => {
+    await repo.insert({ ...job('run'), status: 'running' })
+    await repo.insert({ ...job('done'), status: 'completed' })
+    await repo.insert(job('queued'))
+    const progress = { step: 'translate' as const }
+    for (const id of ['run', 'done', 'queued']) await repo.updateWhileRunning(id, { progress })
+    expect((await repo.get('run'))!.progress).toEqual(progress)
+    expect((await repo.get('done'))!.progress).toEqual({ step: null })
+    expect((await repo.get('queued'))!.progress).toEqual({ step: null })
+  })
+
   it('markInterrupted: só running vira interrupted', async () => {
     await repo.insert(job('a'))
     await repo.insert({ ...job('b'), status: 'running' })

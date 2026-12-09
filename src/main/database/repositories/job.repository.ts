@@ -155,6 +155,17 @@ export class JobRepository {
       .where(eq(jobs.id, id))
   }
 
+  /**
+   * Como `update`, mas só toca o job se ele ainda estiver `running`: uma escrita de progresso
+   * atrasada não sobrescreve o estado de quem já terminou, pausou ou voltou à fila.
+   */
+  async updateWhileRunning(id: string, patch: JobPatch): Promise<void> {
+    await this.db
+      .update(jobs)
+      .set({ ...patch, updatedAt: new Date(this.now()) })
+      .where(and(eq(jobs.id, id), eq(jobs.status, 'running')))
+  }
+
   /** Não terminais (fila, rodando, aguardando). */
   active(): Promise<JobRow[]> {
     return this.db

@@ -12,6 +12,8 @@ JobManager (FIFO, concurrency = settings 'jobs.concurrency', default 2)
 jobs:progress (throttled 250 ms; state transitions immediately)
 ```
 
+Every write a running job makes goes through one per-job queue, so they land in call order: the per-chunk progress snapshot (coalesced to the latest while one is waiting) can never complete after `onStep`, `pause`, `hold` or `finish`. Writes that do not change the status (`progress`, `step`, `artifacts`) are also guarded in SQL by `status = 'running'` (`JobRepository.updateWhileRunning`), so a late write cannot touch a job that already left `running`.
+
 During the translate step `progress.translation` carries `done/total/cached`, `chunk { completed, count, inFlight }` and the `timeline` map of the episode (cached, translated, failed and in-flight ranges, plus the lane cuts; see [`llm.md`](./llm.md#lanes-parallel-translation)). The renderer draws neither `chunk` nor `timeline`: the progress is one continuous bar (`done / total`, accessible label "Translation progress" with the line count as `aria-valuetext`) plus "done of total lines · time left". The time left (`components/jobs/eta.ts`) projects the pace of `done - cached` since `startedAt` over the lines still missing, and shows nothing until 5 lines and 5 s of work. While every lane waits on OpenRouter (rate limit, lane cooldown after a 429, backoff), `progress.waiting { reason, untilMs }` is set; it is cleared when the request goes out and never kept in a terminal state. See [`rate-limits.md`](./rate-limits.md).
 
 ## Kinds
