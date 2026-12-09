@@ -408,6 +408,7 @@ export const common = {
       identifying: 'Recognizing the titles on TMDB…',
       oneWork: '1 title recognized:',
       change: 'Change',
+      changeWork: 'Change title or episodes',
       none: 'No video (.mkv, .mp4) or subtitle file was found.',
       truncated: 'More than 2,000 files. Only the first ones are listed.',
       reason: {
@@ -513,6 +514,8 @@ export const common = {
       tracks: 'Tracks',
       tracksValue: 'Per title, from “Translate from”',
       works: 'Titles',
+      worksOne_one: '{{name}} · {{count, number}} episode',
+      worksOne_other: '{{name}} · {{count, number}} episodes',
       preset: 'Preset',
       customized_one: '{{preset}} · {{count, number}} title customized',
       customized_other: '{{preset}} · {{count, number}} titles customized',

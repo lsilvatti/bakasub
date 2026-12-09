@@ -481,10 +481,7 @@ describe('Translate a file', () => {
     await openSingle()
     await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
     await next()
-    await userEvent.type(
-      await screen.findByLabelText('Notes for the AI (optional)'),
-      'Elf mage'
-    )
+    await userEvent.type(await screen.findByLabelText('Notes for the AI (optional)'), 'Elf mage')
     await next()
     await userEvent.click(await screen.findByRole('button', { name: 'Estimate cost' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Back to adjust' }))

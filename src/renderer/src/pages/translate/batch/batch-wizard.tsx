@@ -276,7 +276,7 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
                 ) : null}
                 {ctx && step === 'tracks' ? <TracksStep ctx={ctx} /> : null}
                 {ctx && step === 'works' ? <WorksStep ctx={ctx} /> : null}
-                {ctx && step === 'preset' ? <SettingsStep ctx={ctx} /> : null}
+                {ctx && step === 'preset' ? <SettingsStep ctx={ctx} onGo={go} /> : null}
                 {ctx && step === 'output' ? <BatchOutputStep ctx={ctx} /> : null}
 
                 {step === 'tracks' || step === 'output' || needsFfmpeg ? (

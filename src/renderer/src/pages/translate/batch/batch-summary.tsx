@@ -51,6 +51,18 @@ export function BatchSummary({
   const known = (v: string): string | null => (v === none ? null : v)
   const model = known(label.model(o?.model ?? null))
 
+  // With the Titles step skipped (one recognized title), the row stays and still leads there.
+  const skipped = !!ctx?.single && !steps.includes('works')
+  const worksValue = ctx?.single
+    ? ctx.single.ref?.kind === 'series'
+      ? t('batch.summary.worksOne', {
+          name: ctx.single.name,
+          count: rowsOf(ctx.grouping, ctx.rows, ctx.single.id).filter((i) => ctx.rows[i].include)
+            .length
+        })
+      : ctx.single.name
+    : ctx?.grouping.works.map((w) => w.name).join(', ') || null
+
   const rows: SummaryRow<BatchStep>[] = [
     {
       step: 'files',
@@ -79,9 +91,10 @@ export function BatchSummary({
       value: ctx ? t('batch.summary.tracksValue') : null
     },
     {
-      step: 'works',
+      step: skipped ? 'preset' : 'works',
+      ...(skipped ? { goTo: 'works' as const } : {}),
       label: t('batch.summary.works'),
-      value: ctx?.grouping.works.map((w) => w.name).join(', ') || null
+      value: worksValue
     },
     {
       step: 'preset',

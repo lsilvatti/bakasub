@@ -554,7 +554,8 @@ describe('Translate several files', () => {
 
       await screen.findByRole('heading', { name: 'Output' })
       expect(screen.queryByRole('checkbox', { name: /confirmation/ })).toBeNull()
-      expect(screen.queryByRole('button', { name: /^Titles/ })).toBeNull()
+      // The Titles step is skipped, but its summary row stays.
+      expect(screen.getByRole('button', { name: /^Titles: The Show · 2 episodes/ })).toBeTruthy()
       await userEvent.click(screen.getByRole('button', { name: 'Translate 2 files' }))
       expect(create).toHaveBeenCalledWith({
         kind: 'pipeline',
@@ -573,6 +574,55 @@ describe('Translate several files', () => {
         notes: 'Hi',
         options: { outputMode: 'mux', setDefault: true, keepOriginalSubtitles: true }
       })
+    })
+  })
+
+  describe('one recognized title, before the cost review', () => {
+    const item = (n: number): BatchPlan['items'][number] => ({
+      path: `/anime/Show - ${String(n).padStart(2, '0')}.mkv`,
+      relPath: `Show - ${String(n).padStart(2, '0')}.mkv`,
+      tracks: [track(2, 'Full')],
+      selected: [2]
+    })
+    const toPreset = async (p: BatchPlan): Promise<void> => {
+      setup(p)
+      await userEvent.click(await screen.findByRole('button', { name: 'Select several files' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Choose a folder' }))
+      await screen.findByText(`${p.items.length} ready`)
+      await next()
+      await screen.findByRole('heading', { name: 'Check the subtitle tracks' })
+      await next()
+      await screen.findByRole('heading', { name: 'How to translate' })
+    }
+
+    it('shows the title and a range of episodes, in the data font', async () => {
+      await toPreset({ ...plan, items: [item(1), item(2)] })
+      const eps = screen.getByTestId('single-episodes')
+      expect(eps.textContent).toBe('S01E01–S01E02')
+      expect(eps.className).toContain('data')
+      expect(screen.getByText('The Show', { selector: 'p' })).toBeTruthy()
+      // The summary keeps its Titles row: title and number of episodes.
+      expect(
+        screen.getByRole('button', { name: /^Titles: The Show · 2 episodes\. Edit Titles/ })
+      ).toBeTruthy()
+    })
+
+    it('lists non-contiguous episodes compactly', async () => {
+      await toPreset({ ...plan, items: [item(1), item(2), item(4)] })
+      expect(screen.getByTestId('single-episodes').textContent).toBe('S01E01–S01E02, S01E04')
+      expect(screen.getByRole('button', { name: /^Titles: The Show · 3 episodes/ })).toBeTruthy()
+    })
+
+    it('goes back to Titles from the link and keeps the choices', async () => {
+      await toPreset({ ...plan, items: [item(1), item(2)] })
+      await userEvent.type(screen.getByLabelText('Notes for the AI (optional)'), 'Hi')
+      await userEvent.click(screen.getByRole('button', { name: 'Change title or episodes' }))
+      expect(await screen.findByRole('heading', { name: 'Check the titles' })).toBeTruthy()
+      await next()
+      await screen.findByRole('heading', { name: 'How to translate' })
+      expect(
+        (screen.getByLabelText('Notes for the AI (optional)') as HTMLTextAreaElement).value
+      ).toBe('Hi')
     })
   })
 
