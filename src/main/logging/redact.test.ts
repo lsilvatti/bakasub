@@ -50,4 +50,44 @@ describe('Redactor', () => {
     expect(r.value(null)).toBeNull()
     expect(() => r.value(cyc)).not.toThrow()
   })
+
+  it('masks HTTP session cookies', () => {
+    const token = `v2.${Date.now().toString(36)}.${'n'.repeat(22)}.${'S_g-'.repeat(11)}`
+    expect(r.text(`cookie: bakasub_session=${token}; Path=/`)).toBe(
+      'cookie: bakasub_session=v2.***; Path=/'
+    )
+    expect(r.text('electron v2.1.0 ready')).toBe('electron v2.1.0 ready')
+  })
+
+  it('copies and redacts the cause chain of an error', () => {
+    const tls = Object.assign(new Error('TLS failed for Bearer topsecret123'), {
+      code: 'ERR_TLS_CERT_ALTNAME_INVALID'
+    })
+    const refused = Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:443'), {
+      code: 'ECONNREFUSED'
+    })
+    const agg = new AggregateError([refused, tls], 'all attempts failed')
+    const err = new Error('fetch failed for https://x/?api_key=abcdefgh123', { cause: agg })
+    const out = r.value(err) as Error
+    const cause = out.cause as AggregateError
+    expect(out.message).toBe('fetch failed for https://x/?api_key=***')
+    expect(cause).toBeInstanceOf(Error)
+    expect(cause).not.toBe(agg)
+    expect(cause.message).toBe('all attempts failed')
+    const [c0, c1] = cause.errors as (Error & { code: string })[]
+    expect(c0.code).toBe('ECONNREFUSED')
+    expect(c1.code).toBe('ERR_TLS_CERT_ALTNAME_INVALID')
+    expect(c1.message).toBe('TLS failed for Bearer ***')
+    expect(c1.stack).not.toContain('topsecret123')
+    expect(tls.message).toContain('topsecret123')
+  })
+
+  it('cuts a cyclic cause chain', () => {
+    const a = new Error('a')
+    const b = new Error('b', { cause: a })
+    a.cause = b
+    const out = r.value(a) as Error
+    expect((out.cause as Error).message).toBe('b')
+    expect((out.cause as Error).cause).toBe('[Circular]')
+  })
 })

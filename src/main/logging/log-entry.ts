@@ -9,11 +9,22 @@ function normalizeLevel(l: string): LogLevel {
   return l === 'verbose' || l === 'silly' ? 'debug' : 'info'
 }
 
-function describe(v: unknown): string {
-  if (v instanceof Error) {
-    const code = (v as { code?: unknown }).code
-    return `${code ? `[${String(code)}] ` : ''}${v.stack ?? `${v.name}: ${v.message}`}`
-  }
+/** How deep a `cause` / `AggregateError` chain is followed; `Redactor` already cut cycles. */
+const MAX_CAUSE_DEPTH = 5
+
+function describeError(e: Error, depth: number): string {
+  const code = (e as { code?: unknown }).code
+  let out = `${code ? `[${String(code)}] ` : ''}${e.stack ?? `${e.name}: ${e.message}`}`
+  if (depth >= MAX_CAUSE_DEPTH) return out
+  const errors = (e as { errors?: unknown }).errors
+  if (Array.isArray(errors))
+    for (const inner of errors) out += `\n  [error] ${describe(inner, depth + 1)}`
+  if (e.cause !== undefined) out += `\nCaused by: ${describe(e.cause, depth + 1)}`
+  return out
+}
+
+function describe(v: unknown, depth = 0): string {
+  if (v instanceof Error) return describeError(v, depth)
   if (typeof v === 'string') return v
   try {
     return JSON.stringify(v) ?? String(v)

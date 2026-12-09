@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { AppError } from '../../main/errors'
 import { createEventBus } from '../../main/events/event-bus'
-import { OperationRegistry } from '../../main/operations'
+import { INTERNAL_ERROR_MESSAGE, OperationRegistry } from '../../main/operations'
 import { defineOperation } from '../../main/operations/operation'
 import { headlessFilePicker } from '../platform/headless-ports'
 import { createHttpServer, statusFor } from './create-http-server'
@@ -66,6 +66,9 @@ describe('createHttpServer', () => {
 
     const crash = await app.inject(post('/api/invoke/jobs:get', { id: 'crash' }))
     expect([crash.statusCode, crash.json().error.code]).toEqual([500, 'INTERNAL'])
+    // The cause stays in the log: a browser on the network only learns where to look.
+    expect(crash.json().error.message).toBe(INTERNAL_ERROR_MESSAGE)
+    expect(crash.body).not.toContain('kaboom')
 
     const invalid = await app.inject(post('/api/invoke/jobs:get', { id: 1 }))
     expect([invalid.statusCode, invalid.json().error.code]).toEqual([400, 'INVALID_INPUT'])

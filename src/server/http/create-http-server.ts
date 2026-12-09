@@ -153,7 +153,9 @@ export function createHttpServer(o: HttpServerOptions): FastifyInstance {
         return reply
           .status(404)
           .send(failure('INVALID_INPUT', `Unknown operation: ${req.params.channel}`))
-      const result = await runOperation(op, req.body, o.context(req.body), o.log)
+      const result = await runOperation(op, req.body, o.context(req.body), o.log, {
+        maskInternal: true
+      })
       return reply.status(statusFor(result)).send(result)
     }
   )

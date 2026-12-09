@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { AppError } from '../errors'
 import { defineOperation, type AnyOperation } from './operation'
 import type { FilePicker } from './ports'
-import { runOperation } from './run-operation'
+import { INTERNAL_ERROR_MESSAGE, runOperation } from './run-operation'
 
 const ctx = { files: {} as FilePicker }
 type Fn = (...args: unknown[]) => void
@@ -63,5 +63,67 @@ describe('runOperation', () => {
   it('passes the raw payload when the operation takes none', async () => {
     const op = defineOperation('jobs:list', { handle: () => [] })
     await expect(runOperation(op, undefined, ctx, log())).resolves.toEqual({ ok: true, data: [] })
+  })
+
+  it('redacts secrets in the messages it sends back', async () => {
+    const cookie = `v2.${Date.now().toString(36)}.${'n'.repeat(22)}.${'s'.repeat(43)}`
+    const internal = await runOperation(
+      get(() => {
+        throw new Error(`GET https://h/?api_key=abcdef123456 failed, Bearer tok.en, ${cookie}`)
+      }),
+      { id: 'j1' },
+      ctx,
+      log()
+    )
+    expect(internal).toEqual({
+      ok: false,
+      error: { code: 'INTERNAL', message: 'GET https://h/?api_key=*** failed, Bearer ***, v2.***' }
+    })
+    const domain = await runOperation(
+      get(() => {
+        throw new AppError('JOB_NOT_FOUND', 'key sk-or-v1-0123456789abcdef rejected')
+      }),
+      { id: 'j1' },
+      ctx,
+      log()
+    )
+    expect(domain).toMatchObject({ error: { message: 'key sk-or-*** rejected' } })
+  })
+
+  it('uses the given redaction', async () => {
+    const res = await runOperation(
+      get(() => {
+        throw new Error('vault value hunter2hunter2')
+      }),
+      { id: 'j1' },
+      ctx,
+      log(),
+      { redact: (s) => s.replace('hunter2hunter2', '***') }
+    )
+    expect(res).toMatchObject({ error: { message: 'vault value ***' } })
+  })
+
+  it('masks INTERNAL details when asked, keeping them in the log', async () => {
+    const l = log()
+    const boom = new Error('/home/user/.config/bakasub/db.sqlite is locked')
+    const res = await runOperation(
+      get(async () => Promise.reject(boom)),
+      { id: 'j1' },
+      ctx,
+      l,
+      { maskInternal: true }
+    )
+    expect(res).toEqual({ ok: false, error: { code: 'INTERNAL', message: INTERNAL_ERROR_MESSAGE } })
+    expect(l.error).toHaveBeenCalledWith('handler failed: jobs:get', boom)
+    const domain = await runOperation(
+      get(() => {
+        throw new AppError('JOB_NOT_FOUND', 'no job j1')
+      }),
+      { id: 'j1' },
+      ctx,
+      log(),
+      { maskInternal: true }
+    )
+    expect(domain).toMatchObject({ error: { code: 'JOB_NOT_FOUND', message: 'no job j1' } })
   })
 })

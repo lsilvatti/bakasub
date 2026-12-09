@@ -44,7 +44,12 @@ export type { AnyOperation, Operation, OperationContext } from './operation'
 export type { ExternalOpener, FileFilter, FilePicker } from './ports'
 export type { LogAccess } from './logs.operations'
 export { OperationRegistry } from './registry'
-export { runOperation, type OperationLog } from './run-operation'
+export {
+  INTERNAL_ERROR_MESSAGE,
+  runOperation,
+  type OperationLog,
+  type RunOperationOptions
+} from './run-operation'
 
 export interface OperationDependencies {
   appInfo: Pick<AppInfoService, 'get'>

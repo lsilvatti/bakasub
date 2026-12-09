@@ -18,8 +18,12 @@ Modules log through the scoped `logger` of `src/main/logging/logger.ts` (`app`, 
 
 A single `Redactor` (`redact.ts`) runs in an electron-log hook for **every** transport, before anything is written or sent:
 
-- patterns: `sk-or-…`, `Bearer …`, JWT-shaped tokens, `api_key=`/`key=`/`token=` query params;
+- patterns: `sk-or-…`, `bsk_…`, `Bearer …`, MediaBrowser/Emby tokens, `X-Api-Key:`, JWT-shaped tokens, `api_key=`/`key=`/`token=` query params, HTTP session cookies (`v2.<issued>.<nonce>.<signature>` → `v2.***`);
 - registered secrets, matched verbatim: the OpenRouter key is registered at boot and whenever it is saved (values shorter than 8 chars are ignored).
+
+`Redactor.value` copies an `Error` instead of mutating it, and keeps its chain: `cause` and an `AggregateError`'s `errors` are copied and redacted too (a cycle becomes `[Circular]`). `toLogEntry` prints that chain in `detail`, one `Caused by:` per link (members of an `AggregateError` as `[error]` lines, five levels at most), so `fetch failed` still shows `ECONNREFUSED`, `ETIMEDOUT` or the TLS error behind it.
+
+Errors sent back to a client go through the same `redactor`: `runOperation` redacts every message it returns (`INVALID_INPUT`, `AppError`, `INTERNAL`). Over HTTP (`maskInternal`), an `INTERNAL` error only says `Internal error. Details are in the Logs screen.`; the full error is in the log. The desktop IPC keeps the redacted message.
 
 Exports are redacted again and the home folder becomes `~` (raw, `/` and JSON-escaped `\\` spellings, case-insensitive).
 
