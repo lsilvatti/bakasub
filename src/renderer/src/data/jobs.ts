@@ -18,8 +18,32 @@ import type {
 import { IpcCallError, unwrap } from '@renderer/lib/ipc'
 import { qk } from './query-keys'
 
-export const useJobs = (): UseQueryResult<Job[]> =>
-  useQuery({ queryKey: qk.jobs.list(), queryFn: () => unwrap(window.api.jobs.list()) })
+/**
+ * The jobs list. `jobs:progress` patches it on every chunk, so a component that needs only part
+ * of it passes a `select`: TanStack Query shares the selected value structurally and re-renders
+ * the component only when that value changes. Pass a stable function (module-level or
+ * `useCallback`), otherwise it runs again on every render.
+ */
+export function useJobs(): UseQueryResult<Job[]>
+export function useJobs<T>(select: (jobs: Job[]) => T): UseQueryResult<T>
+export function useJobs<T>(select?: (jobs: Job[]) => T): UseQueryResult<T | Job[]> {
+  return useQuery({
+    queryKey: qk.jobs.list(),
+    queryFn: () => unwrap(window.api.jobs.list()),
+    select
+  })
+}
+
+/** Jobs waiting for the person: confirmation, failed or interrupted (the "Needs you" tab). */
+export const selectAttentionCount = (jobs: readonly Job[]): number =>
+  jobs.filter((j) => matchesFilter(j, 'attention')).length
+
+/** Some translation (not an extract or mux) finished. */
+export const selectHasCompletedTranslation = (jobs: readonly Job[]): boolean =>
+  jobs.some((j) => j.kind !== 'extract' && j.kind !== 'mux' && j.status.startsWith('completed'))
+
+/** Counter of the sidebar and mobile header: does not re-render on progress chunks. */
+export const useAttentionCount = (): number => useJobs(selectAttentionCount).data ?? 0
 
 /** Live through `jobs:progress` (patched into this cache by `useJobEvents`). */
 export const useJob = (id: string | null): UseQueryResult<Job> =>
@@ -167,8 +191,11 @@ export function useSetBatchMemory(): UseMutationResult<
     mutationFn: ({ ids, memory }) =>
       Promise.all(ids.map((id) => unwrap(window.api.jobs.setMemory(id, memory)))),
     onSuccess: (jobs) => jobs.forEach((job) => putReestimated(qc, job)),
-    // One file may fail after others changed: read the list again.
-    onError: () => qc.invalidateQueries({ queryKey: qk.jobs.all })
+    // One file may fail after others changed: read those jobs again.
+    onError: (_e, { ids }) => {
+      void qc.invalidateQueries({ queryKey: qk.jobs.list() })
+      for (const id of ids) invalidateJob(qc, id)
+    }
   })
 }
 
@@ -204,9 +231,17 @@ export function applyJobProgress(qc: QueryClient, e: JobProgressEvent): boolean 
   return found
 }
 
+/** The job's own entries only: other jobs' detail and preflight stay as they are. */
+function invalidateJob(qc: QueryClient, id: string): void {
+  void qc.invalidateQueries({ queryKey: qk.jobs.detail(id), exact: true })
+  void qc.invalidateQueries({ queryKey: qk.jobs.preflight(id), exact: true })
+}
+
+const COMPLETED: ReadonlySet<Job['status']> = new Set(['completed', 'completed-with-warnings'])
+
 /**
  * Subscribes once (app root) to `jobs:progress`. Terminal states also refetch the job, since the
- * event does not carry `result`/`error`.
+ * event does not carry `result`/`error`. Only the list and that job's entries are refetched.
  */
 export function useJobEvents(qc: QueryClient): void {
   useEffect(
@@ -218,7 +253,14 @@ export function useJobEvents(qc: QueryClient): void {
         // Awaiting confirmation: `result.preflight` (the estimate) is new and not in the event.
         const estimated = e.status === 'awaiting-confirmation' && before?.status !== e.status
         if (!known) void qc.invalidateQueries({ queryKey: qk.jobs.list() })
-        else if (terminal || estimated) void qc.invalidateQueries({ queryKey: qk.jobs.all })
+        else if (terminal || estimated) {
+          void qc.invalidateQueries({ queryKey: qk.jobs.list(), exact: true })
+          invalidateJob(qc, e.id)
+        }
+        // A finished translation fills the Job Memory: a start preview may now hit the cache.
+        // Marked stale only, read again the next time a screen asks for it.
+        if (COMPLETED.has(e.status) && before?.status !== e.status)
+          void qc.invalidateQueries({ queryKey: qk.jobs.startPreviewAll, refetchType: 'none' })
       }),
     [qc]
   )

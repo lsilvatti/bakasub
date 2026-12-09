@@ -43,6 +43,32 @@ function jobFraction(j: Job): number {
   return j.progress.stepFraction ?? 0
 }
 
+interface StatusSummary {
+  counts: ReturnType<typeof jobCounts>
+  /** Mean 0..1 of the running jobs. */
+  avg: number
+  cost: number
+  /** End of the latest lane cooldown; `Cooldown` hides itself once it runs out. */
+  cooldown?: number
+}
+
+const EMPTY_SUMMARY: StatusSummary = {
+  counts: jobCounts(undefined),
+  avg: 0,
+  cost: 0
+}
+
+/** What the bar shows of the jobs list: structurally shared, so equal values skip a render. */
+function statusSummary(jobs: readonly Job[]): StatusSummary {
+  const running = jobs.filter((j) => j.status === 'running')
+  return {
+    counts: jobCounts(jobs),
+    avg: running.length ? running.reduce((s, j) => s + jobFraction(j), 0) / running.length : 0,
+    cost: sessionCost(jobs),
+    cooldown: cooldownUntil(jobs)
+  }
+}
+
 /**
  * Quiet by default: it shows only what the person can act on or what the session spends. Busy
  * work, awaiting confirmations, the session cost and a rate-limit countdown are the sole
@@ -51,17 +77,12 @@ function jobFraction(j: Job): number {
  */
 export function StatusBar(): React.JSX.Element {
   const { t, i18n } = useTranslation()
-  const jobs = useJobs().data
-  const counts = jobCounts(jobs)
-  const running = jobs?.filter((j) => j.status === 'running') ?? []
-  const avg = running.length ? running.reduce((s, j) => s + jobFraction(j), 0) / running.length : 0
+  const { counts, avg, cost, cooldown } = useJobs(statusSummary).data ?? EMPTY_SUMMARY
   const tools = useSidecarReport().data
   const apiKey = useApiKeyStatus().data
   const tmdb = useTmdbKeyStatus().data
   const info = useAppInfo()
   const update = useAppUpdateStatus()
-  const cost = sessionCost(jobs)
-  const cooldown = cooldownUntil(jobs)
   // Web UI only: while the event stream is down, the queue and status above may be stale.
   const reconnecting =
     useSyncExternalStore(streamStatus.subscribe, streamStatus.current) === 'reconnecting'
@@ -121,7 +142,7 @@ export function StatusBar(): React.JSX.Element {
               ) : null}
             </Link>
           ) : null}
-          {running.length > 0 && (
+          {counts.running > 0 && (
             <div
               role="progressbar"
               aria-valuemin={0}

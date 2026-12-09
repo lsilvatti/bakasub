@@ -3,6 +3,8 @@ import type { Job } from '@shared/ipc-contract'
 import { useJobs } from '@renderer/data/jobs'
 import { useSetting } from '@renderer/data/preferences'
 
+const NONE: readonly string[] = []
+
 /** Drawn once per app launch: the history artwork changes only when BakaSub opens again. */
 const SESSION_DRAW = Math.random()
 
@@ -32,7 +34,9 @@ export function pickArtwork(
  */
 export function useHistoryBackdrop(): string | undefined {
   const [enabled] = useSetting('ui.historyBackdrop')
-  const urls = historyArtwork(useJobs().data)
+  // Selected: the URL list keeps its reference across progress chunks, so the shell does not
+  // re-render on every `jobs:progress`.
+  const urls = useJobs(historyArtwork).data ?? NONE
   const [shown, setShown] = useState<string | undefined>()
   const next = pickArtwork(urls, SESSION_DRAW, shown)
   if (next !== shown) setShown(next)
