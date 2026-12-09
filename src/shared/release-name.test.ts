@@ -19,6 +19,13 @@ describe('parseReleaseName', () => {
     ['2001.A.Space.Odyssey.1968.mkv', { title: '2001 A Space Odyssey', year: 1968 }],
     ['1917.2019.BluRay.mkv', { title: '1917', year: 2019 }],
     ['show_name_1x05_hdtv.mkv', { title: 'show name', season: 1, episode: 5 }],
+    ['Madame.Web.2024.1080p.mkv', { title: 'Madame Web', year: 2024 }],
+    ['Movie - 2024.mkv', { title: 'Movie', year: 2024 }],
+    ['Show.Name.S01E02.WEB-DL.x264.mkv', { title: 'Show Name', season: 1, episode: 2 }],
+    ['Movie.2020.WEBRip.x264.mkv', { title: 'Movie', year: 2020 }],
+    ['Movie.2020.WEB.x264.mkv', { title: 'Movie', year: 2020 }],
+    ['[G] One Piece - 1042 [1080p].mkv', { title: 'One Piece', absoluteEpisode: 1042 }],
+    ['[G] Show - 120v2 [1080p].mkv', { title: 'Show', absoluteEpisode: 120 }],
     ['Cosmos.S01E01.mkv', { title: 'Cosmos', season: 1, episode: 1 }]
   ])('%s', (file, expected) => {
     expect(parseReleaseName(file)).toEqual(expected)
