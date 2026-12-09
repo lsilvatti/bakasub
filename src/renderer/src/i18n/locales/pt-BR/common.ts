@@ -22,6 +22,7 @@ export const common: LocaleShape<typeof en> = {
     needsYou_other: '{{count, number}} precisam de você'
   },
   status: {
+    reconnecting: 'Reconectando ao servidor…',
     running_one: '{{count, number}} em andamento',
     running_other: '{{count, number}} em andamento',
     awaiting_one: '{{count, number}} aguarda confirmação',
@@ -1544,6 +1545,10 @@ export const common: LocaleShape<typeof en> = {
     noRoots: 'Nenhuma pasta do servidor está disponível. Monte uma pasta como volume do container.',
     truncated_one: 'Só aparece o primeiro {{count, number}} item.',
     truncated_other: 'Só aparecem os primeiros {{count, number}} itens.',
+    filter: 'Filtrar por nome',
+    filterHint: 'Filtre pelo nome para buscar na pasta inteira.',
+    searching: 'Buscando na pasta inteira…',
+    noMatch: 'Nenhum item com “{{query}}” no nome.',
     readOnly:
       'Esta pasta é somente leitura, então o BakaSub não consegue salvar ao lado destes arquivos.',
     selectAll: 'Selecionar todos os arquivos',

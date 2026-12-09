@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -22,6 +23,7 @@ import {
   Tooltip
 } from '@renderer/components/ui/popover'
 import { cn } from '@renderer/lib/utils'
+import { streamStatus } from '@renderer/web/stream-status'
 
 /** One floating group of the status bar: same surface as the floating sidebar. */
 const PILL =
@@ -60,6 +62,9 @@ export function StatusBar(): React.JSX.Element {
   const update = useAppUpdateStatus()
   const cost = sessionCost(jobs)
   const cooldown = cooldownUntil(jobs)
+  // Web UI only: while the event stream is down, the queue and status above may be stale.
+  const reconnecting =
+    useSyncExternalStore(streamStatus.subscribe, streamStatus.current) === 'reconnecting'
 
   const toolsMissing = tools !== undefined && !tools.ready
   const keyMissing = apiKey?.present === false
@@ -87,6 +92,14 @@ export function StatusBar(): React.JSX.Element {
   return (
     // Floating pills over the artwork, aligned with the sidebar: no strip of its own.
     <footer className="relative flex shrink-0 flex-wrap items-center gap-2 px-2 pb-2 text-xs text-muted-foreground [view-transition-name:status-bar]">
+      {reconnecting ? (
+        <div role="status" className={cn(PILL, 'text-warning')}>
+          <span className="flex items-center gap-2">
+            <span aria-hidden className="size-2 animate-pulse rounded-full bg-warning" />
+            {t('status.reconnecting')}
+          </span>
+        </div>
+      ) : null}
       {activity ? (
         <div className={PILL}>
           {counts.running > 0 || counts.awaiting > 0 ? (

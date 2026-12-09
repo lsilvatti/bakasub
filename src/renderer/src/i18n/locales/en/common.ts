@@ -19,6 +19,7 @@ export const common = {
     needsYou_other: '{{count, number}} need you'
   },
   status: {
+    reconnecting: 'Reconnecting to the server…',
     running_one: '{{count, number}} running',
     running_other: '{{count, number}} running',
     awaiting_one: '{{count, number}} needs confirmation',
@@ -1539,6 +1540,10 @@ export const common = {
     noRoots: 'No server folders are available. Mount a folder as a volume of the container.',
     truncated_one: 'Only the first {{count, number}} item is listed.',
     truncated_other: 'Only the first {{count, number}} items are listed.',
+    filter: 'Filter by name',
+    filterHint: 'Filter by name to search the whole folder.',
+    searching: 'Searching the whole folder…',
+    noMatch: 'No items with “{{query}}” in the name.',
     readOnly: 'This folder is read-only, so BakaSub cannot save next to these files.',
     selectAll: 'Select all files',
     selected_one: '{{count, number}} file selected',

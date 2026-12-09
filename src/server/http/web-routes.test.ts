@@ -120,6 +120,18 @@ describe('web routes', () => {
       url: `/api/fs/list?path=${encodeURIComponent(join(media, 'Show'))}&show=media`
     })
     expect(show.json()).toMatchObject({ ok: true, data: { entries: [{ name: 'ep1.mkv' }] } })
+    const filtered = await app.inject({
+      url: `/api/fs/list?path=${encodeURIComponent(join(media, 'Show'))}&show=media&query=nope`
+    })
+    expect(filtered.json()).toMatchObject({ ok: true, data: { entries: [], truncated: false } })
+    const matched = await app.inject({
+      url: `/api/fs/list?path=${encodeURIComponent(join(media, 'Show'))}&show=media&query=EP1`
+    })
+    expect(matched.json()).toMatchObject({ ok: true, data: { entries: [{ name: 'ep1.mkv' }] } })
+    const tooLong = await app.inject({
+      url: `/api/fs/list?path=${encodeURIComponent(media)}&query=${'a'.repeat(257)}`
+    })
+    expect(tooLong.statusCode).toBe(400)
     const out = await app.inject({ url: `/api/fs/list?path=${encodeURIComponent(base)}` })
     expect(out.statusCode).toBe(422)
     expect(out.json()).toMatchObject({ ok: false, error: { code: 'INVALID_PATH' } })

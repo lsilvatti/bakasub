@@ -8,6 +8,7 @@ export const qk = {
     update: () => ['app', 'update'] as const
   },
   sidecars: {
+    all: ['sidecars'] as const,
     report: () => ['sidecars', 'report'] as const
   },
   settings: {
@@ -42,6 +43,7 @@ export const qk = {
     stats: () => ['memory', 'stats'] as const
   },
   batches: {
+    all: ['batches'] as const,
     plan: (kind: string, source: unknown) => ['batches', 'plan', kind, source] as const,
     /** `jobs`: the statuses of its jobs, so the counts and totals refetch as they change. */
     detail: (id: string, jobs: string) => ['batches', 'detail', id, jobs] as const,
@@ -51,7 +53,8 @@ export const qk = {
   files: {
     inspect: (path: string) => ['files', 'inspect', path] as const,
     /** Web UI only: one folder of the server's mounted roots. */
-    volume: (show: string, path: string | null) => ['files', 'volume', show, path ?? ''] as const
+    volume: (show: string, path: string | null, query = '') =>
+      ['files', 'volume', show, path ?? '', query] as const
   },
   integrations: {
     all: ['integrations'] as const,

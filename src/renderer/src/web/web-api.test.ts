@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import { PickBridge } from './pick-bridge'
-import { createWebApi, filenameFromDisposition, rewriteArtwork, type WebApiDeps } from './web-api'
+import {
+  createWebApi,
+  filenameFromDisposition,
+  reopenDelay,
+  rewriteArtwork,
+  type WebApiDeps
+} from './web-api'
+import type { StreamStatus } from './stream-status'
 
 type Call = { url: string; body: unknown }
 
@@ -287,6 +294,147 @@ describe('createWebApi', () => {
     expect(jobs).toHaveBeenCalledWith({ id: 'j1' })
     expect(survivor).toHaveBeenCalledWith({ msg: 'ready' })
     expect(survivor).toHaveBeenCalledTimes(1)
+  })
+
+  describe('reconnection', () => {
+    interface FakeSource {
+      handlers: Map<string, (e: MessageEvent) => void>
+      close: ReturnType<typeof vi.fn>
+      readyState: number
+      emit: (name: string, data?: unknown) => void
+    }
+
+    function stream(): {
+      api: ReturnType<typeof createWebApi>
+      sources: FakeSource[]
+      statuses: StreamStatus[]
+      onResync: ReturnType<typeof vi.fn>
+      timers: { fn: () => void; ms: number; cleared: boolean }[]
+      signOut: () => void
+    } {
+      const sources: FakeSource[] = []
+      const statuses: StreamStatus[] = []
+      const timers: { fn: () => void; ms: number; cleared: boolean }[] = []
+      const onResync = vi.fn()
+      let signOut: () => void = () => {}
+      const eventSource = vi.fn(() => {
+        const handlers = new Map<string, (e: MessageEvent) => void>()
+        const src: FakeSource = {
+          handlers,
+          close: vi.fn(),
+          readyState: 0,
+          emit: (name, data) =>
+            handlers.get(name)?.({ data: JSON.stringify(data ?? null) } as MessageEvent)
+        }
+        sources.push(src)
+        return {
+          addEventListener: (name: string, h: (e: MessageEvent) => void) => handlers.set(name, h),
+          close: src.close,
+          get readyState() {
+            return src.readyState
+          }
+        } as unknown as EventSource
+      })
+      const bridge = new PickBridge()
+      const api = createWebApi({
+        fetch: vi.fn() as unknown as typeof globalThis.fetch,
+        eventSource,
+        pick: (r) => bridge.request(r),
+        openWindow: vi.fn(),
+        download: vi.fn(),
+        onSignOut: (fn) => {
+          signOut = fn
+        },
+        onStreamStatus: (s) => statuses.push(s),
+        onResync,
+        setTimeout: (fn, ms) => {
+          const t = { fn, ms, cleared: false }
+          timers.push(t)
+          return t
+        },
+        clearTimeout: (h) => {
+          ;(h as { cleared: boolean }).cleared = true
+        }
+      })
+      return { api, sources, statuses, onResync, timers, signOut: () => signOut() }
+    }
+
+    it('reports connected on the first open without resyncing', () => {
+      const { api, sources, statuses, onResync } = stream()
+      api.events.on('jobs:progress', vi.fn())
+      sources[0]!.emit('open')
+      expect(statuses).toEqual(['connected'])
+      expect(onResync).not.toHaveBeenCalled()
+    })
+
+    it('resyncs when the browser reconnects the same stream after a drop', () => {
+      const { api, sources, statuses, onResync, timers } = stream()
+      api.events.on('jobs:progress', vi.fn())
+      sources[0]!.emit('open')
+      sources[0]!.emit('error') // readyState CONNECTING: the browser retries on its own
+      expect(statuses.at(-1)).toBe('reconnecting')
+      expect(timers).toHaveLength(0)
+      sources[0]!.emit('open')
+      expect(statuses.at(-1)).toBe('connected')
+      expect(onResync).toHaveBeenCalledTimes(1)
+      expect(sources).toHaveLength(1)
+    })
+
+    it('reopens a stream the browser closed, re-attaches channels and resyncs', () => {
+      const { api, sources, statuses, onResync, timers } = stream()
+      const jobs = vi.fn()
+      api.events.on('jobs:progress', jobs)
+      sources[0]!.emit('open')
+      sources[0]!.readyState = 2 // CLOSED, e.g. a 502 from a proxy while the server restarts
+      sources[0]!.emit('error')
+      expect(sources[0]!.close).toHaveBeenCalledTimes(1)
+      expect(statuses.at(-1)).toBe('reconnecting')
+      expect(timers.map((t) => t.ms)).toEqual([1_000])
+
+      // Subscribing while the reopen is pending does not open a stream ahead of it.
+      api.events.on('logs:entry', vi.fn())
+      expect(sources).toHaveLength(1)
+
+      timers[0]!.fn()
+      expect(sources).toHaveLength(2)
+      expect([...sources[1]!.handlers.keys()]).toEqual(
+        expect.arrayContaining(['jobs:progress', 'logs:entry', 'open', 'error'])
+      )
+      sources[1]!.emit('open')
+      expect(onResync).toHaveBeenCalledTimes(1)
+      expect(statuses.at(-1)).toBe('connected')
+      sources[1]!.emit('jobs:progress', { id: 'j1' })
+      expect(jobs).toHaveBeenCalledWith({ id: 'j1' })
+      // Events of the dropped stream are ignored.
+      sources[0]!.emit('open')
+      expect(onResync).toHaveBeenCalledTimes(1)
+    })
+
+    it('backs off between reopen attempts and resets after a successful open', () => {
+      const { api, sources, timers } = stream()
+      api.events.on('jobs:progress', vi.fn())
+      for (let i = 0; i < 3; i++) {
+        sources.at(-1)!.readyState = 2
+        sources.at(-1)!.emit('error')
+        timers.at(-1)!.fn()
+      }
+      expect(timers.map((t) => t.ms)).toEqual([1_000, 2_000, 4_000])
+      sources.at(-1)!.emit('open')
+      sources.at(-1)!.readyState = 2
+      sources.at(-1)!.emit('error')
+      expect(timers.at(-1)!.ms).toBe(1_000)
+      expect(reopenDelay(20)).toBe(30_000)
+    })
+
+    it('sign-out cancels a pending reopen and reports idle', () => {
+      const { api, sources, statuses, timers, signOut } = stream()
+      api.events.on('jobs:progress', vi.fn())
+      sources[0]!.readyState = 2
+      sources[0]!.emit('error')
+      signOut()
+      expect(timers[0]!.cleared).toBe(true)
+      expect(statuses.at(-1)).toBe('idle')
+    })
   })
 
   it('reopens the event stream after a 401 when a channel subscribes again', async () => {

@@ -15,6 +15,7 @@ import {
   webArtworkUrl
 } from '@shared/web-api'
 import type { PickRequest, PickResult } from './pick-bridge'
+import type { StreamStatus } from './stream-status'
 
 export interface WebApiDeps {
   fetch: typeof fetch
@@ -30,7 +31,20 @@ export interface WebApiDeps {
   onUnauthorized?: () => void
   /** Optional subscription to close the SSE stream when signed out. */
   onSignOut?: (close: () => void) => void
+  /** The stream opened, dropped or was closed (`stream-status.ts`). */
+  onStreamStatus?: (status: StreamStatus) => void
+  /** The stream came back after a drop: events sent meanwhile were lost, refetch. */
+  onResync?: () => void
+  /** Timer for reopening a stream the browser gave up on; injectable for tests. */
+  setTimeout?: (fn: () => void, ms: number) => unknown
+  clearTimeout?: (handle: unknown) => void
 }
+
+/** Delay before reopening a stream the browser closed (HTTP error, proxy page): 1 s … 30 s. */
+export const reopenDelay = (attempt: number): number => Math.min(30_000, 1_000 * 2 ** attempt)
+
+/** `EventSource.CLOSED`, without relying on the global in tests. */
+const CLOSED = 2
 
 const unreachable = (message: string): IpcResult<never> => ({
   ok: false,
@@ -163,21 +177,38 @@ export function createWebApi(deps: WebApiDeps): BakaSubApi {
   // One stream for every channel; the server forwards the bus as `event: <channel>`.
   // Sign-out and 401 close the stream but keep `listeners`: the next `on()` reopens it
   // and re-attaches every channel that still has subscribers.
+  //
+  // Reconnection: on a network drop or a server restart the browser retries by itself
+  // (`readyState` CONNECTING); when it gives up (`CLOSED`, e.g. a 502 from a proxy while the
+  // server restarts) the stream is reopened here with a backoff. Either way the next `open`
+  // after a first one triggers `onResync`, since the events sent meanwhile are lost.
+  const schedule = deps.setTimeout ?? ((fn, ms) => globalThis.setTimeout(fn, ms))
+  const cancel =
+    deps.clearTimeout ??
+    ((h) => globalThis.clearTimeout(h as ReturnType<typeof globalThis.setTimeout>))
   let source: EventSource | null = null
+  let reopenTimer: unknown = null
+  let reopenAttempt = 0
+  let everOpened = false
   const attached = new Set<EventChannel>()
-  const closeStream = (): void => {
+  const listeners = new Map<EventChannel, Set<(payload: unknown) => void>>()
+
+  const dropSource = (): void => {
     source?.close?.()
     source = null
     attached.clear()
   }
+  const closeStream = (): void => {
+    if (reopenTimer !== null) cancel(reopenTimer)
+    reopenTimer = null
+    reopenAttempt = 0
+    dropSource()
+    deps.onStreamStatus?.('idle')
+  }
   deps.onSignOut?.(closeStream)
-  const listeners = new Map<EventChannel, Set<(payload: unknown) => void>>()
-  const attach = (channel: EventChannel): void => {
-    if (attached.has(channel)) return
-    if (!source) {
-      source = deps.eventSource(EVENTS_PATH)
-      for (const [other, set] of listeners) if (other !== channel && set.size > 0) attach(other)
-    }
+
+  const listen = (channel: EventChannel): void => {
+    if (!source || attached.has(channel)) return
     attached.add(channel)
     source.addEventListener(channel, (e) => {
       let payload: unknown
@@ -188,6 +219,36 @@ export function createWebApi(deps: WebApiDeps): BakaSubApi {
       }
       for (const l of listeners.get(channel) ?? []) l(payload)
     })
+  }
+
+  const openStream = (): void => {
+    const s = deps.eventSource(EVENTS_PATH)
+    source = s
+    s.addEventListener('open', () => {
+      if (source !== s) return
+      reopenAttempt = 0
+      deps.onStreamStatus?.('connected')
+      if (everOpened) deps.onResync?.()
+      everOpened = true
+    })
+    s.addEventListener('error', () => {
+      if (source !== s) return
+      deps.onStreamStatus?.('reconnecting')
+      if (s.readyState !== CLOSED) return
+      dropSource()
+      reopenTimer = schedule(() => {
+        reopenTimer = null
+        if (!source && hasSubscribers()) openStream()
+      }, reopenDelay(reopenAttempt++))
+    })
+    for (const [channel, set] of listeners) if (set.size > 0) listen(channel)
+  }
+  const hasSubscribers = (): boolean => [...listeners.values()].some((set) => set.size > 0)
+
+  const attach = (channel: EventChannel): void => {
+    // A reopen is pending after a drop: it attaches every subscribed channel when it fires.
+    if (!source && reopenTimer === null) openStream()
+    listen(channel)
   }
 
   const api = createApiSurface(invoke, {

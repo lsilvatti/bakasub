@@ -3,6 +3,7 @@ import { access, readdir, realpath, stat } from 'node:fs/promises'
 import { dirname, extname, isAbsolute, join, sep } from 'node:path'
 import { AppError } from '../../main/errors'
 import { MEDIA_EXTENSIONS, SUBTITLE_EXTENSIONS } from '../../shared/file-types'
+import { nameMatches } from '../../shared/name-match'
 import type { VolumeEntry, VolumeListing, VolumeShow } from '../../shared/web-api'
 
 /** A folder with more entries than this is listed partially (`truncated`). */
@@ -68,14 +69,21 @@ export class VolumeRoots {
     }
   }
 
-  /** One folder (or the roots when `path` is `null`): folders first, then the shown files. */
-  async list(path: string | null, show: VolumeShow): Promise<VolumeListing> {
+  /**
+   * One folder (or the roots when `path` is `null`): folders first, then the shown files.
+   * `query` keeps only the names that contain it, applied before the `MAX_ENTRIES` cap so a
+   * folder too large to list whole can still be searched.
+   */
+  async list(path: string | null, show: VolumeShow, query?: string): Promise<VolumeListing> {
+    const wanted = query?.trim() ? (name: string) => nameMatches(name, query) : () => true
     if (path === null) {
       return {
         path: null,
         parent: null,
         root: null,
-        entries: this.roots.map((r) => ({ name: r, path: r, kind: 'folder' as const })),
+        entries: this.roots
+          .filter(wanted)
+          .map((r) => ({ name: r, path: r, kind: 'folder' as const })),
         truncated: false,
         writable: false
       }
@@ -93,7 +101,7 @@ export class VolumeRoots {
     const entries: VolumeEntry[] = []
     let truncated = false
     for (const d of dirents) {
-      if (d.name.startsWith('.')) continue
+      if (d.name.startsWith('.') || !wanted(d.name)) continue
       if (entries.length >= MAX_ENTRIES) {
         truncated = true
         break

@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { selectionOf, selectionPicker } from './selection-picker'
-import { VolumeRoots } from './volume-roots'
+import { nameMatches } from '../../shared/name-match'
+import { MAX_ENTRIES, VolumeRoots } from './volume-roots'
 
 describe('VolumeRoots', () => {
   let base: string
@@ -52,6 +53,31 @@ describe('VolumeRoots', () => {
     expect(any.entries.map((e) => e.name)).toEqual(['ep2.en.srt', 'ep2.mkv', 'ep10.mkv'])
     const show = await roots.list(join(media, 'Show'), 'media')
     expect(show.entries.map((e) => e.name)).toEqual(['Season 1'])
+  })
+
+  it('filters names by query, ignoring case and accents', async () => {
+    const l = await roots.list(join(media, 'Show', 'Season 1'), 'any', '  EP2 ')
+    expect(l.entries.map((e) => e.name)).toEqual(['ep2.en.srt', 'ep2.mkv'])
+    expect((await roots.list(null, 'any', 'nothing-here')).entries).toEqual([])
+    expect(nameMatches('Pokémon 01.mkv', 'pokemon')).toBe(true)
+  })
+
+  it('applies the query before the entry cap, so a huge folder can still be searched', async () => {
+    const big = join(media, 'Big')
+    mkdirSync(big)
+    try {
+      for (let i = 0; i < MAX_ENTRIES + 5; i++)
+        writeFileSync(join(big, `ep${String(i).padStart(4, '0')}.mkv`), '')
+      writeFileSync(join(big, 'zz-special.mkv'), '')
+      const all = await roots.list(big, 'media')
+      expect(all.truncated).toBe(true)
+      expect(all.entries).toHaveLength(MAX_ENTRIES)
+      const found = await roots.list(big, 'media', 'special')
+      expect(found.truncated).toBe(false)
+      expect(found.entries.map((e) => e.name)).toEqual(['zz-special.mkv'])
+    } finally {
+      rmSync(big, { recursive: true, force: true })
+    }
   })
 
   it('hides links that leave the roots, keeps those that stay inside', async () => {

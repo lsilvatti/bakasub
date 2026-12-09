@@ -126,13 +126,17 @@ export async function registerWebRoutes(app: FastifyInstance, o: WebRoutesOption
       schema: {
         querystring: z.object({
           path: z.string().min(1).max(4096).optional(),
-          show: z.enum(['media', 'subtitle', 'any', 'none']).default('none')
+          show: z.enum(['media', 'subtitle', 'any', 'none']).default('none'),
+          query: z.string().max(256).optional()
         })
       }
     },
     async (req, reply): Promise<IpcResult<VolumeListing>> => {
       try {
-        return { ok: true, data: await o.roots.list(req.query.path ?? null, req.query.show) }
+        return {
+          ok: true,
+          data: await o.roots.list(req.query.path ?? null, req.query.show, req.query.query)
+        }
       } catch (err) {
         return sendAppError(reply, err)
       }

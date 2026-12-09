@@ -1,14 +1,26 @@
 import { useState, useSyncExternalStore } from 'react'
-import { ArrowUp, Check, ChevronRight, FileText, FileVideo, Folder, HardDrive } from 'lucide-react'
+import {
+  ArrowUp,
+  Check,
+  ChevronRight,
+  FileText,
+  FileVideo,
+  Folder,
+  HardDrive,
+  Search
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { sourceKindOf } from '@shared/file-types'
+import { nameMatches } from '@shared/name-match'
 import type { VolumeEntry, VolumeShow } from '@shared/web-api'
 import { FileName } from '@renderer/components/common/file-name'
 import { Button } from '@renderer/components/ui/button'
 import { Checkbox } from '@renderer/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter } from '@renderer/components/ui/dialog'
+import { Input } from '@renderer/components/ui/input'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { formatBytes } from '@renderer/lib/format'
+import { useDebounced } from '@renderer/lib/use-debounced'
 import { cn } from '@renderer/lib/utils'
 import { pickBridge, type PickRequest, type PickResult } from './pick-bridge'
 import { crumbsOf, useVolumeListing } from './volumes'
@@ -41,21 +53,33 @@ export function VolumeBrowser({
   const { t, i18n } = useTranslation()
   const [path, setPath] = useState<string | null>(lastFolder.get(memoryKey(request)) ?? null)
   const [selected, setSelected] = useState<string[]>([])
+  const [filter, setFilter] = useState('')
+  const term = filter.trim()
   const show = showFor(request)
-  const listing = useVolumeListing(path, show)
+  const full = useVolumeListing(path, show)
+  // The local filter only sees what the server listed: past its cap, the server searches too.
+  const serverQuery = useDebounced(full.data?.truncated ? term : '', 300)
+  const searched = useVolumeListing(path, show, serverQuery, serverQuery !== '')
+  const listing = serverQuery && searched.data ? searched : full
+  const searching =
+    full.data?.truncated === true && term !== '' && (serverQuery !== term || searched.isFetching)
   const data = listing.data
   const multiple = request.mode === 'files' && request.multiple
+  const entries = term
+    ? (data?.entries.filter((e) => nameMatches(e.name, term)) ?? [])
+    : (data?.entries ?? [])
 
   const go = (to: string | null): void => {
     setPath(to)
     setSelected([])
+    setFilter('')
   }
   const finish = (result: PickResult): void => {
     lastFolder.set(memoryKey(request), path)
     onDone(result)
   }
 
-  const files = data?.entries.filter((e) => e.kind === 'file') ?? []
+  const files = entries.filter((e) => e.kind === 'file')
   const toggle = (entry: VolumeEntry): void => {
     if (!multiple) return setSelected([entry.path])
     setSelected((s) =>
@@ -124,6 +148,21 @@ export function VolumeBrowser({
             : null}
         </nav>
 
+        <div className="relative shrink-0">
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            type="search"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            aria-label={t('volumes.filter')}
+            placeholder={t('volumes.filter')}
+            className="pl-8"
+          />
+        </div>
+
         <div
           data-testid="volume-listing"
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-y sm:max-h-[50dvh]"
@@ -175,7 +214,7 @@ export function VolumeBrowser({
                     </td>
                   </tr>
                 ) : null}
-                {data!.entries.map((entry) => (
+                {entries.map((entry) => (
                   <EntryRow
                     key={entry.path}
                     entry={entry}
@@ -190,18 +229,23 @@ export function VolumeBrowser({
               </tbody>
             </table>
           )}
-          {data && !data.entries.length ? (
+          {data && !entries.length ? (
             <p className="px-2 py-3 text-sm text-muted-foreground">
-              {data.path === null
-                ? t('volumes.noRoots')
-                : show === 'none'
-                  ? t('volumes.emptyFolders')
-                  : t('volumes.emptyFiles')}
+              {searching
+                ? t('volumes.searching')
+                : term
+                  ? t('volumes.noMatch', { query: term })
+                  : data.path === null
+                    ? t('volumes.noRoots')
+                    : show === 'none'
+                      ? t('volumes.emptyFolders')
+                      : t('volumes.emptyFiles')}
             </p>
           ) : null}
           {data?.truncated ? (
             <p className="px-2 py-2 text-xs text-muted-foreground">
               {t('volumes.truncated', { count: data.entries.length })}
+              {term ? null : ` ${t('volumes.filterHint')}`}
             </p>
           ) : null}
         </div>
