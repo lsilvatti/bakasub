@@ -946,6 +946,21 @@ export interface TermVariation {
 }
 
 /**
+ * Entrada do glossário (com `target`) cujo alvo não aparece em algumas falas onde o termo de
+ * origem aparece. Só informativo: nunca falha nem bloqueia o job.
+ */
+export interface GlossaryDeviation {
+  source: string
+  target: string
+  /** Falas traduzidas com o termo de origem. */
+  cues: number
+  /** Dessas, as que não trazem o alvo. */
+  deviations: number
+  /** Até 3 falas sem o alvo. */
+  examples: TermOccurrence[]
+}
+
+/**
  * Passada local de consistência após a tradução (sem LLM): termos recorrentes da origem (nomes,
  * apelidos, termos capitalizados) e as formas diferentes como foram traduzidos.
  */
@@ -958,6 +973,8 @@ export interface TermConsistencyReport {
   terms: TermVariation[]
   /** Preset do job: onde fixar a variante escolhida. */
   preset: { id: string; name: string }
+  /** Aderência ao glossário do preset (só entradas com desvio). Informativo. */
+  glossaryDeviations?: GlossaryDeviation[]
 }
 
 /**

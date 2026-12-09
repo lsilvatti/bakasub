@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import * as cleanCueModule from './clean-cue'
 import { assFormat } from '../ass'
 import { srtFormat } from '../srt'
 import { vttFormat } from '../vtt'
@@ -138,5 +139,32 @@ describe('cleanDocument', () => {
   it('VTT: mantém as configurações da fala alterada', () => {
     const src = `WEBVTT\n\n${T1} align:start line:0\nOi 😀\n`
     expect(cleanVtt(src)).toBe(`WEBVTT\n\n${T1} align:start line:0\nOi\n`)
+  })
+
+  describe('uma passada por fala', () => {
+    const HI = { ...NO_CLEANUP, hearingImpaired: true }
+    const calls = (src: string): number => {
+      const spy = vi.spyOn(cleanCueModule, 'cleanCue')
+      spy.mockClear()
+      cleanDocument(srtFormat.parse(src), HI)
+      const n = spy.mock.calls.length
+      spy.mockRestore()
+      return n
+    }
+
+    it('roda cleanCue uma vez por fala quando o arquivo está em maiúsculas (sem rótulos)', () => {
+      expect(calls(srt('HELLO THERE', 'WHO ARE YOU', '[DOOR SLAMS]'))).toBe(3)
+    })
+
+    it('só refaz as falas com ":" quando usa rótulos', () => {
+      expect(calls(srt('Hello there', 'JOHN: Hi', 'Fine'))).toBe(3 + 1)
+    })
+
+    it('mantém o resultado dos rótulos', () => {
+      const doc = srtFormat.parse(srt('JOHN: Hi', 'Fine'))
+      const out = srtFormat.serialize(cleanDocument(doc, HI).doc)
+      expect(out).toContain('Hi')
+      expect(out).not.toContain('JOHN')
+    })
   })
 })

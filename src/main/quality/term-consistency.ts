@@ -1,4 +1,5 @@
 import type {
+  GlossaryDeviation,
   GlossaryEntry,
   TermConsistencyReport,
   TermOccurrence,
@@ -205,12 +206,71 @@ export function analyzeTermConsistency(
   }
 
   terms.sort((a, b) => b.cues - a.cues || a.term.localeCompare(b.term))
+  const glossaryDeviations = auditGlossary(options.glossary ?? [], [...analyzed.values()])
   return {
     analyzedCues: analyzed.size,
     candidates: candidates.length,
     terms: terms.slice(0, maxTerms),
-    preset: { id: preset.id, name: preset.name }
+    preset: { id: preset.id, name: preset.name },
+    ...(glossaryDeviations.length ? { glossaryDeviations } : {})
   }
+}
+
+const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
+const MAX_GLOSSARY_DEVIATIONS = 50
+
+const fold = (s: string): string => s.normalize('NFC').toLowerCase()
+const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** Termo de origem na fala: CJK (sem espaços) por substring; demais, palavra(s) inteira(s). */
+function sourceMatcher(term: string): (text: string) => boolean {
+  const t = fold(term.trim()).replace(/\s+/gu, ' ')
+  if (CJK.test(t)) return (text) => fold(text).includes(t)
+  const re = new RegExp(
+    `(?<![\\p{L}\\p{N}])${escapeRegExp(t).replace(/ /g, '\\s+')}(?![\\p{L}\\p{N}])`,
+    'u'
+  )
+  return (text) => re.test(fold(text))
+}
+
+/**
+ * Para cada entrada do glossário com alvo, as falas em que o termo de origem aparece (inclusive
+ * várias palavras, minúsculas ou CJK) mas a tradução não traz o alvo. Determinística e só
+ * informativa. O alvo é achado como substring (aceita flexão: "mano" em "manos").
+ */
+function auditGlossary(
+  glossary: readonly GlossaryEntry[],
+  cues: readonly Analyzed[]
+): GlossaryDeviation[] {
+  const out: GlossaryDeviation[] = []
+  const seen = new Set<string>()
+  for (const entry of glossary) {
+    const source = entry.source.trim()
+    const target = entry.target?.trim()
+    if (!source || !target) continue
+    const id = `${fold(source)}\u0000${fold(target)}`
+    if (seen.has(id)) continue
+    seen.add(id)
+    const hasSource = sourceMatcher(source)
+    const foldedTarget = fold(target)
+    let total = 0
+    const missing: Analyzed[] = []
+    for (const a of cues) {
+      if (!hasSource(a.source)) continue
+      total++
+      if (!fold(a.translation).includes(foldedTarget)) missing.push(a)
+    }
+    if (!missing.length) continue
+    out.push({
+      source,
+      target,
+      cues: total,
+      deviations: missing.length,
+      examples: missing.slice(0, MAX_EXAMPLES).map(occurrence)
+    })
+  }
+  out.sort((a, b) => b.deviations - a.deviations || a.source.localeCompare(b.source))
+  return out.slice(0, MAX_GLOSSARY_DEVIATIONS)
 }
 
 /** Mantido (se aparecer) + associadas gulosas sobre as falas ainda não cobertas. */
@@ -254,11 +314,22 @@ function findRenderings(
   return renderings
 }
 
-/** Mesma palavra ou flexão curta ("mano"/"manos", "Bro"/"Bros"). */
+/** Sufixos de flexão aceitos (plural, feminino): "mano"/"manos", "Bro"/"Bros", "amigo"/"amiga". */
+const INFLECTION = /^(?:s|es|a|as|o|os)$/u
+const MIN_FAMILY_LENGTH = 4
+
+/**
+ * Mesma palavra ou flexão curta. Raiz com ≥ 4 caracteres e sufixo restrito, para não fundir
+ * palavras distintas ("rei"/"reino", "sol"/"solo").
+ */
 function sameFamily(a: string, b: string): boolean {
   if (a === b) return true
   const [short, long] = a.length <= b.length ? [a, b] : [b, a]
-  return short.length >= 3 && long.length - short.length <= 2 && long.startsWith(short)
+  return (
+    short.length >= MIN_FAMILY_LENGTH &&
+    long.startsWith(short) &&
+    INFLECTION.test(long.slice(short.length))
+  )
 }
 
 function containsFamily(words: ReadonlySet<string>, r: string): boolean {
@@ -307,4 +378,12 @@ export function describeVariations(r: TermConsistencyReport, max = 10): string {
     .slice(0, max)
     .map((t) => `${t.term}: ${t.variants.map((v) => `${v.text} ×${v.cues}`).join(', ')}`)
   return `${head} — ${list.join('; ')}${r.terms.length > max ? '; …' : ''}`
+}
+
+/** Linha de log da auditoria do glossário, ou `null` sem desvios. */
+export function describeGlossaryDeviations(r: TermConsistencyReport, max = 10): string | null {
+  const d = r.glossaryDeviations
+  if (!d?.length) return null
+  const list = d.slice(0, max).map((e) => `${e.source} → ${e.target}: ${e.deviations}/${e.cues}`)
+  return `glossary adherence: ${d.length} entries deviate (informational) — ${list.join('; ')}${d.length > max ? '; …' : ''}`
 }
