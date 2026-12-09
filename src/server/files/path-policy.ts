@@ -83,6 +83,11 @@ function extractPaths(channel: InvokeChannel, payload: unknown): ExtractedPaths 
           const obj = item as Record<string, unknown>
           if (typeof obj.path === 'string') required.push(obj.path)
           if (typeof obj.video === 'string') required.push(obj.video)
+          // Loose subtitle of a `pipeline` item: a file next to the video, so inside the roots.
+          if (obj.subtitle && typeof obj.subtitle === 'object') {
+            const subPath = (obj.subtitle as Record<string, unknown>).path
+            if (typeof subPath === 'string') required.push(subPath)
+          }
           if (Array.isArray(obj.subtitles)) {
             for (const sub of obj.subtitles) {
               if (sub && typeof sub === 'object') {

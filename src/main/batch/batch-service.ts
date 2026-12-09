@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { realpath, stat } from 'node:fs/promises'
-import { basename, isAbsolute } from 'node:path'
+import { basename, dirname, isAbsolute } from 'node:path'
 import { z } from 'zod'
 import type {
   Batch,
@@ -27,7 +27,12 @@ import {
 } from '../jobs/job-spec'
 import { MAX_USER_NOTES } from '../presets/preset.schema'
 import type { MkvToolnix } from '../media/mkvtoolnix-service'
-import { MEDIA_EXTENSIONS, SUBTITLE_EXTENSIONS, validateInputFile } from '../media/path-guard'
+import {
+  MAX_SUBTITLE_BYTES,
+  MEDIA_EXTENSIONS,
+  SUBTITLE_EXTENSIONS,
+  validateInputFile
+} from '../media/path-guard'
 import { planBatch, planMuxBatch } from './batch-planner'
 import { batchPreflight, type BatchEstimateItem } from './batch-preflight'
 import { mapPool } from './pool'
@@ -103,6 +108,7 @@ export const BatchCreateRequestSchema = z
           z.object({
             path,
             trackIds: z.array(z.number().int().min(0).max(10_000)).max(64).optional(),
+            subtitle: z.object({ path, language: optionalText(64) }).optional(),
             group: z.number().int().min(0).max(MAX_ITEMS).optional(),
             season: episodeNumber.optional(),
             episode: episodeNumber.optional()
@@ -123,6 +129,7 @@ export const BatchCreateRequestSchema = z
         keepOriginalSubtitles: z.boolean().optional(),
         outputMode: z.enum(['mux', 'subtitle', 'both']).optional(),
         alsoWriteSubtitle: z.boolean().optional(),
+        includeSourceSubtitle: z.boolean().optional(),
         extractNaming: z.enum(['player', 'track']).optional()
       })
       .optional(),
@@ -144,6 +151,20 @@ export const BatchCreateRequestSchema = z
           path: ['items', i],
           message: `item ${i}: ${req.kind === 'mux' ? 'expected video + subtitles' : 'expected path'}`
         })
+      if (!isMuxItem(item) && item.subtitle) {
+        if (req.kind !== 'pipeline')
+          ctx.addIssue({
+            code: 'custom',
+            path: ['items', i, 'subtitle'],
+            message: `item ${i}: a subtitle file only applies to pipeline batches`
+          })
+        else if (item.trackIds?.length)
+          ctx.addIssue({
+            code: 'custom',
+            path: ['items', i, 'subtitle'],
+            message: `item ${i}: choose a track or a subtitle file, not both`
+          })
+      }
       if (!isMuxItem(item) && item.group !== undefined && item.group >= (req.groups?.length ?? 0))
         ctx.addIssue({
           code: 'custom',
@@ -388,6 +409,8 @@ export class BatchService {
         throw new AppError('INVALID_INPUT', `item ${i}: ${err.message}`)
       }
     )
+    if (!isMuxItem(item) && item.subtitle)
+      await assertSubtitleBesideVideo(item.subtitle.path, item.path, i)
     return resolveJobSpec(
       this.jobRequest(req, item, src.path, i),
       this.deps.presets,
@@ -463,18 +486,27 @@ export class BatchService {
         }
       case 'pipeline': {
         const [trackId] = item.trackIds ?? []
-        if (trackId === undefined)
+        if (trackId === undefined && !item.subtitle)
           throw new AppError('INVALID_INPUT', `item ${index}: a track must be selected`)
         return {
           kind: 'pipeline',
           ...common,
-          trackId,
+          // Exactly one origin: the schema refused a subtitle together with tracks.
+          ...(item.subtitle
+            ? {
+                subtitle: {
+                  path: item.subtitle.path,
+                  ...(item.subtitle.language ? { language: item.subtitle.language } : {})
+                }
+              }
+            : { trackId }),
           ...this.translation(req, item),
           options: {
             setDefault: req.options?.setDefault,
             keepOriginalSubtitles: req.options?.keepOriginalSubtitles,
             outputMode: req.options?.outputMode,
-            alsoWriteSubtitle: req.options?.alsoWriteSubtitle
+            alsoWriteSubtitle: req.options?.alsoWriteSubtitle,
+            ...(item.subtitle ? { includeSourceSubtitle: req.options?.includeSourceSubtitle } : {})
           }
         }
       }
@@ -524,6 +556,33 @@ function worksOf(options: Record<string, unknown>): { works?: string[] } {
     ...new Set(groups.flatMap((g) => (g?.media && g.name?.trim() ? [g.name.trim()] : [])))
   ]
   return works.length ? { works } : {}
+}
+
+/**
+ * A loose subtitle of a batch item is one of the files listed next to its video
+ * (`media:probe`): same folder, compared after resolving the folders so a symlinked share does
+ * not matter. The file itself may be a link; the transport (`path-policy`) confines it to the
+ * media roots on the server. Extension, size and readability: `validateInputFile`, as in `jobs:create`.
+ */
+async function assertSubtitleBesideVideo(
+  subtitle: string,
+  video: string,
+  index: number
+): Promise<void> {
+  const refuse = (reason: string): AppError =>
+    new AppError('INVALID_INPUT', `item ${index}: subtitle: ${reason}`)
+  if (!isAbsolute(subtitle)) throw refuse('relative')
+  const [subDir, videoDir] = await Promise.all([
+    realpath(dirname(subtitle)).catch(() => null),
+    realpath(dirname(video)).catch(() => null)
+  ])
+  if (subDir === null) throw refuse('not-found')
+  if (subDir !== videoDir) throw refuse('outside-video-folder')
+  await validateInputFile(subtitle, SUBTITLE_EXTENSIONS, MAX_SUBTITLE_BYTES).catch(
+    (err: AppError) => {
+      throw refuse(err.message)
+    }
+  )
 }
 
 function parse<T extends z.ZodType>(schema: T, raw: unknown): z.output<T> {

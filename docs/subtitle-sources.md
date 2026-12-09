@@ -2,7 +2,7 @@
 
 Some videos have no subtitle track that can be translated: they have none, or only image-based ones. For those, the single-file Translate wizard accepts a subtitle from outside the video, either a file from disk or a download from [OpenSubtitles](https://www.opensubtitles.com/). The same option appears under the track list when the video does have tracks.
 
-Batch mode does not use external subtitles. Items without a usable track are still skipped (`no-subtitle-track` / `no-supported-track`).
+Batch mode uses only loose subtitles from the video's folder (see [Loose subtitles in a batch](#loose-subtitles-in-a-batch)), never a download or a file picked from elsewhere. Items with neither a usable track nor such a file are still skipped (`no-subtitle-track` / `no-supported-track`).
 
 ## How the subtitle reaches the job
 
@@ -139,11 +139,27 @@ A job created from an old cached file between the moment `inUse` is read and the
 | `NETWORK`                   | No response, 429 or any other unhandled status, an unexpected response shape, a download link or redirect on another domain, a redirect without `Location`, or more than 3 redirects. |
 | `INVALID_SUBTITLE`          | The downloaded file is empty, too large or does not parse.                                                                                                                            |
 
+## Loose subtitles in a batch
+
+`media:probe` returns `looseSubtitles` next to `subtitles`: the `.srt`, `.ass`, `.ssa` and `.vtt` files in the video's folder whose name starts with the video's name (`LooseSubtitleInfo`: `path`, `format`, `language`, `forced`, `sdh`, `bakasubOutput`). The folder is listed flat and in natural name order. An unreadable folder, or, on the server, one outside the media roots, gives an empty list and a log line; the probe itself does not fail. `targetLang` in the request marks the file the app writes for that language (`<base>.<target>.<ext>`) as `bakasubOutput`, like any `.bakasub.` file: an earlier output is never a source. The field is filled by `media:probe` only; batch planning does not return it.
+
+A `pipeline` batch item takes the same `subtitle: { path, language? }` as `jobs:create`, instead of `trackIds`:
+
+| Item                                     | Result                                                                  |
+| ---------------------------------------- | ----------------------------------------------------------------------- |
+| `{ path, trackIds: [3] }`                | Job with `trackId`, as before.                                          |
+| `{ path, subtitle: { path, language? }}` | Job with `externalSubtitle` in its frozen spec, with no `extract` step. |
+| Both, or `subtitle` in another kind      | `INVALID_INPUT`, and the batch is not created.                          |
+
+A batch is created whole or not at all, and the first bad item (in order) is reported as `INVALID_INPUT` with `item N: subtitle: <reason>`. The subtitle must be in the same folder as its video, compared after resolving the folders, so a loose file that is itself a symlink is accepted. `<reason>` is `relative`, `not-found`, `outside-video-folder`, or one of the file checks of `validateInputFile` (`extension`, `not-a-file`, `too-large`, `unreadable`). On the server, `path-policy` also requires the file to be inside the media roots (`422 INVALID_PATH`, `outside-roots`).
+
+`options.includeSourceSubtitle` applies to every item with a loose subtitle, and only to them: it adds that subtitle to the MKV, as in the single-file wizard, and is ignored when `outputMode` is `subtitle`. Items with `trackIds` ignore it.
+
 ## Known limits
 
 BakaSub does not adjust timing. A result without a hash match may be out of sync with the video, and the UI warns about it (see [Sync warnings](#sync-warnings)). The warnings are in the search dialog and, for the download the user picked, in the cost review: `syncRisk` travels in `jobs:create` (`subtitle.syncRisk`, frozen in the spec, absent for a hash match) and the review shows the same text. A subtitle from disk, the track summary and batch mode show none.
 
-Batch mode does not use external sources.
+OpenSubtitles is not available in batch mode (download quota); a batch item takes a loose subtitle from the video's folder instead.
 
 The automated tests use a fake `fetch`, and nothing in CI talks to the service. If OpenSubtitles changes its API, the app reports `NETWORK` for the unexpected response. The contract the client relies on:
 

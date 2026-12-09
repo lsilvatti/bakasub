@@ -13,6 +13,12 @@ export interface OperationContext {
   readonly files: FilePicker
   /** Optional transport-level path policy check (no-op on desktop; `VolumeRoots` on the server). */
   readonly checkPaths?: (channel: InvokeChannel, payload: unknown) => Promise<void>
+  /**
+   * Resolves a path to its real location or throws when it leaves the allowed folders (no-op on
+   * desktop; `VolumeRoots.resolve` on the server). For paths an operation derives itself, such as
+   * the files it lists next to a video, which `checkPaths` never saw.
+   */
+  readonly confinePath?: (path: string) => Promise<string>
 }
 
 /**
