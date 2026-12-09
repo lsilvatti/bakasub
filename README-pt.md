@@ -4,7 +4,7 @@
 
 🇬🇧 [English](./README.md) · 🇧🇷 **Português**
 
-**Extraia, traduza com IA e faça o mux das legendas dos seus vídeos `.mkv` e `.mp4`**, num app desktop ou em container Docker, no seu próprio hardware.
+**Extraia, traduza com IA e faça o mux das legendas dos seus vídeos `.mkv` e `.mp4`**, num app desktop ou em contêiner Docker, no seu próprio hardware.
 
 Windows x64, Linux x64 e Docker (`linux/amd64`) · [GPL-3.0](./LICENSE) · [Site](https://bakasub.silvatti.com.br/pt/)
 

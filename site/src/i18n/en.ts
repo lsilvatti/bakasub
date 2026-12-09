@@ -5,7 +5,7 @@
 export const en = {
   'meta.title': 'BakaSub: AI subtitle translator for MKV and MP4',
   'meta.description':
-    'Extract, translate with AI and mux the subtitles of your .mkv and .mp4 videos, from a desktop app, on your own machine.',
+    'Extract, translate with AI and embed subtitles in your .mkv and .mp4 videos, from a desktop app, on your own machine.',
   'nav.home': 'BakaSub home',
   'nav.download': 'Download',
   'nav.docker': 'Docker',
@@ -18,10 +18,10 @@ export const en = {
   'nav.language': 'Language',
   'nav.menuOpen': 'Open menu',
   'nav.menuClose': 'Close menu',
-  'hero.titleStrong': 'Extract, translate with AI and mux',
-  'hero.titleRest': 'the subtitles of your .mkv and .mp4 videos.',
+  'hero.titleStrong': 'Extract, translate with AI and embed',
+  'hero.titleRest': 'subtitles in your .mkv and .mp4 videos.',
   'hero.lead':
-    'A desktop app that runs on your own machine with your OpenRouter key. The video is never uploaded, but the subtitle text goes to OpenRouter.',
+    'Windows and Linux app with your OpenRouter key. Videos stay local; only the subtitle text goes to the AI.',
   'download.windows': 'Download for Windows (.exe)',
   'download.linux': 'Download for Linux (.AppImage)',
   'download.others': 'Other versions',
@@ -54,7 +54,7 @@ export const en = {
   'downloadPage.col.date': 'Date',
   'downloadPage.dockerQuestion': 'Running it on a home server or NAS?',
   'downloadPage.dockerLink': 'Use the Docker version',
-  'downloadPage.unavailable': 'The download list could not be loaded when this page was built.',
+  'downloadPage.unavailable': 'The download list could not be loaded right now.',
   'downloadPage.unavailableLink': 'See the files on GitHub',
   'downloadPage.note.smartscreen':
     'Windows SmartScreen may warn that the installer is not code-signed. Check the SHA-256, then choose "More info" → "Run anyway".',
@@ -76,11 +76,11 @@ export const en = {
   'carousel.placeholder': 'Screenshot coming soon.',
   'screenshots.wizard.caption': 'Translation wizard',
   'screenshots.wizard.alt': 'The translation wizard picking a subtitle track from an .mkv file.',
-  'screenshots.cost.caption': 'Cost estimate',
+  'screenshots.cost.caption': 'Cost review',
   'screenshots.cost.alt':
     'Cost review with the estimated cost and how many lines go to the AI or come from the cache.',
   'screenshots.queue.caption': 'Job queue',
-  'screenshots.queue.alt': 'The job queue with translations running, waiting and finished.',
+  'screenshots.queue.alt': 'The job queue with translations running, waiting and done.',
   'screenshots.tmdb.caption': 'TMDB context',
   'screenshots.tmdb.alt':
     'Media context fetched from TMDB, with the backdrop and synopsis of the episode.',
@@ -96,34 +96,34 @@ export const en = {
   'features.lead':
     'Translates .srt, .ass, .ssa and .vtt with any model from OpenRouter, and also handles the video.',
   'features.cost.sample': '$0.042 · 18,240 tokens',
-  'features.cost.title': 'Shows the cost before you pay',
+  'features.cost.title': 'Cost before you pay',
   'features.cost.body':
     'A token count and a price estimate from live OpenRouter pricing, plus a list of what will not be translated.',
   'features.memory.sample': '312 of 412 lines cached',
-  'features.memory.title': 'Remembers what it translated',
+  'features.memory.title': 'Local translation cache',
   'features.memory.body':
     'Translated lines are kept in a local cache. Reprocessing a file, or another one with the same lines, is nearly free.',
   'features.opensubtitles.sample': 'Starlight.Courier.S01E07.srt',
-  'features.opensubtitles.title': 'Works when the video has no subtitle',
+  'features.opensubtitles.title': 'OpenSubtitles search',
   'features.opensubtitles.body':
     'Bring your own subtitle file or search OpenSubtitles from the app, then translate it like any other.',
   'features.tmdb.sample': 'S01E07 · Starlight Courier',
-  'features.tmdb.title': 'Knows what you are watching',
+  'features.tmdb.title': 'Context from TMDB',
   'features.tmdb.body':
     'It reads the file name and can pull the synopsis and episode details from TMDB to improve the translation.',
   'features.presets.sample': 'senpai → senpai',
-  'features.presets.title': 'Keeps your terms consistent',
+  'features.presets.title': 'Presets and glossary',
   'features.presets.body':
     'Presets for Movie, Series, Anime, Documentary or your own, and a glossary for names, honorifics and jargon.',
   'features.batch.sample': 'Season 1 · 12 files',
-  'features.batch.title': 'Works in bulk',
-  'features.batch.body': 'Translate, extract or mux a whole folder or season at once.',
+  'features.batch.title': 'Folders and seasons in batch',
+  'features.batch.body': 'Translate, extract or embed subtitles for a whole folder or season at once.',
   'features.tags.sample': '{\\an8}Wait for me!',
-  'features.tags.title': 'Leaves the formatting alone',
+  'features.tags.title': 'Formatting stays intact',
   'features.tags.body':
     'Only the text goes to the model: timestamps, styles and tags come back exactly where they were.',
   'features.clean.sample': '[DOOR SLAMS] Run! → Run!',
-  'features.clean.title': 'Cleans SRT and WebVTT before translating',
+  'features.clean.title': 'SRT and WebVTT cleanup',
   'features.clean.body':
     'Optional: removes hearing-impaired text, style tags and emoji, so they stay out of the result.',
   'pipeline.title': 'Three steps, one job',
@@ -206,7 +206,7 @@ export const en = {
   'docker.volumes.data.purpose': 'SQLite database (bakasub.db), logs and translation cache',
   'docker.volumes.data.notes': 'Local disk only (ext4, xfs, btrfs). Never put /data on NFS or SMB.',
   'docker.volumes.config.purpose':
-    'Vault master key (master_key) and sign-in settings (auth.json), generated on first boot',
+    'Master key that encrypts API keys (master_key) and sign-in settings (auth.json), generated on first boot',
   'docker.volumes.config.notes':
     'Use a named volume or folder, kept apart from /data, and back it up.',
   'docker.volumes.media.purpose': 'Source videos and subtitles',
@@ -241,10 +241,10 @@ export const en = {
   'docker.signInLabel': 'Reset the sign-in',
   'docker.apiTitle': 'Homepage widget & read-only API',
   'docker.apiLead':
-    'Connect dashboards like Homepage using a read-only API key generated in Settings → Keys. The key never exposes file paths, subtitle lines, prompts or saved keys, and cannot start or cancel jobs.',
+    'Connect dashboards like Homepage with a Dashboard API key. It exposes no paths, lines, prompts or keys, and cannot control jobs.',
   'docker.apiStepsTitle': 'Set up in Homepage',
   'docker.apiStep1':
-    '1. Sign in to BakaSub, open Settings → Keys, and generate a read-only API key (bsk_…).',
+    '1. Sign in to BakaSub, open Settings → Keys, and generate a Dashboard API key (bsk_…).',
   'docker.apiStep2': '2. Add the customapi block below to your Homepage services.yaml.',
   'docker.apiStep3': '3. Compact Homepage cards show up to 4 fields. Pick the 4 you want.',
   'docker.apiYamlLabel': 'Homepage services.yaml (customapi)',
