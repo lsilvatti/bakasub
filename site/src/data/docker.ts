@@ -126,7 +126,8 @@ export interface DockerEnvRow {
 }
 
 export const dockerEnvs: readonly DockerEnvRow[] = [
-  { name: 'BAKASUB_TRUST_PROXY', defaultVal: '—', description: 'docker.env.trustProxy' }
+  { name: 'BAKASUB_TRUST_PROXY', defaultVal: '—', description: 'docker.env.trustProxy' },
+  { name: 'BAKASUB_ALLOWED_HOSTS', defaultVal: '—', description: 'docker.env.allowedHosts' }
 ]
 
 export interface ApiEndpointRow {

@@ -57,6 +57,9 @@ export const pt = {
   'downloadPage.unavailable':
     'Não foi possível carregar a lista de downloads ao gerar esta página.',
   'downloadPage.unavailableLink': 'Ver os arquivos no GitHub',
+  'downloadPage.note.smartscreen':
+    'O Windows pode avisar do SmartScreen porque o instalador não é assinado. Confira o SHA-256 e escolha "Mais informações" → "Executar assim mesmo".',
+  'downloadPage.note.appimage': 'No Linux, dê permissão de execução ao AppImage (chmod +x) e então execute-o.',
   'hero.source': 'Ver código-fonte',
   'hero.platforms': 'Windows x64 · Linux x64 · Software livre e de código aberto',
   'screenshots.title': 'Por dentro do app',
@@ -213,10 +216,10 @@ export const pt = {
   'docker.installLead':
     'O Docker Compose é recomendado. Nenhuma variável de ambiente é obrigatória.',
   'docker.composeStep1':
-    '1. Salve o docker-compose.yml apontando para suas pastas de mídia e saída.',
+    '1. Salve o docker-compose.yml apontando para sua pasta de mídia. As saídas são gravadas junto dos vídeos.',
   'docker.composeStep1Label': 'docker-compose.yml',
   'docker.composeStep2':
-    '2. Suba o container e abra http://localhost:6565. Escolha um usuário e uma senha, ou "Sem login".',
+    '2. Suba o container, copie o código de configuração de docker logs bakasub, abra http://localhost:6565 e digite-o. Escolha um usuário e uma senha, ou "Sem login".',
   'docker.composeStep2Label': 'Subir o container',
   'docker.composeStep3':
     '3. Faça backup da chave mestra em /config. Sem ela, as chaves de API salvas se perdem.',
@@ -224,13 +227,15 @@ export const pt = {
   'docker.runTitle': 'Ou execute com docker run',
   'docker.runLabel': 'docker run',
   'docker.proxyNote':
-    'A porta só responde nesta máquina. Para outros aparelhos, use um proxy reverso com HTTPS: encaminhe Host e X-Forwarded-Proto: https, desative o buffering em /api/events e defina BAKASUB_TRUST_PROXY.',
+    'A porta só responde nesta máquina. Para outros aparelhos, use um proxy reverso com HTTPS: encaminhe Host e X-Forwarded-Proto: https, desative o buffering em /api/events e defina BAKASUB_TRUST_PROXY. Liste também seu domínio em BAKASUB_ALLOWED_HOSTS, ou toda requisição recebe 403 Host not allowed.',
   'docker.envTitle': 'Variáveis de ambiente opcionais',
   'docker.env.colName': 'Variável',
   'docker.env.colDefault': 'Padrão',
   'docker.env.colDesc': 'O que configura',
   'docker.env.trustProxy':
     'IPs ou redes do seu proxy reverso, separados por vírgula. Mantém por visitante o limite de tentativas de login e a verificação de rede local.',
+  'docker.env.allowedHosts':
+    'Nomes de domínio do seu proxy reverso, separados por vírgula, sem protocolo nem porta (bakasub.example.com). Obrigatório para um domínio público; IPs, localhost e nomes caseiros (.local, .lan) não precisam.',
   'docker.signInTitle': 'Esqueceu a senha',
   'docker.signInLead':
     'Apague o auth.json do /config e reinicie o container. O BakaSub pergunta de novo como entrar, e todos os navegadores são desconectados.',

@@ -56,6 +56,9 @@ export const en = {
   'downloadPage.dockerLink': 'Use the Docker version',
   'downloadPage.unavailable': 'The download list could not be loaded when this page was built.',
   'downloadPage.unavailableLink': 'See the files on GitHub',
+  'downloadPage.note.smartscreen':
+    'Windows SmartScreen may warn that the installer is not code-signed. Check the SHA-256, then choose "More info" → "Run anyway".',
+  'downloadPage.note.appimage': 'On Linux, make the AppImage executable first (chmod +x), then run it.',
   'hero.source': 'View source',
   'hero.platforms': 'Windows x64 · Linux x64 · Free and open source',
   'screenshots.title': 'A look inside',
@@ -208,10 +211,10 @@ export const en = {
     'Any folder you mount appears in the file browser under the same path. Must be writable by UID/GID 1000: subtitles are saved next to each video and muxing replaces it.',
   'docker.installTitle': 'Install and run',
   'docker.installLead': 'Docker Compose is recommended. No environment variable is required.',
-  'docker.composeStep1': '1. Save docker-compose.yml with your media and output folders.',
+  'docker.composeStep1': '1. Save docker-compose.yml pointing to your media folder. Outputs are saved next to the videos.',
   'docker.composeStep1Label': 'docker-compose.yml',
   'docker.composeStep2':
-    '2. Start the container and open http://localhost:6565. Choose a user name and password, or "No sign-in".',
+    '2. Start the container, copy the setup code from docker logs bakasub, then open http://localhost:6565 and enter it. Choose a user name and password, or "No sign-in".',
   'docker.composeStep2Label': 'Start the container',
   'docker.composeStep3':
     '3. Back up the master key from /config. Without it, the saved API keys are lost.',
@@ -219,13 +222,15 @@ export const en = {
   'docker.runTitle': 'Or run with docker run',
   'docker.runLabel': 'docker run',
   'docker.proxyNote':
-    'The port only answers on this machine. For other devices, use a reverse proxy with HTTPS: forward Host and X-Forwarded-Proto: https, disable buffering on /api/events and set BAKASUB_TRUST_PROXY.',
+    'The port only answers on this machine. For other devices, use a reverse proxy with HTTPS: forward Host and X-Forwarded-Proto: https, disable buffering on /api/events and set BAKASUB_TRUST_PROXY. Also list your domain in BAKASUB_ALLOWED_HOSTS, or every request gets 403 Host not allowed.',
   'docker.envTitle': 'Optional environment variables',
   'docker.env.colName': 'Variable',
   'docker.env.colDefault': 'Default',
   'docker.env.colDesc': 'What it controls',
   'docker.env.trustProxy':
     'IPs or networks of your reverse proxy, comma-separated. Keeps the sign-in limits and the local network check per visitor.',
+  'docker.env.allowedHosts':
+    'Domain names of your reverse proxy, comma-separated, without scheme or port (bakasub.example.com). Required for a public domain; IPs, localhost and home names (.local, .lan) need nothing.',
   'docker.signInTitle': 'Forgot the password',
   'docker.signInLead':
     'Delete auth.json from /config and restart the container. BakaSub asks how to sign in again, and every browser is signed out.',
