@@ -306,7 +306,7 @@ export const common = {
       style: 'Style',
       model: 'Model',
       language: 'Translate into',
-      notes: 'Notes for the translator (optional)',
+      notes: 'Notes for the AI (optional)',
       notesCount: '{{used, number}}/{{max, number}}',
       notesTooLong: 'Too long: {{used, number}}/{{max, number}} characters.',
       notesPlaceholder: 'e.g. Mira is an elf mage who speaks formally. Keep honorifics like -san.'
@@ -371,7 +371,7 @@ export const common = {
     toMany: 'Select several files',
     toSingle: 'Translate a single file',
     toSingleExtract: 'Extract from a single file',
-    toSingleMux: 'Mux a single video'
+    toSingleMux: 'Embed in a single video'
   },
   batch: {
     title: 'Translate several files',
@@ -654,7 +654,7 @@ export const common = {
     kind: {
       extract: 'Extract',
       translate: 'Translate',
-      mux: 'Mux',
+      mux: 'Embed',
       pipeline: 'Video translation'
     },
     batch: 'Batch',
@@ -1631,7 +1631,7 @@ export const common = {
     }
   },
   muxBatch: {
-    title: 'Mux several videos',
+    title: 'Embed in several videos',
     steps: { files: 'Files', pairing: 'Pairing', output: 'Output' },
     files: {
       heading: 'Choose the videos and subtitles',
@@ -1692,16 +1692,16 @@ export const common = {
     start_other: 'Embed in {{count, number}} videos',
     starting: 'Starting…',
     run: {
-      running: 'Muxing…',
+      running: 'Embedding…',
       done: 'Batch done.',
       progress_one: '{{done, number}} of {{count, number}} done',
       progress_other: '{{done, number}} of {{count, number}} done',
-      another: 'Mux other videos',
+      another: 'Embed in other videos',
       count: {
         queued_one: '{{count, number}} waiting',
         queued_other: '{{count, number}} waiting',
-        running_one: '{{count, number}} muxing',
-        running_other: '{{count, number}} muxing',
+        running_one: '{{count, number}} embedding',
+        running_other: '{{count, number}} embedding',
         done_one: '{{count, number}} done',
         done_other: '{{count, number}} done',
         failed_one: '{{count, number}} failed',
@@ -1729,7 +1729,7 @@ export const common = {
     setDefault: 'Remove the default mark from the subtitles already in the video',
     keepOriginal: 'Keep the subtitles already in the video',
     start: 'Embed subtitles',
-    another: 'Mux another video',
+    another: 'Embed in another video',
     max: 'At most 32 subtitles.'
   },
   logsPage: {
@@ -1863,7 +1863,7 @@ export const common = {
       count_other: '{{count, number}} movies',
       filteredCount: '{{shown, number}} of {{total, number}}',
       incomplete: 'Incomplete',
-      incompleteHint: 'Missing target-language subtitle',
+      incompleteHint: 'Missing subtitle in the target language',
       footer: 'Select a movie to inspect tracks and create subtitles.',
       cols: {
         title: 'Title',
@@ -1877,11 +1877,11 @@ export const common = {
       coverageFileMissing: 'File missing',
       coverageNoFile: 'No file',
       coverageError: 'Error',
-      unknownLang: 'und',
-      tagEmbedded: 'emb.',
+      unknownLang: '—',
+      tagEmbedded: 'embedded',
       tagLoose: 'loose',
       tagForced: 'forced',
-      tagSdh: 'SDH',
+      tagSdh: 'Hearing impaired',
       moreSubtitles_one: '+{{count, number}}',
       moreSubtitles_other: '+{{count, number}}',
       disabledTitle: 'Radarr is off',
@@ -1930,11 +1930,11 @@ export const common = {
       seasonMissing_one: 'Missing {{count, number}}',
       seasonMissing_other: 'Missing {{count, number}}',
       audioLabel: 'Audio',
-      unknownLang: 'und',
+      unknownLang: '—',
       embedded: 'embedded',
       loose: 'loose',
       forced: 'forced',
-      sdh: 'SDH',
+      sdh: 'Hearing impaired',
       probingTag: 'Reading the video…',
       tagTitleLoose: 'Translate from this loose subtitle',
       tagTitleEmbedded: 'Read this video and translate this track',
@@ -1955,9 +1955,9 @@ export const common = {
       invalidIdTitle: 'Movie not found',
       invalidIdBody: 'This movie ID is invalid.',
       coverageOkWithLang: 'Has {{lang}} subtitle',
-      coverageOkGeneric: 'Has target-language subtitle',
+      coverageOkGeneric: 'Has subtitle in the target language',
       coverageMissingWithLang: 'Missing full {{lang}} subtitle',
-      coverageMissingGeneric: 'Missing full target-language subtitle',
+      coverageMissingGeneric: 'Missing full subtitle in the target language',
       coverageNoFile: 'No file recorded in Radarr',
       forcedOnly: 'forced only',
       fileHeading: 'Movie file',

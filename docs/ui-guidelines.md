@@ -31,7 +31,7 @@ One term per concept in the app, guides, notifications, site and READMEs. Techni
 | One unit of work               | job                                   | tarefa                                  | "job" in Portuguese                                           |
 | Credential                     | key, API key                          | chave, chave de API                     | "key" in Portuguese                                           |
 | Reusable translation style     | preset                                | preset                                  |                                                               |
-| Adding subtitles to a video    | mux (explain: embed)                  | mux, "fazer mux" (explain: embutir)     | re-mux, remuxar                                               |
+| Adding subtitles to a video    | embed (sidebar label: Mux)            | embutir (rótulo da barra lateral: Mux)  | "fazer mux", re-mux, remuxar, "Muxing"                        |
 | One subtitle entry             | line                                  | fala                                    | cue; "linha" means a file or log row                          |
 | Piece of a file sent to the AI | part                                  | parte                                   | chunk, stretch, trecho                                        |
 | Call to OpenRouter             | request                               | requisição                              |                                                               |

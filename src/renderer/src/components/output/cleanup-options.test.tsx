@@ -101,7 +101,7 @@ describe('CleanupOptions', () => {
     await i18n.changeLanguage('pt-BR')
     render(<CleanupOptions value={NO_CLEANUP} support="partial" onChange={vi.fn()} />)
     expect(screen.getByRole('group', { name: 'Limpeza da legenda' })).toBeTruthy()
-    expect(box('Remover trechos para surdos')).toBeTruthy()
+    expect(box('Remover descrições para surdos')).toBeTruthy()
     expect(box('Manter letras de música')).toBeTruthy()
     expect(box('Remover tags de estilo')).toBeTruthy()
     expect(box('Remover emojis')).toBeTruthy()

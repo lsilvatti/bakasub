@@ -1466,8 +1466,8 @@ describe('IntegrationsSection — Sonarr and Radarr sub-tabs', () => {
 
       // Verify pt-BR copy renders cleanly
       await i18n.changeLanguage('pt-BR')
-      expect(screen.getByText('Idiomas-alvo')).toBeTruthy()
-      expect(screen.getByText('Idioma-alvo padrão')).toBeTruthy()
+      expect(screen.getByText('Idiomas de destino')).toBeTruthy()
+      expect(screen.getByText('Idioma de destino padrão')).toBeTruthy()
       expect(screen.getByText('Sobrescrever por tag')).toBeTruthy()
       expect(screen.getByRole('button', { name: 'Adicionar regra' })).toBeTruthy()
     })

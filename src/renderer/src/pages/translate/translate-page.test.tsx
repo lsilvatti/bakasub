@@ -376,7 +376,7 @@ describe('Translate a file', () => {
     // In the selects and in the summary.
     expect(screen.getAllByText('Model AB').length).toBe(2)
     expect(screen.getAllByText('Brazilian Portuguese').length).toBe(2)
-    await userEvent.type(screen.getByLabelText('Notes for the translator (optional)'), 'Elf mage')
+    await userEvent.type(screen.getByLabelText('Notes for the AI (optional)'), 'Elf mage')
     await next()
 
     expect(await screen.findByRole('heading', { name: 'Output' })).toBeTruthy()
@@ -482,7 +482,7 @@ describe('Translate a file', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
     await next()
     await userEvent.type(
-      await screen.findByLabelText('Notes for the translator (optional)'),
+      await screen.findByLabelText('Notes for the AI (optional)'),
       'Elf mage'
     )
     await next()
@@ -791,7 +791,7 @@ describe('Translate a file', () => {
     await openSingle()
     await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
     await next()
-    await userEvent.type(screen.getByLabelText('Notes for the translator (optional)'), 'Elf mage')
+    await userEvent.type(screen.getByLabelText('Notes for the AI (optional)'), 'Elf mage')
 
     const nav = screen.getByRole('navigation')
     await userEvent.click(within(nav).getByRole('link', { name: 'Extract' }))
@@ -800,7 +800,7 @@ describe('Translate a file', () => {
 
     expect(await screen.findByRole('heading', { name: 'How to translate' })).toBeTruthy()
     expect(
-      (screen.getByLabelText('Notes for the translator (optional)') as HTMLTextAreaElement).value
+      (screen.getByLabelText('Notes for the AI (optional)') as HTMLTextAreaElement).value
     ).toBe('Elf mage')
   })
 })

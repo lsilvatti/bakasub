@@ -142,7 +142,7 @@ describe('Mux several files', () => {
     expect(screen.getByRole('button', { name: 'Embed subtitles' })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Select several files' }))
     expect(screen.getByRole('heading', { name: 'Choose the videos and subtitles' })).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: 'Mux a single video' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Embed in a single video' }))
     expect(await screen.findByRole('button', { name: 'Embed subtitles' })).toBeTruthy()
   })
 
@@ -207,7 +207,7 @@ describe('Mux several files', () => {
     })
 
     // No cost step: straight to progress; the failed job shows its reason.
-    expect(await screen.findByText('Muxing…')).toBeTruthy()
+    expect(await screen.findByText('Embedding…')).toBeTruthy()
     expect(screen.getByText('1 waiting')).toBeTruthy()
     expect(screen.getByText('1 failed')).toBeTruthy()
     expect(

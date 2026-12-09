@@ -219,7 +219,7 @@ describe('LineFunnelInline', () => {
       />
     )
     expect(container.textContent).toBe(
-      '1.369 falas no arquivo · 1 sem texto · 1 mantida · 58 do cache · 1 repetida · 1.308 para a IA'
+      '1.369 falas no arquivo · 1 sem texto · 1 mantida no original · 58 do cache · 1 repetida · 1.308 para a IA'
     )
   })
 
