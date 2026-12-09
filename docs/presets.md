@@ -29,13 +29,13 @@ Documentary has no `FICTION` block on purpose: narration is neutral and formal, 
 
 Not in any preset, because it is a **fixed system prompt rule** that applies to every style (see [`llm.md`](./llm.md#prompt)): idioms and slang adapted to the natural target-language equivalent, imperative mood for commands, current official spelling. Keeping it in one place avoids duplicated (and drifting) instructions; the presets only add what is specific to a kind of media.
 
-Prompt size (o200k_base): Movie 140, Series 158, Anime 353, Documentary 151 tokens (was 96 / 100 / 159 / 101). It is part of the system prompt, which is the same for every chunk of a job and is reused by provider prompt caching; the preflight counts it per chunk.
+Prompt size (o200k_base): Movie 140, Series 158, Anime 353, Documentary 151 tokens. It is part of the system prompt, which is the same for every chunk of a job and is reused by provider prompt caching; the preflight counts it per chunk.
 
-`update`/`delete` on a built-in → `PRESET_READ_ONLY`. The exact texts are pinned by a snapshot test, and a second test checks that the shared rules are present in every preset that should have them; improving them in a later release needs no migration, jobs already created keep the copy they froze and custom presets copied from a built-in keep their own text. Changing a built-in text changes its `prompt_hash`, so lines cached with the old text are not reused by the new one (see Cache key below).
+`update`/`delete` on a built-in → `PRESET_READ_ONLY`. The exact texts are pinned by a snapshot test, and a second test checks that the shared rules are present in every preset that should have them; improving them in a later release needs no migration, jobs already created keep the copy they froze and custom presets copied from a built-in keep their own text. Changing a built-in text changes its `prompt_hash`, so lines cached with the previous text are not reused by the new one (see Cache key below).
 
 ## Fidelity (temperature)
 
-The UI never asks for the raw temperature first. It shows three points, **Faithful · Balanced · Free** (pt-BR: Fiel · Equilibrado · Livre), mapped to **0.2 · 0.4 · 0.8** (`src/renderer/src/lib/fidelity.ts`). Picking a point writes its value; the number stays editable under **Advanced** (0 to 2). The stored value is always the number, so the schema, export files and frozen job snapshots are unchanged. A preset saved with another value (the built-ins at 0.35, an older or imported one) shows the **nearest** point (a tie goes to the more faithful one) and keeps its exact number until a point is picked. A new preset starts at 0.4.
+The UI never asks for the raw temperature first. It shows three points, **Faithful · Balanced · Free** (pt-BR: Fiel · Equilibrado · Livre), mapped to **0.2 · 0.4 · 0.8** (`src/renderer/src/lib/fidelity.ts`). Picking a point writes its value; the number stays editable under **Advanced** (0 to 2). The stored value is always the number, so the schema, export files and frozen job snapshots are unchanged. A preset saved with another value (the built-ins at 0.35, or an imported one) shows the **nearest** point (a tie goes to the more faithful one) and keeps its exact number until a point is picked. A new preset starts at 0.4.
 
 ## Custom presets
 
@@ -66,23 +66,23 @@ Write the style guidance (prompt) **in English**, even when the target language 
 }
 ```
 
-- No ids, `builtin`, `copiedFrom` or dates: an imported preset is always a **new custom preset** (built-ins can be exported and come back as editable copies). Unknown fields are ignored (including `model`/`targetLang` from early development files).
+- No ids, `builtin`, `copiedFrom` or dates: an imported preset is always a **new custom preset** (built-ins can be exported and come back as editable copies). Unknown fields are ignored.
 - Limits: 1 MB, 500 presets per file. A wrong envelope (not JSON, other `format`, unknown `version`) → `INVALID_PRESET_FILE` and nothing is written.
 - Each entry is validated with the same schema as `presets:create`; invalid entries are reported in `skipped` (`{ index, name?, reason }`, reason = offending fields) and the valid ones are inserted in **one transaction**.
 - Name conflicts (built-ins, existing presets, or duplicates inside the file): `onConflict: 'rename'` (default) → `<name> (imported)`, `(imported 2)`…; `'skip'` → reported as `name-taken`.
-- `version` exists so the format can evolve; older files will be migrated on import.
+- `version` identifies the file format; the schema accepts only the current one.
 
 ## How a preset reaches the model
 
 ```
 System:  <glossary> (preset)  →  intro + target language  →  <style> (preset prompt)
          →  fixed rules (markers, no new tags, …) "they always apply"  →  output format
-User:    <media> (user notes now; external API synopsis later)  →  <context>  →  <target>
+User:    <media> (TMDB details and user notes)  →  <context>  →  <target>
 ```
 
 - The fixed rules come **after** the preset guidance and say they always apply: a custom prompt cannot switch off marker protection.
 - `temperature` comes from the preset.
-- **User notes** (`notes` on jobs and batches, ≤ 4,000 chars: synopsis, characters, tone…) go into `<media>`. Media context from TMDB/TVDB will be merged there too.
+- **User notes** (`notes` on jobs and batches, ≤ 4,000 chars: synopsis, characters, tone…) go into `<media>`. The TMDB details frozen in the job (`spec.media`) go there too.
 
 ## Resolution when a job is created
 

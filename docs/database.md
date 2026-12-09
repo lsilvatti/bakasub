@@ -31,7 +31,7 @@ npm run db:check      # consistency check, also run in CI
 
 Schema files live in `src/main/database/schema/` and are re-exported from `index.ts`. Migrations are committed.
 
-**Incremental only.** `0000` was mutable until the first public release; released databases now exist, so every schema change is a new migration (`npm run db:generate -- --name <what>`) and an applied migration is never edited: `assertMigrationHistory` refuses to boot (`DB_SCHEMA_MISMATCH`) when an applied migration is missing or changed locally (Drizzle's migrator alone only compares the last timestamp). History:
+**Incremental only.** Every schema change is a new migration (`npm run db:generate -- --name <what>`) and an applied migration is never edited: `assertMigrationHistory` refuses to boot (`DB_SCHEMA_MISMATCH`) when an applied migration is missing or changed locally (Drizzle's migrator alone only compares the last timestamp). History:
 
 | Migration                     | Change                                                                                                                            |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -78,8 +78,8 @@ Envelope encryption (`src/main/settings/secret-vault.ts`):
 | `context_hash`    | text, not null                           | sha256 of `v2[\x01speaker]\0prev\0payload` (see [`job-memory.md`](./job-memory.md))                                              |
 | `target_lang`     | text, not null                           | canonical BCP-47 (`pt-BR` ≠ `pt-PT`)                                                                                             |
 | `model`           | text, not null                           | OpenRouter model id                                                                                                              |
-| `prompt_hash`     | text, not null, default `''`             | sha256 of `{ glossary, rules, style }` (see `promptHash`); `''` only in rows predating the rules version                         |
-| `media_scope`     | text, not null, default `''`             | work of the job's TMDB context (`tmdb:<kind>:<id>`, see `mediaScope`); `''` without a work or in rows predating migration `0001` |
+| `prompt_hash`     | text, not null, default `''`             | sha256 of `{ glossary, rules, style }` (see `promptHash`); `''` when no hash was recorded                                       |
+| `media_scope`     | text, not null, default `''`             | work of the job's TMDB context (`tmdb:<kind>:<id>`, see `mediaScope`); `''` without a work (default of migration `0001`)         |
 | `source_text`     | text, not null                           | source payload with markers (`<gN>`, `<xN/>`, `<br/>`)                                                                           |
 | `translated_text` | text, not null                           | translated payload with markers                                                                                                  |
 | `updated_at`      | integer (ms), default `unixepoch()*1000` | last rewrite of the translation                                                                                                  |
@@ -114,6 +114,6 @@ Indexes: `(status, created_at)` (FIFO queue), `(batch_id, status)` (a batch's jo
 
 ### `batches`
 
-`id` text PK, `name` (the name given at creation or the folder name; `''` for a loose-file batch, read as `null` by `BatchService` so each reader builds the "N files" label in its own language; batches created by older versions keep their stored name), `kind` (`extract` / `translate` / `pipeline`), `root` (source folder or `null`), `options` (JSON: preset id, notes, languages, output dir, mux options), `created_at`. Created together with its jobs in one transaction (`BatchRepository.insertWithJobs`); status is aggregated from `jobs.batch_id`. A batch left with no job (removed from the queue) is deleted by `jobs:clear-completed` and by the job garbage collection (`BatchRepository.deleteOrphans`).
+`id` text PK, `name` (the name given at creation or the folder name; `''` for a loose-file batch, read as `null` by `BatchService` so each reader builds the "N files" label in its own language; a non-empty stored name is returned as is), `kind` (`extract` / `translate` / `pipeline`), `root` (source folder or `null`), `options` (JSON: preset id, notes, languages, output dir, mux options), `created_at`. Created together with its jobs in one transaction (`BatchRepository.insertWithJobs`); status is aggregated from `jobs.batch_id`. A batch left with no job (removed from the queue) is deleted by `jobs:clear-completed` and by the job garbage collection (`BatchRepository.deleteOrphans`).
 
 Repositories: `preset.repository.ts` (custom presets; validation and built-ins in `PresetService`), `job.repository.ts`, `batch.repository.ts`.
