@@ -7,7 +7,5 @@ export const links = {
   composeFile: 'https://github.com/lsilvatti/bakasub/blob/main/docker-compose.yml',
   license: 'https://github.com/lsilvatti/bakasub/blob/main/LICENSE',
   coffee: 'https://buymeacoffee.com/leosilvatto',
-  privacyGuide:
-    'https://github.com/lsilvatti/bakasub/blob/main/docs/user-guide.md#privacy-what-leaves-your-computer',
   homepage: 'https://gethomepage.dev'
 } as const

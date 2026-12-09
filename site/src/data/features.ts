@@ -72,5 +72,6 @@ export const privacySent = [
   'privacy.sent.openrouter',
   'privacy.sent.tmdb',
   'privacy.sent.opensubtitles',
+  'privacy.sent.servers',
   'privacy.sent.github'
 ] as const satisfies readonly TranslationKey[]
