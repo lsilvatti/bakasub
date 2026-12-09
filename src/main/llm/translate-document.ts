@@ -215,7 +215,7 @@ export async function translateDocument<F>(
 
   const perJob = Math.max(1, (await deps.lanes?.()) ?? 1)
   const share = Math.max(1, Math.floor(options.laneShare ?? 1))
-  const boosted = share > 1 && perJob > 1
+  const boosted = share > 1
   const lanes = planLanes(lookup.misses, {
     maxLanes: boosted ? Math.max(perJob, Math.min(MAX_LANES, perJob * share)) : perJob,
     // Os outros arquivos do grupo esperam este: o tempo vale mais que o `before` traduzido na

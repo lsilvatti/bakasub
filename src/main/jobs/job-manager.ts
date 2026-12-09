@@ -685,7 +685,7 @@ export class JobManager {
       if (row.batchId && (row.artifacts as Artifacts | null)?.preflight) {
         const batchId = row.batchId
         if (!held.has(batchId))
-          held.set(batchId, this.deps.repo.byBatch(batchId).then(heldForWarmup))
+          held.set(batchId, this.deps.repo.warmupRowsByBatch(batchId).then(heldForWarmup))
         if ((await held.get(batchId)!).has(row.id)) continue
       }
       await this.start(row)
@@ -696,7 +696,7 @@ export class JobManager {
   private async isHeld(id: string): Promise<boolean> {
     const row = await this.deps.repo.get(id)
     if (!row?.batchId) return false
-    return heldForWarmup(await this.deps.repo.byBatch(row.batchId)).has(id)
+    return heldForWarmup(await this.deps.repo.warmupRowsByBatch(row.batchId)).has(id)
   }
 
   /** Vagas que a tradução do job pode usar: mais de 1 só no 1º arquivo de um grupo com espera. */
@@ -705,7 +705,7 @@ export class JobManager {
     if (!row?.batchId) return 1
     const share = warmupLaneShare(
       row,
-      await this.deps.repo.byBatch(row.batchId),
+      await this.deps.repo.warmupRowsByBatch(row.batchId),
       await this.deps.concurrency()
     )
     if (share > 1)

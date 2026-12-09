@@ -878,8 +878,10 @@ describe('translateDocument em lanes', () => {
     expect(await peakOf(4, 2)).toEqual([MAX_LANES, 8])
     expect(await peakOf(2, 3)).toEqual([6, 8])
     expect(await peakOf(4, 1)).toEqual([4, 8])
-    // perJob 1 é escolha do usuário (sequencial): as vagas extras não mudam isso.
-    expect(await peakOf(1, 4)).toEqual([1, 8])
+    // perJob 1 também escala: as vagas são da fila (`jobs.concurrency`) e ficariam ociosas.
+    expect(await peakOf(1, 4)).toEqual([4, 8])
+    expect(await peakOf(1, 2)).toEqual([2, 8])
+    expect(await peakOf(1, 1)).toEqual([1, 8])
   })
 
   it('laneShare: as lanes extras passam pelo mesmo limitador (teto de requisições em voo)', async () => {

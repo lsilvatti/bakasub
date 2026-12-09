@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm'
 import type { Database } from '../init'
 import { jobs } from '../schema'
 
@@ -28,6 +28,18 @@ export interface AwaitingPreflightRow {
   readonly estimate: unknown
   /** `artifacts.preflight.repeats` (JSON cru). */
   readonly repeats: unknown
+}
+
+/**
+ * Projeção do aquecimento do cache (`jobs/warmup.ts`): sem `result`, `progress` nem os artefatos
+ * (cobertura, prompt, amostras), que são o grosso da linha. `artifacts` carrega só os dois
+ * marcadores que o aquecimento lê.
+ */
+export type WarmupRowProjection = Pick<
+  JobRow,
+  'id' | 'batchId' | 'status' | 'spec' | 'createdAt'
+> & {
+  readonly artifacts: { readonly patch?: true; readonly translate?: true }
 }
 
 /** `json_extract` devolve objetos como texto JSON; ausente = `null`. */
@@ -120,6 +132,36 @@ export class JobRepository {
       .from(jobs)
       .where(eq(jobs.batchId, batchId))
       .orderBy(desc(jobs.createdAt), desc(jobs.id))
+  }
+
+  /**
+   * Jobs de um lote na projeção do aquecimento (`WarmupRowProjection`): o que `heldForWarmup` e
+   * `warmupLaneShare` leem, sem carregar `artifacts` inteiro (a fila consulta isto a cada consumo).
+   * Mesma ordem de `byBatch`.
+   */
+  async warmupRowsByBatch(batchId: string): Promise<WarmupRowProjection[]> {
+    const present = (path: string): SQL<number> =>
+      sql<number>`coalesce(json_type(${jobs.artifacts}, ${path}), 'null') <> 'null'`
+    const rows = await this.db
+      .select({
+        id: jobs.id,
+        batchId: jobs.batchId,
+        status: jobs.status,
+        spec: jobs.spec,
+        createdAt: jobs.createdAt,
+        hasPatch: present('$.patch'),
+        hasTranslate: present('$.translate')
+      })
+      .from(jobs)
+      .where(eq(jobs.batchId, batchId))
+      .orderBy(desc(jobs.createdAt), desc(jobs.id))
+    return rows.map(({ hasPatch, hasTranslate, ...r }) => ({
+      ...r,
+      artifacts: {
+        ...(hasPatch ? { patch: true as const } : {}),
+        ...(hasTranslate ? { translate: true as const } : {})
+      }
+    }))
   }
 
   /**

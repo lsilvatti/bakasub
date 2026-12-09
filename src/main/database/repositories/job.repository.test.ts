@@ -132,6 +132,35 @@ describe('JobRepository: lotes', () => {
     expect(rows.at(-1)!.id).toBe('j000')
   })
 
+  it('warmupRowsByBatch: mesma ordem de byBatch, com só os marcadores de artefatos que o aquecimento lê', async () => {
+    await t.db.insert(batches).values({
+      id: 'b1',
+      name: '',
+      kind: 'translate',
+      root: null,
+      options: {},
+      createdAt: new Date(now)
+    })
+    const bulky = { preflight: { coverage: { big: 'x'.repeat(1000) } } }
+    await repo.insert(inBatch('j1', 'b1'))
+    now += 1
+    await repo.insert(inBatch('j2', 'b1'))
+    now += 1
+    await repo.insert(inBatch('j3', 'b1'))
+    now += 1
+    await repo.insert(job('x1'))
+    await repo.update('j1', { artifacts: { ...bulky, translate: { file: {} } } })
+    await repo.update('j2', { artifacts: { patch: { cueIds: [1] } } })
+    await repo.update('j3', { artifacts: { ...bulky, translate: null } })
+    const rows = await repo.warmupRowsByBatch('b1')
+    expect(rows.map((r) => r.id)).toEqual((await repo.byBatch('b1')).map((r) => r.id))
+    expect(rows.map((r) => r.artifacts)).toEqual([{}, { patch: true }, { translate: true }])
+    expect(rows[0]).toMatchObject({ batchId: 'b1', status: 'queued' })
+    expect(rows[0].spec).toBeDefined()
+    expect(rows[0].createdAt).toBeInstanceOf(Date)
+    expect(await repo.warmupRowsByBatch('vazio')).toEqual([])
+  })
+
   it('awaitingPreflights: só os que aguardam, dos lotes pedidos, com estimativa e repeats', async () => {
     for (const id of ['b1', 'b2', 'b3'])
       await t.db.insert(batches).values({
