@@ -6,6 +6,7 @@ import type { LibrarySubtitle } from '../../shared/ipc-contract'
 import {
   buildEmbeddedSubtitles,
   createDirScanner,
+  DIR_CACHE_MAX_ENTRIES,
   isCoveredBySubtitles,
   matchesTargetLanguage,
   normalizeSubtitleLangToken,
@@ -273,5 +274,43 @@ describe('createDirScanner', () => {
       { source: 'embedded', language: 'en', forced: false, sdh: false }
     ])
     expect(warn).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('createDirScanner file existence and LRU', () => {
+  it('distinguishes Sub.mkv from sub.mkv on POSIX paths', async () => {
+    const readdir = vi.fn(async () => ['sub.mkv'])
+    const scanner = createDirScanner({ readdir })
+    expect((await scanner.scanFile('/media/Sub.mkv', [])).fileMissing).toBe(true)
+    expect((await scanner.scanFile('/media/sub.mkv', [])).fileMissing).toBe(false)
+  })
+
+  it('stays case-insensitive on Windows paths', async () => {
+    const readdir = vi.fn(async () => ['sub.mkv'])
+    const scanner = createDirScanner({ readdir })
+    expect((await scanner.scanFile('D:\\media\\Sub.mkv', [])).fileMissing).toBe(false)
+  })
+
+  it('evicts least-recently-used directories beyond maxCachedDirs', async () => {
+    const readdir = vi.fn(async () => ['a.mkv'])
+    const scanner = createDirScanner({ readdir, maxCachedDirs: 2 })
+    await scanner.scanFile('/d1/a.mkv', [])
+    await scanner.scanFile('/d2/a.mkv', [])
+    await scanner.scanFile('/d1/a.mkv', []) // touch d1 -> d2 is oldest
+    await scanner.scanFile('/d3/a.mkv', []) // evicts d2
+    expect(readdir).toHaveBeenCalledTimes(3)
+    await scanner.scanFile('/d1/a.mkv', [])
+    expect(readdir).toHaveBeenCalledTimes(3)
+    await scanner.scanFile('/d2/a.mkv', [])
+    expect(readdir).toHaveBeenCalledTimes(4)
+  })
+
+  it('bounds the default cache at DIR_CACHE_MAX_ENTRIES', async () => {
+    const readdir = vi.fn(async () => ['a.mkv'])
+    const scanner = createDirScanner({ readdir })
+    const n = DIR_CACHE_MAX_ENTRIES + 10
+    for (let i = 0; i < n; i++) await scanner.scanFile(`/d${i}/a.mkv`, [])
+    await scanner.scanFile('/d0/a.mkv', [])
+    expect(readdir).toHaveBeenCalledTimes(n + 1)
   })
 })

@@ -55,6 +55,17 @@ function dirCacheKey(dir: string): string {
   return isWindowsPath(dir) ? cleaned.toLowerCase() : cleaned
 }
 
+/** Case-insensitive on Windows paths, exact match on POSIX (where `Sub.srt` and `sub.srt` differ). */
+export function hasFile(
+  entries: readonly CachedDirEntry[],
+  fileName: string,
+  caseInsensitive: boolean
+): boolean {
+  if (!caseInsensitive) return entries.some((e) => e.name === fileName)
+  const lower = fileName.toLowerCase()
+  return entries.some((e) => e.lower === lower)
+}
+
 function isErrnoCode(err: unknown, codes: readonly string[]): boolean {
   if (!err || typeof err !== 'object' || !('code' in err)) return false
   const code = (err as { code?: unknown }).code
@@ -252,18 +263,28 @@ export interface DirScanner {
  * its listing across all episodes/files sharing that folder. Missing paths yield `fileMissing: true`,
  * while unreadable folders (`EACCES`/`EPERM`) yield empty external subtitles + a warning without throwing.
  */
+/** Max directory listings retained per scanner (LRU); bounds heap on libraries with thousands of folders. */
+export const DIR_CACHE_MAX_ENTRIES = 96
+
 export function createDirScanner(opts?: {
   readdir?: ReaddirFn
   log?: Pick<ScopedLogger, 'warn'>
+  maxCachedDirs?: number
 }): DirScanner {
   const readdir: ReaddirFn = opts?.readdir ?? ((dir) => fsReaddir(dir, { withFileTypes: true }))
   const log = opts?.log ?? logger.http
+  const maxCachedDirs = Math.max(1, opts?.maxCachedDirs ?? DIR_CACHE_MAX_ENTRIES)
+  // Insertion-ordered Map used as an LRU: hits are re-inserted, the oldest key is evicted first.
   const dirPromises = new Map<string, Promise<DirScanResult>>()
 
   const readFolder = (dir: string): Promise<DirScanResult> => {
     const key = dirCacheKey(dir)
     const existing = dirPromises.get(key)
-    if (existing) return existing
+    if (existing) {
+      dirPromises.delete(key)
+      dirPromises.set(key, existing)
+      return existing
+    }
 
     const promise = (async (): Promise<DirScanResult> => {
       try {
@@ -289,6 +310,11 @@ export function createDirScanner(opts?: {
     })()
 
     dirPromises.set(key, promise)
+    while (dirPromises.size > maxCachedDirs) {
+      const oldest = dirPromises.keys().next().value
+      if (oldest === undefined) break
+      dirPromises.delete(oldest)
+    }
     return promise
   }
 
@@ -316,8 +342,7 @@ export function createDirScanner(opts?: {
         }
       }
 
-      const fileNameLower = fileName.toLowerCase()
-      const fileExists = folder.entries.some((e) => e.lower === fileNameLower)
+      const fileExists = hasFile(folder.entries, fileName, isWindowsPath(mappedVideoPath))
       const external: LibrarySubtitle[] = []
 
       for (const entry of folder.entries) {

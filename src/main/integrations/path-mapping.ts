@@ -23,6 +23,8 @@ function validationErrorMessage(reason: MappingPathInvalidReason): string {
       return 'Path mapping must be an absolute POSIX or Windows path'
     case 'traversal':
       return 'Path mapping must not contain ".."'
+    case 'ambiguous_unc':
+      return 'Path mapping starting with "//" is ambiguous; use "\\\\server\\share" for UNC or a single "/" for POSIX'
   }
 }
 
