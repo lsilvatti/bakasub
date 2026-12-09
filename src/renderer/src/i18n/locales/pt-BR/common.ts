@@ -276,6 +276,8 @@ export const common: LocaleShape<typeof en> = {
       events_other: '{{count, number}} falas',
       default: 'Padrão',
       forced: 'Forçada',
+      sdh: 'Para surdos',
+      origin: { embedded: 'No vídeo', folder: 'Arquivo na pasta' },
       imageBased: 'Legendas em imagem não são aceitas',
       noParser: 'Formato não aceito',
       unknownLang: 'Idioma desconhecido'
@@ -287,7 +289,7 @@ export const common: LocaleShape<typeof en> = {
       file: 'Escolher arquivo de legenda',
       search: 'Buscar no OpenSubtitles',
       remove: 'Remover esta legenda',
-      origin: { file: 'Seu arquivo', opensubtitles: 'OpenSubtitles' }
+      origin: { file: 'Seu arquivo', opensubtitles: 'OpenSubtitles', folder: 'Arquivo na pasta' }
     },
     preset: {
       heading: 'Como traduzir',

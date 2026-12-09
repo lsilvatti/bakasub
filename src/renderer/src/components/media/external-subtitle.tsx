@@ -14,7 +14,8 @@ import { OpenSubtitlesSearch } from './opensubtitles-search'
 export interface ExternalSubtitleValue {
   path: string
   name: string
-  origin: 'file' | 'opensubtitles'
+  /** `folder`: a loose file next to the video, listed with the tracks. */
+  origin: 'file' | 'opensubtitles' | 'folder'
   language?: string
   /** A download not recognized as made for this video. */
   syncRisk?: SubtitleSyncRisk

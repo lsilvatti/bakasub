@@ -21,3 +21,23 @@ export function pickTrack(
   const pick = pickSubtitleSource(tracks, [], preferred)
   return pick?.origin === 'embedded' ? pick.id : null
 }
+
+/** Loose subtitles that can be a source: earlier BakaSub outputs are never offered. */
+export function translatableLoose(
+  looseSubtitles: readonly LooseSubtitleInfo[] | undefined
+): LooseSubtitleInfo[] {
+  return (looseSubtitles ?? []).filter((l) => !l.bakasubOutput)
+}
+
+/** The only translatable source of a video (text tracks plus loose files), else `null`. */
+export function soleSource(
+  tracks: readonly SubtitleTrackInfo[],
+  looseSubtitles: readonly LooseSubtitleInfo[] | undefined
+): SubtitleSourcePick | null {
+  const text = tracks.filter((t) => t.format !== null)
+  const loose = translatableLoose(looseSubtitles)
+  if (text.length + loose.length !== 1) return null
+  return text.length === 1
+    ? { origin: 'embedded', id: text[0].id }
+    : { origin: 'loose', path: loose[0].path }
+}

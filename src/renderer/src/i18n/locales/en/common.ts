@@ -272,6 +272,8 @@ export const common = {
       events_other: '{{count, number}} lines',
       default: 'Default',
       forced: 'Forced',
+      sdh: 'Hearing impaired',
+      origin: { embedded: 'In the video', folder: 'File in folder' },
       imageBased: 'Image subtitles are not supported',
       noParser: 'Format not supported',
       unknownLang: 'Unknown language'
@@ -283,7 +285,7 @@ export const common = {
       file: 'Choose a subtitle file',
       search: 'Search OpenSubtitles',
       remove: 'Remove this subtitle',
-      origin: { file: 'Your file', opensubtitles: 'OpenSubtitles' }
+      origin: { file: 'Your file', opensubtitles: 'OpenSubtitles', folder: 'File in folder' }
     },
     preset: {
       heading: 'How to translate',
