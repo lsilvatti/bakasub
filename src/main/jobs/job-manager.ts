@@ -254,6 +254,11 @@ export class JobManager {
     return this.deps.repo.statsRows()
   }
 
+  /** Muda quando qualquer job é criado, alterado ou removido (ver `JobRepository`). */
+  statsFingerprint(): Promise<string> {
+    return this.deps.repo.statsFingerprint()
+  }
+
   /** Página de jobs mais recentes (sem expor `JobManager` interno à camada HTTP). */
   listPage(opts: {
     limit: number

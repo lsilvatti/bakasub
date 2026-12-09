@@ -34,7 +34,7 @@ src/main/operations/
 React hook ──► window.api.<domain>.<method>()          (preload, typed by BakaSubApi)
           ──► ipcRenderer.invoke(channel, payload)      (channel checked against INVOKE_CHANNELS)
           ──► ipcMain.handle ── createHandler(operation)          IPC adapter
-                 1. isTrustedSender(event.senderFrame.url)   dev: ELECTRON_RENDERER_URL prefix, prod: file://
+                 1. isTrustedSender(event)   main frame only; dev: same origin as ELECTRON_RENDERER_URL, prod: file:// inside out/renderer
                  2. ctx = { files: FilePicker over the sender's window }
                  3. runOperation(op, raw, ctx)
                       a. op.input.safeParse(raw)              Zod; INVALID_INPUT on failure

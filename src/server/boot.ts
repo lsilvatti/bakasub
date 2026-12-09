@@ -203,6 +203,7 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
       version: o.version,
       jobs: core.jobs.jobs,
       memory: core.memory,
+      events,
       dbPing: async () => {
         try {
           await core.database.db.get(sql`SELECT 1 AS ok`)

@@ -72,6 +72,17 @@ export class JobRepository {
       .from(jobs)
   }
 
+  /**
+   * Impressão digital da tabela em O(log n) (`jobs_updated_at_idx`): muda em todo insert, delete
+   * e `update` (que sempre carimba `updated_at`). Invalida caches derivados de `statsRows`.
+   */
+  async statsFingerprint(): Promise<string> {
+    const row = await this.db.get<{ n: number; u: number | null }>(
+      sql`SELECT COUNT(*) AS n, MAX(${jobs.updatedAt}) AS u FROM ${jobs}`
+    )
+    return `${row?.n ?? 0}:${row?.u ?? ''}`
+  }
+
   /** Página de jobs mais recentes com total exato para paginação. */
   async listPage(opts: {
     limit: number

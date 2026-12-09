@@ -41,6 +41,8 @@ export const jobs = sqliteTable(
     index('jobs_status_idx').on(t.status, t.createdAt),
     // `batch_id` à esquerda serve as buscas só por lote (`byBatch`); com `status` cobre as contagens
     // por lote (`countsMany`) e a projeção dos que aguardam confirmação (`awaitingPreflights`).
-    index('jobs_batch_status_idx').on(t.batchId, t.status)
+    index('jobs_batch_status_idx').on(t.batchId, t.status),
+    // `MAX(updated_at)` em O(log n): impressão digital barata que invalida o cache de `/api/v1/stats`.
+    index('jobs_updated_at_idx').on(t.updatedAt)
   ]
 )
