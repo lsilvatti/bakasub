@@ -71,7 +71,9 @@ export class EventStreams {
     private readonly bus: Pick<EventBus, 'subscribe'>,
     private readonly heartbeatMs = HEARTBEAT_MS,
     limits: Partial<EventStreamLimits> = {},
-    private readonly log?: Pick<ScopedLogger, 'warn'>
+    private readonly log?: Pick<ScopedLogger, 'warn'>,
+    /** Called when the last stream closes (clean or abrupt): nobody is left to feed. */
+    private readonly onIdle?: () => void
   ) {
     this.limits = { ...DEFAULT_EVENT_STREAM_LIMITS, ...limits }
   }
@@ -102,6 +104,7 @@ export class EventStreams {
         else this.perClient.delete(stream.client)
         clearInterval(heartbeat)
         unsubscribe()
+        if (this.open.size === 0) this.onIdle?.()
         // A slow client would hold `end()` until its buffer drains: drop the socket instead.
         if (abort) res.destroy()
         else res.end()

@@ -4,7 +4,13 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { LogEntry } from '../../shared/ipc-contract'
 import { serializeEntry } from './log-entry'
-import { archiveFiles, readLogTail, readLogsForExport, rotateLogs } from './log-files'
+import {
+  archiveFiles,
+  readLogTail,
+  readLogsForExport,
+  rotateLogs,
+  streamLogsForExport
+} from './log-files'
 import { Redactor } from './redact'
 
 let dir: string
@@ -120,5 +126,20 @@ describe('readLogsForExport', () => {
       redactor: new Redactor()
     })
     expect(text).toBe('~\\Videos and ~/x\n')
+  })
+})
+
+describe('streamLogsForExport', () => {
+  it('yields redacted chunks line by line, oldest file first', async () => {
+    writeFileSync(join(dir, 'main.1.log'), 'old /home/ana/a\nsk-or-v1-abcdefghijklmnop\n')
+    writeFileSync(file, 'new /home/ana/b\n')
+    const chunks: string[] = []
+    for await (const c of streamLogsForExport(file, {
+      keep: 5,
+      home: '/home/ana',
+      redactor: new Redactor()
+    }))
+      chunks.push(c)
+    expect(chunks).toEqual(['old ~/a\n', 'sk-or-***\n', 'new ~/b\n'])
   })
 })

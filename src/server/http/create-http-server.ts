@@ -34,6 +34,8 @@ export interface HttpServerOptions {
   /** Authentication, session cookies, rate limiting, and Origin/CORS policy. */
   auth?: AuthOptions
   heartbeatMs?: number
+  /** Last `/api/events` stream closed: reset per-viewer state such as the log watch count. */
+  onNoStreams?: () => void
   /** Caps on `/api/events` (`DEFAULT_EVENT_STREAM_LIMITS` for what is not given). */
   eventStreamLimits?: Partial<EventStreamLimits>
   /**
@@ -104,7 +106,13 @@ export function createHttpServer(o: HttpServerOptions): FastifyInstance {
   app.setValidatorCompiler(validatorCompiler)
   app.setSerializerCompiler(serializerCompiler)
 
-  const streams = new EventStreams(o.events, o.heartbeatMs, o.eventStreamLimits, o.log)
+  const streams = new EventStreams(
+    o.events,
+    o.heartbeatMs,
+    o.eventStreamLimits,
+    o.log,
+    o.onNoStreams
+  )
   app.addHook('preClose', async () => streams.closeAll())
 
   app.addHook('onResponse', async (req, reply) => {

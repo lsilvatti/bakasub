@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream'
 import { readFile, realpath } from 'node:fs/promises'
 import { basename, extname, join, sep } from 'node:path'
 import type { FastifyInstance, FastifyReply } from 'fastify'
@@ -10,7 +11,7 @@ import type { ArrArtworkReader } from '../../main/media-context/artwork-protocol
 import { parseArrArtworkUrl } from '../../main/integrations/arr-artwork'
 import type { ArtworkSize } from '../../main/media-context/tmdb-client'
 import {
-  exportLogsText,
+  streamLogsText,
   suggestedLogFilename,
   type LogAccess
 } from '../../main/operations/logs.operations'
@@ -189,13 +190,13 @@ export async function registerWebRoutes(app: FastifyInstance, o: WebRoutesOption
   )
 
   api.get(LOGS_EXPORT_PATH, async (_req, reply) => {
-    const text = await exportLogsText(o.logs)
+    const stream = Readable.from(streamLogsText(o.logs), { objectMode: false })
     return reply
       .header('content-type', 'text/plain; charset=utf-8')
       .header('content-disposition', contentDisposition(suggestedLogFilename()))
       .header('x-content-type-options', 'nosniff')
       .header('cache-control', 'no-store')
-      .send(text)
+      .send(stream)
   })
 
   api.get(`${ARTWORK_PATH}*`, async (req, reply) => {

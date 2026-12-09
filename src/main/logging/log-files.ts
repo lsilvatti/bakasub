@@ -1,4 +1,5 @@
-import { existsSync, renameSync, rmSync } from 'node:fs'
+import { createReadStream, existsSync, renameSync, rmSync } from 'node:fs'
+import { createInterface } from 'node:readline'
 import { readFile } from 'node:fs/promises'
 import { parse, join } from 'node:path'
 import type { LogEntry, LogLevel } from '../../shared/ipc-contract'
@@ -67,23 +68,55 @@ export async function readLogTail(file: string, q: TailQuery): Promise<LogEntry[
 
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/**
- * All log files as one text, oldest first, ready to be attached to an issue: secrets redacted
- * again and the home folder replaced by `~` (raw, `/` and JSON-escaped `\\` spellings).
- */
-export async function readLogsForExport(
-  file: string,
-  o: { keep: number; home: string; redactor: { text(s: string): string } }
-): Promise<string> {
-  const parts: string[] = []
-  for (const path of archiveFiles(file, o.keep).reverse())
-    parts.push(await readFile(path, 'utf8').catch(() => ''))
-  let text = o.redactor.text(parts.join(''))
+export interface LogExportOptions {
+  keep: number
+  home: string
+  redactor: { text(s: string): string }
+}
+
+/** Per-line scrubber: secrets redacted again, home folder (raw, `/` and JSON-escaped) -> `~`. */
+function lineScrubber(o: LogExportOptions): (line: string) => string {
   const home = o.home.replace(/[\\/]+$/, '')
-  if (home.length > 1) {
-    const variants = new Set([home, home.replaceAll('\\', '/'), home.replaceAll('\\', '\\\\')])
-    for (const v of [...variants].sort((a, b) => b.length - a.length))
-      text = text.replace(new RegExp(escapeRe(v), 'gi'), '~')
+  const patterns =
+    home.length > 1
+      ? [...new Set([home, home.replaceAll('\\', '/'), home.replaceAll('\\', '\\\\')])]
+          .sort((a, b) => b.length - a.length)
+          .map((v) => new RegExp(escapeRe(v), 'gi'))
+      : []
+  return (line) => {
+    let text = o.redactor.text(line)
+    for (const re of patterns) text = text.replace(re, '~')
+    return text
   }
+}
+
+/**
+ * All log files, oldest first, as redacted chunks (one per line, newline included). Reads each
+ * file as a stream and scrubs line by line, so memory stays flat and the event loop is not held
+ * by one 25 MB string. Unreadable files are skipped.
+ */
+export async function* streamLogsForExport(
+  file: string,
+  o: LogExportOptions
+): AsyncGenerator<string> {
+  const scrub = lineScrubber(o)
+  for (const path of archiveFiles(file, o.keep).reverse()) {
+    const input = createReadStream(path, { encoding: 'utf8' })
+    const rl = createInterface({ input, crlfDelay: Infinity })
+    try {
+      for await (const line of rl) yield `${scrub(line)}\n`
+    } catch {
+      // File rotated away or unreadable: keep what was sent.
+    } finally {
+      rl.close()
+      input.destroy()
+    }
+  }
+}
+
+/** All log files as one text (desktop save-to-file path); see `streamLogsForExport`. */
+export async function readLogsForExport(file: string, o: LogExportOptions): Promise<string> {
+  let text = ''
+  for await (const chunk of streamLogsForExport(file, o)) text += chunk
   return text
 }

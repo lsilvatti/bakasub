@@ -73,6 +73,17 @@ describe('EventStreams', () => {
     expect(streams.size).toBe(0)
   })
 
+  it('calls onIdle when the last stream closes, cleanly or by socket error', () => {
+    const onIdle = vi.fn()
+    const streams = new EventStreams(createEventBus(), 15_000, {}, undefined, onIdle)
+    const a = open(streams, null)
+    const b = open(streams, null)
+    a.emit('close')
+    expect(onIdle).not.toHaveBeenCalled()
+    b.emit('error', new Error('ECONNRESET'))
+    expect(onIdle).toHaveBeenCalledTimes(1)
+  })
+
   it('sends a heartbeat comment', () => {
     vi.useFakeTimers()
     try {

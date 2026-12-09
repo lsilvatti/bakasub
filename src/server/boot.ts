@@ -217,6 +217,7 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
     const http = createHttpServer({
       operations,
       events,
+      onNoStreams: () => sink.stream.reset(),
       version: o.version,
       log: logger.http,
       context: (body) => ({
