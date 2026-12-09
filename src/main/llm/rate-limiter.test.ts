@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { realSleep } from './llm-session'
 import type { ModelInfo } from './model-catalog'
 import { laneOf, RateLimiter, type RateLimitConfig } from './rate-limiter'
 
@@ -235,5 +236,105 @@ describe('RateLimiter: requisições em voo + AIMD', () => {
     a.release('ok')
     await b
     expect(onWait).not.toHaveBeenCalled()
+  })
+})
+
+describe('RateLimiter: cancelamento na fila durante cooldown 429 (fake timers)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1_000_000)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  /** `sleep` real (setTimeout) sob fake timers: só avança com `advanceTimersByTime`. */
+  const fakeLimiter = (config: Partial<RateLimitConfig> = {}): RateLimiter =>
+    new RateLimiter({
+      config: async () => ({ freeRpm: 20, paidRpm: null, ...config }),
+      sleep: realSleep,
+      now: () => Date.now()
+    })
+
+  /** Registra quando (relógio fake) cada promessa assenta, sem deixar rejeição solta. */
+  const track = <T>(p: Promise<T>): { settledAt: () => number | null; result: Promise<T> } => {
+    let at: number | null = null
+    const result = p.finally(() => (at = Date.now()))
+    result.catch(() => undefined)
+    return { settledAt: () => at, result }
+  }
+
+  it('waiter atrás do cabeça rejeita na hora ao ser cancelado, sem esperar o cooldown', async () => {
+    const l = fakeLimiter()
+    l.cooldown('free', Date.now() + 60_000)
+    const head = track(l.acquire('free'))
+    const ac = new AbortController()
+    const queued = track(l.acquire('free', { signal: ac.signal }))
+    await vi.advanceTimersByTimeAsync(1_000)
+    ac.abort(new DOMException('cancelado', 'AbortError'))
+    await vi.advanceTimersByTimeAsync(0)
+    await expect(queued.result).rejects.toMatchObject({ name: 'AbortError' })
+    expect(queued.settledAt()).toBe(1_001_000)
+    expect(head.settledAt()).toBeNull()
+    await vi.advanceTimersByTimeAsync(59_000)
+    await head.result
+    expect(head.settledAt()).toBe(1_060_000)
+    expect(l.inFlight('free')).toBe(1)
+  })
+
+  it('cabeça cancelado no meio do cooldown sai na hora; o próximo herda a vez e ainda respeita o cooldown', async () => {
+    const l = fakeLimiter()
+    l.cooldown('free', Date.now() + 60_000)
+    const ac = new AbortController()
+    const head = track(l.acquire('free', { signal: ac.signal }))
+    const next = track(l.acquire('free'))
+    await vi.advanceTimersByTimeAsync(10_000)
+    ac.abort(new DOMException('cancelado', 'AbortError'))
+    await vi.advanceTimersByTimeAsync(0)
+    await expect(head.result).rejects.toMatchObject({ name: 'AbortError' })
+    expect(head.settledAt()).toBe(1_010_000)
+    await vi.advanceTimersByTimeAsync(49_999)
+    expect(next.settledAt()).toBeNull()
+    await vi.advanceTimersByTimeAsync(1)
+    await next.result
+    expect(next.settledAt()).toBe(1_060_000)
+    expect(l.inFlight('free')).toBe(1)
+  })
+
+  it('cancelar um do meio não fura a fila: os restantes seguem em ordem e na cadência do rpm', async () => {
+    const l = fakeLimiter({ freeRpm: 1 })
+    l.cooldown('free', Date.now() + 30_000)
+    const order: string[] = []
+    const ac = new AbortController()
+    const a = track(l.acquire('free').then(() => order.push('a')))
+    const b = track(l.acquire('free', { signal: ac.signal }).then(() => order.push('b')))
+    const c = track(l.acquire('free').then(() => order.push('c')))
+    await vi.advanceTimersByTimeAsync(5_000)
+    ac.abort(new DOMException('cancelado', 'AbortError'))
+    await vi.advanceTimersByTimeAsync(0)
+    await expect(b.result).rejects.toMatchObject({ name: 'AbortError' })
+    expect(b.settledAt()).toBe(1_005_000)
+    await vi.advanceTimersByTimeAsync(25_000)
+    await a.result
+    expect(a.settledAt()).toBe(1_030_000)
+    // rpm = 1: o próximo só entra quando o de `a` sai da janela de 60 s.
+    await vi.advanceTimersByTimeAsync(59_999)
+    expect(c.settledAt()).toBeNull()
+    await vi.advanceTimersByTimeAsync(1)
+    await c.result
+    expect(c.settledAt()).toBe(1_090_000)
+    expect(order).toEqual(['a', 'c'])
+  })
+
+  it('signal já abortado rejeita sem entrar na fila nem atrasar quem vem depois', async () => {
+    const l = fakeLimiter()
+    const ac = new AbortController()
+    ac.abort(new DOMException('cancelado', 'AbortError'))
+    await expect(l.acquire('free', { signal: ac.signal })).rejects.toMatchObject({
+      name: 'AbortError'
+    })
+    const lease = await l.acquire('free')
+    expect(l.inFlight('free')).toBe(1)
+    lease.release('ok')
   })
 })
