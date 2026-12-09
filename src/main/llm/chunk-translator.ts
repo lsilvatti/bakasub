@@ -360,8 +360,9 @@ type OkResponse = Extract<SessionResponse, { type: 'ok' }>
 /** Campos de diagnóstico de uma resposta (sem conteúdo da legenda). */
 export function describe(res: OkResponse): string {
   return (
-    `model=${res.model} mode=${res.mode} finish=${res.finishReason ?? '-'} ` +
-    `out=${res.completionTokens ?? '?'} reasoning_tokens=${res.reasoningTokens ?? '?'} ` +
+    `model=${res.model} provider=${res.provider ?? '?'} mode=${res.mode} ` +
+    `finish=${res.finishReason ?? '-'} out=${res.completionTokens ?? '?'} ` +
+    `reasoning_tokens=${res.reasoningTokens ?? '?'} cached=${res.cachedTokens ?? '?'} ` +
     `reasoning_streamed=${res.reasoningChars > 0 ? `${res.reasoningChars}ch` : 'no'} ` +
     `chars=${res.content.length}`
   )

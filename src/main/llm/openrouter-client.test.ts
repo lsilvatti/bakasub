@@ -75,6 +75,34 @@ describe('OpenRouterClient.chat', () => {
     })
   })
 
+  it('lê o provedor upstream e usa o id do chunk quando falta x-generation-id', async () => {
+    const withProvider = (c: unknown): unknown => ({
+      ...(c as object),
+      id: 'gen-from-chunk',
+      provider: 'DeepInfra'
+    })
+    const f = vi.fn(async () =>
+      streamResponse([sse(withProvider(chunk('{"1":"a"}')), withProvider(usage), '[DONE]')], {
+        headers: { 'content-type': 'text/event-stream' }
+      })
+    )
+    const r = await client(f as unknown as typeof fetch).chat(req)
+    expect(r).toMatchObject({
+      provider: 'DeepInfra',
+      generationId: 'gen-from-chunk',
+      usage: { cachedTokens: 4 }
+    })
+  })
+
+  it('o header x-generation-id prevalece sobre o id do chunk', async () => {
+    const f = vi.fn(async () =>
+      streamResponse([sse({ ...(chunk('x', 'stop') as object), id: 'other' }, '[DONE]')])
+    )
+    const r = await client(f as unknown as typeof fetch).chat(req)
+    expect(r.generationId).toBe('gen-1')
+    expect(r).not.toHaveProperty('provider')
+  })
+
   it('conta os caracteres de delta.reasoning (raciocínio no stream)', async () => {
     const thinking = {
       object: 'chat.completion.chunk',

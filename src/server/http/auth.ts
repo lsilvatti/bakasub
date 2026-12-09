@@ -168,28 +168,42 @@ function extractPresentedApiKey(req: FastifyRequest): string | null {
   return null
 }
 
+/** At most one `Origin` scheme warning per window, so a misconfigured proxy does not flood the log. */
+export const ORIGIN_SCHEME_WARN_INTERVAL_MS = 10 * 60 * 1000
+
+const ORIGIN_SCHEME_WARNING = (origin: string, served: string): string =>
+  `Refused Origin ${origin}: this server sees the request as ${served}. If a reverse proxy ` +
+  'terminates HTTPS in front of BakaSub, set BAKASUB_TRUST_PROXY to its IP or Docker network ' +
+  'so the forwarded scheme is believed.'
+
+/** `scheme-mismatch`: same host, but `http` against `https` (typically an untrusted proxy). */
+type OriginCheck = 'ok' | 'forbidden' | 'scheme-mismatch'
+
 /**
  * Same-origin only: the UI is served by this server, and dashboards fetch server-side (no
  * `Origin`). Requests without `Origin` pass; `Origin: null` and other origins do not.
  */
-function checkOrigin(req: FastifyRequest): boolean {
+function checkOrigin(req: FastifyRequest): OriginCheck {
   const rawOrigin = req.headers.origin
-  if (rawOrigin === undefined) return true
+  if (rawOrigin === undefined) return 'ok'
 
   let parsed: URL
   try {
     parsed = new URL(rawOrigin)
   } catch {
-    return false
+    return 'forbidden'
   }
   if (
     (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
     parsed.origin !== rawOrigin
   ) {
-    return false
+    return 'forbidden'
   }
   const host = req.headers.host?.trim()
-  return host ? `${req.protocol}://${host}` === parsed.origin : false
+  if (!host) return 'forbidden'
+  if (`${req.protocol}://${host}` === parsed.origin) return 'ok'
+  const otherScheme = req.protocol === 'https' ? 'http' : 'https'
+  return `${otherScheme}://${host}` === parsed.origin ? 'scheme-mismatch' : 'forbidden'
 }
 
 /**
@@ -237,6 +251,14 @@ export function registerAuth(
   }
   const trustedProxy = createAddressMatcher(transport.trustProxy)
   let proxyWarned = false
+  const now = opts.now ?? ((): number => Date.now())
+  let originWarnedAt: number | null = null
+  const warnOriginScheme = (req: FastifyRequest): void => {
+    const t = now()
+    if (originWarnedAt !== null && t - originWarnedAt < ORIGIN_SCHEME_WARN_INTERVAL_MS) return
+    originWarnedAt = t
+    transport.log?.warn(ORIGIN_SCHEME_WARNING(String(req.headers.origin), req.protocol))
+  }
   const sessions = new SignedSessions(
     {
       secret: () => access.sessionSecret,
@@ -349,7 +371,9 @@ export function registerAuth(
       .send(failure('RATE_LIMITED', 'Too many authentication attempts'))
 
   app.addHook('onRequest', async (req, reply) => {
-    if (!checkOrigin(req)) {
+    const origin = checkOrigin(req)
+    if (origin !== 'ok') {
+      if (origin === 'scheme-mismatch') warnOriginScheme(req)
       return reply.status(403).send(failure('FORBIDDEN', 'Origin not allowed'))
     }
     if (req.method === 'OPTIONS') {

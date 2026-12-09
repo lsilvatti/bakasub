@@ -7,7 +7,12 @@ import { createEventBus } from '../../main/events/event-bus'
 import { OperationRegistry } from '../../main/operations'
 import { defineOperation } from '../../main/operations/operation'
 import { headlessFilePicker } from '../platform/headless-ports'
-import { AuthRateLimiter, timingSafeEqualText, type AuthAccess } from './auth'
+import {
+  AuthRateLimiter,
+  ORIGIN_SCHEME_WARN_INTERVAL_MS,
+  timingSafeEqualText,
+  type AuthAccess
+} from './auth'
 import { AuthConfigStore } from './auth-config'
 import { memoryAccess } from './auth-test-support'
 import { createHttpServer } from './create-http-server'
@@ -606,6 +611,32 @@ describe('HTTP authentication, API keys, rate limit and Origin', () => {
       const trusted = buildServer({ allowedHosts, trustProxy: ['172.18.0.0/16'] })
       expect((await login(trusted, { ...origin, ...HTTPS_HEADERS })).statusCode).toBe(200)
       await trusted.close()
+    })
+
+    it('warns, throttled, when Origin differs from the request only by scheme', async () => {
+      log.warn.mockClear()
+      let t = 1_000_000
+      const app = buildServer({ allowedHosts: ['bakasub.example.com'], now: () => t })
+      const headers = { host: 'bakasub.example.com', origin: 'https://bakasub.example.com' }
+      const schemeWarnings = (): unknown[][] =>
+        log.warn.mock.calls.filter(([m]) => String(m).startsWith('Refused Origin'))
+
+      for (let i = 0; i < 5; i++) expect((await login(app, headers)).statusCode).toBe(403)
+      expect(schemeWarnings()).toHaveLength(1)
+      expect(String(schemeWarnings()[0][0])).toContain('BAKASUB_TRUST_PROXY')
+
+      // A foreign origin is refused without this hint.
+      const evil = { host: 'bakasub.example.com', origin: 'https://evil.example' }
+      expect((await login(app, evil)).statusCode).toBe(403)
+      expect(schemeWarnings()).toHaveLength(1)
+
+      t += ORIGIN_SCHEME_WARN_INTERVAL_MS - 1
+      expect((await login(app, headers)).statusCode).toBe(403)
+      expect(schemeWarnings()).toHaveLength(1)
+      t += 1
+      expect((await login(app, headers)).statusCode).toBe(403)
+      expect(schemeWarnings()).toHaveLength(2)
+      await app.close()
     })
   })
 })

@@ -1028,16 +1028,17 @@ describe('translateDocument: diagnóstico de respostas inválidas', () => {
               content: '',
               finishReason: 'stop',
               generationId: 'g',
-              usage: { promptTokens: 10, completionTokens: 37, cachedTokens: 0, cost: 0 },
-              reasoningChars: 120
+              usage: { promptTokens: 10, completionTokens: 37, cachedTokens: 8, cost: 0 },
+              reasoningChars: 120,
+              provider: 'DeepInfra'
             }
           : echo(req),
       { log }
     )
     await translateDocument(input(srt('Hello there friend.')), d)
     expect(warns(lines, 'unparseable response')).toEqual([
-      'unparseable response (empty content) model=a/b mode=json_schema_strict finish=stop ' +
-        'out=37 reasoning_tokens=? reasoning_streamed=120ch chars=0'
+      'unparseable response (empty content) model=a/b provider=DeepInfra mode=json_schema_strict ' +
+        'finish=stop out=37 reasoning_tokens=? cached=8 reasoning_streamed=120ch chars=0'
     ])
   })
 

@@ -111,7 +111,7 @@ Reasoning tokens are billed as output and count against `max_tokens` together wi
 | can be disabled, no `none` in the list (or no list) | `{ enabled: false }`                                                     | MiMo v2.6 Flash, Gemini 2.5 Flash Lite             |
 | `default_enabled: false`                            | nothing (already off)                                                    |                                                    |
 
-The client reads `usage.completion_tokens_details.reasoning_tokens` (`Usage.reasoningTokens`, absent when the provider does not report it) and the `chat ok` log line shows `max=` and `reasoning=` next to the token counts.
+The client reads `usage.completion_tokens_details.reasoning_tokens` (`Usage.reasoningTokens`, absent when the provider does not report it) and the `chat ok` log line shows `max=` and `reasoning=` next to the token counts, plus `cached=` (prompt tokens served from the provider cache) and `provider=` (the upstream provider OpenRouter routed to, read from the `provider` field of the SSE chunks). When the `x-generation-id` header is missing, the generation id falls back to the chunks' `id`.
 
 ## Retries
 
@@ -172,7 +172,7 @@ Limits: needs a cased script in the source (Latin, Cyrillic, Greek); a rendering
 
 - The key lives encrypted in SQLite (`SecretVault`, see [`database.md`](./database.md)) and is read on every request (`apiKey: () => Promise<string | null>`), so changing it in the UI needs no restart. Missing key → `LLM_AUTH` without any network call.
 - The client redacts the key (and any `sk-or-…` token) from every error message. Logs at `info` carry only metadata (model, ids count, finish reason, tokens, cost, status); subtitle content only at `debug` (`response content: …`, truncated to 2 KB).
-- Every parse/validation failure logs one `warn` line with the diagnostics, no subtitle text: `model=… mode=json_schema_strict|json_schema|json_object|prompt finish=… out=<completion tokens> reasoning_tokens=… reasoning_streamed=<chars of delta.reasoning>|no chars=<content length>`. Prefixes: `unparseable response (<problem>)`, `invalid lines in response: n/m [<id>:<ISSUE_CODE>(id=…,expected=…,actual=…) <id>:MISSING …]`, `truncated response: recovered|kept n/m lines`.
+- Every parse/validation failure logs one `warn` line with the diagnostics, no subtitle text: `model=… provider=<upstream>|? mode=json_schema_strict|json_schema|json_object|prompt finish=… out=<completion tokens> reasoning_tokens=… cached=<cached prompt tokens>|? reasoning_streamed=<chars of delta.reasoning>|no chars=<content length>`. Prefixes: `unparseable response (<problem>)`, `invalid lines in response: n/m [<id>:<ISSUE_CODE>(id=…,expected=…,actual=…) <id>:MISSING …]`, `truncated response: recovered|kept n/m lines`.
 - The first HTTP error of each lane (one `LlmSession`) also logs its body, redacted and cut at 2 KB: `chat failed body model=… mode=… status=…: …`.
 - Request headers: `Authorization`, `Content-Type`, `X-OpenRouter-Title: BakaSub`. No `HTTP-Referer` (attribution only).
 
