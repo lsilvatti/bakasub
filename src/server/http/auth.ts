@@ -18,6 +18,7 @@ import { AuthConfigError, type AuthUpdate } from './auth-config'
 import { parseCookies, serializeCookie } from './cookies'
 import { createAddressMatcher, isLocalAddress } from './local-address'
 import { rateLimitKey } from './rate-key'
+import type { RevokedSessions } from './revoked-sessions'
 import { timingSafeEqualText } from './secret-compare'
 import { SignedSessions } from './session-token'
 import { setupCodeMatches } from './setup-code'
@@ -115,6 +116,8 @@ export interface AuthOptions {
    */
   setupCode?: string | null
   sessionTtlMs?: number
+  /** Where single-browser sign-outs are kept; omitted = in memory only (lost on restart). */
+  revokedSessions?: RevokedSessions
   loginRateLimit?: { maxAttempts: number; windowMs: number }
   apiRateLimit?: { maxAttempts: number; windowMs: number }
   /** Password checks (scrypt, 32 MiB each) allowed at once across all clients; excess gets 429. */
@@ -265,7 +268,7 @@ export function registerAuth(
       stamp: () => access.credentialStamp(),
       notBefore: () => access.sessionsNotBefore()
     },
-    { ttlMs: opts.sessionTtlMs, now: opts.now }
+    { ttlMs: opts.sessionTtlMs, now: opts.now, revoked: opts.revokedSessions }
   )
   const loginLimiter = new AuthRateLimiter({
     maxAttempts: opts.loginRateLimit?.maxAttempts ?? 10,
@@ -309,12 +312,18 @@ export function registerAuth(
   const startSession = (req: FastifyRequest, reply: FastifyReply): void =>
     setSessionCookie(req, reply, sessions.issue())
 
-  /** Both names are read, so a session from before HTTPS support keeps working. */
+  /**
+   * Over HTTPS only `__Host-` is read: the plain name can be planted by a sibling subdomain or
+   * a plain-HTTP response on the same host (cookie tossing), so it must not open a session.
+   * Over plain HTTP both are read (a `__Host-` cookie can only have been set over HTTPS).
+   */
   const sessionCookies = (req: FastifyRequest): string[] => {
     const cookies = parseCookies(req.headers.cookie)
-    return [cookies[SECURE_SESSION_COOKIE], cookies[SESSION_COOKIE]].filter(
-      (token): token is string => token !== undefined
-    )
+    const names =
+      req.protocol === 'https' ? [SECURE_SESSION_COOKIE] : [SECURE_SESSION_COOKIE, SESSION_COOKIE]
+    return names
+      .map((name) => cookies[name])
+      .filter((token): token is string => token !== undefined)
   }
 
   /** The renewed cookie of the first valid session presented, when it is past half its life. */
@@ -523,8 +532,17 @@ export function registerAuth(
     }
   )
 
-  api.post(AUTH_LOGOUT_PATH, { config: { auth: 'public' } }, (req, reply) => {
-    for (const token of sessionCookies(req)) sessions.revoke(token)
+  api.post(AUTH_LOGOUT_PATH, { config: { auth: 'public' } }, async (req, reply) => {
+    // Every name presented is revoked, the plain one too over HTTPS: signing out must not leave
+    // an older session usable over HTTP.
+    const cookies = parseCookies(req.headers.cookie)
+    const tokens = [cookies[SECURE_SESSION_COOKIE], cookies[SESSION_COOKIE]]
+    try {
+      await Promise.all(tokens.map((token) => sessions.revoke(token)))
+    } catch (err) {
+      // Refused in memory already; only a restart before the cookie expires would bring it back.
+      transport.log?.warn(`could not save the sign-out: ${(err as Error).message}`)
+    }
     revoked()
     setSessionCookie(req, reply, '')
     return reply.status(200).send({ ok: true, data: { authenticated: false } })

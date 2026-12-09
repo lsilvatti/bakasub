@@ -22,6 +22,7 @@ import { VolumeRoots } from './files/volume-roots'
 import { registerWebRoutes } from './http/web-routes'
 import { headlessOpener, refuseDownloads } from './platform/headless-ports'
 import { AUTH_CONFIG_FILE, AuthConfigStore } from './http/auth-config'
+import { REVOKED_SESSIONS_FILE, RevokedSessions } from './http/revoked-sessions'
 import { generateSetupCode } from './http/setup-code'
 import { ensureMasterKey, MasterKeyStorage } from './platform/master-key'
 import { detectMountedVolumes } from './files/mounted-volumes'
@@ -175,6 +176,17 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
     const { store: access, created } = await AuthConfigStore.open(authFile)
     redactor.add(access.sessionSecret)
     if (created) logger.app.info(`web access settings created in ${authFile}`)
+    const revokedFile = join(paths.config, REVOKED_SESSIONS_FILE)
+    const { store: revokedSessions, unreadable } = await RevokedSessions.open(revokedFile)
+    if (unreadable) {
+      // The browsers that signed out are unknown: refuse every session issued so far.
+      await access.signOutEverywhere(Date.now())
+      logger.app.warn(`${revokedFile} could not be read: every browser was signed out`)
+      // Replaced by an empty list, so the next boot does not sign everyone out again.
+      await revokedSessions
+        .flush()
+        .catch((err: Error) => logger.app.warn(`could not rewrite ${revokedFile}: ${err.message}`))
+    }
     const settings = access.settings()
     // Only in memory and in the log: a restart before setup prints a new one.
     const setupCode = settings ? null : generateSetupCode()
@@ -213,6 +225,7 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
       auth: {
         access,
         getReadApiKey: () => core.vault.get('server.apiKey'),
+        revokedSessions,
         setupCode
       },
       heartbeatMs: o.heartbeatMs,

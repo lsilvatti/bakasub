@@ -1,9 +1,8 @@
 import { createHmac, randomBytes } from 'node:crypto'
+import { RevokedSessions } from './revoked-sessions'
 import { timingSafeEqualText } from './secret-compare'
 
 const DEFAULT_TTL_MS = 7 * 24 * 60 * 60 * 1000
-/** Logged-out sessions kept refused until they expire; past this, the oldest are forgotten. */
-const MAX_REVOKED = 4096
 
 interface ParsedToken {
   issued: string
@@ -22,10 +21,11 @@ interface ParsedToken {
  *   refused, restart or not.
  * - Sliding: past half of its life, a cookie in use is swapped for a new one (`renewal`) with the
  *   same nonce, so signing out still refuses every copy of that session.
- * - Signing out one browser is remembered in memory until the cookie would have expired anyway.
+ * - Signing out one browser is remembered (`RevokedSessions`, saved in `/config` on the server)
+ *   until the cookie would have expired anyway, restart or not.
  */
 export class SignedSessions {
-  private readonly revoked = new Map<string, number>()
+  private readonly revoked: RevokedSessions
   private readonly ttlMs: number
   private readonly now: () => number
 
@@ -36,10 +36,11 @@ export class SignedSessions {
       /** Epoch ms: cookies issued before it are refused (`0` = none). */
       notBefore: () => number
     },
-    o: { ttlMs?: number; now?: () => number } = {}
+    o: { ttlMs?: number; now?: () => number; revoked?: RevokedSessions } = {}
   ) {
     this.ttlMs = o.ttlMs ?? DEFAULT_TTL_MS
     this.now = o.now ?? (() => Date.now())
+    this.revoked = o.revoked ?? RevokedSessions.memory()
   }
 
   get maxAgeSeconds(): number {
@@ -65,19 +66,14 @@ export class SignedSessions {
     return this.issue(parsed.nonce)
   }
 
-  revoke(token: string | undefined): void {
+  /** Refuses every copy of this session at once; resolves when the refusal is saved. */
+  revoke(token: string | undefined): Promise<void> {
     const parsed = this.check(token)
-    if (!parsed) return
+    if (!parsed) return Promise.resolve()
     const now = this.now()
-    for (const [nonce, until] of this.revoked) if (until <= now) this.revoked.delete(nonce)
-    while (this.revoked.size >= MAX_REVOKED) {
-      const oldest = this.revoked.keys().next().value
-      if (oldest === undefined) break
-      this.revoked.delete(oldest)
-    }
     // A renewed copy of this session may outlive the presented one: refuse the nonce for a full
     // lifetime from now, past which every copy has expired.
-    this.revoked.set(parsed.nonce, now + this.ttlMs)
+    return this.revoked.add(parsed.nonce, now + this.ttlMs, now)
   }
 
   private check(token: string | undefined): ParsedToken | null {
@@ -86,7 +82,7 @@ export class SignedSessions {
     const now = this.now()
     if (parsed.issuedAt + this.ttlMs <= now) return null
     if (parsed.issuedAt < this.keys.notBefore()) return null
-    if (this.revoked.has(parsed.nonce)) return null
+    if (this.revoked.has(parsed.nonce, now)) return null
     return timingSafeEqualText(parsed.signature, this.sign(parsed.issued, parsed.nonce))
       ? parsed
       : null

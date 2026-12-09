@@ -64,7 +64,7 @@ docker run -d \
 
 Browsers send a cookie to every port of the host it was set on. On a home server with other containers, a `bakasub_session` cookie set at `http://nas:6565` is also sent to `http://nas:9696`, and any of those services can reuse it. Give BakaSub a host name of its own, such as `http://bakasub.lan:6565`, and point that name at the server in your router's DNS or on each device. Names ending in `.lan`, `.local`, `.home.arpa` or `.internal`, and names without a dot, are accepted without `BAKASUB_ALLOWED_HOSTS`.
 
-Over HTTPS the cookie is named `__Host-bakasub_session`. Browsers accept it only with `Secure`, `Path=/` and no `Domain`, so no other cookie can overwrite it. Over plain HTTP it keeps the name `bakasub_session`.
+Over HTTPS the cookie is named `__Host-bakasub_session`. Browsers accept it only with `Secure`, `Path=/` and no `Domain`, so no other cookie can overwrite it. Over plain HTTP it keeps the name `bakasub_session`; over HTTPS that plain name is ignored, so after switching to HTTPS each browser signs in once more.
 
 ### Reverse proxy & TLS
 
@@ -86,11 +86,11 @@ The example compose runs the container with a read-only root filesystem (`read_o
 
 ## Volumes & Storage Rules
 
-| Container path | Purpose                                                                                        | Notes                                                                                                                                                                                                 |
-| -------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/data`        | SQLite database (`bakasub.db`), logs, job cache                                                | Declared as `VOLUME /data`. Owned by UID/GID `1000:1000`. **Local disk only.**                                                                                                                        |
-| `/config`      | Vault master key (`master_key`) and web access settings (`auth.json`), generated on first boot | Declared as `VOLUME /config`. Mount a **named** volume or folder: an anonymous one is lost when the container is recreated, and the saved API keys with it. Keep it apart from `/data`.               |
-| `/media`       | Source videos and subtitles; outputs are written next to them                                  | Example path: any folder you mount (other than `/data` and `/config`) is offered in the web UI. Must be writable by UID `1000`: subtitles are saved next to each video and muxing replaces the video. |
+| Container path | Purpose                                                                                                                                       | Notes                                                                                                                                                                                                 |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/data`        | SQLite database (`bakasub.db`), logs, job cache                                                                                               | Declared as `VOLUME /data`. Owned by UID/GID `1000:1000`. **Local disk only.**                                                                                                                        |
+| `/config`      | Vault master key (`master_key`) and web access settings (`auth.json`), generated on first boot; signed-out sessions (`revoked-sessions.json`) | Declared as `VOLUME /config`. Mount a **named** volume or folder: an anonymous one is lost when the container is recreated, and the saved API keys with it. Keep it apart from `/data`.               |
+| `/media`       | Source videos and subtitles; outputs are written next to them                                                                                 | Example path: any folder you mount (other than `/data` and `/config`) is offered in the web UI. Must be writable by UID `1000`: subtitles are saved next to each video and muxing replaces the video. |
 
 ### Keep `/data` on local disk (never NFS/SMB)
 
