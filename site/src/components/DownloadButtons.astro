@@ -11,9 +11,9 @@ const t = useTranslations(locale)
 const release = await getLatestRelease()
 
 const primary =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-6 py-2.5 text-center font-semibold text-primary-foreground shadow-[0_8px_30px_-8px_var(--primary)] transition hover:brightness-110 sm:whitespace-nowrap'
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-brand px-6 py-2.5 text-center font-semibold text-primary-foreground shadow-[0_8px_30px_-8px_var(--primary)] transition hover:brightness-110 sm:whitespace-nowrap'
 const secondary =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-card px-6 py-2.5 text-center font-medium transition-colors hover:border-violet/60 hover:bg-muted sm:whitespace-nowrap'
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-border bg-card px-6 py-2.5 text-center font-medium transition-colors hover:border-violet/60 hover:bg-muted sm:whitespace-nowrap'
 const targets = [
   { id: 'windows', href: release.windows, label: t('download.windows') },
   { id: 'linux', href: release.linux, label: t('download.linux') }
