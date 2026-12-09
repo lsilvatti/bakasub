@@ -4,7 +4,7 @@ How to use BakaSub day to day. For installation see the [README](../README.md); 
 
 ## The sidebar
 
-In the order you use it: **Translate**, **Library** (**Series** and **Movies**, shown when Sonarr or Radarr is enabled), **Queue**, **Extract**, **Mux**, **Presets**, **Models** and **Settings**. The number beside Queue counts the jobs that need you (waiting for your go-ahead, failed or interrupted); it is not there when nothing does. Languages is part of Settings → Translation, and the logs open from Settings → About and from **Show logs** in a job. From a job, the logs open on that job's warnings and errors when it has any, otherwise on all of its lines; change the level to see everything.
+In the order you use it: **Translate**, **Library** (**Series** and **Movies**; only in Docker/server mode, shown when Sonarr or Radarr is enabled), **Queue**, **Extract**, **Mux**, **Presets**, **Models** and **Settings**. The number beside Queue counts the jobs that need you (waiting for your go-ahead, failed or interrupted); it is not there when nothing does. Languages is part of Settings → Translation, and the logs open from Settings → About and from **Show logs** in a job. From a job, the logs open on that job's warnings and errors when it has any, otherwise on all of its lines; change the level to see everything.
 
 ## Concepts
 
@@ -60,7 +60,7 @@ Several files or a folder (below) do not search OpenSubtitles: videos without a 
 
 ### Several files or a folder
 
-Pick a folder (optionally including subfolders) or several files. The app scans them, picks tracks automatically from your preferred languages and groups files into **titles** (movie or series), each with its own TMDB context, preset and settings. When all the files are one title, the **Files** step says so ("1 title recognized: …", with **Change** to pick another) and the **Titles** step is skipped; **Preset and context** is then the same form as for a single file. Without a TMDB key, the **Titles** step offers to add one, like the single-file wizard; once it is saved, the files are recognized and regrouped by title. You review the plan, exclude files, change tracks, then create the batch. Creating a batch is all-or-nothing: if one item is invalid you are pointed to the file to fix or drop. Folder structure is mirrored in the output folder. The [subtitle cleanup](#subtitle-cleanup) is one choice for the whole batch.
+Pick a folder (optionally including subfolders) or several files. The app scans them, picks tracks automatically from your preferred languages and groups files into **titles** (movie or series), each with its own TMDB context, preset and settings. When all the files are one title, the **Files** step says so ("1 title recognized: …", with **Change** to pick another) and the **Titles** step is skipped; **Preset and context** is then the same form as for a single file. Without a TMDB key, the **Titles** step offers to add one, like the single-file wizard; once it is saved, the files are recognized and regrouped by title. You review the plan, exclude files, change tracks, then create the batch. Creating a batch is all-or-nothing: if one item is invalid you are pointed to the file to fix or drop. Each file is saved next to its source, as in the single-file wizard. The [subtitle cleanup](#subtitle-cleanup) is one choice for the whole batch.
 
 ## Subtitle cleanup
 
@@ -173,7 +173,7 @@ The list uses fixed model versions: a "Latest" model can switch to another model
 
 ## Settings
 
-Five tabs on the desktop app, plus **Integrations** in Docker/server mode.
+Five tabs on the desktop app. **Integrations** is a sixth tab that exists only in Docker/server mode.
 
 - **General**: app language (system, English, Português do Brasil), **Artwork in the background** and system notifications. Artwork in the background (on by default) shows, dimmed, the artwork of a title in the queue behind screens that have none of their own (Presets, Models, Settings, Extract, Mux). One title is drawn each time BakaSub opens; with no artwork in the queue the background stays plain. Notifications appear only while BakaSub is in the background (never while its window is in front): a file is done, failed or waits for cost confirmation; a batch is done or waits for confirmation (one notification per batch); a new version is available. Each category can be turned off, or all of them at once. Clicking a notification brings the window back on that job, batch or the About panel.
 - **Translation**: **Translate from** (the languages you expect in video tracks, in order: the first match is the source when a track is picked automatically) and **Translate into** (your target languages, with a default); default preset; the cost below which a translation starts without asking; and the translation cache: size on disk, number of lines, last used date. You can remove lines not used for a number of days, or remove everything. Removing is disabled while a job is running.
@@ -223,7 +223,7 @@ Connect **Sonarr** (v3 or v4) and **Radarr** (v3 or newer) to browse your series
 
 ### Library: Series and Movies
 
-Turning on Sonarr adds **Series** under **Library** in the sidebar; turning on Radarr adds **Movies**. If the server cannot be reached, the screen explains the error and links to **Settings → Integrations**.
+Library exists only in Docker/server mode. Turning on Sonarr adds **Series** under **Library** in the sidebar; turning on Radarr adds **Movies**. If the server cannot be reached, the screen explains the error and links to **Settings → Integrations**.
 
 - **Coverage (`X/Y`) in Series:** `Y` is the number of episodes that have a video file recorded in Sonarr (episodes without a file are excluded from the count and hidden in the series view). `X` is how many of those episodes already have at least one non-forced subtitle in the target language—either embedded inside the video or saved as a loose subtitle file (`.srt`, `.ass`, `.ssa`, `.vtt`) next to it, including subtitles created by BakaSub. In **Movies**, coverage shows **Covered** or **Missing** (plus **No file** or **File missing** when applicable) alongside tags for embedded and loose subtitles.
 - **Why `forced` subtitles do not count:** forced tracks only translate signs, on-screen text, or brief foreign-language lines rather than the full dialogue. BakaSub displays `forced` tags so you know they exist, but excludes them from coverage so episodes and movies that still need a full translation stay marked as missing.
@@ -264,23 +264,23 @@ Translated lines are saved locally, so reprocessing a file (or another file with
 
 ## Where files are stored
 
-Settings, cache, logs and downloaded tools live in your user data folder (Linux: `~/.config/bakasub`, Windows: `%APPDATA%\bakasub`). Uninstalling or updating the app does not delete it. Settings → About shows the exact path. Development versions use a separate `bakasub-dev` folder (see [`development.md`](./development.md#dev-data-folder)). Output files go where you chose in the Output step.
+Settings, cache, logs and downloaded tools live in your user data folder (Linux: `~/.config/bakasub`, Windows: `%APPDATA%\bakasub`). Uninstalling or updating the app does not delete it. Settings → About shows the exact path. Development versions use a separate `bakasub-dev` folder (see [`development.md`](./development.md#dev-data-folder)). Output files are saved next to the source video or subtitle.
 
 In the Docker version, data lives in `/data`, the folders mounted into the container are the ones you pick files from (under the same path), and a read-only dashboard key (`bsk_…`) can be generated in Settings → Keys. See [`docker.md`](./docker.md) and [`api.md`](./api.md).
 
 ## Troubleshooting
 
-| Symptom                             | What to do                                                                                                                        |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| "Video tools missing"               | Choose **Install tools** in Settings → Advanced, or install mkvtoolnix 103.0 or later on your system and check again.             |
-| `FFMPEG_MISSING`                    | The video is an MP4: choose **Download ffmpeg** in the job, or install ffmpeg 9.0.2 or later on your system, then retry.          |
-| Invalid key / no credits            | Check the key in Settings → Keys; add credits at OpenRouter.                                                                      |
-| Daily limit reached on a free model | Free models have a daily quota (resets 00:00 UTC). Use another model or wait.                                                     |
-| Many lines untranslated             | Try a model with reliable JSON output; the lines already translated stay in the cache, so retrying only pays for what is missing. |
-| Wrong characters (`Ã©`, `?`)        | The file encoding was probably misdetected. Re-save it as UTF-8 and try again.                                                    |
-| Job is "interrupted"                | The app closed while it ran. Open the job and retry; it resumes from the step that stopped.                                       |
-| Linux: `chrome-sandbox` error       | Only for the .tar.gz version. Use the AppImage, or run with `--no-sandbox`.                                                       |
-| Windows: SmartScreen warning        | The installer is not code-signed. Choose "More info" → "Run anyway" after checking `SHA256SUMS.txt`.                              |
-| Auto-update does nothing on Linux   | Updates only work when running the AppImage.                                                                                      |
+| Symptom                                                            | What to do                                                                                                                        |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| "Video tools missing"                                              | Choose **Install tools** in Settings → Advanced, or install mkvtoolnix 103.0 or later on your system and check again.             |
+| "Extracting subtitles from MP4 takes ffmpeg, which was not found." | Choose **Download ffmpeg** in the job, or install ffmpeg 9.0.2 or later on your system, then retry.                               |
+| Invalid key / no credits                                           | Check the key in Settings → Keys; add credits at OpenRouter.                                                                      |
+| Daily limit reached on a free model                                | Free models have a daily quota (resets 00:00 UTC). Use another model or wait.                                                     |
+| Many lines untranslated                                            | Try a model with reliable JSON output; the lines already translated stay in the cache, so retrying only pays for what is missing. |
+| Wrong characters (`Ã©`, `?`)                                       | The file encoding was probably misdetected. Re-save it as UTF-8 and try again.                                                    |
+| Job is "interrupted"                                               | The app closed while it ran. Open the job and retry; it resumes from the step that stopped.                                       |
+| Linux: `chrome-sandbox` error                                      | Only for the .tar.gz version. Use the AppImage, or run with `--no-sandbox`.                                                       |
+| Windows: SmartScreen warning                                       | The installer is not code-signed. Choose "More info" → "Run anyway" after checking `SHA256SUMS.txt`.                              |
+| Auto-update does nothing on Linux                                  | Updates only work when running the AppImage.                                                                                      |
 
 Still stuck? See [`reporting-issues.md`](./reporting-issues.md).
