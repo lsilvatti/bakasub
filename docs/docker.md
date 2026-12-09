@@ -4,7 +4,32 @@ BakaSub ships an official **`linux/amd64`** container image at [`ghcr.io/lsilvat
 
 - **Supported architecture:** `linux/amd64` only (`arm64` is out of scope).
 - **Container defaults:** binds `0.0.0.0:6565` inside the container (the example compose publishes it on `127.0.0.1` only), stores state in `/data` and `/config`, and runs as non-root user `bakasub` (`1000:1000`).
-- **Video tools:** `ffmpeg` (≥ 9.0.2) and `mkvtoolnix` (≥ 103.0) come installed in the image; the server never downloads anything ([sidecars.md](./sidecars.md)).
+- **Video tools:** `ffmpeg` (≥ 9.0.2) and `mkvtoolnix` (≥ 103.0) come installed in the image; the server never downloads anything.
+
+---
+
+## Volumes & Storage Rules
+
+| Container path | Purpose                                                                                                                                       | Notes                                                                                                                                                                                                 |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/data`        | SQLite database (`bakasub.db`), logs, job cache                                                                                               | Declared as `VOLUME /data`. Owned by UID/GID `1000:1000`. **Local disk only.**                                                                                                                        |
+| `/config`      | Vault master key (`master_key`) and web access settings (`auth.json`), generated on first boot; signed-out sessions (`revoked-sessions.json`) | Declared as `VOLUME /config`. Mount a **named** volume or folder: an anonymous one is lost when the container is recreated, and the saved API keys with it. Keep it apart from `/data`.               |
+| `/media`       | Source videos and subtitles; outputs are written next to them                                                                                 | Example path: any folder you mount (other than `/data` and `/config`) is offered in the web UI. Must be writable by UID `1000`: subtitles are saved next to each video and muxing replaces the video. |
+
+### Keep `/data` on local disk (never NFS/SMB)
+
+SQLite runs in **WAL mode** (`journal_mode = WAL` with `-wal` and `-shm` files). WAL relies on POSIX `fcntl` byte-range locking and shared memory mapping (`mmap` on `-shm`) that network filesystems (**NFS**, **SMB/CIFS**, **SSHFS**) either do not implement reliably or disable across hosts.
+
+- **Always mount `/data` on a local filesystem** (ext4, xfs, btrfs, or local ZFS dataset on the Docker host). Putting `bakasub.db` on NFS can cause `SQLITE_BUSY`, `SQLITE_IOERR`, or database corruption.
+- **`/media` can live on NFS/SMB** (for example a NAS share mounted on the Docker host and bind-mounted into the container): only media reads and finished output writes happen there.
+
+### Permissions
+
+The container runs as `bakasub` (`UID 1000`, `GID 1000`). If you bind-mount host directories instead of a named Docker volume, ensure UID/GID `1000` can write to `/data`, `/config` and the media folders (subtitles are saved next to each video and muxing replaces it):
+
+```sh
+chown -R 1000:1000 /path/to/bakasub-data /path/to/media
+```
 
 ---
 
@@ -84,31 +109,6 @@ The example compose runs the container with a read-only root filesystem (`read_o
 
 ---
 
-## Volumes & Storage Rules
-
-| Container path | Purpose                                                                                                                                       | Notes                                                                                                                                                                                                 |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/data`        | SQLite database (`bakasub.db`), logs, job cache                                                                                               | Declared as `VOLUME /data`. Owned by UID/GID `1000:1000`. **Local disk only.**                                                                                                                        |
-| `/config`      | Vault master key (`master_key`) and web access settings (`auth.json`), generated on first boot; signed-out sessions (`revoked-sessions.json`) | Declared as `VOLUME /config`. Mount a **named** volume or folder: an anonymous one is lost when the container is recreated, and the saved API keys with it. Keep it apart from `/data`.               |
-| `/media`       | Source videos and subtitles; outputs are written next to them                                                                                 | Example path: any folder you mount (other than `/data` and `/config`) is offered in the web UI. Must be writable by UID `1000`: subtitles are saved next to each video and muxing replaces the video. |
-
-### Keep `/data` on local disk (never NFS/SMB)
-
-SQLite runs in **WAL mode** (`journal_mode = WAL` with `-wal` and `-shm` files). WAL relies on POSIX `fcntl` byte-range locking and shared memory mapping (`mmap` on `-shm`) that network filesystems (**NFS**, **SMB/CIFS**, **SSHFS**) either do not implement reliably or disable across hosts.
-
-- **Always mount `/data` on a local filesystem** (ext4, xfs, btrfs, or local ZFS dataset on the Docker host). Putting `bakasub.db` on NFS can cause `SQLITE_BUSY`, `SQLITE_IOERR`, or database corruption.
-- **`/media` can live on NFS/SMB** (for example a NAS share mounted on the Docker host and bind-mounted into the container): only media reads and finished output writes happen there.
-
-### Permissions
-
-The container runs as `bakasub` (`UID 1000`, `GID 1000`). If you bind-mount host directories instead of a named Docker volume, ensure UID/GID `1000` can write to `/data`, `/config` and the media folders (subtitles are saved next to each video and muxing replaces it):
-
-```sh
-chown -R 1000:1000 /path/to/bakasub-data /path/to/media
-```
-
----
-
 ## Master key
 
 The saved API keys are encrypted with the key in `/config/master_key`. The server generates it on first boot (32 random bytes, mode `600`) and never overwrites it. To use a key of your own, write it to that file (at least 16 characters) before the first boot:
@@ -140,9 +140,13 @@ None is required. The image bakes in `BAKASUB_HOST=0.0.0.0` and `BAKASUB_PORT=65
 
 ---
 
-## Jellyfin with different volume paths
+---
 
-When BakaSub and Jellyfin run in the same `docker compose` stack, they can share the same Docker network and reach each other by service name (`http://jellyfin:8096`). If both containers mount your media folders at different paths inside each container, configure **Path mapping** in BakaSub so Jellyfin receives paths it recognizes.
+## Integrations: shared setup
+
+Jellyfin, Bazarr, Sonarr and Radarr can run in the same `docker compose` stack as BakaSub. They share a Docker network and reach each other by service name (`http://jellyfin:8096`, `http://bazarr:6767`, `http://sonarr:8989`, `http://radarr:7878`). When the containers mount your media folders at different paths, **Path mapping** in BakaSub (**Settings → Integrations**) translates them.
+
+The sections below build on this single compose file. They show only the extra services, to add under `services:`:
 
 ```yaml
 services:
@@ -165,27 +169,47 @@ services:
       - bakasub_config:/config
       # Writable: BakaSub writes subtitles next to each video and replaces the MKV when muxing
       - /srv/media/anime:/media/anime
+      - /srv/media/tv:/media/tv
       - /srv/media/movies:/media/movies
-
-  jellyfin:
-    image: jellyfin/jellyfin:latest
-    container_name: jellyfin
-    restart: unless-stopped
-    ports:
-      - '127.0.0.1:8096:8096'
-    volumes:
-      - jellyfin_config:/config
-      - jellyfin_cache:/cache
-      # Same host folders mounted under /data instead of /media
-      - /srv/media/anime:/data/anime:ro
-      - /srv/media/movies:/data/movies:ro
 
 volumes:
   bakasub_data:
   bakasub_config:
-  jellyfin_config:
-  jellyfin_cache:
 ```
+
+Every other service mounts the same host folders under `/data` instead of `/media`.
+
+**Mapping direction** differs by service:
+
+| Service        | Path mapping direction        |
+| -------------- | ----------------------------- |
+| Jellyfin       | In BakaSub → In Jellyfin      |
+| Bazarr         | In Bazarr → In BakaSub        |
+| Sonarr, Radarr | In Sonarr/Radarr → In BakaSub |
+
+**When to leave Path mapping empty:** if both containers mount the host folders under the exact same paths (for example, both mounting `/srv/media:/media`), leave it empty on every tab.
+
+---
+
+## Jellyfin with different volume paths
+
+Add Jellyfin (read-only is enough: it never writes to your media):
+
+```yaml
+jellyfin:
+  image: jellyfin/jellyfin:latest
+  container_name: jellyfin
+  restart: unless-stopped
+  ports:
+    - '127.0.0.1:8096:8096'
+  volumes:
+    - jellyfin_config:/config
+    - jellyfin_cache:/cache
+    - /srv/media/anime:/data/anime:ro
+    - /srv/media/movies:/data/movies:ro
+```
+
+Declare `jellyfin_config:` and `jellyfin_cache:` under the top-level `volumes:`.
 
 In BakaSub (**Settings → Integrations → Jellyfin**):
 
@@ -199,57 +223,31 @@ In BakaSub (**Settings → Integrations → Jellyfin**):
    | `/media/anime`  | `/data/anime`  |
    | `/media/movies` | `/data/movies` |
 
-If both containers mount the host directories under the exact same container paths (for example, both mounting `/srv/media:/media`), leave **Path mapping** empty. BakaSub sends requests to the configured Jellyfin URL only while **Enable Jellyfin** is turned on.
+BakaSub sends requests to the configured Jellyfin URL only while **Enable Jellyfin** is turned on.
 
 ---
 
 ## Bazarr with different volume paths
 
-When BakaSub and Bazarr run in the same `docker compose` stack, they share a Docker network and reach each other by service name (`http://bazarr:6767`). If the containers mount your media folders under different paths, configure **Path mapping** in BakaSub so it can match Bazarr's series and movie paths to the files BakaSub writes.
+Add Bazarr:
 
 ```yaml
-services:
-  bakasub:
-    image: ghcr.io/lsilvatti/bakasub:latest
-    container_name: bakasub
-    restart: unless-stopped
-    init: true
-    read_only: true
-    tmpfs:
-      - /tmp
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    ports:
-      - '127.0.0.1:6565:6565'
-    volumes:
-      - bakasub_data:/data
-      - bakasub_config:/config
-      # Writable: BakaSub writes subtitles next to each video and replaces the MKV when muxing
-      - /srv/media/anime:/media/anime
-      - /srv/media/movies:/media/movies
-
-  bazarr:
-    image: lscr.io/linuxserver/bazarr:latest
-    container_name: bazarr
-    restart: unless-stopped
-    environment:
-      - PUID=1000
-      - PGID=1000
-    ports:
-      - '127.0.0.1:6767:6767'
-    volumes:
-      - bazarr_config:/config
-      # Same host folders mounted under /data instead of /media
-      - /srv/media/anime:/data/anime
-      - /srv/media/movies:/data/movies
-
-volumes:
-  bakasub_data:
-  bakasub_config:
-  bazarr_config:
+bazarr:
+  image: lscr.io/linuxserver/bazarr:latest
+  container_name: bazarr
+  restart: unless-stopped
+  environment:
+    - PUID=1000
+    - PGID=1000
+  ports:
+    - '127.0.0.1:6767:6767'
+  volumes:
+    - bazarr_config:/config
+    - /srv/media/anime:/data/anime
+    - /srv/media/movies:/data/movies
 ```
+
+Declare `bazarr_config:` under the top-level `volumes:`.
 
 In BakaSub (**Settings → Integrations → Bazarr**):
 
@@ -263,85 +261,43 @@ In BakaSub (**Settings → Integrations → Bazarr**):
    | `/data/anime`  | `/media/anime`  |
    | `/data/movies` | `/media/movies` |
 
-If both containers mount the host directories under the exact same paths (for example, both mounting `/srv/media:/media`), leave **Path mapping** empty.
-
 BakaSub only asks Bazarr to scan the disk for the affected series or movie—it never asks Bazarr to search for or download subtitles. If **Use Embedded Subtitles** is turned off in Bazarr (**Settings → Subtitles**), Bazarr cannot see subtitles that BakaSub only embeds inside MKV files and may download another subtitle; either turn that option on in Bazarr or write a subtitle file next to the video as well.
 
 ---
 
 ## Sonarr, Radarr, and Jellyfin with different volume paths
 
-When BakaSub, Sonarr, Radarr, and Jellyfin run in the same `docker compose` stack, they share a Docker network and reach each other by service name (`http://sonarr:8989`, `http://radarr:7878`, `http://jellyfin:8096`). If the containers mount your media folders at different paths, pay attention to each integration's mapping direction: **Sonarr and Radarr map `In Sonarr/Radarr → In BakaSub`**, while **Jellyfin maps `In BakaSub → In Jellyfin`**.
+Sonarr and Radarr map `In Sonarr/Radarr → In BakaSub`, while Jellyfin maps `In BakaSub → In Jellyfin`. Add Sonarr and Radarr next to the Jellyfin service from above (mount `/srv/media/tv:/data/tv:ro` in Jellyfin too):
 
 ```yaml
-services:
-  bakasub:
-    image: ghcr.io/lsilvatti/bakasub:latest
-    container_name: bakasub
-    restart: unless-stopped
-    init: true
-    read_only: true
-    tmpfs:
-      - /tmp
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    ports:
-      - '127.0.0.1:6565:6565'
-    volumes:
-      - bakasub_data:/data
-      - bakasub_config:/config
-      # Writable: BakaSub writes subtitles next to each video and replaces the MKV when muxing
-      - /srv/media/tv:/media/tv
-      - /srv/media/movies:/media/movies
+sonarr:
+  image: lscr.io/linuxserver/sonarr:latest
+  container_name: sonarr
+  restart: unless-stopped
+  environment:
+    - PUID=1000
+    - PGID=1000
+  ports:
+    - '127.0.0.1:8989:8989'
+  volumes:
+    - sonarr_config:/config
+    - /srv/media/tv:/data/tv
 
-  sonarr:
-    image: lscr.io/linuxserver/sonarr:latest
-    container_name: sonarr
-    restart: unless-stopped
-    environment:
-      - PUID=1000
-      - PGID=1000
-    ports:
-      - '127.0.0.1:8989:8989'
-    volumes:
-      - sonarr_config:/config
-      - /srv/media/tv:/data/tv
-
-  radarr:
-    image: lscr.io/linuxserver/radarr:latest
-    container_name: radarr
-    restart: unless-stopped
-    environment:
-      - PUID=1000
-      - PGID=1000
-    ports:
-      - '127.0.0.1:7878:7878'
-    volumes:
-      - radarr_config:/config
-      - /srv/media/movies:/data/movies
-
-  jellyfin:
-    image: jellyfin/jellyfin:latest
-    container_name: jellyfin
-    restart: unless-stopped
-    ports:
-      - '127.0.0.1:8096:8096'
-    volumes:
-      - jellyfin_config:/config
-      - jellyfin_cache:/cache
-      - /srv/media/tv:/data/tv:ro
-      - /srv/media/movies:/data/movies:ro
-
-volumes:
-  bakasub_data:
-  bakasub_config:
-  sonarr_config:
-  radarr_config:
-  jellyfin_config:
-  jellyfin_cache:
+radarr:
+  image: lscr.io/linuxserver/radarr:latest
+  container_name: radarr
+  restart: unless-stopped
+  environment:
+    - PUID=1000
+    - PGID=1000
+  ports:
+    - '127.0.0.1:7878:7878'
+  volumes:
+    - radarr_config:/config
+    - /srv/media/movies:/data/movies
 ```
+
+Declare `sonarr_config:` and `radarr_config:` under the top-level `volumes:`.
 
 In BakaSub (**Settings → Integrations**):
 
@@ -364,7 +320,7 @@ In BakaSub (**Settings → Integrations**):
    | `/media/tv`     | `/data/tv`     |
    | `/media/movies` | `/data/movies` |
 
-If all containers mount the host folders under the exact same paths (for example, `/srv/media:/media`), leave **Path mapping** empty on every tab. Posters and backdrops displayed in **Library → Series** and **Movies** are fetched and cached by BakaSub's backend, so API keys and internal service URLs never reach the browser.
+Posters and backdrops displayed in **Library → Series** and **Movies** are fetched and cached by BakaSub's backend, so API keys and internal service URLs never reach the browser.
 
 ---
 
@@ -405,6 +361,6 @@ docker run --rm \
 docker compose start bakasub
 ```
 
-> **Back up your master key too:** `/config/master_key`. Store it apart from the `/data` archive (in a password manager or encrypted backup). Without the matching master key, the encrypted vault (`openrouter.apiKey`, `tmdb.credential`, `opensubtitles.apiKey`, `server.apiKey`, `integrations.jellyfin.apiKey`, `integrations.bazarr.apiKey`, `integrations.sonarr.apiKey`, `integrations.radarr.apiKey`) resets on boot and keys must be re-entered. Back up `/config/auth.json` with it to keep the sign-in.
+> **Back up your master key too:** `/config/master_key`. Store it apart from the `/data` archive (in a password manager or encrypted backup). Without the matching master key, the saved API keys (OpenRouter, TMDB, OpenSubtitles, the dashboard key and the integration keys) are lost on boot and must be entered again. Back up `/config/auth.json` with it to keep the sign-in.
 
 To restore, stop the container, extract the archive into `/data` (preserving `1000:1000` ownership), restore the same master key into `/config`, and start the container again.
