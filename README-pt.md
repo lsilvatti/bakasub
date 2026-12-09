@@ -4,7 +4,7 @@
 
 🇬🇧 [English](./README.md) · 🇧🇷 **Português**
 
-**Extraia, traduza com IA e faça o mux das legendas dos seus vídeos `.mkv` e `.mp4`**, num app desktop ou em contêiner Docker, no seu próprio hardware.
+**Extraia, traduza com IA e faça o mux das legendas dos seus vídeos `.mkv` e `.mp4`**, num app desktop ou em contêiner Docker, no seu computador ou servidor.
 
 Windows x64, Linux x64 e Docker (`linux/amd64`) · [GPL-3.0](./LICENSE) · [Site](https://bakasub.silvatti.com.br/pt/)
 
@@ -15,16 +15,16 @@ Windows x64, Linux x64 e Docker (`linux/amd64`) · [GPL-3.0](./LICENSE) · [Site
 ## O que faz
 
 - **Traduz** `.srt`, `.ass`, `.ssa` e `.vtt` com qualquer modelo do [OpenRouter](https://openrouter.ai). Só o texto vai ao modelo: timestamps, estilos e tags voltam exatamente onde estavam.
-- **Cuida de todo o fluxo do vídeo**: extrai uma faixa de legenda, traduz e faz o mux no vídeo (ou só salva o arquivo de legenda). Use cada etapa separada ou rode tudo de uma vez. MP4 vale como origem; o vídeo gravado é sempre MKV, e [parte da formatação das legendas se perde](./docs/user-guide.md#mp4-videos).
+- **Cuida de todo o fluxo do vídeo**: extrai uma faixa de legenda, traduz e faz o mux no vídeo (ou só salva o arquivo de legenda). Use cada etapa separada ou rode tudo de uma vez. Aceita MP4 como entrada; o vídeo gravado é sempre MKV, e [parte da formatação das legendas se perde](./docs/user-guide.md#mp4-videos).
 - **Limpa SRT e WebVTT antes de traduzir** (opcional): remove trechos para surdos, tags de estilo e emojis, que ficam fora do resultado.
 - **Mostra o custo antes de você pagar**: contagem de tokens e estimativa de preço com os preços atuais do OpenRouter, mais a lista do que _não_ será traduzido.
 - **Lembra o que já traduziu**: um cache local deixa o reprocessamento de um arquivo quase de graça.
-- **Funciona quando o vídeo não tem legenda**: use um arquivo de legenda seu ou busque no [OpenSubtitles](https://www.opensubtitles.com/) pelo app, e traduza como qualquer outra.
+- **Funciona quando o vídeo não tem legenda**: use um arquivo de legenda seu ou busque no [OpenSubtitles](https://www.opensubtitles.com/) pelo app e traduza como qualquer legenda.
 - **Sabe o que você está assistindo**: lê o nome do arquivo e pode buscar sinopse e dados do episódio no TMDB para melhorar a tradução.
 - **Mantém seus termos consistentes** com presets (Filme, Série, Anime, Documentário ou os seus) e um glossário para nomes, honoríficos e jargões.
 - **Trabalha em lote**: traduza, extraia ou faça o mux de uma pasta ou temporada inteira de uma vez.
-- **Atualiza o Jellyfin e o Bazarr** (modo Docker / servidor, opcional): avisa o Jellyfin para reescanear legendas e MKVs gravados e pede ao Bazarr um escaneamento em disco da série ou do filme afetado após cada tarefa (sem nunca buscar nem baixar legendas), com mapeamento de caminhos para Docker ou bibliotecas remotas.
-- **Integra com suas bibliotecas do Sonarr e do Radarr** (modo Docker / servidor, opcional): adiciona **Séries** e **Filmes** em **Biblioteca** com cobertura de legendas no idioma-alvo, filtro para o que está sem legenda, abertura direta do tradutor por episódio, filme ou legenda existente e reescaneamento automático após cada tarefa.
+- **Atualiza o Jellyfin e o Bazarr** (modo Docker / servidor, opcional): após cada tarefa, o Jellyfin reescaneia os arquivos novos e o Bazarr reescaneia o disco. Nenhum dos dois busca nem baixa legendas.
+- **Navega pelas suas bibliotecas do Sonarr e do Radarr** (modo Docker / servidor, opcional): veja quais títulos estão sem legenda no seu idioma e traduza com um clique.
 - Interface em inglês e português do Brasil. Sem conta, sem telemetria; sua chave e seus vídeos ficam no seu computador.
 
 ## Instalação
@@ -41,13 +41,7 @@ Você pode conferir o download com o `SHA256SUMS.txt` da mesma versão.
 
 ### Docker e modo servidor
 
-O BakaSub também roda em modo servidor sem Electron via [`src/server/`](./src/server/) (Fastify HTTP + SSE servindo a mesma interface web) e é publicado como imagem `linux/amd64` com `ffmpeg` e `mkvtoolnix` já instalados (ele nunca os baixa):
-
-- **Volumes:** monte `/data` em **disco local** (nunca NFS/SMB, pois o modo WAL do SQLite exige travamento POSIX), `/config` como volume separado e suas pastas de mídia (por exemplo `/media`), com permissão de escrita, já que as saídas ficam ao lado de cada vídeo: toda pasta montada aparece na interface web com o mesmo caminho.
-- **Nenhuma variável obrigatória:** na primeira inicialização o servidor gera a chave mestra do cofre em `/config/master_key` (faça backup). No primeiro acesso a interface web pede o código de configuração de uso único impresso no log do contêiner (`docker logs bakasub`) e pergunta como entrar: usuário e senha (opcionalmente sem pedir na rede local) ou sem login. A escolha fica em `/config/auth.json` e pode ser mudada em **Configurações → Chaves**.
-- **Protegido por padrão:** o compose de exemplo publica a porta só em `127.0.0.1` (para acesso remoto, use um proxy reverso com HTTPS e defina `BAKASUB_TRUST_PROXY`) e roda somente leitura, sem capabilities e com `no-new-privileges`.
-- **Autenticação e API:** a interface web usa um cookie de sessão `HttpOnly` (`bakasub_session`), enquanto `/api/v1/{health,stats,jobs}` aceita uma chave de leitura `bsk_…` gerada em **Configurações → Chaves** (para painéis como o `customapi` do [Homepage](https://gethomepage.dev)). Detalhes em [`docs/docker.md`](./docs/docker.md), [`docs/server.md`](./docs/server.md) e [`docs/api.md`](./docs/api.md).
-- **A partir do código-fonte:** `npm run build:web && npm run build:server`, depois `npm run start:server -- --root ./local` (`./local/{data,config,media,output}`).
+A imagem roda o mesmo app sem janela, com interface web. Monte `/data` e `/config` em volumes separados no disco local (não em NFS/SMB) e suas pastas de mídia, com permissão de escrita. Inicie, abra a interface web e informe o código de configuração de `docker logs bakasub`. Volumes, permissões, acesso remoto e a integração com o Homepage estão no [guia do Docker](./docs/docker.md). O funcionamento do servidor está em [`docs/server.md`](./docs/server.md) e a API dos painéis em [`docs/api.md`](./docs/api.md).
 
 ## Primeiros passos
 
@@ -58,7 +52,7 @@ Você precisa de uma **chave de API do OpenRouter**: crie uma em [openrouter.ai/
 3. Opcionalmente, adicione uma chave grátis do [TMDB](https://www.themoviedb.org/settings/api) para a IA receber a sinopse como contexto.
 4. Vá em **Traduzir**, solte um vídeo ou uma legenda, escolha um preset, revise o custo e confirme.
 
-Progresso, custo e resultados ficam na **Fila**. O passo a passo completo está no [guia do usuário](./docs/user-guide.md) (em inglês).
+Progresso, custo e resultados ficam na **Fila**. O passo a passo completo está no [guia do usuário](./docs/user-guide.md).
 
 ## Modelos recomendados
 
@@ -70,7 +64,7 @@ Qualquer modelo do OpenRouter funciona. O app recomenda três, testados no próp
 | GPT-5.6 Luna          | US$ 0,0126 | 18 s  | 20/20                  |
 | Gemini 3.1 Flash Lite | US$ 0,0188 | 14 s  | 19/20                  |
 
-Nenhum deixou fala em inglês nem pôs fala fora do lugar. Outros nove modelos ficaram de fora; o [guia do usuário](./docs/user-guide.md#recommended-models) (em inglês) explica o teste e os motivos.
+Nenhum deixou fala em inglês nem pôs fala fora do lugar. Outros nove modelos ficaram de fora; o [guia do usuário](./docs/user-guide.md#recommended-models) explica o teste e os motivos.
 
 ## Bom saber
 
@@ -82,18 +76,18 @@ Nenhum deixou fala em inglês nem pôs fala fora do lugar. Outros nove modelos f
   | Linux   | `~/.config/bakasub` | `~/.config/bakasub-dev` |
   | Windows | `%APPDATA%\bakasub` | `%APPDATA%\bakasub-dev` |
 
-  Banco, logs, ferramentas baixadas e cache ficam todos dentro dela. `BAKASUB_USER_DATA=<dir>` troca a pasta (testes, scripts). Detalhes em [Development](./docs/development.md#dev-data-folder) (em inglês).
+  Banco, logs, ferramentas baixadas e cache ficam todos dentro dela. `BAKASUB_USER_DATA=<dir>` troca a pasta (testes, scripts). Detalhes em [Desenvolvimento](./docs/development.md#dev-data-folder).
 
 - **Não suportado**: legendas em imagem (PGS, VobSub, DVB) e macOS.
 - **Limitações conhecidas**: não há tela geral do lote depois de sair da página que o criou (as tarefas aparecem uma a uma na Fila); não há ajuste manual de codificação, então um arquivo mal detectado deve ser salvo de novo como UTF-8.
 
 ## Documentação
 
-A documentação detalhada está em inglês.
+A documentação está em inglês.
 
-- **Usando o app**: [Guia do usuário](./docs/user-guide.md) · [Reportar um problema](./docs/reporting-issues.md)
+- **Usando o app**: [Guia do usuário](./docs/user-guide.md) · [Docker](./docs/docker.md) · [API somente leitura](./docs/api.md) · [Reportar um problema](./docs/reporting-issues.md)
 - **Contribuindo**: [CONTRIBUTING.md](./CONTRIBUTING.md) · [Desenvolvimento](./docs/development.md) · [Arquitetura](./docs/architecture.md)
-- **Internos**: [IPC](./docs/ipc.md) · [Docker](./docs/docker.md) · [Servidor headless](./docs/server.md) · [API read-only](./docs/api.md) · [Sidecars](./docs/sidecars.md) · [Banco de dados](./docs/database.md) · [Parsing de legendas](./docs/parsing.md) · [Cache de tradução](./docs/job-memory.md) · [Tradução LLM](./docs/llm.md) · [Jobs](./docs/jobs.md) · [Preflight](./docs/preflight.md) · [Limites e retries](./docs/rate-limits.md) · [Presets](./docs/presets.md) · [Contexto de mídia](./docs/media-context.md) · [Legendas externas](./docs/subtitle-sources.md) · [Integrações](./docs/integrations.md) · [Logging](./docs/logging.md) · [Renderer](./docs/renderer.md) · [Tokens de marca](./docs/brand-tokens.md) · [Diretrizes de interface e redação](./docs/ui-guidelines.md) · [Site](./docs/site.md) · [Build e release](./docs/release.md)
+- **Internos**: [IPC](./docs/ipc.md) · [Servidor headless](./docs/server.md) · [Sidecars (ffmpeg e mkvtoolnix)](./docs/sidecars.md) · [Banco de dados](./docs/database.md) · [Leitura de legendas](./docs/parsing.md) · [Cache de tradução](./docs/job-memory.md) · [Tradução com IA](./docs/llm.md) · [Tarefas](./docs/jobs.md) · [Estimativa de custo](./docs/preflight.md) · [Limites e novas tentativas](./docs/rate-limits.md) · [Presets](./docs/presets.md) · [Contexto da obra](./docs/media-context.md) · [Legendas externas](./docs/subtitle-sources.md) · [Integrações](./docs/integrations.md) · [Logs](./docs/logging.md) · [Notificações](./docs/notifications.md) · [Interface](./docs/renderer.md) · [Tokens de marca](./docs/brand-tokens.md) · [Diretrizes de interface e redação](./docs/ui-guidelines.md) · [Site](./docs/site.md) · [Build e release](./docs/release.md)
 
 ## Suporte e contribuição
 
