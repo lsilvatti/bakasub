@@ -130,6 +130,8 @@ Four built-in presets (**Movie, Series, Anime, Documentary**) are read-only: the
 - a **glossary**: source term, optional translation and optional rule, sent to the AI as rules it must follow. Useful to keep honorifics (`-san`, `-sensei`), names and jargon. After a translation, the result lists recurring terms that were translated in different ways, so you can save the translation you choose to the preset;
 - **Export** on each preset, and **Import**, as JSON (with rename or skip when a name is taken).
 
+Changes you have not saved stay in the editor when you open another preset or another screen, and a dot marks that preset in the list. **Save preset** keeps them; **Discard changes** goes back to the saved version. Closing the app drops them.
+
 A preset in use by a queued or running job cannot be deleted.
 
 ## Recommended models

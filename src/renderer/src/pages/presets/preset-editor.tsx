@@ -26,10 +26,12 @@ import {
   validateDraft,
   type PresetDraft
 } from './preset-draft'
+import { NEW_PRESET, usePresetDrafts } from './preset-drafts'
 
 /**
  * Edit a custom preset (or create one when `preset` is null); a built-in is a read-only summary
- * with "Duplicate to edit". The parent remounts it per preset (`key`), so the draft starts fresh.
+ * with "Duplicate to edit". Unsaved edits live in `usePresetDrafts`, so they survive switching
+ * presets or screens until saved, discarded or deleted.
  */
 export function PresetEditor({
   preset,
@@ -54,19 +56,24 @@ export function PresetEditor({
         temperature: formatDecimal(parseDecimal(emptyDraft.temperature), i18n.language),
         mediaType: t('mediaTypes.series')
       }
-  const [draft, setDraft] = useState<PresetDraft>(initial)
+  const draftKey = preset?.id ?? NEW_PRESET
+  const { drafts, put } = usePresetDrafts()
+  const draft = drafts[draftKey] ?? initial
+  // Back to the saved values = no draft, so the list marker goes away too.
+  const setDraft = (next: PresetDraft): void =>
+    put(draftKey, JSON.stringify(next) === JSON.stringify(initial) ? null : next)
+  const dirty = draftKey in drafts
   const [touched, setTouched] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const save = useSavePreset()
   const duplicate = useDuplicatePreset()
   const remove = useDeletePreset()
   const errors = validateDraft(draft)
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initial)
   const show = (k: 'name' | 'mediaType' | 'temperature' | 'prompt'): string | undefined => {
     const code = touched ? errors[k] : undefined
     return code ? t(`presets.error.${code}`) : undefined
   }
-  const set = (patch: Partial<PresetDraft>): void => setDraft((d) => ({ ...d, ...patch }))
+  const set = (patch: Partial<PresetDraft>): void => setDraft({ ...draft, ...patch })
   const fail = (err: unknown): void => void toast.error(errorMessage(err))
 
   const duplicateIt = (): void => {
@@ -84,6 +91,7 @@ export function PresetEditor({
       { id: preset?.id ?? null, input: toInput(draft) },
       {
         onSuccess: (p) => {
+          put(draftKey, null)
           toast.success(t('presets.saved'))
           onSaved(p)
         },
@@ -216,8 +224,15 @@ export function PresetEditor({
         {dirty ? (
           <span className="mr-auto text-xs text-warning">{t('presets.unsaved')}</span>
         ) : null}
-        {dirty && preset ? (
-          <Button type="button" variant="ghost" onClick={() => setDraft(initial)}>
+        {dirty ? (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              put(draftKey, null)
+              setTouched(false)
+            }}
+          >
             {t('presets.discard')}
           </Button>
         ) : null}
@@ -243,6 +258,7 @@ export function PresetEditor({
                 preset &&
                 remove.mutate(preset.id, {
                   onSuccess: () => {
+                    put(draftKey, null)
                     setConfirmDelete(false)
                     onDeleted()
                   },
