@@ -111,6 +111,127 @@ describe('OpenSubtitlesSession', () => {
     expect(await broken.session.run(async (a) => a ?? 'anonymous')).toBe('anonymous')
   })
 
+  describe('optionalAuth: the saved account is optional for the call', () => {
+    it.each([
+      ['a rejected password', () => authError(), 'OPENSUBTITLES_AUTH'],
+      [
+        'a 503',
+        () => new AppError('OPENSUBTITLES_UNAVAILABLE', 'down'),
+        'OPENSUBTITLES_UNAVAILABLE'
+      ],
+      ['no network', () => new AppError('NETWORK', 'offline'), 'NETWORK']
+    ])(
+      '/login fails with %s: the call runs anonymously and the error is reported',
+      async (_, error, code) => {
+        const { session, login } = setup(CREDS)
+        login.mockRejectedValueOnce(error())
+        const failures: string[] = []
+        const out = await session.run(async (a) => a?.token ?? 'anonymous', {
+          optionalAuth: (e) => failures.push(e.code)
+        })
+        expect(out).toBe('anonymous')
+        expect(failures).toEqual([code])
+      }
+    )
+
+    it('without optionalAuth a failed /login still fails the call', async () => {
+      const { session, login } = setup(CREDS)
+      login.mockRejectedValueOnce(new AppError('OPENSUBTITLES_UNAVAILABLE', 'down'))
+      const call = vi.fn(async () => 'never')
+      await expect(session.run(call)).rejects.toMatchObject({ code: 'OPENSUBTITLES_UNAVAILABLE' })
+      expect(call).not.toHaveBeenCalled()
+    })
+
+    it('a missing key, a cancellation or an unexpected error never fall back', async () => {
+      for (const err of [
+        new AppError('OPENSUBTITLES_KEY_MISSING', 'no key'),
+        new AppError('CANCELLED', 'stop'),
+        new TypeError('bug')
+      ]) {
+        const { session, login } = setup(CREDS)
+        login.mockRejectedValueOnce(err)
+        const onFail = vi.fn()
+        const call = vi.fn(async () => 'never')
+        await expect(session.run(call, { optionalAuth: onFail })).rejects.toBe(err)
+        expect(call).not.toHaveBeenCalled()
+        expect(onFail).not.toHaveBeenCalled()
+      }
+    })
+
+    it('a token rejected mid-call whose re-login fails also falls back to anonymous', async () => {
+      const { session, login } = setup(CREDS)
+      await session.run(async () => undefined)
+      login.mockRejectedValueOnce(authError())
+      const seen: (string | undefined)[] = []
+      const failures: string[] = []
+      const out = await session.run(
+        async (a) => {
+          seen.push(a?.token)
+          if (a) throw authError()
+          return 'anonymous'
+        },
+        { optionalAuth: (e) => failures.push(e.code) }
+      )
+      expect(out).toBe('anonymous')
+      expect(seen).toEqual(['token-1', undefined])
+      expect(failures).toEqual(['OPENSUBTITLES_AUTH'])
+    })
+  })
+
+  describe('shared re-login and caller signals', () => {
+    function deferred<T>(): { promise: Promise<T>; resolve: (v: T) => void } {
+      let resolve!: (v: T) => void
+      const promise = new Promise<T>((r) => (resolve = r))
+      return { promise, resolve }
+    }
+
+    it('aborting the first caller does not cancel the re-login the others wait on', async () => {
+      const { session, login } = setup(CREDS)
+      const gate = deferred<OpenSubtitlesAuth>()
+      let loginSignal: AbortSignal | undefined
+      login.mockImplementationOnce((_u: string, _p: string, s?: AbortSignal) => {
+        loginSignal = s
+        return gate.promise
+      })
+      const first = new AbortController()
+      const a = session.run(async (t) => t?.token, { signal: first.signal })
+      const b = session.run(async (t) => t?.token, { signal: new AbortController().signal })
+      await vi.waitFor(() => expect(login).toHaveBeenCalledTimes(1))
+      first.abort()
+      await expect(a).rejects.toMatchObject({ code: 'CANCELLED' })
+      expect(loginSignal).toBeDefined()
+      expect(loginSignal).not.toBe(first.signal)
+      expect(loginSignal!.aborted).toBe(false)
+      gate.resolve({ token: 'shared' })
+      expect(await b).toBe('shared')
+      expect(login).toHaveBeenCalledTimes(1)
+    })
+
+    it('the /login is aborted only when every waiting caller gave up', async () => {
+      const { session, login } = setup(CREDS)
+      let loginSignal!: AbortSignal
+      login.mockImplementationOnce(
+        (_u: string, _p: string, s: AbortSignal) =>
+          new Promise<OpenSubtitlesAuth>((_, reject) => {
+            loginSignal = s
+            s.addEventListener('abort', () => reject(new AppError('CANCELLED', 'aborted')))
+          })
+      )
+      const one = new AbortController()
+      const two = new AbortController()
+      const a = session.run(async (t) => t?.token, { signal: one.signal })
+      const b = session.run(async (t) => t?.token, { signal: two.signal })
+      await vi.waitFor(() => expect(loginSignal).toBeDefined())
+      one.abort()
+      expect(loginSignal.aborted).toBe(false)
+      two.abort()
+      expect(loginSignal.aborted).toBe(true)
+      await expect(a).rejects.toMatchObject({ code: 'CANCELLED' })
+      await expect(b).rejects.toMatchObject({ code: 'CANCELLED' })
+      expect(await session.run(async (t) => t?.token)).toBe('token-1')
+    })
+  })
+
   describe('logout during an in-flight login', () => {
     function deferred<T>(): { promise: Promise<T>; resolve: (v: T) => void } {
       let resolve!: (v: T) => void

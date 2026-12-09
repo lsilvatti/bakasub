@@ -166,6 +166,28 @@ export function jobMemoryMode(spec: unknown): JobMemoryMode | undefined {
   return s.memory === 'skip' ? 'skip' : 'use'
 }
 
+/**
+ * Arquivos que um spec persistido lê do disco: a origem, a legenda externa do pipeline e as
+ * legendas de um mux. Lê o JSON cru com cuidado (specs antigos ou corrompidos dão `[]`).
+ */
+export function specInputPaths(spec: unknown): string[] {
+  const s = spec as {
+    source?: unknown
+    externalSubtitle?: { path?: unknown } | null
+    subtitles?: unknown
+  } | null
+  if (!s || typeof s !== 'object') return []
+  const out: string[] = []
+  const add = (p: unknown): void => {
+    if (typeof p === 'string' && p) out.push(p)
+  }
+  add(s.source)
+  add(s.externalSubtitle?.path)
+  if (Array.isArray(s.subtitles))
+    for (const sub of s.subtitles) add((sub as { path?: unknown } | null)?.path)
+  return out
+}
+
 export const jobMemoryModeSchema = z.enum(['use', 'skip']) satisfies z.ZodType<JobMemoryMode>
 
 const path = z.string().min(1).max(4096)

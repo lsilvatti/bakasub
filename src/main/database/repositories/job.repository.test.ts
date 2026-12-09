@@ -154,4 +154,22 @@ describe('JobRepository: lotes', () => {
     ])
     expect(await repo.awaitingPreflights([])).toEqual([])
   })
+
+  it('specsByStatus devolve só o spec dos status pedidos', async () => {
+    await repo.insert(job('a'))
+    await repo.insert({
+      ...job('b'),
+      status: 'failed',
+      spec: { kind: 'translate', source: '/b.srt' }
+    })
+    await repo.insert({ ...job('c'), status: 'completed' })
+    expect(await repo.specsByStatus(['queued', 'failed'])).toEqual(
+      expect.arrayContaining([
+        { kind: 'translate', source: '/a.srt' },
+        { kind: 'translate', source: '/b.srt' }
+      ])
+    )
+    expect(await repo.specsByStatus(['queued', 'failed'])).toHaveLength(2)
+    expect(await repo.specsByStatus([])).toEqual([])
+  })
 })

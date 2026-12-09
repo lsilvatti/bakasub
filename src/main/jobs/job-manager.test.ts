@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   JobCreateRequest,
   JobProgressEvent,
+  JobStatus,
   PreflightEstimate
 } from '../../shared/ipc-contract'
 import { testPresetSource } from '../presets/test-presets'
@@ -276,6 +277,42 @@ describe('JobManager', () => {
     // O que roda (job-1) não é tocado.
     expect((await manager.get('job-1')).status).toBe('running')
     expect(await manager.clearFinished()).toEqual([])
+  })
+
+  it('inputsInUse: entradas de todo job que ainda pode rodar (retry incluído), não dos concluídos', async () => {
+    const insert = (id: string, status: JobStatus, spec: unknown): Promise<unknown> =>
+      repo.insert({ id, kind: 'pipeline', spec, status })
+    await insert('q', 'queued', {
+      kind: 'pipeline',
+      source: '/v/q.mkv',
+      externalSubtitle: { path: '/c/1.srt' }
+    })
+    await insert('f', 'failed', {
+      kind: 'pipeline',
+      source: '/v/f.mkv',
+      externalSubtitle: { path: '/c/2.srt' }
+    })
+    await insert('i', 'interrupted', { kind: 'translate', source: '/c/3.srt' })
+    await insert('x', 'cancelled', {
+      kind: 'mux',
+      source: '/v/x.mkv',
+      subtitles: [{ path: '/c/4.srt' }]
+    })
+    await insert('d', 'completed', {
+      kind: 'pipeline',
+      source: '/v/d.mkv',
+      externalSubtitle: { path: '/c/5.srt' }
+    })
+    await insert('w', 'completed-with-warnings', { kind: 'translate', source: '/c/6.srt' })
+    expect([...(await manager.inputsInUse())].sort()).toEqual([
+      '/c/1.srt',
+      '/c/2.srt',
+      '/c/3.srt',
+      '/c/4.srt',
+      '/v/f.mkv',
+      '/v/q.mkv',
+      '/v/x.mkv'
+    ])
   })
 
   it('clearFinished apaga os lotes que ficaram sem jobs', async () => {

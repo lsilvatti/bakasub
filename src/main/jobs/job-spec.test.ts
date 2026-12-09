@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { TEST_PRESET, testPresetSource } from '../presets/test-presets'
 import { AppError } from '../errors'
 import type { JobCreateRequest } from '../../shared/ipc-contract'
-import { jobMemoryMode, resolveJobSpec } from './job-spec'
+import { jobMemoryMode, resolveJobSpec, specInputPaths } from './job-spec'
 
 let dir: string
 const presets = testPresetSource()
@@ -509,5 +509,25 @@ describe('resolveJobSpec: pipeline with an external subtitle', () => {
     await expect(
       resolveJobSpec({ ...base, source, subtitle: { path: join(dir, 'nope.srt') } }, presets)
     ).rejects.toMatchObject({ code: 'INVALID_PATH', message: 'not-found' })
+  })
+})
+
+describe('specInputPaths', () => {
+  it('source, external subtitle and mux subtitles; tolerant of old or broken specs', () => {
+    expect(
+      specInputPaths({ kind: 'pipeline', source: '/v.mkv', externalSubtitle: { path: '/c/1.srt' } })
+    ).toEqual(['/v.mkv', '/c/1.srt'])
+    expect(
+      specInputPaths({ kind: 'mux', source: '/v.mkv', subtitles: [{ path: '/a.srt' }, null, {}] })
+    ).toEqual(['/v.mkv', '/a.srt'])
+    expect(specInputPaths({ kind: 'pipeline', source: '/v.mkv', trackId: 2 })).toEqual(['/v.mkv'])
+    for (const broken of [
+      null,
+      'x',
+      42,
+      {},
+      { source: 7, externalSubtitle: null, subtitles: 'no' }
+    ])
+      expect(specInputPaths(broken)).toEqual([])
   })
 })

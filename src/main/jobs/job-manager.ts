@@ -22,6 +22,7 @@ import { StepFailure } from './job-runner'
 import {
   jobMemoryMode,
   resolveJobSpec,
+  specInputPaths,
   type JobSpec,
   type PresetSource,
   type MediaLookupSource
@@ -41,6 +42,15 @@ const TERMINAL: ReadonlySet<JobStatus> = new Set([
 const FINISHED: readonly JobStatus[] = ['completed', 'completed-with-warnings', 'cancelled']
 const RETRYABLE: ReadonlySet<JobStatus> = new Set(['failed', 'cancelled', 'interrupted'])
 const COMPLETED: ReadonlySet<JobStatus> = new Set(['completed', 'completed-with-warnings'])
+/** Ainda podem ler as suas entradas: na fila, rodando, aguardando ou à espera de um retry. */
+const MAY_RUN: readonly JobStatus[] = [
+  'queued',
+  'running',
+  'awaiting-confirmation',
+  'failed',
+  'cancelled',
+  'interrupted'
+]
 const PROGRESS_THROTTLE_MS = 250
 const WORKDIR_RETENTION_MS = 7 * 86_400_000
 
@@ -585,6 +595,15 @@ export class JobManager {
   /** Há job executando (o prune do Job Memory é recusado). */
   isBusy(): boolean {
     return this.running.size > 0
+  }
+
+  /**
+   * Arquivos de entrada (caminhos reais, como o spec congela) de todo job que ainda pode rodar,
+   * retry incluído. Quem limpa um cache de entradas (`cache/opensubtitles`) não apaga estes.
+   */
+  async inputsInUse(): Promise<Set<string>> {
+    const specs = await this.deps.repo.specsByStatus(MAY_RUN)
+    return new Set(specs.flatMap(specInputPaths))
   }
 
   async isPresetInUse(presetId: string): Promise<boolean> {

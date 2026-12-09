@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { logger } from '../logging/logger'
 import type { SecretVault } from '../settings/secret-vault'
 import { movieHash } from './movie-hash'
 import { OpenSubtitlesClient } from './opensubtitles-client'
@@ -35,7 +36,8 @@ export function createSubtitleSourceModule(o: {
     client,
     session,
     cacheDir: join(o.cacheDir, OPENSUBTITLES_CACHE_DIR),
-    hash: movieHash
+    hash: movieHash,
+    log: logger.app
   })
   return { client, session, service }
 }

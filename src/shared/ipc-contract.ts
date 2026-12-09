@@ -381,6 +381,12 @@ export interface SubtitleSearchResponse {
   query: string
   season?: number
   episode?: number
+  /**
+   * `ErrorCode` do `/login` quando a conta salva não entrou e a busca rodou anônima:
+   * `OPENSUBTITLES_AUTH` = usuário ou senha recusados (entrar de novo); outro código = falha
+   * passageira. Ausente = sem conta salva ou login aceito.
+   */
+  accountError?: string
   results: SubtitleSearchResult[]
 }
 

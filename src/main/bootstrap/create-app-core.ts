@@ -332,7 +332,11 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
       const maintenance = new PeriodicMaintenance({
         tasks: [
           { name: 'job garbage collection', run: () => jobModule.jobs.collectGarbage() },
-          { name: 'expired media cache', run: () => mediaContext.pruneCache() }
+          { name: 'expired media cache', run: () => mediaContext.pruneCache() },
+          {
+            name: 'opensubtitles cache',
+            run: async () => subtitleSources.service.pruneCache(await jobModule.jobs.inputsInUse())
+          }
         ],
         isBusy: () => jobModule.jobs.isBusy(),
         firstDelayMs: MAINTENANCE_FIRST_DELAY_MS,

@@ -1,9 +1,24 @@
-import { existsSync, mkdtempSync, readdirSync, realpathSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+  utimesSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AppError } from '../errors'
 import type { OpenSubtitlesAuth, OpenSubtitlesFile } from './opensubtitles-client'
-import { isAllowedDownloadLink, SubtitleSourceService } from './subtitle-source.service'
+import type { RunOptions } from './opensubtitles-session'
+import {
+  isAllowedDownloadLink,
+  SubtitleSourceService,
+  SUBTITLE_CACHE_LIMITS
+} from './subtitle-source.service'
 
 const SRT = '1\n00:00:01,000 --> 00:00:02,000\nHello there.\n'
 const LINK = 'https://www.opensubtitles.com/download/abc/file.srt'
@@ -36,6 +51,10 @@ function setup(o: {
   body?: string | Uint8Array
   status?: number
   route?: (url: string) => Response
+  run?: (call: (a?: OpenSubtitlesAuth) => Promise<unknown>, o?: RunOptions) => Promise<unknown>
+  searchImpl?: (p: { moviehash?: string }) => Promise<OpenSubtitlesFile[]>
+  requestDownloadImpl?: () => Promise<{ link: string; remaining?: number }>
+  now?: () => number
 }): {
   service: SubtitleSourceService
   search: ReturnType<typeof vi.fn>
@@ -43,10 +62,13 @@ function setup(o: {
   fetch: ReturnType<typeof vi.fn>
   cacheDir: string
 } {
-  const search = vi.fn(async (p: { moviehash?: string }) =>
-    p.moviehash ? (o.byHash ?? []) : (o.byQuery ?? [])
+  const search = vi.fn(
+    o.searchImpl ??
+      (async (p: { moviehash?: string }) => (p.moviehash ? (o.byHash ?? []) : (o.byQuery ?? [])))
   )
-  const requestDownload = vi.fn(async () => ({ link: o.link ?? LINK, remaining: 9 }))
+  const requestDownload = vi.fn(
+    o.requestDownloadImpl ?? (async () => ({ link: o.link ?? LINK, remaining: 9 }))
+  )
   const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async (url) =>
     o.route ? o.route(url) : new Response((o.body ?? SRT) as BodyInit, { status: o.status ?? 200 })
   )
@@ -55,9 +77,10 @@ function setup(o: {
     service: new SubtitleSourceService({
       client: { search, requestDownload } as never,
       session: {
-        run: (call: (a?: OpenSubtitlesAuth) => Promise<unknown>) => call(undefined)
+        run: o.run ?? ((call: (a?: OpenSubtitlesAuth) => Promise<unknown>) => call(undefined))
       } as never,
       cacheDir,
+      ...(o.now ? { now: o.now } : {}),
       hash: async () => (o.hash === undefined ? 'abcdef0123456789' : o.hash),
       fetch: fetch as unknown as typeof globalThis.fetch
     }),
@@ -140,6 +163,230 @@ describe('search', () => {
     ).rejects.toMatchObject({ code: 'INVALID_PATH', message: 'extension' })
     expect(search).not.toHaveBeenCalled()
   })
+})
+
+describe('search resilience', () => {
+  it('passes the caller signal to the session, both searches, as an optional-account call', async () => {
+    const seen: RunOptions[] = []
+    const { service } = setup({
+      run: (call, opts) => {
+        seen.push(opts!)
+        return call(undefined)
+      }
+    })
+    const ctl = new AbortController()
+    await service.search({ videoPath: video, languages: [] }, ctl.signal)
+    expect(seen).toHaveLength(2)
+    for (const opts of seen) {
+      expect(opts.signal).toBe(ctl.signal)
+      expect(opts.optionalAuth).toBeTypeOf('function')
+    }
+  })
+
+  it('a failed account login is reported once in the response, with its code', async () => {
+    const { service } = setup({
+      byQuery: [file(1)],
+      run: (call, opts) => {
+        opts?.optionalAuth?.(new AppError('OPENSUBTITLES_AUTH', 'password changed'))
+        return call(undefined)
+      }
+    })
+    const r = await service.search({ videoPath: video, languages: [] })
+    expect(r.accountError).toBe('OPENSUBTITLES_AUTH')
+    expect(r.results.map((x) => x.fileId)).toEqual([1])
+
+    const ok = setup({ byQuery: [file(1)] })
+    expect(await ok.service.search({ videoPath: video, languages: [] })).not.toHaveProperty(
+      'accountError'
+    )
+  })
+
+  it('a transient error on the hash search keeps the title results', async () => {
+    const { service } = setup({
+      searchImpl: async (p) =>
+        p.moviehash
+          ? Promise.reject(new AppError('OPENSUBTITLES_UNAVAILABLE', '503'))
+          : [file(2), file(3)]
+    })
+    const r = await service.search({ videoPath: video, languages: [] })
+    expect(r.results.map((x) => x.fileId)).toEqual([2, 3])
+  })
+
+  it('a failed title search keeps the hash results; with nothing by hash its error surfaces', async () => {
+    const hashOnly = setup({
+      searchImpl: async (p) =>
+        p.moviehash
+          ? [file(9, { hashMatch: true })]
+          : Promise.reject(new AppError('NETWORK', 'reset'))
+    })
+    const r = await hashOnly.service.search({ videoPath: video, languages: [] })
+    expect(r.results.map((x) => x.fileId)).toEqual([9])
+
+    const nothing = setup({
+      searchImpl: async (p) => (p.moviehash ? [] : Promise.reject(new AppError('NETWORK', 'reset')))
+    })
+    await expect(nothing.service.search({ videoPath: video, languages: [] })).rejects.toMatchObject(
+      { code: 'NETWORK' }
+    )
+
+    const both = setup({
+      searchImpl: async (p) =>
+        Promise.reject(new AppError(p.moviehash ? 'OPENSUBTITLES_UNAVAILABLE' : 'NETWORK', 'x'))
+    })
+    await expect(both.service.search({ videoPath: video, languages: [] })).rejects.toMatchObject({
+      code: 'NETWORK'
+    })
+  })
+
+  it('an aborted search fails with CANCELLED even when one side answered', async () => {
+    const ctl = new AbortController()
+    const { service } = setup({
+      searchImpl: async (p) => {
+        if (p.moviehash) return [file(1)]
+        ctl.abort()
+        throw new AppError('CANCELLED', 'stop')
+      }
+    })
+    await expect(
+      service.search({ videoPath: video, languages: [] }, ctl.signal)
+    ).rejects.toMatchObject({ code: 'CANCELLED' })
+  })
+})
+
+describe('concurrent downloads', () => {
+  function deferred<T>(): { promise: Promise<T>; resolve: (v: T) => void } {
+    let resolve!: (v: T) => void
+    const promise = new Promise<T>((r) => (resolve = r))
+    return { promise, resolve }
+  }
+
+  it('two simultaneous clicks spend one POST /download and leave one clean file', async () => {
+    const gate = deferred<{ link: string; remaining: number }>()
+    const { service, requestDownload, fetch, cacheDir } = setup({
+      requestDownloadImpl: () => gate.promise
+    })
+    const a = service.download(42)
+    const b = service.download(42)
+    await vi.waitFor(() => expect(requestDownload).toHaveBeenCalledTimes(1))
+    gate.resolve({ link: LINK, remaining: 4 })
+    const [ra, rb] = await Promise.all([a, b])
+    expect(ra).toEqual(rb)
+    expect(ra).toMatchObject({ cached: false, remaining: 4 })
+    expect(requestDownload).toHaveBeenCalledTimes(1)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(readdirSync(cacheDir)).toEqual(['42.srt'])
+  })
+
+  it('one caller giving up does not cancel the download for the other', async () => {
+    const gate = deferred<{ link: string; remaining: number }>()
+    let quotaSignal: AbortSignal | undefined
+    const { service, requestDownload, cacheDir } = setup({
+      requestDownloadImpl: () => gate.promise
+    })
+    requestDownload.mockImplementationOnce((_id: number, _a: unknown, s: AbortSignal) => {
+      quotaSignal = s
+      return gate.promise
+    })
+    const first = new AbortController()
+    const a = service.download(43, first.signal)
+    const b = service.download(43, new AbortController().signal)
+    await vi.waitFor(() => expect(quotaSignal).toBeDefined())
+    first.abort()
+    await expect(a).rejects.toMatchObject({ code: 'CANCELLED' })
+    expect(quotaSignal!.aborted).toBe(false)
+    gate.resolve({ link: LINK, remaining: 3 })
+    await expect(b).resolves.toMatchObject({ cached: false })
+    expect(readdirSync(cacheDir)).toEqual(['43.srt'])
+  })
+
+  it('the temporary file is never the shared fixed name another download could be writing', async () => {
+    const { service, cacheDir } = setup({})
+    // The old fixed name, held by another writer: a download using it would fail or clobber it.
+    mkdirSync(join(cacheDir, '50.srt.partial'), { recursive: true })
+    await expect(service.download(50)).resolves.toMatchObject({ cached: false })
+    expect(readdirSync(cacheDir).sort()).toEqual(['50.srt', '50.srt.partial'])
+  })
+
+  it('a cache hit refreshes the file time used by the cache pruning', async () => {
+    const { service, cacheDir } = setup({ now: () => Date.UTC(2026, 11, 9) })
+    await service.download(60)
+    const path = join(cacheDir, '60.srt')
+    const old = new Date(Date.UTC(2026, 0, 1))
+    utimesSync(path, old, old)
+    await expect(service.download(60)).resolves.toMatchObject({ cached: true })
+    expect(statSync(path).mtimeMs).toBe(Date.UTC(2026, 11, 9))
+  })
+})
+
+describe('pruneCache', () => {
+  const NOW = Date.UTC(2026, 11, 9)
+  const DAY = 24 * 60 * 60 * 1000
+
+  function seed(cacheDir: string, name: string, ageMs: number): string {
+    mkdirSync(cacheDir, { recursive: true })
+    const path = join(cacheDir, name)
+    writeFileSync(path, SRT)
+    const at = new Date(NOW - ageMs)
+    utimesSync(path, at, at)
+    return path
+  }
+
+  it('no cache folder yet: nothing to do', async () => {
+    const { service } = setup({ now: () => NOW })
+    expect(await service.pruneCache(new Set())).toBe(0)
+  })
+
+  it('drops subtitles unused past the TTL and stale .partial files, never one in use', async () => {
+    const { service, cacheDir } = setup({ now: () => NOW })
+    seed(cacheDir, '1.srt', 31 * DAY)
+    const inUse = seed(cacheDir, '2.srt', 90 * DAY)
+    seed(cacheDir, '3.srt', 2 * DAY)
+    seed(cacheDir, '4.srt.0000.partial', 2 * 60 * 60 * 1000)
+    seed(cacheDir, '5.srt.1111.partial', 60 * 1000)
+    seed(cacheDir, 'notes.txt', 400 * DAY)
+    expect(await service.pruneCache(new Set([inUse]))).toBe(2)
+    expect(readdirSync(cacheDir).sort()).toEqual([
+      '2.srt',
+      '3.srt',
+      '5.srt.1111.partial',
+      'notes.txt'
+    ])
+  })
+
+  it('over the file limit, the least recently used go first; in-use files count but stay', async () => {
+    const { service, cacheDir } = setup({ now: () => NOW })
+    const limits = { ...SUBTITLE_CACHE_LIMITS, maxFiles: 3 }
+    const inUse = seed(cacheDir, '10.srt', 20 * DAY)
+    seed(cacheDir, '11.srt', 15 * DAY)
+    seed(cacheDir, '12.srt', 10 * DAY)
+    seed(cacheDir, '13.srt', 5 * DAY)
+    seed(cacheDir, '14.srt', 1 * DAY)
+    expect(await service.pruneCache(new Set([inUse]), limits)).toBe(2)
+    expect(readdirSync(cacheDir).sort()).toEqual(['10.srt', '13.srt', '14.srt'])
+  })
+
+  it('a download in flight for that id is never pruned', async () => {
+    const gate = deferred<{ link: string; remaining: number }>()
+    const { service, requestDownload, cacheDir } = setup({
+      now: () => NOW,
+      requestDownloadImpl: () => gate.promise
+    })
+    // An old, broken copy that the in-flight download is about to replace.
+    seed(cacheDir, '70.srt', 90 * DAY)
+    writeFileSync(join(cacheDir, '70.srt'), 'not a subtitle')
+    utimesSync(join(cacheDir, '70.srt'), new Date(NOW - 90 * DAY), new Date(NOW - 90 * DAY))
+    const pending = service.download(70)
+    await vi.waitFor(() => expect(requestDownload).toHaveBeenCalledTimes(1))
+    expect(await service.pruneCache(new Set())).toBe(0)
+    gate.resolve({ link: LINK, remaining: 1 })
+    await expect(pending).resolves.toMatchObject({ cached: false })
+  })
+
+  function deferred<T>(): { promise: Promise<T>; resolve: (v: T) => void } {
+    let resolve!: (v: T) => void
+    const promise = new Promise<T>((r) => (resolve = r))
+    return { promise, resolve }
+  }
 })
 
 describe('download', () => {

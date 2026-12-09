@@ -152,6 +152,15 @@ export class JobRepository {
       .where(inArray(jobs.status, ['queued', 'running', 'awaiting-confirmation']))
   }
 
+  /** Só o `spec` dos jobs nos status dados (sem limite). */
+  async specsByStatus(statuses: readonly JobRow['status'][]): Promise<unknown[]> {
+    const rows = await this.db
+      .select({ spec: jobs.spec })
+      .from(jobs)
+      .where(inArray(jobs.status, [...statuses]))
+    return rows.map((r) => r.spec)
+  }
+
   /** Boot: o que estava rodando quando o app morreu. */
   async markInterrupted(): Promise<number> {
     const res = await this.db

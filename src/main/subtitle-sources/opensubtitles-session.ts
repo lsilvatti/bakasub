@@ -1,9 +1,22 @@
 import { z } from 'zod'
 import { AppError } from '../errors'
 import type { OpenSubtitlesAuth, OpenSubtitlesClient } from './opensubtitles-client'
+import { SharedFlight } from './shared-flight'
 
 const Stored = z.object({ username: z.string().min(1), password: z.string().min(1) })
 export type OpenSubtitlesLogin = z.infer<typeof Stored>
+
+export interface RunOptions {
+  readonly signal?: AbortSignal
+  /**
+   * A conta é opcional para esta chamada (busca): se o login da conta salva falha (senha
+   * trocada, 503, rede), a chamada segue anônima e este callback recebe o erro do login, para a
+   * UI avisar que a conta não entrou. Sem ele, a falha do login derruba a chamada.
+   * `CANCELLED` e `OPENSUBTITLES_KEY_MISSING` nunca caem para anônimo: a chamada anônima
+   * falharia igual.
+   */
+  readonly optionalAuth?: (err: AppError) => void
+}
 
 export interface LoginStore {
   get(): Promise<string | null>
@@ -16,10 +29,13 @@ export interface LoginStore {
  * andamento que termina numa geração diferente da sua descarta o resultado, para que um
  * logout nunca seja desfeito. As escritas no cofre passam por uma fila, para que o `delete`
  * de um logout sempre rode depois de um `set` já iniciado.
+ *
+ * O re-login em segundo plano é um só por geração (`SharedFlight`): cada chamador espera com o
+ * seu próprio `signal`, e o `/login` só é abortado quando todos desistiram.
  */
 export class OpenSubtitlesSession {
   private auth: OpenSubtitlesAuth | null = null
-  private pending: Promise<OpenSubtitlesAuth | null> | null = null
+  private readonly relogins = new SharedFlight<number, OpenSubtitlesAuth | null>()
   private generation = 0
   private writes: Promise<void> = Promise.resolve()
 
@@ -55,22 +71,34 @@ export class OpenSubtitlesSession {
 
   async run<T>(
     call: (auth: OpenSubtitlesAuth | undefined) => Promise<T>,
-    signal?: AbortSignal
+    o: RunOptions = {}
   ): Promise<T> {
-    const auth = await this.current(signal)
+    const auth = await this.authFor(o)
     try {
       return await call(auth ?? undefined)
     } catch (err) {
       if (!auth || !(err instanceof AppError) || err.code !== 'OPENSUBTITLES_AUTH') throw err
       if (this.auth === auth) this.auth = null
-      return call((await this.current(signal)) ?? undefined)
+      return call((await this.authFor(o)) ?? undefined)
+    }
+  }
+
+  /** Token atual (ou novo login); com `optionalAuth`, uma falha do login vira chamada anônima. */
+  private async authFor(o: RunOptions): Promise<OpenSubtitlesAuth | null> {
+    try {
+      return await this.current(o.signal)
+    } catch (err) {
+      // Só erros conhecidos do login caem para anônimo; um erro inesperado (bug, cofre) sobe.
+      if (!o.optionalAuth || o.signal?.aborted || !(err instanceof AppError)) throw err
+      if (err.code === 'CANCELLED' || err.code === 'OPENSUBTITLES_KEY_MISSING') throw err
+      o.optionalAuth(err)
+      return null
     }
   }
 
   /** Invalida o token e todo login em andamento. */
   private next(): number {
     this.auth = null
-    this.pending = null
     return ++this.generation
   }
 
@@ -83,16 +111,12 @@ export class OpenSubtitlesSession {
 
   private async current(signal?: AbortSignal): Promise<OpenSubtitlesAuth | null> {
     if (this.auth) return this.auth
-    if (!this.pending) {
-      const p = this.relogin(this.generation, signal).finally(() => {
-        if (this.pending === p) this.pending = null
-      })
-      this.pending = p
-    }
-    return this.pending
+    const gen = this.generation
+    return this.relogins.run(gen, (own) => this.relogin(gen, own), signal)
   }
 
-  private async relogin(gen: number, signal?: AbortSignal): Promise<OpenSubtitlesAuth | null> {
+  /** `signal` é o da tarefa compartilhada, nunca o de um chamador. */
+  private async relogin(gen: number, signal: AbortSignal): Promise<OpenSubtitlesAuth | null> {
     const login = await this.stored()
     if (!login || gen !== this.generation) return null
     this.d.onSecret?.(login.password)
