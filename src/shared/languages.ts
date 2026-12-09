@@ -3,7 +3,20 @@
  * Outside the table (or `und`/`mul`/`zxx`) => `undefined`: the language stays unknown.
  */
 const ISO_639_2: Readonly<Record<string, string>> = {
+  afr: 'af',
+  alb: 'sq',
+  sqi: 'sq',
   ara: 'ar',
+  baq: 'eu',
+  eus: 'eu',
+  bos: 'bs',
+  cym: 'cy',
+  wel: 'cy',
+  glg: 'gl',
+  ice: 'is',
+  isl: 'is',
+  mac: 'mk',
+  mkd: 'mk',
   bul: 'bg',
   cat: 'ca',
   chi: 'zh',

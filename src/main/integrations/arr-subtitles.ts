@@ -11,23 +11,6 @@ import { canonicalTag, toBcp47 } from '../media/languages'
 
 const SUBTITLE_EXTENSIONS: ReadonlySet<string> = new Set(['.srt', '.ass', '.ssa', '.vtt'])
 
-const EXTRA_ISO_639_2: Readonly<Record<string, string>> = {
-  afr: 'af',
-  alb: 'sq',
-  sqi: 'sq',
-  baq: 'eu',
-  eus: 'eu',
-  bos: 'bs',
-  cym: 'cy',
-  wel: 'cy',
-  glg: 'gl',
-  ice: 'is',
-  isl: 'is',
-  mac: 'mk',
-  mkd: 'mk',
-  pob: 'pt-BR'
-}
-
 const IGNORED_LANG_TOKENS = new Set(['', 'und', 'mul', 'zxx', 'mis'])
 const LANG_TOKEN_RE = /^[a-z]{2,3}(?:[-_][a-z0-9]{2,8})*$/i
 const TRACK_INDEX_RE = /^\d{1,2}$/
@@ -88,7 +71,7 @@ export function normalizeSubtitleLangToken(raw: string): string | null {
   const lower = trimmed.toLowerCase()
   if (IGNORED_LANG_TOKENS.has(lower)) return null
 
-  const exactIso = toBcp47(lower) ?? EXTRA_ISO_639_2[lower]
+  const exactIso = toBcp47(lower)
   if (exactIso) return exactIso
 
   if (!LANG_TOKEN_RE.test(trimmed)) return null
@@ -96,7 +79,7 @@ export function normalizeSubtitleLangToken(raw: string): string | null {
   const parts = hyphenated.split('-')
   const primaryLower = parts[0].toLowerCase()
 
-  const mappedPrimary = toBcp47(primaryLower) ?? EXTRA_ISO_639_2[primaryLower]
+  const mappedPrimary = toBcp47(primaryLower)
   if (mappedPrimary) {
     if (parts.length === 1) return mappedPrimary
     const rest = parts.slice(1).join('-')

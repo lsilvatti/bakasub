@@ -57,23 +57,6 @@ export interface ArrClientOptions {
   now?: () => number
 }
 
-const EXTRA_ISO_639_2: Readonly<Record<string, string>> = {
-  afr: 'af',
-  alb: 'sq',
-  sqi: 'sq',
-  baq: 'eu',
-  eus: 'eu',
-  bos: 'bs',
-  cym: 'cy',
-  wel: 'cy',
-  glg: 'gl',
-  ice: 'is',
-  isl: 'is',
-  mac: 'mk',
-  mkd: 'mk',
-  pob: 'pt-BR'
-}
-
 const KNOWN_DISPLAY_CODES = [
   'af',
   'ar',
@@ -183,7 +166,7 @@ export function normalizeArrLanguage(raw: string | null | undefined): string | n
   const lower = trimmed.toLowerCase()
   if (IGNORED_LANG_TOKENS.has(lower)) return null
 
-  const fromIso = toBcp47(lower) ?? EXTRA_ISO_639_2[lower]
+  const fromIso = toBcp47(lower)
   if (fromIso) return fromIso
 
   const fromName = ENGLISH_NAME_TO_TAG.get(lower)

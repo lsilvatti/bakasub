@@ -46,7 +46,7 @@ export function matchSubtitleTracks(
   tracks: readonly SubtitleTrackInfo[],
   subtitle: LibrarySubtitle
 ): SubtitleTrackInfo[] {
-  const usable = tracks.filter((t) => t.format !== null)
+  const usable = tracks.filter((t) => t.format !== null && t.forced === subtitle.forced)
   const target = normalizeTrackLanguage(subtitle.language)
   if (!target) {
     return usable.filter((t) => normalizeTrackLanguage(t.language) === null)
