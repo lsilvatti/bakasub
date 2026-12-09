@@ -578,7 +578,7 @@ describe('Library wizard entry', () => {
     const jaTag = within(row).getByRole('button', { name: /ja.*embedded/i })
     await userEvent.click(jaTag)
 
-    expect(await within(row).findByText('Probing file…')).toBeTruthy()
+    expect(await within(row).findByText('Reading the video…')).toBeTruthy()
     expect(singleProbe.probeSpy).toHaveBeenCalledTimes(1)
     expect(singleProbe.probeSpy).toHaveBeenCalledWith('/media/anime/Frieren/ep05.mkv')
 

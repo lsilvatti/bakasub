@@ -186,7 +186,7 @@ describe('JobResult warnings', () => {
       'The TMDB details were not sent to the AI.',
       'Only your notes went to the AI, without the TMDB details.',
       'Problems fixed in the saved file: Timestamp uses a dot instead of a comma, Trailing whitespace.',
-      'a/b did not accept the stricter answer format, so BakaSub used a simpler one.',
+      'a/b did not accept the safer format. Check whether any line was left untranslated.',
       'mkvtoolnix: The track has odd timestamps.'
     ])
   })

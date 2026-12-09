@@ -25,9 +25,9 @@ const codes = {
   LLM_UNKNOWN_MODEL: 'This model is no longer available on OpenRouter. Pick another one.',
   LLM_TOO_MANY_FAILURES: 'Too many lines failed to translate. Try another model or preset.',
   LLM_NO_ENDPOINT:
-    'No OpenRouter provider accepted this model for your account. Check allowed providers, ignored providers and ZDR in your OpenRouter privacy settings, or pick another model.',
+    'No provider accepted this model under your OpenRouter privacy settings. Review them there or pick another model.',
   LLM_REASONING_BUDGET:
-    'The model spent its whole answer reasoning and returned no translation. Pick another model.',
+    'The model hit its internal limit before it produced a translation. Pick another model.',
   INVALID_PATH: 'This file or folder cannot be used. Choose it again.',
   OUTPUT_NOT_WRITABLE:
     'BakaSub cannot write in the folder of this file. Files are saved next to the source, so allow writing to that folder.',
@@ -80,16 +80,14 @@ const codes = {
   SONARR_AUTH: 'Sonarr rejected the API key. Check it in Settings → Integrations.',
   SONARR_UNREACHABLE: 'Could not reach the Sonarr server. Check the URL and whether it is running.',
   SONARR_TIMEOUT: 'Sonarr took too long to respond. Check the server and try again.',
-  SONARR_UNSUPPORTED_VERSION:
-    'Sonarr must be version 3 or newer (API v3). Update Sonarr and try again.',
+  SONARR_UNSUPPORTED_VERSION: 'Sonarr must be version 3 or newer. Update Sonarr and try again.',
   SONARR_HTTP: 'Sonarr returned an unexpected error. Details are in the logs.',
   RADARR_DISABLED: 'Radarr integration is turned off. Turn it on in Settings → Integrations.',
   RADARR_UNCONFIGURED: 'Add the Radarr server URL and API key in Settings → Integrations.',
   RADARR_AUTH: 'Radarr rejected the API key. Check it in Settings → Integrations.',
   RADARR_UNREACHABLE: 'Could not reach the Radarr server. Check the URL and whether it is running.',
   RADARR_TIMEOUT: 'Radarr took too long to respond. Check the server and try again.',
-  RADARR_UNSUPPORTED_VERSION:
-    'Radarr must be version 3 or newer (API v3). Update Radarr and try again.',
+  RADARR_UNSUPPORTED_VERSION: 'Radarr must be version 3 or newer. Update Radarr and try again.',
   RADARR_HTTP: 'Radarr returned an unexpected error. Details are in the logs.',
   INTEGRATIONS_DISABLED: 'Integrations are disabled in this build.',
   URL_NOT_ALLOWED: 'This link cannot be opened from BakaSub.',

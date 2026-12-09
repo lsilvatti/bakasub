@@ -512,13 +512,13 @@ describe('SeriesDetailPage', () => {
     // Click embedded tag → enters probing state while Promise is pending
     const jaChip = within(row102).getByRole('button', { name: /ja.*embedded/ })
     await userEvent.click(jaChip)
-    expect(await within(row102).findByText('Probing file…')).toBeTruthy()
+    expect(await within(row102).findByText('Reading the video…')).toBeTruthy()
     expect(
-      (within(row102).getByRole('button', { name: /Probing file/ }) as HTMLButtonElement).disabled
+      (within(row102).getByRole('button', { name: /Reading the video/ }) as HTMLButtonElement).disabled
     ).toBe(true)
 
     resolveProbe()
-    await waitFor(() => expect(within(row102).queryByText('Probing file…')).toBeNull())
+    await waitFor(() => expect(within(row102).queryByText('Reading the video…')).toBeNull())
   })
 
   it('shows error state with Retry and disabled state with Settings link, and supports route rendering', async () => {

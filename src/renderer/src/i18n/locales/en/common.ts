@@ -120,7 +120,7 @@ export const common = {
     allFamilies: 'All providers',
     filter: {
       freeOnly: 'Free only',
-      jsonOnly: 'Reliable JSON',
+      jsonOnly: 'Reliable formatting',
       hideModerated: 'Not moderated',
       favoritesOnly: 'Favorites only'
     },
@@ -179,7 +179,7 @@ export const common = {
       },
       confirm: {
         title: 'Download video tools?',
-        body: 'Each file is checked against its SHA-256 before it is installed.',
+        body: 'Each file goes through an integrity check before it is installed.',
         tool: 'Tool',
         version: 'Version',
         from: 'From',
@@ -647,7 +647,7 @@ export const common = {
       onlyNotes: 'Only your notes went to the AI, without the TMDB details.',
       autoFixed: 'Problems fixed in the saved file: {{list}}.',
       outputMode:
-        '{{model}} did not accept the stricter answer format, so BakaSub used a simpler one.',
+        '{{model}} did not accept the safer format. Check whether any line was left untranslated.',
       tool: 'mkvtoolnix: {{message}}'
     },
     remove: 'Remove',
@@ -839,7 +839,7 @@ export const common = {
     heading: 'File check',
     encHeading: 'Encoding',
     enc: 'Detected as {{name}}',
-    bom: 'with BOM',
+    bom: 'with UTF-8 signature',
     conf: {
       certain: 'Certain',
       high: 'High confidence',
@@ -847,13 +847,13 @@ export const common = {
       low: 'Low confidence'
     },
     lowWarn:
-      'Uncertain encoding ({{name}}, score {{score}}). Accented letters may come out garbled. Save the file as UTF-8 in a text editor and choose it again.',
+      'Uncertain encoding ({{name}}). Accented letters may come out garbled. Save the file as UTF-8 in a text editor and choose it again.',
     medWarn:
       'Encoding ({{name}}) detected with medium confidence. Check the accents in the lines below.',
     eol: {
-      lf: 'LF',
-      crlf: 'CRLF',
-      cr: 'CR',
+      lf: 'Unix line endings',
+      crlf: 'Windows line endings',
+      cr: 'old Mac line endings',
       mixed: 'mixed line endings'
     },
     diagHeading: 'File warnings',
@@ -868,7 +868,7 @@ export const common = {
     hide: 'Hide list',
     fixAuto: 'fixed on export',
     fixReport: 'report only',
-    col: 'col {{column}}',
+    col: 'column {{column}}',
     truncated_one: 'Only {{count, number}} item is listed.',
     truncated_other: 'Only the first {{count, number}} are listed.',
     unknown: 'Unrecognized problem ({{code}})',
@@ -884,7 +884,7 @@ export const common = {
       SRT_INDEX_DUPLICATE: 'Repeated line number',
       SRT_INDEX_GAP: 'Gap in the line numbering',
       SRT_TIME_DOT_SEPARATOR: 'Timestamp uses a dot instead of a comma',
-      SRT_TIME_PADDING: 'Timestamp is not zero-padded',
+      SRT_TIME_PADDING: 'Timestamp written with fewer digits than the standard',
       SRT_ARROW_SPACING: 'Odd spacing around the “-->” arrow',
       SRT_MISSING_BLANK_LINE: 'No blank row between subtitle lines',
       SRT_EOL_MIXED: 'Mixed line endings',
@@ -898,8 +898,8 @@ export const common = {
       ASS_EOL_MIXED: 'Mixed line endings',
       ASS_TIME_FORMAT: 'Timestamp in an unusual format',
       ASS_END_BEFORE_START: 'A line ends before it starts',
-      ASS_FORMAT_MISSING: 'The “Format:” line is missing',
-      ASS_UNPARSEABLE_EVENT: 'An event line could not be read',
+      ASS_FORMAT_MISSING: 'The file does not describe how its lines are laid out',
+      ASS_UNPARSEABLE_EVENT: 'A subtitle line could not be read',
       VTT_HEADER_MISSING: 'The WEBVTT header is missing',
       VTT_TIME_FORMAT: 'Timestamp in an unusual format',
       VTT_MISSING_BLANK_LINE: 'No blank row between subtitle lines',
@@ -908,7 +908,7 @@ export const common = {
       VTT_END_BEFORE_START: 'A line ends before it starts',
       VTT_EMPTY_CUE: 'Empty subtitle line',
       VTT_UNPARSEABLE_BLOCK: 'A block could not be read',
-      SEG_MARKER_COLLISION: 'Text looks like a marker BakaSub uses'
+      SEG_MARKER_COLLISION: 'The text contains codes that prevent a safe translation of this line'
     }
   },
   coverage: {
@@ -927,7 +927,8 @@ export const common = {
       SKIPPED_FRAGMENT: 'Karaoke fragment (one letter or syllable per line)',
       UNTRANSLATED_ORPHAN_TEXT: 'Text without timing after a blank line',
       UNTRANSLATED_BAD_TIMING: 'The timing line could not be read',
-      UNTRANSLATED_MARKER_COLLISION: 'Text looks like a marker BakaSub uses',
+      UNTRANSLATED_MARKER_COLLISION:
+        'The text contains codes that prevent a safe translation of this line',
       UNTRANSLATED_KARAOKE: 'Karaoke line (translating would break the syllable timing)',
       UNTRANSLATED_BAD_EVENT: 'Dialogue line that could not be read',
       UNTRANSLATED_VALIDATION_FAILED: 'The model kept breaking the formatting',
@@ -1098,7 +1099,8 @@ export const common = {
       discard: 'Discard changes',
       url: {
         label: 'Server URL',
-        invalid: 'Use http:// or https://, without a username, password, query or fragment.'
+        invalid:
+          'Use http:// or https://, with only the server address (no username, password, “?” or “#”).'
       },
       test: {
         button: 'Test',
@@ -1206,8 +1208,8 @@ export const common = {
           'Only fill this in if BakaSub and {{service}} reach the same folders through different paths.',
         inBakaSub: 'In BakaSub',
         inService: 'In {{service}}',
-        serverRoots: 'Mounted server volumes',
-        noServerRoots: 'No server folders mounted.',
+        serverRoots: 'Server folders',
+        noServerRoots: 'No server folders available.',
         desktopFolders: 'Local computer folders',
         desktopNote: 'Any local folder you pick when translating.',
         desktopExample: 'e.g. D:\\Anime or /home/user/Videos',
@@ -1539,7 +1541,7 @@ export const common = {
     loading: 'Opening the folder…',
     emptyFiles: 'This folder has no subfolders or files you can choose.',
     emptyFolders: 'This folder has no subfolders.',
-    noRoots: 'No server folders are available. Mount a folder as a volume of the container.',
+    noRoots: 'No server folders are available. Add a media folder to the server.',
     truncated_one: 'Only the first {{count, number}} item is listed.',
     truncated_other: 'Only the first {{count, number}} items are listed.',
     filter: 'Filter by name',
@@ -1933,9 +1935,9 @@ export const common = {
       loose: 'loose',
       forced: 'forced',
       sdh: 'SDH',
-      probingTag: 'Probing file…',
+      probingTag: 'Reading the video…',
       tagTitleLoose: 'Translate from this loose subtitle',
-      tagTitleEmbedded: 'Probe this video and translate this track',
+      tagTitleEmbedded: 'Read this video and translate this track',
       fileNotFoundTitle: 'File not found on this computer',
       fileNotFoundDesc: 'The path returned by Sonarr does not exist. Fix the path mapping.',
       folderUnreadableWarning: 'Could not read folder to check loose subtitles.',

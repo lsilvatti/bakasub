@@ -123,7 +123,7 @@ export const common: LocaleShape<typeof en> = {
     allFamilies: 'Todos os provedores',
     filter: {
       freeOnly: 'Só grátis',
-      jsonOnly: 'JSON confiável',
+      jsonOnly: 'Formatação confiável',
       hideModerated: 'Sem moderação',
       favoritesOnly: 'Só favoritos'
     },
@@ -182,7 +182,7 @@ export const common: LocaleShape<typeof en> = {
       },
       confirm: {
         title: 'Baixar as ferramentas de vídeo?',
-        body: 'Cada arquivo tem o SHA-256 conferido antes de ser instalado.',
+        body: 'Cada arquivo passa por verificação de integridade antes de ser instalado.',
         tool: 'Ferramenta',
         version: 'Versão',
         from: 'Origem',
@@ -651,7 +651,7 @@ export const common: LocaleShape<typeof en> = {
       onlyNotes: 'Só as suas notas foram para a IA, sem os detalhes do TMDB.',
       autoFixed: 'Problemas corrigidos no arquivo salvo: {{list}}.',
       outputMode:
-        '{{model}} não aceitou o formato de resposta mais rígido, então o BakaSub usou um mais simples.',
+        '{{model}} não aceitou o formato mais seguro. Confira se alguma fala ficou sem tradução.',
       tool: 'mkvtoolnix: {{message}}'
     },
     remove: 'Remover',
@@ -843,7 +843,7 @@ export const common: LocaleShape<typeof en> = {
     heading: 'Verificação do arquivo',
     encHeading: 'Codificação',
     enc: 'Detectada como {{name}}',
-    bom: 'com BOM',
+    bom: 'com assinatura UTF-8',
     conf: {
       certain: 'Certeza',
       high: 'Confiança alta',
@@ -851,13 +851,13 @@ export const common: LocaleShape<typeof en> = {
       low: 'Confiança baixa'
     },
     lowWarn:
-      'Codificação incerta ({{name}}, pontuação {{score}}). Os acentos podem sair errados. Salve o arquivo como UTF-8 num editor de texto e escolha-o de novo.',
+      'Codificação incerta ({{name}}). Os acentos podem sair errados. Salve o arquivo como UTF-8 num editor de texto e escolha-o de novo.',
     medWarn:
       'Codificação ({{name}}) detectada com confiança média. Confira os acentos nas falas abaixo.',
     eol: {
-      lf: 'LF',
-      crlf: 'CRLF',
-      cr: 'CR',
+      lf: 'quebras de linha do Unix',
+      crlf: 'quebras de linha do Windows',
+      cr: 'quebras de linha do Mac antigo',
       mixed: 'quebras de linha misturadas'
     },
     diagHeading: 'Avisos do arquivo',
@@ -872,7 +872,7 @@ export const common: LocaleShape<typeof en> = {
     hide: 'Ocultar lista',
     fixAuto: 'corrigido na exportação',
     fixReport: 'só informativo',
-    col: 'col. {{column}}',
+    col: 'coluna {{column}}',
     truncated_one: 'Só {{count, number}} item está listado.',
     truncated_other: 'Só os primeiros {{count, number}} estão listados.',
     unknown: 'Problema não reconhecido ({{code}})',
@@ -888,7 +888,7 @@ export const common: LocaleShape<typeof en> = {
       SRT_INDEX_DUPLICATE: 'Número de fala repetido',
       SRT_INDEX_GAP: 'Salto na numeração das falas',
       SRT_TIME_DOT_SEPARATOR: 'Tempo usa ponto em vez de vírgula',
-      SRT_TIME_PADDING: 'Tempo sem zeros à esquerda',
+      SRT_TIME_PADDING: 'Tempo escrito com menos dígitos que o padrão',
       SRT_ARROW_SPACING: 'Espaçamento estranho em volta da seta “-->”',
       SRT_MISSING_BLANK_LINE: 'Falta a linha em branco entre falas',
       SRT_EOL_MIXED: 'Quebras de linha misturadas',
@@ -902,8 +902,8 @@ export const common: LocaleShape<typeof en> = {
       ASS_EOL_MIXED: 'Quebras de linha misturadas',
       ASS_TIME_FORMAT: 'Tempo em formato incomum',
       ASS_END_BEFORE_START: 'Uma fala termina antes de começar',
-      ASS_FORMAT_MISSING: 'Falta a linha “Format:”',
-      ASS_UNPARSEABLE_EVENT: 'Uma linha de evento não pôde ser lida',
+      ASS_FORMAT_MISSING: 'O arquivo não descreve como as falas estão organizadas',
+      ASS_UNPARSEABLE_EVENT: 'Uma fala não pôde ser lida',
       VTT_HEADER_MISSING: 'Falta o cabeçalho WEBVTT',
       VTT_TIME_FORMAT: 'Tempo em formato incomum',
       VTT_MISSING_BLANK_LINE: 'Falta a linha em branco entre falas',
@@ -912,7 +912,7 @@ export const common: LocaleShape<typeof en> = {
       VTT_END_BEFORE_START: 'Uma fala termina antes de começar',
       VTT_EMPTY_CUE: 'Fala vazia',
       VTT_UNPARSEABLE_BLOCK: 'Um bloco não pôde ser lido',
-      SEG_MARKER_COLLISION: 'O texto parece um marcador usado pelo BakaSub'
+      SEG_MARKER_COLLISION: 'O texto contém códigos que impedem a tradução segura desta fala'
     }
   },
   coverage: {
@@ -931,7 +931,8 @@ export const common: LocaleShape<typeof en> = {
       SKIPPED_FRAGMENT: 'Fragmento de karaokê (uma letra ou sílaba por fala)',
       UNTRANSLATED_ORPHAN_TEXT: 'Texto sem tempo depois de uma linha em branco',
       UNTRANSLATED_BAD_TIMING: 'Não foi possível ler a linha de tempo',
-      UNTRANSLATED_MARKER_COLLISION: 'O texto parece um marcador usado pelo BakaSub',
+      UNTRANSLATED_MARKER_COLLISION:
+        'O texto contém códigos que impedem a tradução segura desta fala',
       UNTRANSLATED_KARAOKE: 'Linha de karaokê (traduzir quebraria o tempo das sílabas)',
       UNTRANSLATED_BAD_EVENT: 'Linha de diálogo que não pôde ser lida',
       UNTRANSLATED_VALIDATION_FAILED: 'O modelo continuou quebrando a formatação',
@@ -1102,7 +1103,8 @@ export const common: LocaleShape<typeof en> = {
       discard: 'Descartar alterações',
       url: {
         label: 'URL do servidor',
-        invalid: 'Use http:// ou https://, sem usuário, senha, query ou fragmento.'
+        invalid:
+          'Use http:// ou https://, só com o endereço do servidor (sem usuário, senha, “?” ou “#”).'
       },
       test: {
         button: 'Testar',
@@ -1208,8 +1210,8 @@ export const common: LocaleShape<typeof en> = {
           'Preencha apenas se o BakaSub e o {{service}} acessarem as mesmas pastas por caminhos diferentes.',
         inBakaSub: 'No BakaSub',
         inService: 'No {{service}}',
-        serverRoots: 'Volumes montados no servidor',
-        noServerRoots: 'Nenhuma pasta montada no servidor.',
+        serverRoots: 'Pastas do servidor',
+        noServerRoots: 'Nenhuma pasta do servidor disponível.',
         desktopFolders: 'Pastas locais do computador',
         desktopNote: 'Qualquer pasta local escolhida ao traduzir.',
         desktopExample: 'ex. D:\\Animes ou /home/user/Vídeos',
@@ -1544,7 +1546,7 @@ export const common: LocaleShape<typeof en> = {
     loading: 'Abrindo a pasta…',
     emptyFiles: 'Esta pasta não tem subpastas nem arquivos que você possa escolher.',
     emptyFolders: 'Esta pasta não tem subpastas.',
-    noRoots: 'Nenhuma pasta do servidor está disponível. Monte uma pasta como volume do container.',
+    noRoots: 'Nenhuma pasta do servidor está disponível. Adicione uma pasta de mídia ao servidor.',
     truncated_one: 'Só aparece o primeiro {{count, number}} item.',
     truncated_other: 'Só aparecem os primeiros {{count, number}} itens.',
     filter: 'Filtrar por nome',
@@ -1939,9 +1941,9 @@ export const common: LocaleShape<typeof en> = {
       loose: 'solta',
       forced: 'forçada',
       sdh: 'SDH',
-      probingTag: 'Sondando o arquivo…',
+      probingTag: 'Lendo o vídeo…',
       tagTitleLoose: 'Traduzir a partir desta legenda solta',
-      tagTitleEmbedded: 'Sondar este vídeo e traduzir esta faixa',
+      tagTitleEmbedded: 'Ler este vídeo e traduzir esta faixa',
       fileNotFoundTitle: 'Arquivo não encontrado neste computador',
       fileNotFoundDesc:
         'O caminho retornado pelo Sonarr não existe. Ajuste o mapeamento de pastas.',

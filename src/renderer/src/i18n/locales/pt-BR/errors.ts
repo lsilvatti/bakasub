@@ -26,9 +26,9 @@ export const errors: LocaleShape<typeof en> = {
   LLM_UNKNOWN_MODEL: 'Este modelo não está mais disponível no OpenRouter. Escolha outro.',
   LLM_TOO_MANY_FAILURES: 'Muitas falas não puderam ser traduzidas. Tente outro modelo ou preset.',
   LLM_NO_ENDPOINT:
-    'Nenhum provedor do OpenRouter aceitou este modelo para a sua conta. Nas configurações de privacidade do OpenRouter, revise provedores permitidos, ignorados e ZDR. Ou escolha outro modelo.',
+    'Nenhum provedor aceitou este modelo com suas regras de privacidade no OpenRouter. Revise essas regras lá ou escolha outro modelo.',
   LLM_REASONING_BUDGET:
-    'O modelo gastou toda a resposta raciocinando e não devolveu a tradução. Escolha outro modelo.',
+    'O modelo atingiu o limite interno antes de gerar a tradução. Escolha outro modelo.',
   INVALID_PATH: 'Este arquivo ou pasta não pode ser usado. Escolha de novo.',
   OUTPUT_NOT_WRITABLE:
     'O BakaSub não consegue gravar na pasta deste arquivo. As saídas ficam ao lado da origem, então permita a escrita nessa pasta.',
@@ -94,7 +94,7 @@ export const errors: LocaleShape<typeof en> = {
     'Não foi possível acessar o servidor Sonarr. Confira a URL e se ele está no ar.',
   SONARR_TIMEOUT: 'O Sonarr demorou demais para responder. Confira o servidor e tente de novo.',
   SONARR_UNSUPPORTED_VERSION:
-    'O Sonarr precisa estar na versão 3 ou superior (API v3). Atualize o Sonarr e tente de novo.',
+    'O Sonarr precisa estar na versão 3 ou superior. Atualize o Sonarr e tente de novo.',
   SONARR_HTTP: 'O Sonarr respondeu com um erro inesperado. Os detalhes estão nos logs.',
   RADARR_DISABLED:
     'A integração com o Radarr está desligada. Ative em Configurações → Integrações.',
@@ -105,7 +105,7 @@ export const errors: LocaleShape<typeof en> = {
     'Não foi possível acessar o servidor Radarr. Confira a URL e se ele está no ar.',
   RADARR_TIMEOUT: 'O Radarr demorou demais para responder. Confira o servidor e tente de novo.',
   RADARR_UNSUPPORTED_VERSION:
-    'O Radarr precisa estar na versão 3 ou superior (API v3). Atualize o Radarr e tente de novo.',
+    'O Radarr precisa estar na versão 3 ou superior. Atualize o Radarr e tente de novo.',
   RADARR_HTTP: 'O Radarr respondeu com um erro inesperado. Os detalhes estão nos logs.',
   INTEGRATIONS_DISABLED: 'As integrações estão desativadas nesta versão.',
   URL_NOT_ALLOWED: 'Este link não pode ser aberto pelo BakaSub.',
