@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import type { HashedUnit } from '../memory/context-hash'
 import { planChunks, type ChunkLimits } from './chunker'
-import { countChunks, planLanes } from './segmenter'
+import {
+  CACHED_LINE_BONUS_MS,
+  countChunks,
+  CUT_WINDOW,
+  MIN_CHUNKS_PER_LANE,
+  planLanes,
+  prefixChunks,
+  suffixChunks,
+  type Lane,
+  type LanePlanOptions
+} from './segmenter'
 import { estimateTokens } from './token-estimate'
 
 const LIMITS: ChunkLimits = { maxLines: 40, maxTokens: 2000 }
@@ -115,5 +125,157 @@ describe('planLanes', () => {
     const lanes = planLanes(us, { maxLanes: 8, limits: LIMITS })
     expect(performance.now() - t0).toBeLessThan(200)
     expect(lanes).toHaveLength(8)
+  })
+})
+
+/** PRNG determinístico (mulberry32): os casos aleatórios são os mesmos em toda execução. */
+function rng(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/**
+ * `planLanes` antes da troca para prefixo/sufixo: cada candidato chamava `countChunks` duas
+ * vezes (O(N²) por corte). Mantido aqui só como oráculo de equivalência.
+ */
+function planLanesQuadratic(misses: readonly HashedUnit[], o: LanePlanOptions): Lane[] {
+  const ordered = [...misses].sort((a, b) => a.timeIndex - b.timeIndex)
+  if (ordered.length === 0) return []
+  const tokens = ordered.map((u) => estimateTokens(u.unit.payload))
+  const count = (from: number, to: number): number => countChunks(tokens, from, to, o.limits)
+  const n = ordered.length
+  const k = Math.max(
+    1,
+    Math.min(
+      Math.floor(o.maxLanes),
+      Math.floor(count(0, n) / Math.max(1, o.minChunksPerLane ?? MIN_CHUNKS_PER_LANE))
+    )
+  )
+  if (k === 1) return [planChunks(ordered, o.limits)]
+  const cum = [0]
+  for (const t of tokens) cum.push(cum[cum.length - 1] + Math.max(1, t))
+  const segment = cum[n] / k
+  const cuts: number[] = []
+  let prev = 0
+  for (let j = 1; j < k; j++) {
+    const ideal = segment * j
+    const lo = prev + 1
+    const hi = n - (k - j)
+    const rest = count(prev, n)
+    const free = (i: number): boolean => count(prev, i) + count(i, n) === rest
+    const dist = (i: number): number => Math.abs(cum[i] - ideal)
+    let best = -1
+    let bestScore = -Infinity
+    for (let i = lo; i <= hi; i++) {
+      if (dist(i) > segment * CUT_WINDOW) continue
+      if (!free(i)) continue
+      const gap = ordered[i].startMs - ordered[i - 1].endMs
+      const cached = Math.min(5, ordered[i].timeIndex - ordered[i - 1].timeIndex - 1)
+      const score = gap + cached * CACHED_LINE_BONUS_MS
+      if (score > bestScore || (score === bestScore && dist(i) < dist(best))) {
+        best = i
+        bestScore = score
+      }
+    }
+    if (best === -1) {
+      let center = lo
+      for (let i = lo; i <= hi; i++)
+        if (Math.abs(cum[i] - ideal) < Math.abs(cum[center] - ideal)) center = i
+      for (let d = 0; center - d >= lo || center + d <= hi; d++) {
+        if (center - d >= lo && free(center - d)) {
+          best = center - d
+          break
+        }
+        if (center + d <= hi && free(center + d)) {
+          best = center + d
+          break
+        }
+      }
+    }
+    if (best === -1) break
+    cuts.push(best)
+    prev = best
+  }
+  const lanes: Lane[] = []
+  let start = 0
+  for (const cut of [...cuts, n]) {
+    lanes.push(planChunks(ordered.slice(start, cut), o.limits))
+    start = cut
+  }
+  return lanes
+}
+
+const laneIds = (lanes: Lane[]): number[][][] =>
+  lanes.map((l) => l.map((c) => c.map((u) => u.cueId)))
+
+/** Linhas aleatórias: tamanhos de 0 a ~3x o orçamento, silêncios e buracos de cache. */
+function randomUnits(rand: () => number, n: number): HashedUnit[] {
+  const out = units(n, {
+    gaps: Array.from({ length: n }, (_, i) => i).filter(() => rand() < 0.05),
+    payload: () => {
+      const r = rand()
+      if (r < 0.05) return ''
+      if (r < 0.08) return 'y'.repeat(Math.floor(rand() * 3000))
+      return 'x'.repeat(Math.floor(rand() * 400))
+    },
+    skip: () => rand() < 0.1
+  })
+  // Entrada fora de ordem: `planLanes` ordena por `timeIndex`.
+  return out.sort(() => rand() - 0.5)
+}
+
+describe('suffixChunks / prefixChunks', () => {
+  it('batem com countChunks em todo índice (orçamento, linhas, linha maior que o orçamento)', () => {
+    const rand = rng(7)
+    for (const limits of [LIMITS, { maxLines: 3, maxTokens: 60 }, { maxLines: 1, maxTokens: 10 }])
+      for (let round = 0; round < 20; round++) {
+        const n = Math.floor(rand() * 200)
+        const tokens = Array.from({ length: n }, () =>
+          rand() < 0.1 ? Math.floor(rand() * 4 * limits.maxTokens) : Math.floor(rand() * 40)
+        )
+        const suffix = suffixChunks(tokens, limits)
+        expect(suffix).toHaveLength(n + 1)
+        for (let i = 0; i <= n; i++) expect(suffix[i]).toBe(countChunks(tokens, i, n, limits))
+        const from = Math.floor(rand() * (n + 1))
+        const prefix = prefixChunks(tokens, from, n, limits)
+        for (let i = from; i <= n; i++)
+          expect(prefix[i - from]).toBe(countChunks(tokens, from, i, limits))
+      }
+  })
+})
+
+describe('planLanes O(K·N)', () => {
+  it('saída idêntica à versão quadrática em entradas aleatórias', () => {
+    const rand = rng(2026)
+    const limitsSet = [LIMITS, { maxLines: 7, maxTokens: 150 }, { maxLines: 40, maxTokens: 90 }]
+    for (let round = 0; round < 150; round++) {
+      const us = randomUnits(rand, Math.floor(rand() * 700))
+      const o: LanePlanOptions = {
+        maxLanes: 1 + Math.floor(rand() * 12),
+        limits: limitsSet[round % limitsSet.length],
+        ...(rand() < 0.5 ? { minChunksPerLane: 1 } : {})
+      }
+      expect(laneIds(planLanes(us, o))).toEqual(laneIds(planLanesQuadratic(us, o)))
+    }
+  })
+
+  it('3.000 falas: poucos milissegundos', () => {
+    const us = units(3000, {
+      gaps: [400, 1100, 1900, 2600],
+      payload: (i) => `Line ${i} ${'word '.repeat(i % 13)}`
+    })
+    const o = { maxLanes: 16, limits: LIMITS, minChunksPerLane: 1 }
+    planLanes(us, o) // aquece o JIT
+    const t0 = performance.now()
+    const lanes = planLanes(us, o)
+    expect(performance.now() - t0).toBeLessThan(20)
+    expect(lanes).toHaveLength(16)
+    expect(laneIds(lanes)).toEqual(laneIds(planLanesQuadratic(us, o)))
   })
 })

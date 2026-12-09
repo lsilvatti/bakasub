@@ -44,13 +44,14 @@ export function planLanes(misses: readonly HashedUnit[], o: LanePlanOptions): La
   const ordered = [...misses].sort((a, b) => a.timeIndex - b.timeIndex)
   if (ordered.length === 0) return []
   const tokens = ordered.map((u) => estimateTokens(u.unit.payload))
-  const count = (from: number, to: number): number => countChunks(tokens, from, to, o.limits)
   const n = ordered.length
+  // `suffix[i]` = chunks de `[i, n)`: O(N) uma vez, em vez de `countChunks` por candidato.
+  const suffix = suffixChunks(tokens, o.limits)
   const k = Math.max(
     1,
     Math.min(
       Math.floor(o.maxLanes),
-      Math.floor(count(0, n) / Math.max(1, o.minChunksPerLane ?? MIN_CHUNKS_PER_LANE))
+      Math.floor(suffix[0] / Math.max(1, o.minChunksPerLane ?? MIN_CHUNKS_PER_LANE))
     )
   )
   if (k === 1) return [planChunks(ordered, o.limits)]
@@ -67,8 +68,10 @@ export function planLanes(misses: readonly HashedUnit[], o: LanePlanOptions): La
     // Corte em `i` = nova lane começa na linha i. Deixa ao menos 1 linha para cada lane restante.
     const lo = prev + 1
     const hi = n - (k - j)
-    const rest = count(prev, n)
-    const free = (i: number): boolean => count(prev, i) + count(i, n) === rest
+    // `prefix[i - prev]` = chunks de `[prev, i)`: O(N) por corte, O(K·N) no total.
+    const prefix = prefixChunks(tokens, prev, hi, o.limits)
+    const rest = suffix[prev]
+    const free = (i: number): boolean => prefix[i - prev] + suffix[i] === rest
     const dist = (i: number): number => Math.abs(cum[i] - ideal)
 
     let best = -1
@@ -96,6 +99,62 @@ export function planLanes(misses: readonly HashedUnit[], o: LanePlanOptions): La
     start = cut
   }
   return lanes
+}
+
+/**
+ * `out[i]` = `countChunks(tokens, i, n)` para todo `i` em `[0, n]`, em O(N). O primeiro chunk
+ * guloso a partir de `i` termina em `end(i)`, e `end` não decresce com `i` (tirar a linha da
+ * frente nunca encurta o chunk): duas pontas e `out[i] = 1 + out[end(i)]`, de trás para frente.
+ */
+export function suffixChunks(tokens: readonly number[], limits: ChunkLimits): number[] {
+  const n = tokens.length
+  const ends = new Array<number>(n)
+  let end = 0
+  let sum = 0
+  for (let i = 0; i < n; i++) {
+    if (end <= i) {
+      end = i
+      sum = 0
+    }
+    // Mesma regra de `countChunks`: a primeira linha sempre entra; as demais enquanto couberem.
+    while (
+      end < n &&
+      (end === i || (end - i < limits.maxLines && sum + tokens[end] <= limits.maxTokens))
+    ) {
+      sum += tokens[end]
+      end++
+    }
+    ends[i] = end
+    sum -= tokens[i]
+  }
+  const out = new Array<number>(n + 1)
+  out[n] = 0
+  for (let i = n - 1; i >= 0; i--) out[i] = 1 + out[ends[i]]
+  return out
+}
+
+/** `out[i - from]` = `countChunks(tokens, from, i)` para todo `i` em `[from, to]`, em O(to − from). */
+export function prefixChunks(
+  tokens: readonly number[],
+  from: number,
+  to: number,
+  limits: ChunkLimits
+): number[] {
+  const out = [0]
+  let chunks = 0
+  let lines = 0
+  let sum = 0
+  for (let i = from; i < to; i++) {
+    if (lines > 0 && (lines >= limits.maxLines || sum + tokens[i] > limits.maxTokens)) {
+      chunks++
+      lines = 0
+      sum = 0
+    }
+    lines++
+    sum += tokens[i]
+    out.push(chunks + 1)
+  }
+  return out
 }
 
 /**

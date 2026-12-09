@@ -1,7 +1,7 @@
 import type { HashedUnit } from '../memory/context-hash'
 import { validateTranslation, type InlineLexer, type Issue } from '../parsers'
 import { inspectChunk, type GuardIssue, type GuardLine } from './chunk-guard'
-import { buildContext, DEFAULT_CONTEXT_WINDOW } from './chunker'
+import { buildContext, DEFAULT_CONTEXT_WINDOW, type SortedTimeline } from './chunker'
 import { FatalLlmError, type LlmLog, type LlmSession, type SessionResponse } from './llm-session'
 import { buildRepairMessage, buildTranslateMessage } from './prompt-builder'
 import { reasoningStarved } from './reasoning'
@@ -12,6 +12,12 @@ import { estimateTokens } from './token-estimate'
 export const MAX_CONTENT_ATTEMPTS = 3
 /** Divisões por moderação até isolar a(s) linha(s) bloqueada(s). */
 const MAX_MODERATION_SPLITS = 3
+/**
+ * Divisões por `finish_reason: length` (resposta visível cortada). No teto, a rodada cortada
+ * passa a gastar tentativa de conteúdo: o chunk termina em no máximo `MAX_CONTENT_ATTEMPTS`
+ * rodadas por folha em vez de dividir até linhas soltas (O(N) requisições).
+ */
+export const MAX_LENGTH_SPLITS = 3
 const RESPONSE_LOG_LIMIT = 2048
 /** Folga de `max_tokens` para modelos cujo raciocínio não pode ser desligado. */
 export const REASONING_SLACK_TOKENS = 1024
@@ -44,6 +50,12 @@ interface Attempt {
 
 type Entry = { unit: HashedUnit; translated: string }
 
+/** Profundidade de divisão por motivo; cada um tem seu teto. */
+interface SplitDepth {
+  moderation: number
+  length: number
+}
+
 /**
  * Ciclo de um chunk: traduzir -> validar por linha (marcadores, depois a guarda de conteúdo:
  * duplicação em bloco, eco, razão de tamanho) -> aceitar as válidas -> reparar só as inválidas
@@ -64,7 +76,7 @@ export class ChunkTranslator {
     private readonly session: LlmSession,
     private readonly env: {
       system: string
-      timeline: readonly HashedUnit[]
+      timeline: SortedTimeline
       known: Map<number, string>
       lexInline: InlineLexer
       maxCompletionTokens: number | null
@@ -79,13 +91,20 @@ export class ChunkTranslator {
   ) {}
 
   run(lines: readonly HashedUnit[]): Promise<void> {
-    return this.runLines(lines, 0)
+    return this.runLines(lines, { moderation: 0, length: 0 }, new Map())
   }
 
-  private async runLines(lines: readonly HashedUnit[], moderationDepth: number): Promise<void> {
-    const attempts = new Map<number, Attempt>(
-      lines.map((u) => [u.cueId, { count: 0, returned: null, issues: [] }])
-    )
+  /**
+   * `attempts` é do chunk inteiro: as divisões recebem o mesmo mapa, então uma linha não ganha
+   * tentativas novas só por cair numa metade.
+   */
+  private async runLines(
+    lines: readonly HashedUnit[],
+    depth: SplitDepth,
+    attempts: Map<number, Attempt>
+  ): Promise<void> {
+    for (const u of lines)
+      if (!attempts.has(u.cueId)) attempts.set(u.cueId, { count: 0, returned: null, issues: [] })
     let pending = [...lines]
     /** Já aceitas nesta chamada: entram na checagem de duplicação das rodadas seguintes. */
     const acceptedHere: GuardLine[] = []
@@ -107,8 +126,9 @@ export class ChunkTranslator {
       )
 
       if (res.type === 'moderated') {
-        if (pending.length > 1 && moderationDepth < MAX_MODERATION_SPLITS) {
-          for (const half of halves(pending)) await this.runLines(half, moderationDepth + 1)
+        if (pending.length > 1 && depth.moderation < MAX_MODERATION_SPLITS) {
+          const next = { ...depth, moderation: depth.moderation + 1 }
+          for (const half of halves(pending)) await this.runLines(half, next, attempts)
         } else
           for (const u of pending)
             this.sink.fail({ cueId: u.cueId, reason: 'UNTRANSLATED_CONTENT_FILTERED', issues: [] })
@@ -138,9 +158,10 @@ export class ChunkTranslator {
         pending.map((u) => u.cueId)
       )
 
-      if (res.finishReason === 'length' && pending.length > 1) {
+      if (res.finishReason === 'length' && pending.length > 1 && depth.length < MAX_LENGTH_SPLITS) {
         // Resposta cortada: aceita as linhas completas e válidas antes do corte (sem gastar
-        // tentativa) e divide só o resto ao meio.
+        // tentativa) e divide só o resto ao meio. No teto, cai na rodada normal abaixo, que aceita
+        // o que veio e gasta tentativa do resto.
         const valid: Entry[] = []
         if (parsed.ok)
           for (const u of pending) {
@@ -164,10 +185,15 @@ export class ChunkTranslator {
         await accept(kept)
         const keptIds = new Set(kept.map((e) => e.unit.cueId))
         const rest = pending.filter((u) => !keptIds.has(u.cueId))
-        if (rest.length > 1)
-          for (const half of halves(rest)) await this.runLines(half, moderationDepth)
-        else if (rest.length === 1) await this.runLines(rest, moderationDepth)
-        return
+        if (rest.length > 1) {
+          const next = { ...depth, length: depth.length + 1 }
+          for (const half of halves(rest)) await this.runLines(half, next, attempts)
+          return
+        }
+        // Uma linha só: nada a dividir; segue nesta chamada (mesmas tentativas, mesmo contexto
+        // de duplicação).
+        pending = rest
+        continue
       }
 
       const accepted: Entry[] = []

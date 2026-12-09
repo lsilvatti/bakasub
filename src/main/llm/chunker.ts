@@ -63,36 +63,82 @@ export function payloadPlain(payload: string): string {
 }
 
 /**
+ * Linha do tempo dos traduzíveis já ordenada por `timeIndex` (sort estável, uma vez por job).
+ * `buildContext` roda a cada chunk e a cada reparo: com ela, cada chamada é O(log N + janela)
+ * em vez de clonar e ordenar a linha do tempo inteira.
+ */
+export class SortedTimeline {
+  readonly units: readonly HashedUnit[]
+
+  constructor(units: readonly HashedUnit[]) {
+    this.units = [...units].sort((a, b) => a.timeIndex - b.timeIndex)
+  }
+
+  /** Primeiro índice com `timeIndex >= t` (`units.length` se nenhum). */
+  lowerBound(t: number): number {
+    let lo = 0
+    let hi = this.units.length
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1
+      if (this.units[mid].timeIndex < t) lo = mid + 1
+      else hi = mid
+    }
+    return lo
+  }
+
+  /** Primeiro índice com `timeIndex > t` (`units.length` se nenhum). */
+  upperBound(t: number): number {
+    let lo = 0
+    let hi = this.units.length
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1
+      if (this.units[mid].timeIndex <= t) lo = mid + 1
+      else hi = mid
+    }
+    return lo
+  }
+}
+
+/**
  * Vizinhos do chunk na linha do tempo dos traduzíveis: `before` cues antes do primeiro e
  * `after` depois do último, excluindo os próprios membros. Linhas anteriores levam a tradução
- * quando conhecida; as posteriores, só a origem.
+ * quando conhecida; as posteriores, só a origem. Um array solto é ordenado a cada chamada:
+ * quem chama em laço passa um `SortedTimeline`.
  */
 export function buildContext(
-  timeline: readonly HashedUnit[],
+  timeline: SortedTimeline | readonly HashedUnit[],
   chunk: readonly HashedUnit[],
   known: ReadonlyMap<number, string>,
   window: { before: number; after: number }
 ): ChunkContext {
-  const byTime = [...timeline].sort((a, b) => a.timeIndex - b.timeIndex)
+  const sorted = timeline instanceof SortedTimeline ? timeline : new SortedTimeline(timeline)
+  const byTime = sorted.units
   const members = new Set(chunk.map((u) => u.cueId))
-  const first = Math.min(...chunk.map((u) => u.timeIndex))
-  const last = Math.max(...chunk.map((u) => u.timeIndex))
+  let first = Infinity
+  let last = -Infinity
+  for (const u of chunk) {
+    if (u.timeIndex < first) first = u.timeIndex
+    if (u.timeIndex > last) last = u.timeIndex
+  }
 
-  const before = byTime
-    .filter((u) => u.timeIndex < first && !members.has(u.cueId))
-    .slice(-window.before)
-    .map((u): ContextLine => {
+  const before: HashedUnit[] = []
+  for (let i = sorted.lowerBound(first) - 1; i >= 0 && before.length < window.before; i--)
+    if (!members.has(byTime[i].cueId)) before.push(byTime[i])
+  before.reverse()
+  const after: HashedUnit[] = []
+  for (let i = sorted.upperBound(last); i < byTime.length && after.length < window.after; i++)
+    if (!members.has(byTime[i].cueId)) after.push(byTime[i])
+
+  return {
+    before: before.map((u): ContextLine => {
       const t = known.get(u.cueId)
       return {
         ...contextBase(u),
         ...(t === undefined ? {} : { translation: payloadPlain(t) })
       }
-    })
-  const after = byTime
-    .filter((u) => u.timeIndex > last && !members.has(u.cueId))
-    .slice(0, window.after)
-    .map(contextBase)
-  return { before, after }
+    }),
+    after: after.map(contextBase)
+  }
 }
 
 function contextBase(u: HashedUnit): ContextLine {

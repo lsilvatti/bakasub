@@ -17,7 +17,7 @@ import {
   type Item,
   type SubtitleDocument
 } from '../parsers'
-import { DEFAULT_CHUNK_LIMITS, type ChunkLimits } from './chunker'
+import { DEFAULT_CHUNK_LIMITS, SortedTimeline, type ChunkLimits } from './chunker'
 import { ChunkTranslator, REASONING_SLACK_TOKENS, type LineFailure } from './chunk-translator'
 import {
   CancelRequested,
@@ -193,11 +193,12 @@ export async function translateDocument<F>(
   for (const [cueId, hit] of lookup.hits) known.set(cueId, hit.translated)
   for (const [cueId, fixed] of lookup.context) known.set(cueId, fixed.translated)
   // Contexto do LLM: cache + traduções fixas + representantes. As cópias repetiriam a mesma fala.
-  const timeline: HashedUnit[] = [
+  // Ordenada uma vez: `buildContext` roda a cada chunk e reparo.
+  const timeline = new SortedTimeline([
     ...[...lookup.hits.values()].map((h) => h.unit),
     ...[...lookup.context.values()].map((c) => c.unit),
     ...lookup.misses
-  ]
+  ])
   const copyUnits = [...lookup.copies.values()].flat()
   // Linhas do job: as fixas (contexto) ficam de fora das contas e do resultado.
   const allUnits = [...[...lookup.hits.values()].map((h) => h.unit), ...lookup.misses, ...copyUnits]

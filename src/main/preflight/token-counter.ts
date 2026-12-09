@@ -11,7 +11,7 @@ export function countTokens(text: string): number {
 }
 
 /** Overhead do formato de chat: ~4 por mensagem + 3 para iniciar a resposta (convenção OpenAI). */
-const PER_MESSAGE = 4
+export const PER_MESSAGE = 4
 const REPLY_PRIMING = 3
 
 export function countMessageTokens(messages: readonly { role: string; content: string }[]): number {
