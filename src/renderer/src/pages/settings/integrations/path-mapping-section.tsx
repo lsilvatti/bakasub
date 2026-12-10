@@ -3,6 +3,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { PathMapping } from '@shared/ipc-contract'
 import { Button } from '@renderer/components/ui/button'
+import { HelpTip } from '@renderer/components/ui/help-tip'
 import { Input } from '@renderer/components/ui/input'
 import { cn } from '@renderer/lib/utils'
 import type { MappingRowError } from './validation'
@@ -48,7 +49,10 @@ export function PathMappingSection({
   return (
     <section className={cn('grid gap-3 border-t pt-4', disabled && 'opacity-50')}>
       <div className="grid gap-0.5">
-        <h3 className="text-sm font-semibold">{title}</h3>
+        <div className="flex items-center gap-1.5">
+          <h3 className="text-sm font-semibold">{title}</h3>
+          <HelpTip>{t('settings.integrations.mapping.wildcardHelp')}</HelpTip>
+        </div>
         <p className="max-w-[65ch] text-xs leading-relaxed text-muted-foreground">{description}</p>
       </div>
 
@@ -87,6 +91,7 @@ export function PathMappingSection({
                       aria-invalid={
                         err === 'invalidFrom' ||
                         err === 'duplicateFrom' ||
+                        err === 'doubleWildcardFrom' ||
                         (err === 'incomplete' && !row.from.trim())
                           ? true
                           : undefined
@@ -111,7 +116,10 @@ export function PathMappingSection({
                       placeholder={idx === 0 ? toPlaceholder : undefined}
                       aria-label={`${toLabel} ${idx + 1}`}
                       aria-invalid={
-                        err === 'invalidTo' || (err === 'incomplete' && !row.to.trim())
+                        err === 'invalidTo' ||
+                        err === 'doubleWildcardTo' ||
+                        err === 'unmatchedWildcardTo' ||
+                        (err === 'incomplete' && !row.to.trim())
                           ? true
                           : undefined
                       }

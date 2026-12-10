@@ -180,7 +180,7 @@ After each job that writes a subtitle or MKV file, BakaSub tells the services yo
 
 If a service is offline, the job still finishes. The failure appears on that service's screen, and BakaSub does not retry.
 
-**Path mapping.** Leave it empty when BakaSub and the service see the same paths. When both read the same host folder under different paths, click **Add mapping**, enter the two prefixes and **Save**. The direction depends on the service.
+**Path mapping.** Leave it empty when BakaSub and the service see the same paths. When both read the same host folder under different paths, click **Add mapping**, enter the two prefixes and **Save**. The direction depends on the service. You can use `*` to match any subfolder in a folder (for example, `/mnt/*/anime`); put `*` on both sides if you want to keep the matched folder name.
 
 ### Jellyfin
 

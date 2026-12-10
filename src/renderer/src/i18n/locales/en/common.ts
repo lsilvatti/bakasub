@@ -1284,6 +1284,8 @@ export const common = {
         title: 'Path mapping',
         description:
           'Only fill this in if BakaSub and {{service}} reach the same folders through different paths.',
+        wildcardHelp:
+          'Use * to match any subfolder (e.g. /mnt/*/anime). Add * on both sides to keep the folder name.',
         inBakaSub: 'In BakaSub',
         inService: 'In {{service}}',
         serverRoots: 'Server folders',
@@ -1307,7 +1309,10 @@ export const common = {
           invalidBazarr: 'Use an absolute folder path in Bazarr.',
           duplicateBazarr: 'This Bazarr path is already mapped.',
           invalidService: 'Use an absolute folder path in {{service}}.',
-          duplicateService: 'This {{service}} path is already mapped.'
+          duplicateService: 'This {{service}} path is already mapped.',
+          doubleWildcardFrom: 'Use a single * instead of **.',
+          doubleWildcardTo: 'Use a single * instead of **.',
+          unmatchedWildcardTo: 'Each * here needs a matching * in the other path.'
         }
       },
       refresh: {

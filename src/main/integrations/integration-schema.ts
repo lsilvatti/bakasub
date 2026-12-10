@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   INTEGRATION_URL_MAX_LENGTH,
   inspectIntegrationUrl,
+  inspectMappingPattern,
   type IntegrationUrlInvalidReason
 } from '../../shared/integration-validation'
 import {
@@ -90,6 +91,17 @@ export const pathMappingSchema: z.ZodType<PathMapping> = z
     to: mappingPathSchema
   })
   .strict()
+  .superRefine((mapping, ctx) => {
+    const fromRes = inspectMappingPattern(mapping.from)
+    const toRes = inspectMappingPattern(mapping.to)
+    if (fromRes.ok && toRes.ok && toRes.parsed.wildcardCount > fromRes.parsed.wildcardCount) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['to'],
+        message: 'Target path mapping cannot contain more "*" wildcards than the source path'
+      })
+    }
+  })
 
 export const pathMappingsSchema: z.ZodType<PathMapping[]> = z
   .array(pathMappingSchema)
