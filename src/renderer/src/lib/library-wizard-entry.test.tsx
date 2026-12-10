@@ -356,40 +356,33 @@ afterEach(() => {
 })
 
 describe('Library wizard entry', () => {
-  it('series selection opens BatchWizard on Tracks without filename parsing, allows going back, and submits TMDB + S/E', async () => {
-    const { identifySpy, batchPlanSpy, batchCreateSpy } = setupApp({ initialPath: '/series/42' })
+  it('one selected episode opens the single-file wizard on Track with the title and episode, and submits TMDB + S/E', async () => {
+    const { identifySpy, batchPlanSpy, batchCreateSpy, jobCreateSpy } = setupApp({
+      initialPath: '/series/42'
+    })
 
     const ep5Checkbox = await screen.findByRole('checkbox', { name: /S01E05/ })
     await userEvent.click(ep5Checkbox)
     await userEvent.click(screen.getByRole('button', { name: /Translate selected/i }))
 
-    expect(await screen.findByRole('heading', { name: 'Check the subtitle tracks' })).toBeTruthy()
-    expect(batchPlanSpy).toHaveBeenCalledWith({
-      kind: 'pipeline',
-      source: { type: 'files', paths: ['/media/anime/Frieren/ep05.mkv'] }
-    })
+    expect(await screen.findByRole('heading', { name: 'Pick the subtitle track' })).toBeTruthy()
+    expect(batchPlanSpy).not.toHaveBeenCalled()
     expect(identifySpy).not.toHaveBeenCalled()
-
-    // Back to Files still works and displays the recognized work.
-    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
-    expect(await screen.findByRole('heading', { name: 'Choose the files' })).toBeTruthy()
+    // The work and episode are visible before Preset.
     expect(screen.getByText('Frieren')).toBeTruthy()
+    expect(screen.getByText('S01E05')).toBeTruthy()
 
-    // Forward through Tracks → Preset → Output → Start.
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    expect(await screen.findByRole('heading', { name: 'Check the subtitle tracks' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'How to translate' })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    expect(await screen.findByRole('heading', { name: /How to translate/ })).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    await userEvent.click(await screen.findByRole('button', { name: /Translate 1 file/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Estimate cost' }))
 
-    await waitFor(() => expect(batchCreateSpy).toHaveBeenCalledTimes(1))
-    expect(batchCreateSpy.mock.calls[0][0]).toMatchObject({
+    await waitFor(() => expect(jobCreateSpy).toHaveBeenCalledTimes(1))
+    expect(batchCreateSpy).not.toHaveBeenCalled()
+    expect(jobCreateSpy.mock.calls[0][0]).toMatchObject({
       kind: 'pipeline',
-      groups: [{ name: 'Frieren', media: { provider: 'tmdb', id: 209867, kind: 'series' } }],
-      items: [
-        { path: '/media/anime/Frieren/ep05.mkv', trackIds: [2], group: 0, season: 1, episode: 5 }
-      ]
+      source: '/media/anime/Frieren/ep05.mkv',
+      media: { ref: { provider: 'tmdb', id: 209867, kind: 'series' }, season: 1, episode: 5 }
     })
   })
 
@@ -463,8 +456,8 @@ describe('Library wizard entry', () => {
     expect(identifySpy).not.toHaveBeenCalled()
   })
 
-  it('resolves TMDB via TVDB id when Sonarr tmdbId is null, and falls back to manual search when lookup fails', async () => {
-    const { findByTvdbSpy, batchCreateSpy } = setupApp({
+  it('resolves TMDB via TVDB id when Sonarr tmdbId is null, and keeps the title when lookup fails', async () => {
+    const { findByTvdbSpy, jobCreateSpy } = setupApp({
       initialPath: '/series/42',
       series: {
         ...seriesDetail,
@@ -477,20 +470,20 @@ describe('Library wizard entry', () => {
     const row = document.querySelector('[data-episode-id="101"]') as HTMLElement
     await userEvent.click(within(row).getByRole('button', { name: 'Translate' }))
 
-    expect(await screen.findByRole('heading', { name: 'Check the subtitle tracks' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Pick the subtitle track' })).toBeTruthy()
     expect(findByTvdbSpy).toHaveBeenCalledWith(424536)
 
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Continue' }))
-    await userEvent.click(await screen.findByRole('button', { name: /Translate 1 file/ }))
-    await waitFor(() => expect(batchCreateSpy).toHaveBeenCalledTimes(1))
-    expect(batchCreateSpy.mock.calls[0][0].groups?.[0].media).toEqual({
+    await userEvent.click(await screen.findByRole('button', { name: 'Estimate cost' }))
+    await waitFor(() => expect(jobCreateSpy).toHaveBeenCalledTimes(1))
+    expect(jobCreateSpy.mock.calls[0][0].media?.ref).toEqual({
       provider: 'tmdb',
       id: 209867,
       kind: 'series'
     })
 
-    // Failure case: opens without TMDB id and offers manual search on Works step.
+    // Failure case: no TMDB id, but the Library title and episode are still shown.
     cleanup()
     resetPageState()
     const failed = setupApp({
@@ -506,35 +499,47 @@ describe('Library wizard entry', () => {
     await screen.findByText('S01E05')
     const row2 = document.querySelector('[data-episode-id="101"]') as HTMLElement
     await userEvent.click(within(row2).getByRole('button', { name: 'Translate' }))
-    expect(await screen.findByRole('heading', { name: 'Check the subtitle tracks' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Pick the subtitle track' })).toBeTruthy()
     expect(failed.findByTvdbSpy).toHaveBeenCalledWith(999999)
-    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    expect(await screen.findByRole('heading', { name: 'Check the titles' })).toBeTruthy()
-    expect(screen.getByRole('article', { name: 'Frieren' })).toBeTruthy()
-    expect(screen.getByText('Not found on TMDB')).toBeTruthy()
+    expect(screen.getByText('Frieren')).toBeTruthy()
+    expect(screen.getByText('S01E05')).toBeTruthy()
   })
 
-  it('movie row Translate opens BatchWizard on Tracks with movie TMDB ref', async () => {
-    const { batchPlanSpy, batchCreateSpy } = setupApp({ initialPath: '/movies/77' })
+  it('movie row Translate opens the single-file wizard with the movie TMDB ref', async () => {
+    const { batchPlanSpy, jobCreateSpy } = setupApp({ initialPath: '/movies/77' })
 
     const btn = await screen.findByRole('button', { name: 'Translate' })
     await userEvent.click(btn)
 
-    expect(await screen.findByRole('heading', { name: 'Check the subtitle tracks' })).toBeTruthy()
-    expect(batchPlanSpy).toHaveBeenCalledWith({
-      kind: 'pipeline',
-      source: { type: 'files', paths: ['/media/movies/Dune Part Two (2024)/movie.mkv'] }
-    })
+    expect(await screen.findByRole('heading', { name: 'Pick the subtitle track' })).toBeTruthy()
+    expect(batchPlanSpy).not.toHaveBeenCalled()
+    expect(screen.getByText('Dune: Part Two')).toBeTruthy()
 
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Continue' }))
-    await userEvent.click(await screen.findByRole('button', { name: /Translate 1 file/ }))
-    await waitFor(() => expect(batchCreateSpy).toHaveBeenCalledTimes(1))
-    expect(batchCreateSpy.mock.calls[0][0].groups?.[0].media).toEqual({
-      provider: 'tmdb',
-      id: 693134,
-      kind: 'movie'
+    await userEvent.click(await screen.findByRole('button', { name: 'Estimate cost' }))
+    await waitFor(() => expect(jobCreateSpy).toHaveBeenCalledTimes(1))
+    expect(jobCreateSpy.mock.calls[0][0]).toMatchObject({
+      kind: 'pipeline',
+      source: '/media/movies/Dune Part Two (2024)/movie.mkv',
+      media: { ref: { provider: 'tmdb', id: 693134, kind: 'movie' } }
     })
+  })
+
+  it('a movie with only image tracks and no loose file opens on Track with both ways forward', async () => {
+    setupApp({
+      initialPath: '/movies/77',
+      probe: async () => ({
+        subtitles: [track(1, 'en', null, { codecId: 'S_HDMV/PGS', unsupported: 'image-based' })],
+        attachments: 0
+      })
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Translate' }))
+    expect(await screen.findByRole('heading', { name: 'Pick the subtitle track' })).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: /Choose a subtitle file|Choose subtitle file/i })
+    ).toBeTruthy()
+    expect(screen.getByRole('button', { name: /OpenSubtitles/i })).toBeTruthy()
   })
 
   it('clicking a loose subtitle tag opens single-file wizard with that file and TMDB context', async () => {

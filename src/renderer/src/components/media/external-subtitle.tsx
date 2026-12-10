@@ -9,7 +9,7 @@ import { pickFile } from '@renderer/data/media'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { languageName } from '@renderer/lib/languages'
 import { cn } from '@renderer/lib/utils'
-import { OpenSubtitlesSearch } from './opensubtitles-search'
+import { OpenSubtitlesSearch, type SearchContext } from './opensubtitles-search'
 
 export interface ExternalSubtitleValue {
   path: string
@@ -28,7 +28,8 @@ export function ExternalSubtitle({
   value,
   onChange,
   prominent,
-  mp4
+  mp4,
+  searchContext
 }: {
   videoPath: string
   value: ExternalSubtitleValue | null
@@ -36,6 +37,8 @@ export function ExternalSubtitle({
   prominent: boolean
   /** The video is an MP4: "no usable track" says why. */
   mp4?: boolean
+  /** Title, season and episode already known (Library): the search opens with them. */
+  searchContext?: SearchContext
 }): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const [searching, setSearching] = useState(false)
@@ -98,6 +101,7 @@ export function ExternalSubtitle({
       </div>
       <OpenSubtitlesSearch
         videoPath={videoPath}
+        context={searchContext}
         open={searching}
         onOpenChange={setSearching}
         onPick={(s) => onChange({ ...s, origin: 'opensubtitles' })}

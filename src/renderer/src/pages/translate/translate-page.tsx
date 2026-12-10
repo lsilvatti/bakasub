@@ -27,6 +27,7 @@ import { existingTarget } from '@renderer/lib/existing-subtitle'
 import { languageName } from '@renderer/lib/languages'
 import { outputFolder, translateOutputNames } from '@renderer/lib/output-names'
 import { usePageReducer, usePageState } from '@renderer/lib/page-state'
+import { episodeCode } from '@renderer/lib/episode'
 import { presetLabel } from '@renderer/lib/preset-labels'
 import { translatableLoose } from '@renderer/lib/tracks'
 import { suggestPreset } from '@renderer/lib/preset-suggestion'
@@ -45,6 +46,7 @@ import {
   canGo,
   initialWizard,
   stepsFor,
+  looseSubtitleValue,
   soleSource,
   stepValid,
   wizardReducer,
@@ -75,7 +77,7 @@ export function TranslatePage({
     [dispatch]
   )
   const onLoose = useCallback(
-    (file: LooseSubtitleInfo) => dispatch({ type: 'subtitle', subtitle: looseValue(file) }),
+    (file: LooseSubtitleInfo) => dispatch({ type: 'subtitle', subtitle: looseSubtitleValue(file) }),
     [dispatch]
   )
   const onMedia = useCallback(
@@ -104,6 +106,17 @@ export function TranslatePage({
   // The details only reach the AI (and the backdrop) when included; the preset suggestion
   // (like the batch's) follows the work either way.
   const chosen = state.media.include ? (work ?? undefined) : undefined
+  // What the person is translating, from the first step that lists sources.
+  const workTitle = work?.details.title ?? state.media.libraryTitle ?? null
+  const workEpisode =
+    state.media.season !== null && state.media.episode !== null
+      ? episodeCode(state.media.season, state.media.episode)
+      : null
+  const searchContext = {
+    ...(workTitle ? { title: workTitle } : {}),
+    season: state.media.season,
+    episode: state.media.episode
+  }
   const suggestion = work ? suggestPreset(work.details, presets) : null
   // `presetId: null` = follow the TMDB suggestion, else the default from Settings.
   const presetId =
@@ -140,7 +153,7 @@ export function TranslatePage({
     sole?.origin === 'loose'
       ? translatableLoose(probe?.looseSubtitles).find((f) => f.path === sole.path)
       : undefined
-  const autoSubtitle = soleFile ? looseValue(soleFile) : null
+  const autoSubtitle = soleFile ? looseSubtitleValue(soleFile) : null
   // The probe decides whether the track step opens: wait for it (a failed probe goes to the step).
   const probing = state.step === 'file' && probeQuery.isPending && video !== null
   const ready = canContinue(state, defaults) && !probing
@@ -298,6 +311,14 @@ export function TranslatePage({
                   ) : null}
                   {state.step === 'track' && state.file ? (
                     <>
+                      {workTitle ? (
+                        <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                          <span className="font-medium">{workTitle}</span>
+                          {workEpisode ? (
+                            <span className="data text-muted-foreground">{workEpisode}</span>
+                          ) : null}
+                        </p>
+                      ) : null}
                       {noSource ? null : (
                         <TrackPicker
                           path={state.file.path}
@@ -317,6 +338,7 @@ export function TranslatePage({
                           onChange={onSubtitle}
                           prominent={noSource}
                           mp4={probe.mp4}
+                          searchContext={searchContext}
                         />
                       ) : null}
                     </>
@@ -452,16 +474,6 @@ export function TranslatePage({
       </Dialog>
     </div>
   )
-}
-
-/** A loose subtitle next to the video, as the wizard's subtitle choice. */
-function looseValue(file: LooseSubtitleInfo): ExternalSubtitleValue {
-  return {
-    path: file.path,
-    name: file.path.split(/[\\/]/).pop() ?? file.path,
-    origin: 'folder',
-    ...(file.language ? { language: file.language } : {})
-  }
 }
 
 /**

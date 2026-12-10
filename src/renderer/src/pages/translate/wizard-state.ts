@@ -306,3 +306,13 @@ export function soleTrack(
 }
 
 export { soleSource } from '@renderer/lib/tracks'
+
+/** A loose subtitle next to the video, as the wizard's subtitle choice. */
+export function looseSubtitleValue(file: LooseSubtitleInfo): ExternalSubtitleValue {
+  return {
+    path: file.path,
+    name: file.path.split(/[\\/]/).pop() ?? file.path,
+    origin: 'folder',
+    ...(file.language ? { language: file.language } : {})
+  }
+}

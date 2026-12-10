@@ -53,13 +53,28 @@ const toNumber = (s: string): number | undefined => {
   return s.trim() !== '' && Number.isInteger(n) && n >= 0 && n <= 9999 ? n : undefined
 }
 
+/** What the caller already knows about the video (the Library), used instead of the file name. */
+export interface SearchContext {
+  title?: string
+  season?: number | null
+  episode?: number | null
+}
+
+const contextRequest = (c: SearchContext | undefined): Partial<SubtitleSearchRequest> => ({
+  ...(c?.title?.trim() ? { query: c.title.trim() } : {}),
+  ...(c?.season != null ? { season: c.season } : {}),
+  ...(c?.episode != null ? { episode: c.episode } : {})
+})
+
 export function OpenSubtitlesSearch({
   videoPath,
+  context,
   open,
   onOpenChange,
   onPick
 }: {
   videoPath: string
+  context?: SearchContext
   open: boolean
   onOpenChange: (open: boolean) => void
   onPick: (subtitle: PickedDownload) => void
@@ -74,6 +89,7 @@ export function OpenSubtitlesSearch({
       >
         <KeyGate
           videoPath={videoPath}
+          context={context}
           onPick={(s) => {
             onPick(s)
             onOpenChange(false)
@@ -86,9 +102,11 @@ export function OpenSubtitlesSearch({
 
 function KeyGate({
   videoPath,
+  context,
   onPick
 }: {
   videoPath: string
+  context?: SearchContext
   onPick: (subtitle: PickedDownload) => void
 }): React.JSX.Element | null {
   const { t } = useTranslation()
@@ -107,6 +125,7 @@ function KeyGate({
       <SearchBody
         key={videoPath}
         videoPath={videoPath}
+        context={context}
         loggedIn={!!status.data.username}
         onPick={onPick}
       />
@@ -128,10 +147,12 @@ function KeyGate({
 
 function SearchBody({
   videoPath,
+  context,
   loggedIn,
   onPick
 }: {
   videoPath: string
+  context?: SearchContext
   loggedIn: boolean
   onPick: (subtitle: PickedDownload) => void
 }): React.JSX.Element {
@@ -144,7 +165,7 @@ function SearchBody({
   const [languages, setLanguages] = useState<string[] | null>(null)
   const langs = languages ?? known
   const [request, setRequest] = useState<SubtitleSearchRequest | null>(null)
-  const current = request ?? { videoPath, languages: known }
+  const current = request ?? { videoPath, languages: known, ...contextRequest(context) }
   const search = useSubtitleSearch(current)
   const download = useSubtitleDownload()
   const videoFps = useProbe(videoPath).data?.fps
@@ -152,7 +173,13 @@ function SearchBody({
 
   // Until the search answers (or if it fails), the form shows what the file name says.
   const fromName = parseReleaseName(videoPath)
-  const searched = search.data ?? { ...fromName, query: fromName.title }
+  const searched = search.data ?? {
+    ...fromName,
+    query: fromName.title,
+    ...(context?.title?.trim() ? { query: context.title.trim() } : {}),
+    ...(context?.season != null ? { season: context.season } : {}),
+    ...(context?.episode != null ? { episode: context.episode } : {})
+  }
   const shown = {
     query: query ?? searched.query,
     season: season ?? String(searched.season ?? ''),
