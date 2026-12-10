@@ -81,7 +81,7 @@ export interface ApiV1JobsPage {
 export interface ApiV1Deps {
   readonly version: string
   readonly jobs: {
-    statsRows(): Promise<Pick<JobRow, 'status' | 'progress' | 'result'>[]>
+    statsRows(): Promise<Pick<JobRow, 'status' | 'progress' | 'result' | 'archivedAt'>[]>
     /** Changes whenever a job is created, updated or removed; keys the `/stats` cache. */
     statsFingerprint(): Promise<string>
     listPage(opts: {
@@ -132,7 +132,9 @@ function jobCostUsd(
   return roundUsd(mainCost + retryCost)
 }
 
-function jobProgressPercent(row: Pick<JobRow, 'status' | 'progress' | 'result'>): number {
+function jobProgressPercent(
+  row: Pick<JobRow, 'status' | 'progress' | 'result' | 'archivedAt'>
+): number {
   if (COMPLETED_STATUSES.has(row.status)) return 100
   const t = row.progress?.translation
   if (t && t.total > 0) return clampPercent((t.done / t.total) * 100)
@@ -180,7 +182,7 @@ type JobStatsSnapshot = Omit<ApiV1Stats, 'memoryEntries'>
 
 /** Aggregates the lightweight job rows (status/progress/result) into the `/stats` job metrics. */
 function aggregateJobStats(
-  rows: Pick<JobRow, 'status' | 'progress' | 'result'>[]
+  rows: Pick<JobRow, 'status' | 'progress' | 'result' | 'archivedAt'>[]
 ): JobStatsSnapshot {
   const stats: JobStatsSnapshot = {
     totalJobs: rows.length,
@@ -201,15 +203,17 @@ function aggregateJobStats(
 
   let costSum = 0
   for (const r of rows) {
+    // Archived jobs still feed cost, lines and outcome totals, but are never "current" state.
+    const archived = r.archivedAt != null
     switch (r.status) {
       case 'running':
-        stats.activeJobs++
+        if (!archived) stats.activeJobs++
         break
       case 'queued':
-        stats.queuedJobs++
+        if (!archived) stats.queuedJobs++
         break
       case 'awaiting-confirmation':
-        stats.awaitingConfirmationJobs++
+        if (!archived) stats.awaitingConfirmationJobs++
         break
       case 'completed':
       case 'completed-with-warnings':

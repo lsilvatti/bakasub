@@ -87,21 +87,27 @@ export class JobRepository {
    * Colunas leves para métricas agregadas, sem carregar `spec` nem `artifacts`. Inclui os arquivados:
    * tirar um job da Fila não muda custo, contadores nem taxa de cache (`/api/v1/stats`).
    */
-  statsRows(): Promise<Pick<JobRow, 'status' | 'progress' | 'result'>[]> {
+  statsRows(): Promise<Pick<JobRow, 'status' | 'progress' | 'result' | 'archivedAt'>[]> {
     return this.db
-      .select({ status: jobs.status, progress: jobs.progress, result: jobs.result })
+      .select({
+        status: jobs.status,
+        progress: jobs.progress,
+        result: jobs.result,
+        archivedAt: jobs.archivedAt
+      })
       .from(jobs)
   }
 
   /**
    * Impressão digital da tabela em O(log n) (`jobs_updated_at_idx`): muda em todo insert, delete
-   * e `update` (que sempre carimba `updated_at`). Invalida caches derivados de `statsRows`.
+   * e `update` (que sempre carimba `updated_at`), e o número de arquivados cobre um arquivamento no
+   * mesmo milissegundo. Invalida caches derivados de `statsRows`.
    */
   async statsFingerprint(): Promise<string> {
-    const row = await this.db.get<{ n: number; u: number | null }>(
-      sql`SELECT COUNT(*) AS n, MAX(${jobs.updatedAt}) AS u FROM ${jobs}`
+    const row = await this.db.get<{ n: number; u: number | null; a: number }>(
+      sql`SELECT COUNT(*) AS n, MAX(${jobs.updatedAt}) AS u, COUNT(${jobs.archivedAt}) AS a FROM ${jobs}`
     )
-    return `${row?.n ?? 0}:${row?.u ?? ''}`
+    return `${row?.n ?? 0}:${row?.u ?? ''}:${row?.a ?? 0}`
   }
 
   /**

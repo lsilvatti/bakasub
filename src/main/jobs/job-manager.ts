@@ -263,7 +263,7 @@ export class JobManager {
   }
 
   /** Colunas leves de todos os jobs para métricas da API read-only. */
-  statsRows(): Promise<Pick<JobRow, 'status' | 'progress' | 'result'>[]> {
+  statsRows(): Promise<Pick<JobRow, 'status' | 'progress' | 'result' | 'archivedAt'>[]> {
     return this.deps.repo.statsRows()
   }
 
