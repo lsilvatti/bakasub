@@ -119,6 +119,8 @@ export function createApiSurface(invoke: Invoke, host: ApiHostParts): BakaSubApi
       retranslate: (id) => invoke('jobs:retranslate', { id }),
       remove: (id) => invoke('jobs:remove', { id }),
       clearCompleted: () => invoke('jobs:clear-completed'),
+      history: (request) => invoke('jobs:history', request),
+      purge: (request) => invoke('jobs:purge', request),
       confirm: (id) => invoke('jobs:confirm', { id }),
       setMemory: (id, memory) => invoke('jobs:set-memory', { id, memory }),
       setModel: (id, model) => invoke('jobs:set-model', { id, model }),

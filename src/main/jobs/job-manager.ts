@@ -5,9 +5,13 @@ import { basename, join } from 'node:path'
 import type {
   Job,
   JobCreateRequest,
+  JobHistoryPage,
+  JobHistoryRequest,
   JobMemoryMode,
   JobProgress,
   JobProgressEvent,
+  JobPurgeRequest,
+  JobPurgeResult,
   JobStatus,
   PreflightEstimate
 } from '../../shared/ipc-contract'
@@ -56,6 +60,8 @@ const PROGRESS_THROTTLE_MS = 250
 const WORKDIR_RETENTION_MS = 7 * 86_400_000
 /** Jobs lidos e arquivados por transação em `clearFinished`. */
 const ARCHIVE_CHUNK = 100
+/** Ids apagados por DELETE em `purge` por idade. */
+const PURGE_CHUNK = 500
 
 export interface JobRunnerLike {
   run(
@@ -242,6 +248,53 @@ export class JobManager {
 
   async list(): Promise<Job[]> {
     return (await this.deps.repo.list()).map(toDto)
+  }
+
+  /**
+   * Histórico paginado: jobs terminais, arquivados ou ainda na Fila (ver `JobRepository.historyPage`).
+   */
+  async history(req: JobHistoryRequest): Promise<JobHistoryPage> {
+    const { total, rows } = await this.deps.repo.historyPage({
+      limit: req.limit,
+      offset: req.offset,
+      statuses: req.status ? [req.status] : [...TERMINAL],
+      ...(req.from ? { from: new Date(req.from) } : {}),
+      ...(req.to ? { to: new Date(req.to) } : {}),
+      ...(req.query ? { query: req.query } : {})
+    })
+    const items = rows.map(toDto)
+    return { total, items, hasMore: req.offset + items.length < total }
+  }
+
+  /**
+   * Apaga de vez (linha e o que sobrou do workdir). Por id: qualquer job terminal, arquivado ou
+   * ainda na Fila; ativo é recusado. Por idade: só os arquivados há mais de N dias. O custo sai de
+   * `/api/v1/stats`, de propósito. Lotes que ficam sem job saem com a coleta periódica.
+   */
+  async purge(req: JobPurgeRequest): Promise<JobPurgeResult> {
+    if ('id' in req) {
+      const row = await this.row(req.id)
+      if (!TERMINAL.has(row.status) || this.running.has(row.id))
+        throw new AppError('JOB_INVALID_STATE', `Job ${row.id} is ${row.status}`)
+      return { deleted: (await this.deletePermanently([row.id])).length }
+    }
+    const cutoff = new Date(this.now() - req.olderThanDays * 86_400_000)
+    const ids = (await this.deps.repo.archivedIdsBefore(cutoff)).filter(
+      (id) => !this.running.has(id)
+    )
+    let deleted = 0
+    for (let i = 0; i < ids.length; i += PURGE_CHUNK)
+      deleted += (await this.deletePermanently(ids.slice(i, i + PURGE_CHUNK))).length
+    return { deleted }
+  }
+
+  /** Linha primeiro (só terminais), depois o diretório: sem linha, nada mais o aponta. */
+  private async deletePermanently(ids: readonly string[]): Promise<string[]> {
+    const deleted = await this.deps.repo.deleteTerminal(ids, [...TERMINAL])
+    await Promise.allSettled(
+      deleted.map((id) => rm(this.workDir(id), { recursive: true, force: true }))
+    )
+    return deleted
   }
 
   /** Todos os jobs de um lote, sem o teto de `list()` (lotes de até 2.000 arquivos). */

@@ -81,3 +81,53 @@ describe('jobs:reveal', () => {
     expect(showItemInFolder).toHaveBeenCalledWith(import.meta.filename)
   })
 })
+
+describe('jobs:history and jobs:purge: input', () => {
+  const jobs = { history: vi.fn(), purge: vi.fn() }
+  const ops = invoker(
+    jobOperations({
+      jobs: jobs as unknown as JobManager,
+      startPreview: {} as unknown as StartPreviewService,
+      opener: { showItemInFolder: vi.fn() }
+    })
+  )
+  const ok = (channel: 'jobs:history' | 'jobs:purge', v: unknown): boolean =>
+    ops.input(channel).safeParse(v).success
+
+  it('history validates paging, status, period and query', () => {
+    expect(ok('jobs:history', { limit: 50, offset: 0 })).toBe(true)
+    expect(
+      ok('jobs:history', {
+        limit: 50,
+        offset: 100,
+        status: 'completed-with-warnings',
+        from: '2026-01-01T00:00:00.000Z',
+        to: '2026-02-01T00:00:00.000Z',
+        query: 'frieren'
+      })
+    ).toBe(true)
+    expect(ok('jobs:history', { limit: 0, offset: 0 })).toBe(false)
+    expect(ok('jobs:history', { limit: 201, offset: 0 })).toBe(false)
+    expect(ok('jobs:history', { limit: 10, offset: -1 })).toBe(false)
+    expect(ok('jobs:history', { limit: 10, offset: 0, status: 'running' })).toBe(false)
+    expect(ok('jobs:history', { limit: 10, offset: 0, from: 'ontem' })).toBe(false)
+    expect(ok('jobs:history', { limit: 10, offset: 0, query: '  ' })).toBe(false)
+  })
+
+  it('purge takes an id or an age, never both nor neither', () => {
+    expect(ok('jobs:purge', { id: 'j1' })).toBe(true)
+    expect(ok('jobs:purge', { olderThanDays: 30 })).toBe(true)
+    expect(ok('jobs:purge', {})).toBe(false)
+    expect(ok('jobs:purge', { id: 'j1', olderThanDays: 30 })).toBe(false)
+    expect(ok('jobs:purge', { olderThanDays: 0 })).toBe(false)
+    expect(ok('jobs:purge', { olderThanDays: 1.5 })).toBe(false)
+    expect(ok('jobs:purge', { id: '' })).toBe(false)
+  })
+
+  it('forwards the validated payload to the manager', async () => {
+    await ops.invoke('jobs:history', { limit: 10, offset: 0 })
+    await ops.invoke('jobs:purge', { olderThanDays: 7 })
+    expect(jobs.history).toHaveBeenCalledWith({ limit: 10, offset: 0 })
+    expect(jobs.purge).toHaveBeenCalledWith({ olderThanDays: 7 })
+  })
+})

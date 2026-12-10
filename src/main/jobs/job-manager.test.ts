@@ -9,7 +9,9 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
+import { eq, inArray } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { jobs } from '../database/schema'
 import type {
   JobCreateRequest,
   JobProgressEvent,
@@ -292,6 +294,87 @@ describe('JobManager', () => {
     // O que roda (job-1) não é tocado.
     expect((await manager.get('job-1')).status).toBe('running')
     expect(await manager.clearFinished()).toEqual([])
+  })
+
+  describe('histórico e exclusão definitiva', () => {
+    async function finished(id: string, status: JobStatus = 'completed'): Promise<void> {
+      await repo.insert({
+        id,
+        kind: 'translate',
+        spec: { kind: 'translate', source: join(root, `${id}.srt`) },
+        status
+      })
+      mkdirSync(join(workRoot, id), { recursive: true })
+    }
+
+    it('history junta arquivados e terminais da Fila, sem os ativos, e marca archivedAt', async () => {
+      await finished('f1')
+      await finished('f2', 'failed')
+      await finished('f3', 'running')
+      await manager.remove('f1')
+      const page = await manager.history({ limit: 10, offset: 0 })
+      expect(page.total).toBe(2)
+      expect(page.hasMore).toBe(false)
+      expect(page.items.map((j) => j.id).sort()).toEqual(['f1', 'f2'])
+      expect(page.items.find((j) => j.id === 'f1')!.archivedAt).toEqual(expect.any(String))
+      expect(page.items.find((j) => j.id === 'f2')!.archivedAt).toBeUndefined()
+      const first = await manager.history({ limit: 1, offset: 0, status: 'failed' })
+      expect(first).toMatchObject({ total: 1, hasMore: false })
+      const some = await manager.history({ limit: 1, offset: 0 })
+      expect(some.hasMore).toBe(true)
+    })
+
+    it('purge por id apaga a linha e o workdir, arquivada ou não, e sai das métricas', async () => {
+      await finished('p1')
+      await finished('p2')
+      await manager.remove('p1')
+      mkdirSync(join(workRoot, 'p1'), { recursive: true }) // sobra no disco
+      await expect(manager.purge({ id: 'p1' })).resolves.toEqual({ deleted: 1 })
+      await expect(manager.purge({ id: 'p2' })).resolves.toEqual({ deleted: 1 })
+      expect(existsSync(join(workRoot, 'p1'))).toBe(false)
+      expect(existsSync(join(workRoot, 'p2'))).toBe(false)
+      expect(await repo.get('p1')).toBeNull()
+      expect(await repo.get('p2')).toBeNull()
+      await expect(manager.purge({ id: 'p1' })).rejects.toMatchObject({ code: 'JOB_NOT_FOUND' })
+    })
+
+    it('purge recusa tarefa ativa e não apaga nada', async () => {
+      await manager.create(req())
+      await tick()
+      expect((await manager.get('job-1')).status).toBe('running')
+      await expect(manager.purge({ id: 'job-1' })).rejects.toMatchObject({
+        code: 'JOB_INVALID_STATE'
+      })
+      await finished('q1', 'queued')
+      await expect(manager.purge({ id: 'q1' })).rejects.toMatchObject({ code: 'JOB_INVALID_STATE' })
+      expect(await repo.get('job-1')).not.toBeNull()
+      expect(existsSync(join(workRoot, 'q1'))).toBe(true)
+    })
+
+    it('purge por idade apaga só os arquivados há mais de N dias', async () => {
+      for (const id of ['o1', 'o2', 'n1', 'fila']) await finished(id)
+      await manager.remove('o1')
+      await manager.remove('o2')
+      await manager.remove('n1')
+      const day = 86_400_000
+      await t.db
+        .update(jobs)
+        .set({ archivedAt: new Date(Date.now() - 40 * day) })
+        .where(inArray(jobs.id, ['o1', 'o2']))
+      await t.db
+        .update(jobs)
+        .set({ archivedAt: new Date(Date.now() - 5 * day) })
+        .where(eq(jobs.id, 'n1'))
+      mkdirSync(join(workRoot, 'o1'), { recursive: true })
+      await expect(manager.purge({ olderThanDays: 30 })).resolves.toEqual({ deleted: 2 })
+      expect(await repo.get('o1')).toBeNull()
+      expect(await repo.get('o2')).toBeNull()
+      expect(existsSync(join(workRoot, 'o1'))).toBe(false)
+      expect(await repo.get('n1')).not.toBeNull()
+      // Terminal na Fila (não arquivado) nunca entra na limpeza por idade.
+      expect(await repo.get('fila')).not.toBeNull()
+      await expect(manager.purge({ olderThanDays: 30 })).resolves.toEqual({ deleted: 0 })
+    })
   })
 
   describe('arquivados', () => {

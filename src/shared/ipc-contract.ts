@@ -1093,6 +1093,36 @@ export interface Job {
   archivedAt?: string
 }
 
+/** Estados que o Histórico lista: tudo o que terminou, na Fila ou arquivado. */
+export type JobHistoryStatus =
+  'completed' | 'completed-with-warnings' | 'failed' | 'cancelled' | 'interrupted'
+
+export interface JobHistoryRequest {
+  limit: number
+  offset: number
+  /** Ausente = todos os terminais. */
+  status?: JobHistoryStatus
+  /** Período de criação do job (ISO 8601; `from` inclusivo, `to` exclusivo). */
+  from?: string
+  to?: string
+  /** Nome do arquivo de origem ou da obra (sem acento nem caixa). Ver `JobRepository.historyPage`. */
+  query?: string
+}
+
+/** Mesmo formato de `JobRepository.listPage`; `Job.archivedAt` presente = arquivado. */
+export interface JobHistoryPage {
+  total: number
+  items: Job[]
+  hasMore: boolean
+}
+
+/** Um job por id, ou os arquivados há mais de N dias. */
+export type JobPurgeRequest = { id: string } | { olderThanDays: number }
+
+export interface JobPurgeResult {
+  deleted: number
+}
+
 export interface JobProgressEvent {
   id: string
   status: JobStatus
@@ -1711,6 +1741,17 @@ export interface IpcInvokeContract {
   'jobs:remove': { req: { id: string }; res: { removed: true } }
   /** Arquiva todos os concluídos/cancelados (falhas e interrompidos ficam). */
   'jobs:clear-completed': { req: void; res: { removed: string[] } }
+  /**
+   * Histórico paginado: jobs terminais, arquivados ou ainda na Fila, do mais recente ao mais antigo.
+   * `query` olha só os 2.000 mais recentes que passam nos outros filtros (sem varrer a tabela).
+   */
+  'jobs:history': { req: JobHistoryRequest; res: JobHistoryPage }
+  /**
+   * Apaga de vez: um job terminal por id, ou os arquivados há mais de `olderThanDays` dias. Apaga
+   * também o que sobrou do workdir. Job ativo → `JOB_INVALID_STATE`; id desconhecido → `JOB_NOT_FOUND`.
+   * Sai de `/api/v1/stats`.
+   */
+  'jobs:purge': { req: JobPurgeRequest; res: JobPurgeResult }
   /** `awaiting-confirmation` -> fila; retoma na tradução, sem reextrair nem reestimar. */
   'jobs:confirm': { req: { id: string }; res: Job }
   /**
@@ -1893,6 +1934,8 @@ export const INVOKE_CHANNELS = [
   'jobs:set-model',
   'jobs:remove',
   'jobs:clear-completed',
+  'jobs:history',
+  'jobs:purge',
   'dialog:open-folder',
   'batches:plan',
   'batches:create',
@@ -2039,6 +2082,8 @@ export interface BakaSubApi {
     retranslate(id: string): Promise<IpcResult<Job>>
     remove(id: string): Promise<IpcResult<{ removed: true }>>
     clearCompleted(): Promise<IpcResult<{ removed: string[] }>>
+    history(request: JobHistoryRequest): Promise<IpcResult<JobHistoryPage>>
+    purge(request: JobPurgeRequest): Promise<IpcResult<JobPurgeResult>>
     confirm(id: string): Promise<IpcResult<Job>>
     setMemory(id: string, memory: JobMemoryMode): Promise<IpcResult<Job>>
     setModel(id: string, model: string): Promise<IpcResult<Job>>

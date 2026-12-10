@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { openTestDatabase } from '../test-db'
 import { batches } from '../schema'
-import { JobRepository, type NewJob } from './job.repository'
+import { HISTORY_SEARCH_WINDOW, JobRepository, type NewJob } from './job.repository'
 
 let t: Awaited<ReturnType<typeof openTestDatabase>>
 let now: number
@@ -283,5 +283,119 @@ describe('JobRepository: lotes', () => {
       expect(cols.rows.map((r) => String(r.name))).toEqual(['archived_at', 'created_at'])
       expect(names.filter((n) => n.includes('archived'))).toHaveLength(1)
     })
+  })
+})
+
+describe('JobRepository: histórico', () => {
+  const withSource = (
+    id: string,
+    source: string,
+    status: NewJob['status'],
+    media?: unknown
+  ): NewJob => ({
+    id,
+    kind: 'translate',
+    spec: { kind: 'translate', source, ...(media ? { media } : {}) },
+    status
+  })
+  const terminal = [
+    'completed',
+    'completed-with-warnings',
+    'failed',
+    'cancelled',
+    'interrupted'
+  ] as const
+
+  async function seed(): Promise<void> {
+    await repo.insert(withSource('a', '/anime/Frieren - 01.srt', 'completed'))
+    now += 10
+    await repo.insert(
+      withSource('b', 'C:\\videos\\Café Society.mkv', 'failed', {
+        details: { title: 'Café Society' },
+        episode: { title: 'Piloto' }
+      })
+    )
+    now += 10
+    await repo.insert(withSource('c', '/anime/Frieren - 02.srt', 'completed-with-warnings'))
+    now += 10
+    await repo.insert(withSource('d', '/anime/Frieren - 03.srt', 'running'))
+    now += 10
+    await repo.insert(withSource('e', '/x/other.srt', 'cancelled'))
+    await repo.archiveMany([{ id: 'a', artifacts: {} }], terminal)
+  }
+
+  it('inclui arquivados e terminais da Fila, nunca os ativos, e pagina com total exato', async () => {
+    await seed()
+    const p1 = await repo.historyPage({ limit: 2, offset: 0, statuses: terminal })
+    expect(p1.total).toBe(4)
+    expect(p1.rows.map((r) => r.id)).toEqual(['e', 'c'])
+    const p2 = await repo.historyPage({ limit: 2, offset: 2, statuses: terminal })
+    expect(p2.rows.map((r) => r.id)).toEqual(['b', 'a'])
+    expect(p2.rows[1].archivedAt).toBeInstanceOf(Date)
+    expect(p2.rows[0].archivedAt).toBeNull()
+  })
+
+  it('filtra por status', async () => {
+    await seed()
+    const r = await repo.historyPage({ limit: 10, offset: 0, statuses: ['failed'] })
+    expect(r.rows.map((x) => x.id)).toEqual(['b'])
+    expect(r.total).toBe(1)
+  })
+
+  it('filtra por período de criação (from inclusivo, to exclusivo)', async () => {
+    await seed()
+    const at = (n: number): Date => new Date(1_000_000 + n)
+    const r = await repo.historyPage({
+      limit: 10,
+      offset: 0,
+      statuses: terminal,
+      from: at(10),
+      to: at(40)
+    })
+    expect(r.rows.map((x) => x.id)).toEqual(['c', 'b'])
+    expect(r.total).toBe(2)
+  })
+
+  it('busca pelo nome do arquivo (sem a pasta), título da obra e do episódio, sem caixa nem acento', async () => {
+    await seed()
+    const ids = async (query: string): Promise<string[]> =>
+      (await repo.historyPage({ limit: 10, offset: 0, statuses: terminal, query })).rows.map(
+        (r) => r.id
+      )
+    expect(await ids('frieren')).toEqual(['c', 'a'])
+    expect(await ids('CAFE')).toEqual(['b'])
+    expect(await ids('piloto')).toEqual(['b'])
+    // Só o nome do arquivo conta: a pasta "anime" não casa.
+    expect(await ids('anime')).toEqual([])
+    expect(await ids('zzz')).toEqual([])
+    const page = await repo.historyPage({
+      limit: 1,
+      offset: 1,
+      statuses: terminal,
+      query: 'frieren'
+    })
+    expect(page).toMatchObject({ total: 2 })
+    expect(page.rows.map((r) => r.id)).toEqual(['a'])
+  })
+
+  it('a busca olha só a janela dos mais recentes', async () => {
+    await repo.insert(withSource('old', '/needle.srt', 'completed'))
+    for (let i = 0; i < HISTORY_SEARCH_WINDOW; i++) {
+      now += 1
+      await repo.insert(withSource(`n${i}`, '/hay.srt', 'completed'))
+    }
+    const r = await repo.historyPage({ limit: 10, offset: 0, statuses: terminal, query: 'needle' })
+    expect(r.total).toBe(0)
+  }, 60_000)
+
+  it('archivedIdsBefore, deleteTerminal (só terminais)', async () => {
+    await seed()
+    now += 1000
+    expect(await repo.archivedIdsBefore(new Date(now))).toEqual(['a'])
+    expect(await repo.archivedIdsBefore(new Date(1_000_000))).toEqual([])
+    expect((await repo.deleteTerminal(['a', 'd', 'zzz'], terminal)).sort()).toEqual(['a'])
+    expect(await repo.get('a')).toBeNull()
+    expect(await repo.get('d')).not.toBeNull()
+    expect(await repo.deleteTerminal([], terminal)).toEqual([])
   })
 })

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, sql, type SQL } from 'drizzle-orm'
 import type { Database } from '../init'
 import { jobs } from '../schema'
 
@@ -50,6 +50,28 @@ function parseJson(raw: string | null): unknown {
   } catch {
     return null
   }
+}
+
+/**
+ * Teto da busca por texto no histórico: só os N jobs mais recentes que passam nos outros filtros
+ * entram na comparação. `spec` é JSON e o nome do arquivo/obra não tem índice: sem teto seria uma
+ * varredura da tabela inteira a cada tecla.
+ */
+export const HISTORY_SEARCH_WINDOW = 2000
+
+/** Sem acento nem caixa (o `lower()` do SQLite só cobre ASCII). */
+function fold(text: string | null | undefined): string {
+  return (text ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
+export interface HistoryQuery {
+  limit: number
+  offset: number
+  /** Estados que o histórico lista (os terminais, ou o do filtro). */
+  statuses: readonly JobRow['status'][]
+  from?: Date
+  to?: Date
+  query?: string
 }
 
 /** Persistência dos jobs. Cada `update` é um único statement (atômico). */
@@ -133,6 +155,68 @@ export class JobRepository {
       .limit(opts.limit)
       .offset(opts.offset)
     return { total: agg.total, rows }
+  }
+
+  /**
+   * Histórico: jobs nos `statuses` dados, arquivados ou não, do mais recente ao mais antigo, com
+   * total exato. Sem `query` usa `jobs_status_idx` (status, created_at) e `LIMIT/OFFSET`. Com
+   * `query` compara nome do arquivo (sem a pasta) e título da obra/episódio, só nos
+   * `HISTORY_SEARCH_WINDOW` mais recentes, lendo duas colunas extraídas do JSON (nunca o `spec`
+   * inteiro); `total` conta os acertos dentro dessa janela.
+   */
+  async historyPage(opts: HistoryQuery): Promise<{ total: number; rows: JobRow[] }> {
+    const where = and(
+      inArray(jobs.status, [...opts.statuses]),
+      opts.from ? gte(jobs.createdAt, opts.from) : undefined,
+      opts.to ? lt(jobs.createdAt, opts.to) : undefined
+    )
+    const needle = fold(opts.query?.trim())
+    if (!needle) {
+      const [agg] = await this.db.select({ total: count() }).from(jobs).where(where)
+      const rows = await this.db
+        .select()
+        .from(jobs)
+        .where(where)
+        .orderBy(desc(jobs.createdAt), desc(jobs.id))
+        .limit(opts.limit)
+        .offset(opts.offset)
+      return { total: agg.total, rows }
+    }
+    const candidates = await this.db
+      .select({
+        id: jobs.id,
+        source: sql<string | null>`json_extract(${jobs.spec}, '$.source')`,
+        title: sql<string | null>`json_extract(${jobs.spec}, '$.media.details.title')`,
+        episode: sql<string | null>`json_extract(${jobs.spec}, '$.media.episode.title')`
+      })
+      .from(jobs)
+      .where(where)
+      .orderBy(desc(jobs.createdAt), desc(jobs.id))
+      .limit(HISTORY_SEARCH_WINDOW)
+    const hits = candidates.filter(
+      (c) =>
+        fold(c.source?.split(/[\\/]/).pop()).includes(needle) ||
+        fold(c.title).includes(needle) ||
+        fold(c.episode).includes(needle)
+    )
+    const ids = hits.slice(opts.offset, opts.offset + opts.limit).map((h) => h.id)
+    const byId = new Map((await this.rowsByIds(ids)).map((r) => [r.id, r]))
+    return {
+      total: hits.length,
+      rows: ids.flatMap((id) => {
+        const r = byId.get(id)
+        return r ? [r] : []
+      })
+    }
+  }
+
+  /** Ids arquivados antes de `cutoff` (quando o job saiu da Fila). */
+  async archivedIdsBefore(cutoff: Date): Promise<string[]> {
+    const rows = await this.db
+      .select({ id: jobs.id })
+      .from(jobs)
+      .where(and(lt(jobs.archivedAt, cutoff)))
+    return rows.map((r) => r.id)
   }
 
   /** Fila em FIFO. */
@@ -310,5 +394,18 @@ export class JobRepository {
   async deleteMany(ids: readonly string[]): Promise<void> {
     if (ids.length === 0) return
     await this.db.delete(jobs).where(inArray(jobs.id, [...ids]))
+  }
+
+  /** Apaga só os que ainda são terminais, num DELETE; devolve os ids apagados (um job reaberto fica). */
+  async deleteTerminal(
+    ids: readonly string[],
+    terminal: readonly JobRow['status'][]
+  ): Promise<string[]> {
+    if (ids.length === 0) return []
+    const rows = await this.db
+      .delete(jobs)
+      .where(and(inArray(jobs.id, [...ids]), inArray(jobs.status, [...terminal])))
+      .returning({ id: jobs.id })
+    return rows.map((r) => r.id)
   }
 }

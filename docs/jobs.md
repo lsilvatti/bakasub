@@ -124,6 +124,12 @@ The renderer never gets the spec; `toDto` derives small summaries from it:
 - `jobs:remove`: terminal jobs only (else `JOB_INVALID_STATE`). **Archives** the job instead of deleting it: the work dir goes, `jobs.archived_at` is set and `artifacts` shrinks to what the job detail still shows (see [Archived jobs](#archived-jobs)). Removing an archived job again does nothing.
 - `jobs:clear-completed`: the queue's "Remove finished". Archives every `completed`, `completed-with-warnings` and `cancelled` job (the same as `jobs:remove` for each), in blocks of 100 jobs per transaction so a big batch never loads all its artifacts at once; their work dirs go too (a dir that fails to go is collected later, since an archived job should have none). Failed and interrupted jobs stay, since they still need a decision, and so does their batch.
 
+### History and permanent deletion
+
+- `jobs:history` pages through every finished job (`completed`, `completed-with-warnings`, `failed`, `cancelled`, `interrupted`), archived or still in the Queue, newest first by creation time. Without a text query it is an indexed `LIMIT/OFFSET` (`jobs_status_idx`) with an exact `total`. The `status` and creation-period filters apply in SQL.
+- The text query has no index: the file name and the work/episode title live inside the `spec` JSON. It reads only those three extracted fields of the 2,000 newest matching jobs and compares them in memory (case and accent insensitive, file name without its folder), so `total` counts matches inside that window.
+- `jobs:purge` deletes for good. By id it accepts any finished job; an active one (`queued`, `running`, `awaiting-confirmation`) is refused. By age it takes only archived jobs older than N days. The row goes first (a single `DELETE` that still checks the job is finished), then the work dir is removed. Deleted jobs no longer count in `/api/v1/stats`.
+
 ### Archived jobs
 
 An archived job (`jobs.archived_at` set) is out of the Queue but still a row: cost (estimated and actual), model, preset, warnings, kept lines, the instructions sent to the AI and the coverage are all still there, and `/api/v1/stats` keeps counting it.
