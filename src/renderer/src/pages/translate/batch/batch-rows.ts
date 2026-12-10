@@ -252,8 +252,7 @@ export function trackEdits(rows: readonly BatchRow[], signature: string): Record
 
 /** A source offered for a set of rows: an embedded text track or a loose subtitle. */
 export type SourceChoice = { signature: string; count: number } & (
-  | { track: SubtitleTrackInfo; loose?: undefined }
-  | { loose: LooseSubtitleInfo; track?: undefined }
+  { track: SubtitleTrackInfo; loose?: undefined } | { loose: LooseSubtitleInfo; track?: undefined }
 )
 
 /** Sources offered for a set of rows, by signature, most common first (embedded before loose). */

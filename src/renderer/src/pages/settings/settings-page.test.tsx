@@ -214,7 +214,9 @@ describe('Settings', () => {
     await userEvent.tab()
     expect(update).toHaveBeenCalledWith({ 'llm.concurrency.perJob': 6 })
     // 2 jobs × 6 = 12 requisições contra um teto de 8.
-    expect(await screen.findByText(/2 jobs use up to 6 requests each, 12 in total, above the limit of 8/)).toBeTruthy()
+    expect(
+      await screen.findByText(/2 jobs use up to 6 requests each, 12 in total, above the limit of 8/)
+    ).toBeTruthy()
 
     const freeGroup = screen.getByRole('region', { name: 'Free models' })
     const free = within(freeGroup).getByLabelText('Simultaneous requests')

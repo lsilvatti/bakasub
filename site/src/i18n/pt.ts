@@ -54,8 +54,7 @@ export const pt = {
   'downloadPage.col.date': 'Data',
   'downloadPage.dockerQuestion': 'Vai rodar num servidor doméstico ou NAS?',
   'downloadPage.dockerLink': 'Use a versão Docker',
-  'downloadPage.unavailable':
-    'Não foi possível carregar a lista de downloads agora.',
+  'downloadPage.unavailable': 'Não foi possível carregar a lista de downloads agora.',
   'downloadPage.unavailableLink': 'Ver os arquivos no GitHub',
   'downloadPage.note.smartscreen':
     'O Windows pode avisar do SmartScreen porque o instalador não é assinado. Confira o SHA-256 e escolha "Mais informações" → "Executar assim mesmo".',
@@ -83,8 +82,7 @@ export const pt = {
   'screenshots.queue.caption': 'Fila de tarefas',
   'screenshots.queue.alt': 'A fila de tarefas com traduções em andamento, aguardando e concluídas.',
   'screenshots.tmdb.caption': 'Contexto do TMDB',
-  'screenshots.tmdb.alt':
-    'Sinopse e imagem de fundo do episódio buscadas no TMDB.',
+  'screenshots.tmdb.alt': 'Sinopse e imagem de fundo do episódio buscadas no TMDB.',
   'screenshots.presets.caption': 'Presets e glossário',
   'screenshots.presets.alt': 'Um preset de tradução com as regras do glossário.',
   'footer.license': 'Software livre e de código aberto, sob a licença',

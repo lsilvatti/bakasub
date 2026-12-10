@@ -3,8 +3,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
+type StatFs = typeof import('node:fs/promises').statfs
+
 const statfsMock = vi.hoisted(() =>
-  vi.fn((real: (...a: unknown[]) => unknown, ...a: unknown[]) => real(...a))
+  vi.fn((real: StatFs, ...a: Parameters<StatFs>): Promise<unknown> => real(...a))
 )
 vi.mock('node:fs/promises', async (orig) => {
   const real = await orig<typeof import('node:fs/promises')>()
@@ -83,10 +85,11 @@ describe('ensureFreeSpace', () => {
 })
 
 describe('ensureFreeSpace on virtual mounts', () => {
-  const fail = (code: string): void =>
+  const fail = (code: string): void => {
     statfsMock.mockImplementationOnce(async () => {
       throw Object.assign(new Error(code), { code })
     })
+  }
   for (const code of ['ENOSYS', 'EOPNOTSUPP', 'EINVAL'])
     it(`${code} is indeterminate, not DISK_FULL`, async () => {
       fail(code)

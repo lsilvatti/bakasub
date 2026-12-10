@@ -117,7 +117,8 @@ export const en = {
     'Presets for Movie, Series, Anime, Documentary or your own, and a glossary for names, honorifics and jargon.',
   'features.batch.sample': 'Season 1 · 12 files',
   'features.batch.title': 'Folders and seasons in batch',
-  'features.batch.body': 'Translate, extract or embed subtitles for a whole folder or season at once.',
+  'features.batch.body':
+    'Translate, extract or embed subtitles for a whole folder or season at once.',
   'features.tags.sample': '{\\an8}Wait for me!',
   'features.tags.title': 'Formatting stays intact',
   'features.tags.body':

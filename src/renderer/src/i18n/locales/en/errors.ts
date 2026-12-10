@@ -11,11 +11,11 @@ const codes = {
   PROCESS_TIMEOUT: 'A video tool took too long and was stopped. Try again.',
   UNSUPPORTED_PLATFORM: 'This tool is not available for your system.',
   SIDECAR_BUSY: 'The video tools are already being installed. Wait for them to finish.',
-  SIDECAR_MISSING:
-    'mkvtoolnix is not installed. Install it in Settings → Advanced → Video tools.',
+  SIDECAR_MISSING: 'mkvtoolnix is not installed. Install it in Settings → Advanced → Video tools.',
   FFMPEG_MISSING:
     'ffmpeg was not found. It is needed to extract subtitles from MP4. Download it in Settings → Advanced → Video tools, or install it on your system.',
-  UNKNOWN_TOOL: 'Unknown tool. Try again. If it keeps happening, check Settings → About → Open logs.',
+  UNKNOWN_TOOL:
+    'Unknown tool. Try again. If it keeps happening, check Settings → About → Open logs.',
   CANCELLED: 'Cancelled.',
   MEMORY_BUSY: 'The translation cache is busy. Try again when the running jobs finish.',
   LLM_AUTH: 'OpenRouter rejected the API key. Check it in Settings.',
