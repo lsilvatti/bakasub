@@ -10,12 +10,30 @@ import { episodeCode } from '@renderer/lib/episode'
 import { baseName, formatInt, formatUsd } from '@renderer/lib/format'
 import { cn } from '@renderer/lib/utils'
 import { useNow } from './use-now'
-import { costOf, elapsedMs, formatElapsed, fractionOf, linesOf, UNKNOWN } from './queue-cells'
+import {
+  costOf,
+  type QueueMode,
+  elapsedMs,
+  formatElapsed,
+  fractionOf,
+  linesOf,
+  UNKNOWN
+} from './queue-cells'
 
-function TimeCell({ job }: { job: Job }): React.JSX.Element {
-  const now = useNow(job.status === 'running')
+function TimeCell({ job, mode }: { job: Job; mode: QueueMode }): React.JSX.Element {
+  const { i18n } = useTranslation()
+  const now = useNow(mode === 'queue' && job.status === 'running')
   const ms = elapsedMs(job, now)
-  return <>{ms === null ? UNKNOWN : formatElapsed(ms)}</>
+  const duration = ms === null ? UNKNOWN : formatElapsed(ms)
+  if (mode === 'queue') return <>{duration}</>
+  // History: when it ended (else when it was created) over how long it took.
+  const when = createdLabel(job.finishedAt ?? job.createdAt, i18n.language)
+  return (
+    <span className="grid">
+      <span>{when || UNKNOWN}</span>
+      <span className="text-muted-foreground">{duration}</span>
+    </span>
+  )
 }
 
 /** Short date and time of creation: tells apart two jobs of the same episode. */
@@ -41,8 +59,11 @@ export const JobRow = memo(function JobRow({
   onSelect,
   enter = false,
   nested = false,
-  compact = false
+  compact = false,
+  mode = 'queue'
 }: {
+  /** `history`: a finished job for audit: no live progress, no "See cost", date over duration. */
+  mode?: QueueMode
   job: Job
   selected: boolean
   onSelect: (id: string) => void
@@ -56,17 +77,18 @@ export const JobRow = memo(function JobRow({
   const { t, i18n } = useTranslation()
   const [entering] = useState(enter)
   // A job that ends well while on screen gets one highlight that fades out (never repeated).
+  const history = mode === 'history'
   const [shownStatus, setShownStatus] = useState(job.status)
   const [justDone, setJustDone] = useState(false)
   if (job.status !== shownStatus) {
     setShownStatus(job.status)
-    setJustDone(shownStatus === 'running' && DONE.has(job.status))
+    setJustDone(!history && shownStatus === 'running' && DONE.has(job.status))
   }
   const lang = i18n.language
   const lines = linesOf(job)
   const cost = costOf(job)
   const status = job.status
-  const running = status === 'running'
+  const running = !history && status === 'running'
   const fraction = running ? fractionOf(job) : undefined
   const media = job.media
   const headline = media
@@ -131,7 +153,7 @@ export const JobRow = memo(function JobRow({
             {running && job.progress.waiting ? (
               <WaitLabel waiting={job.progress.waiting} className="w-full @lg:w-auto @lg:flex-1" />
             ) : null}
-            {job.status === 'awaiting-confirmation' && !compact ? (
+            {!history && job.status === 'awaiting-confirmation' && !compact ? (
               <Button
                 size="sm"
                 className="hidden h-6 px-2 sm:h-6 @lg:inline-flex"
@@ -163,7 +185,7 @@ export const JobRow = memo(function JobRow({
         {cost === undefined ? UNKNOWN : `US$ ${formatUsd(cost, lang)}`}
       </td>
       <td className="data hidden px-3 py-1 text-right text-xs @2xl:table-cell">
-        <TimeCell job={job} />
+        <TimeCell job={job} mode={mode} />
       </td>
     </tr>
   )

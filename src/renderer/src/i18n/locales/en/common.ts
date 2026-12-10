@@ -622,6 +622,7 @@ export const common = {
     openQueue: 'Open in Queue',
     logs: 'Show logs',
     reveal: 'Show in folder',
+    deleteFromHistory: 'Delete from history',
     revealMissing_one: 'The file is no longer at {{paths}}. It was deleted or moved.',
     revealMissing_other: 'These files are no longer there: {{paths}}. They were deleted or moved.',
     subtitleFile: 'Subtitle saved to',
@@ -719,7 +720,14 @@ export const common = {
     batchAwaiting_one: '{{count, number}} to confirm',
     batchAwaiting_other: '{{count, number}} to confirm',
     viewCost: 'See cost',
-    columns: { episode: 'Episode', status: 'Status', lines: 'Lines', cost: 'Cost', time: 'Time' }
+    columns: {
+      episode: 'Episode',
+      status: 'Status',
+      lines: 'Lines',
+      cost: 'Cost',
+      time: 'Time',
+      when: 'Date'
+    }
   },
   lineCount: {
     list: {
@@ -806,7 +814,8 @@ export const common = {
     style: 'Preset style',
     tmdb: 'TMDB details',
     episode: 'Episode synopsis',
-    notes: 'Sent with every part of the file. Short facts work best: who the characters are, how they speak.',
+    notes:
+      'Sent with every part of the file. Short facts work best: who the characters are, how they speak.',
     noMedia: 'No TMDB details',
     unavailable: 'The TMDB details could not be fetched and will not be sent. {{reason}}',
     tokens: 'Instructions: {{value}} tokens, sent with every request',
@@ -1008,7 +1017,8 @@ export const common = {
     enterEpisode: 'Enter the season and episode to load its synopsis.',
     noEpisode: 'TMDB has no episode {{code}} for this title.',
     noEpisodeSynopsis: 'No synopsis for {{code}} on TMDB.',
-    include: 'The AI gets the synopses for names and tone. TMDB receives the title and, for series, the season and episode.',
+    include:
+      'The AI gets the synopses for names and tone. TMDB receives the title and, for series, the season and episode.',
     attribution: 'Metadata and images from TMDB',
     inEnglish: 'Details in English, as the AI receives them',
     showMore: 'Show more',
@@ -1328,7 +1338,8 @@ export const common = {
       baseDelay: 'First wait between attempts',
       maxDelay: 'Longest wait between attempts',
       chunkRounds: 'Extra rounds for a failed part',
-      chunkRoundsHint: 'Waits 1 minute, then 2, before retrying that part. With 0, it fails right away.',
+      chunkRoundsHint:
+        'Waits 1 minute, then 2, before retrying that part. With 0, it fails right away.',
       seconds: 's',
       parallelBody:
         'The file is split into parts translated at the same time, each with the preceding context. Cost stays the same.',

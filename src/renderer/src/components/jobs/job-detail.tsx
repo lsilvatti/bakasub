@@ -34,6 +34,8 @@ import { PromptSummary } from './prompt-summary'
 import { PhaseFrame } from '@renderer/components/common/phase-frame'
 import { isWebApp } from '@renderer/lib/runtime'
 
+export type JobDetailMode = 'queue' | 'history'
+
 /** The "do it again" label of the wizard that created the job. */
 const ANOTHER_LABEL = {
   extract: 'extractPage.another',
@@ -53,9 +55,20 @@ export function JobDetail({
   onAdjust,
   showQueueLink = false,
   inspectPath,
-  onRetranslated
+  onRetranslated,
+  mode = 'queue',
+  onDelete,
+  deleting = false
 }: {
   id: string
+  /**
+   * `history`: read-only inspector of a finished job. No confirm, cancel, retry or cache actions;
+   * only what helps audit it (folder, details, prompt, kept lines) and the injected delete.
+   */
+  mode?: JobDetailMode
+  /** History: "Delete from history". The screen confirms and calls IPC; this component does not. */
+  onDelete?: (job: Job) => void
+  deleting?: boolean
   /** Wizard: "Translate/Extract/Mux another…" once the job is over (label follows `job.kind`). */
   onAnother?: () => void
   onRemoved?: () => void
@@ -70,9 +83,10 @@ export function JobDetail({
   const { t } = useTranslation()
   const query = useJob(id)
   const job = query.data
-  const waiting = job?.status === 'awaiting-confirmation'
+  const history = mode === 'history'
+  const waiting = !history && job?.status === 'awaiting-confirmation'
   const translates = job?.kind === 'translate' || job?.kind === 'pipeline'
-  const active = !!job && ACTIVE_STATUSES.has(job.status)
+  const active = !history && !!job && ACTIVE_STATUSES.has(job.status)
   // Na revisão e no fim: o que foi (ou vai ser) enviado no System Prompt.
   const preflight = usePreflight(id, waiting || (translates && !active))
   const action = useJobAction()
@@ -142,7 +156,8 @@ export function JobDetail({
     )
   const busy = action.isPending || remove.isPending || retryLines.isPending || retranslate.isPending
   // Retry: starts from the job's original choice; the user may switch it before retrying.
-  const retryable = translates && RETRYABLE_STATUSES.has(job.status) && !retryReturnsToReview(job)
+  const retryable =
+    !history && translates && RETRYABLE_STATUSES.has(job.status) && !retryReturnsToReview(job)
   const retryMemory = retryChoice ?? job.memory ?? 'use'
 
   if (waiting || holding) {
@@ -197,13 +212,13 @@ export function JobDetail({
           job={job}
           retryingLines={busy}
           onRetryLines={
-            translates
+            translates && !history
               ? () =>
                   retryLines.mutate({ id }, { onError: (err) => toast.error(errorMessage(err)) })
               : undefined
           }
           onRetranslate={
-            translates
+            translates && !history
               ? () =>
                   retranslate.mutate(id, {
                     onSuccess: (next) => onRetranslated?.(next),
@@ -243,6 +258,9 @@ export function JobDetail({
         }
         onAnother={onAnother}
         showQueueLink={showQueueLink}
+        mode={mode}
+        onDelete={onDelete ? () => onDelete(job) : undefined}
+        deleting={deleting}
       />
     </PhaseFrame>
   )
@@ -254,8 +272,14 @@ function JobActions({
   onAct,
   onRemove,
   onAnother,
-  showQueueLink
+  showQueueLink,
+  mode,
+  onDelete,
+  deleting
 }: {
+  mode: JobDetailMode
+  onDelete?: () => void
+  deleting: boolean
   job: Job
   busy: boolean
   onAct: (a: JobAction) => void
@@ -264,7 +288,8 @@ function JobActions({
   showQueueLink: boolean
 }): React.JSX.Element {
   const { t } = useTranslation()
-  const active = ACTIVE_STATUSES.has(job.status)
+  const history = mode === 'history'
+  const active = !history && ACTIVE_STATUSES.has(job.status)
   const reveal = useRevealJob()
   const showFolder = (): void =>
     reveal.mutate(job.id, {
@@ -305,12 +330,17 @@ function JobActions({
           {t('jobs.reveal')}
         </Button>
       ) : null}
-      {isTerminal(job.status) && !onAnother ? (
+      {!history && isTerminal(job.status) && !onAnother ? (
         <Button variant="ghost" disabled={busy} onClick={onRemove}>
           {t('jobs.remove')}
         </Button>
       ) : null}
-      {RETRYABLE_STATUSES.has(job.status) ? (
+      {history && onDelete ? (
+        <Button variant="outline" disabled={deleting} onClick={onDelete}>
+          {t('jobs.deleteFromHistory')}
+        </Button>
+      ) : null}
+      {!history && RETRYABLE_STATUSES.has(job.status) ? (
         <Button disabled={busy} onClick={() => onAct('retry')}>
           {t('jobs.retry')}
         </Button>

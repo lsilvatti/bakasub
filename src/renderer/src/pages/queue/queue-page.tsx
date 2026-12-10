@@ -23,19 +23,13 @@ import { usePageState } from '@renderer/lib/page-state'
 import { cn } from '@renderer/lib/utils'
 import { BatchRow } from './batch-row'
 import { JobRow, ROW_BUTTON } from './job-row'
-import { batchView, queueEntries } from './queue-cells'
+import { batchView, columnsFor, queueEntries } from './queue-cells'
 
 /** Content width (px) from which the detail sits beside the list; narrower, it is a drawer. */
 const SIDE_BY_SIDE_MIN = 832
 
 const FILTERS: readonly QueueFilter[] = ['all', 'active', 'attention', 'done']
-const COLUMNS = [
-  ['episode', ''],
-  ['status', 'w-32 @lg:w-44'],
-  ['lines', 'hidden w-28 text-right @2xl:table-cell'],
-  ['cost', 'hidden w-28 text-right @md:table-cell'],
-  ['time', 'hidden w-24 text-right @2xl:table-cell']
-] as const
+const COLUMNS = columnsFor('queue')
 
 /** Arrow keys, Home and End move between the rows' main buttons (the table is one tab stop per row). */
 function moveFocus(e: KeyboardEvent<HTMLTableSectionElement>): void {

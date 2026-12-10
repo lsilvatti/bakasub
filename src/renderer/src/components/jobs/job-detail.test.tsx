@@ -389,6 +389,60 @@ describe('JobDetail reveal in folder', () => {
   })
 })
 
+describe('JobDetail modes', () => {
+  const outputs = { outputs: ['/out/Frieren - 05.pt-BR.srt'], warnings: [] }
+  const names = (): string[] =>
+    screen.queryAllByRole('button').map((b) => b.textContent?.trim() ?? '')
+
+  it('queue: a failed job offers Remove and Retry, and no delete from history', () => {
+    state.job = job('failed', { step: 'translate' })
+    render(<JobDetail id="j1" onDelete={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Remove' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Delete from history' })).toBeNull()
+  })
+
+  it.each(['completed', 'completed-with-warnings', 'failed', 'cancelled', 'interrupted'] as const)(
+    'history, %s: no run actions, only folder, details and the injected delete',
+    async (status) => {
+      state.job = job(status, {
+        step: 'translate',
+        result: outputs,
+        archivedAt: '2026-12-01T10:00:00.000Z'
+      })
+      const onDelete = vi.fn()
+      render(<JobDetail id="j1" mode="history" onDelete={onDelete} />)
+      for (const name of ['Retry', 'Cancel', 'Cancel job', 'Remove', 'Translate', 'Confirm']) {
+        expect(screen.queryByRole('button', { name }), name).toBeNull()
+      }
+      expect(screen.queryByText('Ignore the cache')).toBeNull()
+      expect(screen.getByRole('button', { name: 'Details' })).toBeTruthy()
+      await userEvent.click(screen.getByRole('button', { name: 'Show in folder' }))
+      expect(reveal.mutate.mock.calls[0][0]).toBe('j1')
+      await userEvent.click(screen.getByRole('button', { name: 'Delete from history' }))
+      expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: 'j1' }))
+      // Nothing called IPC by itself.
+      expect(action.mutate).not.toHaveBeenCalled()
+      expect(remove.mutate).not.toHaveBeenCalled()
+      expect(names()).not.toContain('Remove')
+    }
+  )
+
+  it('history: no delete button unless the screen injects one', () => {
+    state.job = job('completed', { result: outputs })
+    render(<JobDetail id="j1" mode="history" />)
+    expect(screen.queryByRole('button', { name: 'Delete from history' })).toBeNull()
+  })
+
+  it('history: a job left in the queue as awaiting confirmation never shows the review', () => {
+    state.job = job('awaiting-confirmation')
+    state.estimate = estimate(4)
+    render(<JobDetail id="j1" mode="history" />)
+    expect(screen.queryByRole('button', { name: 'Translate' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+  })
+})
+
 describe('SubtitleStill', () => {
   it('uses min-h-28 so long wrapped dialogue lines are never clipped', () => {
     render(
