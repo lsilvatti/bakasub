@@ -65,7 +65,7 @@ describe('useLiveLogs', () => {
   it('keeps the id and identity of every line when live lines arrive', async () => {
     const fake = installFakeApi({
       logs: {
-        tail: () => ok([line('a'), line('b')]),
+        tail: () => ok({ entries: [line('a'), line('b')], complete: null }),
         watch: vi.fn(async (on: boolean) => ({ ok: true as const, data: { watching: on } }))
       }
     })
@@ -86,7 +86,7 @@ describe('useLiveLogs', () => {
     const tail = Array.from({ length: MAX_LOG_LINES }, (_, i) => line(`l${i}`))
     const fake = installFakeApi({
       logs: {
-        tail: () => ok(tail),
+        tail: () => ok({ entries: tail, complete: null }),
         watch: vi.fn(async (on: boolean) => ({ ok: true as const, data: { watching: on } }))
       }
     })

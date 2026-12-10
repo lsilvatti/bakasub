@@ -2,7 +2,7 @@ import { createReadStream, existsSync, renameSync, rmSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { readFile } from 'node:fs/promises'
 import { parse, join } from 'node:path'
-import type { LogEntry, LogLevel } from '../../shared/ipc-contract'
+import type { JobLogExcerpt, LogEntry, LogLevel } from '../../shared/ipc-contract'
 import { LOG_LEVELS, parseLogLine } from './log-entry'
 
 const archivePath = (file: string, n: number): string => {
@@ -72,10 +72,12 @@ export interface LogExportOptions {
   keep: number
   home: string
   redactor: { text(s: string): string }
+  /** Só as linhas deste job (o resto dos arquivos é lido mas não sai). */
+  jobId?: string
 }
 
 /** Per-line scrubber: secrets redacted again, home folder (raw, `/` and JSON-escaped) -> `~`. */
-function lineScrubber(o: LogExportOptions): (line: string) => string {
+export function lineScrubber(o: LogExportOptions): (line: string) => string {
   const home = o.home.replace(/[\\/]+$/, '')
   const patterns =
     home.length > 1
@@ -100,11 +102,15 @@ export async function* streamLogsForExport(
   o: LogExportOptions
 ): AsyncGenerator<string> {
   const scrub = lineScrubber(o)
+  const wanted = o.jobId
   for (const path of archiveFiles(file, o.keep).reverse()) {
     const input = createReadStream(path, { encoding: 'utf8' })
     const rl = createInterface({ input, crlfDelay: Infinity })
     try {
-      for await (const line of rl) yield `${scrub(line)}\n`
+      for await (const line of rl) {
+        if (wanted && !(line.includes(wanted) && parseLogLine(line)?.jobId === wanted)) continue
+        yield `${scrub(line)}\n`
+      }
     } catch {
       // File rotated away or unreadable: keep what was sent.
     } finally {
@@ -119,4 +125,79 @@ export async function readLogsForExport(file: string, o: LogExportOptions): Prom
   let text = ''
   for await (const chunk of streamLogsForExport(file, o)) text += chunk
   return text
+}
+
+/** Time of the first entry in a file (it is the oldest one); `null` when none can be read. */
+async function firstEntryTime(path: string): Promise<string | null> {
+  const input = createReadStream(path, { encoding: 'utf8' })
+  const rl = createInterface({ input, crlfDelay: Infinity })
+  try {
+    for await (const line of rl) {
+      const e = parseLogLine(line)
+      if (e) return e.time
+    }
+  } catch {
+    // Unreadable: no answer.
+  } finally {
+    rl.close()
+    input.destroy()
+  }
+  return null
+}
+
+/**
+ * Whether the log files still hold everything logged since `since`. Rotation only drops lines
+ * once all `keep` files exist, so fewer files means nothing was lost; otherwise the oldest file
+ * must start no later than `since`. `null` = cannot tell.
+ */
+export async function logsCover(file: string, keep: number, since: Date): Promise<boolean | null> {
+  const files = archiveFiles(file, keep)
+  if (files.length < keep) return true
+  const oldest = await firstEntryTime(files[files.length - 1])
+  if (!oldest) return null
+  return oldest <= since.toISOString()
+}
+
+export const EXCERPT_MAX_LINES = 50
+export const EXCERPT_MAX_BYTES = 16 * 1024
+
+export interface ExcerptOptions {
+  keep: number
+  home: string
+  redactor: { text(s: string): string }
+  maxLines?: number
+  maxBytes?: number
+}
+
+/**
+ * The last `warn`/`error` lines of one job, capped by lines and bytes (the newest are kept),
+ * scrubbed like an export. One JSON line per entry.
+ */
+export async function collectLogExcerpt(
+  file: string,
+  jobId: string,
+  o: ExcerptOptions
+): Promise<JobLogExcerpt> {
+  const maxLines = o.maxLines ?? EXCERPT_MAX_LINES
+  const maxBytes = o.maxBytes ?? EXCERPT_MAX_BYTES
+  const scrub = lineScrubber(o)
+  const entries = await readLogTail(file, {
+    limit: maxLines + 1,
+    keep: o.keep,
+    minLevel: 'warn',
+    jobId
+  })
+  let truncated = entries.length > maxLines
+  const lines = entries.slice(-maxLines).map((e) => scrub(JSON.stringify(e)))
+  let bytes = lines.reduce((n, l) => n + Buffer.byteLength(l) + 1, 0)
+  while (lines.length > 1 && bytes > maxBytes) {
+    bytes -= Buffer.byteLength(lines.shift()!) + 1
+    truncated = true
+  }
+  // A single entry bigger than the cap: cut its text rather than keep an unbounded line.
+  if (lines.length === 1 && Buffer.byteLength(lines[0]) > maxBytes) {
+    lines.length = 0
+    truncated = true
+  }
+  return { lines, truncated }
 }

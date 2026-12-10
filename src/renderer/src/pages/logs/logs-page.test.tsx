@@ -62,7 +62,9 @@ function setup(
   exp: ReturnType<typeof vi.fn>
 } {
   const watch = vi.fn(async (on: boolean) => ({ ok: true as const, data: { watching: on } }))
-  const tail = vi.fn((q?: LogTailQuery) => ok(q?.jobId ? (opts.jobTail ?? JOB_TAIL) : TAIL))
+  const tail = vi.fn((q?: LogTailQuery) =>
+    ok({ entries: q?.jobId ? (opts.jobTail ?? JOB_TAIL) : TAIL, complete: null })
+  )
   const exp = vi.fn(async () => ok({ path: 'bakasub-logs-2026-12-02.log' }))
   const fake = installFakeApi({
     jobs: {
@@ -306,7 +308,7 @@ describe('Logs', () => {
     const many = Array.from({ length: 2000 }, (_, i) =>
       line(`bulk line ${i}`, { level: 'debug', time: `2026-11-19T10:00:00.${i}Z` })
     )
-    const tail = vi.fn(() => ok(many))
+    const tail = vi.fn(() => ok({ entries: many, complete: null }))
     const fake = installFakeApi({
       jobs: { list: () => ok([]) },
       sidecars: {

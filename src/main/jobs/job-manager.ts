@@ -7,6 +7,7 @@ import type {
   JobCreateRequest,
   JobHistoryPage,
   JobHistoryRequest,
+  JobLogExcerpt,
   JobMemoryMode,
   JobProgress,
   JobProgressEvent,
@@ -87,6 +88,11 @@ export interface JobManagerDeps {
   }
   readonly newId?: () => string
   readonly now?: () => number
+  /**
+   * Resumo dos avisos e erros do job no log, pedido depois do estado terminal. Falhar ou demorar
+   * não afeta o job.
+   */
+  readonly logExcerpt?: (jobId: string) => Promise<JobLogExcerpt>
   /** Lotes sem nenhum job (nem arquivado) saem com a coleta periódica. */
   readonly batches?: { deleteOrphans(): Promise<string[]> }
 }
@@ -737,6 +743,7 @@ export class JobManager {
       Promise.allSettled([...this.running.values()].map((r) => r.done)),
       deadline
     ])
+    await Promise.race([Promise.allSettled([...this.excerpts]), deadline])
     if (timedOut) this.log.warn(`shutdown: ${this.running.size} job(s) did not stop in time`)
     // Daqui em diante callbacks tardios são ignorados; só este laço ainda escreve.
     this.sealed = true
@@ -989,6 +996,41 @@ export class JobManager {
     if (!written) return
     this.running.get(id)?.throttle.cancel()
     this.emitNow(id, status, finalProgress)
+    this.trackExcerpt(this.attachLogExcerpt(id))
+  }
+
+  private readonly excerpts = new Set<Promise<void>>()
+
+  private trackExcerpt(p: Promise<void>): void {
+    this.excerpts.add(p)
+    void p.then(() => this.excerpts.delete(p))
+  }
+
+  /**
+   * Guarda no resultado o resumo de avisos/erros do log. Roda depois de publicar o estado
+   * terminal e nunca lança: o job já terminou, o resumo é um extra. Só escreve se o job
+   * continua terminal (um retry no meio descarta o resumo velho).
+   */
+  private async attachLogExcerpt(id: string): Promise<void> {
+    const collect = this.deps.logExcerpt
+    if (!collect) return
+    try {
+      const excerpt = await collect(id)
+      await this.enqueueWrite(id, async () => {
+        if (this.sealed) return
+        const row = await this.deps.repo.get(id)
+        if (!row || !TERMINAL.has(row.status)) return
+        const base = row.result ?? { outputs: [], warnings: [] }
+        await this.deps.repo.update(id, { result: { ...base, logExcerpt: excerpt } })
+      })
+    } catch (err) {
+      this.log.warn(`job ${id}: could not store the log summary: ${String(err)}`)
+    }
+  }
+
+  /** Quando o job foi criado (o log dele não começa antes); `null` = não existe. */
+  async createdAt(id: string): Promise<Date | null> {
+    return (await this.deps.repo.get(id))?.createdAt ?? null
   }
 
   /**

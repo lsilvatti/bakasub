@@ -191,6 +191,73 @@ describe('JobManager', () => {
     await expect(manager.retry('job-1')).rejects.toMatchObject({ code: 'JOB_INVALID_STATE' })
   })
 
+  describe('resumo do log ao terminar', () => {
+    const excerpt = { lines: ['{"msg":"w"}'], truncated: false }
+    function withExcerpt(logExcerpt: (id: string) => Promise<typeof excerpt>): JobManager {
+      return new JobManager({
+        repo,
+        batches: new BatchRepository(t.db),
+        runner: {
+          run: async () => ({ status: 'completed', result: { outputs: ['/o.srt'], warnings: [] } })
+        },
+        presets: testPresetSource(),
+        workRoot,
+        concurrency: async () => 1,
+        emit: (e) => events.push(e),
+        newId: () => `x-${++ids}`,
+        logExcerpt,
+        log: { info: () => undefined, warn: () => undefined, error: () => undefined }
+      })
+    }
+
+    it('grava o resumo em result.logExcerpt sem perder o resto do resultado', async () => {
+      const m = withExcerpt(async () => excerpt)
+      await m.init()
+      const job = await m.create(req())
+      await until(async () => (await repo.get(job.id))?.result?.logExcerpt !== undefined)
+      expect((await repo.get(job.id))!.result).toMatchObject({
+        outputs: ['/o.srt'],
+        logExcerpt: excerpt
+      })
+      await m.dispose(100)
+    })
+
+    it('falha na leitura dos logs não falha o job', async () => {
+      const m = withExcerpt(async () => {
+        throw new Error('disk gone')
+      })
+      await m.init()
+      const job = await m.create(req())
+      await until(async () => (await repo.get(job.id))?.status === 'completed')
+      await tick()
+      const row = (await repo.get(job.id))!
+      expect(row.status).toBe('completed')
+      expect(row.result).toMatchObject({ outputs: ['/o.srt'] })
+      expect(row.result?.logExcerpt).toBeUndefined()
+      await m.dispose(100)
+    })
+
+    it('job sem resultado (falhou) ganha um resultado só com o resumo', async () => {
+      const m = withExcerpt(async () => ({ lines: [], truncated: false }))
+      ;(m as unknown as { deps: { runner: unknown } }).deps.runner = {
+        run: async () => {
+          throw new AppError('LLM_UNAVAILABLE', 'down')
+        }
+      }
+      await m.init()
+      const job = await m.create(req())
+      await until(async () => (await repo.get(job.id))?.result?.logExcerpt !== undefined)
+      const row = (await repo.get(job.id))!
+      expect(row.status).toBe('failed')
+      expect(row.result).toEqual({
+        outputs: [],
+        warnings: [],
+        logExcerpt: { lines: [], truncated: false }
+      })
+      await m.dispose(100)
+    })
+  })
+
   describe('retry refaz a estimativa quando a tradução não terminou', () => {
     const estimate = (decision: 'confirmed' | 'needs-confirmation'): PreflightEstimate => ({
       model: { id: 'a/b', pricing: null, catalogFetchedAt: null },

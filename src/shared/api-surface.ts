@@ -69,7 +69,7 @@ export function createApiSurface(invoke: Invoke, host: ApiHostParts): BakaSubApi
       tail: (query) => invoke('logs:tail', query ?? {}),
       watch: (on) => invoke('logs:watch', { on }),
       openFolder: () => invoke('logs:open-folder'),
-      export: () => invoke('logs:export'),
+      export: (query) => invoke('logs:export', query ?? {}),
       report: (report) => invoke('logs:report', report)
     },
     presets: {

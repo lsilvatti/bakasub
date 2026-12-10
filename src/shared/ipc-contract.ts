@@ -275,6 +275,23 @@ export interface LogTailQuery {
   jobId?: string
 }
 
+/** Resposta de `logs:tail`. */
+export interface LogTailResult {
+  /** Mais antigas primeiro. */
+  entries: LogEntry[]
+  /**
+   * Só com `jobId`: os arquivos de log ainda cobrem desde o início do job. `false` = linhas
+   * antigas já foram descartadas pela rotação (a UI cai no `result.logExcerpt`). `null` = sem
+   * `jobId` ou job desconhecido.
+   */
+  complete: boolean | null
+}
+
+/** Escopo de `logs:export`: sem `jobId`, todos os arquivos; com, só as linhas dessa tarefa. */
+export interface LogExportQuery {
+  jobId?: string
+}
+
 export interface RendererErrorReport {
   level: 'warn' | 'error'
   message: string
@@ -996,6 +1013,16 @@ export type JobWarning =
   /** The external tool's own words (mkvtoolnix), in its language. */
   | { code: 'tool'; message: string }
 
+/**
+ * Últimas linhas `warn`/`error` do job, guardadas ao terminar (com teto de linhas e de bytes),
+ * já redigidas. Cada linha é um `LogEntry` em JSON. Sobrevive à rotação de `main.log`.
+ */
+export interface JobLogExcerpt {
+  lines: string[]
+  /** Havia mais linhas do que o teto: as mais antigas ficaram de fora. */
+  truncated: boolean
+}
+
 export interface JobResult {
   outputs: string[]
   /** Legenda gravada (`translate`/`pipeline` com saída `subtitle`/`both`); também está em `outputs`. */
@@ -1035,6 +1062,8 @@ export interface JobResult {
     translated: number
     usage?: NonNullable<JobResult['usage']>
   }
+  /** Resumo de avisos e erros do job no log; gravado logo depois do estado terminal. */
+  logExcerpt?: JobLogExcerpt
 }
 
 /** Mídia congelada no job, para a fila (título, arte, episódio). Sem sinopse. */
@@ -1669,12 +1698,15 @@ export interface IpcInvokeContract {
   /** Volta as chaves ao padrão de fábrica ("Restore defaults"), com as mesmas regras do update. */
   'settings:reset': { req: { keys: (keyof PublicSettings)[] }; res: PublicSettings }
   /** Últimas entradas (mais antigas primeiro), de todos os arquivos rotacionados. */
-  'logs:tail': { req: LogTailQuery; res: LogEntry[] }
+  'logs:tail': { req: LogTailQuery; res: LogTailResult }
   /** Liga/desliga o envio de `logs:entry` (só enquanto a tela de logs está aberta). */
   'logs:watch': { req: { on: boolean }; res: { watching: boolean } }
   'logs:open-folder': { req: void; res: { opened: boolean } }
-  /** Diálogo nativo para salvar; home vira `~` e segredos são removidos. `null` = cancelado. */
-  'logs:export': { req: void; res: { path: string | null } }
+  /**
+   * Diálogo nativo para salvar; home vira `~` e segredos são removidos. `null` = cancelado.
+   * Com `jobId`, só as linhas dessa tarefa.
+   */
+  'logs:export': { req: LogExportQuery | void; res: { path: string | null } }
   /** Erro do renderer gravado no log (escopo `renderer`), com limite de taxa. */
   'logs:report': { req: RendererErrorReport; res: { accepted: boolean } }
   /** Embutidos primeiro, depois os personalizados. */
@@ -2026,10 +2058,10 @@ export interface BakaSubApi {
     reset(keys: (keyof PublicSettings)[]): Promise<IpcResult<PublicSettings>>
   }
   logs: {
-    tail(query?: LogTailQuery): Promise<IpcResult<LogEntry[]>>
+    tail(query?: LogTailQuery): Promise<IpcResult<LogTailResult>>
     watch(on: boolean): Promise<IpcResult<{ watching: boolean }>>
     openFolder(): Promise<IpcResult<{ opened: boolean }>>
-    export(): Promise<IpcResult<{ path: string | null }>>
+    export(query?: LogExportQuery): Promise<IpcResult<{ path: string | null }>>
     report(report: RendererErrorReport): Promise<IpcResult<{ accepted: boolean }>>
   }
   presets: {

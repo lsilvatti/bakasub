@@ -88,7 +88,7 @@ export function useLiveLogs(
       ? { jobId, limit: MAX_LOG_LINES, minLevel: 'debug' as const }
       : { limit: GENERAL_TAIL_LINES, minLevel: 'debug' as const }
     unwrap(window.api.logs.tail(query)).then(
-      (tail) => {
+      ({ entries: tail }) => {
         if (cancelled) return
         const last = tail.at(-1)?.time ?? ''
         const arrived = (pending.current ?? []).filter((e) => e.time > last)

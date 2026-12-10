@@ -741,6 +741,13 @@ describe('headless server', () => {
     expect(logText).toContain('database ready at')
     expect(logText).not.toContain(masterKey())
     expect(logText).not.toContain(readKey)
+
+    const jobLogs = await fetch(`${server.url}/api/logs/export?jobId=no-such-job`, {
+      headers: { cookie }
+    })
+    expect(jobLogs.status).toBe(200)
+    expect(jobLogs.headers.get('content-disposition')).toContain('bakasub-logs-no-such-')
+    expect(await jobLogs.text()).toBe('')
   })
 
   it('serves the web UI and picks files only from the mounted folders', async () => {

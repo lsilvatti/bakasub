@@ -11,6 +11,7 @@ import type { ArrArtworkReader } from '../../main/media-context/artwork-protocol
 import { parseArrArtworkUrl } from '../../main/integrations/arr-artwork'
 import type { ArtworkSize } from '../../main/media-context/tmdb-client'
 import {
+  LogJobId,
   streamLogsText,
   suggestedLogFilename,
   type LogAccess
@@ -189,15 +190,20 @@ export async function registerWebRoutes(app: FastifyInstance, o: WebRoutesOption
     }
   )
 
-  api.get(LOGS_EXPORT_PATH, async (_req, reply) => {
-    const stream = Readable.from(streamLogsText(o.logs), { objectMode: false })
-    return reply
-      .header('content-type', 'text/plain; charset=utf-8')
-      .header('content-disposition', contentDisposition(suggestedLogFilename()))
-      .header('x-content-type-options', 'nosniff')
-      .header('cache-control', 'no-store')
-      .send(stream)
-  })
+  api.get(
+    LOGS_EXPORT_PATH,
+    { schema: { querystring: z.object({ jobId: LogJobId.optional() }) } },
+    async (req, reply) => {
+      const { jobId } = req.query
+      const stream = Readable.from(streamLogsText(o.logs, jobId), { objectMode: false })
+      return reply
+        .header('content-type', 'text/plain; charset=utf-8')
+        .header('content-disposition', contentDisposition(suggestedLogFilename(new Date(), jobId)))
+        .header('x-content-type-options', 'nosniff')
+        .header('cache-control', 'no-store')
+        .send(stream)
+    }
+  )
 
   api.get(`${ARTWORK_PATH}*`, async (req, reply) => {
     const rawUrl = artworkUrlFromPath(req.url.split('?')[0])

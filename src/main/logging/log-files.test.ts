@@ -6,6 +6,8 @@ import type { LogEntry } from '../../shared/ipc-contract'
 import { serializeEntry } from './log-entry'
 import {
   archiveFiles,
+  collectLogExcerpt,
+  logsCover,
   readLogTail,
   readLogsForExport,
   rotateLogs,
@@ -141,5 +143,94 @@ describe('streamLogsForExport', () => {
     }))
       chunks.push(c)
     expect(chunks).toEqual(['old ~/a\n', 'sk-or-***\n', 'new ~/b\n'])
+  })
+})
+
+const opts = { keep: 5, home: '/home/ana', redactor: new Redactor() }
+
+describe('streamLogsForExport with a jobId', () => {
+  it('yields only the lines of that job, across rotated files, redacted', async () => {
+    writeFileSync(
+      join(dir, 'main.1.log'),
+      lines([entry(1, { jobId: 'j1', msg: 'a /home/ana/x' }), entry(2, { jobId: 'j2' })])
+    )
+    writeFileSync(
+      file,
+      lines([entry(3, { jobId: 'j1', msg: 'sk-or-v1-abcdefghijklmnop' }), entry(4, { msg: 'j1' })])
+    )
+    const out: string[] = []
+    for await (const c of streamLogsForExport(file, { ...opts, jobId: 'j1' })) out.push(c)
+    expect(out.map((l) => JSON.parse(l).msg)).toEqual(['a ~/x', 'sk-or-***'])
+  })
+})
+
+describe('collectLogExcerpt', () => {
+  it('keeps only warn/error of the job, newest lines, redacted, home as ~', async () => {
+    writeFileSync(
+      file,
+      lines([
+        entry(1, { jobId: 'j1', level: 'info', msg: 'noise' }),
+        entry(2, { jobId: 'j1', level: 'debug', msg: 'noise' }),
+        entry(3, { jobId: 'j2', level: 'error', msg: 'other job' }),
+        entry(4, { jobId: 'j1', level: 'warn', msg: 'slow /home/ana/v.mkv' }),
+        entry(5, { jobId: 'j1', level: 'error', msg: 'key sk-or-v1-abcdefghijklmnop' })
+      ])
+    )
+    const ex = await collectLogExcerpt(file, 'j1', opts)
+    expect(ex.truncated).toBe(false)
+    expect(ex.lines.map((l) => JSON.parse(l).msg)).toEqual(['slow ~/v.mkv', 'key sk-or-***'])
+    expect(ex.lines.join('')).not.toContain('/home/ana')
+  })
+
+  it('caps the lines, keeping the newest, and flags the cut', async () => {
+    writeFileSync(
+      file,
+      lines(Array.from({ length: 10 }, (_, i) => entry(i, { jobId: 'j1', level: 'warn' })))
+    )
+    const ex = await collectLogExcerpt(file, 'j1', { ...opts, maxLines: 3 })
+    expect(ex.lines.map((l) => JSON.parse(l).msg)).toEqual(['m7', 'm8', 'm9'])
+    expect(ex.truncated).toBe(true)
+  })
+
+  it('caps the bytes, dropping the oldest lines', async () => {
+    const big = 'x'.repeat(400)
+    writeFileSync(
+      file,
+      lines(
+        Array.from({ length: 10 }, (_, i) => entry(i, { jobId: 'j1', level: 'warn', msg: big + i }))
+      )
+    )
+    const ex = await collectLogExcerpt(file, 'j1', { ...opts, maxBytes: 1500 })
+    const bytes = ex.lines.reduce((n, l) => n + Buffer.byteLength(l) + 1, 0)
+    expect(bytes).toBeLessThanOrEqual(1500)
+    expect(ex.lines.length).toBeGreaterThan(0)
+    expect(JSON.parse(ex.lines.at(-1)!).msg).toBe(big + 9)
+    expect(ex.truncated).toBe(true)
+  })
+
+  it('a job without warnings gives an empty summary; a missing file too', async () => {
+    writeFileSync(file, lines([entry(1, { jobId: 'j1' })]))
+    expect(await collectLogExcerpt(file, 'j1', opts)).toEqual({ lines: [], truncated: false })
+    expect(await collectLogExcerpt(join(dir, 'none.log'), 'j1', opts)).toEqual({
+      lines: [],
+      truncated: false
+    })
+  })
+})
+
+describe('logsCover', () => {
+  const at = (i: number): Date => new Date(entry(i).time)
+
+  it('covers while rotation has not dropped anything (fewer files than `keep`)', async () => {
+    writeFileSync(file, lines([entry(10)]))
+    expect(await logsCover(file, 5, at(1))).toBe(true)
+  })
+
+  it('with every file present, compares the oldest entry with the job start', async () => {
+    writeFileSync(file, lines([entry(50)]))
+    for (let n = 1; n <= 3; n++) writeFileSync(join(dir, `main.${n}.log`), lines([entry(50 - n)]))
+    writeFileSync(join(dir, 'main.4.log'), lines([entry(20)]))
+    expect(await logsCover(file, 5, at(30))).toBe(true)
+    expect(await logsCover(file, 5, at(10))).toBe(false)
   })
 })
