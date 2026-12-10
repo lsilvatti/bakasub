@@ -132,16 +132,26 @@ describe('ProcessRunner', () => {
       await p
     })
 
-    it('manda SIGKILL a quem ignora SIGTERM após graceMs', async () => {
+    // Windows não tem sinais POSIX: child.kill('SIGTERM') encerra o processo via TerminateProcess,
+    // sem chance de o filho ignorar o sinal.
+    it.skipIf(process.platform === 'win32')('manda SIGKILL a quem ignora SIGTERM após graceMs', async () => {
       const runner = new ProcessRunner(log)
+      let markReady!: () => void
+      const ready = new Promise<void>((r) => {
+        markReady = r
+      })
       const p = runner.run(
         node,
         script(
           'process.on("SIGTERM", () => {}); console.log("ready"); setInterval(() => {}, 1000)'
         ),
-        { onStdoutLine: () => undefined }
+        {
+          onStdoutLine: (line) => {
+            if (line === 'ready') markReady()
+          }
+        }
       )
-      await new Promise((r) => setTimeout(r, 300))
+      await ready
       const t0 = Date.now()
       await runner.disposeAll(300)
       expect(Date.now() - t0).toBeGreaterThanOrEqual(290)

@@ -1,6 +1,6 @@
 import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { LooseSubtitleCandidate } from '../media/loose-subtitles'
 import type { MkvInfo, SubtitleTrack } from '../media/mkv-probe'
@@ -46,9 +46,9 @@ function plan(
 } {
   const probe = vi.fn(async (path: string): Promise<MkvInfo> => ({
     attachments: 0,
-    subtitles: subtitles[path.split('/').pop()!] ?? []
+    subtitles: subtitles[basename(path)] ?? []
   }))
-  const looseSubtitles = vi.fn(async (video: string) => loose[video.split('/').pop()!] ?? [])
+  const looseSubtitles = vi.fn(async (video: string) => loose[basename(video)] ?? [])
   return {
     looseSubtitles,
     run: () =>
