@@ -1,4 +1,4 @@
-export type LibrarySortField = 'title' | 'added' | 'year'
+export type LibrarySortField = 'title' | 'added' | 'year' | 'coverage'
 export type SortDirection = 'asc' | 'desc'
 
 export interface LibraryFilterOptions {
@@ -51,7 +51,12 @@ function addedTimestamp(added: string | null): number {
 
 export function filterAndSortLibraryItems<
   T extends { title: string; year: number; added: string | null }
->(items: readonly T[], opts: LibraryFilterOptions, isIncomplete: (item: T) => boolean): T[] {
+>(
+  items: readonly T[],
+  opts: LibraryFilterOptions,
+  isIncomplete: (item: T) => boolean,
+  coverageRank?: (item: T) => number | null
+): T[] {
   const query = opts.search.trim().toLocaleLowerCase(opts.locale)
   const filtered = items.filter((item) => {
     if (query && !item.title.toLocaleLowerCase(opts.locale).includes(query)) {
@@ -67,6 +72,17 @@ export function filterAndSortLibraryItems<
   filtered.sort((a, b) => {
     if (opts.sortBy === 'title') {
       return a.title.localeCompare(b.title, opts.locale) * dir
+    }
+    if (opts.sortBy === 'coverage' && coverageRank) {
+      // Items without a comparable coverage (not wanted, pending, error, no file) always come last.
+      const ra = coverageRank(a)
+      const rb = coverageRank(b)
+      if (ra === null || rb === null) {
+        if (ra !== rb) return ra === null ? 1 : -1
+      } else if (ra !== rb) {
+        return (ra - rb) * dir
+      }
+      return a.title.localeCompare(b.title, opts.locale)
     }
     if (opts.sortBy === 'year') {
       return (a.year - b.year) * dir || a.title.localeCompare(b.title, opts.locale)

@@ -1,5 +1,6 @@
 export const INTEGRATION_URL_MAX_LENGTH = 2048
 export const MAPPING_PATH_MAX_LENGTH = 4096
+export const MAPPING_PATTERN_MAX_WILDCARDS = 16
 
 export type IntegrationUrlInvalidReason =
   'too_long' | 'control_char' | 'scheme' | 'credentials' | 'query_or_fragment' | 'invalid'
@@ -18,11 +19,26 @@ export interface ParsedMappingPath {
   compareSegments: string[]
 }
 
+export interface ParsedMappingPattern extends ParsedMappingPath {
+  wildcardCount: number
+}
+
 export type MappingPathInvalidReason =
-  'empty' | 'too_long' | 'control_char' | 'not_absolute' | 'traversal' | 'ambiguous_unc'
+  | 'empty'
+  | 'too_long'
+  | 'control_char'
+  | 'not_absolute'
+  | 'traversal'
+  | 'ambiguous_unc'
+  | 'double_wildcard'
+  | 'wildcard_in_unc_root'
+  | 'too_many_wildcards'
 
 export type InspectMappingPathResult =
   { ok: true; parsed: ParsedMappingPath } | { ok: false; reason: MappingPathInvalidReason }
+
+export type InspectMappingPatternResult =
+  { ok: true; parsed: ParsedMappingPattern } | { ok: false; reason: MappingPathInvalidReason }
 
 const WIN_DRIVE_RE = /^([A-Za-z]):[\\/](.*)$/
 const WIN_UNC_RE = /^\\\\([^\\/]+)[\\/]([^\\/]+)(?:[\\/](.*))?$/
@@ -172,9 +188,39 @@ export function mappingPrefixComparisonKey(parsed: ParsedMappingPath): string {
 }
 
 /**
+ * Parses and validates a mapping pattern (`from` or `to`), allowing `*` wildcards
+ * within path segments while rejecting `**`, UNC root wildcards, and excessive wildcards.
+ */
+export function inspectMappingPattern(raw: string): InspectMappingPatternResult {
+  const base = inspectMappingPath(raw)
+  if (!base.ok) return base
+
+  const { parsed } = base
+  if (parsed.kind === 'win-unc' && parsed.rootDisplay.includes('*')) {
+    return { ok: false, reason: 'wildcard_in_unc_root' }
+  }
+
+  let wildcardCount = 0
+  for (const segment of parsed.segments) {
+    if (segment.includes('**')) {
+      return { ok: false, reason: 'double_wildcard' }
+    }
+    for (let i = 0; i < segment.length; i++) {
+      if (segment.charCodeAt(i) === 42 /* '*' */) wildcardCount++
+    }
+  }
+
+  if (wildcardCount > MAPPING_PATTERN_MAX_WILDCARDS) {
+    return { ok: false, reason: 'too_many_wildcards' }
+  }
+
+  return { ok: true, parsed: { ...parsed, wildcardCount } }
+}
+
+/**
  * Returns the canonical prefix comparison key or `null` when invalid (for client-side validation).
  */
 export function mappingPrefixKeyOrNull(raw: string): string | null {
-  const result = inspectMappingPath(raw.trim())
+  const result = inspectMappingPattern(raw.trim())
   return result.ok ? mappingPrefixComparisonKey(result.parsed) : null
 }

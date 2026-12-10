@@ -867,7 +867,7 @@ describe('PostJobNotifier (Bazarr with fake server & fake timers)', () => {
 
   it('sends 1 PATCH /api/series with scan-disk for 5 episodes of the same series in a batch', async () => {
     const server = await startFakeBazarrServer({
-      series: [{ sonarrSeriesId: 42, path: '/tv/Frieren' }],
+      series: [{ sonarrSeriesId: 42, path: '/tv/Frieren', profileId: null }],
       movies: []
     })
     servers.push(server)
@@ -919,7 +919,7 @@ describe('PostJobNotifier (Bazarr with fake server & fake timers)', () => {
   it('sends 1 PATCH /api/movies with the matching radarrId for a movie subtitle', async () => {
     const server = await startFakeBazarrServer({
       series: [],
-      movies: [{ radarrId: 314, path: '/movies/Akira (1988)/Akira (1988).mkv' }]
+      movies: [{ radarrId: 314, path: '/movies/Akira (1988)/Akira (1988).mkv', profileId: null }]
     })
     servers.push(server)
 
@@ -956,8 +956,8 @@ describe('PostJobNotifier (Bazarr with fake server & fake timers)', () => {
 
   it('makes no scan calls when output files are outside Bazarr libraries', async () => {
     const server = await startFakeBazarrServer({
-      series: [{ sonarrSeriesId: 10, path: '/tv/Other Show' }],
-      movies: [{ radarrId: 20, path: '/movies/Other Movie/Other Movie.mkv' }]
+      series: [{ sonarrSeriesId: 10, path: '/tv/Other Show', profileId: null }],
+      movies: [{ radarrId: 20, path: '/movies/Other Movie/Other Movie.mkv', profileId: null }]
     })
     servers.push(server)
 
@@ -983,7 +983,7 @@ describe('PostJobNotifier (Bazarr with fake server & fake timers)', () => {
 
   it('makes zero HTTP calls when Bazarr integration is disabled', async () => {
     const server = await startFakeBazarrServer({
-      series: [{ sonarrSeriesId: 10, path: '/tv/Show' }],
+      series: [{ sonarrSeriesId: 10, path: '/tv/Show', profileId: null }],
       movies: []
     })
     servers.push(server)
@@ -1019,7 +1019,7 @@ describe('PostJobNotifier (Bazarr with fake server & fake timers)', () => {
 
   it('records BAZARR_HTTP in lastAttempt and emits integrations:attempt when scan-disk fails', async () => {
     const server = await startFakeBazarrServer({
-      series: [{ sonarrSeriesId: 99, path: '/tv/FailShow' }],
+      series: [{ sonarrSeriesId: 99, path: '/tv/FailShow', profileId: null }],
       movies: [],
       patchStatus: () => 502
     })
@@ -1065,7 +1065,7 @@ describe('PostJobNotifier (Bazarr with fake server & fake timers)', () => {
   })
 
   it('reuses cached series/movies lists across batches and reloads once on a cache miss', async () => {
-    let series = [{ sonarrSeriesId: 10, path: '/tv/InitialShow' }]
+    let series = [{ sonarrSeriesId: 10, path: '/tv/InitialShow', profileId: null }]
     const server = await startFakeBazarrServer({
       get series() {
         return series
@@ -1137,7 +1137,7 @@ describe('PostJobNotifier (Bazarr with fake server & fake timers)', () => {
 
     // Batch 3: new series added in Bazarr -> after the miss cooldown, 1 reload (2 GETs) + 1 PATCH.
     await vi.advanceTimersByTimeAsync(BAZARR_MISS_RELOAD_COOLDOWN_MS)
-    series = [...series, { sonarrSeriesId: 22, path: '/tv/BrandNewShow' }]
+    series = [...series, { sonarrSeriesId: 22, path: '/tv/BrandNewShow', profileId: null }]
     emitJob('b3', ['/tv/BrandNewShow/ep01.srt'])
     await flushMicrotasks()
     await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)

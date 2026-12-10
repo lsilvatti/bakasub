@@ -479,6 +479,46 @@ describe('IntegrationsSection', () => {
     await waitFor(() => expect(offlineSaveBtn.disabled).toBe(false))
   })
 
+  it('validates and saves * wildcard path mappings while rejecting ** and unmatched target *', async () => {
+    const user = userEvent.setup()
+    const { set } = setupIntegrations({
+      initial: { enabled: true, url: 'http://localhost:8096', hasKey: true },
+      folders: [{ name: 'Anime', locations: ['/data/anime'] }]
+    })
+
+    expect(await screen.findByText('/data/anime')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Add mapping' }))
+
+    const from1 = screen.getByLabelText('In BakaSub 1')
+    const to1 = screen.getByLabelText('In Jellyfin 1')
+    const saveBtn = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+
+    // Rejects ** double wildcard
+    await user.type(from1, '/mnt/**/anime')
+    await user.type(to1, '/data/anime')
+    await user.click(saveBtn)
+    expect(screen.getByText('Use a single * instead of **.')).toBeTruthy()
+    expect(set).not.toHaveBeenCalled()
+
+    // Rejects more * in target than source
+    await user.clear(from1)
+    await user.type(from1, '/mnt/anime')
+    await user.clear(to1)
+    await user.type(to1, '/data/*')
+    await user.click(saveBtn)
+    expect(screen.getByText('Each * here needs a matching * in the other path.')).toBeTruthy()
+    expect(set).not.toHaveBeenCalled()
+
+    // Accepts matching * wildcard and saves
+    await user.clear(from1)
+    await user.type(from1, '/mnt/*/anime')
+    await user.click(saveBtn)
+    expect(set).toHaveBeenCalledWith({
+      id: 'jellyfin',
+      pathMappings: [{ from: '/mnt/*/anime', to: '/data/*' }]
+    })
+  })
+
   it('shows last attempt status (post-job success/failure) and runs manual library refresh', async () => {
     const user = userEvent.setup()
     const { jellyfinRefresh } = setupIntegrations({

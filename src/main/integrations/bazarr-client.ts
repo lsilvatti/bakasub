@@ -7,6 +7,12 @@ import type {
 import { AppError, type AppErrorCode } from '../errors'
 import { logger, type ScopedLogger } from '../logging/logger'
 import {
+  parseLanguageEquivalences,
+  profileLanguages,
+  type BazarrLanguageEquivalence,
+  type BazarrLanguageProfile
+} from './bazarr-languages'
+import {
   DEFAULT_INTEGRATION_TIMEOUT_MS,
   executeIntegrationRequest,
   type IntegrationHttpErrorCode
@@ -52,11 +58,14 @@ export class BazarrError extends Error {
 export interface BazarrSeries {
   sonarrSeriesId: number
   path: string
+  /** Bazarr language profile; `null` = the item has none (Bazarr wants no subtitle for it). */
+  profileId: number | null
 }
 
 export interface BazarrMovie {
   radarrId: number
   path: string
+  profileId: number | null
 }
 
 export interface BazarrClientOptions {
@@ -77,7 +86,8 @@ const seriesListSchema = z.looseObject({
   data: z.array(
     z.looseObject({
       sonarrSeriesId: z.number().int(),
-      path: z.string().nullish()
+      path: z.string().nullish(),
+      profileId: z.number().int().nullish()
     })
   )
 })
@@ -86,9 +96,22 @@ const moviesListSchema = z.looseObject({
   data: z.array(
     z.looseObject({
       radarrId: z.number().int(),
-      path: z.string().nullish()
+      path: z.string().nullish(),
+      profileId: z.number().int().nullish()
     })
   )
+})
+
+// `GET /api/system/languages/profiles` answers a bare array (no `data` wrapper); accept both.
+const languageProfilesSchema = z.union([
+  z.array(z.unknown()),
+  z.looseObject({ data: z.array(z.unknown()) })
+])
+
+const languageProfileSchema = z.looseObject({
+  profileId: z.number().int(),
+  name: z.string().nullish(),
+  items: z.array(z.looseObject({ language: z.string(), forced: z.unknown().optional() })).nullish()
 })
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -174,7 +197,50 @@ export class BazarrClient {
     return extractEmbeddedSubsSetting(body)
   }
 
-  /** `GET /api/series` (default unpaginated `length=-1`) -> `{ sonarrSeriesId, path }[]`. */
+  /**
+   * `GET /api/system/settings` -> `general.language_equals` (Settings -> Languages -> Mappings),
+   * normalized to one-way BCP-47 pairs. Bazarr before 1.2.2 does not expose the key: returns `[]`.
+   */
+  async readLanguageEquivalences(signal?: AbortSignal): Promise<BazarrLanguageEquivalence[]> {
+    const config = await this.requireEnabledConfig()
+    const body = await this.request('GET', '/api/system/settings', {
+      config,
+      expectJson: true,
+      signal
+    })
+    const root = isRecord(body) && isRecord(body.data) ? body.data : body
+    const general = isRecord(root) ? root.general : undefined
+    const raw = isRecord(general) ? general.language_equals : undefined
+    return Array.isArray(raw) ? parseLanguageEquivalences(raw) : []
+  }
+
+  /**
+   * `GET /api/system/languages/profiles` -> profiles with their wanted languages (BCP-47,
+   * forced-only entries excluded). Malformed profiles are skipped, not fatal.
+   */
+  async listLanguageProfiles(signal?: AbortSignal): Promise<BazarrLanguageProfile[]> {
+    const config = await this.requireEnabledConfig()
+    const body = await this.request('GET', '/api/system/languages/profiles', {
+      config,
+      expectJson: true,
+      signal
+    })
+    const parsed = languageProfilesSchema.safeParse(body)
+    if (!parsed.success) {
+      const msg = 'Bazarr returned an unexpected /api/system/languages/profiles response'
+      this.log.error(msg)
+      throw new BazarrError('UNREACHABLE', msg)
+    }
+    const list = Array.isArray(parsed.data) ? parsed.data : parsed.data.data
+    return list.flatMap((entry) => {
+      const profile = languageProfileSchema.safeParse(entry)
+      if (!profile.success) return []
+      const { profileId, name, items } = profile.data
+      return [{ id: profileId, name: name?.trim() ?? '', languages: profileLanguages(items ?? []) }]
+    })
+  }
+
+  /** `GET /api/series` (default unpaginated `length=-1`) -> `{ sonarrSeriesId, path, profileId }[]`. */
   async listSeries(signal?: AbortSignal): Promise<BazarrSeries[]> {
     const config = await this.requireEnabledConfig()
     const body = await this.request('GET', '/api/series', {
@@ -191,11 +257,11 @@ export class BazarrClient {
     return parsed.data.data.flatMap((item) => {
       const path = item.path?.trim() ?? ''
       if (item.sonarrSeriesId <= 0 || !path) return []
-      return [{ sonarrSeriesId: item.sonarrSeriesId, path }]
+      return [{ sonarrSeriesId: item.sonarrSeriesId, path, profileId: item.profileId ?? null }]
     })
   }
 
-  /** `GET /api/movies` (default unpaginated `length=-1`) -> `{ radarrId, path }[]`. */
+  /** `GET /api/movies` (default unpaginated `length=-1`) -> `{ radarrId, path, profileId }[]`. */
   async listMovies(signal?: AbortSignal): Promise<BazarrMovie[]> {
     const config = await this.requireEnabledConfig()
     const body = await this.request('GET', '/api/movies', {
@@ -212,7 +278,7 @@ export class BazarrClient {
     return parsed.data.data.flatMap((item) => {
       const path = item.path?.trim() ?? ''
       if (item.radarrId <= 0 || !path) return []
-      return [{ radarrId: item.radarrId, path }]
+      return [{ radarrId: item.radarrId, path, profileId: item.profileId ?? null }]
     })
   }
 

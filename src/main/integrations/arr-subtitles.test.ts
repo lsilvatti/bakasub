@@ -29,6 +29,38 @@ describe('coverage language matching', () => {
     expect(matchesTargetLanguage(null, 'pt-BR')).toBe(false)
   })
 
+  it('applies Bazarr equivalences one way: a `from` subtitle counts for a `to` target', () => {
+    const ptPtToPtBr = [{ from: 'pt-PT', to: 'pt-BR' }]
+    expect(matchesTargetLanguage('pt-PT', 'pt-BR')).toBe(false)
+    expect(matchesTargetLanguage('pt-PT', 'pt-BR', ptPtToPtBr)).toBe(true)
+    // The reverse direction is not implied.
+    expect(matchesTargetLanguage('pt-BR', 'pt-PT', ptPtToPtBr)).toBe(false)
+    expect(matchesTargetLanguage('pt-BR', 'pt-PT', [{ from: 'pt-BR', to: 'pt-PT' }])).toBe(true)
+    // A region-less `from` (Bazarr's `por`) matches any region of that language; `to` must match the target.
+    expect(matchesTargetLanguage('pt-PT', 'pt-BR', [{ from: 'pt', to: 'pt-BR' }])).toBe(true)
+    expect(matchesTargetLanguage('pt-PT', 'pt-PT', [{ from: 'pt', to: 'pt-BR' }])).toBe(true)
+    expect(matchesTargetLanguage('en', 'pt-BR', ptPtToPtBr)).toBe(false)
+    // Not transitive: pt-PT -> pt-BR and pt-BR -> es do not make pt-PT satisfy es.
+    expect(
+      matchesTargetLanguage('pt-PT', 'es', [
+        { from: 'pt-PT', to: 'pt-BR' },
+        { from: 'pt-BR', to: 'es' }
+      ])
+    ).toBe(false)
+  })
+
+  it('keeps forced subtitles out of coverage even when an equivalence matches', () => {
+    const forced: LibrarySubtitle[] = [
+      { source: 'embedded', language: 'pt-PT', forced: true, sdh: false }
+    ]
+    expect(isCoveredBySubtitles(forced, 'pt-BR', [{ from: 'pt-PT', to: 'pt-BR' }])).toBe(false)
+    const plain: LibrarySubtitle[] = [
+      { source: 'embedded', language: 'pt-PT', forced: false, sdh: false }
+    ]
+    expect(isCoveredBySubtitles(plain, 'pt-BR')).toBe(false)
+    expect(isCoveredBySubtitles(plain, 'pt-BR', [{ from: 'pt-PT', to: 'pt-BR' }])).toBe(true)
+  })
+
   it('counts non-forced target subtitles and excludes forced subtitles', () => {
     const onlyForced: LibrarySubtitle[] = [
       {

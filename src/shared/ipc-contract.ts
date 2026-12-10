@@ -597,6 +597,12 @@ export interface LibraryItemWarning {
 
 export type SeriesCoverage =
   | { state: 'pending' }
+  /**
+   * Bazarr has no language profile for the series (or nothing BakaSub can count in it): no X/Y is
+   * computed, and the series is left out of the "Incomplete" filter and the pending count.
+   * Only with the Bazarr integration on and Bazarr knowing the series.
+   */
+  | { state: 'not_wanted' }
   | {
       state: 'ready'
       /** Episodes with a file that have >= 1 non-forced subtitle matching the target language. */
@@ -663,6 +669,12 @@ export interface SonarrEpisodeItem {
 export interface SonarrSeriesDetail {
   series: Omit<SonarrLibrarySeriesItem, 'coverage'>
   targetLang: string | null
+  /**
+   * Bazarr marks the whole series "not wanted" (no language profile). `coverage` and each
+   * episode's `covered` stay computed so the user can pick episodes by hand; the UI shows the
+   * state instead of X/Y.
+   */
+  notWanted: boolean
   coverage: {
     covered: number
     total: number
@@ -675,6 +687,16 @@ export interface SonarrSeriesDetail {
 export type MovieCoverage =
   | { state: 'pending' }
   | { state: 'no-file' }
+  /**
+   * Bazarr has no language profile for the movie (or nothing BakaSub can count in it): `covered`
+   * is not computed. The scanned subtitles stay available so it can still be translated by hand.
+   */
+  | {
+      state: 'not_wanted'
+      fileMissing: boolean
+      subtitles: LibrarySubtitle[]
+      warnings: LibraryItemWarning[]
+    }
   | {
       state: 'ready'
       covered: boolean

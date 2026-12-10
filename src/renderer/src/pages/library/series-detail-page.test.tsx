@@ -131,6 +131,7 @@ function makeDetail(over: Partial<SonarrSeriesDetail> = {}): SonarrSeriesDetail 
   const missingFiles = episodes.filter((ep) => ep.fileMissing).length
 
   return {
+    notWanted: false,
     series: {
       id: 42,
       title: 'Starlight Courier',

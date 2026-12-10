@@ -145,6 +145,67 @@ describe('integrationConfigSchema', () => {
     ).toBe(true)
   })
 
+  it('validates and normalizes wildcard path mappings and rejects invalid wildcard usage', () => {
+    const valid = integrationConfigSchema.parse({
+      enabled: true,
+      url: 'http://localhost:8096',
+      pathMappings: [
+        { from: ' /mnt/*/animes/ ', to: ' /data/animes/ ' },
+        { from: 'D:/Series/*/', to: '/media/*' },
+        { from: '\\\\nas\\media\\*\\', to: '/mnt/nas/*' }
+      ]
+    })
+    expect(valid.pathMappings).toEqual([
+      { from: '/mnt/*/animes', to: '/data/animes' },
+      { from: 'D:\\Series\\*', to: '/media/*' },
+      { from: '\\\\nas\\media\\*', to: '/mnt/nas/*' }
+    ])
+
+    const invalidWildcards = [
+      // More * in `to` than `from`
+      {
+        enabled: true,
+        url: 'http://localhost:8096',
+        pathMappings: [{ from: '/media', to: '/data/*' }]
+      },
+      {
+        enabled: true,
+        url: 'http://localhost:8096',
+        pathMappings: [{ from: '/media/*', to: '/data/*/*' }]
+      },
+      // Double wildcard **
+      {
+        enabled: true,
+        url: 'http://localhost:8096',
+        pathMappings: [{ from: '/media/**', to: '/data' }]
+      },
+      {
+        enabled: true,
+        url: 'http://localhost:8096',
+        pathMappings: [{ from: '/media/*', to: '/data/**' }]
+      },
+      // Wildcard in UNC root
+      {
+        enabled: true,
+        url: 'http://localhost:8096',
+        pathMappings: [{ from: '\\\\nas\\*\\tv', to: '/tv' }]
+      },
+      // Duplicate wildcard `from` (Windows case-insensitive)
+      {
+        enabled: true,
+        url: 'http://localhost:8096',
+        pathMappings: [
+          { from: 'D:\\Series\\*', to: '/a' },
+          { from: 'd:/series/*/', to: '/b' }
+        ]
+      }
+    ]
+
+    for (const candidate of invalidWildcards) {
+      expect(integrationConfigSchema.safeParse(candidate).success).toBe(false)
+    }
+  })
+
   it('rejects empty apiKey in integrationSetInputSchema while allowing null and omitted', () => {
     expect(integrationSetInputSchema.safeParse({ id: 'jellyfin' }).success).toBe(true)
     expect(integrationSetInputSchema.safeParse({ id: 'jellyfin', apiKey: null }).success).toBe(true)

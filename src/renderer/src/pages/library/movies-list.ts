@@ -15,6 +15,12 @@ export function isMovieIncomplete(item: Pick<RadarrLibraryMovieItem, 'coverage'>
   return !item.coverage.covered
 }
 
+/** 0 = missing, 1 = has subtitle; `null` when there is nothing comparable (e.g. "Not wanted"). */
+export function movieCoverageRank(item: Pick<RadarrLibraryMovieItem, 'coverage'>): number | null {
+  if (item.coverage.state !== 'ready') return null
+  return item.coverage.covered ? 1 : 0
+}
+
 export function countIncompleteMovies(
   items: readonly Pick<RadarrLibraryMovieItem, 'coverage'>[]
 ): number {
@@ -25,7 +31,7 @@ export function filterAndSortMovies(
   items: readonly RadarrLibraryMovieItem[],
   opts: LibraryFilterOptions
 ): RadarrLibraryMovieItem[] {
-  return filterAndSortLibraryItems(items, opts, isMovieIncomplete)
+  return filterAndSortLibraryItems(items, opts, isMovieIncomplete, movieCoverageRank)
 }
 
 /**

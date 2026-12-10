@@ -9,6 +9,7 @@ import type {
 import type { AppErrorCode } from '../errors'
 import type { ScopedLogger } from '../logging/logger'
 import { MAX_ARTWORK_BYTES } from '../media-context/artwork-cache'
+import { languageNameToTag } from '../media/language-names'
 import { canonicalTag, toBcp47 } from '../media/languages'
 import {
   ArrArtworkNotFoundError,
@@ -57,105 +58,6 @@ export interface ArrClientOptions {
   now?: () => number
 }
 
-const KNOWN_DISPLAY_CODES = [
-  'af',
-  'ar',
-  'bg',
-  'bs',
-  'ca',
-  'cs',
-  'cy',
-  'da',
-  'de',
-  'el',
-  'en',
-  'en-GB',
-  'en-US',
-  'es',
-  'es-419',
-  'et',
-  'eu',
-  'fa',
-  'fi',
-  'fil',
-  'fr',
-  'fr-CA',
-  'gl',
-  'he',
-  'hi',
-  'hr',
-  'hu',
-  'id',
-  'is',
-  'it',
-  'ja',
-  'ko',
-  'lt',
-  'lv',
-  'mk',
-  'ms',
-  'nb',
-  'nl',
-  'no',
-  'pl',
-  'pt',
-  'pt-BR',
-  'pt-PT',
-  'ro',
-  'ru',
-  'sk',
-  'sl',
-  'sq',
-  'sr',
-  'sv',
-  'th',
-  'tl',
-  'tr',
-  'uk',
-  'vi',
-  'zh',
-  'zh-CN',
-  'zh-Hans',
-  'zh-Hant',
-  'zh-TW'
-] as const
-
-const ENGLISH_NAME_TO_TAG: ReadonlyMap<string, string> = (() => {
-  const map = new Map<string, string>()
-  try {
-    const display = new Intl.DisplayNames(['en'], { type: 'language' })
-    for (const code of KNOWN_DISPLAY_CODES) {
-      const name = display.of(code)
-      if (name) map.set(name.toLowerCase(), code)
-    }
-  } catch {
-    // Fallback below still covers common aliases if Intl.DisplayNames is unavailable.
-  }
-  const aliases: Array<[string, string]> = [
-    ['brazilian portuguese', 'pt-BR'],
-    ['portuguese (brazil)', 'pt-BR'],
-    ['portuguese (portugal)', 'pt-PT'],
-    ['chinese (simplified)', 'zh-Hans'],
-    ['chinese (traditional)', 'zh-Hant'],
-    ['latin american spanish', 'es-419'],
-    ['english', 'en'],
-    ['japanese', 'ja'],
-    ['portuguese', 'pt'],
-    ['spanish', 'es'],
-    ['french', 'fr'],
-    ['german', 'de'],
-    ['italian', 'it'],
-    ['korean', 'ko'],
-    ['chinese', 'zh'],
-    ['russian', 'ru'],
-    ['arabic', 'ar']
-  ]
-  for (const [name, code] of aliases) {
-    if (!map.has(name)) map.set(name, code)
-  }
-  return map
-})()
-
 const IGNORED_LANG_TOKENS = new Set(['', 'und', 'mul', 'zxx', 'mis', 'unknown', 'none', 'n/a'])
 const BCP47_SHORT_RE = /^[a-z]{2}(?:-[a-z0-9]{2,8})*$/i
 
@@ -169,7 +71,7 @@ export function normalizeArrLanguage(raw: string | null | undefined): string | n
   const fromIso = toBcp47(lower)
   if (fromIso) return fromIso
 
-  const fromName = ENGLISH_NAME_TO_TAG.get(lower)
+  const fromName = languageNameToTag(trimmed)
   if (fromName) return fromName
 
   const hyphenated = trimmed.replace(/_/g, '-')

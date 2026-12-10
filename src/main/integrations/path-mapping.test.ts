@@ -230,6 +230,107 @@ const MAP_CASES: MapCase[] = [
     path: '/anime/Show..2/ep..01.mkv',
     mappings: [{ from: '/anime', to: '/media/anime' }],
     expected: '/media/anime/Show..2/ep..01.mkv'
+  },
+
+  // Wildcards (*)
+  {
+    name: 'wildcard * matches any single subfolder and strips it when target has no *',
+    path: '/mnt/disk2/Animes/Frieren/ep01.mkv',
+    mappings: [{ from: '/mnt/*/Animes', to: '/media/animes' }],
+    expected: '/media/animes/Frieren/ep01.mkv'
+  },
+  {
+    name: 'trailing wildcard * matches all direct subfolders into one target folder',
+    path: '/media/Action/Frieren/ep01.mkv',
+    mappings: [{ from: '/media/*', to: '/data' }],
+    expected: '/data/Frieren/ep01.mkv'
+  },
+  {
+    name: 'trailing wildcard * does not match the parent folder itself',
+    path: '/media',
+    mappings: [{ from: '/media/*', to: '/data' }],
+    expected: '/media'
+  },
+  {
+    name: 'wildcard * in both from and to preserves captured subfolder name',
+    path: '/mnt/disk2/Animes/Frieren/ep01.mkv',
+    mappings: [{ from: '/mnt/*/Animes', to: '/data/*/animes' }],
+    expected: '/data/disk2/animes/Frieren/ep01.mkv'
+  },
+  {
+    name: 'partial segment wildcard disk* matches prefix and captures suffix',
+    path: '/mnt/disk12/animes/ep01.mkv',
+    mappings: [{ from: '/mnt/disk*/animes', to: '/data/vol*' }],
+    expected: '/data/vol12/ep01.mkv'
+  },
+  {
+    name: 'multiple wildcards in from substitute left-to-right in to',
+    path: '/pool/hd1/2024/Show/ep01.mkv',
+    mappings: [{ from: '/pool/*/*', to: '/media/*/*' }],
+    expected: '/media/hd1/2024/Show/ep01.mkv'
+  },
+  {
+    name: 'fewer wildcards in to than in from drops extra captures',
+    path: '/pool/hd1/2024/Show/ep01.mkv',
+    mappings: [{ from: '/pool/*/*', to: '/media/*' }],
+    expected: '/media/hd1/Show/ep01.mkv'
+  },
+  {
+    name: 'more wildcards in to than in from is ignored safely when calling mapPath directly',
+    path: '/media/Show/ep01.mkv',
+    mappings: [{ from: '/media', to: '/data/*' }],
+    expected: '/media/Show/ep01.mkv'
+  },
+  {
+    name: 'exact prefix beats wildcard prefix with same segment depth regardless of order',
+    path: '/mnt/disk1/Animes/Frieren/ep01.mkv',
+    mappings: [
+      { from: '/mnt/*/Animes', to: '/generic/animes' },
+      { from: '/mnt/disk1/Animes', to: '/disk1/animes' }
+    ],
+    expected: '/disk1/animes/Frieren/ep01.mkv'
+  },
+  {
+    name: 'more literal characters break tie between wildcard rules of equal depth',
+    path: '/mnt/disk1/Animes/Frieren/ep01.mkv',
+    mappings: [
+      { from: '/mnt/*/Animes', to: '/any' },
+      { from: '/mnt/disk*/Animes', to: '/disk' }
+    ],
+    expected: '/disk/Frieren/ep01.mkv'
+  },
+  {
+    name: 'deeper wildcard prefix beats shallower exact prefix',
+    path: '/mnt/disk1/Animes/OVAs/ep01.mkv',
+    mappings: [
+      { from: '/mnt/disk1', to: '/shallow' },
+      { from: '/mnt/*/Animes/OVAs', to: '/deep-ovas' }
+    ],
+    expected: '/deep-ovas/ep01.mkv'
+  },
+  {
+    name: 'Windows wildcard matches case-insensitively and preserves captured casing',
+    path: 'd:\\series\\MyFolder\\Animes\\Ep01.mkv',
+    mappings: [{ from: 'D:\\Series\\*\\animes', to: '/media/*' }],
+    expected: '/media/MyFolder/Ep01.mkv'
+  },
+  {
+    name: 'Windows UNC wildcard translates to POSIX',
+    path: '\\\\NAS\\Media\\Vol2\\Show\\Ep01.mkv',
+    mappings: [{ from: '\\\\nas\\media\\*', to: '/mnt/media/*' }],
+    expected: '/mnt/media/Vol2/Show/Ep01.mkv'
+  },
+  {
+    name: 'brackets and regex metacharacters in folder names match literally with wildcard',
+    path: '/media/[Group] Show (2024)/[Sub]+1/ep01.mkv',
+    mappings: [{ from: '/media/[Group] */[Sub]+1', to: '/out/*' }],
+    expected: '/out/Show (2024)/ep01.mkv'
+  },
+  {
+    name: 'POSIX wildcard remains case-sensitive on literal parts',
+    path: '/Mnt/disk1/animes/ep01.mkv',
+    mappings: [{ from: '/mnt/*/animes', to: '/media/animes' }],
+    expected: '/Mnt/disk1/animes/ep01.mkv'
   }
 ]
 
@@ -252,7 +353,10 @@ describe('normalizeMappingPath', () => {
     ['\\\\NAS\\Media\\', '\\\\NAS\\Media'],
     ['\\\\NAS\\Media\\Anime/', '\\\\NAS\\Media\\Anime'],
     ['/anime/Show..2', '/anime/Show..2'],
-    ['/anime/./Show', '/anime/Show']
+    ['/anime/./Show', '/anime/Show'],
+    ['/mnt/*/animes/', '/mnt/*/animes'],
+    ['D:/Series/*/', 'D:\\Series\\*'],
+    ['\\\\NAS\\Media\\*\\', '\\\\NAS\\Media\\*']
   ])('normalizes %j to %j', (input, expected) => {
     expect(normalizeMappingPath(input)).toBe(expected)
   })
@@ -277,6 +381,10 @@ describe('normalizeMappingPath', () => {
     '\\\\nas\\share\\..\\x',
     '/a\0b',
     '/a\nb',
+    '/mnt/**/animes',
+    '/mnt/a**b',
+    '\\\\*\\media',
+    '\\\\nas\\*',
     `/${'a'.repeat(4100)}`
   ])('rejects invalid mapping path %j with AppError(INVALID_INPUT)', (input) => {
     let thrown: unknown
@@ -293,10 +401,13 @@ describe('normalizeMappingPath', () => {
 describe('mappingPrefixKey', () => {
   it('folds case and separators for Windows paths while keeping POSIX case-sensitive', () => {
     expect(mappingPrefixKey('D:\\Anime\\')).toBe(mappingPrefixKey('d:/anime'))
+    expect(mappingPrefixKey('D:\\Series\\*\\')).toBe(mappingPrefixKey('d:/series/*'))
     expect(mappingPrefixKey('\\\\NAS\\Media\\Anime/')).toBe(
       mappingPrefixKey('\\\\nas\\media\\anime')
     )
     expect(mappingPrefixKey('/anime/')).toBe(mappingPrefixKey('/anime'))
+    expect(mappingPrefixKey('/mnt/*/animes/')).toBe(mappingPrefixKey('/mnt/*/animes'))
     expect(mappingPrefixKey('/Anime')).not.toBe(mappingPrefixKey('/anime'))
+    expect(mappingPrefixKey('/Media/*')).not.toBe(mappingPrefixKey('/media/*'))
   })
 })

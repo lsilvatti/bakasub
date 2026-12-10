@@ -3,6 +3,7 @@ import { readdir as fsReaddir } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
 import type { SubtitleTextFormat } from '../../shared/ipc-contract'
 import { logger, type ScopedLogger } from '../logging/logger'
+import { languageNameToTag } from './language-names'
 import { canonicalTag, toBcp47 } from './languages'
 import { outputNames } from './naming'
 
@@ -25,7 +26,7 @@ export interface ParsedLooseSubtitle {
 
 /**
  * Normalizes a filename language token (ISO 639-1, ISO 639-2, `pob`, `pt_BR`, `es-419`,
- * `zh-Hans`, etc.) into a canonical BCP-47 tag, or `null` if the token is not a known language.
+ * `zh-Hans`, or a language name such as `Portuguese`, `Brazilian`, `ptbr`) into a canonical BCP-47 tag, or `null` if the token is not a known language.
  */
 export function normalizeSubtitleLangToken(raw: string): string | null {
   const trimmed = raw.trim()
@@ -35,6 +36,9 @@ export function normalizeSubtitleLangToken(raw: string): string | null {
 
   const exactIso = toBcp47(lower)
   if (exactIso) return exactIso
+
+  const byName = languageNameToTag(trimmed)
+  if (byName) return byName
 
   if (!LANG_TOKEN_RE.test(trimmed)) return null
   const hyphenated = trimmed.replace(/_/g, '-')

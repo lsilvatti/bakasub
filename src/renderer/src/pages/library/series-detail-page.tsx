@@ -718,36 +718,47 @@ export function SeriesDetailPage({
               </>
             }
             coverage={
-              <>
-                <span className="inline-flex flex-wrap items-center gap-1.5 text-[13px] font-medium">
-                  <span>
-                    {targetLangDisplay
-                      ? t('library.seriesDetail.coverageFor', { lang: targetLangDisplay })
-                      : t('library.seriesDetail.coverageGeneric')}
+              detail.notWanted ? (
+                <>
+                  <span className="text-[13px] font-medium text-muted-foreground">
+                    {t('library.coverageNotWanted')}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {t('library.coverageNotWantedHint')}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="inline-flex flex-wrap items-center gap-1.5 text-[13px] font-medium">
+                    <span>
+                      {targetLangDisplay
+                        ? t('library.seriesDetail.coverageFor', { lang: targetLangDisplay })
+                        : t('library.seriesDetail.coverageGeneric')}
+                    </span>
+                    {detail.coverage.total > 0 ? (
+                      <span className="text-primary">
+                        <Trans
+                          i18nKey="library.seriesDetail.coverageValue"
+                          values={{
+                            covered: detail.coverage.covered,
+                            total: detail.coverage.total,
+                            pct: coveragePct
+                          }}
+                          components={{ data: <span className="data" /> }}
+                        />
+                      </span>
+                    ) : (
+                      <span className="data text-muted-foreground">—</span>
+                    )}
                   </span>
                   {detail.coverage.total > 0 ? (
-                    <span className="text-primary">
-                      <Trans
-                        i18nKey="library.seriesDetail.coverageValue"
-                        values={{
-                          covered: detail.coverage.covered,
-                          total: detail.coverage.total,
-                          pct: coveragePct
-                        }}
-                        components={{ data: <span className="data" /> }}
-                      />
-                    </span>
-                  ) : (
-                    <span className="data text-muted-foreground">—</span>
-                  )}
-                </span>
-                {detail.coverage.total > 0 ? (
-                  <Progress value={coveragePct} className="h-1.5 w-36" />
-                ) : null}
-                <span className="text-xs text-muted-foreground">
-                  {t('library.seriesDetail.forcedExcludedNote')}
-                </span>
-              </>
+                    <Progress value={coveragePct} className="h-1.5 w-36" />
+                  ) : null}
+                  <span className="text-xs text-muted-foreground">
+                    {t('library.seriesDetail.forcedExcludedNote')}
+                  </span>
+                </>
+              )
             }
             warnings={
               detail.coverage.warningsCount > 0 ? (

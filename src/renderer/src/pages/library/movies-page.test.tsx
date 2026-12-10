@@ -154,6 +154,44 @@ function setup(opts: SetupOptions = {}): {
 afterEach(cleanup)
 
 describe('MoviesPage', () => {
+  it('shows quiet "Not wanted" text with the Bazarr hint, and keeps it out of Incomplete', async () => {
+    setup({
+      moviesResponse: () =>
+        ok({
+          targetLang: 'pt-BR',
+          items: [
+            movieItem({
+              id: 1,
+              title: 'Brazilian Film',
+              coverage: { state: 'not_wanted', fileMissing: false, subtitles: [], warnings: [] }
+            }),
+            movieItem({
+              id: 2,
+              title: 'Missing Film',
+              coverage: {
+                state: 'ready',
+                covered: false,
+                fileMissing: false,
+                subtitles: [],
+                warnings: []
+              }
+            })
+          ],
+          computing: false,
+          pendingCount: 0
+        })
+    })
+    const label = await screen.findByText('Not wanted')
+    expect(label.getAttribute('title')).toBe(
+      'Bazarr has no language set for this title. Change it in Bazarr.'
+    )
+    expect(label.textContent).not.toMatch(/[✓✗]/)
+    expect(screen.getByText('Missing')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: /Incomplete/ }))
+    await waitFor(() => expect(screen.queryByText('Brazilian Film')).toBeNull())
+    expect(screen.getByText('Missing Film')).toBeTruthy()
+  })
+
   it('hides Movies entry in sidebar and shows disabled state with link to Settings → Integrations when Radarr is off', async () => {
     setup({ radarrEnabled: false })
     expect(await screen.findByRole('heading', { name: 'Radarr is off' })).toBeTruthy()

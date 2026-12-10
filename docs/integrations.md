@@ -48,12 +48,13 @@ EventBus (jobs:progress)
 
 Pure, zero-I/O prefix translator (`mapPath(path, mappings)`) shared across integrations when BakaSub and a media server access the same storage through different mount points or operating systems.
 
-- **Validation (`normalizeMappingPath`):**
+- **Validation (`normalizeMappingPath`, `inspectMappingPattern`):**
   - Accepts absolute paths up to 4096 characters in POSIX (`/…`), Windows drive (`D:\…`), or Windows UNC (`\\server\share\…`) format.
+  - Supports `*` wildcards within path segments (up to 16 per pattern), while rejecting `**`, UNC root wildcards (`\\*\share` or `\\server\*`), and `to` patterns with more `*` wildcards than `from`.
   - Rejects relative paths, `..` traversal segments, empty values, and control characters.
   - Normalizes separators (`/` for POSIX, `\` for Windows) and strips trailing slashes while preserving roots (`/`, `D:\`, `\\server\share`).
 - **Uniqueness (`mappingPrefixKey`):** `pathMappingsSchema` allows up to 100 rows per integration and rejects duplicate `from` prefixes. Comparison ignores separator style and trailing slashes, and folds case on Windows paths while staying case-sensitive on POSIX paths.
-- **Matching (`mapPath`):** Picks the longest matching `from` prefix on segment boundaries (`startsWithSegments`) and appends the unmatched remainder onto `to`, preserving the original casing of the remainder even on Windows. If `mappings` is empty or no prefix matches, `path` is returned unchanged.
+- **Matching (`mapPath`):** Picks the longest matching `from` prefix on segment boundaries (breaking ties by more exact wildcard-free segments, then more literal characters). Each `*` matches within one segment (case-insensitively on Windows, preserving original casing of captures) and substitutes left-to-right into any `*` in `to`, then appends the unmatched remainder. If `mappings` is empty or no prefix matches, `path` is returned unchanged.
 - **Direction:** Each integration stores `{ from, to }` in its own config. Jellyfin maps **BakaSub → Jellyfin** before sending update notifications; Bazarr maps **Bazarr → BakaSub** so outputs written by BakaSub can be matched against Bazarr's library; Sonarr and Radarr map **Sonarr/Radarr → BakaSub** on returned `path` and `filePath` values so BakaSub can inspect local files, compute coverage, launch jobs, and match completed job outputs back to series or movie IDs.
 
 ---
@@ -82,10 +83,13 @@ Shared by Electron Main and the headless server via `globalThis.fetch`, using th
 - **Endpoints:**
   - `testConnection(overrides?)` → `GET /api/system/status` → `{ version }` (reads `data.bazarr_version`; supports unsaved `{ url?, apiKey? }` draft overrides).
   - `readEmbeddedSubsSetting(overrides?)` → `GET /api/system/settings` → reads `general.use_embedded_subs` and normalizes it to `'enabled' | 'disabled' | 'unknown'` (missing or unrecognized keys return `'unknown'` without throwing). Used to warn in the UI when Bazarr ignores embedded MKV subtitle tracks.
-  - `listSeries()` → `GET /api/series` → `{ sonarrSeriesId, path }[]` (uses Bazarr's unpaginated `length=-1` default and filters out invalid IDs or empty paths).
-  - `listMovies()` → `GET /api/movies` → `{ radarrId, path }[]` (same filtering).
+  - `readLanguageEquivalences()` → `GET /api/system/settings` → `general.language_equals` (**Settings → Languages → Mappings**, Bazarr 1.2.2 or newer) normalized to one-way BCP-47 `{ from, to }` pairs. A missing key (older Bazarr) returns `[]`.
+  - `listLanguageProfiles()` → `GET /api/system/languages/profiles` → `{ id, name, languages }[]` (wanted languages as BCP-47, forced-only entries excluded; malformed profiles are skipped).
+  - `listSeries()` → `GET /api/series` → `{ sonarrSeriesId, path, profileId }[]` (uses Bazarr's unpaginated `length=-1` default and filters out invalid IDs or empty paths; `profileId` is `null` when the series has no language profile).
+  - `listMovies()` → `GET /api/movies` → `{ radarrId, path, profileId }[]` (same filtering).
   - `scanSeries(seriesId)` → `PATCH /api/series` with URL-encoded form body `seriesid=<id>&action=scan-disk`.
   - `scanMovie(radarrId)` → `PATCH /api/movies` with URL-encoded form body `radarrid=<id>&action=scan-disk`.
+- **Read-only apart from the scan:** the equivalence, profile, series and movie calls are `GET`s. BakaSub never creates or edits a profile, an equivalence or any other Bazarr setting, and never chooses the translation target from a Bazarr profile.
 - **Scan-only contract:** BakaSub **only** sends `action=scan-disk` for the affected series or movie. It never invokes `search-missing`, `search-wanted`, or any endpoint or action that searches for or downloads subtitles.
 - **Errors and redaction:** Network/HTTP errors map via `bazarrAppErrorCode` to `AppErrorCode` (`BAZARR_DISABLED`, `BAZARR_UNCONFIGURED`, `BAZARR_AUTH` on 401/403 or invalid key characters, `BAZARR_TIMEOUT`, `BAZARR_UNREACHABLE`, `BAZARR_HTTP`). Error messages pass through `sanitizeIntegrationMessage` (`redactor` plus literal API-key replacement) before logging to `logger.http.error`.
 
@@ -139,6 +143,12 @@ Computes existing embedded and external subtitles per episode/movie and evaluate
 - **Coverage rules (`isCoveredBySubtitles`):**
   - An episode/movie is covered when at least one non-forced subtitle (embedded or external, including BakaSub-generated tracks) matches the target language (`matchesTargetLanguage`: exact BCP-47 match, or primary subtag match when one tag omits region/script so `pt` from MKV `por` satisfies `pt-BR`). `forced` subtitles never count toward coverage.
   - **Series (`X/Y`):** `Y` counts episodes with `hasFile === true`; `X` counts how many of them are covered. Episodes without a file are excluded.
+  - **Language names:** Sonarr/Radarr language names and loose-file tokens go through one name table (`media/language-names.ts`), so `Portuguese (Brazil)`, `Brazilian`, `Português (Brasil)` and `ptbr` all read as `pt-BR` (and `Portuguese (Portugal)` as `pt-PT`) in both `mediaInfo.subtitles`/`subtitleStreams` and file names such as `<base>.Brazilian.srt`. A name the table does not know stays unrecognized: an embedded track is dropped, a loose file is not listed.
+- **Coverage follows Bazarr (only with the Bazarr integration on):** `getBazarrRules` (`BazarrLibraryIndex.rules`) hands the services Bazarr's language rules. Rules come from the index cache: they are read on the first list load, on **Refresh** (`refresh: true` on the list calls) and once they are older than 6 h (`BAZARR_RULES_TTL_MS`); never on a timer. Coverage is derived from them on every list read, so the 6 h subtitle cache holds only scanned subtitles and never goes stale on a rules change.
+  - **Equivalences:** `matchesTargetLanguage(sub, target, equivalences)` / `isCoveredBySubtitles(..., equivalences)` accept Bazarr's one-way `from → to` pairs: a subtitle matching `from` counts for a target matching `to`, never the reverse and never chained. Forced subtitles still never count.
+  - **Not wanted:** a work Bazarr knows but that has no language profile (or a profile with nothing BakaSub counts) answers `coverage.state = 'not_wanted'` for series (`{ state }` only, no `X/Y`, nothing queued in the background) and movies (with `fileMissing`, `subtitles`, `warnings` so it can still be translated by hand). It is not `pending`, so it is outside `pendingCount`, and the "Incomplete" filter only looks at `ready`. `SonarrSeriesDetail.notWanted` carries the same flag for the series detail (counts and `episodes[].covered` stay computed). The series rule applies to every episode: the profile belongs to the series. Items are matched to Bazarr by path (`BazarrRules.ruleFor`: the series folder, the movie file or its folder, through the Bazarr path mapping).
+  - **Fallback:** Bazarr off, unreachable (401/403, timeout), without equivalences (Bazarr < 1.2.2) or not knowing the work: coverage works as without Bazarr (no equivalences, no `not_wanted`). Failures are logged; the list never fails because of Bazarr.
+  - **Changes:** saving or clearing the Bazarr settings drops the index and emits `library:coverage-updated` (`invalidated: true`) for both services (`notifyRulesChanged`), so open lists refetch with the new rules.
 - **Background calculation, throttling & 6 h cache (`SonarrLibraryService`, `RadarrLibraryService`):**
   - When enabled and configured, `warmup()` starts non-blocking background calculation on app boot and whenever library screens query the list.
   - Each item resolves its effective target language via `resolveArrTargetLang` (matching tag rules → integration `defaultTargetLang` → global `translation.defaultTargetLang`) unless an explicit `targetLang` filter is passed on the query.

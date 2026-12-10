@@ -30,6 +30,8 @@ import {
   type DirScanner,
   type ReaddirFn
 } from './arr-subtitles'
+import { NO_BAZARR_RULES, type BazarrRules } from './bazarr-library'
+import type { BazarrLanguageEquivalence } from './bazarr-languages'
 import type { RadarrClient, RadarrMovie } from './radarr-client'
 import type { SonarrClient, SonarrEpisode, SonarrEpisodeFile, SonarrSeries } from './sonarr-client'
 
@@ -136,6 +138,21 @@ function errorSummary(err: unknown): { code: string; message: string } {
   }
 }
 
+/** Never throws: Bazarr unreachable or misconfigured means plain coverage. */
+async function loadBazarrRules(
+  provider: BazarrRulesProvider | undefined,
+  log: Pick<ScopedLogger, 'warn'>,
+  refresh: boolean
+): Promise<BazarrRules> {
+  if (!provider) return NO_BAZARR_RULES
+  try {
+    return await provider({ refresh })
+  } catch (err) {
+    log.warn('bazarr language rules unavailable for coverage', err)
+    return NO_BAZARR_RULES
+  }
+}
+
 function normalizeTargetLangOverride(raw: string | undefined): string | undefined {
   if (raw === undefined) return undefined
   const trimmed = raw.trim()
@@ -202,8 +219,33 @@ class UpdateBatcher {
   }
 }
 
+/**
+ * Bazarr's language rules for the Library. `refresh` re-reads them (the user's Refresh); without
+ * it the index answers from its own cache and reads only when cold or past 6 h.
+ */
+export type BazarrRulesProvider = (opts?: { refresh?: boolean }) => Promise<BazarrRules>
+
+/** What Bazarr says about one item, as coverage needs it. */
+interface ItemBazarrRules {
+  /** `false` only when Bazarr knows the item and wants no (countable) language for it. */
+  wanted: boolean
+  /** Applied only to items Bazarr knows: for the rest, coverage works as without Bazarr. */
+  equivalences: readonly BazarrLanguageEquivalence[]
+}
+
+const NO_ITEM_RULES: ItemBazarrRules = { wanted: true, equivalences: [] }
+
+function itemBazarrRules(rules: BazarrRules, path: string | null | undefined): ItemBazarrRules {
+  if (!rules.available || !path) return NO_ITEM_RULES
+  const rule = rules.ruleFor(path)
+  if (!rule) return NO_ITEM_RULES
+  return { wanted: rule.wanted, equivalences: rule.wanted ? rules.equivalences : [] }
+}
+
 export interface ArrLibraryCommonOptions {
   getDefaultTargetLang: () => Promise<string | null>
+  /** Bazarr language rules (equivalences + "not wanted"); absent = coverage ignores Bazarr. */
+  getBazarrRules?: BazarrRulesProvider
   events?: Pick<EventBus, 'emit'>
   readdir?: ReaddirFn
   log?: Pick<ScopedLogger, 'warn'>
@@ -325,8 +367,10 @@ function buildSeriesEpisodes(
 
 function summarizeSeriesCoverage(
   entry: CachedSeriesEntry | undefined,
-  targetLang: string | null
+  targetLang: string | null,
+  bazarr: ItemBazarrRules = NO_ITEM_RULES
 ): SeriesCoverage {
+  if (!bazarr.wanted) return { state: 'not_wanted' }
   if (!entry) return { state: 'pending' }
   if (entry.kind === 'error') {
     return { state: 'error', code: entry.code, message: entry.message }
@@ -337,7 +381,7 @@ function summarizeSeriesCoverage(
   for (const ep of entry.episodes) {
     if (ep.fileMissing) missingFiles++
     warningsCount += ep.warnings.length
-    if (isCoveredBySubtitles(ep.subtitles, targetLang)) covered++
+    if (isCoveredBySubtitles(ep.subtitles, targetLang, bazarr.equivalences)) covered++
   }
   return {
     state: 'ready',
@@ -383,6 +427,8 @@ export class SonarrLibraryService {
   private readonly itemVersions = new Map<number, number>()
 
   private knownSeries: SonarrSeries[] = []
+  /** Series Bazarr does not want, as of the last list: kept out of the background queue. */
+  private readonly notWantedSeries = new Set<number>()
   private knownSeriesSig: string | null = null
   private knownSeriesExpiresAt = 0
   private pendingVisible: number[] = []
@@ -462,18 +508,33 @@ export class SonarrLibraryService {
     // the whole library while the credentials are still being rejected.
     const fatal = this.activeFatalError(sig)
     if (fatal !== undefined) throw fatal
+    // Read alongside the series list; on failure it resolves to "no rules", never rejects.
+    const bazarrPromise = loadBazarrRules(this.o.getBazarrRules, this.log, input?.refresh === true)
     const seriesList = await this.httpLimiter.run('high', () => this.o.sonarr.listSeries())
+    const bazarrRules = await bazarrPromise
     this.knownSeries = seriesList
     this.knownSeriesSig = sig
     this.knownSeriesExpiresAt = this.now() + this.cacheTtlMs
 
+    const rulesBySeries = new Map<number, ItemBazarrRules>()
+    this.notWantedSeries.clear()
+    for (const series of seriesList) {
+      const rules = itemBazarrRules(bazarrRules, series.path)
+      rulesBySeries.set(series.id, rules)
+      if (!rules.wanted) this.notWantedSeries.add(series.id)
+    }
+
     this.pruneStaleCache(sig)
+    // A series Bazarr does not want gets no X/Y: no episode lists, nothing queued for it.
     this.enqueueMissing(
-      seriesList.map((s) => s.id),
+      seriesList.filter((s) => !this.notWantedSeries.has(s.id)).map((s) => s.id),
       sig
     )
     if (input?.visibleIds?.length) {
-      this.promoteVisible(input.visibleIds, sig)
+      this.promoteVisible(
+        input.visibleIds.filter((id) => !this.notWantedSeries.has(id)),
+        sig
+      )
     }
     this.kickWorkers(sig)
 
@@ -482,7 +543,11 @@ export class SonarrLibraryService {
       const entry = this.getValidCache(series.id, sig)
       const itemTargetLang =
         targetOverride ?? resolveArrTargetLang(config, series.tags, globalDefault)
-      const coverage = summarizeSeriesCoverage(entry, itemTargetLang)
+      const coverage = summarizeSeriesCoverage(
+        entry,
+        itemTargetLang,
+        rulesBySeries.get(series.id) ?? NO_ITEM_RULES
+      )
       if (coverage.state === 'pending') pendingCount++
       return { ...toSeriesDto(series), targetLang: itemTargetLang, coverage }
     })
@@ -503,7 +568,10 @@ export class SonarrLibraryService {
     if (!config.enabled || !config.url.trim()) return { queued: 0 }
     const sig = arrConfigSignature(config)
     this.pruneStaleCache(sig)
-    const promoted = this.promoteVisible(seriesIds, sig)
+    const promoted = this.promoteVisible(
+      seriesIds.filter((id) => !this.notWantedSeries.has(id)),
+      sig
+    )
     this.kickWorkers(sig)
     return { queued: promoted }
   }
@@ -546,6 +614,10 @@ export class SonarrLibraryService {
     }
 
     const targetLang = targetOverride ?? resolveArrTargetLang(config, series.tags, globalDefault)
+    const bazarr = itemBazarrRules(
+      await loadBazarrRules(this.o.getBazarrRules, this.log, false),
+      series.path
+    )
 
     if (!entry || entry.kind === 'error') {
       entry = await this.computeAndCacheSeries(input.seriesId, 'high', sig)
@@ -556,7 +628,7 @@ export class SonarrLibraryService {
 
     const episodes: SonarrEpisodeItem[] = entry.episodes.map((ep) => ({
       ...ep,
-      covered: isCoveredBySubtitles(ep.subtitles, targetLang)
+      covered: isCoveredBySubtitles(ep.subtitles, targetLang, bazarr.equivalences)
     }))
 
     let covered = 0
@@ -571,6 +643,7 @@ export class SonarrLibraryService {
     return {
       series: toSeriesDto(series),
       targetLang,
+      notWanted: !bazarr.wanted,
       coverage: {
         covered,
         total: episodes.length,
@@ -586,6 +659,15 @@ export class SonarrLibraryService {
     this.itemVersions.set(seriesId, (this.itemVersions.get(seriesId) ?? 0) + 1)
     this.cache.delete(seriesId)
     this.batcher.emitInvalidated([seriesId])
+  }
+
+  /**
+   * Bazarr's rules or integration settings changed: coverage is derived from them on every list
+   * read (the 6 h cache holds only the scanned subtitles), so nothing is dropped. Tells the
+   * renderer to refetch the lists.
+   */
+  notifyRulesChanged(): void {
+    this.batcher.emitInvalidated([])
   }
 
   /** Clears all cached series coverage and aborts pending background warmup. */
@@ -877,10 +959,38 @@ function toMovieDto(movie: RadarrMovie): Omit<RadarrLibraryMovieItem, 'coverage'
   }
 }
 
+/** Library path Bazarr rules are looked up by: the movie file when known, else its folder. */
+function movieRulesPath(movie: RadarrMovie): string {
+  return movie.filePath || movie.path
+}
+
+function readyMovieCoverage(
+  entry: CachedMovieEntry,
+  targetLang: string | null,
+  bazarr: ItemBazarrRules
+): Extract<MovieCoverage, { state: 'ready' | 'not_wanted' }> {
+  if (!bazarr.wanted) {
+    return {
+      state: 'not_wanted',
+      fileMissing: entry.fileMissing,
+      subtitles: entry.subtitles,
+      warnings: entry.warnings
+    }
+  }
+  return {
+    state: 'ready',
+    covered: isCoveredBySubtitles(entry.subtitles, targetLang, bazarr.equivalences),
+    fileMissing: entry.fileMissing,
+    subtitles: entry.subtitles,
+    warnings: entry.warnings
+  }
+}
+
 function summarizeMovieCoverage(
   movie: RadarrMovie,
   entry: CachedMovieEntry | undefined,
-  targetLang: string | null
+  targetLang: string | null,
+  bazarr: ItemBazarrRules = NO_ITEM_RULES
 ): MovieCoverage {
   if (!movie.hasFile || !movie.filePath) {
     return { state: 'no-file' }
@@ -888,13 +998,7 @@ function summarizeMovieCoverage(
   if (!entry) {
     return { state: 'pending' }
   }
-  return {
-    state: 'ready',
-    covered: isCoveredBySubtitles(entry.subtitles, targetLang),
-    fileMissing: entry.fileMissing,
-    subtitles: entry.subtitles,
-    warnings: entry.warnings
-  }
+  return readyMovieCoverage(entry, targetLang, bazarr)
 }
 
 /**
@@ -975,7 +1079,10 @@ export class RadarrLibraryService {
       targetOverride !== undefined ? Promise.resolve(null) : this.o.getDefaultTargetLang()
     ])
     const sig = arrConfigSignature(config)
+    // Read alongside the movie list; on failure it resolves to "no rules", never rejects.
+    const bazarrPromise = loadBazarrRules(this.o.getBazarrRules, this.log, input?.refresh === true)
     const movies = await this.limiter.run('high', () => this.o.radarr.listMovies())
+    const bazarrRules = await bazarrPromise
     this.setKnownMovies(movies)
 
     this.pruneStaleCache(sig)
@@ -990,7 +1097,12 @@ export class RadarrLibraryService {
       const entry = this.getValidCache(movie.id, sig)
       const itemTargetLang =
         targetOverride ?? resolveArrTargetLang(config, movie.tags, globalDefault)
-      const coverage = summarizeMovieCoverage(movie, entry, itemTargetLang)
+      const coverage = summarizeMovieCoverage(
+        movie,
+        entry,
+        itemTargetLang,
+        itemBazarrRules(bazarrRules, movieRulesPath(movie))
+      )
       if (coverage.state === 'pending') pendingCount++
       return { ...toMovieDto(movie), targetLang: itemTargetLang, coverage }
     })
@@ -1060,6 +1172,10 @@ export class RadarrLibraryService {
       }
     }
 
+    const bazarr = itemBazarrRules(
+      await loadBazarrRules(this.o.getBazarrRules, this.log, false),
+      movieRulesPath(movie)
+    )
     let entry = this.getValidCache(movie.id, sig)
     if (!entry) {
       entry = await this.scanAndCacheMovie(movie, 'high', sig)
@@ -1068,13 +1184,7 @@ export class RadarrLibraryService {
     return {
       movie: toMovieDto(movie),
       targetLang,
-      coverage: {
-        state: 'ready',
-        covered: isCoveredBySubtitles(entry.subtitles, targetLang),
-        fileMissing: entry.fileMissing,
-        subtitles: entry.subtitles,
-        warnings: entry.warnings
-      }
+      coverage: readyMovieCoverage(entry, targetLang, bazarr)
     }
   }
 
@@ -1084,6 +1194,15 @@ export class RadarrLibraryService {
     this.cache.delete(movieId)
     this.passScanner = null
     this.batcher.emitInvalidated([movieId])
+  }
+
+  /**
+   * Bazarr's rules or integration settings changed: coverage is derived from them on every list
+   * read (the 6 h cache holds only the scanned subtitles), so nothing is dropped. Tells the
+   * renderer to refetch the lists.
+   */
+  notifyRulesChanged(): void {
+    this.batcher.emitInvalidated([])
   }
 
   /** Clears all cached movie coverage and aborts pending background work. */

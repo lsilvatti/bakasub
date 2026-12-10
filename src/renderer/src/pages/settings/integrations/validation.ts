@@ -1,4 +1,9 @@
-import { inspectIntegrationUrl, mappingPrefixKeyOrNull } from '@shared/integration-validation'
+import {
+  inspectIntegrationUrl,
+  inspectMappingPattern,
+  mappingPrefixComparisonKey,
+  mappingPrefixKeyOrNull
+} from '@shared/integration-validation'
 import type { ArrTagLanguageRule, PathMapping } from '@shared/ipc-contract'
 
 /**
@@ -12,7 +17,14 @@ export function normalizeClientUrl(raw: string): { ok: true; normalized: string 
 
 export const clientMappingPrefixKey = mappingPrefixKeyOrNull
 
-export type MappingRowError = 'incomplete' | 'invalidFrom' | 'invalidTo' | 'duplicateFrom'
+export type MappingRowError =
+  | 'incomplete'
+  | 'invalidFrom'
+  | 'invalidTo'
+  | 'duplicateFrom'
+  | 'doubleWildcardFrom'
+  | 'doubleWildcardTo'
+  | 'unmatchedWildcardTo'
 
 export function validateMappingRows(rows: readonly PathMapping[]): {
   valid: boolean
@@ -35,19 +47,27 @@ export function validateMappingRows(rows: readonly PathMapping[]): {
       continue
     }
 
-    const fromKey = clientMappingPrefixKey(from)
-    if (fromKey === null) {
-      rowErrors[i] = 'invalidFrom'
+    const fromRes = inspectMappingPattern(from)
+    if (!fromRes.ok) {
+      rowErrors[i] = fromRes.reason === 'double_wildcard' ? 'doubleWildcardFrom' : 'invalidFrom'
       valid = false
       continue
     }
 
-    if (clientMappingPrefixKey(to) === null) {
-      rowErrors[i] = 'invalidTo'
+    const toRes = inspectMappingPattern(to)
+    if (!toRes.ok) {
+      rowErrors[i] = toRes.reason === 'double_wildcard' ? 'doubleWildcardTo' : 'invalidTo'
       valid = false
       continue
     }
 
+    if (toRes.parsed.wildcardCount > fromRes.parsed.wildcardCount) {
+      rowErrors[i] = 'unmatchedWildcardTo'
+      valid = false
+      continue
+    }
+
+    const fromKey = mappingPrefixComparisonKey(fromRes.parsed)
     if (seen.has(fromKey)) {
       rowErrors[i] = 'duplicateFrom'
       valid = false

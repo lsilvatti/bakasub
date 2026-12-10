@@ -1288,6 +1288,8 @@ export const common: LocaleShape<typeof en> = {
         title: 'Mapeamento de caminhos',
         description:
           'Preencha apenas se o BakaSub e o {{service}} acessarem as mesmas pastas por caminhos diferentes.',
+        wildcardHelp:
+          'Use * para corresponder a qualquer subpasta (ex.: /mnt/*/animes). Use * nos dois lados para manter o nome.',
         inBakaSub: 'No BakaSub',
         inService: 'No {{service}}',
         serverRoots: 'Pastas do servidor',
@@ -1311,7 +1313,10 @@ export const common: LocaleShape<typeof en> = {
           invalidBazarr: 'Use um caminho absoluto no Bazarr.',
           duplicateBazarr: 'Este caminho do Bazarr já foi mapeado.',
           invalidService: 'Use um caminho absoluto no {{service}}.',
-          duplicateService: 'Este caminho do {{service}} já foi mapeado.'
+          duplicateService: 'Este caminho do {{service}} já foi mapeado.',
+          doubleWildcardFrom: 'Use apenas um *, sem **.',
+          doubleWildcardTo: 'Use apenas um *, sem **.',
+          unmatchedWildcardTo: 'Cada * aqui precisa de um * correspondente do outro lado.'
         }
       },
       refresh: {
@@ -1888,6 +1893,8 @@ export const common: LocaleShape<typeof en> = {
     logout: 'Sair'
   },
   library: {
+    coverageNotWanted: 'Não desejada',
+    coverageNotWantedHint: 'O Bazarr não tem idioma configurado para esta obra. Altere no Bazarr.',
     controls: {
       refresh: 'Atualizar',
       refreshing: 'Atualizando…',
@@ -1901,6 +1908,7 @@ export const common: LocaleShape<typeof en> = {
       sortTitle: 'Título',
       sortAdded: 'Adicionado',
       sortYear: 'Ano',
+      sortCoverage: 'Cobertura',
       sortAsc: 'Ordem crescente',
       sortDesc: 'Ordem decrescente',
       clearFilters: 'Limpar filtros',
