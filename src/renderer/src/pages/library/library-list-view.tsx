@@ -66,6 +66,23 @@ export function LibraryActiveJobBadge({
 }
 
 /**
+ * Bazarr has no language profile for the title: quiet text, no bar or mark. The tooltip says why
+ * and where to change it; the same sentence is read by screen readers.
+ */
+export function LibraryNotWantedCell(): React.JSX.Element {
+  const { t } = useTranslation()
+  return (
+    <span
+      className="text-xs whitespace-nowrap text-muted-foreground"
+      title={t('library.coverageNotWantedHint')}
+    >
+      {t('library.coverageNotWanted')}
+      <span className="sr-only">. {t('library.coverageNotWantedHint')}</span>
+    </span>
+  )
+}
+
+/**
  * Coverage not resolved yet. While the backend is computing it reads "Checking…"; once nothing
  * is computing (e.g. the worker stopped on an auth error) it shows "—" instead of a fake progress.
  */
@@ -181,6 +198,7 @@ export interface LibraryListViewProps<TItem extends LibraryListItemBase> {
   onPrioritize: (ids: number[]) => void
   onOpenItem: (id: number) => void
   isIncomplete: (item: TItem) => boolean
+  coverageRank: (item: TItem) => number | null
   matchActiveJobs: (
     items: readonly TItem[],
     jobs: readonly Job[]
@@ -224,6 +242,7 @@ export function LibraryListView<TItem extends LibraryListItemBase>({
   onPrioritize,
   onOpenItem,
   isIncomplete,
+  coverageRank,
   matchActiveJobs,
   countLabel,
   filteredCountLabel,
@@ -325,9 +344,10 @@ export function LibraryListView<TItem extends LibraryListItemBase>({
           sortDir,
           locale: i18n.language
         },
-        isIncomplete
+        isIncomplete,
+        coverageRank
       ),
-    [items, search, onlyIncomplete, sortBy, sortDir, i18n.language, isIncomplete]
+    [items, search, onlyIncomplete, sortBy, sortDir, i18n.language, isIncomplete, coverageRank]
   )
 
   const activeJobsByItemId = useMemo(
@@ -557,6 +577,7 @@ export function LibraryListView<TItem extends LibraryListItemBase>({
                     <SelectItem value="title">{t('library.controls.sortTitle')}</SelectItem>
                     <SelectItem value="added">{t('library.controls.sortAdded')}</SelectItem>
                     <SelectItem value="year">{t('library.controls.sortYear')}</SelectItem>
+                    <SelectItem value="coverage">{t('library.controls.sortCoverage')}</SelectItem>
                   </SelectContent>
                 </Select>
                 <Button

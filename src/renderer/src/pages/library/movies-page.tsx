@@ -12,10 +12,11 @@ import {
   LIBRARY_DEFAULT_TARGET_VALUE,
   LibraryActiveJobBadge,
   LibraryListView,
+  LibraryNotWantedCell,
   LibraryPendingCell,
   LibraryTableRow
 } from './library-list-view'
-import { isMovieIncomplete, orderMovieSubtitles } from './movies-list'
+import { isMovieIncomplete, movieCoverageRank, orderMovieSubtitles } from './movies-list'
 
 const MAX_VISIBLE_SUBTITLE_CHIPS = 4
 
@@ -48,9 +49,8 @@ function MovieCoverageCell({
     )
   }
 
-  // Placeholder until the "Not wanted" cell is designed (Bazarr marks the movie as not wanted).
   if (coverage.state === 'not_wanted') {
-    return <span className="data text-xs text-muted-foreground">—</span>
+    return <LibraryNotWantedCell />
   }
 
   if (coverage.covered) {
@@ -111,7 +111,10 @@ function MovieSubtitlesCell({
   targetLang: string | null | undefined
 }): React.JSX.Element {
   const { t } = useTranslation()
-  if (coverage.state !== 'ready' || coverage.subtitles.length === 0) {
+  if (
+    (coverage.state !== 'ready' && coverage.state !== 'not_wanted') ||
+    coverage.subtitles.length === 0
+  ) {
     return <span className="data text-xs text-muted-foreground">—</span>
   }
 
@@ -292,6 +295,7 @@ export function MoviesPage(): React.JSX.Element {
       onPrioritize={handlePrioritize}
       onOpenItem={openMovie}
       isIncomplete={isMovieIncomplete}
+      coverageRank={movieCoverageRank}
       matchActiveJobs={matchActiveMovieJobs}
       countLabel={(count) => t('library.movies.count', { count })}
       filteredCountLabel={(shown, total) => t('library.movies.filteredCount', { shown, total })}

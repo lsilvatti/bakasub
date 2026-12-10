@@ -28,6 +28,12 @@ export function isSeriesIncomplete(item: Pick<SonarrLibrarySeriesItem, 'coverage
   return item.coverage.total > 0 && item.coverage.covered < item.coverage.total
 }
 
+/** Coverage ratio (0..1) for sorting; `null` when there is nothing comparable (e.g. "Not wanted"). */
+export function seriesCoverageRank(item: Pick<SonarrLibrarySeriesItem, 'coverage'>): number | null {
+  if (item.coverage.state !== 'ready' || item.coverage.total === 0) return null
+  return item.coverage.covered / item.coverage.total
+}
+
 export function countIncompleteSeries(
   items: readonly Pick<SonarrLibrarySeriesItem, 'coverage'>[]
 ): number {
@@ -38,5 +44,5 @@ export function filterAndSortSeries(
   items: readonly SonarrLibrarySeriesItem[],
   opts: LibraryFilterOptions
 ): SonarrLibrarySeriesItem[] {
-  return filterAndSortLibraryItems(items, opts, isSeriesIncomplete)
+  return filterAndSortLibraryItems(items, opts, isSeriesIncomplete, seriesCoverageRank)
 }

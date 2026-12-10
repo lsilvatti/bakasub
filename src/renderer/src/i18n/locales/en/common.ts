@@ -1885,6 +1885,8 @@ export const common = {
     logout: 'Sign out'
   },
   library: {
+    coverageNotWanted: 'Not wanted',
+    coverageNotWantedHint: 'Bazarr has no language set for this title. Change it in Bazarr.',
     controls: {
       refresh: 'Refresh',
       refreshing: 'Refreshing…',
@@ -1898,6 +1900,7 @@ export const common = {
       sortTitle: 'Title',
       sortAdded: 'Added',
       sortYear: 'Year',
+      sortCoverage: 'Coverage',
       sortAsc: 'Ascending',
       sortDesc: 'Descending',
       clearFilters: 'Clear filters',

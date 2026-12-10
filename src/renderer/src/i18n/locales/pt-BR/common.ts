@@ -1893,6 +1893,8 @@ export const common: LocaleShape<typeof en> = {
     logout: 'Sair'
   },
   library: {
+    coverageNotWanted: 'Não desejada',
+    coverageNotWantedHint: 'O Bazarr não tem idioma configurado para esta obra. Altere no Bazarr.',
     controls: {
       refresh: 'Atualizar',
       refreshing: 'Atualizando…',
@@ -1906,6 +1908,7 @@ export const common: LocaleShape<typeof en> = {
       sortTitle: 'Título',
       sortAdded: 'Adicionado',
       sortYear: 'Ano',
+      sortCoverage: 'Cobertura',
       sortAsc: 'Ordem crescente',
       sortDesc: 'Ordem decrescente',
       clearFilters: 'Limpar filtros',

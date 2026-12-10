@@ -86,23 +86,28 @@ export function MovieDetailPage({
   }
 
   const subtitles = useMemo(
-    () => (detail?.coverage.state === 'ready' ? detail.coverage.subtitles : []),
+    () =>
+      detail?.coverage.state === 'ready' || detail?.coverage.state === 'not_wanted'
+        ? detail.coverage.subtitles
+        : [],
     [detail]
   )
 
   const activeJob = useMemo(
     () =>
-      detail && detail.coverage.state === 'ready'
+      detail && (detail.coverage.state === 'ready' || detail.coverage.state === 'not_wanted')
         ? matchActiveMovieDetailJob(detail.movie, subtitles, jobsQuery.data ?? [])
         : null,
     [detail, subtitles, jobsQuery.data]
   )
 
   const filePath = detail?.movie.filePath ?? null
-  const fileMissing = detail?.coverage.state === 'ready' ? detail.coverage.fileMissing : false
-  const canTranslate = Boolean(
-    detail && detail.coverage.state === 'ready' && !fileMissing && filePath
-  )
+  const scanned =
+    detail?.coverage.state === 'ready' || detail?.coverage.state === 'not_wanted'
+      ? detail.coverage
+      : null
+  const fileMissing = scanned ? scanned.fileMissing : false
+  const canTranslate = Boolean(detail && scanned && !fileMissing && filePath)
 
   const handleTranslateMovie = useCallback(() => {
     if (!detail || !canTranslate || !filePath) return
@@ -251,7 +256,16 @@ export function MovieDetailPage({
             sourceLabel="Radarr"
             fallbackIcon="film"
             coverage={
-              readyCoverage ? (
+              scanned?.state === 'not_wanted' ? (
+                <>
+                  <span className="text-[13px] font-medium text-muted-foreground">
+                    {t('library.coverageNotWanted')}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {t('library.coverageNotWantedHint')}
+                  </span>
+                </>
+              ) : readyCoverage ? (
                 <>
                   <span
                     className={`inline-flex items-center gap-1.5 text-[13px] font-medium ${
@@ -289,7 +303,7 @@ export function MovieDetailPage({
               )
             }
             warnings={
-              readyCoverage && readyCoverage.warnings.length > 0 && !readyCoverage.fileMissing ? (
+              scanned && scanned.warnings.length > 0 && !scanned.fileMissing ? (
                 <p className="inline-flex items-center gap-1.5 text-xs text-warning">
                   <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
                   <span>{t('library.seriesDetail.folderUnreadableWarning')}</span>
@@ -300,7 +314,7 @@ export function MovieDetailPage({
             path={headerPath}
           />
 
-          {!readyCoverage || !filePath ? (
+          {!scanned || !filePath ? (
             <LibraryDetailStatePanel
               title={t('library.movieDetail.noFileTitle')}
               body={t('library.movieDetail.noFileBody')}
@@ -339,8 +353,8 @@ export function MovieDetailPage({
                   </div>
 
                   <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-1.5 @xl:col-span-full @3xl:col-span-1">
-                    {readyCoverage.subtitles.length > 0 ? (
-                      readyCoverage.subtitles.map((sub, idx) => {
+                    {scanned.subtitles.length > 0 ? (
+                      scanned.subtitles.map((sub, idx) => {
                         const tagKey = `${detail.movie.id}:${idx}`
                         return (
                           <LibrarySubtitleTagButton
@@ -348,22 +362,22 @@ export function MovieDetailPage({
                             sub={sub}
                             tagKey={tagKey}
                             targetLang={detail.targetLang}
-                            disabled={readyCoverage.fileMissing}
+                            disabled={scanned.fileMissing}
                             isProbing={probingTagKey === tagKey}
                             onClick={handleSubtitleClick}
                           />
                         )
                       })
-                    ) : !readyCoverage.fileMissing && readyCoverage.warnings.length === 0 ? (
+                    ) : !scanned.fileMissing && scanned.warnings.length === 0 ? (
                       <span className="text-xs text-muted-foreground">
                         {t('library.movieDetail.noSubtitles')}
                       </span>
                     ) : null}
 
-                    {readyCoverage.warnings.length > 0 && !readyCoverage.fileMissing ? (
+                    {scanned.warnings.length > 0 && !scanned.fileMissing ? (
                       <span
                         className="inline-flex items-center gap-1 text-[11px] text-warning"
-                        title={readyCoverage.warnings[0]?.path}
+                        title={scanned.warnings[0]?.path}
                       >
                         <AlertTriangle className="size-3 shrink-0" aria-hidden />
                         <span>{t('library.seriesDetail.folderUnreadableWarning')}</span>
@@ -372,7 +386,7 @@ export function MovieDetailPage({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 @xl:col-start-2 @xl:row-start-1 @xl:justify-end @3xl:col-start-auto @3xl:row-start-auto">
-                    {readyCoverage.fileMissing ? null : activeJob ? (
+                    {scanned.fileMissing ? null : activeJob ? (
                       <LibraryJobCell job={activeJob} />
                     ) : (
                       <Button
@@ -386,7 +400,7 @@ export function MovieDetailPage({
                     )}
                   </div>
 
-                  {readyCoverage.fileMissing ? (
+                  {scanned.fileMissing ? (
                     <LibraryFileMissingBanner
                       path={filePath}
                       description={t('library.movieDetail.fileNotFoundDesc')}

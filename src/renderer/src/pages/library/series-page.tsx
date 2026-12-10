@@ -12,10 +12,11 @@ import {
   LIBRARY_DEFAULT_TARGET_VALUE,
   LibraryActiveJobBadge,
   LibraryListView,
+  LibraryNotWantedCell,
   LibraryPendingCell,
   LibraryTableRow
 } from './library-list-view'
-import { isSeriesIncomplete } from './series-list'
+import { isSeriesIncomplete, seriesCoverageRank } from './series-list'
 
 const GRID_COLUMNS =
   'grid items-center gap-2.5 px-3 grid-cols-[minmax(0,1fr)_112px] @xl:grid-cols-[minmax(140px,1.5fr)_minmax(98px,0.7fr)_112px] @3xl:grid-cols-[minmax(150px,1.7fr)_minmax(68px,0.45fr)_minmax(118px,0.8fr)_minmax(98px,0.7fr)_112px]'
@@ -40,8 +41,10 @@ function SeriesCoverageCell({
       </span>
     )
   }
-  // Placeholder until the "Not wanted" cell is designed (Bazarr marks the series as not wanted).
-  if (coverage.state === 'not_wanted' || coverage.total === 0) {
+  if (coverage.state === 'not_wanted') {
+    return <LibraryNotWantedCell />
+  }
+  if (coverage.total === 0) {
     return <span className="data text-xs text-muted-foreground">—</span>
   }
 
@@ -199,6 +202,7 @@ export function SeriesPage(): React.JSX.Element {
       onPrioritize={handlePrioritize}
       onOpenItem={openSeries}
       isIncomplete={isSeriesIncomplete}
+      coverageRank={seriesCoverageRank}
       matchActiveJobs={matchActiveSeriesJobs}
       countLabel={(count) => t('library.series.count', { count })}
       filteredCountLabel={(shown, total) => t('library.series.filteredCount', { shown, total })}
