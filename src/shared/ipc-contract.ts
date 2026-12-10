@@ -1089,6 +1089,8 @@ export interface Job {
   updatedAt: string
   startedAt: string | null
   finishedAt: string | null
+  /** Quando saiu da Fila (`jobs:remove`). Ausente = na Fila. Arquivado não retoma (`JOB_ARCHIVED`). */
+  archivedAt?: string
 }
 
 export interface JobProgressEvent {
@@ -1694,7 +1696,7 @@ export interface IpcInvokeContract {
    * Nova tentativa só das falas que ficaram no original de um job `completed-with-warnings`
    * (`translate`/`pipeline`). Volta à fila, estima só essas falas e para para confirmação (onde o
    * modelo pode ser trocado); depois substitui as saídas no lugar. `model` ausente = o do job.
-   * Sem a tradução guardada (mais de 7 dias) → `JOB_INVALID_STATE`.
+   * Sem a tradução guardada (mais de 7 dias) → `JOB_INVALID_STATE`; job arquivado → `JOB_ARCHIVED`.
    */
   'jobs:retry-lines': { req: { id: string; model?: string }; res: Job }
   /**
@@ -1702,8 +1704,12 @@ export interface IpcInvokeContract {
    * saídas do anterior. Passa pela revisão de custo como qualquer job.
    */
   'jobs:retranslate': { req: { id: string }; res: Job }
+  /**
+   * Tira da Fila um job terminal (`JOB_INVALID_STATE` nos demais): apaga o workdir e arquiva a linha
+   * (custo, modelo, avisos e cobertura ficam; o job some de `jobs:list`). Repetir não faz nada.
+   */
   'jobs:remove': { req: { id: string }; res: { removed: true } }
-  /** Remove todos os concluídos/cancelados (falhas e interrompidos ficam). */
+  /** Arquiva todos os concluídos/cancelados (falhas e interrompidos ficam). */
   'jobs:clear-completed': { req: void; res: { removed: string[] } }
   /** `awaiting-confirmation` -> fila; retoma na tradução, sem reextrair nem reestimar. */
   'jobs:confirm': { req: { id: string }; res: Job }

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 import type { Database } from '../init'
 import { jobs } from '../schema'
 
@@ -73,11 +73,20 @@ export class JobRepository {
     return row ?? null
   }
 
+  /** A Fila: só jobs não arquivados, do mais recente ao mais antigo (`jobs_archived_created_idx`). */
   list(limit = 200): Promise<JobRow[]> {
-    return this.db.select().from(jobs).orderBy(desc(jobs.createdAt), desc(jobs.id)).limit(limit)
+    return this.db
+      .select()
+      .from(jobs)
+      .where(isNull(jobs.archivedAt))
+      .orderBy(desc(jobs.createdAt), desc(jobs.id))
+      .limit(limit)
   }
 
-  /** Colunas leves para métricas agregadas, sem carregar `spec` nem `artifacts`. */
+  /**
+   * Colunas leves para métricas agregadas, sem carregar `spec` nem `artifacts`. Inclui os arquivados:
+   * tirar um job da Fila não muda custo, contadores nem taxa de cache (`/api/v1/stats`).
+   */
   statsRows(): Promise<Pick<JobRow, 'status' | 'progress' | 'result'>[]> {
     return this.db
       .select({ status: jobs.status, progress: jobs.progress, result: jobs.result })
@@ -95,13 +104,20 @@ export class JobRepository {
     return `${row?.n ?? 0}:${row?.u ?? ''}`
   }
 
-  /** Página de jobs mais recentes com total exato para paginação. */
+  /**
+   * Página de jobs mais recentes com total exato para paginação. Sem os arquivados, salvo
+   * `includeArchived`.
+   */
   async listPage(opts: {
     limit: number
     offset: number
     status?: JobRow['status']
+    includeArchived?: boolean
   }): Promise<{ total: number; rows: JobRow[] }> {
-    const where = opts.status ? eq(jobs.status, opts.status) : undefined
+    const where = and(
+      opts.status ? eq(jobs.status, opts.status) : undefined,
+      opts.includeArchived ? undefined : isNull(jobs.archivedAt)
+    )
     const [agg] = await this.db.select({ total: count() }).from(jobs).where(where)
     const rows = await this.db
       .select()
@@ -123,14 +139,14 @@ export class JobRepository {
   }
 
   /**
-   * Todos os jobs de um lote, sem teto (`jobs_batch_status_idx`), do mais recente ao mais antigo como
-   * `list()`. Usado pelo aquecimento do cache e pelo `BatchService` (lotes de até 2.000 arquivos).
+   * Todos os jobs não arquivados de um lote, sem teto (`jobs_batch_status_idx`), do mais recente ao
+   * mais antigo como `list()`. Usado pelo aquecimento do cache e pelo `BatchService` (lotes de até 2.000 arquivos).
    */
   byBatch(batchId: string): Promise<JobRow[]> {
     return this.db
       .select()
       .from(jobs)
-      .where(eq(jobs.batchId, batchId))
+      .where(and(eq(jobs.batchId, batchId), isNull(jobs.archivedAt)))
       .orderBy(desc(jobs.createdAt), desc(jobs.id))
   }
 
@@ -153,7 +169,7 @@ export class JobRepository {
         hasTranslate: present('$.translate')
       })
       .from(jobs)
-      .where(eq(jobs.batchId, batchId))
+      .where(and(eq(jobs.batchId, batchId), isNull(jobs.archivedAt)))
       .orderBy(desc(jobs.createdAt), desc(jobs.id))
     return rows.map(({ hasPatch, hasTranslate, ...r }) => ({
       ...r,
@@ -216,12 +232,12 @@ export class JobRepository {
       .where(inArray(jobs.status, ['queued', 'running', 'awaiting-confirmation']))
   }
 
-  /** Só o `spec` dos jobs nos status dados (sem limite). */
+  /** Só o `spec` dos jobs não arquivados nos status dados (sem limite). */
   async specsByStatus(statuses: readonly JobRow['status'][]): Promise<unknown[]> {
     const rows = await this.db
       .select({ spec: jobs.spec })
       .from(jobs)
-      .where(inArray(jobs.status, [...statuses]))
+      .where(and(inArray(jobs.status, [...statuses]), isNull(jobs.archivedAt)))
     return rows.map((r) => r.spec)
   }
 
@@ -239,13 +255,49 @@ export class JobRepository {
     await this.db.delete(jobs).where(eq(jobs.id, id))
   }
 
-  /** Ids dos jobs nos status dados (sem limite: a limpeza da fila não pode deixar sobras). */
+  /** Ids dos jobs não arquivados nos status dados (sem limite: a limpeza da fila não pode deixar sobras). */
   async idsByStatus(statuses: readonly JobRow['status'][]): Promise<string[]> {
     const rows = await this.db
       .select({ id: jobs.id })
       .from(jobs)
-      .where(inArray(jobs.status, [...statuses]))
+      .where(and(inArray(jobs.status, [...statuses]), isNull(jobs.archivedAt)))
     return rows.map((r) => r.id)
+  }
+
+  /** Linhas dos ids dados (a ordem não é garantida). */
+  rowsByIds(ids: readonly string[]): Promise<JobRow[]> {
+    if (ids.length === 0) return Promise.resolve([])
+    return this.db
+      .select()
+      .from(jobs)
+      .where(inArray(jobs.id, [...ids]))
+  }
+
+  /**
+   * Arquiva jobs terminais: grava `archived_at` e troca `artifacts` pelo que o job guarda depois de
+   * sair da Fila, numa transação (tudo ou nada). Só toca quem ainda é terminal e não arquivado: um
+   * job que voltou à fila entre a leitura e a escrita fica como está. Devolve os ids arquivados.
+   */
+  async archiveMany(
+    entries: readonly { id: string; artifacts: Record<string, unknown> }[],
+    terminal: readonly JobRow['status'][]
+  ): Promise<string[]> {
+    if (entries.length === 0) return []
+    const at = new Date(this.now())
+    return this.db.transaction(async (tx) => {
+      const archived: string[] = []
+      for (const e of entries) {
+        const rows = await tx
+          .update(jobs)
+          .set({ artifacts: e.artifacts, archivedAt: at, updatedAt: at })
+          .where(
+            and(eq(jobs.id, e.id), isNull(jobs.archivedAt), inArray(jobs.status, [...terminal]))
+          )
+          .returning({ id: jobs.id })
+        if (rows.length) archived.push(e.id)
+      }
+      return archived
+    })
   }
 
   /** Um único DELETE (atômico). */

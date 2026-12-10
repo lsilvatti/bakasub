@@ -27,6 +27,7 @@ import {
   type PresetSource,
   type MediaLookupSource
 } from './job-spec'
+import { archivedArtifacts } from './archive'
 import { cancelledLineRetryResult } from './line-retry'
 import { createThrottle, type Throttle } from './throttle'
 import { heldForWarmup, warmupLaneShare } from './warmup'
@@ -53,6 +54,8 @@ const MAY_RUN: readonly JobStatus[] = [
 ]
 const PROGRESS_THROTTLE_MS = 250
 const WORKDIR_RETENTION_MS = 7 * 86_400_000
+/** Jobs lidos e arquivados por transação em `clearFinished`. */
+const ARCHIVE_CHUNK = 100
 
 export interface JobRunnerLike {
   run(
@@ -78,7 +81,7 @@ export interface JobManagerDeps {
   }
   readonly newId?: () => string
   readonly now?: () => number
-  /** Lotes sem jobs restantes saem com a limpeza da fila e a coleta periódica. */
+  /** Lotes sem nenhum job (nem arquivado) saem com a coleta periódica. */
   readonly batches?: { deleteOrphans(): Promise<string[]> }
 }
 
@@ -119,7 +122,8 @@ function toDto(r: JobRow): Job {
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
     startedAt: r.startedAt?.toISOString() ?? null,
-    finishedAt: r.finishedAt?.toISOString() ?? null
+    finishedAt: r.finishedAt?.toISOString() ?? null,
+    ...(r.archivedAt ? { archivedAt: r.archivedAt.toISOString() } : {})
   }
 }
 
@@ -161,6 +165,11 @@ async function reestimateUnfinished(raw: unknown): Promise<Artifacts | null> {
  */
 function keepsTranslation(kind: JobRow['kind'], result: Job['result']): boolean {
   return (kind === 'translate' || kind === 'pipeline') && (result?.failedLines?.length ?? 0) > 0
+}
+
+/** Arquivado não retoma: os artefatos de etapa e o workdir se foram (`archivedArtifacts`). */
+function assertNotArchived(row: JobRow): void {
+  if (row.archivedAt) throw new AppError('JOB_ARCHIVED', `Job ${row.id} is archived`)
 }
 
 function isCancellation(err: unknown): boolean {
@@ -209,7 +218,7 @@ export class JobManager {
   }
 
   /**
-   * Remove diretórios de trabalho órfãos ou vencidos e lotes sem jobs. No boot e na manutenção
+   * Remove diretórios de trabalho órfãos, vencidos ou de jobs arquivados e lotes sem nenhum job. No boot e na manutenção
    * periódica (`maintenance/periodic-maintenance.ts`), que só a chama com a fila ociosa.
    */
   async collectGarbage(): Promise<void> {
@@ -356,6 +365,7 @@ export class JobManager {
    */
   async retry(id: string, memory?: JobMemoryMode): Promise<Job> {
     const row = await this.row(id)
+    assertNotArchived(row)
     if (!RETRYABLE.has(row.status) || this.running.has(id))
       throw new AppError('JOB_INVALID_STATE', `Job ${id} is ${row.status}`)
     await this.requeue(row, memory)
@@ -373,7 +383,7 @@ export class JobManager {
     const requeued: string[] = []
     for (const id of ids) {
       const row = await this.deps.repo.get(id)
-      if (!row || !RETRYABLE.has(row.status) || this.running.has(id)) continue
+      if (!row || row.archivedAt || !RETRYABLE.has(row.status) || this.running.has(id)) continue
       await this.requeue(row)
       requeued.push(id)
     }
@@ -407,6 +417,7 @@ export class JobManager {
   async retranslate(id: string): Promise<Job> {
     if (this.disposed) throw new AppError('CANCELLED', 'Shutting down')
     const row = await this.row(id)
+    assertNotArchived(row)
     if (!COMPLETED.has(row.status) || this.running.has(id))
       throw new AppError('JOB_INVALID_STATE', `Job ${id} is ${row.status}`)
     const spec = row.spec as JobSpec
@@ -436,6 +447,7 @@ export class JobManager {
    */
   async retryLines(id: string, model?: string): Promise<Job> {
     const row = await this.row(id)
+    assertNotArchived(row)
     const failed = row.result?.failedLines ?? []
     if (row.status !== 'completed-with-warnings' || this.running.has(id) || !failed.length)
       throw new AppError('JOB_INVALID_STATE', `Job ${id} is ${row.status}`)
@@ -573,27 +585,48 @@ export class JobManager {
     return { spec: { ...(row.spec as JobSpec & { memory?: JobMemoryMode }), memory } as JobSpec }
   }
 
+  /**
+   * Tira da Fila um job terminal sem perder o registro: apaga o workdir, troca os artefatos pelo que
+   * o `JobDetail` ainda mostra (`archivedArtifacts`) e grava `archived_at`. A linha fica, então
+   * custo, contadores e o lote continuam valendo. Arquivar de novo um job arquivado não faz nada.
+   */
   async remove(id: string): Promise<void> {
     const row = await this.row(id)
+    if (row.archivedAt) return
     if (!TERMINAL.has(row.status) || this.running.has(id))
       throw new AppError('JOB_INVALID_STATE', `Job ${id} is ${row.status}`)
     await rm(this.workDir(id), { recursive: true, force: true })
-    await this.deps.repo.delete(id)
+    await this.archive([row])
   }
 
   /**
-   * Remove de uma vez os jobs concluídos/cancelados: um único DELETE, depois os lotes que ficaram
-   * sem jobs e os workdirs. Os diretórios que falharem ao apagar são recolhidos pelo
-   * `collectWorkDirs` (sem job = órfão).
+   * Arquiva de uma vez os jobs concluídos/cancelados. Os diretórios que falharem ao apagar são
+   * recolhidos pelo `collectWorkDirs` (job arquivado = workdir sobrando). Lê e grava em blocos
+   * (`ARCHIVE_CHUNK`): os artefatos de um lote grande não vão todos para a memória.
    */
   async clearFinished(): Promise<string[]> {
     const ids = (await this.deps.repo.idsByStatus(FINISHED)).filter((id) => !this.running.has(id))
-    await this.deps.repo.deleteMany(ids)
-    if (ids.length) await this.deleteOrphanBatches()
-    await Promise.allSettled(
-      ids.map((id) => rm(this.workDir(id), { recursive: true, force: true }))
+    const archived: string[] = []
+    for (let i = 0; i < ids.length; i += ARCHIVE_CHUNK) {
+      const rows = await this.deps.repo.rowsByIds(ids.slice(i, i + ARCHIVE_CHUNK))
+      const done = await this.archive(rows)
+      archived.push(...done)
+      await Promise.allSettled(
+        done.map((id) => rm(this.workDir(id), { recursive: true, force: true }))
+      )
+    }
+    return archived
+  }
+
+  /** Uma transação: só arquiva quem ainda é terminal (ver `JobRepository.archiveMany`). */
+  private archive(rows: readonly JobRow[]): Promise<string[]> {
+    return this.deps.repo.archiveMany(
+      rows.map((r) => ({
+        id: r.id,
+        artifacts: archivedArtifacts(r.spec, r.artifacts) as Record<string, unknown>
+      })),
+      [...TERMINAL]
     )
-    return ids
   }
 
   /** Jobs inseridos por fora (batch): começa a consumi-los. */
@@ -994,7 +1027,9 @@ export class JobManager {
       if (!e.isDirectory()) continue
       const row = await this.deps.repo.get(e.name)
       const stale =
-        !row || (TERMINAL.has(row.status) && row.finishedAt && row.finishedAt.getTime() < cutoff)
+        !row ||
+        row.archivedAt !== null ||
+        (TERMINAL.has(row.status) && row.finishedAt && row.finishedAt.getTime() < cutoff)
       if (stale) await rm(join(this.deps.workRoot, e.name), { recursive: true, force: true })
     }
   }

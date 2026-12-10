@@ -305,6 +305,9 @@ export class BatchService {
     const row = await this.deps.batches.get(id)
     if (!row) throw new AppError('BATCH_NOT_FOUND', `Batch ${id} not found`)
     const counts = await this.deps.batches.counts(id)
+    // Sem nenhum job na Fila (todos arquivados): para quem usa a Fila, o lote já foi removido.
+    if (Object.keys(counts).length === 0)
+      throw new AppError('BATCH_NOT_FOUND', `Batch ${id} not found`)
     const preflights = counts['awaiting-confirmation']
       ? await this.deps.jobs.awaitingPreflights([id])
       : []
@@ -405,13 +408,15 @@ export class BatchService {
     await this.deps.jobs.confirmMany(waiting.map((j) => j.id))
   }
 
-  /** Só quando todos os jobs terminaram: remove os jobs (e seus diretórios) e o batch. */
+  /**
+   * Só quando todos os jobs terminaram: tira os jobs da Fila (arquivados, sem os diretórios). O lote
+   * some da listagem e fica no banco enquanto algum job arquivado apontar para ele.
+   */
   async remove(id: string): Promise<void> {
     const b = await this.get(id)
     if (b.state === 'active')
       throw new AppError('JOB_INVALID_STATE', `Batch ${id} still has active jobs`)
     for (const j of await this.deps.batches.jobIds(id)) await this.deps.jobs.remove(j)
-    await this.deps.batches.delete(id)
   }
 
   private async resolveItem(

@@ -212,4 +212,76 @@ describe('JobRepository: lotes', () => {
     expect(await repo.specsByStatus(['queued', 'failed'])).toHaveLength(2)
     expect(await repo.specsByStatus([])).toEqual([])
   })
+
+  describe('arquivar', () => {
+    const terminal = [
+      'completed',
+      'completed-with-warnings',
+      'failed',
+      'cancelled',
+      'interrupted'
+    ] as const
+
+    it('archiveMany grava archived_at e os artefatos podados, só em terminais não arquivados', async () => {
+      await repo.insert({ ...job('done'), status: 'completed' })
+      await repo.insert(job('queued'))
+      now += 5
+      expect(
+        await repo.archiveMany(
+          [
+            { id: 'done', artifacts: { preflight: { coverage: 1 } } },
+            { id: 'queued', artifacts: {} }
+          ],
+          terminal
+        )
+      ).toEqual(['done'])
+      expect(await repo.get('done')).toMatchObject({
+        artifacts: { preflight: { coverage: 1 } },
+        archivedAt: new Date(now),
+        updatedAt: new Date(now)
+      })
+      expect((await repo.get('queued'))!.archivedAt).toBeNull()
+      // Já arquivado: não regrava.
+      now += 5
+      expect(await repo.archiveMany([{ id: 'done', artifacts: {} }], terminal)).toEqual([])
+      expect((await repo.get('done'))!.archivedAt).toEqual(new Date(now - 5))
+      expect(await repo.archiveMany([], terminal)).toEqual([])
+    })
+
+    it('a Fila (list, byBatch, idsByStatus, specsByStatus) não traz arquivados; get e stats trazem', async () => {
+      await repo.insert({ ...job('a'), status: 'completed' })
+      now += 10
+      await repo.insert({ ...job('b'), status: 'completed' })
+      await repo.archiveMany([{ id: 'a', artifacts: {} }], terminal)
+      expect((await repo.list()).map((j) => j.id)).toEqual(['b'])
+      expect(await repo.idsByStatus(['completed'])).toEqual(['b'])
+      expect(await repo.specsByStatus(['completed'])).toHaveLength(1)
+      expect((await repo.get('a'))!.archivedAt).not.toBeNull()
+      expect(await repo.statsRows()).toHaveLength(2)
+      expect((await repo.rowsByIds(['a', 'b'])).map((j) => j.id).sort()).toEqual(['a', 'b'])
+      expect(await repo.rowsByIds([])).toEqual([])
+    })
+
+    it('listPage esconde os arquivados, salvo includeArchived', async () => {
+      await repo.insert({ ...job('a'), status: 'completed' })
+      now += 10
+      await repo.insert({ ...job('b'), status: 'completed' })
+      await repo.archiveMany([{ id: 'a', artifacts: {} }], terminal)
+      expect(await repo.listPage({ limit: 10, offset: 0 })).toMatchObject({ total: 1 })
+      const all = await repo.listPage({ limit: 10, offset: 0, includeArchived: true })
+      expect(all.rows.map((j) => j.id)).toEqual(['b', 'a'])
+      expect(all.total).toBe(2)
+    })
+
+    it('o índice de listagem existe uma única vez (archived_at, created_at)', async () => {
+      const res = await t.client.execute("select name from pragma_index_list('jobs')")
+      const names = res.rows.map((r) => String(r.name))
+      expect(names).toContain('jobs_archived_created_idx')
+      const cols = await t.client.execute(
+        "select name from pragma_index_info('jobs_archived_created_idx')"
+      )
+      expect(cols.rows.map((r) => String(r.name))).toEqual(['archived_at', 'created_at'])
+      expect(names.filter((n) => n.includes('archived'))).toHaveLength(1)
+    })
+  })
 })

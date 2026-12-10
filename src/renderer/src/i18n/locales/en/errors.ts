@@ -47,6 +47,7 @@ const codes = {
   JOB_NOT_FOUND: 'This job no longer exists. Check the Queue.',
   JOB_INVALID_STATE:
     'This action is not available for the job right now. Check its status in the Queue.',
+  JOB_ARCHIVED: 'This job was archived and cannot run again. Start it again from its file.',
   BATCH_NOT_FOUND: 'This batch no longer exists. Check the Queue.',
   MEDIA_TOOL_FAILED:
     'mkvtoolnix could not process this file. Try again, or check that the file plays. If it keeps failing, see Settings → About → Open logs.',

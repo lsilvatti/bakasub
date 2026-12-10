@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { JobStatus } from '../../../shared/ipc-contract'
 import type { Database } from '../init'
 import { batches, jobs } from '../schema'
@@ -40,15 +40,24 @@ export class BatchRepository {
     return row ?? null
   }
 
+  /** Lotes com ao menos um job na Fila: um lote só de arquivados não aparece (a linha continua). */
   list(limit = 100): Promise<BatchRow[]> {
-    return this.db.select().from(batches).orderBy(desc(batches.createdAt)).limit(limit)
+    return this.db
+      .select()
+      .from(batches)
+      .where(
+        sql`exists (select 1 from ${jobs} where ${jobs.batchId} = ${batches.id} and ${jobs.archivedAt} is null)`
+      )
+      .orderBy(desc(batches.createdAt))
+      .limit(limit)
   }
 
+  /** Contagens dos jobs na Fila: os arquivados já saíram do lote (a linha deles só guarda o registro). */
   async counts(id: string): Promise<Partial<Record<JobStatus, number>>> {
     const rows = await this.db
       .select({ status: jobs.status, n: count() })
       .from(jobs)
-      .where(eq(jobs.batchId, id))
+      .where(and(eq(jobs.batchId, id), isNull(jobs.archivedAt)))
       .groupBy(jobs.status)
     return Object.fromEntries(rows.map((r) => [r.status, r.n]))
   }
@@ -62,7 +71,7 @@ export class BatchRepository {
     const rows = await this.db
       .select({ batchId: jobs.batchId, status: jobs.status, n: count() })
       .from(jobs)
-      .where(inArray(jobs.batchId, [...ids]))
+      .where(and(inArray(jobs.batchId, [...ids]), isNull(jobs.archivedAt)))
       .groupBy(jobs.batchId, jobs.status)
     for (const r of rows) {
       if (!r.batchId) continue
@@ -73,8 +82,12 @@ export class BatchRepository {
     return out
   }
 
+  /** Ids dos jobs do lote que ainda estão na Fila. */
   async jobIds(id: string): Promise<string[]> {
-    const rows = await this.db.select({ id: jobs.id }).from(jobs).where(eq(jobs.batchId, id))
+    const rows = await this.db
+      .select({ id: jobs.id })
+      .from(jobs)
+      .where(and(eq(jobs.batchId, id), isNull(jobs.archivedAt)))
     return rows.map((r) => r.id)
   }
 
@@ -101,7 +114,8 @@ export class BatchRepository {
   }
 
   /**
-   * Apaga os lotes sem nenhum job (todos removidos da fila). Seguro contra criação concorrente:
+   * Apaga os lotes sem nenhuma linha em `jobs`. Job arquivado ainda é linha: o lote dele fica, para
+   * o `batchId` do histórico continuar apontando para algo. Seguro contra criação concorrente:
    * `insertWithJobs` grava lote e jobs na mesma transação. Devolve os ids apagados.
    */
   async deleteOrphans(): Promise<string[]> {

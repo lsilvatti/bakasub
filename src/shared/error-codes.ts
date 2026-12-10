@@ -38,6 +38,8 @@ export const APP_ERROR_CODES = [
   'INVALID_INPUT',
   'JOB_NOT_FOUND',
   'JOB_INVALID_STATE',
+  /** O job foi arquivado (saiu da Fila): não há mais de onde retomar. */
+  'JOB_ARCHIVED',
   'BATCH_NOT_FOUND',
   'MEDIA_TOOL_FAILED',
   'INVALID_SUBTITLE',

@@ -84,6 +84,11 @@ export interface Artifacts {
     /** MKV gerado pelo job anterior. */
     mkv?: string
   }
+  /**
+   * Só em job arquivado (`jobs.archived_at`): o que `jobs/archive.ts` promove das etapas de retomada
+   * apagadas, para o detalhe continuar mostrando.
+   */
+  archived?: { sourceLang?: string }
   validate?: { ok: true }
   write?: { outputs: string[] }
   mux?: { output: string; warnings: string[] }

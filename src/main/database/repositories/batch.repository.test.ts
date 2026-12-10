@@ -82,4 +82,32 @@ describe('BatchRepository', () => {
     expect(await batches.get('b2')).not.toBeNull()
     expect(await batches.deleteOrphans()).toEqual([])
   })
+
+  it('arquivar jobs não apaga o lote: counts/list/jobIds só veem a Fila, deleteOrphans mantém', async () => {
+    await batches.insertWithJobs(batch, [job('a'), job('b')])
+    await batches.insertWithJobs({ ...batch, id: 'b2' }, [job('c')])
+    await jobs.update('a', { status: 'completed' })
+    await jobs.update('c', { status: 'completed' })
+    await jobs.archiveMany(
+      [
+        { id: 'a', artifacts: {} },
+        { id: 'c', artifacts: {} }
+      ],
+      ['completed']
+    )
+    expect(await batches.counts('b1')).toEqual({ queued: 1 })
+    expect(Object.fromEntries(await batches.countsMany(['b1', 'b2']))).toEqual({
+      b1: { queued: 1 }
+    })
+    expect(await batches.jobIds('b1')).toEqual(['b'])
+    // b2 só tem arquivado: sai da listagem, mas a linha e o batch_id continuam.
+    expect((await batches.list()).map((b) => b.id)).toEqual(['b1'])
+    expect(await batches.deleteOrphans()).toEqual([])
+    expect(await batches.get('b2')).not.toBeNull()
+    expect((await jobs.get('c'))!.batchId).toBe('b2')
+    expect(await jobs.byBatch('b2')).toEqual([])
+    // Só some quando a última linha (o histórico) é apagada.
+    await jobs.deleteMany(['c'])
+    expect(await batches.deleteOrphans()).toEqual(['b2'])
+  })
 })

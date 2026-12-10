@@ -51,6 +51,8 @@ export const errors: LocaleShape<typeof en> = {
   INVALID_INPUT: 'Algum dado enviado não é válido. Revise o que preencheu e tente de novo.',
   JOB_NOT_FOUND: 'Esta tarefa não existe mais. Veja a Fila.',
   JOB_INVALID_STATE: 'Essa ação não vale para a tarefa agora. Veja o status dela na Fila.',
+  JOB_ARCHIVED:
+    'Esta tarefa foi arquivada e não pode rodar de novo. Crie-a outra vez a partir do arquivo.',
   BATCH_NOT_FOUND: 'Este lote não existe mais. Veja a Fila.',
   MEDIA_TOOL_FAILED:
     'O mkvtoolnix não conseguiu processar este arquivo. Tente de novo ou confira se o arquivo abre. Se continuar falhando, veja Configurações → Sobre → Abrir logs.',
