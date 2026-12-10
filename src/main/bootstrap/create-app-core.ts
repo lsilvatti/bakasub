@@ -28,6 +28,7 @@ import { createJobModule } from '../jobs/create-job-module'
 import { logger, redactor } from '../logging/logger'
 import { createMediaContextModule } from '../media-context/create-media-context-module'
 import { JobMemoryService } from '../memory/job-memory.service'
+import { jobLogExcerpt, type LogAccess } from '../operations/logs.operations'
 import { createOperations, type OperationDependencies, type OperationRegistry } from '../operations'
 import { PeriodicMaintenance } from '../services/periodic-maintenance'
 import type { ShutdownCoordinator } from '../services/shutdown-coordinator'
@@ -60,6 +61,8 @@ export interface AppCoreOptions {
   /** Every job event, besides the bus (e.g. native notifications). */
   onJobEvent?: (event: JobProgressEvent) => void
   setLogLevel: (level: 'info' | 'debug') => void
+  /** Log files the jobs' warning summary is read from. Without it no summary is stored. */
+  logs?: Pick<LogAccess, 'file' | 'keep'>
   /** `system` = only the installed video tools, never a download (server). Default `managed`. */
   sidecarMode?: SidecarMode
   /** Dev `--no-sidecar`: the system tools are ignored, so the download can be tested. */
@@ -189,6 +192,7 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
       o.onJobEvent?.(e)
     },
     mediaContext: mediaContext.service,
+    ...(o.logs ? { logExcerpt: (id: string) => jobLogExcerpt(o.logs!, id) } : {}),
     onSettingsChanged: (keys) => {
       if (keys.includes('logs.level')) void jobModule.settings.get('logs.level').then(o.setLogLevel)
     },

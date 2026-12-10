@@ -275,6 +275,23 @@ export interface LogTailQuery {
   jobId?: string
 }
 
+/** Resposta de `logs:tail`. */
+export interface LogTailResult {
+  /** Mais antigas primeiro. */
+  entries: LogEntry[]
+  /**
+   * Só com `jobId`: os arquivos de log ainda cobrem desde o início do job. `false` = linhas
+   * antigas já foram descartadas pela rotação (a UI cai no `result.logExcerpt`). `null` = sem
+   * `jobId` ou job desconhecido.
+   */
+  complete: boolean | null
+}
+
+/** Escopo de `logs:export`: sem `jobId`, todos os arquivos; com, só as linhas dessa tarefa. */
+export interface LogExportQuery {
+  jobId?: string
+}
+
 export interface RendererErrorReport {
   level: 'warn' | 'error'
   message: string
@@ -996,6 +1013,16 @@ export type JobWarning =
   /** The external tool's own words (mkvtoolnix), in its language. */
   | { code: 'tool'; message: string }
 
+/**
+ * Últimas linhas `warn`/`error` do job, guardadas ao terminar (com teto de linhas e de bytes),
+ * já redigidas. Cada linha é um `LogEntry` em JSON. Sobrevive à rotação de `main.log`.
+ */
+export interface JobLogExcerpt {
+  lines: string[]
+  /** Havia mais linhas do que o teto: as mais antigas ficaram de fora. */
+  truncated: boolean
+}
+
 export interface JobResult {
   outputs: string[]
   /** Legenda gravada (`translate`/`pipeline` com saída `subtitle`/`both`); também está em `outputs`. */
@@ -1035,6 +1062,8 @@ export interface JobResult {
     translated: number
     usage?: NonNullable<JobResult['usage']>
   }
+  /** Resumo de avisos e erros do job no log; gravado logo depois do estado terminal. */
+  logExcerpt?: JobLogExcerpt
 }
 
 /** Mídia congelada no job, para a fila (título, arte, episódio). Sem sinopse. */
@@ -1089,6 +1118,38 @@ export interface Job {
   updatedAt: string
   startedAt: string | null
   finishedAt: string | null
+  /** Quando saiu da Fila (`jobs:remove`). Ausente = na Fila. Arquivado não retoma (`JOB_ARCHIVED`). */
+  archivedAt?: string
+}
+
+/** Estados que o Histórico lista: tudo o que terminou, na Fila ou arquivado. */
+export type JobHistoryStatus =
+  'completed' | 'completed-with-warnings' | 'failed' | 'cancelled' | 'interrupted'
+
+export interface JobHistoryRequest {
+  limit: number
+  offset: number
+  /** Ausente = todos os terminais. */
+  status?: JobHistoryStatus
+  /** Período de criação do job (ISO 8601; `from` inclusivo, `to` exclusivo). */
+  from?: string
+  to?: string
+  /** Nome do arquivo de origem ou da obra (sem acento nem caixa). Ver `JobRepository.historyPage`. */
+  query?: string
+}
+
+/** Mesmo formato de `JobRepository.listPage`; `Job.archivedAt` presente = arquivado. */
+export interface JobHistoryPage {
+  total: number
+  items: Job[]
+  hasMore: boolean
+}
+
+/** Um job por id, ou os arquivados há mais de N dias. */
+export type JobPurgeRequest = { id: string } | { olderThanDays: number }
+
+export interface JobPurgeResult {
+  deleted: number
 }
 
 export interface JobProgressEvent {
@@ -1637,12 +1698,15 @@ export interface IpcInvokeContract {
   /** Volta as chaves ao padrão de fábrica ("Restore defaults"), com as mesmas regras do update. */
   'settings:reset': { req: { keys: (keyof PublicSettings)[] }; res: PublicSettings }
   /** Últimas entradas (mais antigas primeiro), de todos os arquivos rotacionados. */
-  'logs:tail': { req: LogTailQuery; res: LogEntry[] }
+  'logs:tail': { req: LogTailQuery; res: LogTailResult }
   /** Liga/desliga o envio de `logs:entry` (só enquanto a tela de logs está aberta). */
   'logs:watch': { req: { on: boolean }; res: { watching: boolean } }
   'logs:open-folder': { req: void; res: { opened: boolean } }
-  /** Diálogo nativo para salvar; home vira `~` e segredos são removidos. `null` = cancelado. */
-  'logs:export': { req: void; res: { path: string | null } }
+  /**
+   * Diálogo nativo para salvar; home vira `~` e segredos são removidos. `null` = cancelado.
+   * Com `jobId`, só as linhas dessa tarefa.
+   */
+  'logs:export': { req: LogExportQuery | void; res: { path: string | null } }
   /** Erro do renderer gravado no log (escopo `renderer`), com limite de taxa. */
   'logs:report': { req: RendererErrorReport; res: { accepted: boolean } }
   /** Embutidos primeiro, depois os personalizados. */
@@ -1694,7 +1758,7 @@ export interface IpcInvokeContract {
    * Nova tentativa só das falas que ficaram no original de um job `completed-with-warnings`
    * (`translate`/`pipeline`). Volta à fila, estima só essas falas e para para confirmação (onde o
    * modelo pode ser trocado); depois substitui as saídas no lugar. `model` ausente = o do job.
-   * Sem a tradução guardada (mais de 7 dias) → `JOB_INVALID_STATE`.
+   * Sem a tradução guardada (mais de 7 dias) → `JOB_INVALID_STATE`; job arquivado → `JOB_ARCHIVED`.
    */
   'jobs:retry-lines': { req: { id: string; model?: string }; res: Job }
   /**
@@ -1702,9 +1766,24 @@ export interface IpcInvokeContract {
    * saídas do anterior. Passa pela revisão de custo como qualquer job.
    */
   'jobs:retranslate': { req: { id: string }; res: Job }
+  /**
+   * Tira da Fila um job terminal (`JOB_INVALID_STATE` nos demais): apaga o workdir e arquiva a linha
+   * (custo, modelo, avisos e cobertura ficam; o job some de `jobs:list`). Repetir não faz nada.
+   */
   'jobs:remove': { req: { id: string }; res: { removed: true } }
-  /** Remove todos os concluídos/cancelados (falhas e interrompidos ficam). */
+  /** Arquiva todos os concluídos/cancelados (falhas e interrompidos ficam). */
   'jobs:clear-completed': { req: void; res: { removed: string[] } }
+  /**
+   * Histórico paginado: jobs terminais, arquivados ou ainda na Fila, do mais recente ao mais antigo.
+   * `query` olha só os 2.000 mais recentes que passam nos outros filtros (sem varrer a tabela).
+   */
+  'jobs:history': { req: JobHistoryRequest; res: JobHistoryPage }
+  /**
+   * Apaga de vez: um job terminal por id, ou os arquivados há mais de `olderThanDays` dias. Apaga
+   * também o que sobrou do workdir. Job ativo → `JOB_INVALID_STATE`; id desconhecido → `JOB_NOT_FOUND`.
+   * Sai de `/api/v1/stats`.
+   */
+  'jobs:purge': { req: JobPurgeRequest; res: JobPurgeResult }
   /** `awaiting-confirmation` -> fila; retoma na tradução, sem reextrair nem reestimar. */
   'jobs:confirm': { req: { id: string }; res: Job }
   /**
@@ -1887,6 +1966,8 @@ export const INVOKE_CHANNELS = [
   'jobs:set-model',
   'jobs:remove',
   'jobs:clear-completed',
+  'jobs:history',
+  'jobs:purge',
   'dialog:open-folder',
   'batches:plan',
   'batches:create',
@@ -1977,10 +2058,10 @@ export interface BakaSubApi {
     reset(keys: (keyof PublicSettings)[]): Promise<IpcResult<PublicSettings>>
   }
   logs: {
-    tail(query?: LogTailQuery): Promise<IpcResult<LogEntry[]>>
+    tail(query?: LogTailQuery): Promise<IpcResult<LogTailResult>>
     watch(on: boolean): Promise<IpcResult<{ watching: boolean }>>
     openFolder(): Promise<IpcResult<{ opened: boolean }>>
-    export(): Promise<IpcResult<{ path: string | null }>>
+    export(query?: LogExportQuery): Promise<IpcResult<{ path: string | null }>>
     report(report: RendererErrorReport): Promise<IpcResult<{ accepted: boolean }>>
   }
   presets: {
@@ -2033,6 +2114,8 @@ export interface BakaSubApi {
     retranslate(id: string): Promise<IpcResult<Job>>
     remove(id: string): Promise<IpcResult<{ removed: true }>>
     clearCompleted(): Promise<IpcResult<{ removed: string[] }>>
+    history(request: JobHistoryRequest): Promise<IpcResult<JobHistoryPage>>
+    purge(request: JobPurgeRequest): Promise<IpcResult<JobPurgeResult>>
     confirm(id: string): Promise<IpcResult<Job>>
     setMemory(id: string, memory: JobMemoryMode): Promise<IpcResult<Job>>
     setModel(id: string, model: string): Promise<IpcResult<Job>>

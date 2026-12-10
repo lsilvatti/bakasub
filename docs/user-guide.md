@@ -118,9 +118,15 @@ The screens warn about the formatting before you start, and the result of the jo
 
 Every job is a row in the Queue table: episode (title and season/episode, with the file name), status, lines, cost and time. A running job shows its progress and, when it is paused, why (rate limit or retry), and a job waiting for your go-ahead has **See cost** in its row. A batch is one row with its name, where it stands, its totals and how long it has run. Click it to list its files below, one row each; a batch with files that need you opens on those only, with **See all N files** under them. While files of a translation batch wait for your go-ahead, **See cost** in the batch row opens its cost review, where they are all confirmed at once. The tabs **All / Active / Needs you / Done** filter the table and show how many jobs are in each. "Needs you" means awaiting confirmation, failed or interrupted; "Done" holds jobs that ended successfully, with or without warnings, so a cancelled job is listed under All only.
 
-Select a row to see the job's progress, cost, outputs, warnings and untranslated lines in a panel on the right. Available actions depend on the state: confirm, cancel, retry (resumes from the step that failed), remove. Errors come with an action when possible (for example, no credits opens the OpenRouter credits page, missing tools offers to install them).
+Select a row to see the job's progress, cost, outputs, warnings and untranslated lines in a panel on the right. Available actions depend on the state: confirm, cancel, retry (resumes from the step that failed), remove. **Remove** and **Remove finished** (done and cancelled jobs; failed and interrupted ones stay) take jobs off the Queue and delete their working files, but keep them in History: their cost, model, preset and warnings, and the totals shown on the homepage, do not change. A job removed this way cannot be retried. Under **Task logs** in the panel, the job's log lines show while the log files still have them; after that, the warnings and errors saved when the job ended stay, and **Export** saves the job's lines with your API key hidden and your home folder replaced by `~`. Errors come with an action when possible (for example, no credits opens the OpenRouter credits page, missing tools offers to install them).
 
 The status bar shows running jobs, jobs awaiting confirmation (a link to the Queue), the session cost and a countdown when the app waits on rate limits. It warns about missing video tools or API keys, with a link to fix them.
+
+### History
+
+The **Queue / History** switch at the top of the Queue screen lists every finished job, newest first, including the ones you removed from the Queue. Search by file or title and filter by outcome; **Show more** loads older jobs. Selecting a job opens the same panel, read-only: no retry or other run actions, and **Open folder** tells you when the file is gone. **Delete from history** removes one job for good, after you confirm; it no longer counts in the statistics (cost, jobs, lines) and cannot be undone.
+
+To delete old jobs in one go, use Settings → Translation → **Job history**: choose an age (30, 90, 180 or 365 days) and **Delete**. Only jobs removed from the Queue that long ago go; jobs still in the Queue stay.
 
 ## Presets and glossary
 

@@ -289,9 +289,11 @@ export function createWebApi(deps: WebApiDeps): BakaSubApi {
     },
     logs: {
       ...api.logs,
-      export: async () => {
+      export: async (query) => {
         const res = await downloadFrom(
-          LOGS_EXPORT_PATH,
+          query?.jobId
+            ? `${LOGS_EXPORT_PATH}?jobId=${encodeURIComponent(query.jobId)}`
+            : LOGS_EXPORT_PATH,
           { method: 'GET' },
           'bakasub-logs.log',
           'text/plain; charset=utf-8'

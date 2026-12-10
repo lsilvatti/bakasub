@@ -2,7 +2,14 @@ import { homedir } from 'node:os'
 import { dirname } from 'node:path'
 import { writeFile } from 'node:fs/promises'
 import { z } from 'zod'
-import { readLogTail, readLogsForExport, streamLogsForExport } from '../logging/log-files'
+import type { JobLogExcerpt } from '../../shared/ipc-contract'
+import {
+  collectLogExcerpt,
+  logsCover,
+  readLogTail,
+  readLogsForExport,
+  streamLogsForExport
+} from '../logging/log-files'
 import { RateLimiter } from '../logging/log-stream'
 import { redactor } from '../logging/secrets'
 import { dialogText } from '../services/dialog-texts'
@@ -24,26 +31,51 @@ export interface LogAccess {
 
 const Level = z.enum(['debug', 'info', 'warn', 'error'])
 
-export function suggestedLogFilename(now = new Date()): string {
-  return `bakasub-logs-${now.toISOString().slice(0, 10)}.log`
+export function suggestedLogFilename(now = new Date(), jobId?: string): string {
+  const day = now.toISOString().slice(0, 10)
+  return jobId ? `bakasub-logs-${jobId.slice(0, 8)}-${day}.log` : `bakasub-logs-${day}.log`
 }
 
-export function streamLogsText(logs: Pick<LogAccess, 'file' | 'keep'>): AsyncGenerator<string> {
-  return streamLogsForExport(logs.file(), { keep: logs.keep, home: homedir(), redactor })
+export function streamLogsText(
+  logs: Pick<LogAccess, 'file' | 'keep'>,
+  jobId?: string
+): AsyncGenerator<string> {
+  return streamLogsForExport(logs.file(), {
+    keep: logs.keep,
+    home: homedir(),
+    redactor,
+    ...(jobId ? { jobId } : {})
+  })
 }
 
-export async function exportLogsText(logs: Pick<LogAccess, 'file' | 'keep'>): Promise<string> {
+export async function exportLogsText(
+  logs: Pick<LogAccess, 'file' | 'keep'>,
+  jobId?: string
+): Promise<string> {
   return readLogsForExport(logs.file(), {
     keep: logs.keep,
     home: homedir(),
-    redactor
+    redactor,
+    ...(jobId ? { jobId } : {})
   })
 }
+
+/** Summary of a job's warnings and errors, for the manager to store when the job ends. */
+export function jobLogExcerpt(
+  logs: Pick<LogAccess, 'file' | 'keep'>,
+  jobId: string
+): Promise<JobLogExcerpt> {
+  return collectLogExcerpt(logs.file(), jobId, { keep: logs.keep, home: homedir(), redactor })
+}
+
+export const LogJobId = z.string().min(1).max(64)
 
 export function logOperations(deps: {
   logs: LogAccess
   opener: Pick<ExternalOpener, 'openPath'>
   language: () => Promise<UiLanguage>
+  /** Optional: lets `logs:tail({ jobId })` say whether the files still cover the job. */
+  jobs?: { createdAt(id: string): Promise<Date | null> }
 }): AnyOperation[] {
   const { logs } = deps
   // A render loop throwing on every frame must not fill the disk.
@@ -54,9 +86,18 @@ export function logOperations(deps: {
         limit: z.number().int().min(1).max(2000).optional(),
         minLevel: Level.optional(),
         scopes: z.array(z.string().min(1).max(40)).max(20).optional(),
-        jobId: z.string().min(1).max(64).optional()
+        jobId: LogJobId.optional()
       }),
-      handle: (q) => readLogTail(logs.file(), { ...q, limit: q.limit ?? 500, keep: logs.keep })
+      handle: async (q) => {
+        const entries = await readLogTail(logs.file(), {
+          ...q,
+          limit: q.limit ?? 500,
+          keep: logs.keep
+        })
+        const start = q.jobId && deps.jobs ? await deps.jobs.createdAt(q.jobId) : null
+        const complete = start ? await logsCover(logs.file(), logs.keep, start) : null
+        return { entries, complete }
+      }
     }),
     defineOperation('logs:watch', {
       input: z.object({ on: z.boolean() }),
@@ -69,14 +110,15 @@ export function logOperations(deps: {
       handle: async () => ({ opened: await deps.opener.openPath(dirname(logs.file())) })
     }),
     defineOperation('logs:export', {
-      handle: async (_input, ctx) => {
+      input: z.object({ jobId: LogJobId.optional() }).optional(),
+      handle: async (q, ctx) => {
         const path = await ctx.files.saveFile({
           title: dialogText(await deps.language()).exportLogs,
-          defaultPath: suggestedLogFilename(),
+          defaultPath: suggestedLogFilename(new Date(), q?.jobId),
           filters: [{ name: 'Log', extensions: ['log', 'txt'] }]
         })
         if (!path) return { path: null }
-        const text = await exportLogsText(logs)
+        const text = await exportLogsText(logs, q?.jobId)
         await writeFile(path, text, 'utf8')
         return { path }
       }

@@ -12,17 +12,28 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
-import { chromium } from 'playwright-core'
+
+let chromium
+try {
+  ;({ chromium } = await import('playwright-core'))
+} catch {
+  console.error(
+    'playwright-core não encontrado. Instale temporariamente com:\n' +
+      '  npm i --no-save --ignore-scripts playwright-core'
+  )
+  process.exit(1)
+}
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url))
 const OUT = here('../../site/public/screenshots/')
 const args = Object.fromEntries(
-  process.argv
-    .slice(2)
-    .map((a) => a.replace(/^--/, '').split('='))
-    .map(([k, v]) => [k, v ?? true])
+  process.argv.slice(2).map((a) => {
+    const clean = a.replace(/^--/, '')
+    const eq = clean.indexOf('=')
+    return eq === -1 ? [clean, true] : [clean.slice(0, eq), clean.slice(eq + 1)]
+  })
 )
-const only = typeof args.only === 'string' ? new Set(args.only.split(',')) : null
+const only = typeof args.only === 'string' ? new Set(args.only.split(',').filter(Boolean)) : null
 
 /** Picks the video in the wizard, then its first track, and stops on the given step. */
 async function wizardTo(page, step) {
@@ -64,6 +75,16 @@ const SCENES = {
     await page.goto('#/presets')
     await page.getByText('Starlight Courier').first().click()
     await page.getByText('Glossary', { exact: true }).waitFor()
+  }
+}
+
+if (only) {
+  const unknown = [...only].filter((name) => !(name in SCENES))
+  if (unknown.length > 0) {
+    console.error(
+      `Cenas desconhecidas em --only: ${unknown.join(', ')} (válidas: ${Object.keys(SCENES).join(', ')})`
+    )
+    process.exit(2)
   }
 }
 

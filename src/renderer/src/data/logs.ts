@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
-import type { LogEntry, LogLevel } from '@shared/ipc-contract'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import type { JobLogExcerpt, LogEntry, LogLevel } from '@shared/ipc-contract'
 import { unwrap } from '@renderer/lib/ipc'
+import { qk } from './query-keys'
 
 export const LOG_LEVELS: readonly LogLevel[] = ['debug', 'info', 'warn', 'error']
 const RANK: Record<LogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 }
@@ -88,7 +90,7 @@ export function useLiveLogs(
       ? { jobId, limit: MAX_LOG_LINES, minLevel: 'debug' as const }
       : { limit: GENERAL_TAIL_LINES, minLevel: 'debug' as const }
     unwrap(window.api.logs.tail(query)).then(
-      (tail) => {
+      ({ entries: tail }) => {
         if (cancelled) return
         const last = tail.at(-1)?.time ?? ''
         const arrived = (pending.current ?? []).filter((e) => e.time > last)
@@ -129,3 +131,43 @@ export function useLiveLogs(
 
   return { entries, loading, error }
 }
+
+/**
+ * One job's lines for its inspector, read when asked for (the section is open) and again every
+ * few seconds while `follow` is true (job still running). `complete` is false once the rotation
+ * dropped the start of the job's lines.
+ */
+export function useJobLogs(
+  jobId: string,
+  minLevel: LogLevel,
+  follow: boolean
+): { entries: LogLine[]; complete: boolean | null; loading: boolean; error: unknown } {
+  const query = useQuery({
+    queryKey: qk.logs.job(jobId, minLevel),
+    queryFn: () => unwrap(window.api.logs.tail({ jobId, minLevel, limit: MAX_LOG_LINES })),
+    refetchInterval: follow ? 3000 : false
+  })
+  const tail = query.data?.entries
+  const entries = useMemo(() => withLogIds(tail ?? []), [tail])
+  return {
+    entries,
+    complete: query.data?.complete ?? null,
+    loading: query.isPending,
+    error: query.error
+  }
+}
+
+/** The saved warn/error summary as log lines; a line that is not JSON shows as plain text. */
+export const excerptLines = (excerpt: JobLogExcerpt): LogLine[] =>
+  withLogIds(
+    excerpt.lines.map((raw): LogEntry => {
+      try {
+        const e = JSON.parse(raw) as Partial<LogEntry>
+        if (typeof e.msg === 'string' && typeof e.level === 'string')
+          return { time: '', scope: '', ...e, msg: e.msg, level: e.level } as LogEntry
+      } catch {
+        // Not JSON: keep the text as it was saved.
+      }
+      return { time: '', level: 'warn', scope: '', msg: raw }
+    })
+  )

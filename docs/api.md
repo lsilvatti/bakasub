@@ -55,9 +55,9 @@ Server and database readiness without sensitive details.
 
 ### `GET /api/v1/stats`
 
-Aggregated queue counts, translation cache hit rate, and accumulated translation cost across all persisted jobs.
+Aggregated queue counts, translation cache hit rate, and accumulated translation cost across all persisted jobs, archived ones included: removing a job from the Queue (which archives it) does not change these numbers. Only a permanent delete from the History removes a job from the stats. Current-state counters (`activeJobs`, `queuedJobs`, `awaitingConfirmationJobs`) ignore archived jobs.
 
-The job aggregate is kept in memory and reused while the `jobs` table is unchanged (a cheap `COUNT(*)` + `MAX(updated_at)` probe) and no `jobs:progress` event arrived, so frequent polling does not re-read every job. `memoryEntries` is always read live.
+The job aggregate is kept in memory and reused while the `jobs` table is unchanged (a cheap `COUNT(*)` + `MAX(updated_at)` + archived-count probe, so archiving and permanent deletes both invalidate it) and no `jobs:progress` event arrived, so frequent polling does not re-read every job. `memoryEntries` is always read live.
 
 **Response (`200 OK`)**
 
@@ -83,7 +83,7 @@ The job aggregate is kept in memory and reused while the `jobs` table is unchang
 
 | Field                      | Type      | Description                                                                      |
 | -------------------------- | --------- | -------------------------------------------------------------------------------- |
-| `totalJobs`                | `number`  | Total number of jobs stored in SQLite.                                           |
+| `totalJobs`                | `number`  | Total number of jobs stored in SQLite, archived included.                                        |
 | `activeJobs`               | `number`  | Jobs currently `running`.                                                        |
 | `queuedJobs`               | `number`  | Jobs waiting in `queued`.                                                        |
 | `awaitingConfirmationJobs` | `number`  | Jobs paused in `awaiting-confirmation`.                                          |

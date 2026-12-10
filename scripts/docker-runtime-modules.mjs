@@ -5,7 +5,8 @@
 //   node scripts/docker-runtime-modules.mjs /runtime
 import { execFileSync } from 'node:child_process'
 import { cpSync, rmSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const dest = process.argv[2]
 if (!dest) {
@@ -13,11 +14,18 @@ if (!dest) {
   process.exit(2)
 }
 
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+
 // Same list as SERVER_RUNTIME_PACKAGES in vite.server.config.mts.
 const packages = ['@libsql/client', '7zip-bin']
-// The image is linux/amd64 glibc: other platforms' binaries are dead weight.
+// The image is linux/amd64 glibc: other platforms' binaries are dead weight (even when
+// ensure-native-targets.mjs installed foreign @libsql/* packages locally).
 const drop = [
   'node_modules/@libsql/linux-x64-musl',
+  'node_modules/@libsql/win32-x64-msvc',
+  'node_modules/@libsql/darwin-x64',
+  'node_modules/@libsql/darwin-arm64',
   'node_modules/7zip-bin/win',
   'node_modules/7zip-bin/mac',
   'node_modules/7zip-bin/linux/arm',
@@ -27,7 +35,11 @@ const drop = [
 
 const selector = packages.map((p) => `[name="${p}"], [name="${p}"] *`).join(', ')
 const found = JSON.parse(
-  execFileSync('npm', ['query', selector], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  execFileSync(npm, ['query', selector], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024
+  })
 )
 const locations = [...new Set(found.map((n) => n.location))]
   .filter((l) => !l.startsWith('node_modules/@types/') && l !== 'node_modules/undici-types')
@@ -38,7 +50,8 @@ for (const name of packages)
     throw new Error(`${name} não está instalado: rode npm ci antes`)
 
 const out = resolve(dest)
-for (const loc of locations) cpSync(loc, join(out, loc), { recursive: true, dereference: true })
+for (const loc of locations)
+  cpSync(join(root, loc), join(out, loc), { recursive: true, dereference: true })
 for (const loc of drop) rmSync(join(out, loc), { recursive: true, force: true })
 console.log(`${locations.length} pacotes copiados para ${join(out, 'node_modules')}:`)
 for (const loc of locations) console.log(`  ${loc.slice('node_modules/'.length)}`)

@@ -21,7 +21,7 @@ import type { SecretVault } from '../settings/secret-vault'
 import type { MediaContextService } from '../media-context/media-context.service'
 import { PreferencesService } from '../settings/preferences.service'
 import { SettingsService } from '../settings/settings.service'
-import type { JobProgressEvent } from '../../shared/ipc-contract'
+import type { JobLogExcerpt, JobProgressEvent } from '../../shared/ipc-contract'
 import { StartPreviewService } from '../preflight/start-preview'
 import { JobManager } from './job-manager'
 import { JobRunner } from './job-runner'
@@ -38,6 +38,8 @@ export interface JobModuleOptions {
   /** `userData/cache/jobs`. */
   readonly workRoot: string
   readonly emit: (event: JobProgressEvent) => void
+  /** Resumo de avisos/erros de um job no log, gravado ao terminar (ver `JobManagerDeps`). */
+  readonly logExcerpt?: (jobId: string) => Promise<JobLogExcerpt>
   /** Chaves públicas alteradas pelo usuário (além do que o módulo já trata). */
   readonly onSettingsChanged?: (keys: readonly string[]) => void
   /** Busca de detalhes do TMDB para o contexto de mídia dos jobs. */
@@ -195,6 +197,7 @@ export function createJobModule(o: JobModuleOptions): {
           ?.settleTotal(event.id)
           .catch((err: unknown) => o.log.jobs.error('batch total', err))
     },
+    ...(o.logExcerpt ? { logExcerpt: o.logExcerpt } : {}),
     log: o.log.jobs
   })
   jobsRef = jobs

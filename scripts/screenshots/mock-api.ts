@@ -656,6 +656,8 @@ const api: BakaSubApi = {
     retry: (id) => ok(jobs.find((j) => j.id === id)!),
     remove: () => ok({ removed: true }),
     clearCompleted: () => ok({ removed: [] }),
+    history: () => ok({ total: 0, items: [], hasMore: false }),
+    purge: () => ok({ deleted: 0 }),
     confirm: (id) => ok(jobs.find((j) => j.id === id)!),
     dismissConsistency: (id) => ok(jobs.find((j) => j.id === id)!),
     preflight: () => ok({ estimate, coverage, prompt, sample })

@@ -20,6 +20,7 @@ function setup(
   update: ReturnType<typeof vi.fn>
   reset: ReturnType<typeof vi.fn>
   prune: ReturnType<typeof vi.fn>
+  purge: ReturnType<typeof vi.fn>
 } {
   let settings: PublicSettings = { ...onboardedSettings }
   const update = vi.fn(async (patch: Partial<PublicSettings>) => {
@@ -30,8 +31,9 @@ function setup(
   const prune = vi.fn(async () =>
     ok({ deleted: 12, stats: { rows: 0, bytes: 0, oldestUsedAt: null } })
   )
+  const purge = vi.fn(async () => ok({ deleted: 4 }))
   installFakeApi({
-    jobs: { list: () => ok(jobs) },
+    jobs: { list: () => ok(jobs), purge },
     sidecars: {
       check: () =>
         ok({
@@ -94,7 +96,7 @@ function setup(
     history: createMemoryHistory({ initialEntries: [entry] })
   })
   render(<App queryClient={queryClient} router={router} />)
-  return { update, reset, prune, router }
+  return { update, reset, prune, purge, router }
 }
 
 afterEach(async () => {
@@ -219,6 +221,28 @@ describe('Settings', () => {
     await userEvent.clear(free)
     await userEvent.type(free, '1')
     expect(screen.getAllByText('Sequential translation is much slower.')).toHaveLength(1)
+  })
+
+  it('job history: deleting old records asks first and says it is permanent', async () => {
+    const { purge } = setup()
+    await tab('Translation')
+    const select = await screen.findByRole('combobox', { name: 'Delete records older than' })
+    expect(select.textContent).toContain('90 days')
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Are you sure you want to delete?' })
+    expect(within(dialog).getByText(/more than 90 days ago/)).toBeTruthy()
+    expect(within(dialog).getByText(/Jobs still in the Queue stay/)).toBeTruthy()
+    expect(within(dialog).getByText(/cannot be undone/)).toBeTruthy()
+    expect(purge).not.toHaveBeenCalled()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(purge).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' })
+    )
+    await waitFor(() => expect(purge).toHaveBeenCalledWith({ olderThanDays: 90 }))
+    expect(await screen.findByText('4 jobs deleted.')).toBeTruthy()
   })
 
   it('cache: size and prune; disabled while a job runs', async () => {

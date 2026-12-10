@@ -94,7 +94,8 @@ if (!app.requestSingleInstanceLock()) {
         integrationsEnabled,
         // Os eventos de job só começam no `core.start()` abaixo: `notifier` já existe quando chegam.
         onJobEvent: (e) => notifier.onJobEvent(e),
-        setLogLevel
+        setLogLevel,
+        logs: { file: logFile, keep: LOG_FILES_KEPT }
       })
       const { jobs: jobModule, vault } = core
       protocol.handle(

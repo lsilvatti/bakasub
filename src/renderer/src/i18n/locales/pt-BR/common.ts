@@ -326,7 +326,8 @@ export const common: LocaleShape<typeof en> = {
       mode: {
         label: 'O que salvar',
         mux: 'Embutir no vídeo',
-        muxHint: 'A tradução vira uma faixa do próprio vídeo. De um MP4, sai um MKV na mesma pasta.',
+        muxHint:
+          'A tradução vira uma faixa do próprio vídeo. De um MP4, sai um MKV na mesma pasta.',
         subtitle: 'Só o arquivo de legenda',
         subtitleHint:
           'Um arquivo separado, com o nome do vídeo, na mesma pasta dele. O player carrega sozinho e o vídeo fica como está.',
@@ -625,7 +626,21 @@ export const common: LocaleShape<typeof en> = {
     details: 'Detalhes',
     openQueue: 'Abrir na fila',
     logs: 'Ver logs',
+    taskLogs: {
+      title: 'Logs da tarefa',
+      level: 'Nível',
+      levels: { warn: 'Avisos e erros', all: 'Tudo' },
+      export: 'Exportar logs desta tarefa',
+      emptyWarn: 'Nenhum aviso ou erro nesta tarefa.',
+      emptyAll: 'Nenhuma linha de log para esta tarefa.',
+      discarded: 'O log completo desta tarefa foi removido para liberar espaço.',
+      kept: 'Só os avisos e erros foram guardados.',
+      keptTruncated: 'Só os avisos e erros mais recentes foram guardados.',
+      none: 'Ela não teve avisos nem erros.'
+    },
     reveal: 'Mostrar na pasta',
+    deleteFromHistory: 'Excluir do histórico',
+    removeHint: 'Tira esta tarefa da Fila. Ela continua no Histórico.',
     revealMissing_one: 'O arquivo não está mais em {{paths}}. Foi apagado ou movido.',
     revealMissing_other: 'Estes arquivos não estão mais lá: {{paths}}. Foram apagados ou movidos.',
     subtitleFile: 'Legenda salva em',
@@ -696,9 +711,10 @@ export const common: LocaleShape<typeof en> = {
     new: 'Nova tradução',
     clearDone: 'Remover finalizadas',
     clearDoneHint:
-      'Remove as tarefas concluídas e canceladas. As que falharam ou foram interrompidas ficam.',
-    cleared_one: '{{count, number}} tarefa removida',
-    cleared_other: '{{count, number}} tarefas removidas',
+      'Tira da Fila as tarefas concluídas e canceladas. Elas continuam no Histórico. As que falharam ou foram interrompidas ficam na Fila.',
+    cleared_one: '{{count, number}} tarefa removida da Fila. Ela continua no Histórico.',
+    cleared_other: '{{count, number}} tarefas removidas da Fila. Elas continuam no Histórico.',
+    view: { label: 'Fila ou Histórico', queue: 'Fila', history: 'Histórico' },
     filters: { all: 'Todas', active: 'Ativas', attention: 'Atenção', done: 'Concluídas' },
     empty: {
       all: 'Nenhuma tarefa ainda. Traduza um arquivo para vê-la aqui.',
@@ -724,7 +740,39 @@ export const common: LocaleShape<typeof en> = {
     batchAwaiting_one: '{{count, number}} para confirmar',
     batchAwaiting_other: '{{count, number}} para confirmar',
     viewCost: 'Ver custo',
-    columns: { episode: 'Episódio', status: 'Status', lines: 'Falas', cost: 'Custo', time: 'Tempo' }
+    columns: {
+      episode: 'Episódio',
+      status: 'Status',
+      lines: 'Falas',
+      cost: 'Custo',
+      time: 'Tempo',
+      when: 'Data'
+    }
+  },
+  history: {
+    list: 'Tarefas terminadas',
+    statusLabel: 'Resultado',
+    status: {
+      all: 'Todas',
+      completed: 'Concluídas',
+      'completed-with-warnings': 'Com avisos',
+      failed: 'Falhou',
+      cancelled: 'Canceladas'
+    },
+    search: 'Buscar no Histórico',
+    searchPlaceholder: 'Arquivo ou obra',
+    loading: 'Carregando o Histórico…',
+    empty: 'O Histórico está vazio. As tarefas que terminam aparecem aqui.',
+    noMatch: 'Nenhuma tarefa encontrada. Mude a busca ou o resultado.',
+    shown: 'Mostrando {{shown, number}} de {{total, number}}',
+    more: 'Mostrar mais',
+    deleted: 'Tarefa excluída do Histórico.',
+    confirm: {
+      title: 'Tem certeza que quer excluir?',
+      one: 'Esta tarefa será excluída do Histórico:',
+      permanent: 'Não dá para desfazer. As tarefas excluídas deixam de contar nas estatísticas.',
+      delete: 'Excluir'
+    }
   },
   lineCount: {
     list: {
@@ -810,7 +858,8 @@ export const common: LocaleShape<typeof en> = {
     style: 'Estilo do preset',
     tmdb: 'Detalhes do TMDB',
     episode: 'Sinopse do episódio',
-    notes: 'Vão com cada parte do arquivo. Fatos curtos funcionam melhor: quem são os personagens, como falam.',
+    notes:
+      'Vão com cada parte do arquivo. Fatos curtos funcionam melhor: quem são os personagens, como falam.',
     noMedia: 'Sem detalhes do TMDB',
     unavailable: 'Não foi possível buscar os detalhes do TMDB, que não serão enviados. {{reason}}',
     tokens: 'Instruções: {{value}} tokens, enviadas em cada requisição',
@@ -1012,7 +1061,8 @@ export const common: LocaleShape<typeof en> = {
     enterEpisode: 'Informe a temporada e o episódio para carregar a sinopse.',
     noEpisode: 'O TMDB não tem o episódio {{code}} desta obra.',
     noEpisodeSynopsis: 'Sem sinopse para {{code}} no TMDB.',
-    include: 'A IA recebe as sinopses. O TMDB recebe o título e, em séries, a temporada e o episódio.',
+    include:
+      'A IA recebe as sinopses. O TMDB recebe o título e, em séries, a temporada e o episódio.',
     attribution: 'Metadados e imagens do TMDB',
     inEnglish: 'Detalhes em inglês, como a IA os recebe',
     showMore: 'Ver mais',
@@ -1058,7 +1108,23 @@ export const common: LocaleShape<typeof en> = {
       defaultPresetHint: 'Selecionado ao começar uma tradução.',
       autoConfirm: 'Traduzir sem perguntar abaixo de',
       autoConfirmHint: 'Custo estimado. Com 0, só traduções grátis começam sem perguntar.',
-      cache: 'Cache de tradução'
+      cache: 'Cache de tradução',
+      history: 'Histórico de tarefas'
+    },
+    history: {
+      body: 'As tarefas que você remove da Fila continuam no Histórico. Exclua as antigas aqui.',
+      prune: 'Excluir registros com mais de',
+      days_one: '{{count, number}} dia',
+      days_other: '{{count, number}} dias',
+      apply: 'Excluir',
+      confirmTitle: 'Tem certeza que quer excluir?',
+      confirmBody_one:
+        'As tarefas removidas da Fila há mais de {{count, number}} dia serão excluídas do Histórico. As que ainda estão na Fila ficam.',
+      confirmBody_other:
+        'As tarefas removidas da Fila há mais de {{count, number}} dias serão excluídas do Histórico. As que ainda estão na Fila ficam.',
+      done_one: '{{count, number}} tarefa excluída.',
+      done_other: '{{count, number}} tarefas excluídas.',
+      none: 'Nada tão antigo para excluir.'
     },
     keys: {
       openrouter: 'OpenRouter',
@@ -1191,7 +1257,8 @@ export const common: LocaleShape<typeof en> = {
         testToList: 'Teste a conexão para listar as pastas raiz do Sonarr.',
         noFolders: 'Nenhuma pasta raiz configurada no Sonarr.',
         defaultTargetLangHint: 'Usado nas séries escaneadas do Sonarr.',
-        overrideByTagHint: 'Define outro idioma de destino para séries com uma tag específica do Sonarr.',
+        overrideByTagHint:
+          'Define outro idioma de destino para séries com uma tag específica do Sonarr.',
         testToListTags: 'Teste a conexão para listar as tags do Sonarr.',
         noTags: 'Nenhuma tag configurada no Sonarr.',
         lastRescanTitle: 'Reescaneamento de séries',
@@ -1208,7 +1275,8 @@ export const common: LocaleShape<typeof en> = {
         testToList: 'Teste a conexão para listar as pastas raiz do Radarr.',
         noFolders: 'Nenhuma pasta raiz configurada no Radarr.',
         defaultTargetLangHint: 'Usado nos filmes escaneados do Radarr.',
-        overrideByTagHint: 'Define outro idioma de destino para filmes com uma tag específica do Radarr.',
+        overrideByTagHint:
+          'Define outro idioma de destino para filmes com uma tag específica do Radarr.',
         testToListTags: 'Teste a conexão para listar as tags do Radarr.',
         noTags: 'Nenhuma tag configurada no Radarr.',
         lastRescanTitle: 'Reescaneamento de filmes',
@@ -1499,7 +1567,8 @@ export const common: LocaleShape<typeof en> = {
       rulePlaceholder: 'ex.: manter o honorífico',
       add: 'Adicionar entrada',
       remove: 'Remover entrada {{n}}',
-      empty: 'Nenhuma entrada ainda. Adicione uma para manter um nome ou termo igual em todas as traduções.',
+      empty:
+        'Nenhuma entrada ainda. Adicione uma para manter um nome ou termo igual em todas as traduções.',
       tooMany: 'No máximo 500 entradas.',
       rowError: {
         source: 'Informe o termo.',

@@ -35,7 +35,13 @@ export const jobs = sqliteTable(
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
     startedAt: integer('started_at', { mode: 'timestamp_ms' }),
-    finishedAt: integer('finished_at', { mode: 'timestamp_ms' })
+    finishedAt: integer('finished_at', { mode: 'timestamp_ms' }),
+    /**
+     * Arquivado: saiu da Fila (`jobs:remove` / `jobs:clear-completed`) sem perder o registro. A linha
+     * fica (custo, modelo, avisos, cobertura), sem o workdir nem os artefatos de retomada. `NULL` =
+     * visível na Fila.
+     */
+    archivedAt: integer('archived_at', { mode: 'timestamp_ms' })
   },
   (t) => [
     index('jobs_status_idx').on(t.status, t.createdAt),
@@ -43,6 +49,8 @@ export const jobs = sqliteTable(
     // por lote (`countsMany`) e a projeção dos que aguardam confirmação (`awaitingPreflights`).
     index('jobs_batch_status_idx').on(t.batchId, t.status),
     // `MAX(updated_at)` em O(log n): impressão digital barata que invalida o cache de `/api/v1/stats`.
-    index('jobs_updated_at_idx').on(t.updatedAt)
+    index('jobs_updated_at_idx').on(t.updatedAt),
+    // Fila (`archived_at IS NULL` por `created_at`) e histórico (arquivados por `created_at`).
+    index('jobs_archived_created_idx').on(t.archivedAt, t.createdAt)
   ]
 )

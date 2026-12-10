@@ -29,6 +29,13 @@
       "when": 1796791299554,
       "tag": "0003_jobs_updated_at_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796862440792,
+      "tag": "0004_jobs_archived_at",
+      "breakpoints": true
     }
   ]
 }

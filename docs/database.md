@@ -38,6 +38,8 @@ Schema files live in `src/main/database/schema/` and are re-exported from `index
 | `0000_lonely_gambit`          | initial schema                                                                                                                    |
 | `0001_job_memory_media_scope` | `job_memory.media_scope` (default `''`, existing rows get `''`) + rebuilt unique key index                                        |
 | `0002_jobs_batch_status_idx`  | `jobs_batch_idx` replaced by `(batch_id, status)`; `artifacts.preflight.repeats` removed from jobs not in `awaiting-confirmation` |
+| `0003_jobs_updated_at_idx`    | `jobs_updated_at_idx` on `updated_at` (cheap fingerprint for the stats cache)                                                     |
+| `0004_jobs_archived_at`       | `jobs.archived_at` (nullable) + `jobs_archived_created_idx` on `(archived_at, created_at)`; existing jobs stay in the Queue       |
 
 ## Tables
 
@@ -72,18 +74,18 @@ Envelope encryption (`src/main/settings/secret-vault.ts`):
 
 ### `job_memory`
 
-| Column            | Type                                     | Notes                                                                                                                            |
-| ----------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `id`              | integer PK autoincrement                 |                                                                                                                                  |
-| `context_hash`    | text, not null                           | sha256 of `v2[\x01speaker]\0prev\0payload` (see [`job-memory.md`](./job-memory.md))                                              |
-| `target_lang`     | text, not null                           | canonical BCP-47 (`pt-BR` ≠ `pt-PT`)                                                                                             |
-| `model`           | text, not null                           | OpenRouter model id                                                                                                              |
-| `prompt_hash`     | text, not null, default `''`             | sha256 of `{ glossary, rules, style }` (see `promptHash`); `''` when no hash was recorded                                       |
-| `media_scope`     | text, not null, default `''`             | work of the job's TMDB context (`tmdb:<kind>:<id>`, see `mediaScope`); `''` without a work (default of migration `0001`)         |
-| `source_text`     | text, not null                           | source payload with markers (`<gN>`, `<xN/>`, `<br/>`)                                                                           |
-| `translated_text` | text, not null                           | translated payload with markers                                                                                                  |
-| `updated_at`      | integer (ms), default `unixepoch()*1000` | last rewrite of the translation                                                                                                  |
-| `last_used_at`    | integer (ms), default `unixepoch()*1000` | last hit or write; the prune works on this column                                                                                |
+| Column            | Type                                     | Notes                                                                                                                    |
+| ----------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `id`              | integer PK autoincrement                 |                                                                                                                          |
+| `context_hash`    | text, not null                           | sha256 of `v2[\x01speaker]\0prev\0payload` (see [`job-memory.md`](./job-memory.md))                                      |
+| `target_lang`     | text, not null                           | canonical BCP-47 (`pt-BR` ≠ `pt-PT`)                                                                                     |
+| `model`           | text, not null                           | OpenRouter model id                                                                                                      |
+| `prompt_hash`     | text, not null, default `''`             | sha256 of `{ glossary, rules, style }` (see `promptHash`); `''` when no hash was recorded                                |
+| `media_scope`     | text, not null, default `''`             | work of the job's TMDB context (`tmdb:<kind>:<id>`, see `mediaScope`); `''` without a work (default of migration `0001`) |
+| `source_text`     | text, not null                           | source payload with markers (`<gN>`, `<xN/>`, `<br/>`)                                                                   |
+| `translated_text` | text, not null                           | translated payload with markers                                                                                          |
+| `updated_at`      | integer (ms), default `unixepoch()*1000` | last rewrite of the translation                                                                                          |
+| `last_used_at`    | integer (ms), default `unixepoch()*1000` | last hit or write; the prune works on this column                                                                        |
 
 Indexes: unique `(context_hash, target_lang, model, prompt_hash, media_scope)`; `last_used_at`.
 
@@ -91,22 +93,23 @@ Repository: `src/main/database/repositories/job-memory.repository.ts` (`lookupMa
 
 ### `jobs`
 
-| Column                                                     | Type               | Notes                                                                    |
-| ---------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------ |
-| `id`                                                       | text PK (UUID)     |                                                                          |
-| `kind`                                                     | text               | `extract` / `translate` / `mux` / `pipeline`                             |
-| `batch_id`                                                 | text, nullable     | reserved for batch mode                                                  |
-| `status`                                                   | text               | see [`jobs.md`](./jobs.md)                                               |
-| `step`                                                     | text, nullable     | current step, or where it stopped                                        |
-| `spec`                                                     | JSON               | validated, frozen request (paths, options, **resolved preset snapshot**) |
-| `progress`                                                 | JSON               | last persisted progress (per step / translation chunk)                   |
-| `artifacts`                                                | JSON               | per-step outputs with size + sha256 (retry resumes from the failed step) |
-| `result`                                                   | JSON, nullable     | outputs, warnings, LLM usage, cache hits, failed lines                   |
-| `error`                                                    | JSON, nullable     | `{ code, message }`                                                      |
-| `attempt`                                                  | integer, default 1 | incremented by `jobs:retry`                                              |
-| `created_at` / `updated_at` / `started_at` / `finished_at` | integer (ms)       |                                                                          |
+| Column                                                     | Type                   | Notes                                                                                           |
+| ---------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------- |
+| `id`                                                       | text PK (UUID)         |                                                                                                 |
+| `kind`                                                     | text                   | `extract` / `translate` / `mux` / `pipeline`                                                    |
+| `batch_id`                                                 | text, nullable         | reserved for batch mode                                                                         |
+| `status`                                                   | text                   | see [`jobs.md`](./jobs.md)                                                                      |
+| `step`                                                     | text, nullable         | current step, or where it stopped                                                               |
+| `spec`                                                     | JSON                   | validated, frozen request (paths, options, **resolved preset snapshot**)                        |
+| `progress`                                                 | JSON                   | last persisted progress (per step / translation chunk)                                          |
+| `artifacts`                                                | JSON                   | per-step outputs with size + sha256 (retry resumes from the failed step)                        |
+| `result`                                                   | JSON, nullable         | outputs, warnings, LLM usage, cache hits, failed lines                                          |
+| `error`                                                    | JSON, nullable         | `{ code, message }`                                                                             |
+| `attempt`                                                  | integer, default 1     | incremented by `jobs:retry`                                                                     |
+| `created_at` / `updated_at` / `started_at` / `finished_at` | integer (ms)           |                                                                                                 |
+| `archived_at`                                              | integer (ms), nullable | set when the job leaves the Queue (kept, not deleted); see [`jobs.md`](./jobs.md#archived-jobs) |
 
-Indexes: `(status, created_at)` (FIFO queue), `(batch_id, status)` (a batch's jobs, per-batch counts, the batch's `awaiting-confirmation` projection). Every transition is a single `UPDATE`.
+Indexes: `(status, created_at)` (FIFO queue), `(archived_at, created_at)` (the Queue and the archived listing), `(updated_at)` (stats fingerprint), `(batch_id, status)` (a batch's jobs, per-batch counts, the batch's `awaiting-confirmation` projection). Every transition is a single `UPDATE`.
 
 ### `media_cache`
 

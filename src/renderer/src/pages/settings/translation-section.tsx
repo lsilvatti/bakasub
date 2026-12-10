@@ -12,9 +12,10 @@ import { usePresets } from '@renderer/data/presets'
 import { makeDefault, toggleItem } from '@renderer/lib/favorites'
 import { presetLabel } from '@renderer/lib/preset-labels'
 import { CacheSection } from './cache-section'
+import { HistorySection } from './history-section'
 import { NumberSetting, SettingRow } from './setting-row'
 
-/** Languages, the default preset, the cost confirmation and the cache: everything about translating. */
+/** Languages, the default preset, the cost confirmation, the cache and the job history: everything about translating. */
 export function TranslationSection(): React.JSX.Element {
   const { t } = useTranslation()
   const [preset, setPreset] = useSetting('translation.defaultPresetId')
@@ -82,6 +83,13 @@ export function TranslationSection(): React.JSX.Element {
           {t('settings.translation.cache')}
         </h3>
         <CacheSection />
+      </section>
+
+      <section aria-labelledby="history-title" className="grid gap-3 border-t pt-4">
+        <h3 id="history-title" className="text-sm font-semibold">
+          {t('settings.translation.history')}
+        </h3>
+        <HistorySection />
       </section>
     </div>
   )

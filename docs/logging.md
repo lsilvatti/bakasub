@@ -31,11 +31,11 @@ Exports are redacted again and the home folder becomes `~` (raw, `/` and JSON-es
 
 | Channel            | Purpose                                                                                                             |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `logs:tail`        | last N entries (1–2000, default 500), oldest first, across the rotated files; filters `minLevel`, `scopes`, `jobId` |
+| `logs:tail`        | `{ entries, complete }`: last N entries (1–2000, default 500), oldest first, across the rotated files; filters `minLevel`, `scopes`, `jobId`. With `jobId`, `complete` is `false` when rotation already dropped lines from before the job's creation (`null` without a job) |
 | `logs:watch`       | turns the live feed on/off (the Logs screen calls it on mount/unmount)                                              |
 | `logs:entry` event | batches every 250 ms (at most 500 per batch, newest kept), only while watching                                      |
 | `logs:open-folder` | `shell.openPath` on the logs folder                                                                                 |
-| `logs:export`      | native save dialog; all files oldest first, redacted, home as `~`; `{ path: null }` when cancelled                  |
+| `logs:export`      | native save dialog; all files oldest first, redacted, home as `~`; `{ path: null }` when cancelled. `{ jobId }` exports only that job's lines (`GET /api/logs/export?jobId=` on the server, streamed) |
 | `logs:report`      | renderer errors into the `renderer` scope; 20 per minute, then `{ accepted: false }`                                |
 
 The live feed is fed by the same hook, only for messages that passed the **file** transport's level, so it shows exactly what the file gets. A failing emit (window closed) never breaks logging.
@@ -54,3 +54,7 @@ The live feed is fed by the same hook, only for messages that passed the **file*
 ## Renderer errors
 
 `installGlobalErrorReporting()` (`src/renderer/src/lib/report-error.ts`) sends `window.onerror` and `unhandledrejection` to `logs:report`; the React error boundary (shell) uses `reportError(err, 'boundary')`. Reporting never throws back into the app.
+
+## Job log summary
+
+Full lines of a job live only in the rotated files. When a job reaches a terminal state (`completed`, `completed-with-warnings`, `failed`, `cancelled`, `interrupted`), `JobManager` collects, **after** publishing the state and without ever failing the job, the last `warn`/`error` lines carrying its `jobId` (`collectLogExcerpt`: at most 50 lines and 16 KB, newest kept, redacted like an export) and stores them in `result.logExcerpt` (`{ lines, truncated }`, each line a `LogEntry` JSON). A job without warnings gets an empty summary; a failed job with no result gets `{ outputs: [], warnings: [], logExcerpt }`. If reading the logs fails, nothing is stored. No per-job log files and no info/debug lines in SQLite. A retry clears the result, and the next terminal state collects again.

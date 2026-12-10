@@ -9,7 +9,9 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
+import { eq, inArray } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { jobs } from '../database/schema'
 import type {
   JobCreateRequest,
   JobProgressEvent,
@@ -189,6 +191,73 @@ describe('JobManager', () => {
     await expect(manager.retry('job-1')).rejects.toMatchObject({ code: 'JOB_INVALID_STATE' })
   })
 
+  describe('resumo do log ao terminar', () => {
+    const excerpt = { lines: ['{"msg":"w"}'], truncated: false }
+    function withExcerpt(logExcerpt: (id: string) => Promise<typeof excerpt>): JobManager {
+      return new JobManager({
+        repo,
+        batches: new BatchRepository(t.db),
+        runner: {
+          run: async () => ({ status: 'completed', result: { outputs: ['/o.srt'], warnings: [] } })
+        },
+        presets: testPresetSource(),
+        workRoot,
+        concurrency: async () => 1,
+        emit: (e) => events.push(e),
+        newId: () => `x-${++ids}`,
+        logExcerpt,
+        log: { info: () => undefined, warn: () => undefined, error: () => undefined }
+      })
+    }
+
+    it('grava o resumo em result.logExcerpt sem perder o resto do resultado', async () => {
+      const m = withExcerpt(async () => excerpt)
+      await m.init()
+      const job = await m.create(req())
+      await until(async () => (await repo.get(job.id))?.result?.logExcerpt !== undefined)
+      expect((await repo.get(job.id))!.result).toMatchObject({
+        outputs: ['/o.srt'],
+        logExcerpt: excerpt
+      })
+      await m.dispose(100)
+    })
+
+    it('falha na leitura dos logs não falha o job', async () => {
+      const m = withExcerpt(async () => {
+        throw new Error('disk gone')
+      })
+      await m.init()
+      const job = await m.create(req())
+      await until(async () => (await repo.get(job.id))?.status === 'completed')
+      await tick()
+      const row = (await repo.get(job.id))!
+      expect(row.status).toBe('completed')
+      expect(row.result).toMatchObject({ outputs: ['/o.srt'] })
+      expect(row.result?.logExcerpt).toBeUndefined()
+      await m.dispose(100)
+    })
+
+    it('job sem resultado (falhou) ganha um resultado só com o resumo', async () => {
+      const m = withExcerpt(async () => ({ lines: [], truncated: false }))
+      ;(m as unknown as { deps: { runner: unknown } }).deps.runner = {
+        run: async () => {
+          throw new AppError('LLM_UNAVAILABLE', 'down')
+        }
+      }
+      await m.init()
+      const job = await m.create(req())
+      await until(async () => (await repo.get(job.id))?.result?.logExcerpt !== undefined)
+      const row = (await repo.get(job.id))!
+      expect(row.status).toBe('failed')
+      expect(row.result).toEqual({
+        outputs: [],
+        warnings: [],
+        logExcerpt: { lines: [], truncated: false }
+      })
+      await m.dispose(100)
+    })
+  })
+
   describe('retry refaz a estimativa quando a tradução não terminou', () => {
     const estimate = (decision: 'confirmed' | 'needs-confirmation'): PreflightEstimate => ({
       model: { id: 'a/b', pricing: null, catalogFetchedAt: null },
@@ -252,7 +321,7 @@ describe('JobManager', () => {
     expect(logged).toContainEqual({ msg: 'job job-1 failed: LLM_AUTH x', jobId: 'job-1' })
   })
 
-  it('remove só terminais, apagando o workdir', async () => {
+  it('remove só terminais: apaga o workdir e arquiva a linha', async () => {
     await manager.create(req())
     await tick()
     await expect(manager.remove('job-1')).rejects.toMatchObject({ code: 'JOB_INVALID_STATE' })
@@ -262,10 +331,21 @@ describe('JobManager', () => {
     await tick()
     await manager.remove('job-1')
     expect(existsSync(join(workRoot, 'job-1'))).toBe(false)
-    await expect(manager.get('job-1')).rejects.toMatchObject({ code: 'JOB_NOT_FOUND' })
+    // A linha fica: o detalhe (resultado, erro) continua abrindo, só sai da Fila.
+    expect(await manager.get('job-1')).toMatchObject({
+      status: 'failed',
+      error: { code: 'LLM_AUTH' },
+      archivedAt: expect.any(String)
+    })
+    expect((await manager.list()).map((j) => j.id)).toEqual([])
+    await expect(manager.remove('nope')).rejects.toMatchObject({ code: 'JOB_NOT_FOUND' })
+    // Arquivar de novo não faz nada (nem muda a data).
+    const first = (await manager.get('job-1')).archivedAt
+    await manager.remove('job-1')
+    expect((await manager.get('job-1')).archivedAt).toBe(first)
   })
 
-  it('clearFinished remove só concluídos/cancelados, com workdir', async () => {
+  it('clearFinished arquiva só concluídos/cancelados, com workdir apagado', async () => {
     concurrency = 1
     await manager.create(req())
     await manager.create(req())
@@ -273,10 +353,191 @@ describe('JobManager', () => {
     await manager.cancel('job-2')
     expect(await manager.clearFinished()).toEqual(['job-2'])
     expect(existsSync(join(workRoot, 'job-2'))).toBe(false)
-    await expect(manager.get('job-2')).rejects.toMatchObject({ code: 'JOB_NOT_FOUND' })
+    expect(await manager.get('job-2')).toMatchObject({
+      status: 'cancelled',
+      archivedAt: expect.any(String)
+    })
+    expect((await manager.list()).map((j) => j.id)).toEqual(['job-1'])
     // O que roda (job-1) não é tocado.
     expect((await manager.get('job-1')).status).toBe('running')
     expect(await manager.clearFinished()).toEqual([])
+  })
+
+  describe('histórico e exclusão definitiva', () => {
+    async function finished(id: string, status: JobStatus = 'completed'): Promise<void> {
+      await repo.insert({
+        id,
+        kind: 'translate',
+        spec: { kind: 'translate', source: join(root, `${id}.srt`) },
+        status
+      })
+      mkdirSync(join(workRoot, id), { recursive: true })
+    }
+
+    it('history junta arquivados e terminais da Fila, sem os ativos, e marca archivedAt', async () => {
+      await finished('f1')
+      await finished('f2', 'failed')
+      await finished('f3', 'running')
+      await manager.remove('f1')
+      const page = await manager.history({ limit: 10, offset: 0 })
+      expect(page.total).toBe(2)
+      expect(page.hasMore).toBe(false)
+      expect(page.items.map((j) => j.id).sort()).toEqual(['f1', 'f2'])
+      expect(page.items.find((j) => j.id === 'f1')!.archivedAt).toEqual(expect.any(String))
+      expect(page.items.find((j) => j.id === 'f2')!.archivedAt).toBeUndefined()
+      const first = await manager.history({ limit: 1, offset: 0, status: 'failed' })
+      expect(first).toMatchObject({ total: 1, hasMore: false })
+      const some = await manager.history({ limit: 1, offset: 0 })
+      expect(some.hasMore).toBe(true)
+    })
+
+    it('purge por id apaga a linha e o workdir, arquivada ou não, e sai das métricas', async () => {
+      await finished('p1')
+      await finished('p2')
+      await manager.remove('p1')
+      mkdirSync(join(workRoot, 'p1'), { recursive: true }) // sobra no disco
+      await expect(manager.purge({ id: 'p1' })).resolves.toEqual({ deleted: 1 })
+      await expect(manager.purge({ id: 'p2' })).resolves.toEqual({ deleted: 1 })
+      expect(existsSync(join(workRoot, 'p1'))).toBe(false)
+      expect(existsSync(join(workRoot, 'p2'))).toBe(false)
+      expect(await repo.get('p1')).toBeNull()
+      expect(await repo.get('p2')).toBeNull()
+      await expect(manager.purge({ id: 'p1' })).rejects.toMatchObject({ code: 'JOB_NOT_FOUND' })
+    })
+
+    it('purge recusa tarefa ativa e não apaga nada', async () => {
+      await manager.create(req())
+      await tick()
+      expect((await manager.get('job-1')).status).toBe('running')
+      await expect(manager.purge({ id: 'job-1' })).rejects.toMatchObject({
+        code: 'JOB_INVALID_STATE'
+      })
+      await finished('q1', 'queued')
+      await expect(manager.purge({ id: 'q1' })).rejects.toMatchObject({ code: 'JOB_INVALID_STATE' })
+      expect(await repo.get('job-1')).not.toBeNull()
+      expect(existsSync(join(workRoot, 'q1'))).toBe(true)
+    })
+
+    it('purge por idade apaga só os arquivados há mais de N dias', async () => {
+      for (const id of ['o1', 'o2', 'n1', 'fila']) await finished(id)
+      await manager.remove('o1')
+      await manager.remove('o2')
+      await manager.remove('n1')
+      const day = 86_400_000
+      await t.db
+        .update(jobs)
+        .set({ archivedAt: new Date(Date.now() - 40 * day) })
+        .where(inArray(jobs.id, ['o1', 'o2']))
+      await t.db
+        .update(jobs)
+        .set({ archivedAt: new Date(Date.now() - 5 * day) })
+        .where(eq(jobs.id, 'n1'))
+      mkdirSync(join(workRoot, 'o1'), { recursive: true })
+      await expect(manager.purge({ olderThanDays: 30 })).resolves.toEqual({ deleted: 2 })
+      expect(await repo.get('o1')).toBeNull()
+      expect(await repo.get('o2')).toBeNull()
+      expect(existsSync(join(workRoot, 'o1'))).toBe(false)
+      expect(await repo.get('n1')).not.toBeNull()
+      // Terminal na Fila (não arquivado) nunca entra na limpeza por idade.
+      expect(await repo.get('fila')).not.toBeNull()
+      await expect(manager.purge({ olderThanDays: 30 })).resolves.toEqual({ deleted: 0 })
+    })
+  })
+
+  describe('arquivados', () => {
+    const preflight = {
+      estimate: { decision: 'confirmed' },
+      coverage: { total: 1 },
+      prompt: { system: 's' },
+      sample: [{ id: 1 }],
+      repeats: { group: 'g', hashes: ['h'], tokens: [1] }
+    }
+
+    async function seed(
+      id: string,
+      status: JobStatus,
+      artifacts: Record<string, unknown>,
+      spec: unknown = { kind: 'translate', source: join(root, 'a.srt'), trackId: 2 }
+    ): Promise<void> {
+      await repo.insert({ id, kind: 'translate', spec, status })
+      await repo.update(id, {
+        artifacts,
+        result: { outputs: ['/o/a.srt'], warnings: [], usage: { cost: 0.5 } } as never
+      })
+      mkdirSync(join(workRoot, id), { recursive: true })
+    }
+
+    it('poda as etapas de retomada e guarda o que o detalhe mostra', async () => {
+      await seed('old', 'completed', {
+        probe: { tracks: [] },
+        extract: { files: [{ path: '/x', size: 1, sha256: 'h', trackId: 2, language: 'ja' }] },
+        translate: { file: { path: '/t' } },
+        validate: { ok: true },
+        write: { outputs: ['/o'] },
+        preflight,
+        patch: { base: {} },
+        replace: { subtitle: '/s' },
+        preconfirmed: true
+      })
+      await manager.remove('old')
+      const row = (await repo.get('old'))!
+      expect(row.archivedAt).toBeInstanceOf(Date)
+      expect(row.artifacts).toEqual({
+        preflight: {
+          estimate: preflight.estimate,
+          coverage: preflight.coverage,
+          prompt: preflight.prompt,
+          sample: preflight.sample
+        },
+        archived: { sourceLang: 'ja' }
+      })
+      expect(await manager.preflight('old')).toMatchObject({
+        coverage: { total: 1 },
+        prompt: { system: 's' }
+      })
+      expect(await manager.get('old')).toMatchObject({
+        result: { usage: { cost: 0.5 } },
+        translation: { sourceLang: 'ja' }
+      })
+    })
+
+    it('job anterior à migração (sem artefatos) arquiva e abre', async () => {
+      await seed('legacy', 'cancelled', {}, { kind: 'translate', source: join(root, 'a.srt') })
+      await manager.remove('legacy')
+      expect((await repo.get('legacy'))!.artifacts).toEqual({})
+      expect(await manager.preflight('legacy')).toBeNull()
+      expect(await manager.get('legacy')).toMatchObject({ status: 'cancelled' })
+    })
+
+    it('retry, retry-lines, retranslate e retryMany recusam arquivado', async () => {
+      await seed('f', 'failed', {})
+      await seed('w', 'completed-with-warnings', {})
+      await repo.update('w', {
+        result: { outputs: [], warnings: [], failedLines: [{ cueId: 1 }] } as never
+      })
+      await manager.remove('f')
+      await manager.remove('w')
+      await expect(manager.retry('f')).rejects.toMatchObject({ code: 'JOB_ARCHIVED' })
+      await expect(manager.retryLines('w')).rejects.toMatchObject({ code: 'JOB_ARCHIVED' })
+      await expect(manager.retranslate('w')).rejects.toMatchObject({ code: 'JOB_ARCHIVED' })
+      expect(await manager.retryMany(['f'])).toEqual([])
+      expect((await manager.get('f')).status).toBe('failed')
+    })
+
+    it('arquivados continuam em stats e fora das entradas em uso', async () => {
+      await seed('f', 'failed', {})
+      await manager.remove('f')
+      expect((await manager.statsRows()).map((r) => r.status)).toEqual(['failed'])
+      expect([...(await manager.inputsInUse())]).toEqual([])
+    })
+
+    it('a coleta apaga o workdir que sobrou de um arquivado', async () => {
+      await seed('f', 'failed', {})
+      await manager.remove('f')
+      mkdirSync(join(workRoot, 'f'), { recursive: true })
+      await manager.collectGarbage()
+      expect(existsSync(join(workRoot, 'f'))).toBe(false)
+    })
   })
 
   it('inputsInUse: entradas de todo job que ainda pode rodar (retry incluído), não dos concluídos', async () => {
@@ -315,7 +576,7 @@ describe('JobManager', () => {
     ])
   })
 
-  it('clearFinished apaga os lotes que ficaram sem jobs', async () => {
+  it('clearFinished mantém o lote e o batchId dos arquivados', async () => {
     const batches = new BatchRepository(t.db)
     const b = { name: '', kind: 'translate' as const, root: null, options: {} }
     const job = (id: string, status: 'cancelled' | 'failed'): NewJob => ({
@@ -327,9 +588,14 @@ describe('JobManager', () => {
     await batches.insertWithJobs({ ...b, id: 'b1' }, [job('x1', 'cancelled')])
     await batches.insertWithJobs({ ...b, id: 'b2' }, [job('x2', 'cancelled'), job('x3', 'failed')])
     expect((await manager.clearFinished()).sort()).toEqual(['x1', 'x2'])
-    expect(await batches.get('b1')).toBeNull()
-    // Falhas ficam na fila (pedem ação): o lote também.
-    expect(await batches.get('b2')).not.toBeNull()
+    // O lote do histórico continua: o arquivado aponta para ele.
+    expect(await batches.get('b1')).not.toBeNull()
+    expect((await repo.get('x1'))!.batchId).toBe('b1')
+    await manager.collectGarbage()
+    expect(await batches.get('b1')).not.toBeNull()
+    // Na Fila, só o lote que ainda tem trabalho.
+    expect((await batches.list()).map((x) => x.id)).toEqual(['b2'])
+    expect(await batches.counts('b2')).toEqual({ failed: 1 })
   })
 
   it('collectGarbage remove workdirs órfãos e lotes sem jobs', async () => {

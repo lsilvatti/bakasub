@@ -8,6 +8,22 @@ import type { ExternalOpener } from './ports'
 
 const byId = z.object({ id: z.string().min(1).max(64) })
 
+const isoDate = z.string().datetime({ offset: true })
+const historyInput = z.object({
+  limit: z.number().int().min(1).max(200),
+  offset: z.number().int().min(0).max(1_000_000),
+  status: z
+    .enum(['completed', 'completed-with-warnings', 'failed', 'cancelled', 'interrupted'])
+    .optional(),
+  from: isoDate.optional(),
+  to: isoDate.optional(),
+  query: z.string().trim().min(1).max(200).optional()
+})
+const purgeInput = z.union([
+  byId.strict(),
+  z.object({ olderThanDays: z.number().int().min(1).max(3650) }).strict()
+])
+
 export function jobOperations(deps: {
   jobs: JobManager
   startPreview: StartPreviewService
@@ -70,6 +86,14 @@ export function jobOperations(deps: {
     }),
     defineOperation('jobs:clear-completed', {
       handle: async () => ({ removed: await deps.jobs.clearFinished() })
+    }),
+    defineOperation('jobs:history', {
+      input: historyInput,
+      handle: (request) => deps.jobs.history(request)
+    }),
+    defineOperation('jobs:purge', {
+      input: purgeInput,
+      handle: (request) => deps.jobs.purge(request)
     })
   ]
 }

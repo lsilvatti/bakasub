@@ -11,6 +11,8 @@ interface FrozenTranslation {
 
 interface ExtractedFiles {
   extract?: { files?: readonly { trackId?: unknown; language?: unknown }[] }
+  /** Idioma promovido quando o job foi arquivado e `extract` saiu (`jobs/archive.ts`). */
+  archived?: { sourceLang?: unknown }
 }
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined)
@@ -47,7 +49,8 @@ export function translationSummary(
 }
 
 function trackLanguage(s: FrozenTranslation, artifacts: unknown): unknown {
+  const a = artifacts as ExtractedFiles | null | undefined
+  const archived = a?.archived?.sourceLang
   if (s.trackId === undefined) return undefined
-  const files = (artifacts as ExtractedFiles | null | undefined)?.extract?.files
-  return files?.find((f) => f.trackId === s.trackId)?.language
+  return a?.extract?.files?.find((f) => f.trackId === s.trackId)?.language ?? archived
 }

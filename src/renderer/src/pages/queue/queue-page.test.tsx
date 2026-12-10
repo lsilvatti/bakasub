@@ -228,7 +228,9 @@ describe('Queue', () => {
     await screen.findByRole('table', { name: 'Jobs' })
     await userEvent.click(screen.getByRole('button', { name: 'What is this?' }))
     expect(clearCompleted).not.toHaveBeenCalled()
-    expect(screen.getByRole('dialog').textContent).toContain('Removes done and cancelled jobs.')
+    expect(screen.getByRole('dialog').textContent).toContain(
+      'Takes done and cancelled jobs off the Queue.'
+    )
   })
 
   it('a batch is one row: it opens to its files and "See cost" leads to its cost review', async () => {

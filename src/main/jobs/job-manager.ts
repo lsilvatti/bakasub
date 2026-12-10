@@ -5,9 +5,14 @@ import { basename, join } from 'node:path'
 import type {
   Job,
   JobCreateRequest,
+  JobHistoryPage,
+  JobHistoryRequest,
+  JobLogExcerpt,
   JobMemoryMode,
   JobProgress,
   JobProgressEvent,
+  JobPurgeRequest,
+  JobPurgeResult,
   JobStatus,
   PreflightEstimate
 } from '../../shared/ipc-contract'
@@ -27,6 +32,7 @@ import {
   type PresetSource,
   type MediaLookupSource
 } from './job-spec'
+import { archivedArtifacts } from './archive'
 import { cancelledLineRetryResult } from './line-retry'
 import { createThrottle, type Throttle } from './throttle'
 import { heldForWarmup, warmupLaneShare } from './warmup'
@@ -53,6 +59,10 @@ const MAY_RUN: readonly JobStatus[] = [
 ]
 const PROGRESS_THROTTLE_MS = 250
 const WORKDIR_RETENTION_MS = 7 * 86_400_000
+/** Jobs lidos e arquivados por transação em `clearFinished`. */
+const ARCHIVE_CHUNK = 100
+/** Ids apagados por DELETE em `purge` por idade. */
+const PURGE_CHUNK = 500
 
 export interface JobRunnerLike {
   run(
@@ -78,7 +88,12 @@ export interface JobManagerDeps {
   }
   readonly newId?: () => string
   readonly now?: () => number
-  /** Lotes sem jobs restantes saem com a limpeza da fila e a coleta periódica. */
+  /**
+   * Resumo dos avisos e erros do job no log, pedido depois do estado terminal. Falhar ou demorar
+   * não afeta o job.
+   */
+  readonly logExcerpt?: (jobId: string) => Promise<JobLogExcerpt>
+  /** Lotes sem nenhum job (nem arquivado) saem com a coleta periódica. */
   readonly batches?: { deleteOrphans(): Promise<string[]> }
 }
 
@@ -119,7 +134,8 @@ function toDto(r: JobRow): Job {
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
     startedAt: r.startedAt?.toISOString() ?? null,
-    finishedAt: r.finishedAt?.toISOString() ?? null
+    finishedAt: r.finishedAt?.toISOString() ?? null,
+    ...(r.archivedAt ? { archivedAt: r.archivedAt.toISOString() } : {})
   }
 }
 
@@ -161,6 +177,11 @@ async function reestimateUnfinished(raw: unknown): Promise<Artifacts | null> {
  */
 function keepsTranslation(kind: JobRow['kind'], result: Job['result']): boolean {
   return (kind === 'translate' || kind === 'pipeline') && (result?.failedLines?.length ?? 0) > 0
+}
+
+/** Arquivado não retoma: os artefatos de etapa e o workdir se foram (`archivedArtifacts`). */
+function assertNotArchived(row: JobRow): void {
+  if (row.archivedAt) throw new AppError('JOB_ARCHIVED', `Job ${row.id} is archived`)
 }
 
 function isCancellation(err: unknown): boolean {
@@ -209,7 +230,7 @@ export class JobManager {
   }
 
   /**
-   * Remove diretórios de trabalho órfãos ou vencidos e lotes sem jobs. No boot e na manutenção
+   * Remove diretórios de trabalho órfãos, vencidos ou de jobs arquivados e lotes sem nenhum job. No boot e na manutenção
    * periódica (`maintenance/periodic-maintenance.ts`), que só a chama com a fila ociosa.
    */
   async collectGarbage(): Promise<void> {
@@ -235,6 +256,53 @@ export class JobManager {
     return (await this.deps.repo.list()).map(toDto)
   }
 
+  /**
+   * Histórico paginado: jobs terminais, arquivados ou ainda na Fila (ver `JobRepository.historyPage`).
+   */
+  async history(req: JobHistoryRequest): Promise<JobHistoryPage> {
+    const { total, rows } = await this.deps.repo.historyPage({
+      limit: req.limit,
+      offset: req.offset,
+      statuses: req.status ? [req.status] : [...TERMINAL],
+      ...(req.from ? { from: new Date(req.from) } : {}),
+      ...(req.to ? { to: new Date(req.to) } : {}),
+      ...(req.query ? { query: req.query } : {})
+    })
+    const items = rows.map(toDto)
+    return { total, items, hasMore: req.offset + items.length < total }
+  }
+
+  /**
+   * Apaga de vez (linha e o que sobrou do workdir). Por id: qualquer job terminal, arquivado ou
+   * ainda na Fila; ativo é recusado. Por idade: só os arquivados há mais de N dias. O custo sai de
+   * `/api/v1/stats`, de propósito. Lotes que ficam sem job saem com a coleta periódica.
+   */
+  async purge(req: JobPurgeRequest): Promise<JobPurgeResult> {
+    if ('id' in req) {
+      const row = await this.row(req.id)
+      if (!TERMINAL.has(row.status) || this.running.has(row.id))
+        throw new AppError('JOB_INVALID_STATE', `Job ${row.id} is ${row.status}`)
+      return { deleted: (await this.deletePermanently([row.id])).length }
+    }
+    const cutoff = new Date(this.now() - req.olderThanDays * 86_400_000)
+    const ids = (await this.deps.repo.archivedIdsBefore(cutoff)).filter(
+      (id) => !this.running.has(id)
+    )
+    let deleted = 0
+    for (let i = 0; i < ids.length; i += PURGE_CHUNK)
+      deleted += (await this.deletePermanently(ids.slice(i, i + PURGE_CHUNK))).length
+    return { deleted }
+  }
+
+  /** Linha primeiro (só terminais), depois o diretório: sem linha, nada mais o aponta. */
+  private async deletePermanently(ids: readonly string[]): Promise<string[]> {
+    const deleted = await this.deps.repo.deleteTerminal(ids, [...TERMINAL])
+    await Promise.allSettled(
+      deleted.map((id) => rm(this.workDir(id), { recursive: true, force: true }))
+    )
+    return deleted
+  }
+
   /** Todos os jobs de um lote, sem o teto de `list()` (lotes de até 2.000 arquivos). */
   async listByBatch(batchId: string): Promise<Job[]> {
     return (await this.deps.repo.byBatch(batchId)).map(toDto)
@@ -254,7 +322,7 @@ export class JobManager {
   }
 
   /** Colunas leves de todos os jobs para métricas da API read-only. */
-  statsRows(): Promise<Pick<JobRow, 'status' | 'progress' | 'result'>[]> {
+  statsRows(): Promise<Pick<JobRow, 'status' | 'progress' | 'result' | 'archivedAt'>[]> {
     return this.deps.repo.statsRows()
   }
 
@@ -356,6 +424,7 @@ export class JobManager {
    */
   async retry(id: string, memory?: JobMemoryMode): Promise<Job> {
     const row = await this.row(id)
+    assertNotArchived(row)
     if (!RETRYABLE.has(row.status) || this.running.has(id))
       throw new AppError('JOB_INVALID_STATE', `Job ${id} is ${row.status}`)
     await this.requeue(row, memory)
@@ -373,7 +442,7 @@ export class JobManager {
     const requeued: string[] = []
     for (const id of ids) {
       const row = await this.deps.repo.get(id)
-      if (!row || !RETRYABLE.has(row.status) || this.running.has(id)) continue
+      if (!row || row.archivedAt || !RETRYABLE.has(row.status) || this.running.has(id)) continue
       await this.requeue(row)
       requeued.push(id)
     }
@@ -407,6 +476,7 @@ export class JobManager {
   async retranslate(id: string): Promise<Job> {
     if (this.disposed) throw new AppError('CANCELLED', 'Shutting down')
     const row = await this.row(id)
+    assertNotArchived(row)
     if (!COMPLETED.has(row.status) || this.running.has(id))
       throw new AppError('JOB_INVALID_STATE', `Job ${id} is ${row.status}`)
     const spec = row.spec as JobSpec
@@ -436,6 +506,7 @@ export class JobManager {
    */
   async retryLines(id: string, model?: string): Promise<Job> {
     const row = await this.row(id)
+    assertNotArchived(row)
     const failed = row.result?.failedLines ?? []
     if (row.status !== 'completed-with-warnings' || this.running.has(id) || !failed.length)
       throw new AppError('JOB_INVALID_STATE', `Job ${id} is ${row.status}`)
@@ -573,27 +644,48 @@ export class JobManager {
     return { spec: { ...(row.spec as JobSpec & { memory?: JobMemoryMode }), memory } as JobSpec }
   }
 
+  /**
+   * Tira da Fila um job terminal sem perder o registro: apaga o workdir, troca os artefatos pelo que
+   * o `JobDetail` ainda mostra (`archivedArtifacts`) e grava `archived_at`. A linha fica, então
+   * custo, contadores e o lote continuam valendo. Arquivar de novo um job arquivado não faz nada.
+   */
   async remove(id: string): Promise<void> {
     const row = await this.row(id)
+    if (row.archivedAt) return
     if (!TERMINAL.has(row.status) || this.running.has(id))
       throw new AppError('JOB_INVALID_STATE', `Job ${id} is ${row.status}`)
     await rm(this.workDir(id), { recursive: true, force: true })
-    await this.deps.repo.delete(id)
+    await this.archive([row])
   }
 
   /**
-   * Remove de uma vez os jobs concluídos/cancelados: um único DELETE, depois os lotes que ficaram
-   * sem jobs e os workdirs. Os diretórios que falharem ao apagar são recolhidos pelo
-   * `collectWorkDirs` (sem job = órfão).
+   * Arquiva de uma vez os jobs concluídos/cancelados. Os diretórios que falharem ao apagar são
+   * recolhidos pelo `collectWorkDirs` (job arquivado = workdir sobrando). Lê e grava em blocos
+   * (`ARCHIVE_CHUNK`): os artefatos de um lote grande não vão todos para a memória.
    */
   async clearFinished(): Promise<string[]> {
     const ids = (await this.deps.repo.idsByStatus(FINISHED)).filter((id) => !this.running.has(id))
-    await this.deps.repo.deleteMany(ids)
-    if (ids.length) await this.deleteOrphanBatches()
-    await Promise.allSettled(
-      ids.map((id) => rm(this.workDir(id), { recursive: true, force: true }))
+    const archived: string[] = []
+    for (let i = 0; i < ids.length; i += ARCHIVE_CHUNK) {
+      const rows = await this.deps.repo.rowsByIds(ids.slice(i, i + ARCHIVE_CHUNK))
+      const done = await this.archive(rows)
+      archived.push(...done)
+      await Promise.allSettled(
+        done.map((id) => rm(this.workDir(id), { recursive: true, force: true }))
+      )
+    }
+    return archived
+  }
+
+  /** Uma transação: só arquiva quem ainda é terminal (ver `JobRepository.archiveMany`). */
+  private archive(rows: readonly JobRow[]): Promise<string[]> {
+    return this.deps.repo.archiveMany(
+      rows.map((r) => ({
+        id: r.id,
+        artifacts: archivedArtifacts(r.spec, r.artifacts) as Record<string, unknown>
+      })),
+      [...TERMINAL]
     )
-    return ids
   }
 
   /** Jobs inseridos por fora (batch): começa a consumi-los. */
@@ -651,6 +743,7 @@ export class JobManager {
       Promise.allSettled([...this.running.values()].map((r) => r.done)),
       deadline
     ])
+    await Promise.race([Promise.allSettled([...this.excerpts]), deadline])
     if (timedOut) this.log.warn(`shutdown: ${this.running.size} job(s) did not stop in time`)
     // Daqui em diante callbacks tardios são ignorados; só este laço ainda escreve.
     this.sealed = true
@@ -903,6 +996,41 @@ export class JobManager {
     if (!written) return
     this.running.get(id)?.throttle.cancel()
     this.emitNow(id, status, finalProgress)
+    this.trackExcerpt(this.attachLogExcerpt(id))
+  }
+
+  private readonly excerpts = new Set<Promise<void>>()
+
+  private trackExcerpt(p: Promise<void>): void {
+    this.excerpts.add(p)
+    void p.then(() => this.excerpts.delete(p))
+  }
+
+  /**
+   * Guarda no resultado o resumo de avisos/erros do log. Roda depois de publicar o estado
+   * terminal e nunca lança: o job já terminou, o resumo é um extra. Só escreve se o job
+   * continua terminal (um retry no meio descarta o resumo velho).
+   */
+  private async attachLogExcerpt(id: string): Promise<void> {
+    const collect = this.deps.logExcerpt
+    if (!collect) return
+    try {
+      const excerpt = await collect(id)
+      await this.enqueueWrite(id, async () => {
+        if (this.sealed) return
+        const row = await this.deps.repo.get(id)
+        if (!row || !TERMINAL.has(row.status)) return
+        const base = row.result ?? { outputs: [], warnings: [] }
+        await this.deps.repo.update(id, { result: { ...base, logExcerpt: excerpt } })
+      })
+    } catch (err) {
+      this.log.warn(`job ${id}: could not store the log summary: ${String(err)}`)
+    }
+  }
+
+  /** Quando o job foi criado (o log dele não começa antes); `null` = não existe. */
+  async createdAt(id: string): Promise<Date | null> {
+    return (await this.deps.repo.get(id))?.createdAt ?? null
   }
 
   /**
@@ -994,7 +1122,9 @@ export class JobManager {
       if (!e.isDirectory()) continue
       const row = await this.deps.repo.get(e.name)
       const stale =
-        !row || (TERMINAL.has(row.status) && row.finishedAt && row.finishedAt.getTime() < cutoff)
+        !row ||
+        row.archivedAt !== null ||
+        (TERMINAL.has(row.status) && row.finishedAt && row.finishedAt.getTime() < cutoff)
       if (stale) await rm(join(this.deps.workRoot, e.name), { recursive: true, force: true })
     }
   }

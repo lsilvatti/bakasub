@@ -380,6 +380,8 @@ describe('GET /api/v1/* read-only dashboard API', () => {
       queuedJobs: number
       activeJobs: number
       translatedLines: number
+      completedJobs: number
+      totalCostUsd: number
     }> => {
       const res = await app.inject({
         method: 'GET',
@@ -462,6 +464,39 @@ describe('GET /api/v1/* read-only dashboard API', () => {
       })
       bus.emit('jobs:progress', { id: 'c1', status: 'completed', progress: { step: null } })
       expect((await getStats()).translatedLines).toBe(10)
+    })
+
+    it('archiving keeps the stats, a permanent delete changes them', async () => {
+      await jobRepo.update('c1', {
+        status: 'completed',
+        result: {
+          outputs: [],
+          warnings: [],
+          cache: { hits: 4, misses: 6 },
+          usage: { cost: 0.5 }
+        } as never
+      })
+      await jobRepo.insert({
+        id: 'c2',
+        kind: 'translate',
+        spec: { source: '/a/2.srt' },
+        status: 'queued'
+      })
+      const before = await getStats()
+      expect(before.completedJobs).toBe(1)
+      expect(before.queuedJobs).toBe(1)
+      expect(before.totalCostUsd).toBe(0.5)
+
+      // Same millisecond: only the archived count moves the fingerprint.
+      await jobRepo.archiveMany([{ id: 'c1', artifacts: {} }], ['completed'])
+      expect(await getStats()).toEqual(before)
+
+      await jobRepo.delete('c1')
+      const after = await getStats()
+      expect(after.completedJobs).toBe(0)
+      expect(after.translatedLines).toBe(0)
+      expect(after.totalCostUsd).toBe(0)
+      expect(after.queuedJobs).toBe(1)
     })
 
     it('ignores unrelated events', async () => {

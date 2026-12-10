@@ -120,6 +120,7 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
       // The env floor wins over the setting: `BAKASUB_LOG_LEVEL=debug` stays verbose.
       setLogLevel: (level) => sink.setLevel(config.logLevel === 'debug' ? 'debug' : level),
       integrationsEnabled: true,
+      logs: { file: () => paths.logFile, keep: LOG_FILES_KEPT },
       env
     })
     await core.start()
