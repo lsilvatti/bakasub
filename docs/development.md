@@ -38,7 +38,8 @@ Unpackaged runs (`!app.isPackaged`) also look different from the installed app (
 | `npm run dev:no-sidecar`          | Same, ignoring the system video tools, with an empty temporary tools folder: tests the download flow ([sidecars.md](./sidecars.md#testing-the-download-in-dev---no-sidecar)) |
 | `npm test` / `test:watch`         | Vitest (Main in Node, renderer in jsdom)                                                                                                                                     |
 | `npm run typecheck`               | `tsc` for main/preload (`node`) and renderer (`web`)                                                                                                                         |
-| `npm run lint` / `format`         | ESLint / Prettier                                                                                                                                                            |
+| `npm run lint` / `format`         | ESLint / Prettier (`format:check` checks without writing)                                                                                                                    |
+| `npm run check`                   | Run `lint`, `typecheck`, `test` and `db:check` in sequence                                                                                                                   |
 | `npm run db:generate`             | Generate a Drizzle migration from `src/main/database/schema`                                                                                                                 |
 | `npm run db:check`                | Validate migration consistency                                                                                                                                               |
 | `npm run build`                   | Typecheck + `electron-vite build`                                                                                                                                            |
@@ -51,11 +52,12 @@ Unpackaged runs (`!app.isPackaged`) also look different from the installed app (
 | `npm run build:all`               | Linux + Windows locally                                                                                                                                                      |
 | `npm run icons`                   | Regenerate icons from `resources/icon.svg`                                                                                                                                   |
 | `npm run clean`                   | Remove `out/`, `dist/` and the ESLint cache                                                                                                                                  |
+| `npm run release:rc`              | Cut a release candidate (`preid=rc`; see [`release.md`](./release.md))                                                                                                       |
 
 ## Before opening a pull request
 
 ```bash
-npm run lint && npm run typecheck && npm test && npm run db:check
+npm run check
 ```
 
 CI (`.github/workflows/release.yml`) only runs on tags and manual dispatch, so run these locally.
