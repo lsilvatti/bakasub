@@ -6,35 +6,52 @@ import { useProbe } from '@renderer/data/media'
 import { useSettings } from '@renderer/data/settings'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { languageName } from '@renderer/lib/languages'
-import { pickTrack } from '@renderer/lib/tracks'
+import type { LooseSubtitleInfo } from '@shared/ipc-contract'
+import { pickSource, translatableLoose } from '@renderer/lib/tracks'
 import { cn } from '@renderer/lib/utils'
 
+const baseName = (path: string): string => path.split(/[\\/]/).pop() ?? path
+
 /**
- * Subtitle tracks of a video (`media:probe`). `single` (translate) or `multi` (extract).
- * Unsupported tracks are listed but disabled, with the reason. One track is preselected.
+ * Subtitle sources of a video (`media:probe`). `single` (translate) or `multi` (extract).
+ * Unsupported tracks are listed but disabled, with the reason. One source is preselected.
+ * With `onLoose` (translate), the subtitle files next to the video are listed with the tracks
+ * as one choice: `loose` is the path of the selected one.
  */
 export function TrackPicker({
   path,
   mode,
   value,
   onChange,
+  loose = null,
+  onLoose,
   autoSelect = true
 }: {
   path: string
   mode: 'single' | 'multi'
   value: readonly number[]
   onChange: (ids: number[]) => void
+  loose?: string | null
+  onLoose?: (file: LooseSubtitleInfo) => void
   autoSelect?: boolean
 }): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const probe = useProbe(path)
   const preferred = useSettings().data?.['tracks.preferredSourceLangs']
 
+  const files = onLoose ? translatableLoose(probe.data?.looseSubtitles) : []
+
   useEffect(() => {
-    if (!autoSelect || value.length > 0 || !probe.data) return
-    const id = pickTrack(probe.data.subtitles, preferred ?? ['en'])
-    if (id !== null) onChange([id])
-  }, [autoSelect, probe.data, preferred, value.length, onChange])
+    if (!autoSelect || value.length > 0 || loose !== null || !probe.data) return
+    const pick = pickSource(probe.data.subtitles, files, preferred ?? ['en'])
+    if (pick?.origin === 'embedded') onChange([pick.id])
+    else if (pick) {
+      const file = files.find((f) => f.path === pick.path)
+      if (file) onLoose?.(file)
+    }
+    // `files` is derived from `probe.data`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSelect, probe.data, preferred, value.length, loose, onChange, onLoose])
 
   if (probe.isPending)
     return <p className="text-sm text-muted-foreground">{t('translate.track.loading')}</p>
@@ -45,7 +62,7 @@ export function TrackPicker({
       </p>
     )
   const tracks = probe.data.subtitles
-  if (!tracks.some((tr) => tr.format !== null))
+  if (!tracks.some((tr) => tr.format !== null) && files.length === 0)
     return probe.data.mp4 ? (
       <div className="grid gap-1 text-sm">
         <p className="font-medium text-warning">{t('mp4.noTextTitle')}</p>
@@ -69,6 +86,11 @@ export function TrackPicker({
     onChange(
       mode === 'single' ? [id] : value.includes(id) ? value.filter((x) => x !== id) : [...value, id]
     )
+
+  const originTag = (key: 'embedded' | 'folder'): React.JSX.Element | null =>
+    files.length > 0 ? (
+      <span className="text-xs text-muted-foreground">{t(`translate.track.origin.${key}`)}</span>
+    ) : null
 
   return (
     <div className="grid gap-2">
@@ -109,6 +131,7 @@ export function TrackPicker({
                   ? languageName(tr.language, i18n.language)
                   : t('translate.track.unknownLang')}
               </span>
+              {originTag('embedded')}
               {tr.name ? <span className="text-muted-foreground">{tr.name}</span> : null}
               <span className="text-xs text-muted-foreground uppercase">
                 {tr.format ?? tr.codecId}
@@ -128,6 +151,40 @@ export function TrackPicker({
                       : t('translate.track.noParser')}
                   </Badge>
                 ) : null}
+              </span>
+            </button>
+          )
+        })}
+        {files.map((f) => {
+          const selected = f.path === loose
+          return (
+            <button
+              key={f.path}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              onClick={() => onLoose?.(f)}
+              className={cn(
+                'flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-left text-sm',
+                selected ? 'border-primary bg-primary-soft/40' : 'bg-background/40 hover:bg-accent'
+              )}
+            >
+              <span className="font-medium">
+                {f.language
+                  ? languageName(f.language, i18n.language)
+                  : t('translate.track.unknownLang')}
+              </span>
+              {originTag('folder')}
+              <span
+                className="data min-w-0 truncate text-muted-foreground"
+                title={baseName(f.path)}
+              >
+                {baseName(f.path)}
+              </span>
+              <span className="text-xs text-muted-foreground uppercase">{f.format}</span>
+              <span className="ml-auto flex gap-1">
+                {f.forced ? <Badge tone="muted">{t('translate.track.forced')}</Badge> : null}
+                {f.sdh ? <Badge tone="muted">{t('translate.track.sdh')}</Badge> : null}
               </span>
             </button>
           )

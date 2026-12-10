@@ -1114,6 +1114,19 @@ export interface SubtitleTrackInfo {
   eventCount?: number
 }
 
+/** Loose subtitle file next to a video (`<base>.<lang>[.forced|.sdh].srt`, `.ass`, `.ssa`, `.vtt`). */
+export interface LooseSubtitleInfo {
+  /** Absolute path of the file; usable as `subtitle.path` of a `pipeline` job or batch item. */
+  path: string
+  format: SubtitleTextFormat
+  /** Canonical BCP-47 tag, or `null` when the file name carries no language. */
+  language: string | null
+  forced: boolean
+  sdh: boolean
+  /** Output of an earlier BakaSub run (`<base>.<target>.<ext>` or `.bakasub.`): never a source. */
+  bakasubOutput: boolean
+}
+
 export interface MediaProbe {
   /** The source is an MP4: extracting its subtitles takes ffmpeg. */
   mp4?: true
@@ -1121,6 +1134,11 @@ export interface MediaProbe {
   attachments: number
   /** Frames per second of the first video track; absent when the file does not say. */
   fps?: number
+  /**
+   * Loose subtitles in the video's folder, in natural name order. Only `media:probe` fills it
+   * (empty when the folder is unreadable or has none); batch planning leaves it out.
+   */
+  looseSubtitles?: LooseSubtitleInfo[]
 }
 
 export interface ModelSummary {
@@ -1160,6 +1178,11 @@ export type BatchSource =
 export interface BatchPlanRequest {
   kind: Exclude<BatchKind, 'mux'>
   source: BatchSource
+  /**
+   * `pipeline`: language the batch will translate into. It lets the plan recognize the file the
+   * app writes for it (`<base>.<target>.<ext>`) as an earlier output, never a source.
+   */
+  targetLang?: string
 }
 
 /** Plano do batch `mux`: pasta ou arquivos soltos com MKVs e legendas misturados. */
@@ -1176,6 +1199,13 @@ export interface BatchPlanItem {
   tracks?: SubtitleTrackInfo[]
   /** Seleção automática: várias no `extract`, uma no `pipeline`, nenhuma no `translate`. */
   selected: number[]
+  /**
+   * `pipeline`: a legenda solta escolhida como fonte do item (vazio `selected`). Mesma forma do
+   * `subtitle` de `batches:create`. Só existe quando ela venceu o ranqueamento.
+   */
+  subtitle?: { path: string; language?: string }
+  /** `pipeline`: legendas soltas ao lado do vídeo, em ordem natural de nome (alternativas na UI). */
+  looseSubtitles?: LooseSubtitleInfo[]
   /** Arquivo sem o que processar (o usuário pode removê-lo do plano ou escolher outra faixa). */
   skipped?: 'no-subtitle-track' | 'no-supported-track' | 'probe-failed'
   error?: string
@@ -1242,6 +1272,12 @@ export interface BatchGroup {
 export interface BatchCreateItem {
   path: string
   trackIds?: number[]
+  /**
+   * `pipeline` only, exclusive with `trackIds`: translate this subtitle file instead of an
+   * embedded track (frozen as `externalSubtitle`, like `jobs:create`). It must sit in the same
+   * folder as the video (`INVALID_INPUT` otherwise); see docs/subtitle-sources.md.
+   */
+  subtitle?: { path: string; language?: string }
   /** Índice em `groups`. */
   group?: number
   /** Episódio da obra (série), quando a obra tem `media`. */
@@ -1276,6 +1312,8 @@ export interface BatchCreateRequest {
     outputMode?: OutputMode
     /** @deprecated Use `outputMode`. */
     alsoWriteSubtitle?: boolean
+    /** `pipeline`: itens com `subtitle` levam a legenda original também no MKV. Padrão `false`. */
+    includeSourceSubtitle?: boolean
     /** `extract`. Padrão: `player` com uma só faixa por item, `track` com várias. */
     extractNaming?: ExtractNaming
   }
@@ -1627,7 +1665,11 @@ export interface IpcInvokeContract {
   /** Cota diária de modelos `:free` (`GET /key`, cache de 30 s; override em Settings). */
   'models:free-quota': { req: void; res: FreeQuotaStatus }
   /** Faixas de legenda de um MKV (caminho revalidado no Main). */
-  'media:probe': { req: { path: string }; res: MediaProbe }
+  'media:probe': {
+    /** `targetLang` marks `<base>.<targetLang>.<ext>` (the name the app writes) as `bakasubOutput`. */
+    req: { path: string; targetLang?: string }
+    res: MediaProbe
+  }
   /** Diálogo nativo; caminhos já validados. `[]` se cancelado. */
   'dialog:open-files': {
     req: { kind: OpenDialogKind; multiple?: boolean }
@@ -1955,7 +1997,7 @@ export interface BakaSubApi {
     freeQuota(): Promise<IpcResult<FreeQuotaStatus>>
   }
   media: {
-    probe(path: string): Promise<IpcResult<MediaProbe>>
+    probe(path: string, targetLang?: string): Promise<IpcResult<MediaProbe>>
     identify(name: string): Promise<IpcResult<MediaIdentification>>
     search(query: string): Promise<IpcResult<MediaSearchResult[]>>
     lookup(

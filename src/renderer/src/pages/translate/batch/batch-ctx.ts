@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import type { BatchPlan, SubtitleTrackInfo } from '@shared/ipc-contract'
+import type { BatchPlan, LooseSubtitleInfo, SubtitleTrackInfo } from '@shared/ipc-contract'
 import { languageName } from '@renderer/lib/languages'
 import type { BatchRow, RowEdit, RowProblem } from './batch-rows'
 import type { BatchFlavor, BatchOptions } from './batch-state'
@@ -28,6 +28,21 @@ export interface BatchCtx {
 
 export const editRow = (ctx: BatchCtx, i: number, e: RowEdit): void =>
   ctx.edit({ [ctx.rows[i].item.path]: e })
+
+/** "Loose subtitle · English · SRT · forced": a subtitle file next to the video, without its name. */
+export function useLooseText(): (l: LooseSubtitleInfo) => string {
+  const { t, i18n } = useTranslation()
+  return (l) =>
+    [
+      t('batch.tracks.loose'),
+      l.language ? languageName(l.language, i18n.language) : t('batch.tracks.noLanguage'),
+      l.format.toUpperCase(),
+      l.forced ? t('batch.tracks.forced') : null,
+      l.sdh ? t('batch.tracks.sdh') : null
+    ]
+      .filter(Boolean)
+      .join(' · ')
+}
 
 /** "English · ASS · Full Subtitles · 380 lines". */
 export function useTrackText(): (t: SubtitleTrackInfo, withLines?: boolean) => string {

@@ -1,5 +1,7 @@
 export interface SummaryRow<S extends string> {
   step: S
+  /** The step a click goes to, when it is not `step` (the step that shows the row). */
+  goTo?: S
   label: string
   /** `null` = not decided yet: the row is left out (never a placeholder). */
   value: string | null

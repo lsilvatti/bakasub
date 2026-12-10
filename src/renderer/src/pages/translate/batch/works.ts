@@ -151,6 +151,41 @@ export function singleWork(g: Grouping, rows: readonly BatchRow[]): Work | null 
   return w.ref.kind === 'series' && missing ? null : w
 }
 
+const code = (season: number, episode: number): string =>
+  `S${String(season).padStart(2, '0')}E${String(episode).padStart(2, '0')}`
+
+/**
+ * The included episodes of a series as compact codes: `S01E05`, a run as `S01E01–S01E12`, a
+ * gap as separate entries (`S01E01–S01E03`, `S01E05`). Sorted by season, then episode.
+ */
+export function episodeRuns(rows: readonly BatchRow[]): string[] {
+  const pairs = rows
+    .filter((r) => r.include && r.season !== null && r.episode !== null)
+    .map((r) => [r.season as number, r.episode as number] as const)
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const runs: string[] = []
+  let start: (typeof pairs)[number] | null = null
+  let prev: (typeof pairs)[number] | null = null
+  const close = (): void => {
+    if (!start || !prev) return
+    runs.push(
+      start[1] === prev[1]
+        ? code(start[0], start[1])
+        : `${code(start[0], start[1])}–${code(prev[0], prev[1])}`
+    )
+  }
+  for (const p of pairs) {
+    if (prev && p[0] === prev[0] && p[1] === prev[1]) continue // two files, one episode
+    if (!(prev && p[0] === prev[0] && p[1] === prev[1] + 1)) {
+      close()
+      start = p
+    }
+    prev = p
+  }
+  close()
+  return runs
+}
+
 /** A title picked from the TMDB search; a name the user typed is kept, otherwise it follows. */
 export function retitle(g: Grouping, w: Work, res: MediaSearchResult, shown: string): Grouping {
   return patchWork(g, w.id, {

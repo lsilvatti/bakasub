@@ -8,7 +8,8 @@ import { cn } from '@renderer/lib/utils'
 import { OutputStep } from '../output-step'
 import type { BatchCtx } from './batch-ctx'
 import { Issues, KindBadge } from './batch-parts'
-import { defaultSettings } from './batch-state'
+import { sourceFormat } from './batch-rows'
+import { defaultSettings, usesLooseSubtitle } from './batch-state'
 import { effectiveSettings, rowsOf, workPreset } from './works'
 import { useSettingsLabels } from './use-settings-labels'
 
@@ -24,14 +25,15 @@ export function BatchOutputStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
   // Preview of the first included file: the rest follow the same rule.
   const first = ctx.rows.find((r) => r.include)
   const lang = o.targetLang ?? defaultLang
-  const track = first?.item.tracks?.find((x) => x.id === first.trackId)
   const preview =
     first && lang
       ? {
           names: translateOutputNames(
             first.item.path,
             lang,
-            video ? (track?.format ?? 'srt') : (first.item.path.split('.').pop() ?? 'srt'),
+            video
+              ? ((first && sourceFormat(first)) ?? 'srt')
+              : (first.item.path.split('.').pop() ?? 'srt'),
             video ? mode : 'subtitle'
           ),
           folder: outputFolder(first.item.path),
@@ -39,6 +41,8 @@ export function BatchOutputStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
         }
       : null
   // Without the "More options" block the name preview ends on its own divider.
+  // Like the single-file wizard: the option exists when the source is a loose subtitle.
+  const loose = usesLooseSubtitle(ctx.flavor, ctx.rows)
   const closedAbove = !!preview && !(video && mode !== 'subtitle')
   return (
     <>
@@ -47,9 +51,11 @@ export function BatchOutputStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
         inPlace={ctx.rows.some((r) => r.include && !isMp4(r.item.path))}
         mode={mode}
         mux={o.mux}
+        includeOriginal={loose ? !!o.includeOriginal : undefined}
         preview={preview}
         onMode={(outputMode) => ctx.setOptions({ outputMode })}
         onMux={(patch) => ctx.setOptions({ mux: { ...o.mux, ...patch } })}
+        onIncludeOriginal={(includeOriginal) => ctx.setOptions({ includeOriginal })}
       />
       <section
         aria-labelledby="batch-review"

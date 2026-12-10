@@ -3,6 +3,7 @@ import type { ModelList, OpenDialogKind } from '../../shared/ipc-contract'
 import type { FreeQuota } from '../llm/free-quota'
 import type { ModelCatalog } from '../llm/model-catalog'
 import { recommendedIds } from '../llm/recommended-models'
+import { discoverLooseSubtitles } from '../media/loose-subtitles'
 import type { MkvToolnix } from '../media/mkvtoolnix-service'
 import {
   MAX_SUBTITLE_BYTES,
@@ -36,11 +37,18 @@ export function mediaOperations(deps: {
 }): AnyOperation[] {
   return [
     defineOperation('media:probe', {
-      input: z.object({ path: z.string().min(1).max(4096) }),
-      handle: async ({ path }) => {
+      input: z.object({
+        path: z.string().min(1).max(4096),
+        targetLang: z.string().min(1).max(64).optional()
+      }),
+      handle: async ({ path, targetLang }, ctx) => {
         const file = await validateInputFile(path, MEDIA_EXTENSIONS)
-        const info = await deps.mkv.probe(file.path)
-        return { ...info, subtitles: [...info.subtitles] }
+        // The listing never fails the probe: an unreadable folder is an empty list (and a log).
+        const [info, looseSubtitles] = await Promise.all([
+          deps.mkv.probe(file.path),
+          discoverLooseSubtitles(file.path, { targetLang, confine: ctx.confinePath })
+        ])
+        return { ...info, subtitles: [...info.subtitles], looseSubtitles }
       }
     }),
     defineOperation('models:free-quota', { handle: () => deps.freeQuota.status() }),

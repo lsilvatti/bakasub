@@ -2,7 +2,7 @@
 
 Some videos have no subtitle track that can be translated: they have none, or only image-based ones. For those, the single-file Translate wizard accepts a subtitle from outside the video, either a file from disk or a download from [OpenSubtitles](https://www.opensubtitles.com/). The same option appears under the track list when the video does have tracks.
 
-Batch mode does not use external subtitles. Items without a usable track are still skipped (`no-subtitle-track` / `no-supported-track`).
+Batch mode uses only loose subtitles from the video's folder (see [Loose subtitles in a batch](#loose-subtitles-in-a-batch)), never a download or a file picked from elsewhere. Items with neither a usable track nor such a file are still skipped (`no-subtitle-track` / `no-supported-track`).
 
 ## How the subtitle reaches the job
 
@@ -36,6 +36,22 @@ The source language is the request's `sourceLang`. Without it, the job uses `sub
 `options.includeSourceSubtitle` adds the external subtitle to the MKV. It is off by default and shows in the Output step as "Also add the original subtitle to the video". It needs an MKV to be written, so `outputMode: 'subtitle'` turns it off. The track goes after the translated one and is never the default. It is tagged with the source language, or `und` and the name `Original` when the language is unknown. `mkvmerge` receives the file as is, like the subtitles of a `mux` job.
 
 The job does not copy the subtitle into its work directory. If the file is moved or deleted before the job runs, the job fails when it tries to read it. The cache cleanup never deletes a file a job can still read (see [Cache cleanup](#cache-cleanup)).
+
+## Choosing the source
+
+One rule picks the source among the embedded text tracks and the loose subtitles of a video: `rankSubtitleSources` / `pickSubtitleSource` in `src/shared/subtitle-source.ts`. The single-file wizard (`pickSource` / `pickTrack` in `lib/tracks.ts`) and the batch plan (`selectTranslationSource` in `batch/track-selection.ts`) both call it, so the same video gets the same source in both.
+
+The first criterion that tells two sources apart decides:
+
+1. **Language.** The position of the language in Settings → Translation → "Translate from" (`en-US` matches `en`). A language that is unknown or not in the list comes after every preferred one.
+2. **Full before forced.**
+3. **Format and content.** ASS/SSA before SRT/VTT, then dialogue before signs and songs (an embedded track named like `sign`, `song`, `karaoke` or `lyric`).
+4. **Tie between embedded and loose.** When language, forced flag and format are the same, **the embedded track wins**. It is the source the release came with and does not depend on a file that may have been downloaded separately. The loose file stays in the list as an alternative.
+5. **Remaining ties**, always the same answer: more events (between embedded tracks only, because a file does not report a count), a file that is not SDH, and finally the lowest track id or the path in alphabetical order.
+
+An earlier BakaSub output is never a source. It is a loose file named `<base>.<target>.<ext>` or with the `.bakasub.` tag, or an embedded track named `<Language> (BakaSub)`. The ranking lists it after every other source, and the automatic pick skips it even when nothing else is left.
+
+A video whose only text sources are loose files is not skipped in a batch: the `pipeline` plan item has `selected: []` and `subtitle: { path, language? }`, which `batches:create` accepts as is. Without any usable source the item keeps `no-subtitle-track` (no tracks at all) or `no-supported-track` (tracks, but only image-based ones or earlier outputs). `BatchPlanRequest.targetLang` is optional and lets the plan recognize the file the app writes for that language as an earlier output.
 
 ## OpenSubtitles (`src/main/subtitle-sources/`)
 
@@ -139,11 +155,27 @@ A job created from an old cached file between the moment `inUse` is read and the
 | `NETWORK`                   | No response, 429 or any other unhandled status, an unexpected response shape, a download link or redirect on another domain, a redirect without `Location`, or more than 3 redirects. |
 | `INVALID_SUBTITLE`          | The downloaded file is empty, too large or does not parse.                                                                                                                            |
 
+## Loose subtitles in a batch
+
+`media:probe` returns `looseSubtitles` next to `subtitles`: the `.srt`, `.ass`, `.ssa` and `.vtt` files in the video's folder whose name starts with the video's name (`LooseSubtitleInfo`: `path`, `format`, `language`, `forced`, `sdh`, `bakasubOutput`). The folder is listed flat and in natural name order. An unreadable folder, or, on the server, one outside the media roots, gives an empty list and a log line; the probe itself does not fail. `targetLang` in the request marks the file the app writes for that language (`<base>.<target>.<ext>`) as `bakasubOutput`, like any `.bakasub.` file: an earlier output is never a source. `media:probe` fills the field. A `pipeline` batch plan lists the same files in `looseSubtitles` of each item, and applies the ranking below.
+
+A `pipeline` batch item takes the same `subtitle: { path, language? }` as `jobs:create`, instead of `trackIds`:
+
+| Item                                     | Result                                                                  |
+| ---------------------------------------- | ----------------------------------------------------------------------- |
+| `{ path, trackIds: [3] }`                | Job with `trackId`, as before.                                          |
+| `{ path, subtitle: { path, language? }}` | Job with `externalSubtitle` in its frozen spec, with no `extract` step. |
+| Both, or `subtitle` in another kind      | `INVALID_INPUT`, and the batch is not created.                          |
+
+A batch is created whole or not at all, and the first bad item (in order) is reported as `INVALID_INPUT` with `item N: subtitle: <reason>`. The subtitle must be in the same folder as its video, compared after resolving the folders, so a loose file that is itself a symlink is accepted. `<reason>` is `relative`, `not-found`, `outside-video-folder`, or one of the file checks of `validateInputFile` (`extension`, `not-a-file`, `too-large`, `unreadable`). On the server, `path-policy` also requires the file to be inside the media roots (`422 INVALID_PATH`, `outside-roots`).
+
+`options.includeSourceSubtitle` applies to every item with a loose subtitle, and only to them: it adds that subtitle to the MKV, as in the single-file wizard, and is ignored when `outputMode` is `subtitle`. Items with `trackIds` ignore it.
+
 ## Known limits
 
 BakaSub does not adjust timing. A result without a hash match may be out of sync with the video, and the UI warns about it (see [Sync warnings](#sync-warnings)). The warnings are in the search dialog and, for the download the user picked, in the cost review: `syncRisk` travels in `jobs:create` (`subtitle.syncRisk`, frozen in the spec, absent for a hash match) and the review shows the same text. A subtitle from disk, the track summary and batch mode show none.
 
-Batch mode does not use external sources.
+OpenSubtitles is not available in batch mode (download quota); a batch item takes a loose subtitle from the video's folder instead.
 
 The automated tests use a fake `fetch`, and nothing in CI talks to the service. If OpenSubtitles changes its API, the app reports `NETWORK` for the unexpected response. The contract the client relies on:
 

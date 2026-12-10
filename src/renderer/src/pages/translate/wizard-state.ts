@@ -1,6 +1,7 @@
 import type {
   JobCreateRequest,
   JobMemoryMode,
+  LooseSubtitleInfo,
   OutputMode,
   SubtitleCleanupOptions,
   SubtitleTrackInfo
@@ -9,6 +10,7 @@ import { noMedia, type MediaChoice } from '@renderer/components/media/media-choi
 import type { ExternalSubtitleValue } from '@renderer/components/media/external-subtitle'
 import { sourceKindOf, type SourceKind } from '@shared/file-types'
 import { activeCleanup } from '@renderer/lib/cleanup'
+import { soleSource } from '@renderer/lib/tracks'
 
 export type WizardStep = 'file' | 'track' | 'preset' | 'output'
 
@@ -93,9 +95,15 @@ export type WizardAction =
   | { type: 'go'; step: WizardStep; defaults?: Defaults }
   /**
    * `defaults`: model/language from Settings, used when the user kept them. `autoTrackId`: from the
-   * file step of a video, the only translatable track: it is chosen and the track step skipped.
+   * file step of a video, the only translatable source (`autoTrackId` an embedded track,
+   * `autoSubtitle` a loose file next to the video): it is chosen and the track step skipped.
    */
-  | { type: 'next'; defaults?: Defaults; autoTrackId?: number | null }
+  | {
+      type: 'next'
+      defaults?: Defaults
+      autoTrackId?: number | null
+      autoSubtitle?: ExternalSubtitle | null
+    }
   | { type: 'back' }
   | { type: 'reset' }
 
@@ -144,12 +152,20 @@ export function wizardReducer(s: WizardState, a: WizardAction): WizardState {
         : s
     case 'next': {
       if (!canContinue(s, a.defaults) || i >= steps.length - 1) return s
-      if (s.step === 'file' && s.file?.kind === 'video' && !s.subtitle && a.autoTrackId != null) {
-        // The track step has nothing to decide: choose the track and open the next step.
+      const auto = a.autoTrackId ?? null
+      const autoLoose = a.autoSubtitle ?? null
+      if (
+        s.step === 'file' &&
+        s.file?.kind === 'video' &&
+        (!s.subtitle || s.subtitle.origin === 'folder') &&
+        (auto !== null || autoLoose !== null)
+      ) {
+        // The track step has nothing to decide: choose the source and open the next step.
         const to = steps.indexOf('preset')
         return {
           ...s,
-          trackId: a.autoTrackId,
+          trackId: autoLoose ? null : auto,
+          subtitle: autoLoose,
           trackAuto: true,
           step: 'preset',
           furthest: Math.max(s.furthest, to),
@@ -277,8 +293,26 @@ function mediaRequest(
 
 export { pickTrack } from '@renderer/lib/tracks'
 
-/** The only translatable track of a video, when the track step has nothing to decide. */
-export function soleTrack(tracks: readonly SubtitleTrackInfo[]): number | null {
-  const ok = tracks.filter((t) => t.format !== null)
-  return ok.length === 1 ? ok[0].id : null
+/**
+ * The only translatable embedded track, when it is also the only source in total (a loose file
+ * next to the video counts as a source). Several sources, or a loose one alone: `null`.
+ */
+export function soleTrack(
+  tracks: readonly SubtitleTrackInfo[],
+  looseSubtitles?: readonly LooseSubtitleInfo[]
+): number | null {
+  const sole = soleSource(tracks, looseSubtitles)
+  return sole?.origin === 'embedded' ? sole.id : null
+}
+
+export { soleSource } from '@renderer/lib/tracks'
+
+/** A loose subtitle next to the video, as the wizard's subtitle choice. */
+export function looseSubtitleValue(file: LooseSubtitleInfo): ExternalSubtitleValue {
+  return {
+    path: file.path,
+    name: file.path.split(/[\\/]/).pop() ?? file.path,
+    origin: 'folder',
+    ...(file.language ? { language: file.language } : {})
+  }
 }

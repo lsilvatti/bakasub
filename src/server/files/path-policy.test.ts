@@ -131,6 +131,19 @@ describe('assertAllowedPaths', () => {
       root: okDir,
       items: [{ video: okMkv, subtitles: [{ path: outSrt, language: 'en' }] }]
     })
+    // Loose subtitle of a `pipeline` item: inside the roots, like the video.
+    await expect(
+      assertAllowedPaths(
+        'batches:create',
+        { kind: 'pipeline', root: okDir, items: [{ path: okMkv, subtitle: { path: okSrt } }] },
+        roots
+      )
+    ).resolves.toBeUndefined()
+    await reject('batches:create', {
+      kind: 'pipeline',
+      root: okDir,
+      items: [{ path: okMkv, subtitle: { path: outSrt } }]
+    })
   })
 
   it('refuses non-existent paths outside the roots with outside-roots', async () => {

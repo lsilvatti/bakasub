@@ -222,7 +222,9 @@ export async function bootServer(o: BootOptions): Promise<RunningServer> {
       log: logger.http,
       context: (body) => ({
         files: selectionPicker(roots, selectionOf(body)),
-        checkPaths: (channel, payload) => assertAllowedPaths(channel, payload, roots, subtitleCache)
+        checkPaths: (channel, payload) =>
+          assertAllowedPaths(channel, payload, roots, subtitleCache),
+        confinePath: (path) => roots.resolve(path)
       }),
       auth: {
         access,

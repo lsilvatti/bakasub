@@ -28,7 +28,8 @@ function setup(
   answer: (req: SubtitleSearchRequest) => Promise<IpcResult<SubtitleSearchResponse>>,
   videoPath = VIDEO,
   videoFps?: number,
-  onPick: (subtitle: unknown) => void = () => undefined
+  onPick: (subtitle: unknown) => void = () => undefined,
+  context?: { title?: string; season?: number | null; episode?: number | null }
 ): ReturnType<typeof vi.fn> {
   const search = vi.fn(answer)
   installFakeApi({
@@ -46,6 +47,7 @@ function setup(
       <I18nextProvider i18n={i18n}>
         <OpenSubtitlesSearch
           videoPath={videoPath}
+          context={context}
           open
           onOpenChange={() => undefined}
           onPick={onPick}
@@ -83,6 +85,23 @@ const field = async (label: string): Promise<HTMLInputElement> =>
   (await screen.findByLabelText(label)) as HTMLInputElement
 const values = async (): Promise<string[]> =>
   Promise.all(['Title', 'Season', 'Episode'].map(async (l) => (await field(l)).value))
+
+describe('library context', () => {
+  it('searches with the title, season and episode the library knows', async () => {
+    const search = setup(found(), '/videos/x.mkv', undefined, undefined, {
+      title: 'Frieren',
+      season: 1,
+      episode: 5
+    })
+    await waitFor(() => expect(search).toHaveBeenCalled())
+    expect(search.mock.calls[0][0]).toMatchObject({
+      videoPath: '/videos/x.mkv',
+      query: 'Frieren',
+      season: 1,
+      episode: 5
+    })
+  })
+})
 
 afterEach(() => {
   cleanup()

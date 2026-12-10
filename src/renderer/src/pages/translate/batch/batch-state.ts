@@ -18,7 +18,9 @@ import { NOTES_MAX } from '../wizard-state'
 import {
   BLOCKING,
   majorityTrack,
+  mergeEdit,
   rowProblem,
+  sourceFormat,
   type BatchRow,
   type LibraryBatchSeed,
   type RowEdit,
@@ -51,6 +53,8 @@ export interface BatchOptions extends WorkSettings {
   /** `null` = the last choice remembered in Settings, else `mux`. Videos only. */
   outputMode: OutputMode | null
   mux: { setDefault: boolean; keepOriginalSubtitles: boolean }
+  /** Also add the source subtitle to the MKV, for the items translated from a loose file. */
+  includeOriginal: boolean
   /** `skip` = "Ignore the cache" for every job of the batch. */
   memory: JobMemoryMode
   /** `null` = the last choice remembered in Settings. One choice for every job of the batch. */
@@ -86,6 +90,7 @@ export const initialBatchWizard: BatchWizardState = {
     notes: '',
     outputMode: null,
     mux: { setDefault: true, keepOriginalSubtitles: true },
+    includeOriginal: false,
     memory: 'use',
     cleanup: null
   },
@@ -114,7 +119,7 @@ export function batchWizardReducer(s: BatchWizardState, a: BatchWizardAction): B
         : { ...s, flavor: a.flavor, edits: {}, grouping: null, furthest: 0 }
     case 'edit': {
       const edits = { ...s.edits }
-      for (const [path, e] of Object.entries(a.edits)) edits[path] = { ...edits[path], ...e }
+      for (const [path, e] of Object.entries(a.edits)) edits[path] = mergeEdit(edits[path], e)
       return { ...s, edits }
     }
     case 'grouping':
@@ -142,22 +147,25 @@ export const defaultSettings = (o: BatchOptions): WorkSettings => ({
   notes: o.notes
 })
 
-/** Problem of every row, with its work's majority track and media kind. */
+/**
+ * Problem of every row, with its work's majority source and media kind. Embedded tracks are
+ * compared with embedded tracks and loose subtitles with loose ones: a season that mixes both
+ * (some episodes from the release, some from a `.srt`) is expected, not "different".
+ */
 export function rowProblems(g: Grouping, rows: readonly BatchRow[]): (RowProblem | null)[] {
   const majority = new Map<string, string | undefined>()
-  for (const w of g.works)
-    majority.set(
-      w.id,
-      majorityTrack(
-        rowsOf(g, rows, w.id)
-          .map((i) => rows[i])
-          .filter((r) => r.include)
-      )
-    )
+  const key = (workId: string, loose: boolean): string => `${workId}:${loose ? 'loose' : 'track'}`
+  for (const w of g.works) {
+    const included = rowsOf(g, rows, w.id)
+      .map((i) => rows[i])
+      .filter((r) => r.include)
+    majority.set(key(w.id, false), majorityTrack(included.filter((r) => !r.subtitle)))
+    majority.set(key(w.id, true), majorityTrack(included.filter((r) => r.subtitle)))
+  }
   return rows.map((r) => {
     const w = workOf(g, r)
     return rowProblem(r, {
-      majority: w ? majority.get(w.id) : undefined,
+      majority: w ? majority.get(key(w.id, !!r.subtitle)) : undefined,
       series: w?.ref?.kind === 'series'
     })
   })
@@ -225,11 +233,7 @@ export const batchCleanupSupport = (kind: BatchKind, rows: readonly BatchRow[]):
   cleanupSupport(
     rows
       .filter((r) => r.include)
-      .map((r) =>
-        kind === 'pipeline'
-          ? r.item.tracks?.find((t) => t.id === r.trackId)?.format
-          : formatOfPath(r.item.path)
-      )
+      .map((r) => (kind === 'pipeline' ? sourceFormat(r) : formatOfPath(r.item.path)))
   )
 
 const trimmed = (notes: string): string | undefined => notes.trim() || undefined
@@ -276,7 +280,13 @@ export function buildBatchRequest(
           : {}
       return {
         path: r.item.path,
-        ...(plan.kind === 'pipeline' && r.trackId !== null ? { trackIds: [r.trackId] } : {}),
+        ...(plan.kind === 'pipeline'
+          ? r.subtitle
+            ? { subtitle: r.subtitle }
+            : r.trackId !== null
+              ? { trackIds: [r.trackId] }
+              : {}
+          : {}),
         group: index.get(w.id)!,
         ...episode
       }
@@ -285,19 +295,35 @@ export function buildBatchRequest(
     ...(o.model ? { model: o.model } : {}),
     ...(o.targetLang ? { targetLang: o.targetLang } : {}),
     ...(notes ? { notes } : {}),
-    ...writeOptions(plan.kind, o, defaultMode),
+    ...writeOptions(plan.kind, o, defaultMode, usesLooseSubtitle(plan.kind, included)),
     ...(o.memory === 'skip' ? { memory: 'skip' as const } : {}),
     ...(cleanup ? { cleanup } : {})
   }
 }
 
-/** `options` of the request: the output mode and mux options (videos only). */
+/** Some included video is translated from a loose subtitle file (so "add the original" applies). */
+export const usesLooseSubtitle = (kind: BatchKind, rows: readonly BatchRow[]): boolean =>
+  kind === 'pipeline' && rows.some((r) => r.include && r.subtitle !== null)
+
+/**
+ * `options` of the request: the output mode and mux options (videos only). "Add the original"
+ * goes only when an item has a loose source and the video is written; the Main ignores it for
+ * items translated from an embedded track.
+ */
 function writeOptions(
   kind: BatchKind,
   o: BatchOptions,
-  defaultMode: OutputMode
+  defaultMode: OutputMode,
+  loose: boolean
 ): Pick<BatchCreateRequest, 'options'> {
   if (kind !== 'pipeline') return {}
   const outputMode = o.outputMode ?? defaultMode
-  return { options: { outputMode, ...(outputMode === 'subtitle' ? {} : { ...o.mux }) } }
+  if (outputMode === 'subtitle') return { options: { outputMode } }
+  return {
+    options: {
+      outputMode,
+      ...o.mux,
+      ...(loose && o.includeOriginal ? { includeSourceSubtitle: true } : {})
+    }
+  }
 }

@@ -554,7 +554,8 @@ describe('Translate several files', () => {
 
       await screen.findByRole('heading', { name: 'Output' })
       expect(screen.queryByRole('checkbox', { name: /confirmation/ })).toBeNull()
-      expect(screen.queryByRole('button', { name: /^Titles/ })).toBeNull()
+      // The Titles step is skipped, but its summary row stays.
+      expect(screen.getByRole('button', { name: /^Titles: The Show · 2 episodes/ })).toBeTruthy()
       await userEvent.click(screen.getByRole('button', { name: 'Translate 2 files' }))
       expect(create).toHaveBeenCalledWith({
         kind: 'pipeline',
@@ -573,6 +574,160 @@ describe('Translate several files', () => {
         notes: 'Hi',
         options: { outputMode: 'mux', setDefault: true, keepOriginalSubtitles: true }
       })
+    })
+  })
+
+  describe('one recognized title, before the cost review', () => {
+    const item = (n: number): BatchPlan['items'][number] => ({
+      path: `/anime/Show - ${String(n).padStart(2, '0')}.mkv`,
+      relPath: `Show - ${String(n).padStart(2, '0')}.mkv`,
+      tracks: [track(2, 'Full')],
+      selected: [2]
+    })
+    const toPreset = async (p: BatchPlan): Promise<void> => {
+      setup(p)
+      await userEvent.click(await screen.findByRole('button', { name: 'Select several files' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Choose a folder' }))
+      await screen.findByText(`${p.items.length} ready`)
+      await next()
+      await screen.findByRole('heading', { name: 'Check the subtitle tracks' })
+      await next()
+      await screen.findByRole('heading', { name: 'How to translate' })
+    }
+
+    it('shows the title and a range of episodes, in the data font', async () => {
+      await toPreset({ ...plan, items: [item(1), item(2)] })
+      const eps = screen.getByTestId('single-episodes')
+      expect(eps.textContent).toBe('S01E01–S01E02')
+      expect(eps.className).toContain('data')
+      expect(screen.getByText('The Show', { selector: 'p' })).toBeTruthy()
+      // The summary keeps its Titles row: title and number of episodes.
+      expect(
+        screen.getByRole('button', { name: /^Titles: The Show · 2 episodes\. Edit Titles/ })
+      ).toBeTruthy()
+    })
+
+    it('lists non-contiguous episodes compactly', async () => {
+      await toPreset({ ...plan, items: [item(1), item(2), item(4)] })
+      expect(screen.getByTestId('single-episodes').textContent).toBe('S01E01–S01E02, S01E04')
+      expect(screen.getByRole('button', { name: /^Titles: The Show · 3 episodes/ })).toBeTruthy()
+    })
+
+    it('goes back to Titles from the link and keeps the choices', async () => {
+      await toPreset({ ...plan, items: [item(1), item(2)] })
+      await userEvent.type(screen.getByLabelText('Notes for the AI (optional)'), 'Hi')
+      await userEvent.click(screen.getByRole('button', { name: 'Change title or episodes' }))
+      expect(await screen.findByRole('heading', { name: 'Check the titles' })).toBeTruthy()
+      await next()
+      await screen.findByRole('heading', { name: 'How to translate' })
+      expect(
+        (screen.getByLabelText('Notes for the AI (optional)') as HTMLTextAreaElement).value
+      ).toBe('Hi')
+    })
+  })
+
+  describe('loose subtitles as the source', () => {
+    const vobsub: SubtitleTrackInfo = {
+      ...track(2, 'DVD'),
+      format: null,
+      unsupported: 'image-based'
+    }
+    const srt = (n: number): NonNullable<BatchPlan['items'][number]['looseSubtitles']>[number] => ({
+      path: `/anime/Show - 0${n}.en.srt`,
+      format: 'srt',
+      language: 'en',
+      forced: false,
+      sdh: false,
+      bakasubOutput: false
+    })
+    const ep = (n: number): BatchPlan['items'][number] => ({
+      path: `/anime/Show - 0${n}.mkv`,
+      relPath: `Show - 0${n}.mkv`,
+      tracks: [track(2, 'Full')],
+      selected: [2]
+    })
+    const withSrt = (n: number): BatchPlan['items'][number] => ({
+      path: `/anime/Show - 0${n}.mkv`,
+      relPath: `Show - 0${n}.mkv`,
+      tracks: [vobsub],
+      selected: [],
+      subtitle: { path: `/anime/Show - 0${n}.en.srt`, language: 'en' },
+      looseSubtitles: [srt(n)]
+    })
+    const bare: BatchPlan['items'][number] = {
+      path: '/anime/Show - 05.mkv',
+      relPath: 'Show - 05.mkv',
+      tracks: [vobsub],
+      selected: [],
+      skipped: 'no-supported-track'
+    }
+    const season: BatchPlan = { ...plan, items: [ep(1), ep(2), withSrt(3), withSrt(4), bare] }
+
+    it('one batch with every episode; the loose ones are marked and can add the original', async () => {
+      const { create } = setup(season)
+      await userEvent.click(await screen.findByRole('button', { name: 'Select several files' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Choose a folder' }))
+      await screen.findByText('4 ready')
+      await next()
+      await screen.findByRole('heading', { name: 'Check the subtitle tracks' })
+
+      // The episode without a text source stays out, saying how to get one.
+      expect(screen.getByText(/Translate each one on its own to search OpenSubtitles/)).toBeTruthy()
+      await userEvent.click(screen.getByText(/1 left out/))
+      expect(screen.getByText('Only image subtitles (PGS, VobSub)')).toBeTruthy()
+
+      // The whole-title choice lists the embedded track and the loose subtitle.
+      await userEvent.click(screen.getByRole('button', { name: /The Show/ }))
+      await userEvent.click(screen.getByRole('combobox', { name: /Track for the whole title/ }))
+      expect(await screen.findByRole('option', { name: /Full.*\(2\/4\)/ })).toBeTruthy()
+      expect(
+        screen.getByRole('option', { name: /Loose subtitle · English · SRT \(2\/4\)/ })
+      ).toBeTruthy()
+      await userEvent.keyboard('{Escape}')
+
+      await next()
+      await screen.findByRole('heading', { name: 'How to translate' })
+      await next()
+      await screen.findByRole('heading', { name: 'Output' })
+      await userEvent.click(screen.getByRole('button', { name: /More options/ }))
+      await userEvent.click(
+        screen.getByRole('checkbox', { name: 'Also add the original subtitle to the video' })
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'Translate 4 files' }))
+      const req = create.mock.calls[0][0] as BatchCreateRequest
+      expect(req.groups).toHaveLength(1)
+      expect(req.items).toEqual([
+        { path: '/anime/Show - 01.mkv', trackIds: [2], group: 0, season: 1, episode: 1 },
+        { path: '/anime/Show - 02.mkv', trackIds: [2], group: 0, season: 1, episode: 2 },
+        {
+          path: '/anime/Show - 03.mkv',
+          subtitle: { path: '/anime/Show - 03.en.srt', language: 'en' },
+          group: 0,
+          season: 1,
+          episode: 3
+        },
+        {
+          path: '/anime/Show - 04.mkv',
+          subtitle: { path: '/anime/Show - 04.en.srt', language: 'en' },
+          group: 0,
+          season: 1,
+          episode: 4
+        }
+      ])
+      expect(req.options).toMatchObject({ outputMode: 'mux', includeSourceSubtitle: true })
+    })
+
+    it('without a loose source, the Output step has no "add the original" option', async () => {
+      setup({ ...plan, items: [ep(1), ep(2)] })
+      await userEvent.click(await screen.findByRole('button', { name: 'Select several files' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Choose a folder' }))
+      await screen.findByText('2 ready')
+      for (const h of ['Check the subtitle tracks', 'How to translate', 'Output']) {
+        await next()
+        await screen.findByRole('heading', { name: h })
+      }
+      await userEvent.click(screen.getByRole('button', { name: /More options/ }))
+      expect(screen.queryByRole('checkbox', { name: /original subtitle to the video/ })).toBeNull()
     })
   })
 

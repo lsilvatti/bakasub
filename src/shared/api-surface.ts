@@ -86,7 +86,7 @@ export function createApiSurface(invoke: Invoke, host: ApiHostParts): BakaSubApi
       freeQuota: () => invoke('models:free-quota')
     },
     media: {
-      probe: (path) => invoke('media:probe', { path }),
+      probe: (path, targetLang) => invoke('media:probe', { path, targetLang }),
       identify: (name) => invoke('media:identify', { name }),
       search: (query) => invoke('media:search', { query }),
       lookup: (ref, episode) => invoke('media:lookup', { ref, ...episode }),

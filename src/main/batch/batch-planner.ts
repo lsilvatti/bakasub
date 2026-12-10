@@ -11,7 +11,12 @@ import { MEDIA_EXTENSIONS, SUBTITLE_EXTENSIONS } from '../media/path-guard'
 import { mapPool } from './pool'
 import { pairMux } from './mux-pairing'
 import { collectFiles, scanFolder, type ScannedFile } from './scan-files'
-import { selectExtractTracks, selectTranslationTrack } from './track-selection'
+import {
+  discoverLooseSubtitles,
+  type DiscoverLooseSubtitlesOptions,
+  type LooseSubtitleCandidate
+} from '../media/loose-subtitles'
+import { selectExtractTracks, selectTranslationSource } from './track-selection'
 
 /** `mkvmerge -J` é leve: alguns em paralelo, sem saturar o disco. */
 const PROBE_CONCURRENCY = 4
@@ -58,7 +63,16 @@ export async function planMuxBatch(req: BatchMuxPlanRequest): Promise<BatchMuxPl
  */
 export async function planBatch(
   req: BatchPlanRequest,
-  deps: { mkv: Pick<MkvToolnix, 'probe'>; preferredSourceLangs: () => Promise<string[]> }
+  deps: {
+    mkv: Pick<MkvToolnix, 'probe'>
+    preferredSourceLangs: () => Promise<string[]>
+    /** Legendas soltas ao lado do vídeo (`pipeline`). Padrão: `discoverLooseSubtitles`. */
+    looseSubtitles?: (
+      videoPath: string,
+      opts: DiscoverLooseSubtitlesOptions
+    ) => Promise<LooseSubtitleCandidate[]>
+  },
+  opts: { confine?: (path: string) => Promise<string> } = {}
 ): Promise<BatchPlan> {
   const extensions = req.kind === 'translate' ? SUBTITLE_EXTENSIONS : MEDIA_EXTENSIONS
   const { files, rejected, truncated, root } = await enumerate(req.source, extensions)
@@ -73,6 +87,7 @@ export async function planBatch(
   }
 
   const prefs = await deps.preferredSourceLangs()
+  const discover = deps.looseSubtitles ?? discoverLooseSubtitles
   const items = await mapPool(files, PROBE_CONCURRENCY, async (f): Promise<BatchPlanItem> => {
     const base = { path: f.path, relPath: f.relPath }
     let info
@@ -87,10 +102,32 @@ export async function planBatch(
       }
     }
     const tracks = [...info.subtitles]
-    const pick =
-      req.kind === 'extract' ? selectExtractTracks(tracks) : selectTranslationTrack(tracks, prefs)
-    if ('reason' in pick) return { ...base, tracks, selected: [], skipped: pick.reason }
-    return { ...base, tracks, selected: 'trackIds' in pick ? pick.trackIds : [pick.trackId] }
+    if (req.kind === 'extract') {
+      const pick = selectExtractTracks(tracks)
+      if ('reason' in pick) return { ...base, tracks, selected: [], skipped: pick.reason }
+      return { ...base, tracks, selected: pick.trackIds }
+    }
+
+    // A listagem nunca derruba o plano: pasta ilegível = nenhuma solta (o módulo já registra).
+    const loose = await discover(f.path, {
+      targetLang: req.targetLang,
+      confine: opts.confine
+    }).catch(() => [])
+    const withLoose = loose.length ? { looseSubtitles: loose } : {}
+    const pick = selectTranslationSource(tracks, loose, prefs)
+    if ('reason' in pick)
+      return { ...base, tracks, ...withLoose, selected: [], skipped: pick.reason }
+    if (pick.origin === 'loose') {
+      const chosen = loose.find((l) => l.path === pick.path)
+      return {
+        ...base,
+        tracks,
+        ...withLoose,
+        selected: [],
+        subtitle: { path: pick.path, ...(chosen?.language ? { language: chosen.language } : {}) }
+      }
+    }
+    return { ...base, tracks, ...withLoose, selected: [pick.id] }
   })
   return { kind: req.kind, root, items, rejected, truncated }
 }

@@ -3,15 +3,17 @@ import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
 import { CleanupLine } from '@renderer/components/output/cleanup-line'
 import { Checkbox } from '@renderer/components/ui/checkbox'
+import { useMediaLookup } from '@renderer/data/media'
 import { useOutputPrefs } from '@renderer/data/output-prefs'
 import { PresetPicker, PresetStep } from '../preset-step'
 import { suggestionHint } from '../suggestion-hint'
 import type { BatchCtx } from './batch-ctx'
 import { Collapsible, KindBadge } from './batch-parts'
-import { batchCleanupSupport, defaultSettings } from './batch-state'
+import { batchCleanupSupport, defaultSettings, type BatchStep } from './batch-state'
 import { useSettingsLabels } from './use-settings-labels'
 import {
   effectiveSettings,
+  episodeRuns,
   patchWork,
   rowsOf,
   workPreset,
@@ -24,10 +26,16 @@ import {
  * from TMDB: Japanese animation → Anime, movie → Movie…), its media, and optionally its own
  * model, language and notes. There is no batch-wide preset: one style rarely fits every work.
  */
-export function SettingsStep({ ctx }: { ctx: BatchCtx }): React.JSX.Element {
+export function SettingsStep({
+  ctx,
+  onGo
+}: {
+  ctx: BatchCtx
+  onGo: (step: BatchStep) => void
+}): React.JSX.Element {
   const { t } = useTranslation()
   const prefs = useOutputPrefs()
-  if (ctx.single) return <SingleWorkSettings ctx={ctx} work={ctx.single} />
+  if (ctx.single) return <SingleWorkSettings ctx={ctx} work={ctx.single} onGo={onGo} />
   return (
     <>
       <p className="-mt-2 text-sm text-muted-foreground">{t('batch.preset.body')}</p>
@@ -149,7 +157,15 @@ function WorkSettingsCard({ ctx, work: w }: { ctx: BatchCtx; work: Work }): Reac
 }
 
 /** One title: the same form as a single file (preset, model, language, notes, cleanup). */
-function SingleWorkSettings({ ctx, work: w }: { ctx: BatchCtx; work: Work }): React.JSX.Element {
+function SingleWorkSettings({
+  ctx,
+  work: w,
+  onGo
+}: {
+  ctx: BatchCtx
+  work: Work
+  onGo: (step: BatchStep) => void
+}): React.JSX.Element {
   const { t } = useTranslation()
   const label = useSettingsLabels()
   const prefs = useOutputPrefs()
@@ -165,6 +181,7 @@ function SingleWorkSettings({ ctx, work: w }: { ctx: BatchCtx; work: Work }): Re
     )
   return (
     <>
+      <WorkAndEpisodes ctx={ctx} work={w} onChange={() => onGo('works')} />
       <PresetStep
         value={{ ...s, presetId }}
         onChange={({ presetId: id, ...rest }) => {
@@ -199,5 +216,39 @@ function SingleWorkSettings({ ctx, work: w }: { ctx: BatchCtx; work: Work }): Re
         {t('batch.preset.includeMedia')}
       </label>
     </>
+  )
+}
+
+/**
+ * What the batch will translate, since the Titles step was skipped: the recognized title and its
+ * episodes, with a way back to that step (the choices made there are kept).
+ */
+function WorkAndEpisodes({
+  ctx,
+  work: w,
+  onChange
+}: {
+  ctx: BatchCtx
+  work: Work
+  onChange: () => void
+}): React.JSX.Element {
+  const { t } = useTranslation()
+  const details = useMediaLookup(w.ref, null).data?.details
+  const runs =
+    w.ref?.kind === 'series'
+      ? episodeRuns(rowsOf(ctx.grouping, ctx.rows, w.id).map((i) => ctx.rows[i]))
+      : []
+  return (
+    <div className="grid gap-1 border-b pb-3">
+      <p className="min-w-0 text-sm font-medium break-words">{details?.title ?? w.name}</p>
+      {runs.length ? (
+        <p className="data text-xs text-muted-foreground" data-testid="single-episodes">
+          {runs.join(', ')}
+        </p>
+      ) : null}
+      <Button variant="link" size="inline" className="justify-self-start" onClick={onChange}>
+        {t('batch.files.changeWork')}
+      </Button>
+    </div>
   )
 }

@@ -272,6 +272,8 @@ export const common = {
       events_other: '{{count, number}} lines',
       default: 'Default',
       forced: 'Forced',
+      sdh: 'Hearing impaired',
+      origin: { embedded: 'In the video', folder: 'File in folder' },
       imageBased: 'Image subtitles are not supported',
       noParser: 'Format not supported',
       unknownLang: 'Unknown language'
@@ -283,7 +285,7 @@ export const common = {
       file: 'Choose a subtitle file',
       search: 'Search OpenSubtitles',
       remove: 'Remove this subtitle',
-      origin: { file: 'Your file', opensubtitles: 'OpenSubtitles' }
+      origin: { file: 'Your file', opensubtitles: 'OpenSubtitles', folder: 'File in folder' }
     },
     preset: {
       heading: 'How to translate',
@@ -408,6 +410,7 @@ export const common = {
       identifying: 'Recognizing the titles on TMDB…',
       oneWork: '1 title recognized:',
       change: 'Change',
+      changeWork: 'Change title or episodes',
       none: 'No video (.mkv, .mp4) or subtitle file was found.',
       truncated: 'More than 2,000 files. Only the first ones are listed.',
       reason: {
@@ -456,17 +459,24 @@ export const common = {
       out_one: '{{count, number}} left out',
       out_other: '{{count, number}} left out',
       byYou: 'Left out by you',
-      previousOutput: 'Looks like an earlier translation (the source is in the batch)'
+      previousOutput: 'Looks like an earlier translation (the source is in the batch)',
+      noSourceHint:
+        'Videos with no text subtitle and no subtitle file next to them are left out. Translate each one on its own to search OpenSubtitles or pick a file.'
     },
     tracks: {
       heading: 'Check the subtitle tracks',
-      body: 'Picked from your “Translate from” languages. Change the track for a whole title or a single file.',
+      body: 'Picked from your “Translate from” languages, among the video’s tracks and the subtitle files next to it. Change the track for a whole title or a single file.',
       workTrack: 'Track for the whole title',
       pick: 'Pick a track',
       different_one: '{{count, number}} different',
       different_other: '{{count, number}} different',
       noLanguage: 'No language',
-      image: 'image'
+      image: 'image',
+      loose: 'Loose subtitle',
+      forced: 'forced',
+      sdh: 'SDH',
+      inVideo: 'In the video',
+      nextToVideo: 'Next to the video'
     },
     works: {
       heading: 'Check the titles',
@@ -513,6 +523,8 @@ export const common = {
       tracks: 'Tracks',
       tracksValue: 'Per title, from “Translate from”',
       works: 'Titles',
+      worksOne_one: '{{name}} · {{count, number}} episode',
+      worksOne_other: '{{name}} · {{count, number}} episodes',
       preset: 'Preset',
       customized_one: '{{preset}} · {{count, number}} title customized',
       customized_other: '{{preset}} · {{count, number}} titles customized',

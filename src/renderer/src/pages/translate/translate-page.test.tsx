@@ -14,6 +14,7 @@ import type {
   PublicSettings,
   SubtitleSearchRequest,
   StartPreview,
+  LooseSubtitleInfo,
   SubtitleTrackInfo
 } from '@shared/ipc-contract'
 import { App } from '@renderer/app/app'
@@ -150,7 +151,8 @@ function setup(
   path: string,
   tracks?: SubtitleTrackInfo[],
   media?: typeof animeMedia,
-  saved: Partial<PublicSettings> = {}
+  saved: Partial<PublicSettings> = {},
+  looseSubtitles?: LooseSubtitleInfo[]
 ): {
   fake: FakeApi
   create: ReturnType<typeof vi.fn>
@@ -294,6 +296,7 @@ function setup(
       probe: () =>
         ok({
           attachments: 2,
+          ...(looseSubtitles ? { looseSubtitles } : {}),
           subtitles: tracks ?? [
             {
               id: 1,
@@ -481,10 +484,7 @@ describe('Translate a file', () => {
     await openSingle()
     await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
     await next()
-    await userEvent.type(
-      await screen.findByLabelText('Notes for the AI (optional)'),
-      'Elf mage'
-    )
+    await userEvent.type(await screen.findByLabelText('Notes for the AI (optional)'), 'Elf mage')
     await next()
     await userEvent.click(await screen.findByRole('button', { name: 'Estimate cost' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Back to adjust' }))
@@ -983,5 +983,114 @@ describe('a video with no subtitle to translate', () => {
     expect(screen.queryByRole('radio', { checked: true })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Remove this subtitle' }))
     expect(await screen.findByRole('radio', { checked: true })).toBeTruthy()
+  })
+})
+
+describe('loose subtitles on the track step', () => {
+  const vobsub: SubtitleTrackInfo = {
+    id: 1,
+    codecId: 'S_VOBSUB',
+    format: null,
+    unsupported: 'image-based',
+    language: 'en',
+    default: true,
+    forced: false
+  }
+  const srtTrack: SubtitleTrackInfo = {
+    id: 2,
+    codecId: 'S_TEXT/UTF8',
+    format: 'srt',
+    language: 'en',
+    default: false,
+    forced: false
+  }
+  const file = (over: Partial<LooseSubtitleInfo> = {}): LooseSubtitleInfo => ({
+    path: '/v/ep01.en.srt',
+    format: 'srt',
+    language: 'en',
+    forced: false,
+    sdh: false,
+    bakasubOutput: false,
+    ...over
+  })
+  const toStep = async (): Promise<void> => {
+    await openSingle()
+    await userEvent.click(await screen.findByRole('button', { name: 'Browse files' }))
+    await next()
+  }
+
+  it('only VobSub + one loose file: it is chosen, the flow goes on and the job carries it', async () => {
+    const { create } = setup('/v/ep01.mkv', [vobsub], undefined, {}, [file()])
+    await toStep()
+    // One source in total: the step is skipped and the file shows in the summary.
+    await screen.findByRole('heading', { name: 'How to translate' })
+    const row = within(summary()).getByRole('button', { name: /^Track:/ })
+    expect(row.textContent).toContain('ep01.en.srt · File in folder')
+    expect(within(row).getByText('Change')).toBeTruthy()
+
+    await next()
+    await userEvent.click(await screen.findByRole('button', { name: /More options/ }))
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: 'Also add the original subtitle to the video' })
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Estimate cost' }))
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'pipeline',
+        subtitle: { path: '/v/ep01.en.srt', language: 'en' },
+        options: expect.objectContaining({ includeSourceSubtitle: true })
+      })
+    )
+  })
+
+  it('one track + one loose file: the step opens, lists both with their origin and picks the loose file', async () => {
+    const { create } = setup('/v/ep01.mkv', [srtTrack], undefined, {}, [
+      file({ path: '/v/ep01.pt-BR.forced.srt', language: 'pt-BR', forced: true, sdh: true })
+    ])
+    await toStep()
+    const radios = within(await screen.findByRole('radiogroup')).getAllByRole('radio')
+    expect(radios).toHaveLength(2)
+    expect(within(radios[0]).getByText('In the video')).toBeTruthy()
+    // Language, origin, format and flags, as text.
+    expect(within(radios[1]).getByText('File in folder')).toBeTruthy()
+    expect(within(radios[1]).getByText('Brazilian Portuguese')).toBeTruthy()
+    expect(within(radios[1]).getByText('srt')).toBeTruthy()
+    expect(within(radios[1]).getByText('Forced')).toBeTruthy()
+    expect(within(radios[1]).getByText('Hearing impaired')).toBeTruthy()
+    // The embedded track wins the ranking tie; the loose file is an alternative.
+    expect(radios[0].getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Choose a subtitle file' })).toBeTruthy()
+
+    await userEvent.click(radios[1])
+    expect(radios[0].getAttribute('aria-checked')).toBe('false')
+    expect(radios[1].getAttribute('aria-checked')).toBe('true')
+    await next()
+    await next()
+    await userEvent.click(await screen.findByRole('button', { name: 'Estimate cost' }))
+    const req = create.mock.calls[0][0] as JobCreateRequest
+    expect(req).toMatchObject({
+      kind: 'pipeline',
+      subtitle: { path: '/v/ep01.pt-BR.forced.srt', language: 'pt-BR' }
+    })
+    expect(req).not.toHaveProperty('trackId')
+  })
+
+  it('two loose files and no track: the step opens', async () => {
+    setup('/v/ep01.mkv', [vobsub], undefined, {}, [
+      file(),
+      file({ path: '/v/ep01.es.srt', language: 'es' })
+    ])
+    await toStep()
+    expect(await screen.findByRole('heading', { name: 'Pick the subtitle track' })).toBeTruthy()
+    expect(within(await screen.findByRole('radiogroup')).getAllByRole('radio')).toHaveLength(3)
+  })
+
+  it('one track and no loose file: the step is skipped, as before; an earlier output is not a source', async () => {
+    setup('/v/ep01.mkv', [srtTrack], undefined, {}, [file({ bakasubOutput: true })])
+    await toStep()
+    await screen.findByRole('heading', { name: 'How to translate' })
+    expect(within(summary()).getByRole('button', { name: /^Track:/ }).textContent).toContain(
+      'English · SRT'
+    )
   })
 })

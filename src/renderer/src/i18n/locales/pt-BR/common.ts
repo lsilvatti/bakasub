@@ -276,6 +276,8 @@ export const common: LocaleShape<typeof en> = {
       events_other: '{{count, number}} falas',
       default: 'Padrão',
       forced: 'Forçada',
+      sdh: 'Para surdos',
+      origin: { embedded: 'No vídeo', folder: 'Arquivo na pasta' },
       imageBased: 'Legendas em imagem não são aceitas',
       noParser: 'Formato não aceito',
       unknownLang: 'Idioma desconhecido'
@@ -287,7 +289,7 @@ export const common: LocaleShape<typeof en> = {
       file: 'Escolher arquivo de legenda',
       search: 'Buscar no OpenSubtitles',
       remove: 'Remover esta legenda',
-      origin: { file: 'Seu arquivo', opensubtitles: 'OpenSubtitles' }
+      origin: { file: 'Seu arquivo', opensubtitles: 'OpenSubtitles', folder: 'Arquivo na pasta' }
     },
     preset: {
       heading: 'Como traduzir',
@@ -411,6 +413,7 @@ export const common: LocaleShape<typeof en> = {
       reading: 'Lendo os arquivos…',
       oneWork: '1 obra reconhecida:',
       change: 'Trocar',
+      changeWork: 'Alterar obra ou episódios',
       identifying: 'Reconhecendo as obras no TMDB…',
       none: 'Nenhum vídeo (.mkv, .mp4) ou legenda foi encontrado.',
       truncated: 'Há mais de 2.000 arquivos, e só os primeiros foram listados.',
@@ -460,17 +463,24 @@ export const common: LocaleShape<typeof en> = {
       out_one: '{{count, number}} fica de fora',
       out_other: '{{count, number}} ficam de fora',
       byYou: 'Deixado de fora por você',
-      previousOutput: 'Parece uma tradução anterior (o original está no lote)'
+      previousOutput: 'Parece uma tradução anterior (o original está no lote)',
+      noSourceHint:
+        'Vídeos sem legenda de texto e sem arquivo de legenda ao lado ficam de fora. Traduza cada um sozinho para buscar no OpenSubtitles ou escolher um arquivo.'
     },
     tracks: {
       heading: 'Confira as faixas de legenda',
-      body: 'Escolhidas pelos idiomas de “Traduzir de”. Troque a faixa de uma obra inteira ou de um arquivo só.',
+      body: 'Escolhidas pelos idiomas de “Traduzir de”, entre as faixas do vídeo e os arquivos de legenda ao lado dele. Troque a faixa de uma obra inteira ou de um arquivo só.',
       workTrack: 'Faixa da obra inteira',
       pick: 'Escolha a faixa',
       different_one: '{{count, number}} diferente',
       different_other: '{{count, number}} diferentes',
       noLanguage: 'Sem idioma',
-      image: 'imagem'
+      image: 'imagem',
+      loose: 'Legenda solta',
+      forced: 'forçada',
+      sdh: 'SDH',
+      inVideo: 'No vídeo',
+      nextToVideo: 'Ao lado do vídeo'
     },
     works: {
       heading: 'Confira as obras',
@@ -517,6 +527,8 @@ export const common: LocaleShape<typeof en> = {
       tracks: 'Faixas',
       tracksValue: 'Por obra, por “Traduzir de”',
       works: 'Obras',
+      worksOne_one: '{{name}} · {{count, number}} episódio',
+      worksOne_other: '{{name}} · {{count, number}} episódios',
       preset: 'Preset',
       customized_one: '{{preset}} · {{count, number}} obra personalizada',
       customized_other: '{{preset}} · {{count, number}} obras personalizadas',

@@ -8,9 +8,7 @@ import {
   createDirScanner,
   DIR_CACHE_MAX_ENTRIES,
   isCoveredBySubtitles,
-  matchesTargetLanguage,
-  normalizeSubtitleLangToken,
-  parseLooseSubtitleFilename
+  matchesTargetLanguage
 } from './arr-subtitles'
 
 const tempDirs: string[] = []
@@ -19,100 +17,6 @@ afterEach(() => {
   while (tempDirs.length > 0) {
     rmSync(tempDirs.pop()!, { recursive: true, force: true })
   }
-})
-
-describe('normalizeSubtitleLangToken', () => {
-  it('normalizes ISO 639-1, ISO 639-2, pob and regional tags', () => {
-    expect(normalizeSubtitleLangToken('pt-BR')).toBe('pt-BR')
-    expect(normalizeSubtitleLangToken('pt_br')).toBe('pt-BR')
-    expect(normalizeSubtitleLangToken('pob')).toBe('pt-BR')
-    expect(normalizeSubtitleLangToken('por')).toBe('pt')
-    expect(normalizeSubtitleLangToken('eng')).toBe('en')
-    expect(normalizeSubtitleLangToken('jpn')).toBe('ja')
-    expect(normalizeSubtitleLangToken('es-419')).toBe('es-419')
-    expect(normalizeSubtitleLangToken('zh-Hans')).toBe('zh-Hans')
-    expect(normalizeSubtitleLangToken('und')).toBeNull()
-    expect(normalizeSubtitleLangToken('Commentary')).toBeNull()
-    expect(normalizeSubtitleLangToken('WEB')).toBeNull()
-  })
-})
-
-describe('parseLooseSubtitleFilename', () => {
-  it('parses real subtitle filenames including language, forced, sdh and no-language', () => {
-    expect(parseLooseSubtitleFilename('Show.S01E01.pt-BR.ass', 'Show.S01E01')).toEqual({
-      format: 'ass',
-      language: 'pt-BR',
-      forced: false,
-      sdh: false
-    })
-
-    expect(parseLooseSubtitleFilename('Show.S01E01.en.forced.srt', 'Show.S01E01')).toEqual({
-      format: 'srt',
-      language: 'en',
-      forced: true,
-      sdh: false
-    })
-
-    expect(parseLooseSubtitleFilename('Show.S01E01.en.sdh.vtt', 'Show.S01E01')).toEqual({
-      format: 'vtt',
-      language: 'en',
-      forced: false,
-      sdh: true
-    })
-
-    expect(parseLooseSubtitleFilename('Show.S01E01.pt-BR.forced.sdh.ssa', 'Show.S01E01')).toEqual({
-      format: 'ssa',
-      language: 'pt-BR',
-      forced: true,
-      sdh: true
-    })
-
-    // No language: <base>.srt and <base>.forced.srt
-    expect(parseLooseSubtitleFilename('Show.S01E01.srt', 'Show.S01E01')).toEqual({
-      format: 'srt',
-      language: null,
-      forced: false,
-      sdh: false
-    })
-
-    expect(parseLooseSubtitleFilename('Show.S01E01.forced.srt', 'Show.S01E01')).toEqual({
-      format: 'srt',
-      language: null,
-      forced: true,
-      sdh: false
-    })
-
-    // Disambiguates .hi (Hindi vs Hearing Impaired)
-    expect(parseLooseSubtitleFilename('Show.S01E01.en.hi.srt', 'Show.S01E01')).toEqual({
-      format: 'srt',
-      language: 'en',
-      forced: false,
-      sdh: true
-    })
-    expect(parseLooseSubtitleFilename('Show.S01E01.hi.srt', 'Show.S01E01')).toEqual({
-      format: 'srt',
-      language: 'hi',
-      forced: false,
-      sdh: false
-    })
-
-    // Numeric track index alongside language (e.g. extractedForPlayer)
-    expect(parseLooseSubtitleFilename('Show.S01E01.en.1.srt', 'Show.S01E01')).toEqual({
-      format: 'srt',
-      language: 'en',
-      forced: false,
-      sdh: false
-    })
-  })
-
-  it('rejects unrelated files, neighboring episodes, and non-language tags', () => {
-    expect(parseLooseSubtitleFilename('Show.S01E010.pt-BR.srt', 'Show.S01E01')).toBeNull()
-    expect(parseLooseSubtitleFilename('Show.S01E02.pt-BR.srt', 'Show.S01E01')).toBeNull()
-    expect(parseLooseSubtitleFilename('Show.S01E01.Commentary.srt', 'Show.S01E01')).toBeNull()
-    expect(parseLooseSubtitleFilename('Show.S01E01.pt-BR.txt', 'Show.S01E01')).toBeNull()
-    expect(parseLooseSubtitleFilename('Avatar.2022.pt-BR.srt', 'Avatar')).toBeNull()
-    expect(parseLooseSubtitleFilename('Show.S01E01.mkv', 'Show.S01E01')).toBeNull()
-  })
 })
 
 describe('coverage language matching', () => {

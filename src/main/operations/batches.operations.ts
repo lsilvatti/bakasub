@@ -13,7 +13,7 @@ export function batchOperations(deps: { batches: BatchService }): AnyOperation[]
   return [
     defineOperation('batches:plan', {
       input: BatchPlanRequestSchema,
-      handle: (req) => deps.batches.plan(req)
+      handle: (req, ctx) => deps.batches.plan(req, { confine: ctx.confinePath })
     }),
     defineOperation('batches:create', {
       input: BatchCreateRequestSchema,

@@ -70,14 +70,14 @@ export function SummaryList<S extends string>({
                 type="button"
                 disabled={!go}
                 onClick={() => {
-                  onGo(r.step)
+                  onGo(r.goTo ?? r.step)
                   if (compact) setOpen(false)
                 }}
-                aria-label={`${r.label}: ${r.value}. ${t('translate.summary.edit', { step: stepLabel(r.step) })}`}
+                aria-label={`${r.label}: ${r.value}. ${t('translate.summary.edit', { step: stepLabel(r.goTo ?? r.step) })}`}
                 className={cn(
                   'grid w-full grid-cols-[minmax(0,1fr)] gap-0.5 rounded-md px-2 py-1.5 text-left disabled:cursor-default',
                   go && 'hover:bg-accent',
-                  current === r.step && 'bg-accent/60'
+                  current === (r.goTo ?? r.step) && 'bg-accent/60'
                 )}
               >
                 <span className="text-[11px] text-muted-foreground">{r.label}</span>

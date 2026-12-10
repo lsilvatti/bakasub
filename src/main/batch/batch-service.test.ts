@@ -289,6 +289,146 @@ describe('BatchService.create', () => {
   })
 })
 
+describe('BatchService.create: legenda solta por item', () => {
+  const show = (...p: string[]): string => join(root, 'show', ...p)
+  const srt = '1\n00:00:01,000 --> 00:00:02,000\nHi\n'
+  const done: RunOutcome = { status: 'completed', result: { outputs: [], warnings: [] } }
+
+  it('lote misto: itens com trackIds e itens com subtitle, na mesma criação', async () => {
+    writeFileSync(show('S02', 'ep1.en.srt'), srt)
+    await svc.create({
+      kind: 'pipeline',
+      root: show(),
+      items: [
+        { path: show('ep1.mkv'), subtitle: { path: show('ep1.en.srt'), language: 'en' } },
+        { path: show('ep2.mkv'), trackIds: [3] },
+        { path: show('S02', 'ep1.mkv'), subtitle: { path: show('S02', 'ep1.en.srt') } }
+      ],
+      presetId: 'p-test'
+    })
+    await until(() => runs.length === 1)
+    expect(runs[0].spec).toMatchObject({
+      kind: 'pipeline',
+      outputDir: show(),
+      sourceLang: 'en',
+      externalSubtitle: { path: show('ep1.en.srt'), format: 'srt', includeInMux: false }
+    })
+    expect(runs[0].spec).not.toHaveProperty('trackId')
+    runs[0].resolve(done)
+    await until(() => runs.length === 2)
+    expect(runs[1].spec).toMatchObject({ trackId: 3, outputDir: show() })
+    expect(runs[1].spec).not.toHaveProperty('externalSubtitle')
+    runs[1].resolve(done)
+    await until(() => runs.length === 3)
+    // Sem idioma no item, vale o do nome do arquivo (como no `jobs:create`).
+    expect(runs[2].spec).toMatchObject({
+      outputDir: show('S02'),
+      sourceLang: 'en',
+      externalSubtitle: { path: show('S02', 'ep1.en.srt') }
+    })
+  })
+
+  it('includeSourceSubtitle vale só para itens com legenda solta, e não com outputMode subtitle', async () => {
+    await svc.create({
+      kind: 'pipeline',
+      root: show(),
+      items: [
+        { path: show('ep1.mkv'), subtitle: { path: show('ep1.en.srt') } },
+        { path: show('ep2.mkv'), trackIds: [3] }
+      ],
+      presetId: 'p-test',
+      options: { includeSourceSubtitle: true }
+    })
+    await until(() => runs.length === 1)
+    expect(runs[0].spec).toMatchObject({ externalSubtitle: { includeInMux: true } })
+    runs[0].resolve(done)
+    await until(() => runs.length === 2)
+    expect(runs[1].spec).toMatchObject({ trackId: 3 })
+    expect(runs[1].spec).not.toHaveProperty('externalSubtitle')
+    runs[1].resolve(done)
+
+    await svc.create({
+      kind: 'pipeline',
+      root: show(),
+      items: [{ path: show('ep1.mkv'), subtitle: { path: show('ep1.en.srt') } }],
+      presetId: 'p-test',
+      options: { includeSourceSubtitle: true, outputMode: 'subtitle' }
+    })
+    await until(() => runs.length === 3)
+    expect(runs[2].spec).toMatchObject({ externalSubtitle: { includeInMux: false } })
+  })
+
+  it('trackIds junto com subtitle, ou subtitle fora do pipeline, é INVALID_INPUT e nada é criado', async () => {
+    const both = {
+      path: show('ep1.mkv'),
+      trackIds: [3],
+      subtitle: { path: show('ep1.en.srt') }
+    }
+    await expect(
+      svc.create({ kind: 'pipeline', root: null, items: [both], presetId: 'p-test' })
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining('item 0') })
+    for (const kind of ['translate', 'extract'] as const)
+      await expect(
+        svc.create({
+          kind,
+          root: null,
+          items: [{ path: show('ep1.en.srt'), subtitle: { path: show('ep1.en.srt') } }]
+        })
+      ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    expect(await svc.list()).toEqual([])
+  })
+
+  it('recusa legenda fora da pasta do vídeo, relativa, inexistente ou de outra extensão', async () => {
+    writeFileSync(show('ep1.txt'), 'x')
+    const refused = async (subtitle: string, reason: string): Promise<void> => {
+      await expect(
+        svc.create({
+          kind: 'pipeline',
+          root: null,
+          items: [
+            { path: show('ep2.mkv'), trackIds: [3] },
+            { path: show('ep1.mkv'), subtitle: { path: subtitle } }
+          ],
+          presetId: 'p-test'
+        })
+      ).rejects.toMatchObject({
+        code: 'INVALID_INPUT',
+        message: expect.stringContaining(`item 1: subtitle: ${reason}`)
+      })
+    }
+    // Outra pasta (a legenda de `show/` com o vídeo de `show/S02/`, e uma pasta alheia ao lote).
+    await expect(
+      svc.create({
+        kind: 'pipeline',
+        root: null,
+        items: [{ path: show('S02', 'ep1.mkv'), subtitle: { path: show('ep1.en.srt') } }],
+        presetId: 'p-test'
+      })
+    ).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+      message: expect.stringContaining('item 0: subtitle: outside-video-folder')
+    })
+    writeFileSync(join(out, 'other.en.srt'), srt)
+    await refused(join(out, 'other.en.srt'), 'outside-video-folder')
+    await refused('ep1.en.srt', 'relative')
+    await refused(show('missing.en.srt'), 'not-found')
+    // A pasta certa, mas não é legenda: a extensão decide (`validateInputFile`).
+    await expect(
+      svc.create({
+        kind: 'pipeline',
+        root: null,
+        items: [{ path: show('ep1.mkv'), subtitle: { path: show('ep1.txt') } }],
+        presetId: 'p-test'
+      })
+    ).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+      message: expect.stringContaining('item 0: subtitle: extension')
+    })
+    expect(await svc.list()).toEqual([])
+    expect(runs).toHaveLength(0)
+  })
+})
+
 describe('BatchService: estado agregado, cancel e remove', () => {
   it('cancel cancela enfileirados e o que roda; remove só quando tudo terminou', async () => {
     const b = await svc.create({

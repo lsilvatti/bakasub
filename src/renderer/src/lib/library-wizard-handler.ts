@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import type { LibrarySubtitle, MediaRef, SubtitleTrackInfo } from '@shared/ipc-contract'
+import type { LibrarySubtitle, MediaProbe, MediaRef, SubtitleTrackInfo } from '@shared/ipc-contract'
 import { sourceKindOf } from '@shared/file-types'
 import { canonicalTag, toBcp47 } from '@shared/languages'
 import type { AppRouter } from '@renderer/app/router'
@@ -20,7 +20,10 @@ import {
 } from '@renderer/pages/translate/batch/batch-state'
 import {
   initialWizard,
+  looseSubtitleValue,
+  soleSource,
   stepsFor,
+  type ExternalSubtitle,
   type WizardState,
   type WizardStep
 } from '@renderer/pages/translate/wizard-state'
@@ -110,12 +113,79 @@ function openBatchWizard(opts: {
   })
 }
 
+/**
+ * Where the single-file wizard opens for a video: one translatable source (embedded or loose) is
+ * chosen for the person and the wizard opens on Preset; several sources, or none, open on Track
+ * (with none, the file and OpenSubtitles choices are the way forward).
+ */
+export function startForVideo(probe: Pick<MediaProbe, 'subtitles' | 'looseSubtitles'>): {
+  step: WizardStep
+  trackId: number | null
+  subtitle: ExternalSubtitle | null
+  trackAuto: boolean
+} {
+  const sole = soleSource(probe.subtitles, probe.looseSubtitles)
+  if (sole?.origin === 'embedded')
+    return { step: 'preset', trackId: sole.id, subtitle: null, trackAuto: true }
+  if (sole?.origin === 'loose') {
+    const file = probe.looseSubtitles?.find((f) => f.path === sole.path)
+    if (file)
+      return { step: 'preset', trackId: null, subtitle: looseSubtitleValue(file), trackAuto: true }
+  }
+  return { step: 'track', trackId: null, subtitle: null, trackAuto: false }
+}
+
+/** Opens the single-file wizard on a library video, with the library's title and episode. */
+async function openVideoFromLibrary(
+  deps: { queryClient: QueryClient; router: Pick<AppRouter, 'navigate'> },
+  opts: {
+    videoPath: string
+    ref: MediaRef | null
+    title: string
+    season: number | null
+    episode: number | null
+    targetLangOverride: string | null
+  },
+  isCurrent: () => boolean
+): Promise<void> {
+  let probe: MediaProbe
+  try {
+    probe = await deps.queryClient.fetchQuery({
+      queryKey: qk.media.probe(opts.videoPath),
+      queryFn: () => unwrap(window.api.media.probe(opts.videoPath)),
+      staleTime: Infinity
+    })
+  } catch (err) {
+    if (isCurrent()) toast.error(errorMessage(err))
+    return
+  }
+  if (!isCurrent()) return
+  openSingleWizard({
+    filePath: opts.videoPath,
+    kind: 'video',
+    ...startForVideo(probe),
+    targetLangOverride: opts.targetLangOverride,
+    media: {
+      ref: opts.ref,
+      auto: false,
+      season: opts.season,
+      episode: opts.episode,
+      include: true,
+      seeded: true,
+      fromLibrary: true,
+      libraryTitle: opts.title
+    }
+  })
+  await deps.router.navigate({ to: '/translate' })
+}
+
 function openSingleWizard(opts: {
   filePath: string
   kind: 'video' | 'subtitle'
   step: WizardStep
   trackId?: number | null
   trackAuto?: boolean
+  subtitle?: ExternalSubtitle | null
   targetLangOverride: string | null
   media: MediaChoice
 }): void {
@@ -130,6 +200,7 @@ function openSingleWizard(opts: {
     step: opts.step,
     trackId: opts.trackId ?? null,
     trackAuto: Boolean(opts.trackAuto),
+    subtitle: opts.subtitle ?? null,
     targetLang: opts.targetLangOverride,
     media: opts.media,
     furthest: stepIndex >= 0 ? stepIndex : 0,
@@ -155,6 +226,22 @@ export function createLibraryWizardEntryHandler(deps: {
           resolveTargetLangOverride(req.series.targetLang, deps.queryClient)
         ])
         if (!isCurrent()) return
+        if (req.episodes.length === 1) {
+          const ep = req.episodes[0]
+          await openVideoFromLibrary(
+            deps,
+            {
+              videoPath: ep.path,
+              ref,
+              title: req.series.title,
+              season: ep.seasonNumber,
+              episode: ep.episodeNumber,
+              targetLangOverride
+            },
+            isCurrent
+          )
+          return
+        }
         const seeds: Record<string, LibraryBatchSeed> = {}
         const paths: string[] = []
         for (const ep of req.episodes) {
@@ -183,18 +270,18 @@ export function createLibraryWizardEntryHandler(deps: {
           deps.queryClient
         )
         if (!isCurrent()) return
-        const seeds: Record<string, LibraryBatchSeed> = {
-          [req.movie.filePath]: {
-            title: req.movie.title,
+        await openVideoFromLibrary(
+          deps,
+          {
+            videoPath: req.movie.filePath,
             ref,
+            title: req.movie.title,
             season: null,
             episode: null,
-            targetLang: req.movie.targetLang,
-            groupKey: `radarr:${req.movie.movieId}`
-          }
-        }
-        openBatchWizard({ paths: [req.movie.filePath], seeds, targetLangOverride })
-        await deps.router.navigate({ to: '/translate' })
+            targetLangOverride
+          },
+          isCurrent
+        )
         return
       }
 
