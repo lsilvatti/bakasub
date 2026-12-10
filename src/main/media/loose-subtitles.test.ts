@@ -35,6 +35,18 @@ describe('normalizeSubtitleLangToken', () => {
     expect(normalizeSubtitleLangToken('Commentary')).toBeNull()
     expect(normalizeSubtitleLangToken('WEB')).toBeNull()
   })
+
+  it('reads language names and aliases used in release and file names', () => {
+    expect(normalizeSubtitleLangToken('Portuguese')).toBe('pt')
+    expect(normalizeSubtitleLangToken('Brazilian')).toBe('pt-BR')
+    expect(normalizeSubtitleLangToken('Brazilian Portuguese')).toBe('pt-BR')
+    expect(normalizeSubtitleLangToken('Portuguese (Brazil)')).toBe('pt-BR')
+    expect(normalizeSubtitleLangToken('Português (Brasil)')).toBe('pt-BR')
+    expect(normalizeSubtitleLangToken('ptbr')).toBe('pt-BR')
+    expect(normalizeSubtitleLangToken('Portuguese (Portugal)')).toBe('pt-PT')
+    expect(normalizeSubtitleLangToken('English')).toBe('en')
+    expect(normalizeSubtitleLangToken('Commentary')).toBeNull()
+  })
 })
 
 describe('parseLooseSubtitleFilename', () => {
@@ -100,6 +112,27 @@ describe('parseLooseSubtitleFilename', () => {
     expect(parseLooseSubtitleFilename('Show.S01E01.en.1.srt', 'Show.S01E01')).toEqual({
       format: 'srt',
       language: 'en',
+      forced: false,
+      sdh: false
+    })
+  })
+
+  it('recognizes loose files named after the language instead of its code', () => {
+    expect(parseLooseSubtitleFilename('Show.S01E01.Brazilian.srt', 'Show.S01E01')).toEqual({
+      format: 'srt',
+      language: 'pt-BR',
+      forced: false,
+      sdh: false
+    })
+    expect(parseLooseSubtitleFilename('Show.S01E01.Portuguese.forced.srt', 'Show.S01E01')).toEqual({
+      format: 'srt',
+      language: 'pt',
+      forced: true,
+      sdh: false
+    })
+    expect(parseLooseSubtitleFilename('Show.S01E01.ptbr.ass', 'Show.S01E01')).toEqual({
+      format: 'ass',
+      language: 'pt-BR',
       forced: false,
       sdh: false
     })

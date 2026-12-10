@@ -12,7 +12,7 @@ import {
   subscribeLibraryJobInvalidation
 } from '../integrations/arr-library'
 import { BazarrClient } from '../integrations/bazarr-client'
-import { BazarrLibraryIndex } from '../integrations/bazarr-library'
+import { BazarrLibraryIndex, type BazarrRules } from '../integrations/bazarr-library'
 import { JellyfinClient } from '../integrations/jellyfin-client'
 import { RadarrClient } from '../integrations/radarr-client'
 import { SonarrClient } from '../integrations/sonarr-client'
@@ -234,11 +234,16 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
   })
   const getDefaultTargetLang = (): Promise<string | null> =>
     jobModule.settings.get('translation.defaultTargetLang')
+  const bazarrLibrary = new BazarrLibraryIndex(bazarr)
+  // Library coverage follows Bazarr (equivalences, "not wanted"): read on list load / Refresh only.
+  const getBazarrRules = async (opts?: { refresh?: boolean }): Promise<BazarrRules> =>
+    bazarrLibrary.rules(await integrations.getConfig('bazarr'), opts)
   const sonarrLibrary = new SonarrLibraryService({
     sonarr,
     getConfig: () => integrations.getConfig('sonarr'),
     hasApiKey: () => vault.has('integrations.sonarr.apiKey'),
     getDefaultTargetLang,
+    getBazarrRules,
     events,
     log: logger.http
   })
@@ -247,6 +252,7 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     getConfig: () => integrations.getConfig('radarr'),
     hasApiKey: () => vault.has('integrations.radarr.apiKey'),
     getDefaultTargetLang,
+    getBazarrRules,
     events,
     log: logger.http
   })
@@ -274,7 +280,6 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     sonarrLibrary.dispose()
     radarrLibrary.dispose()
   })
-  const bazarrLibrary = new BazarrLibraryIndex(bazarr)
   const bazarrNotifier = createBazarrPostJobNotifier({
     integrations,
     bazarr,
@@ -373,7 +378,12 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
         radarrLibrary,
         postJobLastAttempt: (id) => postJob.getLastAttempt(id),
         onIntegrationChanged: (id) => {
-          if (id === 'bazarr') bazarrLibrary.invalidate()
+          if (id === 'bazarr') {
+            bazarrLibrary.invalidate()
+            // Coverage depends on Bazarr's rules: open Library lists refetch with the new ones.
+            sonarrLibrary.notifyRulesChanged()
+            radarrLibrary.notifyRulesChanged()
+          }
           if (id === 'sonarr') sonarr.invalidate()
           if (id === 'radarr') radarr.invalidate()
         },

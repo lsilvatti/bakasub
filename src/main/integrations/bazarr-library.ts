@@ -243,6 +243,8 @@ interface BazarrSnapshot {
    * stay unavailable while scans keep working.
    */
   languages: BazarrLanguages | null | undefined
+  /** When `languages` was last read (not set while never read). Rules expire with the 6 h coverage cache. */
+  languagesAt: number | undefined
   loadedAt: number
   compiledRules: { key: string; rules: BazarrRules } | null
 }
@@ -278,6 +280,8 @@ function buildRules(snapshot: BazarrSnapshot, pathMappings: readonly PathMapping
  * refresh. Post-job reloads keep the rules already read and never fetch them.
  */
 export const BAZARR_MISS_RELOAD_COOLDOWN_MS = 60_000
+/** Same validity as the Sonarr/Radarr coverage cache (`ARR_COVERAGE_TTL_MS`): rules are re-read on the next list load after it. */
+export const BAZARR_RULES_TTL_MS = 6 * 60 * 60 * 1000
 
 export class BazarrLibraryIndex {
   private cache: BazarrSnapshot | null = null
@@ -313,9 +317,13 @@ export class BazarrLibraryIndex {
       this.lastFailure?.url === config.url &&
       this.now() - this.lastFailure.at < BAZARR_MISS_RELOAD_COOLDOWN_MS
     const cache = this.cache
+    const expired =
+      cache?.languages != null &&
+      cache.languagesAt !== undefined &&
+      this.now() - cache.languagesAt >= BAZARR_RULES_TTL_MS
     const needsLoad =
       refresh ||
-      (!coolingDown && (!cache || cache.languages === undefined)) ||
+      (!coolingDown && (!cache || cache.languages === undefined || expired)) ||
       // Unreadable rules on a warm cache retry only after the cooldown, never per item.
       (cache?.languages === null && this.now() - cache.loadedAt >= BAZARR_MISS_RELOAD_COOLDOWN_MS)
     if (needsLoad) {
@@ -402,7 +410,8 @@ export class BazarrLibraryIndex {
   private reload(url: string, signal?: AbortSignal, withRules = false): Promise<void> {
     const flying = this.inFlightReload
     if (flying && flying.url === url && (flying.withRules || !withRules)) return flying.promise
-    const kept = this.cache?.url === url ? this.cache.languages : undefined
+    const keptCache = this.cache?.url === url ? this.cache : null
+    const kept = keptCache?.languages
     const promise = (async () => {
       // Lists are required (post-job scans depend on them); the language rules are best-effort so
       // a denied or older Bazarr never breaks scanning.
@@ -415,6 +424,7 @@ export class BazarrLibraryIndex {
         url,
         data: { series, movies },
         languages,
+        languagesAt: withRules ? this.now() : keptCache?.languagesAt,
         loadedAt: this.now(),
         compiledRules: null
       }

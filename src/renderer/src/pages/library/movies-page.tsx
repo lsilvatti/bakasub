@@ -48,6 +48,11 @@ function MovieCoverageCell({
     )
   }
 
+  // Placeholder until the "Not wanted" cell is designed (Bazarr marks the movie as not wanted).
+  if (coverage.state === 'not_wanted') {
+    return <span className="data text-xs text-muted-foreground">—</span>
+  }
+
   if (coverage.covered) {
     return (
       <span

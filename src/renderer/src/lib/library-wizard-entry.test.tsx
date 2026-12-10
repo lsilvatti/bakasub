@@ -71,6 +71,7 @@ const track = (
 })
 
 const seriesDetail: SonarrSeriesDetail = {
+  notWanted: false,
   series: {
     id: 42,
     title: 'Frieren',

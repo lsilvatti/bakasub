@@ -40,7 +40,8 @@ function SeriesCoverageCell({
       </span>
     )
   }
-  if (coverage.total === 0) {
+  // Placeholder until the "Not wanted" cell is designed (Bazarr marks the series as not wanted).
+  if (coverage.state === 'not_wanted' || coverage.total === 0) {
     return <span className="data text-xs text-muted-foreground">—</span>
   }
 

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { IntegrationConfig } from '../../shared/ipc-contract'
 import {
   BAZARR_MISS_RELOAD_COOLDOWN_MS,
+  BAZARR_RULES_TTL_MS,
   BazarrLibraryIndex,
   NO_BAZARR_RULES,
   resolveBazarrTargets,
@@ -360,6 +361,26 @@ describe('BazarrLibraryIndex.rules', () => {
     expect(client.listSeries).toHaveBeenCalledTimes(2)
     expect(client.readLanguageEquivalences).toHaveBeenCalledTimes(2)
     expect(client.listLanguageProfiles).toHaveBeenCalledTimes(2)
+  })
+
+  it('re-reads the rules once they are older than 6 h, on the next list load', async () => {
+    const { index, client, advance } = makeIndex()
+    await index.rules(config)
+    advance(BAZARR_RULES_TTL_MS - 1)
+    await index.rules(config)
+    expect(client.listLanguageProfiles).toHaveBeenCalledTimes(1)
+
+    advance(1)
+    await index.rules(config)
+    expect(client.listLanguageProfiles).toHaveBeenCalledTimes(2)
+    expect(client.readLanguageEquivalences).toHaveBeenCalledTimes(2)
+
+    // A post-job reload in between does not restart the clock of rules it did not read.
+    advance(BAZARR_RULES_TTL_MS - 1)
+    await index.resolvePaths(['/media/tv/unknown/x.srt'], config)
+    advance(1)
+    await index.rules(config)
+    expect(client.listLanguageProfiles).toHaveBeenCalledTimes(3)
   })
 
   it('does nothing when Bazarr is disabled or has no URL', async () => {

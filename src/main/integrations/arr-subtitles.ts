@@ -5,6 +5,7 @@ import type { LibraryItemWarning, LibrarySubtitle } from '../../shared/ipc-contr
 import { logger, type ScopedLogger } from '../logging/logger'
 import { canonicalTag } from '../media/languages'
 import { parseLooseSubtitleFilename } from '../media/loose-subtitles'
+import type { BazarrLanguageEquivalence } from './bazarr-languages'
 
 export interface ArrEmbeddedSubtitleDetail {
   language: string
@@ -55,40 +56,54 @@ function isErrnoCode(err: unknown, codes: readonly string[]): boolean {
   return typeof code === 'string' && codes.includes(code)
 }
 
-/**
- * Checks whether a subtitle's language satisfies `targetLang`.
- * - Exact canonical match (`pt-BR` == `pt-BR`) returns `true`.
- * - If either tag has no region/script subtag (`pt` from MKV `por` vs `pt-BR`), primary subtags match.
- * - If both carry explicit region/script subtags that differ (`pt-PT` vs `pt-BR`), returns `false`.
- */
-export function matchesTargetLanguage(
-  subtitleLang: string | null | undefined,
-  targetLang: string | null | undefined
-): boolean {
-  if (!subtitleLang || !targetLang) return false
-  const sub = canonicalTag(subtitleLang)
-  const target = canonicalTag(targetLang)
-  if (!sub || !target) return false
-  if (sub.toLowerCase() === target.toLowerCase()) return true
+function matchesLanguageTag(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false
+  const left = canonicalTag(a)
+  const right = canonicalTag(b)
+  if (!left || !right) return false
+  if (left.toLowerCase() === right.toLowerCase()) return true
 
-  const subParts = sub.toLowerCase().split('-')
-  const targetParts = target.toLowerCase().split('-')
-  if (subParts.length === 1 || targetParts.length === 1) {
-    return subParts[0] === targetParts[0]
+  const leftParts = left.toLowerCase().split('-')
+  const rightParts = right.toLowerCase().split('-')
+  if (leftParts.length === 1 || rightParts.length === 1) {
+    return leftParts[0] === rightParts[0]
   }
   return false
 }
 
 /**
+ * Checks whether a subtitle's language satisfies `targetLang`.
+ * - Exact canonical match (`pt-BR` == `pt-BR`) returns `true`.
+ * - If either tag has no region/script subtag (`pt` from MKV `por` vs `pt-BR`), primary subtags match.
+ * - If both carry explicit region/script subtags that differ (`pt-PT` vs `pt-BR`), returns `false`.
+ * - Bazarr equivalences (`equivalences`, empty without Bazarr) add one-way pairs: a subtitle that
+ *   matches `from` also satisfies a target that matches `to`, never the reverse and never chained.
+ */
+export function matchesTargetLanguage(
+  subtitleLang: string | null | undefined,
+  targetLang: string | null | undefined,
+  equivalences: readonly BazarrLanguageEquivalence[] = []
+): boolean {
+  if (matchesLanguageTag(subtitleLang, targetLang)) return true
+  return equivalences.some(
+    (eq) => matchesLanguageTag(subtitleLang, eq.from) && matchesLanguageTag(eq.to, targetLang)
+  )
+}
+
+/**
  * Returns `true` when at least one non-forced subtitle (embedded or external, including
- * BakaSub-generated tracks) matches `targetLang`. Forced subtitles never count as coverage.
+ * BakaSub-generated tracks) matches `targetLang`, directly or through `equivalences`. Forced
+ * subtitles never count as coverage.
  */
 export function isCoveredBySubtitles(
   subtitles: readonly LibrarySubtitle[],
-  targetLang: string | null | undefined
+  targetLang: string | null | undefined,
+  equivalences: readonly BazarrLanguageEquivalence[] = []
 ): boolean {
   if (!targetLang) return false
-  return subtitles.some((sub) => !sub.forced && matchesTargetLanguage(sub.language, targetLang))
+  return subtitles.some(
+    (sub) => !sub.forced && matchesTargetLanguage(sub.language, targetLang, equivalences)
+  )
 }
 
 /**
