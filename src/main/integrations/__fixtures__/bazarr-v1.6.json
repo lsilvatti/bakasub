@@ -1,0 +1,165 @@
+{
+  "_note": "Anonymized Bazarr 1.6 response shapes. Source: bazarr/api/system/settings.py (jsonify(get_settings())), languages_profiles.py (bare array from update_profile_id_list), series/series.py and movies/movies.py (marshal 'data'). Top-level `_note` is not part of any response.",
+  "settingsWithMappings": {
+    "general": {
+      "use_embedded_subs": true,
+      "language_equals": [
+        "por:pob",
+        "spa-MX:spl",
+        "eng@hi:eng",
+        "eng:eng@forced",
+        "zht:chi",
+        "not-a-mapping",
+        "xx:eng"
+      ]
+    },
+    "notifications": { "providers": [] }
+  },
+  "settingsWithoutMappings": {
+    "general": { "use_embedded_subs": true, "language_equals": [] },
+    "notifications": { "providers": [] }
+  },
+  "settingsBeforeMappings": {
+    "general": { "use_embedded_subs": true },
+    "notifications": { "providers": [] }
+  },
+  "profiles": [
+    {
+      "profileId": 1,
+      "name": "Brasil",
+      "cutoff": null,
+      "items": [
+        {
+          "id": 1,
+          "language": "pb",
+          "audio_exclude": "False",
+          "audio_only_include": "False",
+          "hi": "False",
+          "forced": "False"
+        },
+        {
+          "id": 2,
+          "language": "en",
+          "audio_exclude": "False",
+          "audio_only_include": "False",
+          "hi": "False",
+          "forced": "True"
+        }
+      ],
+      "mustContain": [],
+      "mustNotContain": [],
+      "originalFormat": null,
+      "tag": null
+    },
+    {
+      "profileId": 2,
+      "name": "Anime",
+      "cutoff": null,
+      "items": [
+        {
+          "id": 1,
+          "language": "pt",
+          "audio_exclude": "False",
+          "audio_only_include": "False",
+          "hi": "False",
+          "forced": "False"
+        },
+        {
+          "id": 2,
+          "language": "en",
+          "audio_exclude": "False",
+          "audio_only_include": "False",
+          "hi": "True",
+          "forced": "False"
+        }
+      ],
+      "mustContain": [],
+      "mustNotContain": [],
+      "originalFormat": null,
+      "tag": null
+    },
+    {
+      "profileId": 3,
+      "name": "Somente forçadas",
+      "cutoff": null,
+      "items": [
+        {
+          "id": 1,
+          "language": "en",
+          "audio_exclude": "False",
+          "audio_only_include": "False",
+          "hi": "False",
+          "forced": "True"
+        }
+      ],
+      "mustContain": [],
+      "mustNotContain": [],
+      "originalFormat": null,
+      "tag": null
+    }
+  ],
+  "series": {
+    "data": [
+      {
+        "sonarrSeriesId": 12,
+        "title": "Sousou no Frieren",
+        "path": "/tv/Sousou no Frieren",
+        "profileId": 2,
+        "monitored": true,
+        "year": "2023",
+        "episodeFileCount": 28,
+        "episodeMissingCount": 0
+      },
+      {
+        "sonarrSeriesId": 13,
+        "title": "Serie Sem Perfil",
+        "path": "/tv/Serie Sem Perfil",
+        "profileId": null,
+        "monitored": true,
+        "year": "2020",
+        "episodeFileCount": 8,
+        "episodeMissingCount": 0
+      },
+      {
+        "sonarrSeriesId": 14,
+        "title": "Perfil Removido",
+        "path": "/tv/Perfil Removido",
+        "profileId": 99,
+        "monitored": true,
+        "year": "2019",
+        "episodeFileCount": 3,
+        "episodeMissingCount": 0
+      }
+    ],
+    "total": 3
+  },
+  "movies": {
+    "data": [
+      {
+        "radarrId": 77,
+        "title": "Akira",
+        "path": "/movies/Akira (1988)/Akira (1988).mkv",
+        "profileId": 1,
+        "monitored": true,
+        "year": "1988"
+      },
+      {
+        "radarrId": 78,
+        "title": "Cidade de Deus",
+        "path": "/movies/Cidade de Deus (2002)/Cidade de Deus (2002).mkv",
+        "profileId": null,
+        "monitored": true,
+        "year": "2002"
+      },
+      {
+        "radarrId": 79,
+        "title": "Somente Forçadas",
+        "path": "/movies/Somente Forcadas (2010)/Somente Forcadas (2010).mkv",
+        "profileId": 3,
+        "monitored": true,
+        "year": "2010"
+      }
+    ],
+    "total": 3
+  }
+}

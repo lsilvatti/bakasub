@@ -12,6 +12,17 @@ import { SettingsService } from '../settings/settings.service'
 import { BAZARR_TIMEOUT_MS, BazarrClient, BazarrError } from './bazarr-client'
 import { IntegrationsService } from './integrations.service'
 
+const fixtures = JSON.parse(
+  readFileSync(join(__dirname, '__fixtures__', 'bazarr-v1.6.json'), 'utf8')
+) as {
+  settingsWithMappings: unknown
+  settingsWithoutMappings: unknown
+  settingsBeforeMappings: unknown
+  profiles: unknown
+  series: unknown
+  movies: unknown
+}
+
 interface RecordedRequest {
   method: string
   url: string
@@ -146,9 +157,11 @@ describe('BazarrClient', () => {
     const { client, errorLog } = makeClient({ config: { url: server.url }, apiKey })
 
     expect(await client.testConnection()).toEqual({ version: '1.4.5' })
-    expect(await client.listSeries()).toEqual([{ sonarrSeriesId: 12, path: '/tv/Frieren' }])
+    expect(await client.listSeries()).toEqual([
+      { sonarrSeriesId: 12, path: '/tv/Frieren', profileId: null }
+    ])
     expect(await client.listMovies()).toEqual([
-      { radarrId: 77, path: '/movies/Akira (1988)/Akira (1988).mkv' }
+      { radarrId: 77, path: '/movies/Akira (1988)/Akira (1988).mkv', profileId: null }
     ])
     await client.scanSeries(12)
     await client.scanMovie(77)
@@ -211,6 +224,107 @@ describe('BazarrClient', () => {
 
     payload = {}
     expect(await client.readEmbeddedSubsSetting()).toBe('unknown')
+  })
+
+  describe('language rules (Bazarr fixtures)', () => {
+    async function serve(settings: unknown): Promise<
+      { client: BazarrClient; errorLog: ReturnType<typeof vi.fn> } & {
+        requests: RecordedRequest[]
+      }
+    > {
+      const server = await startFakeBazarr((req, res) => {
+        const routes: Record<string, unknown> = {
+          '/api/system/settings': settings,
+          '/api/system/languages/profiles': fixtures.profiles,
+          '/api/series': fixtures.series,
+          '/api/movies': fixtures.movies
+        }
+        if (req.method === 'GET' && req.url && req.url in routes) {
+          res.writeHead(200, { 'content-type': 'application/json' })
+          res.end(JSON.stringify(routes[req.url]))
+          return
+        }
+        res.writeHead(404)
+        res.end()
+      })
+      activeServers.push(server)
+      const made = makeClient({ config: { url: server.url }, apiKey: 'bazarr_rules_secret_key_77' })
+      return { ...made, requests: server.requests }
+    }
+
+    it('reads general.language_equals as one-way BCP-47 pairs', async () => {
+      const { client, requests, errorLog } = await serve(fixtures.settingsWithMappings)
+      expect(await client.readLanguageEquivalences()).toEqual([
+        { from: 'pt', to: 'pt-BR' },
+        { from: 'es-MX', to: 'es-419' },
+        { from: 'zh-TW', to: 'zh' }
+      ])
+      expect(requests).toHaveLength(1)
+      expect(requests[0].url).toBe('/api/system/settings')
+      expect(requests[0].headers['x-api-key']).toBe('bazarr_rules_secret_key_77')
+      expect(errorLog).not.toHaveBeenCalled()
+    })
+
+    it('returns no equivalences when none are configured or the Bazarr version does not expose the key', async () => {
+      const empty = await serve(fixtures.settingsWithoutMappings)
+      expect(await empty.client.readLanguageEquivalences()).toEqual([])
+      const old = await serve(fixtures.settingsBeforeMappings)
+      expect(await old.client.readLanguageEquivalences()).toEqual([])
+    })
+
+    it('lists language profiles with the languages BakaSub can count', async () => {
+      const { client } = await serve(fixtures.settingsWithMappings)
+      expect(await client.listLanguageProfiles()).toEqual([
+        { id: 1, name: 'Brasil', languages: ['pt-BR'] },
+        { id: 2, name: 'Anime', languages: ['pt', 'en'] },
+        { id: 3, name: 'Somente forçadas', languages: [] }
+      ])
+    })
+
+    it('reads profileId from /api/series and /api/movies (null = no profile)', async () => {
+      const { client } = await serve(fixtures.settingsWithMappings)
+      expect((await client.listSeries()).map((s) => [s.sonarrSeriesId, s.profileId])).toEqual([
+        [12, 2],
+        [13, null],
+        [14, 99]
+      ])
+      expect((await client.listMovies()).map((m) => [m.radarrId, m.profileId])).toEqual([
+        [77, 1],
+        [78, null],
+        [79, 3]
+      ])
+    })
+
+    it('rejects an unexpected profiles payload without leaking the key', async () => {
+      const server = await startFakeBazarr((_req, res) => {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ oops: true }))
+      })
+      activeServers.push(server)
+      const { client, errorLog } = makeClient({
+        config: { url: server.url },
+        apiKey: 'bazarr_rules_secret_key_77'
+      })
+      await expect(client.listLanguageProfiles()).rejects.toMatchObject({ code: 'UNREACHABLE' })
+      expect(JSON.stringify(errorLog.mock.calls)).not.toContain('bazarr_rules_secret_key_77')
+    })
+
+    it.each([401, 403])('maps %i to UNAUTHORIZED and never logs the key', async (status) => {
+      const server = await startFakeBazarr((_req, res) => {
+        res.writeHead(status)
+        res.end()
+      })
+      activeServers.push(server)
+      const { client, errorLog } = makeClient({
+        config: { url: server.url },
+        apiKey: 'bazarr_rules_secret_key_77'
+      })
+      await expect(client.readLanguageEquivalences()).rejects.toMatchObject({
+        code: 'UNAUTHORIZED'
+      })
+      await expect(client.listLanguageProfiles()).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+      expect(JSON.stringify(errorLog.mock.calls)).not.toContain('bazarr_rules_secret_key_77')
+    })
   })
 
   it('preserves base subpath for reverse-proxied Bazarr URLs', async () => {

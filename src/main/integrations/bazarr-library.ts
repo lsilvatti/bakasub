@@ -1,6 +1,12 @@
 import { inspectMappingPath, type ParsedMappingPath } from '../../shared/integration-validation'
 import type { IntegrationConfig, PathMapping } from '../../shared/ipc-contract'
+import { logger, type ScopedLogger } from '../logging/logger'
 import type { BazarrClient, BazarrMovie, BazarrSeries } from './bazarr-client'
+import type {
+  BazarrItemRule,
+  BazarrLanguageEquivalence,
+  BazarrLanguageProfile
+} from './bazarr-languages'
 import { mapPath } from './path-mapping'
 
 export type BazarrScanTarget = { kind: 'series'; id: number } | { kind: 'movie'; id: number }
@@ -10,15 +16,20 @@ export interface BazarrLibraryData {
   movies: readonly BazarrMovie[]
 }
 
-export type BazarrLibraryClient = Pick<BazarrClient, 'listSeries' | 'listMovies'>
+export type BazarrLibraryClient = Pick<
+  BazarrClient,
+  'listSeries' | 'listMovies' | 'readLanguageEquivalences' | 'listLanguageProfiles'
+>
 
 interface CompiledSeries {
   id: number
+  profileId: number | null
   parsed: ParsedMappingPath
 }
 
 interface CompiledMovie {
   id: number
+  profileId: number | null
   parsed: ParsedMappingPath
   stem: string
 }
@@ -42,7 +53,7 @@ function compileLibrary(
     const mapped = mapPath(item.path, pathMappings)
     const inspected = inspectMappingPath(mapped)
     if (!inspected.ok) continue
-    series.push({ id: item.sonarrSeriesId, parsed: inspected.parsed })
+    series.push({ id: item.sonarrSeriesId, profileId: item.profileId, parsed: inspected.parsed })
   }
 
   const movies: CompiledMovie[] = []
@@ -53,6 +64,7 @@ function compileLibrary(
     const lastSeg = inspected.parsed.compareSegments[inspected.parsed.compareSegments.length - 1]
     movies.push({
       id: item.radarrId,
+      profileId: item.profileId,
       parsed: inspected.parsed,
       stem: fileStem(lastSeg)
     })
@@ -80,17 +92,47 @@ function isSameParentFolder(output: ParsedMappingPath, file: ParsedMappingPath):
   return true
 }
 
-function matchCompiledOutput(
-  outputPath: string,
-  library: CompiledLibrary
-): BazarrScanTarget | null {
-  const inspected = inspectMappingPath(outputPath)
+/** `folder` is the directory that directly contains `file`. */
+function isParentFolderOf(folder: ParsedMappingPath, file: ParsedMappingPath): boolean {
+  if (folder.rootKey !== file.rootKey) return false
+  if (folder.compareSegments.length !== file.compareSegments.length - 1) return false
+  for (let i = 0; i < folder.compareSegments.length; i++) {
+    if (folder.compareSegments[i] !== file.compareSegments[i]) return false
+  }
+  return true
+}
+
+function isSamePath(a: ParsedMappingPath, b: ParsedMappingPath): boolean {
+  return (
+    a.rootKey === b.rootKey &&
+    a.compareSegments.length === b.compareSegments.length &&
+    a.compareSegments.every((seg, i) => seg === b.compareSegments[i])
+  )
+}
+
+type CompiledMatch =
+  { kind: 'series'; entry: CompiledSeries } | { kind: 'movie'; entry: CompiledMovie }
+
+/**
+ * `output`: a file BakaSub wrote (strictly inside a series folder, or beside a movie file).
+ * `item`: a Library path, which may also be the series folder itself, the movie file or the
+ * movie's own folder.
+ */
+function matchCompiled(
+  path: string,
+  library: CompiledLibrary,
+  mode: 'output' | 'item'
+): CompiledMatch | null {
+  const inspected = inspectMappingPath(path)
   if (!inspected.ok || inspected.parsed.compareSegments.length === 0) return null
   const output = inspected.parsed
 
   let bestSeries: CompiledSeries | null = null
   for (const entry of library.series) {
-    if (!isStrictlyInsideFolder(output, entry.parsed)) continue
+    const inside =
+      isStrictlyInsideFolder(output, entry.parsed) ||
+      (mode === 'item' && isSamePath(output, entry.parsed))
+    if (!inside) continue
     if (
       !bestSeries ||
       entry.parsed.compareSegments.length > bestSeries.parsed.compareSegments.length
@@ -99,7 +141,11 @@ function matchCompiledOutput(
     }
   }
 
-  const sameDirMovies = library.movies.filter((entry) => isSameParentFolder(output, entry.parsed))
+  const sameDirMovies = library.movies.filter(
+    (entry) =>
+      isSameParentFolder(output, entry.parsed) ||
+      (mode === 'item' && isParentFolderOf(output, entry.parsed))
+  )
   let bestMovie: CompiledMovie | null = null
   if (sameDirMovies.length === 1) {
     bestMovie = sameDirMovies[0]
@@ -120,12 +166,20 @@ function matchCompiledOutput(
   if (bestSeries && bestMovie) {
     const movieDirDepth = bestMovie.parsed.compareSegments.length - 1
     return movieDirDepth >= bestSeries.parsed.compareSegments.length
-      ? { kind: 'movie', id: bestMovie.id }
-      : { kind: 'series', id: bestSeries.id }
+      ? { kind: 'movie', entry: bestMovie }
+      : { kind: 'series', entry: bestSeries }
   }
-  if (bestMovie) return { kind: 'movie', id: bestMovie.id }
-  if (bestSeries) return { kind: 'series', id: bestSeries.id }
+  if (bestMovie) return { kind: 'movie', entry: bestMovie }
+  if (bestSeries) return { kind: 'series', entry: bestSeries }
   return null
+}
+
+function matchCompiledOutput(
+  outputPath: string,
+  library: CompiledLibrary
+): BazarrScanTarget | null {
+  const match = matchCompiled(outputPath, library, 'output')
+  return match ? { kind: match.kind, id: match.entry.id } : null
 }
 
 /**
@@ -154,24 +208,145 @@ export function resolveBazarrTargets(
   return { targets: [...byKey.values()], unmatched }
 }
 
+/** What Bazarr wants, resolved per Library path. Never throws; "no rules" answers `null`. */
+export interface BazarrRules {
+  /** `false` when Bazarr is off, unreachable, denied (401/403) or its rules could not be read. */
+  readonly available: boolean
+  /** Bazarr's one-way language equivalences (BCP-47); `[]` when none or not exposed. */
+  readonly equivalences: readonly BazarrLanguageEquivalence[]
+  /** `null` = Bazarr does not know the work (or rules are unavailable). */
+  ruleFor(path: string): BazarrItemRule | null
+}
+
+export const NO_BAZARR_RULES: BazarrRules = {
+  available: false,
+  equivalences: [],
+  ruleFor: () => null
+}
+
+export interface BazarrRulesOptions {
+  /** The user pressed Refresh: re-read now, ignoring the failure cooldown (still single-flight). */
+  refresh?: boolean
+  signal?: AbortSignal
+}
+
+interface BazarrLanguages {
+  equivalences: BazarrLanguageEquivalence[]
+  profiles: Map<number, BazarrLanguageProfile>
+}
+
+interface BazarrSnapshot {
+  url: string
+  data: BazarrLibraryData
+  /**
+   * `undefined`: never read (post-job reloads do not read them). `null`: the read failed, rules
+   * stay unavailable while scans keep working.
+   */
+  languages: BazarrLanguages | null | undefined
+  loadedAt: number
+  compiledRules: { key: string; rules: BazarrRules } | null
+}
+
+function buildRules(snapshot: BazarrSnapshot, pathMappings: readonly PathMapping[]): BazarrRules {
+  const languages = snapshot.languages
+  if (!languages) return NO_BAZARR_RULES
+  const compiled = compileLibrary(snapshot.data, pathMappings)
+  return {
+    available: true,
+    equivalences: languages.equivalences,
+    ruleFor(path) {
+      const match = matchCompiled(path, compiled, 'item')
+      if (!match) return null
+      const { profileId } = match.entry
+      if (profileId === null) return { wanted: false, languages: [] }
+      const profile = languages.profiles.get(profileId)
+      // A profile id Bazarr's own profile list does not know is inconsistent data: no rule.
+      if (!profile) return null
+      return { wanted: profile.languages.length > 0, languages: [...profile.languages] }
+    }
+  }
+}
+
 /**
  * In-memory index of Bazarr series and movies used to resolve BakaSub output paths
- * to `sonarrSeriesId` or `radarrId`. On any cache miss, reloads the lists at most once
- * per resolution pass and ignores paths that remain outside Bazarr's libraries.
+ * to `sonarrSeriesId` or `radarrId`, and to answer what Bazarr wants for a Library path
+ * (`rules()`). On any cache miss, reloads the lists at most once per resolution pass and
+ * ignores paths that remain outside Bazarr's libraries.
+ *
+ * Bazarr is never polled. The language rules (equivalences + profiles, 2 extra GETs) are read
+ * only inside `rules()`, in the same reload as the lists: on a cold cache or the user's explicit
+ * refresh. Post-job reloads keep the rules already read and never fetch them.
  */
 export const BAZARR_MISS_RELOAD_COOLDOWN_MS = 60_000
 
 export class BazarrLibraryIndex {
-  private cache: { url: string; data: BazarrLibraryData; loadedAt: number } | null = null
-  private inFlightReload: { url: string; promise: Promise<void> } | null = null
+  private cache: BazarrSnapshot | null = null
+  private inFlightReload: { url: string; withRules: boolean; promise: Promise<void> } | null = null
+  private lastFailure: { url: string; at: number } | null = null
 
   constructor(
     private readonly client: BazarrLibraryClient,
-    private readonly now: () => number = Date.now
+    private readonly now: () => number = Date.now,
+    private readonly log: Pick<ScopedLogger, 'warn'> = logger.http
   ) {}
 
   invalidate(): void {
     this.cache = null
+    this.lastFailure = null
+  }
+
+  /**
+   * Language rules for the Library. The caller decides when to read (list load / Refresh) and
+   * keeps the returned object for the whole list, so per-item lookups cost no request.
+   * Bazarr off, unreachable, 401/403 or unparseable => `NO_BAZARR_RULES` (logged, never thrown).
+   */
+  async rules(config: IntegrationConfig, opts: BazarrRulesOptions = {}): Promise<BazarrRules> {
+    if (!config.enabled || !config.url.trim()) {
+      this.cache = null
+      return NO_BAZARR_RULES
+    }
+    if (this.cache && this.cache.url !== config.url) this.cache = null
+
+    const refresh = opts.refresh === true
+    const coolingDown =
+      !refresh &&
+      this.lastFailure?.url === config.url &&
+      this.now() - this.lastFailure.at < BAZARR_MISS_RELOAD_COOLDOWN_MS
+    const cache = this.cache
+    const needsLoad =
+      refresh ||
+      (!coolingDown && (!cache || cache.languages === undefined)) ||
+      // Unreadable rules on a warm cache retry only after the cooldown, never per item.
+      (cache?.languages === null && this.now() - cache.loadedAt >= BAZARR_MISS_RELOAD_COOLDOWN_MS)
+    if (needsLoad) {
+      try {
+        await this.reload(config.url, opts.signal, true)
+      } catch (err) {
+        this.lastFailure = { url: config.url, at: this.now() }
+        // The client already logged the HTTP detail (without the key); this only marks the effect.
+        this.log.warn(
+          `Bazarr language rules unavailable: ${err instanceof Error ? err.name : 'error'}`
+        )
+        return NO_BAZARR_RULES
+      }
+    }
+
+    const snapshot = this.cache
+    if (!snapshot?.languages) return NO_BAZARR_RULES
+    const key = JSON.stringify(config.pathMappings)
+    if (snapshot.compiledRules?.key !== key) {
+      snapshot.compiledRules = { key, rules: buildRules(snapshot, config.pathMappings) }
+    }
+    return snapshot.compiledRules.rules
+  }
+
+  /** `null` = Bazarr does not know the work, or its rules are unavailable. */
+  async ruleFor(
+    path: string,
+    config: IntegrationConfig,
+    opts?: BazarrRulesOptions
+  ): Promise<BazarrItemRule | null> {
+    return (await this.rules(config, opts)).ruleFor(path)
   }
 
   async resolvePaths(
@@ -224,21 +399,49 @@ export class BazarrLibraryIndex {
   }
 
   /** Concurrent callers share one in-flight fetch (single-flight). */
-  private reload(url: string, signal?: AbortSignal): Promise<void> {
-    if (this.inFlightReload && this.inFlightReload.url === url) return this.inFlightReload.promise
+  private reload(url: string, signal?: AbortSignal, withRules = false): Promise<void> {
+    const flying = this.inFlightReload
+    if (flying && flying.url === url && (flying.withRules || !withRules)) return flying.promise
+    const kept = this.cache?.url === url ? this.cache.languages : undefined
     const promise = (async () => {
-      const [series, movies] = await Promise.all([
+      // Lists are required (post-job scans depend on them); the language rules are best-effort so
+      // a denied or older Bazarr never breaks scanning.
+      const [series, movies, languages] = await Promise.all([
         this.client.listSeries(signal),
-        this.client.listMovies(signal)
+        this.client.listMovies(signal),
+        withRules ? this.readLanguages(signal) : Promise.resolve(kept)
       ])
-      this.cache = { url, data: { series, movies }, loadedAt: this.now() }
+      this.cache = {
+        url,
+        data: { series, movies },
+        languages,
+        loadedAt: this.now(),
+        compiledRules: null
+      }
+      this.lastFailure = null
     })()
-    const entry = { url, promise }
+    const entry = { url, withRules, promise }
     this.inFlightReload = entry
     const clear = (): void => {
       if (this.inFlightReload === entry) this.inFlightReload = null
     }
     promise.then(clear, clear)
     return promise
+  }
+
+  private async readLanguages(signal?: AbortSignal): Promise<BazarrLanguages | null> {
+    try {
+      const [equivalences, profiles] = await Promise.all([
+        this.client.readLanguageEquivalences(signal),
+        this.client.listLanguageProfiles(signal)
+      ])
+      return { equivalences, profiles: new Map(profiles.map((p) => [p.id, p])) }
+    } catch (err) {
+      if (signal?.aborted) throw err
+      this.log.warn(
+        `Bazarr language rules could not be read: ${err instanceof Error ? err.name : 'error'}`
+      )
+      return null
+    }
   }
 }
