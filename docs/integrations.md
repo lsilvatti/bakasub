@@ -83,10 +83,13 @@ Shared by Electron Main and the headless server via `globalThis.fetch`, using th
 - **Endpoints:**
   - `testConnection(overrides?)` → `GET /api/system/status` → `{ version }` (reads `data.bazarr_version`; supports unsaved `{ url?, apiKey? }` draft overrides).
   - `readEmbeddedSubsSetting(overrides?)` → `GET /api/system/settings` → reads `general.use_embedded_subs` and normalizes it to `'enabled' | 'disabled' | 'unknown'` (missing or unrecognized keys return `'unknown'` without throwing). Used to warn in the UI when Bazarr ignores embedded MKV subtitle tracks.
-  - `listSeries()` → `GET /api/series` → `{ sonarrSeriesId, path }[]` (uses Bazarr's unpaginated `length=-1` default and filters out invalid IDs or empty paths).
-  - `listMovies()` → `GET /api/movies` → `{ radarrId, path }[]` (same filtering).
+  - `readLanguageEquivalences()` → `GET /api/system/settings` → `general.language_equals` (**Settings → Languages → Mappings**, Bazarr 1.2.2 or newer) normalized to one-way BCP-47 `{ from, to }` pairs. A missing key (older Bazarr) returns `[]`.
+  - `listLanguageProfiles()` → `GET /api/system/languages/profiles` → `{ id, name, languages }[]` (wanted languages as BCP-47, forced-only entries excluded; malformed profiles are skipped).
+  - `listSeries()` → `GET /api/series` → `{ sonarrSeriesId, path, profileId }[]` (uses Bazarr's unpaginated `length=-1` default and filters out invalid IDs or empty paths; `profileId` is `null` when the series has no language profile).
+  - `listMovies()` → `GET /api/movies` → `{ radarrId, path, profileId }[]` (same filtering).
   - `scanSeries(seriesId)` → `PATCH /api/series` with URL-encoded form body `seriesid=<id>&action=scan-disk`.
   - `scanMovie(radarrId)` → `PATCH /api/movies` with URL-encoded form body `radarrid=<id>&action=scan-disk`.
+- **Read-only apart from the scan:** the equivalence, profile, series and movie calls are `GET`s. BakaSub never creates or edits a profile, an equivalence or any other Bazarr setting, and never chooses the translation target from a Bazarr profile.
 - **Scan-only contract:** BakaSub **only** sends `action=scan-disk` for the affected series or movie. It never invokes `search-missing`, `search-wanted`, or any endpoint or action that searches for or downloads subtitles.
 - **Errors and redaction:** Network/HTTP errors map via `bazarrAppErrorCode` to `AppErrorCode` (`BAZARR_DISABLED`, `BAZARR_UNCONFIGURED`, `BAZARR_AUTH` on 401/403 or invalid key characters, `BAZARR_TIMEOUT`, `BAZARR_UNREACHABLE`, `BAZARR_HTTP`). Error messages pass through `sanitizeIntegrationMessage` (`redactor` plus literal API-key replacement) before logging to `logger.http.error`.
 
