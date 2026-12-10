@@ -9,6 +9,7 @@ import { Progress } from '@renderer/components/ui/tabs'
 import { episodeCode } from '@renderer/lib/episode'
 import { baseName, formatInt, formatUsd } from '@renderer/lib/format'
 import { cn } from '@renderer/lib/utils'
+import { ROW_BUTTON } from './row-focus'
 import { useNow } from './use-now'
 import {
   costOf,
@@ -45,9 +46,6 @@ function createdLabel(iso: string, lang: string): string {
 }
 
 const DONE = new Set<Job['status']>(['completed', 'completed-with-warnings'])
-
-/** Attribute the table's arrow-key navigation looks for. */
-export const ROW_BUTTON = 'data-queue-row'
 
 /**
  * One job as a table row. Memoised on the job object: a progress event replaces only the job it

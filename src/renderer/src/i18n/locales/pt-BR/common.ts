@@ -626,7 +626,7 @@ export const common: LocaleShape<typeof en> = {
     details: 'Detalhes',
     openQueue: 'Abrir na fila',
     logs: 'Ver logs',
-        taskLogs: {
+    taskLogs: {
       title: 'Logs da tarefa',
       level: 'Nível',
       levels: { warn: 'Avisos e erros', all: 'Tudo' },
@@ -638,8 +638,9 @@ export const common: LocaleShape<typeof en> = {
       keptTruncated: 'Só os avisos e erros mais recentes foram guardados.',
       none: 'Ela não teve avisos nem erros.'
     },
-reveal: 'Mostrar na pasta',
+    reveal: 'Mostrar na pasta',
     deleteFromHistory: 'Excluir do histórico',
+    removeHint: 'Tira esta tarefa da Fila. Ela continua no Histórico.',
     revealMissing_one: 'O arquivo não está mais em {{paths}}. Foi apagado ou movido.',
     revealMissing_other: 'Estes arquivos não estão mais lá: {{paths}}. Foram apagados ou movidos.',
     subtitleFile: 'Legenda salva em',
@@ -710,9 +711,10 @@ reveal: 'Mostrar na pasta',
     new: 'Nova tradução',
     clearDone: 'Remover finalizadas',
     clearDoneHint:
-      'Remove as tarefas concluídas e canceladas. As que falharam ou foram interrompidas ficam.',
-    cleared_one: '{{count, number}} tarefa removida',
-    cleared_other: '{{count, number}} tarefas removidas',
+      'Tira da Fila as tarefas concluídas e canceladas. Elas continuam no Histórico. As que falharam ou foram interrompidas ficam na Fila.',
+    cleared_one: '{{count, number}} tarefa removida da Fila. Ela continua no Histórico.',
+    cleared_other: '{{count, number}} tarefas removidas da Fila. Elas continuam no Histórico.',
+    view: { label: 'Fila ou Histórico', queue: 'Fila', history: 'Histórico' },
     filters: { all: 'Todas', active: 'Ativas', attention: 'Atenção', done: 'Concluídas' },
     empty: {
       all: 'Nenhuma tarefa ainda. Traduza um arquivo para vê-la aqui.',
@@ -745,6 +747,31 @@ reveal: 'Mostrar na pasta',
       cost: 'Custo',
       time: 'Tempo',
       when: 'Data'
+    }
+  },
+  history: {
+    list: 'Tarefas terminadas',
+    statusLabel: 'Resultado',
+    status: {
+      all: 'Todas',
+      completed: 'Concluídas',
+      'completed-with-warnings': 'Com avisos',
+      failed: 'Falhou',
+      cancelled: 'Canceladas'
+    },
+    search: 'Buscar no Histórico',
+    searchPlaceholder: 'Arquivo ou obra',
+    loading: 'Carregando o Histórico…',
+    empty: 'O Histórico está vazio. As tarefas que terminam aparecem aqui.',
+    noMatch: 'Nenhuma tarefa encontrada. Mude a busca ou o resultado.',
+    shown: 'Mostrando {{shown, number}} de {{total, number}}',
+    more: 'Mostrar mais',
+    deleted: 'Tarefa excluída do Histórico.',
+    confirm: {
+      title: 'Tem certeza que quer excluir?',
+      one: 'Esta tarefa será excluída do Histórico:',
+      permanent: 'Não dá para desfazer. As tarefas excluídas deixam de contar nas estatísticas.',
+      delete: 'Excluir'
     }
   },
   lineCount: {
@@ -1081,7 +1108,23 @@ reveal: 'Mostrar na pasta',
       defaultPresetHint: 'Selecionado ao começar uma tradução.',
       autoConfirm: 'Traduzir sem perguntar abaixo de',
       autoConfirmHint: 'Custo estimado. Com 0, só traduções grátis começam sem perguntar.',
-      cache: 'Cache de tradução'
+      cache: 'Cache de tradução',
+      history: 'Histórico de tarefas'
+    },
+    history: {
+      body: 'As tarefas que você remove da Fila continuam no Histórico. Exclua as antigas aqui.',
+      prune: 'Excluir registros com mais de',
+      days_one: '{{count, number}} dia',
+      days_other: '{{count, number}} dias',
+      apply: 'Excluir',
+      confirmTitle: 'Tem certeza que quer excluir?',
+      confirmBody_one:
+        'As tarefas removidas da Fila há mais de {{count, number}} dia serão excluídas do Histórico. As que ainda estão na Fila ficam.',
+      confirmBody_other:
+        'As tarefas removidas da Fila há mais de {{count, number}} dias serão excluídas do Histórico. As que ainda estão na Fila ficam.',
+      done_one: '{{count, number}} tarefa excluída.',
+      done_other: '{{count, number}} tarefas excluídas.',
+      none: 'Nada tão antigo para excluir.'
     },
     keys: {
       openrouter: 'OpenRouter',

@@ -1,4 +1,5 @@
 import type { Job } from '@shared/ipc-contract'
+import type { HistoryStatusFilter } from '@renderer/data/job-history'
 import { matchesFilter } from '@renderer/data/jobs'
 
 /** The same table serves the live queue and the read-only history. */
@@ -19,6 +20,15 @@ export const columnsFor = (
     ? ['when', 'hidden w-32 text-right @2xl:table-cell']
     : ['time', 'hidden w-24 text-right @2xl:table-cell']
 ]
+
+/** The History view's filters, kept by the page so they survive flipping to the Queue and back. */
+export interface HistoryFilterState {
+  status: HistoryStatusFilter
+  /** What the person typed; the request waits until typing pauses. */
+  text: string
+}
+
+export const INITIAL_HISTORY_FILTERS: HistoryFilterState = { status: 'all', text: '' }
 
 /** What the table shows for a value the app does not know yet: never a zero. */
 export const UNKNOWN = '—'

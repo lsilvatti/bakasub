@@ -87,6 +87,9 @@ export const qk = {
     all: ['jobs'] as const,
     list: () => ['jobs', 'list'] as const,
     detail: (id: string) => ['jobs', 'detail', id] as const,
+    /** Every history query (any filter): invalidated when a job ends, is archived or deleted. */
+    historyAll: ['jobs', 'history'] as const,
+    history: (status: string, query: string) => ['jobs', 'history', status, query] as const,
     preflight: (id: string) => ['jobs', 'preflight', id] as const,
     startPreviewAll: ['jobs', 'start-preview'] as const,
     startPreview: (request: unknown) => ['jobs', 'start-preview', request] as const

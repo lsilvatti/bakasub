@@ -635,6 +635,7 @@ export const common = {
     },
     reveal: 'Show in folder',
     deleteFromHistory: 'Delete from history',
+    removeHint: 'Takes this job off the Queue. It stays in History.',
     revealMissing_one: 'The file is no longer at {{paths}}. It was deleted or moved.',
     revealMissing_other: 'These files are no longer there: {{paths}}. They were deleted or moved.',
     subtitleFile: 'Subtitle saved to',
@@ -704,9 +705,11 @@ export const common = {
   queue: {
     new: 'New translation',
     clearDone: 'Remove finished',
-    clearDoneHint: 'Removes done and cancelled jobs. Failed and interrupted ones stay.',
-    cleared_one: '{{count, number}} job removed',
-    cleared_other: '{{count, number}} jobs removed',
+    clearDoneHint:
+      'Takes done and cancelled jobs off the Queue. They stay in History. Failed and interrupted ones stay in the Queue.',
+    cleared_one: '{{count, number}} job removed from the Queue. It stays in History.',
+    cleared_other: '{{count, number}} jobs removed from the Queue. They stay in History.',
+    view: { label: 'Queue or History', queue: 'Queue', history: 'History' },
     filters: { all: 'All', active: 'Active', attention: 'Needs you', done: 'Done' },
     empty: {
       all: 'No jobs yet. Translate a file to see it here.',
@@ -739,6 +742,31 @@ export const common = {
       cost: 'Cost',
       time: 'Time',
       when: 'Date'
+    }
+  },
+  history: {
+    list: 'Finished jobs',
+    statusLabel: 'Outcome',
+    status: {
+      all: 'All',
+      completed: 'Done',
+      'completed-with-warnings': 'With warnings',
+      failed: 'Failed',
+      cancelled: 'Cancelled'
+    },
+    search: 'Search History',
+    searchPlaceholder: 'File or title',
+    loading: 'Loading History…',
+    empty: 'History is empty. Jobs that finish appear here.',
+    noMatch: 'No job matches. Change the search or the outcome.',
+    shown: 'Showing {{shown, number}} of {{total, number}}',
+    more: 'Show more',
+    deleted: 'Job deleted from History.',
+    confirm: {
+      title: 'Are you sure you want to delete?',
+      one: 'This job is deleted from History:',
+      permanent: 'This cannot be undone. Deleted jobs no longer count in the statistics.',
+      delete: 'Delete'
     }
   },
   lineCount: {
@@ -1076,7 +1104,23 @@ export const common = {
       defaultPresetHint: 'Selected when you start a translation.',
       autoConfirm: 'Translate without asking below',
       autoConfirmHint: 'Estimated cost. At 0, only free translations start without asking.',
-      cache: 'Translation cache'
+      cache: 'Translation cache',
+      history: 'Job history'
+    },
+    history: {
+      body: 'Jobs you remove from the Queue stay in History. Delete the old ones here.',
+      prune: 'Delete records older than',
+      days_one: '{{count, number}} day',
+      days_other: '{{count, number}} days',
+      apply: 'Delete',
+      confirmTitle: 'Are you sure you want to delete?',
+      confirmBody_one:
+        'Jobs removed from the Queue more than {{count, number}} day ago are deleted from History. Jobs still in the Queue stay.',
+      confirmBody_other:
+        'Jobs removed from the Queue more than {{count, number}} days ago are deleted from History. Jobs still in the Queue stay.',
+      done_one: '{{count, number}} job deleted.',
+      done_other: '{{count, number}} jobs deleted.',
+      none: 'Nothing that old to delete.'
     },
     keys: {
       openrouter: 'OpenRouter',

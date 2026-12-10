@@ -256,6 +256,7 @@ export function useJobEvents(qc: QueryClient): void {
         else if (terminal || estimated) {
           void qc.invalidateQueries({ queryKey: qk.jobs.list(), exact: true })
           invalidateJob(qc, e.id)
+          if (terminal) void qc.invalidateQueries({ queryKey: qk.jobs.historyAll })
         }
         // A finished translation fills the Job Memory: a start preview may now hit the cache.
         // Marked stale only, read again the next time a screen asks for it.
@@ -298,6 +299,8 @@ export function useRemoveJob(): UseMutationResult<{ removed: true }, Error, stri
     onSuccess: (_r, id) => {
       qc.setQueryData<Job[]>(qk.jobs.list(), (list) => list?.filter((j) => j.id !== id))
       qc.removeQueries({ queryKey: qk.jobs.detail(id) })
+      // The job stays in History, now archived.
+      void qc.invalidateQueries({ queryKey: qk.jobs.historyAll })
     }
   })
 }
@@ -311,6 +314,7 @@ export function useClearCompletedJobs(): UseMutationResult<{ removed: string[] }
       const gone = new Set(removed)
       qc.setQueryData<Job[]>(qk.jobs.list(), (list) => list?.filter((j) => !gone.has(j.id)))
       for (const id of removed) qc.removeQueries({ queryKey: qk.jobs.detail(id) })
+      void qc.invalidateQueries({ queryKey: qk.jobs.historyAll })
     }
   })
 }

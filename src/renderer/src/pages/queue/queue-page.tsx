@@ -1,12 +1,11 @@
-import { Fragment, useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Fragment, useCallback, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { BrushCleaning, Plus, X } from 'lucide-react'
+import { BrushCleaning, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { Job } from '@shared/ipc-contract'
 import { JobDetail } from '@renderer/components/jobs/job-detail'
 import { usePageBackdrop } from '@renderer/components/media/backdrop-context'
-import { Dialog, DialogContent } from '@renderer/components/ui/dialog'
 import { Button } from '@renderer/components/ui/button'
 import { HelpTip } from '@renderer/components/ui/help-tip'
 import { Tooltip } from '@renderer/components/ui/popover'
@@ -22,31 +21,21 @@ import { errorMessage } from '@renderer/i18n/error-message'
 import { usePageState } from '@renderer/lib/page-state'
 import { cn } from '@renderer/lib/utils'
 import { BatchRow } from './batch-row'
-import { JobRow, ROW_BUTTON } from './job-row'
-import { batchView, columnsFor, queueEntries } from './queue-cells'
-
-/** Content width (px) from which the detail sits beside the list; narrower, it is a drawer. */
-const SIDE_BY_SIDE_MIN = 832
+import { HistoryView } from './history-view'
+import { JobRow } from './job-row'
+import {
+  batchView,
+  columnsFor,
+  INITIAL_HISTORY_FILTERS,
+  queueEntries,
+  type HistoryFilterState
+} from './queue-cells'
+import { QueueLayout } from './queue-layout'
+import { moveFocus } from './row-focus'
+import { ViewSwitch, type QueueView } from './view-switch'
 
 const FILTERS: readonly QueueFilter[] = ['all', 'active', 'attention', 'done']
 const COLUMNS = columnsFor('queue')
-
-/** Arrow keys, Home and End move between the rows' main buttons (the table is one tab stop per row). */
-function moveFocus(e: KeyboardEvent<HTMLTableSectionElement>): void {
-  const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End']
-  if (!keys.includes(e.key)) return
-  const items = [...e.currentTarget.querySelectorAll<HTMLElement>(`[${ROW_BUTTON}]`)]
-  const at = items.indexOf(document.activeElement as HTMLElement)
-  if (at < 0) return
-  e.preventDefault()
-  const next =
-    e.key === 'Home'
-      ? 0
-      : e.key === 'End'
-        ? items.length - 1
-        : Math.min(items.length - 1, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1)))
-  items[next]?.focus()
-}
 
 /**
  * Workspace queue: every job is one row (episode, status, lines, cost, time); the selected job
@@ -69,13 +58,62 @@ function useArrivals(jobs: readonly Job[] | undefined): (id: string) => boolean 
 }
 
 export function QueuePage(): React.JSX.Element {
+  const { job: selected } = useSearch({ from: '/shell/queue' })
+  const navigate = useNavigate({ from: '/queue' })
+  const select = useCallback(
+    (id: string | undefined): void => void navigate({ search: { job: id }, replace: true }),
+    [navigate]
+  )
+  // Both views keep their own filters while the user flips between them.
+  const [view, setView] = useState<QueueView>('queue')
+  const [filter, setFilter] = useState<QueueFilter>('all')
+  const [historyFilters, setHistoryFilters] = useState<HistoryFilterState>(INITIAL_HISTORY_FILTERS)
+  const switcher = (
+    <ViewSwitch
+      view={view}
+      onChange={(next) => {
+        // A job of one view may not exist in the other.
+        select(undefined)
+        setView(next)
+      }}
+    />
+  )
+  return view === 'history' ? (
+    <HistoryView
+      switcher={switcher}
+      filters={historyFilters}
+      onFilters={setHistoryFilters}
+      selected={selected}
+      onSelect={select}
+    />
+  ) : (
+    <ActiveQueue
+      switcher={switcher}
+      filter={filter}
+      onFilter={setFilter}
+      selected={selected}
+      onSelect={select}
+    />
+  )
+}
+
+function ActiveQueue({
+  switcher,
+  filter,
+  onFilter,
+  selected,
+  onSelect: select
+}: {
+  switcher: ReactNode
+  filter: QueueFilter
+  onFilter: (f: QueueFilter) => void
+  selected: string | undefined
+  onSelect: (id: string | undefined) => void
+}): React.JSX.Element {
   const { t } = useTranslation()
   const data = useJobs().data
   const jobs = data ?? []
   const arrived = useArrivals(data)
-  const { job: selected } = useSearch({ from: '/shell/queue' })
-  const navigate = useNavigate({ from: '/queue' })
-  const [filter, setFilter] = useState<QueueFilter>('all')
   const list = jobs.filter((j) => matchesFilter(j, filter))
   const entries = queueEntries(list)
   const batches = useBatches()
@@ -89,10 +127,6 @@ export function QueuePage(): React.JSX.Element {
     [setChosen]
   )
   const current = jobs.find((j) => j.id === selected)
-  const select = useCallback(
-    (id: string | undefined): void => void navigate({ search: { job: id }, replace: true }),
-    [navigate]
-  )
   usePageBackdrop(current?.media?.backdropUrl)
   const clear = useClearCompletedJobs()
   const clearableCount = jobs.filter((j) => CLEARABLE_STATUSES.has(j.status)).length
@@ -105,22 +139,6 @@ export function QueuePage(): React.JSX.Element {
       onError: (e) => toast.error(errorMessage(e))
     })
 
-  const root = useRef<HTMLDivElement>(null)
-  // Unmeasured (first paint, tests) counts as wide.
-  const [wide, setWide] = useState(true)
-  useEffect(() => {
-    const el = root.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(([entry]) => {
-      const w = entry?.contentRect.width ?? 0
-      if (w > 0) setWide(w >= SIDE_BY_SIDE_MIN)
-    })
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-  // The list beside the open detail: narrow, so rows show only what is needed.
-  const compact = !!current && wide
-
   const detail = current ? (
     <JobDetail
       key={current.id}
@@ -128,22 +146,21 @@ export function QueuePage(): React.JSX.Element {
       onRemoved={() => select(undefined)}
       onRetranslated={(next) => {
         // The new job is queued: a status filter could hide it.
-        setFilter('all')
+        onFilter('all')
         select(next.id)
       }}
     />
   ) : null
 
   return (
-    <div ref={root} className="flex h-full min-h-0">
-      <section
-        className={cn(
-          'flex min-w-0 flex-col p-3',
-          compact ? 'w-[24rem] max-w-[45%] shrink-0' : 'flex-1'
-        )}
-      >
-        <div className="flex max-h-full min-h-0 flex-col self-stretch overflow-hidden rounded-md border bg-card/92">
+    <QueueLayout
+      open={!!current}
+      onClose={() => select(undefined)}
+      detail={detail}
+      list={(compact) => (
+        <>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-3 py-2">
+            {switcher}
             <div
               className="flex flex-1 flex-wrap gap-1 text-xs"
               role="tablist"
@@ -157,7 +174,7 @@ export function QueuePage(): React.JSX.Element {
                     type="button"
                     role="tab"
                     aria-selected={filter === f}
-                    onClick={() => setFilter(f)}
+                    onClick={() => onFilter(f)}
                     className={cn(
                       'inline-flex min-h-9 items-center rounded-md px-2.5 py-1 whitespace-nowrap sm:min-h-0 sm:px-1.5 [@media(pointer:coarse)]:min-h-9',
                       filter === f
@@ -290,31 +307,8 @@ export function QueuePage(): React.JSX.Element {
           {current ? null : (
             <p className="border-t px-3 py-2 text-xs text-muted-foreground">{t('queue.select')}</p>
           )}
-        </div>
-      </section>
-      {compact ? (
-        <aside aria-label={t('queue.detail')} className="relative min-w-0 flex-1 overflow-y-auto">
-          <div className="relative p-3">
-            <div className="rounded-md border bg-card/92 p-4">
-              <div className="mb-2 flex justify-end">
-                <Button variant="ghost" size="sm" onClick={() => select(undefined)}>
-                  <X />
-                  {t('actions.close')}
-                </Button>
-              </div>
-              {detail}
-            </div>
-          </div>
-        </aside>
-      ) : null}
-      <Dialog open={!!current && !wide} onOpenChange={(open) => !open && select(undefined)}>
-        <DialogContent
-          title={t('queue.detail')}
-          className="top-0 right-0 left-auto h-dvh max-h-none w-[min(28rem,100vw)] translate-x-0 translate-y-0 content-start rounded-none border-y-0 border-r-0 pb-[max(1rem,env(safe-area-inset-bottom))]"
-        >
-          {detail}
-        </DialogContent>
-      </Dialog>
-    </div>
+        </>
+      )}
+    />
   )
 }

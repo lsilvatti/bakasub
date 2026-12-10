@@ -334,9 +334,16 @@ function JobActions({
         </Button>
       ) : null}
       {!history && isTerminal(job.status) && !onAnother ? (
-        <Button variant="ghost" disabled={busy} onClick={onRemove}>
-          {t('jobs.remove')}
-        </Button>
+        <span className="inline-flex items-center gap-1">
+          <Tooltip content={t('jobs.removeHint')}>
+            <Button variant="ghost" disabled={busy} onClick={onRemove}>
+              {t('jobs.remove')}
+            </Button>
+          </Tooltip>
+          <HelpTip className="[@media(min-width:640px)_and_(hover:hover)]:hidden">
+            {t('jobs.removeHint')}
+          </HelpTip>
+        </span>
       ) : null}
       {history && onDelete ? (
         <Button variant="outline" disabled={deleting} onClick={onDelete}>

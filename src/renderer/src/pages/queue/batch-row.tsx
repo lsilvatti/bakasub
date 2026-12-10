@@ -13,7 +13,7 @@ import {
   batchFraction,
   finishedCount
 } from '@renderer/pages/translate/batch/batch-progress'
-import { ROW_BUTTON } from './job-row'
+import { ROW_BUTTON } from './row-focus'
 import { useNow } from './use-now'
 import { batchElapsedMs, costOf, formatElapsed, linesOf, UNKNOWN } from './queue-cells'
 
