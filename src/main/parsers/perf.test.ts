@@ -23,8 +23,8 @@ function bigSrt(cues: number): string {
   return out.join('\n')
 }
 
-/** Limites folgados: o objetivo é pegar regressões de complexidade (O(n²)), não microbenchmarks. */
-describe('desempenho (10 mil cues)', () => {
+/** Loose thresholds: meant to catch complexity regressions (O(n²)), not microbenchmark. */
+describe('performance (10k cues)', () => {
   const src = bigSrt(10_000)
   const time = <T>(fn: () => T): [T, number] => {
     const t0 = performance.now()
@@ -32,7 +32,7 @@ describe('desempenho (10 mil cues)', () => {
     return [r, performance.now() - t0]
   }
 
-  it('parse, serialize, repair, cobertura e reinjeção', () => {
+  it('parses, serializes, repairs, computes coverage, and reinjects', () => {
     const [doc, tParse] = time(() => srtFormat.parse(src))
     const [out, tSer] = time(() => srtFormat.serialize(doc))
     const [, tRepair] = time(() => srtFormat.serializeRepaired(doc))

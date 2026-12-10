@@ -3,8 +3,8 @@ import { logger } from '../logging/logger'
 type Disposer = () => Promise<void> | void
 
 /**
- * Registro de disposers executados em ordem LIFO no encerramento.
- * Jobs/sidecars/DB se registram aqui; `run()` é idempotente e com timeout global.
+ * Runs registered disposers in LIFO order on shutdown (jobs, sidecars, DB).
+ * `run()` is idempotent and bounded by a global timeout.
  */
 export class ShutdownCoordinator {
   private readonly disposers: Array<{ name: string; fn: Disposer }> = []

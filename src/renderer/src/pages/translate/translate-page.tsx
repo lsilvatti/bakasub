@@ -98,7 +98,6 @@ export function TranslatePage({
   const probe = probeQuery.data
   const track = probe?.subtitles.find((tr) => tr.id === state.trackId)
   const noUsableTrack = !!probe && !probe.subtitles.some((tr) => tr.format !== null)
-  // Nothing to pick from: no text track and no subtitle file next to the video.
   const noSource = noUsableTrack && translatableLoose(probe?.looseSubtitles).length === 0
   const folderPath = state.subtitle?.origin === 'folder' ? state.subtitle.path : null
   const lookup = useMediaLookup(state.media.ref, null).data
@@ -106,7 +105,6 @@ export function TranslatePage({
   // The details only reach the AI (and the backdrop) when included; the preset suggestion
   // (like the batch's) follows the work either way.
   const chosen = state.media.include ? (work ?? undefined) : undefined
-  // What the person is translating, from the first step that lists sources.
   const workTitle = work?.details.title ?? state.media.libraryTitle ?? null
   const workEpisode =
     state.media.season !== null && state.media.episode !== null
@@ -158,7 +156,6 @@ export function TranslatePage({
   const probing = state.step === 'file' && probeQuery.isPending && video !== null
   const ready = canContinue(state, defaults) && !probing
   const reachable = (s: WizardStep): boolean => canGo(state, s, defaults)
-  // Step changes slide in their direction (View Transition); the sidebar and status bar stay put.
   const go = (s: WizardStep): void =>
     withViewTransition(
       () => dispatch({ type: 'go', step: s, defaults }),
@@ -222,7 +219,6 @@ export function TranslatePage({
       onError: (err) => toast.error(errorMessage(err))
     })
   }
-  // Already has a subtitle in the target language: ask first (never silently).
   const start = (): void => (existing ? setConfirmExisting(true) : createJob())
 
   return (

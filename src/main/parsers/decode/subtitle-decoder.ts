@@ -7,10 +7,10 @@ export interface DecodedSubtitle {
   meta: DocumentMeta
 }
 
-/** Latin-1 e variantes ocidentais são, na prática, windows-1252 (superconjunto). */
+/** Latin-1 and Western variants are treated as windows-1252 (a superset in practice). */
 const WESTERN = new Set(['iso-8859-1', 'iso-8859-15', 'windows-1252', 'ascii'])
 
-/** Encodings que aceitamos de volta do detector; qualquer outro cai para windows-1252. */
+/** Detector encodings we accept; anything else falls back to windows-1252. */
 const ALLOWED = new Set([
   'utf-16le',
   'utf-16be',
@@ -36,16 +36,16 @@ const ALLOWED = new Set([
 
 const FALLBACK = 'windows-1252'
 
-/** Teto de bytes entregues ao chardet (analyse é síncrono; arquivos chegam a 50 MB). */
+/** Byte cap passed to chardet (`analyse` is synchronous; subtitle files can reach 50 MB). */
 export const DETECT_SAMPLE_BYTES = 128 * 1024
 
-/** Confiança atribuída a BOM UTF-8 seguido de bytes que não são UTF-8 válido (cai em 'low'). */
+/** Confidence assigned to a UTF-8 BOM followed by invalid UTF-8 bytes (classified as 'low'). */
 const BAD_BOM_CONFIDENCE = 0.3
 
 const NEWLINE = 0x0a
 const BINARY_SECTIONS = ['[Fonts]', '[Graphics]']
 
-/** Remove blocos [Fonts]/[Graphics] (uuencode, ASCII puro) para não enviesar a detecção. */
+/** Strips `[Fonts]`/`[Graphics]` blocks (pure ASCII uuencode) so they do not skew encoding detection. */
 function stripBinarySections(input: Uint8Array): Uint8Array {
   let buf = Buffer.from(input.buffer, input.byteOffset, input.byteLength)
   for (const tag of BINARY_SECTIONS) {
@@ -60,7 +60,7 @@ function stripBinarySections(input: Uint8Array): Uint8Array {
   return buf
 }
 
-/** Início, meio e fim (alinhados a quebras de linha) somando no máximo `limit` bytes. */
+/** Start, middle, and end slices (line-aligned) totaling at most `limit` bytes. */
 function sampleForDetection(input: Uint8Array, limit = DETECT_SAMPLE_BYTES): Uint8Array {
   if (input.length <= limit) return input
   const body = stripBinarySections(input)
@@ -81,7 +81,7 @@ function sampleForDetection(input: Uint8Array, limit = DETECT_SAMPLE_BYTES): Uin
 }
 
 function decodeWith(label: string, bytes: Uint8Array, fatal: boolean): string {
-  // ignoreBOM: true => um U+FEFF residual é preservado (nada é descartado em silêncio).
+  // ignoreBOM: true preserves any residual U+FEFF so nothing is silently dropped.
   return new TextDecoder(label, { fatal, ignoreBOM: true }).decode(bytes)
 }
 
@@ -102,22 +102,22 @@ function build(
   return { text, meta: { encoding, confidence, bom, ...analyzeEol(text) } }
 }
 
-/** Metadados para texto já decodificado (testes e entradas que não vêm de arquivo). */
+/** Metadata for already-decoded text (tests and non-file inputs). */
 export function metaFromText(text: string): DocumentMeta {
   return build(text, 'utf-8', null, false).meta
 }
 
 /**
- * bytes -> texto + metadados. Ordem: BOM (UTF-8 validado) -> UTF-8 estrito -> detecção restrita sobre amostra limitada.
- * Nunca lança: o pior caso é windows-1252 com confiança baixa, que a UI deve expor.
+ * Decodes raw bytes into text + metadata. Order: BOM (validated UTF-8) -> strict UTF-8 -> bounded
+ * sample detection. Never throws: worst case is windows-1252 with low confidence for the UI to surface.
  */
 export function decodeSubtitle(input: Uint8Array): DecodedSubtitle {
   if (input.length >= 3 && input[0] === 0xef && input[1] === 0xbb && input[2] === 0xbf) {
     const body = input.subarray(3)
     const strict = strictUtf8(body)
     if (strict !== null) return build(strict, 'utf-8', null, true)
-    // BOM declara UTF-8 mas o conteúdo não é: U+FFFD substitui bytes (provável Latin-1/1252
-    // com BOM espúrio). Não reportar como certo; a UI expõe confiança baixa.
+    // BOM declares UTF-8 but content is invalid (likely Latin-1/1252 with a spurious BOM):
+    // decode with U+FFFD replacement and report low confidence so the UI surfaces it.
     return build(decodeWith('utf-8', body, false), 'utf-8', BAD_BOM_CONFIDENCE, true)
   }
   if (input.length >= 2 && input[0] === 0xff && input[1] === 0xfe) {

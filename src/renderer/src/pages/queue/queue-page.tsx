@@ -38,10 +38,6 @@ const FILTERS: readonly QueueFilter[] = ['all', 'active', 'attention', 'done']
 const COLUMNS = columnsFor('queue')
 
 /**
- * Workspace queue: every job is one row (episode, status, lines, cost, time); the selected job
- * (`?job=`) opens in a panel on the right, so the table stays in view.
- */
-/**
  * Jobs that appeared after the queue first loaded (to fade their rows in once). The ones already
  * there when the page opens, or shown again by a filter, do not animate.
  */
@@ -57,6 +53,10 @@ function useArrivals(jobs: readonly Job[] | undefined): (id: string) => boolean 
   return (id) => fresh.has(id)
 }
 
+/**
+ * Workspace queue: every job is one row (episode, status, lines, cost, time); the selected job
+ * (`?job=`) opens in a panel on the right, so the table stays in view.
+ */
 export function QueuePage(): React.JSX.Element {
   const { job: selected } = useSearch({ from: '/shell/queue' })
   const navigate = useNavigate({ from: '/queue' })

@@ -7,7 +7,7 @@ import { validateTokens, type Issue } from './validator'
 
 export type ApplyResult<F> = { ok: true; cue: Cue<F> } | { ok: false; issues: Issue[] }
 
-/** Valida sem montar nada (útil para o retry de chunk do LLM). */
+/** Validates without building a cue (useful for LLM chunk retries). */
 export function validateTranslation(
   unit: TranslationUnit,
   translated: string,
@@ -17,9 +17,9 @@ export function validateTranslation(
 }
 
 /**
- * Devolve um novo Cue com o texto traduzido; timecodes, `leading`, `format` e as tags originais
- * (reaplicadas a partir do esqueleto) permanecem intactos. Não faz trim: isso é política do
- * chamador. Uma tradução idêntica ao payload reproduz o cue original.
+ * Returns a new Cue with translated text while preserving timecodes, `leading`, `format`, and
+ * original tags (reapplied from the skeleton). Does not trim — whitespace policy belongs to the
+ * caller. A translation identical to the payload reproduces the original cue.
  */
 export function applyTranslation<F>(
   cue: Cue<F>,
@@ -71,8 +71,8 @@ export function applyTranslation<F>(
 }
 
 /**
- * Texto vertical: um caractere por linha e uma linha vazia entre palavras. Aqui o espaço nas
- * bordas é aparado, porque viraria linhas vazias soltas no letreiro.
+ * Vertical text: one grapheme per line with an empty line between words. Edge whitespace is
+ * trimmed here because it would produce stray blank lines on the sign.
  */
 function verticalNodes(translated: string, br: Node): Node[] {
   const lines = graphemes(translated.replace(/\s+/g, ' ').trim()).map((g) => (g === ' ' ? '' : g))
@@ -86,7 +86,7 @@ function verticalNodes(translated: string, br: Node): Node[] {
 
 const LEADING_LETTER = /^\p{L}/u
 
-/** Grafemas do segmento e o índice UTF-16 em que cada um começa (mais o fim, `value.length`). */
+/** Segment graphemes and the UTF-16 start offset of each (plus the end offset, `value.length`). */
 interface GraphemeMap {
   readonly parts: readonly string[]
   readonly indexAt: ReadonlyMap<number, number>
@@ -105,8 +105,8 @@ function graphemeMap(value: string): GraphemeMap {
 }
 
 /**
- * Fronteira `p` de grafema com letra dos dois lados: o override fica dentro da palavra. A letra
- * de cada lado é o caractere-base do grafema vizinho (NFD: `e` + acento; par substituto: CJK Ext B).
+ * Grapheme boundary `p` flanked by letters, keeping the override inside a word. The letter on each
+ * side is the base character of the neighboring grapheme (handles NFD combining marks and surrogates).
  */
 function insideWord({ parts, indexAt }: GraphemeMap, p: number): boolean {
   const i = indexAt.get(p)
@@ -115,10 +115,10 @@ function insideWord({ parts, indexAt }: GraphemeMap, p: number): boolean {
 }
 
 /**
- * Posição para o override intra-palavra: a mesma fração do segmento traduzido, ajustada para a
- * fronteira de grafema entre letras mais próxima a partir de `min` (mantém a ordem original).
- * Sem nenhuma, fica na fronteira de grafema mais próxima da posição proporcional, nunca no meio
- * de um par substituto ou de uma marca combinante. `min` já é uma fronteira (0 ou um `at` anterior).
+ * Target offset for an intra-word override: the same relative fraction of the translated segment,
+ * snapped to the nearest intra-word grapheme boundary >= `min` (preserving original order).
+ * Falls back to the nearest grapheme boundary so it never splits a surrogate pair or combining mark.
+ * `min` is guaranteed to be a boundary (0 or a previous `at`).
  */
 function placeInline(s: string, map: GraphemeMap, ratio: number, min: number): number {
   const target = Math.min(s.length, Math.max(min, Math.round(ratio * s.length)))
@@ -134,11 +134,11 @@ function placeInline(s: string, map: GraphemeMap, ratio: number, min: number): n
   return nearest < 0 ? s.length : nearest
 }
 
-/** Texto do segmento com os overrides intra-palavra dele reinseridos; nunca perde um override. */
+/** Re-inserts a segment's intra-word overrides; never drops an override. */
 function withInlineTags(value: string, inline: readonly InlineTag[], segment: number): Node[] {
   const tags = inline.filter((t) => t.segment === segment)
   if (tags.length === 0) return value ? [text(value)] : []
-  const map = graphemeMap(value) // só aqui: sem overrides intra-palavra o Segmenter nem roda
+  const map = graphemeMap(value) // Built lazily so Intl.Segmenter is skipped without intra-word overrides.
   const out: Node[] = []
   let cursor = 0
   for (const tag of tags) {

@@ -43,14 +43,14 @@ const fakeRunner = {
   })
 }
 
-describe('versões das ferramentas', () => {
+describe('tool versions', () => {
   it.each([
     ['mkvmerge', "mkvmerge v103.0 ('The Darkness') 64-bit", '103.0'],
     ['mkvextract', "mkvextract v104.0.1 ('x') 64-bit", '104.0.1'],
     ['ffmpeg', 'ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright', '9.0.2'],
     ['ffmpeg', 'ffmpeg version n9.1 Copyright', '9.1'],
     ['ffmpeg', 'ffmpeg version 6.1.1-3ubuntu5 Copyright', '6.1.1']
-  ])('lê a versão do %s: %s', (tool, output, version) => {
+  ])('parses %s version from: %s', (tool, output, version) => {
     expect(parseToolVersion(tool, output)).toBe(version)
   })
 
@@ -60,7 +60,7 @@ describe('versões das ferramentas', () => {
     ['mkvmerge', "mkvextract v103.0 ('x')"],
     ['mkvmerge', 'command not found'],
     ['seconv', 'seconv 1.0']
-  ])('não inventa versão para %s: %s', (tool, output) => {
+  ])('returns null for unrecognized %s output: %s', (tool, output) => {
     expect(parseToolVersion(tool, output)).toBeNull()
   })
 
@@ -72,7 +72,7 @@ describe('versões das ferramentas', () => {
     ['9.1', '9.0.2', true],
     ['9.0', '9.0.2', false],
     ['10.0', '9.0.2', true]
-  ])('%s atende o mínimo %s: %s', (version, minimum, expected) => {
+  ])('%s meets minimum %s: %s', (version, minimum, expected) => {
     expect(meetsMinimum(version, minimum)).toBe(expected)
   })
 })
@@ -81,33 +81,33 @@ describe.each(platforms)('findOnPath (%s)', (platform) => {
   const file = platform === 'win32' ? 'mkvmerge.exe' : 'mkvmerge'
   const sep = platform === 'win32' ? ';' : ':'
 
-  it('devolve caminhos absolutos na ordem do PATH', async () => {
+  it('returns absolute paths in PATH order', async () => {
     const a = await put('a', file, 'x')
     const b = await put('b', file, 'x')
     const env = { PATH: [join(root, 'vazio'), join(root, 'a'), join(root, 'b')].join(sep) }
     expect(await findOnPath('mkvmerge', { platform, env })).toEqual([a, b])
   })
 
-  it('ignora entradas vazias ou relativas e diretórios com o nome da ferramenta', async () => {
+  it('ignores empty or relative entries and directories matching the tool name', async () => {
     await mkdir(join(root, 'dir', file), { recursive: true })
     const env = { PATH: ['', '.', 'rel/bin', join(root, 'dir')].join(sep) }
     expect(await findOnPath('mkvmerge', { platform, env })).toEqual([])
   })
 
-  it('sem PATH não encontra nada', async () => {
+  it('returns nothing when PATH is missing', async () => {
     expect(await findOnPath('mkvmerge', { platform, env: {} })).toEqual([])
   })
 })
 
-describe('findOnPath no Windows', () => {
-  it('lê `Path` e `PathExt` sem diferenciar maiúsculas, tira aspas e respeita a ordem', async () => {
+describe('findOnPath on Windows', () => {
+  it('reads `Path` and `PathExt` case-insensitively, strips quotes, and preserves order', async () => {
     const cmd = await put('Program Files', 'mkvmerge.cmd', 'x')
     const exe = await put('Program Files', 'mkvmerge.exe', 'x')
     const env = { Path: `"${join(root, 'Program Files')}"`, PathExt: '.CMD;.EXE' }
     expect(await findOnPath('mkvmerge', { platform: 'win32', env })).toEqual([cmd, exe])
   })
 
-  it('sem PATHEXT usa o padrão do Windows e nunca o arquivo sem extensão', async () => {
+  it('uses Windows defaults without PATHEXT and ignores extensionless files', async () => {
     await put('bin', 'ffmpeg', 'x')
     const exe = await put('bin', 'ffmpeg.exe', 'x')
     const env = { PATH: join(root, 'bin') }
@@ -131,7 +131,7 @@ describe.each(platforms)('SystemToolDetector (%s)', (platform) => {
     ['mkvmerge', '--version', '103.0'],
     ['mkvextract', '--version', '103.0'],
     ['ffmpeg', '-version', '9.0.2']
-  ])('aceita %s válida, sondando com %s e tempo limite', async (name, flag, version) => {
+  ])('accepts valid %s, probing with %s and a timeout', async (name, flag, version) => {
     const path = await put('bin', file(name), banner(name, version))
     expect(await detector(['bin']).detect(name)).toEqual({
       found: true,
@@ -146,7 +146,7 @@ describe.each(platforms)('SystemToolDetector (%s)', (platform) => {
     )
   })
 
-  it('--no-sidecar: ignora a ferramenta válida do PATH sem executá-la', async () => {
+  it('--no-sidecar: ignores valid PATH tool without executing it', async () => {
     await put('bin', file('mkvmerge'), banner('mkvmerge', '103.0'))
     const ignoring = new SystemToolDetector({
       platform,
@@ -159,7 +159,7 @@ describe.each(platforms)('SystemToolDetector (%s)', (platform) => {
     expect(fakeRunner.run).not.toHaveBeenCalled()
   })
 
-  it('recusa versão abaixo da mínima, informando qual achou', async () => {
+  it('rejects versions below the minimum and reports the found version', async () => {
     const path = await put('bin', file('mkvmerge'), banner('mkvmerge', '102.0'))
     expect(await detector(['bin']).detect('mkvmerge')).toEqual({
       found: false,
@@ -171,7 +171,7 @@ describe.each(platforms)('SystemToolDetector (%s)', (platform) => {
   })
 
   it.each(['crash', 'spawn-error', 'saída sem versão'])(
-    'recusa binário que não executa ou não diz a versão: %s',
+    'rejects a binary that fails to run or omits its version: %s',
     async (content) => {
       const path = await put('bin', file('mkvmerge'), content)
       expect(await detector(['bin']).detect('mkvmerge')).toMatchObject({
@@ -182,7 +182,7 @@ describe.each(platforms)('SystemToolDetector (%s)', (platform) => {
     }
   )
 
-  it('segue para o próximo do PATH quando o primeiro não serve', async () => {
+  it('continues to the next PATH entry when the first one is unsuitable', async () => {
     await put('velho', file('mkvmerge'), banner('mkvmerge', '90.0'))
     const good = await put('novo', file('mkvmerge'), banner('mkvmerge', '103.0'))
     expect(await detector(['velho', 'novo']).detect('mkvmerge')).toMatchObject({
@@ -191,7 +191,7 @@ describe.each(platforms)('SystemToolDetector (%s)', (platform) => {
     })
   })
 
-  it('ausente: not-found; ferramenta desconhecida nunca vem do sistema', async () => {
+  it('reports not-found when missing and never detects unknown tools from system', async () => {
     expect(await detector(['bin']).detect('mkvmerge')).toEqual({
       found: false,
       reason: 'not-found',
@@ -204,7 +204,7 @@ describe.each(platforms)('SystemToolDetector (%s)', (platform) => {
     expect(fakeRunner.run).not.toHaveBeenCalled()
   })
 
-  it('reaproveita a sonda até o arquivo mudar ou alguém pedir sonda nova', async () => {
+  it('caches the probe until the file changes or a fresh probe is requested', async () => {
     const path = await put('bin', file('mkvmerge'), banner('mkvmerge', '103.0'))
     const d = detector(['bin'])
     await Promise.all([d.detect('mkvmerge'), d.detect('mkvmerge')])
@@ -219,7 +219,7 @@ describe.each(platforms)('SystemToolDetector (%s)', (platform) => {
     expect(await d.detect('mkvmerge')).toMatchObject({ found: false, reason: 'not-running' })
   })
 
-  it('não guarda a falha: a ferramenta instalada depois é encontrada', async () => {
+  it('does not cache failures so a tool installed later is found', async () => {
     const d = detector(['bin'])
     expect(await d.detect('mkvmerge')).toMatchObject({ found: false })
     await put('bin', file('mkvmerge'), banner('mkvmerge', '103.0'))
@@ -227,7 +227,7 @@ describe.each(platforms)('SystemToolDetector (%s)', (platform) => {
   })
 })
 
-describe('instalação padrão do MKVToolNix no Windows', () => {
+describe('default MKVToolNix installation on Windows', () => {
   const detector = (platform: string, env: NodeJS.ProcessEnv): SystemToolDetector =>
     new SystemToolDetector({
       platform,
@@ -239,13 +239,13 @@ describe('instalação padrão do MKVToolNix no Windows', () => {
   const installed = (name: string, version = '103.0'): Promise<string> =>
     put(join('Program Files', 'MKVToolNix'), `${name}.exe`, banner(name, version))
 
-  it.each(['mkvmerge', 'mkvextract'])('acha %s fora do PATH', async (name) => {
+  it.each(['mkvmerge', 'mkvextract'])('finds %s outside PATH', async (name) => {
     const path = await installed(name)
     const env = { PATH: join(root, 'bin'), programfiles: programFiles() }
     expect(await detector('win32', env).detect(name)).toMatchObject({ found: true, path })
   })
 
-  it('o PATH vem antes, mas um do PATH que não serve não esconde a instalação', async () => {
+  it('prefers PATH first, but an unsuitable PATH binary does not hide the standard install', async () => {
     const standard = await installed('mkvmerge')
     const env = { PATH: join(root, 'bin'), ProgramFiles: programFiles() }
     await put('bin', 'mkvmerge.exe', banner('mkvmerge', '104.0'))
@@ -257,7 +257,7 @@ describe('instalação padrão do MKVToolNix no Windows', () => {
     })
   })
 
-  it('vale a mesma versão mínima', async () => {
+  it('enforces the same minimum version', async () => {
     const path = await installed('mkvmerge', '102.0')
     const env = { ProgramFiles: programFiles() }
     expect(await detector('win32', env).detect('mkvmerge')).toMatchObject({
@@ -267,7 +267,7 @@ describe('instalação padrão do MKVToolNix no Windows', () => {
     })
   })
 
-  it('não procura ffmpeg ali, nem usa a pasta fora do Windows ou sem ProgramFiles', async () => {
+  it('does not look for ffmpeg there, nor use the folder off Windows or without ProgramFiles', async () => {
     await installed('ffmpeg', '9.0.2')
     await installed('mkvmerge')
     const env = { ProgramFiles: programFiles() }
@@ -278,9 +278,9 @@ describe('instalação padrão do MKVToolNix no Windows', () => {
   })
 })
 
-describe('ambiente das ferramentas do sistema', () => {
+describe('system tool environment', () => {
   it.runIf(process.platform !== 'win32')(
-    'no Linux tira do LD_LIBRARY_PATH as bibliotecas da AppImage do app',
+    'strips the app AppImage libraries from LD_LIBRARY_PATH on Linux',
     async () => {
       await put('bin', 'mkvmerge', banner('mkvmerge', '103.0'))
       const d = new SystemToolDetector({
@@ -298,7 +298,7 @@ describe('ambiente das ferramentas do sistema', () => {
   )
 })
 
-describe.runIf(process.platform !== 'win32')('com processos reais', () => {
+describe.runIf(process.platform !== 'win32')('with real processes', () => {
   const script = async (dir: string, name: string, body: string): Promise<string> => {
     const path = await put(dir, name, `#!/bin/sh\n${body}\n`)
     await chmod(path, 0o755)
@@ -312,12 +312,12 @@ describe.runIf(process.platform !== 'win32')('com processos reais', () => {
       log
     })
 
-  it('executa o binário sem shell e lê a versão', async () => {
+  it('executes the binary without a shell and reads its version', async () => {
     const path = await script('bin com espaço', 'mkvmerge', `echo "mkvmerge v103.0 ('x') 64-bit"`)
     expect(await real(['bin com espaço']).detect('mkvmerge')).toMatchObject({ found: true, path })
   })
 
-  it('arquivo sem permissão de execução não roda', async () => {
+  it('does not run a file without execute permission', async () => {
     await put('bin', 'mkvmerge', '#!/bin/sh\necho "mkvmerge v103.0"\n')
     expect(await real(['bin']).detect('mkvmerge')).toMatchObject({
       found: false,
@@ -325,7 +325,7 @@ describe.runIf(process.platform !== 'win32')('com processos reais', () => {
     })
   })
 
-  it('binário que trava é derrubado pelo tempo limite', async () => {
+  it('kills a hanging binary on timeout', async () => {
     await script('bin', 'mkvmerge', 'exec sleep 30')
     expect(await real(['bin'], 200).detect('mkvmerge')).toMatchObject({
       found: false,

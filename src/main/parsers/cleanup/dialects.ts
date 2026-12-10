@@ -8,7 +8,7 @@ import type { CleanupDialect } from './types'
 
 const EOL_CAPTURE = /(\r\n|\r|\n)/
 
-/** O SRT não tem escape: uma linha que passe a ser um timing criaria uma fala nova na saída. */
+/** SRT has no escaping: a line that becomes a timing line would split into a new cue on output. */
 const defuseTimingLines = (raw: string): string =>
   raw
     .split(EOL_CAPTURE)
@@ -20,10 +20,10 @@ const SRT: CleanupDialect = {
   normalize: (nodes) => lexInline(defuseTimingLines(nodesRaw(nodes)))
 }
 
-/** No VTT o texto editado perde o `raw` e sai escapado, então nada novo se forma. */
+/** In VTT, edited text drops `raw` and is re-escaped on output, so no new syntax can form. */
 const VTT: CleanupDialect = { tagRule: vttTagRule, normalize: (nodes) => nodes }
 
-/** `undefined`: formato que a limpeza não toca (ASS/SSA, onde as tags posicionam o texto). */
+/** Returns `undefined` for formats cleanup does not touch (ASS/SSA, where tags position text). */
 export function dialectFor(format: FormatId): CleanupDialect | undefined {
   if (format === 'srt') return SRT
   if (format === 'vtt') return VTT

@@ -354,7 +354,6 @@ export function registerAuth(
     return isLocalAddress(req.ip)
   }
 
-  /** May this browser use the UI right now? */
   const allowed = (req: FastifyRequest): boolean => {
     const settings = access.settings()
     if (!settings) return false

@@ -13,7 +13,6 @@ interface Layer {
   leaving: boolean
 }
 
-/** The layers after `url` becomes the wanted artwork. */
 function want(layers: Layer[], url: string | undefined): Layer[] {
   if (!url) return layers.map((l) => ({ ...l, leaving: true }))
   // What is on screen stays until the new image has loaded; one never shown is dropped.

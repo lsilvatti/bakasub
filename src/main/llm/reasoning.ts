@@ -1,6 +1,6 @@
 import type { ModelInfo } from './model-catalog'
 
-/** Do menor para o maior esforço (escala unificada do OpenRouter). */
+/** From lowest to highest effort (OpenRouter unified scale). */
 export const REASONING_EFFORTS = [
   'none',
   'minimal',
@@ -12,35 +12,35 @@ export const REASONING_EFFORTS = [
 ] as const
 export type ReasoningEffort = (typeof REASONING_EFFORTS)[number]
 
-/** Controle de raciocínio de um modelo, normalizado do objeto `reasoning` de `/api/v1/models`. */
+/** Model reasoning capabilities normalized from `/api/v1/models` `reasoning` object. */
 export interface ReasoningSupport {
-  /** Não dá para desligar: nunca mandar `effort: "none"` nem `enabled: false`. */
+  /** Cannot be disabled: never send `effort: "none"` or `enabled: false`. */
   readonly mandatory: boolean
-  /** Ausente = o modelo não aceita escolher o esforço. */
+  /** Omitted = model does not support effort selection. */
   readonly supportedEfforts?: readonly ReasoningEffort[]
-  /** `false` = já vem desligado: nada a mandar. Ausente = desconhecido. */
+  /** `false` = disabled by default (nothing to send). Omitted = unknown. */
   readonly defaultEnabled?: boolean
-  /** Aceita `reasoning.max_tokens` (orçamento direto). */
+  /** Supports `reasoning.max_tokens` (direct budget). */
   readonly supportsMaxTokens: boolean
 }
 
-/** Campo `reasoning` do corpo da requisição. `effort` ou `enabled`, nunca `exclude` (ainda cobra). */
+/** Request `reasoning` payload. Uses `effort` or `enabled`, never `exclude` (which still bills). */
 export type ReasoningRequest = { readonly effort: ReasoningEffort } | { readonly enabled: false }
 
 export interface ReasoningPlan {
-  /** O que mandar; ausente = não mandar nada (corpo igual ao de antes). */
+  /** Payload to send; omitted = send nothing (keeps request body unchanged). */
   readonly request?: ReasoningRequest
-  /** O raciocínio continua ligado: o `max_tokens` precisa de folga para ele. */
+  /** Reasoning remains enabled, so `max_tokens` needs extra headroom. */
   readonly needsSlack: boolean
 }
 
 /**
- * Escolhe como reduzir o raciocínio de um modelo: tradução de legenda não precisa dele, e os
- * tokens de raciocínio contam contra `max_tokens` junto com o texto.
- * 1. sem controle no catálogo -> nada;
- * 2. `mandatory` -> menor esforço aceito (ou nada, sem lista) + folga;
- * 3. `none` aceito -> `effort: "none"`;
- * 4. desligável sem `none` na lista (ou sem lista) -> `enabled: false`, salvo se já vem desligado.
+ * Decides how to minimize reasoning for a model: subtitle translation does not need it, and
+ * reasoning tokens count toward `max_tokens` alongside output text.
+ * 1. No catalog control -> nothing.
+ * 2. `mandatory` -> lowest supported effort (or nothing if unlisted) + slack.
+ * 3. `none` supported -> `effort: "none"`.
+ * 4. Disableable without `none` (or unlisted) -> `enabled: false`, unless already default-off.
  */
 export function planReasoning(model: Pick<ModelInfo, 'reasoning'>): ReasoningPlan {
   const r = model.reasoning
@@ -59,15 +59,16 @@ export function isReasoningEffort(v: string): v is ReasoningEffort {
   return (REASONING_EFFORTS as readonly string[]).includes(v)
 }
 
-/** Acima desta fração da saída em raciocínio, `length` é falta de orçamento (não chunk grande). */
+/** Above this share of output in reasoning tokens, `length` means budget starvation (not an oversized chunk). */
 const REASONING_SHARE = 0.5
-/** Sem `reasoning_tokens`: texto visível estimado abaixo disto da saída cobrada = tokens ocultos. */
+/** Without `reasoning_tokens`: estimated visible text below this share of billed output indicates hidden tokens. */
 const VISIBLE_SHARE = 0.25
 
 /**
- * Uma resposta `finish_reason: length` gastou o orçamento em raciocínio? Critério principal:
- * `usage.completion_tokens_details.reasoning_tokens` perto de `completion_tokens`. Sem o campo,
- * compara o texto visível (estimado) com a saída cobrada; sem `usage`, só conteúdo vazio conta.
+ * Checks whether a `finish_reason: length` response spent its budget on reasoning. Primary
+ * signal: `usage.completion_tokens_details.reasoning_tokens` relative to `completion_tokens`.
+ * Without that field, compares estimated visible text to billed output; without `usage`, only
+ * empty content counts.
  */
 export function reasoningStarved(
   res: {

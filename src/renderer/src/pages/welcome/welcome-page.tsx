@@ -69,7 +69,6 @@ export function WelcomePage(): React.JSX.Element {
 
   const next = (): void => {
     if (!last) return setCurrentId(steps[index + 1])
-    // What the person saw as the defaults becomes what is saved, then the setup closes.
     defaults.save().then(
       () => {
         // Releases the session's auto update check, held while the wizard is open. Best effort.
@@ -104,7 +103,6 @@ export function WelcomePage(): React.JSX.Element {
           >
             {steps.map((st, i) => {
               const ok = isDone(st)
-              // Later required steps open only once the ones before are done.
               const reachable = steps.slice(0, i).every((p) => !required(p) || isDone(p))
               return (
                 <li key={st}>

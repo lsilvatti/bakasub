@@ -1,43 +1,43 @@
 import type { LineBreakNode, Node, TagNode } from '../types'
 
 /**
- * Codec nós <-> payload, no estilo XLIFF:
- *   <gN>…</gN>  tag de abrir/fechar bem aninhada (preserva o escopo se as palavras mudarem de ordem)
- *   <xN/>       tag solta (override ASS, tag sem par)
- *   <br/>       quebra de linha (n-ésima ocorrência <-> n-ésima quebra original)
- * Tags nas bordas do cue (que só envolvem o conteúdo) não vão no payload: ficam no esqueleto.
- * Overrides no meio de uma palavra (`Ne{\blur1.5}xt`) também não: são efeito visual sobre os
- * glifos, o modelo não tem como mantê-los dentro da palavra traduzida. Ficam em `inline` com a
- * posição relativa no segmento de texto e são reinseridos proporcionalmente (ver `reinject`).
- * Não há escape: texto que já pareça um marcador é detectado e o cue segue sem tradução.
+ * XLIFF-style nodes <-> payload codec:
+ *   <gN>…</gN>  properly nested open/close tag pair (preserves scope when words are reordered)
+ *   <xN/>       standalone tag (ASS override or unpaired tag)
+ *   <br/>       line break (nth occurrence <-> nth original break)
+ * Edge tags that only wrap the cue stay in the skeleton, outside the payload.
+ * Intra-word overrides (`Ne{\blur1.5}xt`) are also omitted because LLMs cannot reliably preserve
+ * glyph-level effects inside translated words; they are stored in `inline` with their relative
+ * segment position and reinserted proportionally (see `reinject`).
+ * No escaping is performed: text already matching a marker pattern is flagged and skipped.
  */
 
 export type Marker =
   | { readonly kind: 'pair'; readonly open: TagNode; readonly close: TagNode }
   | { readonly kind: 'single'; readonly node: TagNode }
 
-/** Override intra-palavra, fora do payload. */
+/** Intra-word override excluded from the payload. */
 export interface InlineTag {
   readonly node: TagNode
-  /** Índice do segmento de texto: quantos marcadores/`<br/>` do payload vêm antes dele. */
+  /** Text segment index: number of payload markers/`<br/>` preceding this tag. */
   readonly segment: number
-  /** Posição relativa (0..1) no texto do segmento de origem. */
+  /** Relative position (0..1) within the source segment text. */
   readonly ratio: number
 }
 
 export interface Skeleton {
-  /** Tags reaplicadas antes do conteúdo traduzido, intactas. */
+  /** Tags reapplied before the translated content, verbatim. */
   readonly head: readonly Node[]
-  /** Tags reaplicadas depois do conteúdo traduzido, intactas. */
+  /** Tags reapplied after the translated content, verbatim. */
   readonly tail: readonly Node[]
   readonly markers: Readonly<Record<number, Marker>>
-  /** Quebras de linha originais, na ordem em que aparecem no payload. */
+  /** Original line breaks in payload order. */
   readonly brs: readonly LineBreakNode[]
-  /** Overrides intra-palavra, na ordem original. */
+  /** Intra-word overrides in original order. */
   readonly inline: readonly InlineTag[]
   /**
-   * Texto vertical (uma letra por quebra): o payload é a frase corrida, sem `<br/>`, e a
-   * tradução é redistribuída uma letra por quebra (`br`), com uma quebra vazia entre palavras.
+   * Vertical text (one character per line break): the payload is plain running text without `<br/>`,
+   * and the translation is redistributed one character per `br`, with an empty line between words.
    */
   readonly vertical?: { readonly br: LineBreakNode }
 }
@@ -47,7 +47,7 @@ export interface BuiltPayload {
   skeleton: Skeleton
 }
 
-/** Qualquer ocorrência disto num TextNode impede a segmentação segura do cue. */
+/** Any match in a TextNode prevents safe cue segmentation. */
 export const MARKER_PATTERN = /<\/?g[1-9]\d*>|<x[1-9]\d*\/>|<br\/>/
 
 export function findMarkerCollision(nodes: readonly Node[]): string | null {
@@ -59,7 +59,7 @@ export function findMarkerCollision(nodes: readonly Node[]): string | null {
   return null
 }
 
-/** open<->close pelo nome, com disciplina de pilha; tags sem par ficam de fora. */
+/** Pairs open/close tags by name using stack discipline; unmatched tags are left unpaired. */
 function pairTags(nodes: readonly Node[]): Map<number, number> {
   const partner = new Map<number, number>()
   const stack: number[] = []
@@ -79,7 +79,7 @@ function pairTags(nodes: readonly Node[]): Map<number, number> {
   return partner
 }
 
-/** Quantas tags de cada borda podem sair do payload sem separar um par. */
+/** Counts how many edge tags on each side can leave the payload without splitting a pair. */
 function edgeCounts(nodes: readonly Node[], partner: Map<number, number>): [number, number] {
   const n = nodes.length
   let h = 0
@@ -101,7 +101,7 @@ function edgeCounts(nodes: readonly Node[], partner: Map<number, number>): [numb
     for (let i = n - t; i < n; i++) {
       const p = partner.get(i)
       if (p !== undefined && !inEdge(p)) {
-        // A cauda é um sufixo contíguo: sem este tag, só pode conter os índices > i.
+        // Tail is a contiguous suffix: excluding this tag leaves only indices > i.
         t = n - i - 1
         changed = true
         break
@@ -117,8 +117,8 @@ const LETTER_START = /^\p{L}/u
 const isOverride = (n: Node | undefined): boolean => n?.type === 'tag' && n.kind === 'override'
 
 /**
- * Override cercado por letras (atravessando outros overrides colados): `Ti{\blur3}me`.
- * Overrides nunca formam par, então tirá-los do payload não quebra o aninhamento.
+ * Override flanked by letters (spanning adjacent overrides), e.g. `Ti{\blur3}me`.
+ * Overrides never form pairs, so omitting them from the payload cannot break nesting.
  */
 function isIntraWord(nodes: readonly Node[], i: number): boolean {
   if (!isOverride(nodes[i])) return false
@@ -136,7 +136,7 @@ function isIntraWord(nodes: readonly Node[], i: number): boolean {
   )
 }
 
-/** Mínimo de linhas com uma letra para o cue contar como texto vertical. */
+/** Minimum number of single-character lines for a cue to qualify as vertical text. */
 const VERTICAL_MIN_LETTERS = 3
 
 const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
@@ -144,9 +144,9 @@ export const graphemes = (s: string): string[] =>
   Array.from(graphemeSegmenter.segment(s), (g) => g.segment)
 
 /**
- * Letreiro em coluna: `A\Nl\Nl\N\Ny\No\Nu`. O miolo só tem texto e quebras, cada linha tem
- * no máximo um caractere visível e ao menos `VERTICAL_MIN_LETTERS` linhas têm um.
- * Devolve a frase corrida (linha vazia = espaço entre palavras) ou `null`.
+ * Vertical sign text: `A\Nl\Nl\N\Ny\No\Nu`. The body contains only text and line breaks, each line
+ * has at most one visible grapheme, and at least `VERTICAL_MIN_LETTERS` lines are non-empty.
+ * Returns the joined phrase (empty line = word space) or `null`.
  */
 function verticalText(middle: readonly Node[]): string | null {
   if (!middle.every((n) => n.type === 'text' || n.type === 'br')) return null
@@ -232,7 +232,7 @@ export function buildPayload(nodes: readonly Node[]): BuiltPayload {
     }
   }
 
-  // Intra-palavra implica letra dos dois lados: o segmento nunca tem comprimento 0.
+  // Intra-word requires a letter on both sides, so the segment length is never 0.
   const inline = pending.map((t) => ({
     node: t.node,
     segment: t.segment,
@@ -253,7 +253,7 @@ export type Token =
 
 const TOKEN = /<g([1-9]\d*)>|<\/g([1-9]\d*)>|<x([1-9]\d*)\/>|<br\/>/g
 
-/** Qualquer coisa fora da gramática exata dos marcadores é texto (inclusive `<G1>` ou `< g1>`). */
+/** Anything outside the exact marker grammar is treated as text (including `<G1>` or `< g1>`). */
 export function tokenizePayload(input: string): Token[] {
   const tokens: Token[] = []
   let last = 0

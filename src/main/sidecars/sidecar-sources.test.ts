@@ -22,7 +22,7 @@ const platforms = process.platform === 'win32' ? ['win32'] : ['linux', 'win32']
 const MKV_SHA = 'b'.repeat(64)
 const FF_SHA = 'a'.repeat(64)
 
-describe.each(platforms)('SidecarManager com ferramentas do sistema (%s)', (platform) => {
+describe.each(platforms)('SidecarManager with system tools (%s)', (platform) => {
   let root: string
   const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 
@@ -145,7 +145,7 @@ describe.each(platforms)('SidecarManager com ferramentas do sistema (%s)', (plat
     await rm(root, { recursive: true, force: true })
   })
 
-  it('as três do sistema: nada a baixar, mesmo com cópia baixada presente', async () => {
+  it('uses all three system tools with nothing to download even when a downloaded copy exists', async () => {
     for (const n of NAMES) await system(n)
     await download('mkvmerge')
     const manager = boot()
@@ -171,7 +171,7 @@ describe.each(platforms)('SidecarManager com ferramentas do sistema (%s)', (plat
     expect(confirmDownload).not.toHaveBeenCalled()
   })
 
-  it('registra no log a origem, o caminho e a versão de cada ferramenta', async () => {
+  it('logs the source, path, and version of each tool', async () => {
     await system('mkvmerge')
     await download('mkvextract')
     await boot().check()
@@ -186,7 +186,7 @@ describe.each(platforms)('SidecarManager com ferramentas do sistema (%s)', (plat
   })
 
   it.each(['102.0', 'crash'])(
-    'sistema recusada (%s): usa a cópia baixada, com o ambiente dela',
+    'rejected system tool (%s): falls back to the downloaded copy with its environment',
     async (version) => {
       await system('mkvmerge', version)
       await download('mkvmerge')
@@ -205,7 +205,7 @@ describe.each(platforms)('SidecarManager com ferramentas do sistema (%s)', (plat
   )
 
   it.each(['102.0', 'crash'])(
-    'sistema recusada (%s) e sem cópia: falta, sem aviso de perda',
+    'rejected system tool (%s) without a downloaded copy: reports missing without a lost warning',
     async (version) => {
       await system('mkvmerge', version)
       const manager = boot()
@@ -223,7 +223,7 @@ describe.each(platforms)('SidecarManager com ferramentas do sistema (%s)', (plat
     }
   )
 
-  it('três origens misturadas: sistema, baixada e ffmpeg ausente ficam prontas', async () => {
+  it('marks ready with mixed sources: system, downloaded, and missing optional ffmpeg', async () => {
     await system('mkvmerge', '104.0')
     await download('mkvextract')
     const report = await boot().check()
@@ -238,13 +238,13 @@ describe.each(platforms)('SidecarManager com ferramentas do sistema (%s)', (plat
     })
   })
 
-  describe('sumiu depois de usada', () => {
+  describe('disappeared after being used', () => {
     const useSystem = async (): Promise<void> => {
       for (const n of NAMES) await system(n)
       await boot().check()
     }
 
-    it('desinstalada: avisa qual e de onde, em todo boot, sem baixar nada', async () => {
+    it('uninstalled: warns which tool and where on every boot without downloading anything', async () => {
       await useSystem()
       await rm(systemPath('mkvmerge'))
       for (let launch = 0; launch < 2; launch++) {
@@ -262,7 +262,7 @@ describe.each(platforms)('SidecarManager com ferramentas do sistema (%s)', (plat
       expect(confirmDownload).not.toHaveBeenCalled()
     })
 
-    it('parou de rodar', async () => {
+    it('stopped running', async () => {
       await useSystem()
       await system('mkvmerge', 'crash')
       expect(tool(await boot().check(), 'mkvmerge').lost).toMatchObject({
@@ -271,7 +271,7 @@ describe.each(platforms)('SidecarManager com ferramentas do sistema (%s)', (plat
       })
     })
 
-    it('voltou para uma versão antiga', async () => {
+    it('downgraded to an older version', async () => {
       await useSystem()
       await system('mkvmerge', '90.0')
       expect(tool(await boot().check(), 'mkvmerge').lost).toMatchObject({
@@ -281,7 +281,7 @@ describe.each(platforms)('SidecarManager com ferramentas do sistema (%s)', (plat
       })
     })
 
-    it('com cópia baixada válida não há aviso, e ela passa a ser a usada', async () => {
+    it('switches to a valid downloaded copy without warning and warns if that copy disappears', async () => {
       await useSystem()
       await download('mkvmerge')
       await rm(systemPath('mkvmerge'))
@@ -296,7 +296,7 @@ describe.each(platforms)('SidecarManager com ferramentas do sistema (%s)', (plat
       })
     })
 
-    it('cópia baixada que não roda mais conta como ausente', async () => {
+    it('treats a downloaded copy that no longer runs as missing', async () => {
       await download('mkvmerge', 'crash')
       const manager = boot()
       expect(tool(await manager.check(), 'mkvmerge')).toMatchObject({
@@ -306,7 +306,7 @@ describe.each(platforms)('SidecarManager com ferramentas do sistema (%s)', (plat
       await expect(manager.resolve('mkvmerge')).rejects.toBeInstanceOf(AppError)
     })
 
-    it('ffmpeg é opcional: sumir não vira aviso nem bloqueia', async () => {
+    it('treats missing optional ffmpeg as neither a warning nor a blocker', async () => {
       await useSystem()
       await rm(systemPath('ffmpeg'))
       const report = await boot().check()
@@ -314,7 +314,7 @@ describe.each(platforms)('SidecarManager com ferramentas do sistema (%s)', (plat
       expect(tool(report, 'ffmpeg').lost).toBeNull()
     })
 
-    it('o aviso some depois que a ferramenta volta', async () => {
+    it('clears the warning once the tool returns', async () => {
       await useSystem()
       await rm(systemPath('mkvmerge'))
       await boot().check()
@@ -323,7 +323,7 @@ describe.each(platforms)('SidecarManager com ferramentas do sistema (%s)', (plat
     })
   })
 
-  it('o caminho não é guardado como verdade: a mesma sessão percebe a remoção', async () => {
+  it('does not cache the resolved path as truth: detects removal within the same session', async () => {
     await system('mkvmerge')
     const manager = boot()
     await manager.resolve('mkvmerge')
@@ -331,7 +331,7 @@ describe.each(platforms)('SidecarManager com ferramentas do sistema (%s)', (plat
     await expect(manager.resolve('mkvmerge')).rejects.toMatchObject({ code: 'SIDECAR_MISSING' })
   })
 
-  it('sem manifesto (offline no primeiro boot) as ferramentas do sistema funcionam', async () => {
+  it('allows system tools to work without a manifest when offline on first boot', async () => {
     await system('mkvmerge')
     await system('mkvextract')
     const report = await boot({ offline: new AppError('NETWORK', 'offline') }).check()
@@ -339,7 +339,7 @@ describe.each(platforms)('SidecarManager com ferramentas do sistema (%s)', (plat
     expect(tool(report, 'ffmpeg')).toMatchObject({ state: 'missing', required: false })
   })
 
-  it('baixa só o que falta, com o par do mesmo arquivo para o diretório ficar completo', async () => {
+  it('downloads only missing tools along with their archive sibling to keep the directory complete', async () => {
     await system('mkvmerge')
     const res = await boot().install(['mkvextract'])
     expect(installUnit).toHaveBeenCalledTimes(1)
@@ -353,7 +353,7 @@ describe.each(platforms)('SidecarManager com ferramentas do sistema (%s)', (plat
     expect(tool(report, 'mkvextract').source).toBe('downloaded')
   })
 
-  it('o ffmpeg, opcional, baixa sozinho quando pedido, com consentimento (legendas de MP4)', async () => {
+  it('downloads optional ffmpeg on its own when requested with consent (MP4 subtitles)', async () => {
     await system('mkvmerge')
     await system('mkvextract')
     const manager = boot()
@@ -367,7 +367,7 @@ describe.each(platforms)('SidecarManager com ferramentas do sistema (%s)', (plat
     await expect(manager.resolve('ffmpeg')).resolves.toMatchObject({ source: 'downloaded' })
   })
 
-  it('cópia baixada em versão diferente do manifesto continua outdated', async () => {
+  it('marks a downloaded copy with a different version from the manifest as outdated', async () => {
     await download('mkvmerge', 'ok', '100.0')
     const manager = boot()
     expect(tool(await manager.check(), 'mkvmerge')).toMatchObject({

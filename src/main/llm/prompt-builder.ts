@@ -5,10 +5,9 @@ import type { ChunkContext } from './chunker'
 import { hasGenderAgreement, languageNotes } from './language-notes'
 
 /**
- * Versão do texto fixo do System Prompt (`buildSystemPrompt` + `language-notes.ts`). Entra na
- * chave da Job Memory (`promptHash`): traduções feitas com regras antigas deixam de ser hits.
- * Incrementar em todo PR que mude esse texto; `prompt-rules-version.test.ts` quebra se o texto
- * mudar sem a versão mudar.
+ * Version of the fixed System Prompt text (`buildSystemPrompt` + `language-notes.ts`). Included
+ * in the Job Memory key (`promptHash`) so translations produced under older rules are invalidated.
+ * Bump on every PR that changes this text; `prompt-rules-version.test.ts` fails if it drifts.
  */
 export const PROMPT_RULES_VERSION = 3
 
@@ -18,7 +17,7 @@ export interface GlossaryEntry {
   readonly rule?: string
 }
 
-/** Glossário do preset (JSON livre no banco) -> entradas válidas, na ordem original. */
+/** Filters a preset's raw JSON glossary into valid entries, preserving order. */
 export function parseGlossary(raw: readonly unknown[]): {
   entries: GlossaryEntry[]
   invalid: number
@@ -33,7 +32,7 @@ export function parseGlossary(raw: readonly unknown[]): {
   return { entries, invalid }
 }
 
-/** Nome do idioma por extenso, em inglês (`pt-BR` -> "Brazilian Portuguese"). */
+/** Full English language name (e.g. `pt-BR` -> "Brazilian Portuguese"). */
 export function languageName(tag: string): string {
   try {
     return new Intl.DisplayNames(['en'], { type: 'language' }).of(tag) ?? tag
@@ -57,17 +56,17 @@ ${lines.join('\n')}
 }
 
 /**
- * System Prompt. Idêntico entre os chunks de um job: é o prefixo que o cache de prompt do
- * provedor reaproveita (por isso o `<media>` mora aqui, não na mensagem de cada chunk).
- * Regras em inglês: os modelos seguem instruções em inglês com mais estabilidade.
+ * Builds the System Prompt. Identical across all chunks of a job so provider prompt caching can
+ * reuse the prefix (which is why `<media>` lives here instead of per-chunk messages).
+ * Rules are in English because models follow English instructions more consistently.
  */
 export function buildSystemPrompt(input: {
   targetLang: string
   sourceLang?: string
   glossary: readonly GlossaryEntry[]
-  /** Orientação do preset (tipo de mídia). As regras fixas vêm depois e prevalecem. */
+  /** Preset style guidance (e.g. media type). Fixed rules follow and take precedence. */
   stylePrompt?: string
-  /** Contexto de mídia (sinopse, notas do usuário). Só referência. */
+  /** Media context (synopsis, user notes). Reference only. */
   media?: string
 }): string {
   const from = input.sourceLang ? `from ${languageName(input.sourceLang)} ` : ''
@@ -96,7 +95,7 @@ Rules (they always apply, even if the style guidance above says otherwise):
 Output: a single JSON object mapping each <target> line id (as a string) to its translation, with every id present and nothing else. Example: {"12": "…", "13": "…"}${mediaSection(input.media)}`
 }
 
-/** Regra 7, só para idiomas com concordância de gênero (`language-notes.ts`). */
+/** Rule 7, included only for languages with grammatical gender agreement (`language-notes.ts`). */
 function genderRule(tag: string, target: string): string {
   if (!hasGenderAgreement(tag)) return ''
   return `
@@ -116,12 +115,12 @@ function mediaSection(media?: string): string {
     : ''
 }
 
-/** Limite (em code points) do nome do falante no prompt. */
+/** Max length (in Unicode code points) for speaker names in the prompt. */
 export const SPEAKER_MAX_CHARS = 60
 
 /**
- * Valor do atributo `speaker`: sem controles nem quebras, cortado em `SPEAKER_MAX_CHARS` e
- * escapado para atributo XML. O nome já chega sem valores genéricos (`speakerOf`).
+ * Sanitizes a `speaker` attribute: strips control chars/newlines, truncates to `SPEAKER_MAX_CHARS`,
+ * and XML-escapes. Generic names are already filtered out by `speakerOf`.
  */
 export function speakerAttrValue(speaker: string): string {
   const clean = speaker
@@ -136,7 +135,6 @@ export function speakerAttrValue(speaker: string): string {
     .replace(/>/g, '&gt;')
 }
 
-/** Abertura `<line id="N">` ou `<line id="N" speaker="…">`. */
 function lineOpen(cueId: number, speaker: string | undefined): string {
   const value = speaker ? speakerAttrValue(speaker) : ''
   return value ? `<line id="${cueId}" speaker="${value}">` : `<line id="${cueId}">`
@@ -168,7 +166,7 @@ function markerLabel(unit: TranslationUnit, id: number): string {
   return m.kind === 'pair' ? `<g${id}>…</g${id}>` : `<x${id}/>`
 }
 
-/** Problema de validação (marcadores ou guarda de conteúdo) em linguagem direta para o reparo. */
+/** Formats a marker or content-guard issue as a direct repair instruction. */
 export function describeIssue(unit: TranslationUnit, issue: Issue | GuardIssue): string {
   switch (issue.code) {
     case 'DUPLICATE_TRANSLATION':
@@ -233,7 +231,7 @@ ${lines.join('\n')}
 </target>`
 }
 
-/** JSON Schema estrito do chunk: exatamente estes ids, todos obrigatórios. */
+/** Strict JSON Schema for a chunk: exact expected IDs, all required. */
 export function responseSchema(ids: readonly number[]): object {
   const keys = ids.map(String)
   return {

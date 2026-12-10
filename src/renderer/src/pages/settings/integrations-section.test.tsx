@@ -275,7 +275,6 @@ describe('IntegrationsSection', () => {
     await user.type(urlInput, '/')
     expect(saveBtn.disabled).toBe(true)
 
-    // Real URL change shows guidance and keeps Save disabled until Test passes
     await user.clear(urlInput)
     await user.type(urlInput, 'http://other:8096')
     await user.tab()
@@ -284,19 +283,16 @@ describe('IntegrationsSection', () => {
     expect(screen.getByText('Test the connection to enable saving.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Discard changes' })).toBeTruthy()
 
-    // Passing Test on the draft unlocks Save without calling set yet
     await user.click(testBtn)
     expect(jellyfinTest).toHaveBeenCalledWith({ url: 'http://other:8096' })
     expect(set).not.toHaveBeenCalled()
     await waitFor(() => expect(saveBtn.disabled).toBe(false))
     expect(screen.getByText('Unsaved changes')).toBeTruthy()
 
-    // Editing the URL again invalidates the passed test and disables Save
     await user.type(urlInput, '2')
     expect(saveBtn.disabled).toBe(true)
     expect(screen.getByText('Test the connection to enable saving.')).toBeTruthy()
 
-    // Discarding restores saved value and disables Save
     await user.click(screen.getByRole('button', { name: 'Discard changes' }))
     expect(urlInput.value).toBe('http://localhost:8096')
     expect(saveBtn.disabled).toBe(true)
@@ -352,10 +348,8 @@ describe('IntegrationsSection', () => {
     })
     expect(await screen.findByText('Key saved')).toBeTruthy()
     expect(saveBtn.disabled).toBe(true)
-    // Secret must never come back or remain anywhere in the DOM.
     expect(document.body.innerHTML).not.toContain(secret)
 
-    // Replace key + cancel returns to "Key saved" without marking dirty
     await user.click(screen.getByRole('button', { name: 'Replace key' }))
     expect(screen.getByLabelText('API key')).toBeTruthy()
     await user.type(screen.getByLabelText('API key'), 'another-key')
@@ -365,7 +359,6 @@ describe('IntegrationsSection', () => {
     expect(screen.getByText('Key saved')).toBeTruthy()
     expect(saveBtn.disabled).toBe(true)
 
-    // Remove key calls clearKey and returns to password input
     await user.click(screen.getByRole('button', { name: 'Remove key' }))
     expect(clearKey).toHaveBeenCalledWith('jellyfin')
     expect(await screen.findByLabelText('API key')).toBeTruthy()
@@ -422,14 +415,12 @@ describe('IntegrationsSection', () => {
     const saveBtn = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
     expect(saveBtn.disabled).toBe(true)
 
-    // Adding an empty draft row does not enable Save until edited
     await user.click(screen.getByRole('button', { name: 'Add mapping' }))
     expect(saveBtn.disabled).toBe(true)
 
     const from1 = screen.getByLabelText('In BakaSub 1')
     const to1 = screen.getByLabelText('In Jellyfin 1')
 
-    // Rejects relative paths on Save without calling integrations:set
     await user.type(from1, 'relative/anime')
     await user.type(to1, '/data/anime')
     await user.tab()
@@ -449,7 +440,6 @@ describe('IntegrationsSection', () => {
     })
     await waitFor(() => expect(saveBtn.disabled).toBe(true))
 
-    // Remove the mapping and save
     await user.click(screen.getByRole('button', { name: 'Remove mapping 1' }))
     expect(await screen.findByText('No mappings. Paths are sent as they are.')).toBeTruthy()
     expect(saveBtn.disabled).toBe(false)
@@ -457,7 +447,6 @@ describe('IntegrationsSection', () => {
     expect(set).toHaveBeenLastCalledWith({ id: 'jellyfin', pathMappings: [] })
     await waitFor(() => expect(saveBtn.disabled).toBe(true))
 
-    // If initial folders query failed (not connected), mapping edits require Test before Save
     cleanup()
     setupIntegrations({
       initial: { enabled: true, url: 'http://localhost:8096', hasKey: true },
@@ -493,14 +482,12 @@ describe('IntegrationsSection', () => {
     const to1 = screen.getByLabelText('In Jellyfin 1')
     const saveBtn = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
 
-    // Rejects ** double wildcard
     await user.type(from1, '/mnt/**/anime')
     await user.type(to1, '/data/anime')
     await user.click(saveBtn)
     expect(screen.getByText('Use a single * instead of **.')).toBeTruthy()
     expect(set).not.toHaveBeenCalled()
 
-    // Rejects more * in target than source
     await user.clear(from1)
     await user.type(from1, '/mnt/anime')
     await user.clear(to1)
@@ -509,7 +496,6 @@ describe('IntegrationsSection', () => {
     expect(screen.getByText('Each * here needs a matching * in the other path.')).toBeTruthy()
     expect(set).not.toHaveBeenCalled()
 
-    // Accepts matching * wildcard and saves
     await user.clear(from1)
     await user.type(from1, '/mnt/*/anime')
     await user.click(saveBtn)
@@ -883,7 +869,6 @@ describe('IntegrationsSection — Bazarr sub-tab', () => {
   it('shows embedded-subtitles warning only when embeddedSubs is disabled, never when unknown or enabled', async () => {
     const user = userEvent.setup()
 
-    // 1. embeddedSubs === 'disabled' -> warning appears after Test (and in pt-BR matches exact copy)
     setupIntegrations({
       initialById: { bazarr: { enabled: true, url: 'http://localhost:6767', hasKey: true } },
       bazarrTestResult: { version: '1.4.5', embeddedSubs: 'disabled' }
@@ -906,13 +891,11 @@ describe('IntegrationsSection — Bazarr sub-tab', () => {
       )
     ).toBeTruthy()
 
-    // Editing URL hides the stale warning until the new connection is tested
     await i18n.changeLanguage('en')
     const urlInput = screen.getByLabelText('Server URL')
     await user.type(urlInput, '2')
     expect(screen.queryByText('“Use Embedded Subtitles” is off in Bazarr')).toBeNull()
 
-    // 2. embeddedSubs === 'unknown' -> warning must NOT appear
     cleanup()
     setupIntegrations({
       initialById: { bazarr: { enabled: true, url: 'http://localhost:6767', hasKey: true } },
@@ -924,7 +907,6 @@ describe('IntegrationsSection — Bazarr sub-tab', () => {
     expect(screen.queryByText(/Use Embedded Subtitles/i)).toBeNull()
     expect(screen.queryByText(/cannot see subtitles BakaSub embeds/i)).toBeNull()
 
-    // 3. embeddedSubs === 'enabled' -> warning must NOT appear
     cleanup()
     setupIntegrations({
       initialById: { bazarr: { enabled: true, url: 'http://localhost:6767', hasKey: true } },
@@ -1251,7 +1233,6 @@ describe('IntegrationsSection — Sonarr and Radarr sub-tabs', () => {
       const from1 = screen.getByLabelText(`In ${svc.name} 1`)
       const to1 = screen.getByLabelText('In BakaSub 1')
 
-      // Check pt-BR column order as well (No Sonarr/Radarr → No BakaSub)
       await i18n.changeLanguage('pt-BR')
       expect(screen.getByLabelText(`No ${svc.name} 1`)).toBe(from1)
       expect(screen.getByLabelText('No BakaSub 1')).toBe(to1)
@@ -1447,7 +1428,6 @@ describe('IntegrationsSection — Sonarr and Radarr sub-tabs', () => {
       const defaultLangSelect = screen.getByRole('combobox', { name: 'Default target language' })
       expect(within(defaultLangSelect).getByText(/BakaSub default/)).toBeTruthy()
 
-      // Only favorite target languages (pt-BR, en) are offered alongside BakaSub default
       await user.click(defaultLangSelect)
       const options = await screen.findAllByRole('option')
       expect(options.map((o) => o.textContent)).toEqual([
@@ -1457,12 +1437,10 @@ describe('IntegrationsSection — Sonarr and Radarr sub-tabs', () => {
       ])
       await user.click(screen.getByRole('option', { name: 'English' }))
 
-      // Tag override switch starts off and hides rule controls
       const tagSwitch = screen.getByRole('switch', { name: 'Override by tag' })
       expect(tagSwitch.getAttribute('aria-checked')).toBe('false')
       expect(screen.queryByRole('button', { name: 'Add rule' })).toBeNull()
 
-      // Turning on the switch reveals tag rules; adding an empty rule and saving validates incomplete row
       await user.click(tagSwitch)
       const addRuleBtn = await screen.findByRole('button', { name: 'Add rule' })
       await user.click(addRuleBtn)
@@ -1476,13 +1454,11 @@ describe('IntegrationsSection — Sonarr and Radarr sub-tabs', () => {
       expect(screen.getByText('Choose both a tag and a language.')).toBeTruthy()
       expect(set).not.toHaveBeenCalled()
 
-      // Selecting a favorite language on the rule lets Save persist defaultTargetLang + tag rules together
       await user.click(screen.getByRole('combobox', { name: 'Target language 1' }))
       const langOptions = await screen.findAllByRole('option')
       expect(langOptions.map((o) => o.textContent)).toEqual(['Brazilian Portuguese', 'English'])
       await user.click(screen.getByRole('option', { name: 'Brazilian Portuguese' }))
 
-      // Duplicate tag check
       await user.click(addRuleBtn)
       await user.click(screen.getByRole('combobox', { name: 'Tag 2' }))
       await user.click(await screen.findByRole('option', { name: tags[0].label }))
@@ -1492,7 +1468,6 @@ describe('IntegrationsSection — Sonarr and Radarr sub-tabs', () => {
       expect(screen.getByText('This tag already has a rule.')).toBeTruthy()
       expect(set).not.toHaveBeenCalled()
 
-      // Remove duplicate row and save
       await user.click(screen.getByRole('button', { name: 'Remove rule 2' }))
       await user.click(saveBtn)
 
@@ -1504,7 +1479,6 @@ describe('IntegrationsSection — Sonarr and Radarr sub-tabs', () => {
       })
       await waitFor(() => expect(saveBtn.disabled).toBe(true))
 
-      // Verify pt-BR copy renders cleanly
       await i18n.changeLanguage('pt-BR')
       expect(screen.getByText('Idiomas de destino')).toBeTruthy()
       expect(screen.getByText('Idioma de destino padrão')).toBeTruthy()
@@ -1536,13 +1510,11 @@ describe('IntegrationsSection — Sonarr and Radarr sub-tabs', () => {
       await openArrTab(user, svc.name)
       expect(await screen.findByText(svc.rootPath)).toBeTruthy()
 
-      // Saved languages removed from favorites are flagged immediately
       expect(
         screen.getByText('Choose a language from your favorites or use the BakaSub default.')
       ).toBeTruthy()
       expect(screen.getByText('This language is no longer in your favorites.')).toBeTruthy()
 
-      // Editing default target language to another favorite, then discarding restores saved value
       await user.click(screen.getByRole('combobox', { name: 'Default target language' }))
       await user.click(await screen.findByRole('option', { name: 'Brazilian Portuguese' }))
       await user.click(screen.getByRole('button', { name: 'Discard changes' }))
@@ -1552,7 +1524,6 @@ describe('IntegrationsSection — Sonarr and Radarr sub-tabs', () => {
         )
       ).toBeTruthy()
 
-      // Editing tag rules while a stale non-favorite rule remains blocks Save until fixed
       await user.click(screen.getByRole('button', { name: 'Add rule' }))
       await user.click(screen.getByRole('combobox', { name: 'Tag 2' }))
       await user.click(await screen.findByRole('option', { name: 'anime' }))

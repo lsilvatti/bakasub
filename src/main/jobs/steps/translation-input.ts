@@ -20,31 +20,31 @@ export interface TranslationInput {
   readonly format: SubtitleFormat<unknown>
   readonly formatId: TextFormatId
   readonly preset: PresetSnapshot
-  /** Bloco `<media>`: detalhes do TMDB congelados no job + notas do usuário. */
+  /** `<media>` block: frozen TMDB details + user notes. */
   readonly media?: string
-  /** De onde veio o `<media>` (e por que o TMDB pedido ficou de fora), para o resumo do prompt. */
+  /** Provenance of `<media>` (and why requested TMDB details were omitted), for the prompt summary. */
   readonly mediaSources: PromptSummary['media']
-  /** Obra (TMDB) congelada no job, para a chave do Job Memory; `''` sem obra. */
+  /** Frozen TMDB work identifier for the Job Memory key; `''` when unset. */
   readonly mediaScope: string
-  /** `skip`: ignorar as traduções salvas (tudo vai ao LLM; as novas sobrescrevem). */
+  /** `skip`: ignore saved translations (send everything to the LLM; new translations overwrite). */
   readonly memory: JobMemoryMode
   readonly targetLang: string
   readonly sourceLang?: string
-  /** O que a limpeza do job fez em `doc`; ausente = job sem limpeza. */
+  /** Cleanup report applied to `doc`; absent when cleanup is disabled. */
   readonly cleanup?: SubtitleCleanupReport
-  /** Correções do reparo que só a limpeza provoca (a renumeração do SRT): não viram aviso. */
+  /** Repair codes introduced solely by cleanup (e.g., SRT renumbering): suppressed from warnings. */
   readonly cleanupFixes?: ReadonlySet<string>
   /**
-   * Nova tentativa das falas que ficaram no original (`artifacts.patch`): o arquivo gerado de
-   * antes (`base`) e o escopo (só estas falas vão ao LLM).
+   * Retry of lines left untranslated (`artifacts.patch`): previous output (`base`) and scope
+   * (only these cues are sent to the LLM).
    */
   readonly retry?: { readonly base: SubtitleDocument<unknown>; readonly scope: LookupScope }
 }
 
 /**
- * O documento a traduzir: o arquivo de origem (`translate`) ou a faixa extraída (`pipeline`), já
- * com a limpeza do job, feita só em memória. Compartilhado por `preflight` e `translate`, para a
- * estimativa valer exatamente para o que será enviado.
+ * Builds the document to translate: source file (`translate`) or extracted track (`pipeline`),
+ * with job cleanup applied in memory. Shared by `preflight` and `translate` so estimates match
+ * what is actually sent.
  */
 export async function translationInput(
   ctx: Pick<StepContext, 'spec' | 'artifacts'>
@@ -100,7 +100,7 @@ export async function translationInput(
 
 const withMedia = (media: string | undefined): { media?: string } => (media ? { media } : {})
 
-/** Falha antes de qualquer estimativa, envio ou gravação quando a limpeza não deixaria fala. */
+/** Fails before any estimation, LLM call, or write if cleanup would leave zero cues. */
 function applyCleanup(
   doc: SubtitleDocument<unknown>,
   format: SubtitleFormat<unknown>,

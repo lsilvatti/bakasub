@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { initDatabase, type Database } from './init'
 
-/** Banco real em arquivo temporário (transações do libsql abrem outra conexão). Só para testes. */
+/** Real SQLite database in a temp file (libsql transactions open a separate connection). Test-only. */
 export async function openTestDatabase(): Promise<{ db: Database; client: Client; close(): void }> {
   const dir = mkdtempSync(join(tmpdir(), 'bakasub-test-'))
   const client = createClient({ url: `file:${join(dir, 't.db')}` })
@@ -14,12 +14,12 @@ export async function openTestDatabase(): Promise<{ db: Database; client: Client
     client,
     close() {
       client.close()
-      // Windows: o libsql pode manter o arquivo aberto após close() (EPERM/EBUSY). Limpeza é
-      // best-effort; o SO apaga o tmp depois.
+      // Windows: libsql may keep the file handle open after close() (EPERM/EBUSY); cleanup is
+      // best-effort.
       try {
         rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
       } catch {
-        /* ignorado */
+        /* ignore */
       }
     }
   }

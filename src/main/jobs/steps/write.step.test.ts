@@ -14,7 +14,7 @@ function makeCtx(dir: string, src: string, tmp: string, signal: AbortSignal): St
 }
 
 describe('writeStep', () => {
-  it('duas gravações simultâneas da mesma legenda não corrompem nem deixam .partial', async () => {
+  it('two concurrent writes to the same subtitle neither corrupt output nor leave .partial files', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'write-step-'))
     const src = join(dir, 'ep.mkv')
     writeFileSync(src, 'video')

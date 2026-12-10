@@ -42,7 +42,7 @@ const base = {
 }
 
 describe('estimatePreflight', () => {
-  it('tudo miss: linhas, chunks, tokens e custo exatos para GPT (faixa só dos retries)', () => {
+  it('computes exact lines, chunks, tokens, and cost for GPT on all misses (range from retries only)', () => {
     const e = estimatePreflight({ ...base, model: GPT, lookup: allMisses() })
     expect(e.lines).toEqual({ total: 50, cached: 0, toTranslate: 50, copies: 0, chunks: 2 })
     expect(e.approximate).toBe(false)
@@ -60,7 +60,7 @@ describe('estimatePreflight', () => {
     })
   })
 
-  it('hits do cache reduzem as linhas e os tokens', () => {
+  it('reduces line and token counts on cache hits', () => {
     const all = computeContextHashes(doc)
     const hits = new Map(
       all.slice(0, 45).map((u) => [u.cueId, { translated: `PT ${u.unit.payload}`, unit: u }])
@@ -75,7 +75,7 @@ describe('estimatePreflight', () => {
     expect(e.tokens.input.low).toBeLessThan(full.tokens.input.low)
   })
 
-  it('cópias contam no total mas não viram requisição nem token', () => {
+  it('counts duplicate copies in total without adding requests or tokens', () => {
     const all = computeContextHashes(doc)
     const copies = new Map([[all[0].cueId, all.slice(40)]])
     const e = estimatePreflight({
@@ -92,7 +92,7 @@ describe('estimatePreflight', () => {
     expect(e.tokens).toEqual(only40.tokens)
   })
 
-  it('tokenizer de outra família: aproximado, faixa ±20% além dos retries', () => {
+  it('marks non-GPT tokenizers as approximate with a ±20% band beyond retries', () => {
     const exact = estimatePreflight({ ...base, model: GPT, lookup: allMisses() })
     const e = estimatePreflight({
       ...base,
@@ -104,7 +104,7 @@ describe('estimatePreflight', () => {
     expect(e.tokens.input.high).toBe(Math.ceil(exact.tokens.input.low * 1.15 * 1.2))
   })
 
-  it('preço por provedor: piso no mais barato, teto no maior entre ele e o de vitrine', () => {
+  it('uses floor provider pricing for low cost and max of floor and catalog for high cost', () => {
     const floorPricing = { prompt: 0.0000005, completion: 0.000005 }
     const e = estimatePreflight({
       ...base,
@@ -115,7 +115,7 @@ describe('estimatePreflight', () => {
       e.tokens.input.low * 0.0000005 + e.tokens.output.low * 0.000005,
       12
     )
-    // Entrada: vitrine (mais cara); saída: o provedor (mais cara que a vitrine).
+    // Input: catalog price (higher); output: floor provider price (higher than catalog).
     expect(e.cost!.high).toBeCloseTo(
       e.tokens.input.high * 0.000001 + e.tokens.output.high * 0.000005,
       12
@@ -123,7 +123,7 @@ describe('estimatePreflight', () => {
     expect(e.model.pricing).toEqual(GPT.pricing)
   })
 
-  it('raciocínio obrigatório: o teto da saída e do custo inclui a folga de cada requisição', () => {
+  it('adds per-request reasoning slack to high output and cost when reasoning is mandatory', () => {
     const plain = estimatePreflight({ ...base, model: GPT, lookup: allMisses() })
     const reasoning = {
       mandatory: true,
@@ -137,7 +137,7 @@ describe('estimatePreflight', () => {
     expect(e.tokens.output.high).toBe(plain.tokens.output.high + slack)
     expect(e.cost!.low).toBeCloseTo(plain.cost!.low, 12)
     expect(e.cost!.high).toBeCloseTo(plain.cost!.high + slack * GPT.pricing!.completion, 12)
-    // Desligável: nada de folga.
+    // Optional reasoning: no slack added.
     const off = estimatePreflight({
       ...base,
       model: { ...GPT, reasoning: { ...reasoning, mandatory: false } },
@@ -146,13 +146,13 @@ describe('estimatePreflight', () => {
     expect(off.tokens.output).toEqual(plain.tokens.output)
   })
 
-  it('preço dinâmico: tokens sem custo', () => {
+  it('returns null cost while still counting tokens for dynamic pricing', () => {
     const e = estimatePreflight({ ...base, model: { ...GPT, pricing: null }, lookup: allMisses() })
     expect(e.cost).toBeNull()
     expect(e.tokens.output.low).toBeGreaterThan(0)
   })
 
-  it('glossário entra no System Prompt de cada chunk', () => {
+  it('includes glossary in the system prompt for every chunk', () => {
     const plain = estimatePreflight({ ...base, model: GPT, lookup: allMisses() })
     const withGlossary = estimatePreflight({
       ...base,
@@ -166,7 +166,7 @@ describe('estimatePreflight', () => {
     expect(withGlossary.tokens.input.low).toBeGreaterThan(plain.tokens.input.low + 2 * 8)
   })
 
-  it('System Prompt tokenizado uma vez: mesma entrada de somar [system, user] por chunk', () => {
+  it('tokenizes system prompt once with same total input as summing [system, user] per chunk', () => {
     const model = { ...GPT, structuredOutputs: false }
     const preset = { glossary: [] as unknown[], prompt: 'Anime: keep honorifics.' }
     const e = estimatePreflight({ ...base, preset, model, lookup: allMisses() })
@@ -194,7 +194,7 @@ describe('estimatePreflight', () => {
     expect(e.tokens.input.low).toBe(expected)
   })
 
-  it('nada a traduzir: zero', () => {
+  it('returns zero tokens and cost when nothing needs translation', () => {
     const all = computeContextHashes(doc)
     const hits = new Map(all.map((u) => [u.cueId, { translated: u.unit.payload, unit: u }]))
     const e = estimatePreflight({
@@ -207,7 +207,7 @@ describe('estimatePreflight', () => {
     expect(e.cost).toEqual({ low: 0, high: 0 })
   })
 
-  it('speaker (Name do ASS) entra na conta de entrada; a saída não muda', () => {
+  it('counts ASS speaker (Name) in input tokens without affecting output tokens', () => {
     const ass = (name: string): ReturnType<typeof assFormat.parse> =>
       assFormat.parse(
         `[Events]\n${Array.from(

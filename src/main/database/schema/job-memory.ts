@@ -2,32 +2,32 @@ import { sql } from 'drizzle-orm'
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 /**
- * Job Memory: cache contínuo de linhas traduzidas (upsert). Ver `docs/job-memory.md`.
- * `sourceText`/`translatedText` são payloads com marcadores (`<gN>`, `<xN/>`, `<br/>`).
+ * Job Memory: continuous translation cache (upserted). See `docs/job-memory.md`.
+ * `sourceText`/`translatedText` store marker-encoded payloads (`<gN>`, `<xN/>`, `<br/>`).
  */
 export const jobMemory = sqliteTable(
   'job_memory',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
-    /** sha256 de `v1\0prev\0payload` (ver `src/main/memory/context-hash.ts`). */
+    /** SHA-256 of `v1\0prev\0payload` (see `src/main/memory/context-hash.ts`). */
     contextHash: text('context_hash').notNull(),
-    /** BCP-47 canônico (`pt-BR` ≠ `pt-PT`). */
+    /** Canonical BCP-47 tag (`pt-BR` ≠ `pt-PT`). */
     targetLang: text('target_lang').notNull(),
     model: text('model').notNull(),
-    /** sha256 de versão das regras do prompt + glossário + estilo (ver `promptHash`); nunca '' em linhas novas. */
+    /** SHA-256 of prompt rules version + glossary + style (see `promptHash`); never empty on new rows. */
     promptHash: text('prompt_hash').notNull().default(''),
     /**
-     * Obra (não episódio) do contexto de mídia congelado no job: `tmdb:<kind>:<id>` (ver
-     * `mediaScope`). `''` sem obra identificada (e em linhas anteriores à coluna): só casa com `''`.
+     * Work-level (not episode-level) media scope frozen on the job: `tmdb:<kind>:<id>`
+     * (see `mediaScope`). Empty string when unidentified (or legacy rows); matches only `''`.
      */
     mediaScope: text('media_scope').notNull().default(''),
     sourceText: text('source_text').notNull(),
     translatedText: text('translated_text').notNull(),
-    /** Última reescrita da tradução. */
+    /** Timestamp of the last translation rewrite. */
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
-    /** Último hit ou escrita; base do prune. */
+    /** Timestamp of the last cache hit or write; used for pruning. */
     lastUsedAt: integer('last_used_at', { mode: 'timestamp_ms' })
       .notNull()
       .default(sql`(unixepoch() * 1000)`)

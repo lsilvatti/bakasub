@@ -4,18 +4,18 @@ import { migrate } from 'drizzle-orm/libsql/migrator'
 import { readMigrationFiles } from 'drizzle-orm/migrator'
 import * as schema from './schema'
 
-/** Inclui `$client` (o drizzle já o expõe em runtime) para operações fora do query builder. */
+/** Exposes `$client` (already present at runtime) for raw operations outside Drizzle's query builder. */
 export type Database = LibSQLDatabase<typeof schema> & { $client: Client }
 
 /** `PRAGMA auto_vacuum`: 0 = NONE, 1 = FULL, 2 = INCREMENTAL. */
 const AUTO_VACUUM_INCREMENTAL = 2
 
 /**
- * PRAGMAs + migrações, sem dependência de Electron (testável com `file::memory:`).
+ * Configures SQLite PRAGMAs and runs migrations without Electron dependencies (testable with `file::memory:`).
  *
- * `auto_vacuum = INCREMENTAL` permite devolver ao disco as páginas liberadas pelo prune do
- * Job Memory com `PRAGMA incremental_vacuum`, sem reescrever o banco. Em um banco existente o
- * modo só vale após um `VACUUM`, executado uma única vez (antes de qualquer conexão concorrente).
+ * `auto_vacuum = INCREMENTAL` lets `PRAGMA incremental_vacuum` reclaim pages freed by Job Memory
+ * pruning without rewriting the whole DB. On an existing DB, enabling it requires a one-time
+ * `VACUUM` before any concurrent connections open.
  */
 export async function initDatabase(client: Client, migrationsFolder: string): Promise<Database> {
   const av = await client.execute('PRAGMA auto_vacuum')

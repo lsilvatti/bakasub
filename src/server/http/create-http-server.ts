@@ -94,8 +94,6 @@ function parseChannels(raw: string | undefined): Set<EventChannel> | null {
  * - `GET /healthz`: liveness for Docker and orchestrators.
  * - `POST /api/invoke/:channel`: JSON payload in, `IpcResult` envelope out.
  * - `GET /api/events[?channels=a,b]`: the event bus as Server-Sent Events.
- *
- * No authentication yet (#46 hooks `onRequest`); read-only routes come as a plugin (#47).
  */
 export function createHttpServer(o: HttpServerOptions): FastifyInstance {
   const app = Fastify({

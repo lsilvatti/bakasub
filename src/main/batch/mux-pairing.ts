@@ -8,12 +8,12 @@ import { parseReleaseName } from '../../shared/release-name'
 import { langFromFilename } from '../media/naming'
 import type { ScannedFile } from './scan-files'
 
-/** Limite de legendas por MKV (o mesmo do job `mux` avulso). */
+/** Max subtitles per MKV (matches standalone `mux` jobs). */
 export const MAX_SUBTITLES_PER_VIDEO = 32
 
-/** Pastas de legendas de releases: contam como a pasta do vídeo (`Show/Subs/ep1.en.srt`). */
+/** Release subtitle subfolders treated as the parent video's directory (`Show/Subs/ep1.en.srt`). */
 const SUBTITLE_DIRS: ReadonlySet<string> = new Set(['subs', 'subtitles'])
-/** Marcadores depois do idioma que não fazem parte do nome-base (`ep1.pt-BR.forced.srt`). */
+/** Trailing flags after the language code excluded from the base stem (`ep1.pt-BR.forced.srt`). */
 const FLAG_SUFFIX = /\.(?:forced|sdh|cc|hi)$/
 
 export type MuxPairing = Pick<BatchMuxPlan, 'items' | 'unmatchedVideos' | 'unmatchedSubtitles'>
@@ -21,19 +21,19 @@ export type MuxPairing = Pick<BatchMuxPlan, 'items' | 'unmatchedVideos' | 'unmat
 interface Entry {
   file: ScannedFile
   dir: string
-  /** Nome sem extensão, minúsculo. */
+  /** Lowercased filename without extension. */
   stem: string
 }
 
 /**
- * Pareamento determinístico de MKVs com legendas externas. Nada é inferido por distância de
- * edição: a legenda que não cai numa das regras abaixo fica em `unmatchedSubtitles`.
+ * Deterministic pairing of MKVs with external subtitles (no fuzzy/edit-distance matching;
+ * unmatched files go to `unmatchedSubtitles`):
  *
- *  1. Mesma pasta (`Subs`/`Subtitles` do vídeo conta como a pasta dele) e mesmo nome-base,
- *     ignorando sufixos de idioma/flags (`X.mkv` ↔ `X.pt-BR.srt`, `X.en.forced.ass`).
- *  2. Sem vídeo de mesmo nome: mesma pasta e mesma temporada/episódio extraídos do nome
- *     (`S01E05`, `1x05`, ou `Show - 28` absoluto).
- *  3. Mais de um vídeo candidato em qualquer regra: ambíguo, nunca resolvido sozinho.
+ *  1. Same folder (`Subs`/`Subtitles` counts as the video's folder) and same base stem,
+ *     ignoring language/flag suffixes (`X.mkv` <-> `X.pt-BR.srt`, `X.en.forced.ass`).
+ *  2. Fallback when no stem matches: same folder and same season/episode parsed from the name
+ *     (`S01E05`, `1x05`, or absolute `Show - 28`).
+ *  3. Multiple candidate videos under any rule are ambiguous and left unmatched.
  */
 export function pairMux(
   videoFiles: readonly ScannedFile[],
@@ -95,20 +95,20 @@ function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
   else map.set(key, [value])
 }
 
-/** Idioma do sufixo (`ep1.pt-BR.srt`, `ep1.en.forced.ass`); `und` quando não há. */
+/** Language from filename suffix (`ep1.pt-BR.srt`, `ep1.en.forced.ass`), or `und` if absent. */
 function languageOf(path: string): string {
   let stem = basename(path, extname(path))
   while (FLAG_SUFFIX.test(stem.toLowerCase())) stem = stem.slice(0, stem.lastIndexOf('.'))
   return langFromFilename(`${stem}.srt`) ?? 'und'
 }
 
-/** A pasta lógica da legenda: `Show/Subs/x.srt` pareia com `Show/x.mkv`. */
+/** Logical directory for pairing: `Show/Subs/x.srt` maps to `Show/`. */
 function subtitleDir(path: string): string {
   const dir = dirname(path)
   return SUBTITLE_DIRS.has(basename(dir).toLowerCase()) ? dirname(dir) : dir
 }
 
-/** `ep1.en.forced` -> `ep1` (até 3 sufixos de idioma/flag, só os reconhecidos). */
+/** Strips up to 3 recognized language/flag suffixes (`ep1.en.forced` -> `ep1`). */
 function baseStem(stem: string): string {
   let s = stem
   for (let i = 0; i < 3; i++) {
@@ -119,7 +119,7 @@ function baseStem(stem: string): string {
   return s
 }
 
-/** `se:1:5` (SxxExx / 1x05) ou `abs:28` (anime sem temporada). Sem número: sem regra 2. */
+/** `se:1:5` (SxxExx / 1x05) or `abs:28` (seasonless anime). Returns null if unnumbered. */
 function episodeKey(path: string): string | null {
   const r = parseReleaseName(path)
   if (r.season !== undefined && r.episode !== undefined) return `se:${r.season}:${r.episode}`

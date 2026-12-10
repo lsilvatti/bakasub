@@ -1,8 +1,8 @@
 import { z } from 'zod'
 
 /**
- * Primeiro objeto JSON balanceado no texto (tolera cercas ```json e prosa em volta). Respeita
- * strings e escapes ao contar chaves. `null` quando não há objeto parseável.
+ * Extracts the first balanced JSON object from text (tolerates ```json fences and surrounding
+ * prose), respecting strings and escapes when counting braces. Returns `null` if none is parseable.
  */
 export function extractJsonObject(text: string): Record<string, unknown> | null {
   const direct = tryObject(text.trim())
@@ -47,21 +47,21 @@ const Translations = z.record(z.string(), z.unknown())
 export type ParsedTranslations =
   | {
       ok: true
-      /** Só entradas string dos ids esperados. */
+      /** String entries for expected IDs only. */
       values: Map<number, string>
-      /** Ids esperados ausentes ou com valor não-string. */
+      /** Expected IDs missing or with non-string values. */
       missing: number[]
-      /** Chaves que não foram pedidas (ignoradas; vão para o log). */
+      /** Unrequested keys (ignored; logged). */
       extra: string[]
       /**
-       * O objeto não fechava (resposta cortada): `values` são só os pares `"id": "texto"` completos
-       * antes do corte. O valor em andamento é descartado.
+       * Object was unclosed (truncated response): `values` contains only complete `"id": "text"`
+       * pairs before the cutoff; the in-progress value is discarded.
        */
       truncated: boolean
     }
   | {
       ok: false
-      /** Por que nada foi aproveitado (vai para o log, sem conteúdo da legenda). */
+      /** Why nothing could be salvaged (logged without subtitle content). */
       problem: ParseProblem
     }
 
@@ -72,12 +72,12 @@ export type ParseProblem =
   | 'malformed or truncated JSON with no complete entry'
 
 /**
- * Camada 1 da validação (forma). A camada 2 é `validateTranslation` por entrada.
+ * Layer 1 validation (shape). Layer 2 is `validateTranslation` per entry.
  *
- * Aceita: o objeto `{ "<id>": "<texto>" }` (cercas e prosa em volta toleradas) e, quando ele está
- * cortado (`finish_reason: length`, ex.: `{"96": "E`), os pares completos antes do corte. Não
- * aceita outros formatos (array, objeto embrulhado em outra chave): o array falha com o problema
- * descrito; o objeto embrulhado passa pela forma, mas os ids esperados viram `missing`.
+ * Accepts `{ "<id>": "<text>" }` (fences and surrounding prose tolerated) and, when truncated
+ * (`finish_reason: length`, e.g. `{"96": "E`), complete pairs before the cutoff. Rejects other
+ * shapes: top-level arrays fail with a specific problem; wrapped objects pass shape parsing,
+ * leaving expected IDs in `missing`.
  */
 export function parseTranslations(
   content: string,
@@ -124,9 +124,9 @@ function stripFence(s: string): string {
 }
 
 /**
- * Pares `"chave": "texto"` completos de um objeto que não fecha, a partir do primeiro `{` que
- * renda ao menos um. Para no primeiro par incompleto ou com valor que não é string. `null`
- * quando nenhum `{` rende um par.
+ * Extracts complete `"key": "text"` pairs from an unclosed object, starting at the first `{` that
+ * yields at least one pair. Stops at the first incomplete or non-string value. Returns `null` if
+ * no `{` yields a pair.
  */
 function salvageEntries(text: string): Record<string, string> | null {
   for (let start = text.indexOf('{'); start !== -1; start = text.indexOf('{', start + 1)) {
@@ -156,7 +156,7 @@ function skip(s: string, i: number, re: RegExp): number {
   return i
 }
 
-/** String JSON fechada começando em `i`; `null` se não começa com `"`, não fecha ou tem escape inválido. */
+/** Reads a closed JSON string starting at `i`; returns `null` if unclosed, invalid escape, or not starting with `"`. */
 function readString(s: string, i: number): { value: string; end: number } | null {
   if (s[i] !== '"') return null
   for (let j = i + 1; j < s.length; j++) {

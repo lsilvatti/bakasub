@@ -7,7 +7,7 @@ import { parseVtt } from './vtt-parser'
 import { serializeVtt } from './vtt-serializer'
 import type { VttCueData } from './types'
 
-/** Nó de texto original do VTT: sempre com `raw`. */
+/** Original VTT text node: always includes `raw`. */
 const vt = (value: string, raw = value): ReturnType<typeof text> => text(value, raw)
 
 const T1 = '00:01.000 --> 00:02.000'
@@ -17,7 +17,7 @@ const cues = (src: string): Cue<VttCueData>[] =>
   parseVtt(src).items.filter((i): i is Cue<VttCueData> => i.kind === 'cue')
 const codes = (src: string): string[] => parseVtt(src).diagnostics.map((d) => d.code)
 
-describe('parseVtt: estrutura', () => {
+describe('parseVtt: structure', () => {
   const src = [
     'WEBVTT - legenda',
     'Kind: captions',
@@ -38,7 +38,7 @@ describe('parseVtt: estrutura', () => {
     ''
   ].join('\n')
 
-  it('header, STYLE e NOTE são trivia no `leading`; nada disso vira item', () => {
+  it('stores header, STYLE, and NOTE as leading trivia rather than items', () => {
     const doc = parseVtt(src)
     expect(doc.format).toBe('vtt')
     expect(doc.items.map((i) => i.kind)).toEqual(['cue', 'cue'])
@@ -48,7 +48,7 @@ describe('parseVtt: estrutura', () => {
     expect(doc.diagnostics).toEqual([])
   })
 
-  it('cue com identificador, configurações, voz e entidades', () => {
+  it('parses cue with identifier, settings, voice, and entities', () => {
     const [a, b] = cues(src)
     expect(a).toMatchObject({
       id: 1,
@@ -77,29 +77,29 @@ describe('parseVtt: estrutura', () => {
     expect(parseVtt(src).trailing).toBe('\n')
   })
 
-  it('cue sem texto', () => {
+  it('parses cue without text', () => {
     const [a] = cues(`WEBVTT\n\n${T1}\n`)
     expect(a.nodes).toEqual([])
     expect(a.format.timingEol).toBe('')
     expect(codes(`WEBVTT\n\n${T1}\n`)).toEqual(['VTT_EMPTY_CUE'])
   })
 
-  it('entrada vazia ou sem cues lança SubtitleParseError', () => {
+  it('throws SubtitleParseError on empty input or input without cues', () => {
     expect(() => parseVtt('  \n')).toThrow(SubtitleParseError)
     expect(() => parseVtt('WEBVTT\n\nNOTE só isso\n')).toThrow(SubtitleParseError)
   })
 })
 
-describe('parseVtt: diagnósticos', () => {
-  it('sem cabeçalho WEBVTT', () => {
+describe('parseVtt: diagnostics', () => {
+  it('reports missing WEBVTT header', () => {
     expect(codes(`${T1}\nA\n`)).toEqual(['VTT_HEADER_MISSING'])
   })
 
-  it('timestamp no estilo SRT', () => {
+  it('reports SRT-style timestamps', () => {
     expect(codes('WEBVTT\n\n00:00:01,000 --> 00:00:02,000\nA\n')).toEqual(['VTT_TIME_FORMAT'])
   })
 
-  it('cue colado ao anterior: a linha antes do timing é texto do cue anterior (spec)', () => {
+  it('treats line before adjacent cue timing as previous cue text per spec', () => {
     const src = `WEBVTT\n\n${T1}\nA\nid2\n${T2}\nB\n`
     const [a, b] = cues(src)
     expect(a.nodes).toEqual([vt('A'), br('\n'), vt('id2')])
@@ -107,25 +107,25 @@ describe('parseVtt: diagnósticos', () => {
     expect(codes(src)).toEqual(['VTT_MISSING_BLANK_LINE'])
   })
 
-  it('cue colado ao cabeçalho', () => {
+  it('reports cue immediately following header without blank line', () => {
     const src = `WEBVTT\n${T1}\nA\n`
     expect(cues(src)[0].leading).toBe('WEBVTT\n')
     expect(codes(src)).toEqual(['VTT_MISSING_BLANK_LINE'])
   })
 
-  it('linha "em branco" com espaços não separa blocos pela spec', () => {
+  it('does not treat whitespace-only lines as block separators per spec', () => {
     expect(codes(`WEBVTT\n\n${T1}\nA\n  \n${T2}\nB\n`)).toEqual(['VTT_MISSING_BLANK_LINE'])
   })
 
-  it('`-->` dentro do texto', () => {
+  it('reports `-->` inside cue text', () => {
     expect(codes(`WEBVTT\n\n${T1}\nA --> B\n`)).toEqual(['VTT_ARROW_IN_TEXT'])
   })
 
-  it('fim antes do início', () => {
+  it('reports end timestamp before start timestamp', () => {
     expect(codes('WEBVTT\n\n00:02.000 --> 00:01.000\nA\n')).toEqual(['VTT_END_BEFORE_START'])
   })
 
-  it('blocos sem timing viram `unparsed`', () => {
+  it('emits blocks without timing as `unparsed`', () => {
     const doc = parseVtt(`WEBVTT\n\nlixo solto\n\n${T1}\nA\n\n00:0x --> 1\nB\n`)
     const unparsed = doc.items.filter((i) => i.kind === 'unparsed')
     expect(unparsed.map((u) => u.kind === 'unparsed' && u.reason)).toEqual([
@@ -138,18 +138,18 @@ describe('parseVtt: diagnósticos', () => {
     ])
   })
 
-  it('EOL misto', () => {
+  it('reports mixed EOLs', () => {
     expect(codes(`WEBVTT\r\n\n${T1}\nA\n`)).toContain('VTT_EOL_MIXED')
   })
 })
 
 describe('serializeVtt', () => {
-  it('é exato', () => {
+  it('serializes byte-for-byte identically', () => {
     const src = `WEBVTT\r\n\r\nNOTE x\r\n\r\nid\r\n${T1} align:end\r\n<b>A &lt;3</b>\r\n\r\n\r\n${T2}\r\nB`
     expect(serializeVtt(parseVtt(src))).toBe(src)
   })
 
-  it('round-trip por propriedade', () => {
+  it('round-trips via property-based testing', () => {
     const line = fc.constantFrom(
       'WEBVTT',
       '',

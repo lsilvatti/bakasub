@@ -158,7 +158,6 @@ describe('Queue', () => {
     expect(run[2].textContent).toBe('10/100')
     expect(run[3].textContent).toBe('US$ 0.010')
     expect(within(row('run.mkv')).getByRole('progressbar')).toBeTruthy()
-    // Nothing reported for the failed job: no zero, a dash.
     const failed = within(row('daily.mkv')).getAllByRole('cell')
     expect(failed.slice(2).map((c) => c.textContent)).toEqual(['—', '—', '—'])
     const done = within(row('done.mkv')).getAllByRole('cell')
@@ -170,7 +169,6 @@ describe('Queue', () => {
     const table = await screen.findByRole('table', { name: 'Jobs' })
     await userEvent.click(within(table).getByRole('button', { name: 'See cost' }))
     await screen.findByRole('heading', { name: 'ask.mkv' })
-    // The table stays in view.
     expect(screen.getByRole('table', { name: 'Jobs' })).toBeTruthy()
     expect(screen.getByRole('complementary', { name: 'Job details' })).toBeTruthy()
     // Beside the detail the list is narrow: the row itself opens the cost, no button.
@@ -262,7 +260,6 @@ describe('Queue', () => {
 
     const row = batch.closest('tr')!
     await userEvent.click(within(row).getByRole('link', { name: 'See cost' }))
-    // The batch screen of Translate, with its cost review.
     expect(await screen.findByRole('region', { name: 'Batch' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Gurren Lagann' })).toBeTruthy()
     expect(screen.queryByRole('table', { name: 'Jobs' })).toBeNull()
@@ -303,7 +300,6 @@ describe('Queue', () => {
     expect(seeCostBtn.className).toContain('hidden')
     expect(seeCostBtn.className).toContain('@lg:inline-flex')
 
-    // Nested batch job row and "See all" row reduce indent on narrow containers (<= 360px)
     const nestedCell = within(table)
       .getByRole('button', { name: /ep1\.mkv/ })
       .closest('td')!
@@ -316,7 +312,6 @@ describe('Queue', () => {
     expect(showAllCell.className).toContain('pl-5')
     expect(showAllCell.className).toContain('@sm:pl-9')
 
-    // Clicking the row itself opens the detail even without the "See cost" button
     await userEvent.click(within(table).getByRole('button', { name: /ask\.mkv/ }))
     expect(await screen.findByRole('heading', { name: 'ask.mkv' })).toBeTruthy()
   })

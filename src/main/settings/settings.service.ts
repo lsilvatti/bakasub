@@ -1,7 +1,7 @@
 import type { SettingsRepository } from '../database/repositories/settings.repository'
 import { SETTINGS_SCHEMA, type SettingKey, type SettingValue } from './settings-schema'
 
-/** Configurações tipadas e validadas pelo registro `SETTINGS_SCHEMA`. */
+/** Typed settings access validated against `SETTINGS_SCHEMA`. */
 export class SettingsService {
   constructor(
     private readonly repo: SettingsRepository,

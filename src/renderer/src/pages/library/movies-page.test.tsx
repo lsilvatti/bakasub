@@ -484,37 +484,30 @@ describe('MoviesPage', () => {
     await screen.findByText('Alpha')
     expect(rowTitles()).toEqual(['Alpha', 'Beta', 'Gamma'])
 
-    // Toggle descending on Title
     await userEvent.click(screen.getByRole('button', { name: 'Ascending' }))
     expect(rowTitles()).toEqual(['Gamma', 'Beta', 'Alpha'])
 
-    // Switch sort field to Year (still desc: 2024, 2020, 2018)
     await userEvent.click(screen.getByRole('combobox', { name: 'Sort by' }))
     await userEvent.click(screen.getByRole('option', { name: 'Year' }))
     expect(rowTitles()).toEqual(['Alpha', 'Beta', 'Gamma'])
 
-    // Switch sort field to Added (still desc: Alpha 2026-03, Gamma 2026-02, Beta 2026-01)
     await userEvent.click(screen.getByRole('combobox', { name: 'Sort by' }))
     await userEvent.click(screen.getByRole('option', { name: 'Added' }))
     expect(rowTitles()).toEqual(['Alpha', 'Gamma', 'Beta'])
 
-    // Target language override sends targetLang to library:radarr-movies
     await userEvent.click(screen.getByRole('combobox', { name: 'Target language' }))
     await userEvent.click(screen.getByRole('option', { name: 'Target: en' }))
     await waitFor(() => expect(requests.some((r) => r?.targetLang === 'en')).toBe(true))
 
-    // Search filter + clear
     const searchInput = screen.getByRole('textbox', { name: 'Search by title' })
     await userEvent.type(searchInput, 'bet')
     expect(rowTitles()).toEqual(['Beta'])
     await userEvent.click(screen.getByRole('button', { name: 'Clear search' }))
     expect(rowTitles()).toHaveLength(3)
 
-    // Refresh calls with refresh: true
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
     await waitFor(() => expect(requests.some((r) => r?.refresh === true)).toBe(true))
 
-    // Clicking a row navigates to /movies/$movieId
     await userEvent.click(screen.getByText('Beta'))
     await waitFor(() => expect(router.state.location.pathname).toBe('/movies/1'))
   })

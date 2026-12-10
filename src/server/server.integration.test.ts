@@ -294,7 +294,6 @@ describe('headless server', () => {
       expect(failStatus).toBe(422)
       expect(failRes).toMatchObject({ ok: false, error: { code: 'JELLYFIN_AUTH' } })
 
-      // Reset to clean state for later tests.
       await invoke('integrations:set', {
         id: 'jellyfin',
         enabled: false,
@@ -670,7 +669,6 @@ describe('headless server', () => {
     })
     expect(uiWithBearer).toBe(403)
 
-    // The read-only API key must never appear in stdout or the log file.
     expect(lines.join('')).not.toContain(rotated.data.key)
     expect(readFileSync(join(dir, 'data', 'logs', 'main.log'), 'utf8')).not.toContain(
       rotated.data.key
@@ -930,7 +928,6 @@ describe('headless server', () => {
     expect(parsed.some((e) => e.msg.startsWith('listening on http://127.0.0.1:'))).toBe(true)
     const file = readFileSync(join(dir, 'data', 'logs', 'main.log'), 'utf8')
     expect(file).toContain('"msg":"database ready at')
-    // The master key never reaches a log line.
     expect(lines.join('')).not.toContain(masterKey())
   })
 

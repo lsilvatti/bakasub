@@ -16,7 +16,7 @@ const line = (cueId: number, plain: string, translated: string): GuardLine => ({
 const EN_PT = { sourceLang: 'en', targetLang: 'pt-BR' }
 
 describe('primaryLanguage / languagesDiffer', () => {
-  it('normaliza ISO 639-2 e BCP-47; und e inválidos viram desconhecidos', () => {
+  it('normalizes ISO 639-2 and BCP-47; treats und and invalid tags as unknown', () => {
     expect(primaryLanguage('eng')).toBe('en')
     expect(primaryLanguage('pt-BR')).toBe('pt')
     expect(primaryLanguage('chi')).toBe('zh')
@@ -25,7 +25,7 @@ describe('primaryLanguage / languagesDiffer', () => {
     expect(primaryLanguage(undefined)).toBeNull()
   })
 
-  it('só difere com os dois idiomas conhecidos e diferentes', () => {
+  it('only differs when both languages are known and different', () => {
     expect(languagesDiffer({ sourceLang: 'eng', targetLang: 'pt-BR' })).toBe(true)
     expect(languagesDiffer({ sourceLang: 'pt-PT', targetLang: 'pt-BR' })).toBe(false)
     expect(languagesDiffer({ targetLang: 'pt-BR' })).toBe(false)
@@ -34,18 +34,18 @@ describe('primaryLanguage / languagesDiffer', () => {
 })
 
 describe('translationText / weightedLength', () => {
-  it('tira marcadores e troca <br/> por espaço', () => {
+  it('strips markers and replaces <br/> with a space', () => {
     expect(translationText('<g1>Olá</g1>,<br/>mundo<x2/>!')).toBe('Olá, mundo!')
   })
 
-  it('CJK pesa 2,5 por caractere', () => {
+  it('weights CJK characters at 2.5 each', () => {
     expect(weightedLength('abc')).toBe(3)
     expect(weightedLength('何を')).toBe(5)
   })
 })
 
-describe('inspectChunk: duplicação em bloco', () => {
-  it('2 fontes longas distintas com a mesma tradução: marca as duas e retém o resto da rodada', () => {
+describe('inspectChunk: block duplication', () => {
+  it('flags two distinct long sources with the same translation and holds the rest of the batch', () => {
     const issues = inspectChunk(
       [
         line(1, 'Where did you put the keys yesterday?', 'Onde você colocou o carro?'),
@@ -57,11 +57,11 @@ describe('inspectChunk: duplicação em bloco', () => {
     )
     expect(issues.get(2)).toEqual([{ code: 'DUPLICATE_TRANSLATION', id: 3 }])
     expect(issues.get(3)).toEqual([{ code: 'DUPLICATE_TRANSLATION', id: 2 }])
-    // A linha 1 pode ter sido deslocada também: fica retida para conferência.
+    // Line 1 may also be shifted, so it is held for re-check.
     expect(issues.get(1)).toEqual([{ code: 'MISALIGNED_ANSWER' }])
   })
 
-  it('compara com linhas já aceitas do chunk, sem marcá-las', () => {
+  it('compares against already accepted chunk lines without flagging them', () => {
     const issues = inspectChunk(
       [line(5, 'We should go before it gets dark.', 'Estacionei atrás da estação.')],
       [line(4, 'I parked the car behind the station.', 'Estacionei atrás da estação.')],
@@ -71,7 +71,7 @@ describe('inspectChunk: duplicação em bloco', () => {
     expect(issues.has(4)).toBe(false)
   })
 
-  it('não marca fontes curtas nem fontes iguais (pontuação e caixa à parte)', () => {
+  it('ignores short sources and identical sources (ignoring punctuation and case)', () => {
     const short = inspectChunk(
       [line(1, 'Yes.', 'Sim.'), line(2, 'Yeah.', 'Sim.'), line(3, 'Okay!', 'Sim!')],
       [],
@@ -89,7 +89,7 @@ describe('inspectChunk: duplicação em bloco', () => {
     expect(same.size).toBe(0)
   })
 
-  it('traduções diferentes não disparam nada', () => {
+  it('does not flag distinct translations', () => {
     const issues = inspectChunk(
       [
         line(1, 'Where did you put the keys yesterday?', 'Onde você pôs as chaves ontem?'),
@@ -102,15 +102,15 @@ describe('inspectChunk: duplicação em bloco', () => {
   })
 })
 
-describe('inspectChunk: eco e razão de tamanho', () => {
+describe('inspectChunk: echo and length ratio', () => {
   const longEn = 'I told you a hundred times not to touch my things.'
 
-  it('eco verbatim em fala longa com idiomas diferentes', () => {
+  it('flags verbatim echo on long lines with different languages', () => {
     const issues = inspectChunk([line(1, longEn, `<g1>${longEn}</g1>`)], [], EN_PT)
     expect(issues.get(1)).toEqual([{ code: 'UNTRANSLATED_ECHO' }])
   })
 
-  it('sem eco quando a fala é curta, os idiomas coincidem ou a origem é desconhecida', () => {
+  it('does not flag echo when the line is short, languages match, or source is unknown', () => {
     expect(inspectChunk([line(1, 'Good morning!', 'Good morning!')], [], EN_PT).size).toBe(0)
     expect(
       inspectChunk([line(1, longEn, longEn)], [], { sourceLang: 'en-GB', targetLang: 'en' }).size
@@ -118,14 +118,14 @@ describe('inspectChunk: eco e razão de tamanho', () => {
     expect(inspectChunk([line(1, longEn, longEn)], [], { targetLang: 'pt-BR' }).size).toBe(0)
   })
 
-  it('tradução 4× mais longa ou 5× mais curta é marcada', () => {
+  it('flags translations 4× longer or 5× shorter than the source', () => {
     const long = inspectChunk([line(1, longEn, `${'Eu te disse. '.repeat(17)}`)], [], EN_PT)
     expect(long.get(1)).toEqual([{ code: 'LENGTH_RATIO', direction: 'long' }])
     const short = inspectChunk([line(1, longEn, 'Não.')], [], EN_PT)
     expect(short.get(1)).toEqual([{ code: 'LENGTH_RATIO', direction: 'short' }])
   })
 
-  it('pares reais EN→PT, JA→PT, ZH→PT, KO→PT e PT→JA não geram falso positivo', () => {
+  it('produces no false positives for real EN→PT, JA→PT, ZH→PT, KO→PT, and PT→JA pairs', () => {
     const pairs: [string, string, string][] = [
       ['en', longEn, 'Eu te disse cem vezes para não mexer nas minhas coisas.'],
       ['ja', 'お前は一体何を考えているんだ？', 'Que diabos você está pensando?'],
@@ -157,7 +157,7 @@ describe('inspectChunk: eco e razão de tamanho', () => {
     expect(ptJa.size).toBe(0)
   })
 
-  it('a ponderação CJK é o que evita o falso positivo (razão bruta 0,13×)', () => {
+  it('avoids false positives via CJK weighting (raw ratio 0.13×)', () => {
     const pt = 'Precisamos chegar àquela aldeia antes de escurecer, entendeu?'
     const ja = '暗くなる前に村へ'
     expect(ja.length / pt.length).toBeLessThan(0.2)

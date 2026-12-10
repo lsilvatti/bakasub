@@ -3,30 +3,30 @@ import type { DocumentLookup, MemoryHitResult } from './job-memory.service'
 import { validateTranslation, type InlineLexer } from '../parsers'
 
 /**
- * Tradução parcial de um documento (nova tentativa das falas que ficaram no original): só
- * `cueIds` são consultados no cache e enviados ao LLM; as demais falas já têm tradução no
- * arquivo gerado e servem apenas de contexto.
+ * Partial document translation (retrying lines left untranslated): only `cueIds` are looked up
+ * and sent to the LLM; all other lines already have translations in the output file and serve
+ * purely as context.
  */
 export interface LookupScope {
-  /** Cues a traduzir (ids do documento de origem). */
+  /** Cue IDs from the source document to translate. */
   readonly cueIds: ReadonlySet<number>
-  /** Payload traduzido de cues fora de `cueIds`, lido do arquivo gerado. Só contexto. */
+  /** Translated payloads for cues outside `cueIds`, read from the output file. Context only. */
   readonly pinned: ReadonlyMap<number, string>
 }
 
 export interface ScopedLookup extends DocumentLookup {
   /**
-   * Traduções fixas (fora do escopo) com a unidade do cue: entram no `<context>` do LLM como as
-   * hits, mas não contam como linhas do job e nunca são gravadas no Job Memory.
+   * Pinned translations (out of scope) paired with their cue unit: fed into LLM `<context>` like
+   * cache hits, but excluded from job line counts and never written to Job Memory.
    */
   readonly context: ReadonlyMap<number, MemoryHitResult>
 }
 
 /**
- * Restringe o lookup de um documento inteiro (o hash de contexto precisa da linha anterior, então
- * a consulta é sempre do arquivo todo) às falas do escopo. Misses e cópias do escopo são
- * reagrupados por context hash: um representante de fora do escopo não traduz nada.
- * Uma tradução fixa que não confere com o esqueleto do cue de origem fica fora do contexto.
+ * Restricts a full-document lookup (always computed on the whole file because context hashes
+ * depend on the preceding line) to the target scope. In-scope misses and copies are regrouped
+ * by context hash so an out-of-scope representative is never relied upon. Pinned translations
+ * that fail validation against the source skeleton are omitted from context.
  */
 export function scopeLookup(
   lookup: DocumentLookup,

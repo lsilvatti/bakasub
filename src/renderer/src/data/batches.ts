@@ -113,7 +113,6 @@ export function useCreateBatch(): UseMutationResult<Batch, Error, BatchCreateReq
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (req) => unwrap(window.api.batches.create(req)),
-    // The jobs were created by the Main: the list must be read again.
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.jobs.list() })
   })
 }

@@ -2,8 +2,8 @@ import { APP_LANGUAGES, type AppLanguage } from '@shared/ipc-contract'
 import { resolveAppLanguage } from '@renderer/i18n/language'
 
 /**
- * Guias embutidos no app (o repositório é privado, então não dá para linkar o GitHub).
- * Um arquivo por guia e por idioma: `guides/<lang>/<id>.md`. Inglês é a fonte e o fallback.
+ * Guides bundled into the app (the repository is private, so GitHub links are not usable).
+ * One file per guide and language: `guides/<lang>/<id>.md`. English is the source and fallback.
  */
 const files = import.meta.glob<string>('./*/*.md', {
   query: '?raw',
@@ -27,12 +27,11 @@ const FALLBACK: GuideLang = 'en'
 
 const path = (lang: GuideLang, id: GuideId): string => `./${lang}/${id}.md`
 
-/** Idioma do app -> idioma do guia (mesma regra da interface). */
 export const resolveGuideLang = resolveAppLanguage
 
 export interface Guide {
   readonly id: GuideId
-  /** Idioma realmente servido (pode ser o fallback). */
+  /** Actual language served (may be the fallback). */
   readonly lang: GuideLang
   readonly markdown: string
 }
@@ -45,13 +44,13 @@ export function getGuide(id: GuideId, appLang: string | undefined): Guide {
 }
 
 /**
- * Link entre guias (`./openrouter-limits.md`, como no repositório) -> id, para o visualizador
- * navegar dentro do app. Qualquer outro link é externo (`app:open-external`) ou ignorado.
+ * Maps relative cross-guide links (e.g. `./openrouter-limits.md`) to a `GuideId` for in-app
+ * navigation. Other links are treated as external (`app:open-external`) or ignored.
  */
 export function guideIdFromHref(href: string): GuideId | null {
   const m = /^(?:\.\/)?([a-z0-9-]+)\.md(?:#.*)?$/.exec(href)
   return m && (GUIDE_IDS as readonly string[]).includes(m[1]) ? (m[1] as GuideId) : null
 }
 
-/** Para testes: arquivos `.md` presentes, por caminho relativo. */
+/** Test helper: bundled `.md` paths keyed by relative path. */
 export const guideFiles = (): readonly string[] => Object.keys(files)

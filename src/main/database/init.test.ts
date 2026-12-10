@@ -9,7 +9,7 @@ import { JobMemoryRepository } from './repositories/job-memory.repository'
 const MIGRATIONS = resolve('drizzle')
 
 describe('initDatabase', () => {
-  it('aplica migrações, auto_vacuum INCREMENTAL e a chave nova do job_memory', async () => {
+  it('applies migrations, sets INCREMENTAL auto_vacuum, and creates the job_memory unique key', async () => {
     const client = createClient({ url: 'file::memory:' })
     await initDatabase(client, MIGRATIONS)
 
@@ -32,14 +32,14 @@ describe('initDatabase', () => {
     client.close()
   })
 
-  it('é idempotente (segundo boot não reaplica nem falha)', async () => {
+  it('is idempotent across repeated initializations', async () => {
     const client = createClient({ url: 'file::memory:' })
     await initDatabase(client, MIGRATIONS)
     await expect(initDatabase(client, MIGRATIONS)).resolves.toBeDefined()
     client.close()
   })
 
-  it('cria settings, secrets e presets (só personalizados)', async () => {
+  it('creates settings, secrets, and custom presets tables', async () => {
     const client = createClient({ url: 'file::memory:' })
     await initDatabase(client, MIGRATIONS)
     const cols = async (t: string): Promise<unknown[]> =>
@@ -87,8 +87,8 @@ describe('initDatabase', () => {
     client.close()
   })
 
-  it('0001 sobre um banco já populado: linhas antigas ficam com media_scope vazio e seguem casando', async () => {
-    // Pasta de migrações só com a 0000: o banco de quem ainda não tem a coluna.
+  it('applies 0001 to a populated database with empty media_scope on legacy rows so they still match', async () => {
+    // Migrations folder with only 0000, simulating a DB before the column existed.
     const dir = mkdtempSync(join(tmpdir(), 'bakasub-mig-'))
     const old = join(dir, 'drizzle')
     cpSync(MIGRATIONS, old, { recursive: true })
@@ -111,7 +111,7 @@ describe('initDatabase', () => {
       translatedText: 'tr'
     })
     expect((await repo.lookupMany({ ...key, mediaScope: 'tmdb:series:1' }, ['h'])).size).toBe(0)
-    // A linha antiga é a mesma chave do upsert sem obra: sobrescreve, não duplica.
+    // Legacy row shares the empty-scope key: upsert overwrites rather than duplicating.
     await repo.upsertMany({ ...key, mediaScope: '' }, [
       { contextHash: 'h', sourceText: 'src', translatedText: 'tr2' }
     ])
@@ -120,12 +120,12 @@ describe('initDatabase', () => {
     try {
       rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
     } catch {
-      /* Windows: libsql pode manter o arquivo aberto; limpeza best-effort */
+      /* Windows: libsql may hold the file open; best-effort cleanup */
     }
   })
 
-  it('0002: índice (batch_id, status) e chaves de repetição apagadas fora da confirmação', async () => {
-    // Pasta de migrações até a 0001: o banco de quem ainda guarda `preflight.repeats`.
+  it('applies 0002: creates (batch_id, status) index and strips repeat keys outside confirmation', async () => {
+    // Migrations folder up to 0001, simulating a DB that still stores `preflight.repeats`.
     const dir = mkdtempSync(join(tmpdir(), 'bakasub-mig-'))
     const old = join(dir, 'drizzle')
     cpSync(MIGRATIONS, old, { recursive: true })
@@ -173,7 +173,7 @@ describe('initDatabase', () => {
     try {
       rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
     } catch {
-      /* Windows: libsql pode manter o arquivo aberto; limpeza best-effort */
+      /* Windows: libsql may hold the file open; best-effort cleanup */
     }
   })
 })

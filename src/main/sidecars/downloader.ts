@@ -13,14 +13,14 @@ export interface DownloadOptions {
   destFile: string
   signal?: AbortSignal
   idleTimeoutMs: number
-  /** Tentativas totais (cada retry retoma de onde parou). */
+  /** Total attempts; each retry resumes from the last written byte. */
   maxAttempts?: number
   log?: Log
   onProgress?(received: number, total: number | null): void
 }
 
 interface PartMeta {
-  /** Validador da representação baixada (ETag forte ou Last-Modified), usado em If-Range. */
+  /** Representation validator (strong ETag or Last-Modified) sent in `If-Range`. */
   validator: string
 }
 
@@ -31,11 +31,10 @@ const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>
   })
 
 /**
- * Download com SHA-256, resume por HTTP Range e retry com backoff exponencial.
- * - `<dest>.part` + `<dest>.part.json` (validador) persistem entre falhas, cancelamentos e reinícios.
- * - Resume só ocorre com validador (ETag forte/Last-Modified) enviado em `If-Range`;
- *   se o servidor responder 200, o arquivo recomeça do zero.
- * - Divergência de hash descarta tudo (conteúdo inválido não é retomável).
+ * Downloads a file with SHA-256 verification, HTTP Range resume, and exponential backoff.
+ * - `<dest>.part` and `<dest>.part.json` (validator) persist across failures, cancellations, and restarts.
+ * - Resume requires a validator (strong ETag / Last-Modified) sent via `If-Range`; a 200 response restarts from 0.
+ * - Checksum mismatch discards the partial file since corrupted content cannot be resumed.
  */
 export async function downloadVerified(opts: DownloadOptions): Promise<void> {
   const maxAttempts = opts.maxAttempts ?? 4
@@ -83,7 +82,7 @@ async function hashFileInto(hash: Hash, file: string): Promise<void> {
 
 function pickValidator(headers: Headers): string | null {
   const etag = headers.get('etag')
-  if (etag && !etag.startsWith('W/')) return etag // ETag fraco não serve para If-Range
+  if (etag && !etag.startsWith('W/')) return etag // Weak ETags are invalid for If-Range
   return headers.get('last-modified')
 }
 
@@ -112,12 +111,12 @@ async function attemptDownload(opts: DownloadOptions): Promise<void> {
 
     armIdle()
     const res = await fetch(opts.url, { signal: ctrl.signal, redirect: 'follow', headers })
-    // Redirect não pode rebaixar para http.
+    // Prevent redirects from downgrading to HTTP.
     if (!res.url.startsWith('https://'))
       throw new AppError('NETWORK', 'Redirect para URL não-https')
 
     if (res.status === 416) {
-      await discardPart(opts.destFile) // parcial incompatível com o servidor: recomeça
+      await discardPart(opts.destFile) // Local partial is incompatible with server; restart
       throw new AppError('NETWORK', 'Servidor recusou o Range (416); reiniciando')
     }
     if (!res.ok || !res.body) throw new AppError('NETWORK', `HTTP ${res.status} em ${opts.url}`)
@@ -134,7 +133,7 @@ async function attemptDownload(opts: DownloadOptions): Promise<void> {
       total = m[2] === '*' ? null : Number(m[2])
       opts.log?.info(`download retomado em ${offset} bytes`)
     } else {
-      // 200: servidor ignorou o Range ou o validador mudou -> recomeça do zero.
+      // 200: server ignored Range or validator changed; restart from byte 0.
       if (resume) opts.log?.info('servidor não retomou (200); reiniciando download')
       total = Number(res.headers.get('content-length')) || null
       await discardPart(opts.destFile)
@@ -171,7 +170,7 @@ async function attemptDownload(opts: DownloadOptions): Promise<void> {
     )
     opts.onProgress?.(received, total)
 
-    // Corpo truncado sem erro explícito: mantém o .part e deixa o retry retomar.
+    // Truncated body without stream error: keep .part so the next retry can resume.
     if (total !== null && received !== total) {
       throw new AppError('NETWORK', `Download incompleto (${received}/${total} bytes)`)
     }
@@ -186,7 +185,7 @@ async function attemptDownload(opts: DownloadOptions): Promise<void> {
     await rename(partPath(opts.destFile), opts.destFile)
     await rm(metaPath(opts.destFile), { force: true })
   } catch (err) {
-    // O .part é mantido de propósito (falha de rede ou cancelamento): permite resume.
+    // Intentionally keep .part on network failure or cancellation to allow resume.
     if (err instanceof AppError) throw err
     if (opts.signal?.aborted) throw new AppError('CANCELLED', 'Download cancelado')
     const reason = ctrl.signal.reason

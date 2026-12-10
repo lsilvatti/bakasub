@@ -15,12 +15,12 @@ import { writeSubtitle } from './subtitle-io'
 import { mediaWarning } from './prompt-summary'
 import { translationInput } from './translation-input'
 
-/** Lê a legenda (origem ou faixa extraída), traduz e grava o resultado no diretório de trabalho. */
+/** Reads the subtitle (source or extracted track), translates it, and writes the result to the work directory. */
 export const translateStep: Step = async (ctx) => {
   const input = await translationInput(ctx)
   const { doc, format, formatId: id } = input
-  // Aqui (e não no preflight): esta etapa sempre roda na execução que produz o resultado final,
-  // inclusive depois de `jobs:confirm`, quando o preflight já está concluído e não roda de novo.
+  // Emitted here (not in preflight): this step always runs in the execution that produces the final
+  // result, including after `jobs:confirm` when preflight is already completed and skipped.
   const missing = mediaWarning(input)
   if (missing) ctx.warn(missing)
   let result
@@ -63,16 +63,16 @@ export const translateStep: Step = async (ctx) => {
   for (const n of result.notices ?? []) ctx.warn(n)
 
   const out = join(ctx.workDir, `translated.${id}`)
-  // Nova tentativa: o arquivo de antes, só com as falas do escopo trocadas.
+  // Line retry: preserve the previous output, replacing only the retried cues.
   const translated = input.retry
     ? mergeRetriedLines(input.retry.base, result.doc, input.retry.scope.cueIds)
     : result.doc
   const fixes = (await writeSubtitle(out, translated, format)).filter(
     (code) => !input.cleanupFixes?.has(code)
   )
-  // O arquivo de antes já passou pelo reparo: o que sobrar foi avisado na primeira tradução.
+  // The base file was already repaired: any remaining fixes were reported on the initial translation.
   if (fixes.length && !input.retry) ctx.warn({ code: 'auto-fixed', fixes: [...new Set(fixes)] })
-  // Local e determinística (sem LLM): termos recorrentes traduzidos de formas diferentes.
+  // Local and deterministic (no LLM): detects recurring terms translated inconsistently.
   const consistency = analyzeTermConsistency(doc, translated, input.preset, {
     glossary: input.preset.glossary,
     skipCueIds: new Set(result.failed.map((f) => f.cueId))
@@ -90,7 +90,7 @@ export const translateStep: Step = async (ctx) => {
   }
 }
 
-/** Falhas com o trecho e o tempo da fala de origem, para a UI mostrar o que ficou sem tradução. */
+/** Enriches failures with source excerpt and timestamp so the UI can show untranslated lines. */
 export function describeFailures(
   doc: SubtitleDocument<unknown>,
   failed: readonly LineFailure[]

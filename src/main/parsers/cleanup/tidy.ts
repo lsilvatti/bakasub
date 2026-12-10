@@ -1,9 +1,8 @@
 import { text } from '../core/nodes'
 import type { LineBreakNode, Node } from '../core/types'
 
-/** Linha física de uma fala. */
 export interface CueLine {
-  /** Quebra que antecede a linha; ausente na primeira. */
+  /** Line break preceding this line; omitted on the first line. */
   readonly br?: LineBreakNode
   readonly nodes: readonly Node[]
 }
@@ -20,12 +19,12 @@ export function toLines(nodes: readonly Node[]): CueLine[] {
 const fromLines = (lines: readonly CueLine[]): Node[] =>
   lines.flatMap((line, i) => (i > 0 && line.br ? [line.br, ...line.nodes] : [...line.nodes]))
 
-/** Espaço, formatação invisível (U+200E, U+200D…) e controles não aparecem na tela. */
+/** Whitespace, invisible format chars (U+200E, U+200D, ...), and control chars are not visible. */
 const VISIBLE = /[^\s\p{Cf}\p{Cc}]/u
 export const hasVisibleText = (nodes: readonly Node[]): boolean =>
   nodes.some((n) => n.type === 'text' && VISIBLE.test(n.value))
 
-/** Junta textos vizinhos e descarta o `raw`: texto de linha alterada é reescapado pelo formato. */
+/** Merges adjacent text nodes and drops `raw` so modified lines are re-escaped by the format. */
 function mergeText(nodes: readonly Node[]): Node[] {
   const out: Node[] = []
   for (const node of nodes) {
@@ -40,13 +39,13 @@ function mergeText(nodes: readonly Node[]): Node[] {
   return out
 }
 
-/** Pode ficar dentro de um par "vazio": espaço comum ou override (que é mantido). */
+/** Allowed inside an "empty" tag pair: plain whitespace or kept override tags. */
 const isPairFiller = (node: Node): boolean =>
   node.type === 'text'
     ? /^[ \t]*$/.test(node.value)
     : node.type === 'tag' && node.kind === 'override'
 
-/** Remove `<i></i>` e afins, inclusive aninhados; o recheio permanece. */
+/** Drops empty tag pairs like `<i></i>` (including nested ones), keeping any filler inside. */
 function dropEmptyPairs(nodes: readonly Node[]): Node[] {
   const out: Node[] = []
   for (const node of nodes) {
@@ -64,7 +63,7 @@ function dropEmptyPairs(nodes: readonly Node[]): Node[] {
   return mergeText(out)
 }
 
-/** Colapsa espaços e apara as pontas da linha, atravessando tags. */
+/** Collapses runs of spaces and trims line edges across tag boundaries. */
 function collapseSpaces(nodes: readonly Node[]): Node[] {
   let afterSpace = true
   const out = nodes.map((node): Node => {
@@ -88,8 +87,9 @@ const tidyLine = (nodes: readonly Node[]): Node[] =>
   collapseSpaces(dropEmptyPairs(mergeText(nodes)))
 
 /**
- * Arruma só as linhas alteradas. A que ficou sem texto visível sai, e as tags que sobraram nela
- * passam para a linha seguinte (ou para a anterior, no fim da fala): posição e pares não se perdem.
+ * Tidies only modified lines. Lines left without visible text are dropped, and any remaining tags
+ * are carried onto the next line (or the previous line at the end of the cue) so positioning and
+ * tag pairs are preserved.
  */
 export function tidyLines(lines: readonly CueLine[], changed: readonly boolean[]): Node[] {
   const kept: CueLine[] = []

@@ -10,8 +10,8 @@ const EOL_RE = /\r\n|\r|\n/g
 const ARROW = '-->'
 
 /**
- * Normaliza um trecho entre itens (separador + trivia): linhas só de espaços ficam vazias e o EOL
- * é unificado. Trivia (NOTE/STYLE/REGION/cabeçalho) é preservada linha a linha.
+ * Normalizes inter-item gaps (separators + trivia): strips whitespace-only lines and unifies EOLs
+ * while preserving trivia blocks (NOTE/STYLE/REGION/header) line by line.
  */
 function normalizeGap(gap: string, eol: Eol): { value: string; stripped: boolean } {
   let stripped = false
@@ -28,14 +28,13 @@ function normalizeGap(gap: string, eol: Eol): { value: string; stripped: boolean
   return { value, stripped }
 }
 
-/** Garante que o trecho termine numa linha em branco (dois EOLs após o último conteúdo). */
 function endWithBlankLine(gap: string, eol: Eol): string {
   if (gap === '') return ''
   if (gap.endsWith(eol + eol)) return gap
   return gap.endsWith(eol) ? gap + eol : gap + eol + eol
 }
 
-/** Texto do cue: `-->` cru vira `--&gt;`; texto novo sai escapado; EOL unificado. */
+/** Serializes cue text: escapes raw `-->` as `--&gt;`, escapes new text, and unifies EOLs. */
 function cueText(nodes: readonly Node[], eol: Eol): { raw: string; arrow: boolean } {
   let arrow = false
   const fixed = nodes.map((n): Node => {
@@ -50,8 +49,8 @@ function cueText(nodes: readonly Node[], eol: Eol): { raw: string; arrow: boolea
 }
 
 /**
- * Serializa aplicando SOMENTE correções `auto` (ver FIX_POLICY). Relatos (fim<início, cue vazio)
- * e configurações do cue são preservados. Idempotente.
+ * Serializes while applying ONLY `auto` fixes (see FIX_POLICY). `report`-only items
+ * (end < start, empty cue) and cue settings are preserved. Idempotent.
  */
 export function repairVtt(
   doc: SubtitleDocument<VttCueData>,
@@ -70,17 +69,17 @@ export function repairVtt(
   let out = missingHeader ? `WEBVTT${eol}${eol}` : ''
   let emitted = 0
   let prevUnparsed = false
-  /** Trivia que antecedia um bloco descartado: passa para o item seguinte. */
+  // Trivia preceding a dropped block is carried over to the next item.
   let carry = ''
 
   for (const item of doc.items) {
     const gap = normalizeGap(item.leading, eol)
     let lead = carry + gap.value
     carry = ''
-    // Sem cabeçalho original, as linhas em branco iniciais já vêm do cabeçalho inserido.
+    // Without an original header, leading blank lines are already provided by the synthesized one.
     if (emitted === 0 && missingHeader) lead = lead.replace(/^(?:\r\n|\r|\n)+/, '')
-    // Antes do primeiro item só há algo a separar se houver cabeçalho/trivia. Um cue colado a
-    // linhas órfãs do mesmo bloco não é separado: o identificador viraria trivia (ex.: "NOTE x").
+    // Only separate before the first item if header/trivia precedes it. A cue glued to orphan lines
+    // in the same block is kept attached so its identifier is not misread as trivia (e.g., "NOTE x").
     const gluedToOrphan = prevUnparsed && !/\S/.test(lead) && (lead.match(EOL_RE)?.length ?? 0) < 2
     const needsBlank = (emitted > 0 || lead !== '') && !gluedToOrphan
     const separated = needsBlank ? endWithBlankLine(lead, eol) : lead

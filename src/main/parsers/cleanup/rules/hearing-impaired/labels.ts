@@ -4,21 +4,19 @@ import { hasNote } from './lyrics'
 
 export interface SpeakerLabel {
   readonly name: string
-  /** Índice da linha onde o rótulo está. */
   readonly line: number
-  /** Do nome até o espaço depois dos dois-pontos; o travessão antes dele fica. */
+  /** From the name through the space after the colon; any leading dash is kept. */
   readonly range: Range
 }
 
 /**
- * Nome em maiúsculas no começo da linha, seguido de dois-pontos e de espaço ou fim de linha (para
- * não cortar `RE:Zero`).
+ * Uppercase name at line start followed by a colon and whitespace or EOL (avoids cutting `RE:Zero`).
  */
 const LABEL =
   /^(\s*(?:[-‐‑–—]\s*)?)([\p{Lu}\p{Lt}\p{N}][\p{Lu}\p{Lt}\p{M}\p{N}\p{Zs}.,'’#&-]*?)\s*:(?:\s+|$)/u
 const LETTER = /\p{L}/gu
 const MIN_LETTERS = 2
-/** Abreviações e avisos comuns que têm a forma de um nome. Comparados sem pontos nem espaços. */
+/** Common abbreviations and notices shaped like names; compared without dots or spaces. */
 const NOT_NAMES: ReadonlySet<string> = new Set([
   'PS',
   'OBS',
@@ -34,8 +32,8 @@ const canBeName = (name: string): boolean =>
   !NOT_NAMES.has(name.normalize('NFC').replace(/[.\p{Zs}]/gu, ''))
 
 /**
- * O que o rótulo anuncia: o resto da linha ou, se o rótulo está sozinho, a linha seguinte. Olhar
- * mais longe faria um corte em outra linha mudar a decisão na passada seguinte.
+ * Speech introduced by the label: the rest of the line or, if standalone, the next non-empty line.
+ * Looking further ahead would let a cut on another line flip the decision on the next pass.
  */
 function speechAfter(lines: readonly FlatLine[], i: number, labelLength: number): string {
   const rest = lines[i].text.slice(labelLength)
@@ -43,8 +41,8 @@ function speechAfter(lines: readonly FlatLine[], i: number, labelLength: number)
 }
 
 /**
- * Rótulos de quem fala. Linhas de letra (com nota) não são tocadas, nem um rótulo seguido de fala
- * toda em maiúsculas: em `I TOLD HIM: NO` não dá para saber se há um nome.
+ * Finds speaker labels. Lyric lines (with musical notes) and labels followed by all-uppercase
+ * speech are skipped (e.g. `I TOLD HIM: NO` is ambiguous).
  */
 export function speakerLabels(flat: string): SpeakerLabel[] {
   const lines = flatLines(flat)

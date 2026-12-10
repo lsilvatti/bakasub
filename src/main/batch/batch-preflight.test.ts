@@ -13,7 +13,7 @@ const est = (toTranslate: number, high: number, extra: object = {}): PreflightEs
   ...extra
 })
 
-/** `n` falas de 10 tokens: `h0..h{n-1}` a partir de `from`. */
+/** Builds `n` 10-token entries with hashes `h{from}..h{from+n-1}`. */
 const keys = (group: string, from: number, n: number): RepeatKeys => ({
   group,
   hashes: Array.from({ length: n }, (_, i) => `h${from + i}`),
@@ -21,10 +21,10 @@ const keys = (group: string, from: number, n: number): RepeatKeys => ({
 })
 
 describe('batchPreflight', () => {
-  it('30 falas iguais em dois arquivos de 100: 170 a traduzir, custo de 170', () => {
+  it('deduplicates 30 shared lines across two 100-line files for count and cost', () => {
     const r = batchPreflight([
       { estimate: est(100, 1), repeats: keys('g', 0, 100) },
-      // h70..h169: 30 em comum com o 1º.
+      // h70..h169: 30 hashes overlap with the first file.
       { estimate: est(100, 1), repeats: keys('g', 70, 100) }
     ])
     expect(r).toMatchObject({ toTranslate: 170, repeated: 30, approximate: false })
@@ -32,7 +32,7 @@ describe('batchPreflight', () => {
     expect(r.cost!.low).toBeCloseTo(0.85)
   })
 
-  it('grupo diferente (modelo, preset, idioma ou obra) conta separado', () => {
+  it('counts different groups (model, preset, language, or work) separately', () => {
     const r = batchPreflight([
       { estimate: est(100, 1), repeats: keys('g1', 0, 100) },
       { estimate: est(100, 1), repeats: keys('g2', 0, 100) }
@@ -41,7 +41,7 @@ describe('batchPreflight', () => {
     expect(r.cost!.high).toBeCloseTo(2)
   })
 
-  it('sem chaves (memory skip, job antigo): cobrado por inteiro', () => {
+  it('charges full cost when repeat keys are absent (memory skip or legacy job)', () => {
     const r = batchPreflight([
       { estimate: est(100, 1) },
       { estimate: est(100, 1), repeats: keys('g', 0, 100) },
@@ -51,7 +51,7 @@ describe('batchPreflight', () => {
     expect(r.cost!.high).toBeCloseTo(3)
   })
 
-  it('o custo cai na proporção dos tokens das repetidas', () => {
+  it('reduces cost proportionally to the tokens of repeated lines', () => {
     const first: RepeatKeys = { group: 'g', hashes: ['a', 'b'], tokens: [30, 10] }
     const second: RepeatKeys = { group: 'g', hashes: ['a', 'c'], tokens: [30, 10] }
     const r = batchPreflight([
@@ -62,7 +62,7 @@ describe('batchPreflight', () => {
     expect(r.cost!.high).toBeCloseTo(1.25)
   })
 
-  it('preço dinâmico em qualquer arquivo: custo null; aproximado se algum for', () => {
+  it('returns null cost if any file has dynamic pricing and marks approximate if any file is', () => {
     const r = batchPreflight([
       { estimate: est(1, 1, { approximate: true }) },
       { estimate: est(1, 1, { cost: null }) }
@@ -70,7 +70,7 @@ describe('batchPreflight', () => {
     expect(r).toMatchObject({ cost: null, approximate: true, toTranslate: 2 })
   })
 
-  it('lote vazio', () => {
+  it('handles an empty batch', () => {
     expect(batchPreflight([])).toEqual({
       toTranslate: 0,
       repeated: 0,

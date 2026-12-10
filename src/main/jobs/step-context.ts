@@ -8,28 +8,28 @@ import type { PreflightInput, PreflightOutput } from '../preflight/preflighter'
 import type { Artifacts } from './artifacts'
 import type { JobSpec, PresetSnapshot } from './job-spec'
 
-/** Tradução de um documento, já com LLM/Job Memory/catálogo ligados (ver `translateDocument`). */
+/** Translates a document with LLM, Job Memory, and model catalog wired in (see `translateDocument`). */
 export interface SubtitleTranslator {
   translate<F>(
     input: {
       doc: SubtitleDocument<F>
       format: { lexInline: InlineLexer }
       preset: PresetSnapshot
-      /** Notas do usuário / contexto de mídia (`<media>`). */
+      /** User notes / media context (`<media>`). */
       media?: string
-      /** Obra na chave do Job Memory (`mediaScope`). */
+      /** Media scope key for Job Memory (`mediaScope`). */
       mediaScope?: string
-      /** `skip`: ignorar as traduções salvas. */
+      /** `skip`: ignore saved translations. */
       memory?: JobMemoryMode
       targetLang: string
       sourceLang?: string
-      /** Nova tentativa de algumas falas: só elas vão ao LLM. */
+      /** Line retry scope: only these cues are sent to the LLM. */
       scope?: LookupScope
     },
     opts: {
       signal: AbortSignal
       onProgress: (p: TranslateProgress) => void
-      /** Vagas da fila que esta tradução usa (`warmupLaneShare`). Ausente = 1. */
+      /** Queue lanes used by this translation (`warmupLaneShare`). Absent = 1. */
       laneShare?: number
     }
   ): Promise<TranslateResult<F>>
@@ -43,11 +43,11 @@ export interface PreflightDeps {
 
 export interface StepDeps {
   readonly mkv: Pick<MkvToolnix, 'probe' | 'extract' | 'mux'>
-  /** Legendas de MP4 (o `mkvextract` só lê Matroska). */
+  /** MP4 subtitles (`mkvextract` only reads Matroska). */
   readonly ffmpeg: Pick<Ffmpeg, 'ensureAvailable' | 'extractSubtitles'>
   readonly translator: SubtitleTranslator
   readonly preflight: PreflightDeps
-  /** Log do job (o `jobId` vem do contexto assíncrono). */
+  /** Job logger (`jobId` comes from async context). */
   readonly log?: { info(message: string): void }
 }
 
@@ -55,15 +55,15 @@ export interface StepContext {
   readonly spec: JobSpec
   /** `userData/cache/jobs/<id>/`. */
   readonly workDir: string
-  /** Mutável: cada etapa grava aqui o seu artefato; o runner persiste após cada etapa. */
+  /** Mutable: each step writes its artifact here; the runner persists after each step. */
   readonly artifacts: Artifacts
   readonly signal: AbortSignal
   readonly deps: StepDeps
-  /** Só na tradução: vagas da fila que ela pode usar (aquecimento do lote). Ausente = 1. */
+  /** Translation only: queue lanes it may use (batch warmup). Absent = 1. */
   readonly laneShare?: number
   progress(p: Omit<JobProgress, 'step'>): void
   warn(warning: JobWarning): void
-  /** Uso do LLM mesmo quando a etapa termina por cancelamento. */
+  /** LLM usage recorded even if the step terminates via cancellation. */
   recordUsage(usage: NonNullable<JobResult['usage']>): void
 }
 

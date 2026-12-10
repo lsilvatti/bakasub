@@ -7,11 +7,11 @@ export type CoverageReason = SkipReason | UntranslatedReason
 
 export interface CoverageEntry {
   readonly ref: ItemRef
-  /** `skipped` é benigno (nada a traduzir); `untranslated` deixa conteúdo no idioma original. */
+  /** `skipped` is benign (nothing to translate); `untranslated` leaves source-language content. */
   readonly status: 'skipped' | 'untranslated'
   readonly severity: 'info' | 'warn'
   readonly reason: CoverageReason
-  /** Parâmetros para a UI localizar a mensagem; o Main nunca envia texto localizado. */
+  /** Parameters for UI localization; the main process never sends localized text. */
   readonly params: Readonly<Record<string, string | number>>
   readonly location: {
     readonly line: number
@@ -19,9 +19,8 @@ export interface CoverageEntry {
     readonly startMs?: number
     readonly endMs?: number
   }
-  /** Até 120 caracteres, com quebras de linha e controles visíveis. O bruto fica sob demanda. */
+  /** Up to 120 characters with visible line breaks and control chars; raw text is loaded on demand. */
   readonly excerpt: string
-  /** O que acontece com o bloco na saída. */
   readonly outcome: 'kept-original' | 'omitted'
   readonly cause?: DiagnosticCode
   readonly actions: readonly ('edit-raw' | 'ignore')[]
@@ -36,18 +35,18 @@ export interface CoverageReport {
     readonly untranslated: number
   }
   readonly byReason: Readonly<Partial<Record<CoverageReason, number>>>
-  /** `untranslated` primeiro (é o que o usuário precisa olhar), depois `skipped`; ordem do documento. */
+  /** `untranslated` first (requires user attention), then `skipped`, in document order. */
   readonly entries: readonly CoverageEntry[]
-  /** `true` quando `entries` foi cortado por `maxEntries` (os totais continuam completos). */
+  /** `true` when `entries` was truncated by `maxEntries` (totals remain complete). */
   readonly truncated: boolean
 }
 
 export interface CoverageOptions {
-  /** Padrão: 500. */
+  /** Defaults to 500. */
   maxEntries?: number
-  /** Deve refletir a opção de exportação; define `outcome` dos blocos não parseados. */
+  /** Must match the export option; determines `outcome` for unparsed blocks. */
   unparsed?: 'keep' | 'drop'
-  /** Linhas que o LLM não traduziu (resultado de `translateDocument`); sobrepõem a classificação. */
+  /** Cues the LLM failed to translate (from `translateDocument`); overrides classification. */
   failures?: readonly {
     cueId: number
     reason: 'UNTRANSLATED_VALIDATION_FAILED' | 'UNTRANSLATED_CONTENT_FILTERED'
@@ -56,7 +55,7 @@ export interface CoverageOptions {
 
 export const EXCERPT_MAX = 120
 
-/** Controles C0/DEL ficam visíveis (␀, ␉…). */
+/** Renders C0/DEL control characters visibly (␀, ␉…). */
 export function visibleControls(raw: string): string {
   // eslint-disable-next-line no-control-regex
   return raw.replace(/[\u0000-\u001f\u007f]/g, (c) =>
@@ -70,7 +69,6 @@ function excerptOf(raw: string): string {
   return chars.length > EXCERPT_MAX ? chars.slice(0, EXCERPT_MAX - 1).join('') + '…' : visible
 }
 
-/** Código do diagnóstico de bloco/evento não parseável de cada formato. */
 const UNPARSEABLE_CAUSE: Readonly<Record<FormatId, DiagnosticCode>> = {
   srt: 'SRT_UNPARSEABLE_BLOCK',
   vtt: 'VTT_UNPARSEABLE_BLOCK',
@@ -129,7 +127,7 @@ function toEntry(
   }
 }
 
-/** Parte do preflight: o que NÃO será traduzido, onde e por quê. Função pura sobre o documento. */
+/** Preflight coverage report: what will NOT be translated, where, and why. Pure over the document. */
 export function analyzeCoverage(
   doc: SubtitleDocument<unknown>,
   opts: CoverageOptions = {}

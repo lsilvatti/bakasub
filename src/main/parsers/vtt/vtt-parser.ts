@@ -8,11 +8,11 @@ import type { VttCueData } from './types'
 
 const EOL_RE = /\r\n|\r|\n/
 
-/** Linha só com espaços/tabs: para a spec não é linha em branco (o cue seguinte fica colado). */
+/** Whitespace-only lines are not blank lines per WebVTT spec, leaving the next cue glued. */
 export const hasWhitespaceOnlyLine = (gap: string): boolean =>
   gap.split(EOL_RE).some((l) => l !== '' && /^\s*$/.test(l))
 
-/** Nunca lança por conteúdo; só `SubtitleParseError` para entrada vazia ou sem cues. */
+/** Never throws on malformed content; throws `SubtitleParseError` only on empty input or no cues. */
 export function parseVtt(
   input: string,
   meta: DocumentMeta = metaFromText(input)

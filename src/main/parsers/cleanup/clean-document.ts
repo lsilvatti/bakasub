@@ -8,7 +8,7 @@ import { hearingImpairedRule } from './rules/hearing-impaired'
 import type { CleanupDialect, CleanupOptions, CleanupResult, CleanupRule } from './types'
 import { isMostlyUppercase } from './uppercase'
 
-/** Tags antes do conteúdo: o que a remoção juntar é revisto na passada seguinte. */
+/** Tags before content: anything merged by tag removal is revisited on the next pass. */
 function rulesFor(
   options: CleanupOptions,
   dialect: CleanupDialect,
@@ -22,11 +22,10 @@ function rulesFor(
   ]
 }
 
-/** Rótulo de falante exige ":" no texto visível. */
 const mayHaveLabel = (cue: Cue<unknown>): boolean =>
   cue.nodes.some((n) => n.type === 'text' && n.value.includes(':'))
 
-/** A cue limpa; o rótulo tirado vira o falante quando o formato não trazia um. */
+/** Returns the cleaned cue, promoting the stripped label to `actor` when none was set. */
 function changedCue<F>(
   cue: Cue<F>,
   leading: string,
@@ -38,9 +37,9 @@ function changedCue<F>(
 }
 
 /**
- * Limpa a legenda antes da tradução. Pura: devolve um documento novo (ou o próprio, se nada
- * mudou). Falas sem texto visível saem; as que ficam mantêm `id`, `line` e tempos, que continuam
- * apontando para o arquivo original. Só SRT e VTT.
+ * Cleans subtitles before translation. Pure: returns a new document (or the same reference if
+ * unchanged). Cues without visible text are dropped; kept cues preserve `id`, `line`, and timings
+ * pointing to the original file. SRT and VTT only.
  */
 export function cleanDocument<F>(
   doc: SubtitleDocument<F>,
@@ -51,8 +50,8 @@ export function cleanDocument<F>(
   if (!dialect) return untouched
   const withoutLabels = rulesFor(options, dialect, false)
   if (withoutLabels.length === 0) return untouched
-  // Uma única passada de `cleanCue` por fala. O rótulo de falante só muda o resultado de falas com
-  // ":" no texto; só essas são refeitas quando a decisão do arquivo é usar rótulos.
+  // Single `cleanCue` pass per cue. Speaker labels only affect cues containing ":", so only those
+  // are re-run if the file is not mostly uppercase.
   const outcomes: (CueOutcome | undefined)[] = doc.items.map((item) =>
     item.kind === 'cue' ? cleanCue(item.nodes, withoutLabels, dialect) : undefined
   )
@@ -68,7 +67,7 @@ export function cleanDocument<F>(
   const items: Item<F>[] = []
   let removedCues = 0
   let changedCues = 0
-  /** Texto que antecedia as falas removidas, a entregar ao próximo item. */
+  // Text preceding removed cues, carried forward to the next kept item.
   let pending: string | null = null
 
   for (const [i, item] of doc.items.entries()) {

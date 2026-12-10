@@ -138,7 +138,7 @@ describe('AppUpdater', () => {
     const info = await u.check()
     expect(info).toMatchObject({ state: 'error', offline: true, updateAvailable: false })
     expect(info.error?.code).toBe('NETWORK')
-    // O app segue: um novo check volta a funcionar.
+    // Subsequent checks recover once back online.
     ;(updater.checkForUpdates as ReturnType<typeof vi.fn>).mockResolvedValue(null)
     expect((await u.check()).state).toBe('not-available')
   })
@@ -227,7 +227,7 @@ describe('AppUpdater', () => {
     await expect(u.install({ confirmJobs: true })).resolves.toEqual({ installing: true })
     expect(order).toEqual(['shutdown', 'quitAndInstall'])
     expect(updater.quitAndInstall).toHaveBeenCalledWith(false, true)
-    // Idempotente: um segundo clique não reinstala.
+    // Idempotent: a second call does not trigger another install.
     await u.install({ confirmJobs: true })
     expect(updater.quitAndInstall).toHaveBeenCalledTimes(1)
   })

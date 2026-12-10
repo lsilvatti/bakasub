@@ -1,21 +1,21 @@
 import { flatLines, wholeLine, type Range } from './flat-text'
 
 const NOTE = /[♪♫]/
-/** Notas seguidas (`♪♪`, `♪ ♪`) contam como uma marca só; o seletor de variação vai junto. */
+/** Consecutive notes (`♪♪`, `♪ ♪`) count as a single mark; variation selectors are included. */
 const MARKS = /[♪♫][︎️]?(?:\s*[♪♫][︎️]?)*/g
 const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u
 
 export const hasNote = (value: string): boolean => NOTE.test(value)
 
 /**
- * Trechos de letra. Numa linha com duas ou mais marcas, sai o que está entre cada par (e o que
- * segue uma marca sem par); a linha com uma marca só sai inteira. Uma letra aberta no começo de
- * uma linha e fechada no fim de outra leva junto as linhas do meio.
+ * Finds lyric spans. On a line with two or more marks, removes each paired span (and anything after
+ * an unpaired mark); a line with a single mark is removed whole. A lyric opened at the start of one
+ * line and closed at the end of a later line also removes the lines in between.
  */
 export function lyricRanges(flat: string): Range[] {
   const ranges: Range[] = []
   const lines = flatLines(flat)
-  /** Linha que abriu uma letra ainda sem fechamento. */
+  // Line index that opened an unclosed lyric block.
   let openedAt: number | null = null
 
   lines.forEach((line, i) => {

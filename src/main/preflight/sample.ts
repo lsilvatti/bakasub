@@ -1,19 +1,15 @@
 import type { PreflightSampleLine, PreflightSamplePart } from '../../shared/ipc-contract'
 import { EXCERPT_MAX, visibleControls, type Cue, type SubtitleDocument } from '../parsers'
 
-/** Uma fala curta ("Oh.", "Yes.") não diz nada sobre a faixa: prefere-se uma com texto. */
+/** Minimum character length to avoid trivial utterances ("Oh.", "Yes.") in the preview. */
 const MIN_TEXT = 15
-/** Mais que isso não cabe em duas linhas de legenda na faixa da tela. */
+/** Maximum character length that fits cleanly in a two-line subtitle preview. */
 const MAX_TEXT = 90
 const MAX_ROWS = 2
-/**
- * Placa ou letreiro (posição, movimento, fonte, rotação, recorte) e desenho vetorial: nada disso
- * parece uma fala na tela.
- */
+/** Matches ASS positioning/styling tags for signs, typeset captions, and vector drawings. */
 const SIGN = /\\(?:pos|move|org|i?clip|fn|fr[xyz]?|p0*[1-9])/
 const LETTER = /\p{L}/u
 
-/** Texto da fala sem tags, em linhas (as quebras da legenda). */
 function rows(cue: Cue<unknown>): string[] {
   const out = ['']
   for (const node of cue.nodes) {
@@ -26,10 +22,7 @@ function rows(cue: Cue<unknown>): string[] {
 const isSign = (cue: Cue<unknown>): boolean =>
   cue.nodes.some((n) => n.type === 'tag' && SIGN.test(n.raw))
 
-/**
- * Só o texto da fala (sem tags), em partes de texto e quebra, com o mesmo limite de `excerpt`
- * (120 caracteres, `…` no fim) e os controles visíveis.
- */
+/** Splits a cue's plain text into text/break parts, capped at `EXCERPT_MAX` with visible control characters. */
 export function sampleParts(cue: Cue<unknown>): PreflightSamplePart[] {
   const out: PreflightSamplePart[] = []
   let room = EXCERPT_MAX
@@ -48,10 +41,9 @@ export function sampleParts(cue: Cue<unknown>): PreflightSamplePart[] {
 }
 
 /**
- * A fala mostrada como legenda na confirmação de custo: uma só, entre as que vão à IA (`cueIds`).
- * Precisa ter letras e não ser placa nem desenho; prefere um diálogo que caiba em duas linhas
- * (15 a 90 caracteres). Entre as candidatas, a primeira a partir do meio do arquivo (longe da
- * abertura e dos créditos), senão a última antes dele. Determinístico; vazio se nenhuma serve.
+ * Picks a single deterministic sample cue from `cueIds` for the cost confirmation preview.
+ * Excludes signs/drawings and non-letter cues, prefers dialogue fitting within two lines
+ * (15-90 chars), and searches outward from the midpoint to avoid openings and credits.
  */
 export function pickSample(
   doc: SubtitleDocument<unknown>,

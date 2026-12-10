@@ -29,8 +29,8 @@ import {
 import { cleanupSchema } from './cleanup-schema'
 
 /**
- * Preset congelado no job, já RESOLVIDO (modelo e idioma decididos na criação): editar o preset
- * ou atualizar os embutidos depois não muda um job enfileirado nem o seu retry.
+ * Preset frozen into the job, already resolved (model and language decided at creation): editing
+ * the preset or updating built-ins later does not affect queued jobs or retries.
  */
 export interface PresetSnapshot {
   readonly id: string
@@ -43,8 +43,9 @@ export interface PresetSnapshot {
 }
 
 /**
- * Busca dos detalhes do TMDB para congelar no job. Falha = job sem os detalhes, mas com o motivo
- * congelado em `mediaUnavailable` (o job avisa) e reportado em `onError` (log).
+ * TMDB details lookup to freeze into the job. On failure, the job proceeds without details,
+ * recording the error code in `mediaUnavailable` (surfaced as a warning) and reporting via
+ * `onError` (logged).
  */
 export interface MediaLookupSource {
   lookup(
@@ -69,7 +70,7 @@ async function resolveMedia(
   }
 }
 
-/** Presets + padrões das configurações (`translation.*`). */
+/** Presets + settings defaults (`translation.*`). */
 export interface PresetSource {
   get(id: string): Promise<Preset>
   defaults(): Promise<{ presetId: string; model: string | null; targetLang: string | null }>
@@ -78,7 +79,7 @@ export interface PresetSource {
 interface Base {
   readonly source: string
   readonly sourceSize: number
-  /** Sempre a pasta da origem: a saída fica ao lado dela. */
+  /** Always the source directory: outputs are written alongside the source file. */
   readonly outputDir: string
 }
 export interface MuxSpecOptions {
@@ -86,7 +87,7 @@ export interface MuxSpecOptions {
   readonly keepOriginalSubtitles: boolean
 }
 
-/** Modo de saída efetivo do pipeline, inclusive de specs persistidas antes de `outputMode`. */
+/** Effective pipeline output mode, including specs persisted before `outputMode` existed. */
 export function pipelineOutputMode(spec: {
   readonly outputMode?: OutputMode
   readonly alsoWriteSubtitle?: boolean
@@ -114,7 +115,7 @@ export type JobSpec =
   | (Base & {
       readonly kind: 'extract'
       readonly trackIds: readonly number[]
-      /** Ausente em jobs antigos = `track`. */
+      /** Absent in legacy jobs = `track`. */
       readonly naming?: ExtractNaming
     })
   | (Base & {
@@ -122,18 +123,18 @@ export type JobSpec =
       readonly preset: PresetSnapshot
       readonly targetLang: string
       readonly sourceLang?: string
-      /** Contexto do usuário (vai no `<media>`). */
+      /** User-provided context (injected into `<media>`). */
       readonly notes?: string
-      /** Detalhes do TMDB congelados na criação (retry usa os mesmos, mesmo offline). */
+      /** TMDB details frozen at creation (retries reuse them even offline). */
       readonly media?: MediaContextLookup
-      /** O usuário pediu o contexto do TMDB e ele não pôde ser obtido: o `ErrorCode` (o job avisa). */
+      /** ErrorCode when TMDB context was requested but could not be fetched (surfaced as a warning). */
       readonly mediaUnavailable?: string
       readonly confirmBeforeTranslate: boolean
-      /** Job de um lote: o limite de `preflight.autoConfirmBelowUsd` vale para o total, não para ele. */
+      /** Batch job: `preflight.autoConfirmBelowUsd` applies to the batch total, not this job alone. */
       readonly deferConfirmToBatch?: boolean
-      /** Ausente em jobs antigos = `use`. Use `jobMemoryMode`. */
+      /** Absent in legacy jobs = `use`. Use `jobMemoryMode`. */
       readonly memory?: JobMemoryMode
-      /** Ausente = sem limpeza (jobs antigos inclusive). */
+      /** Absent = no cleanup (including legacy jobs). */
       readonly cleanup?: SubtitleCleanupOptions
     })
   | (Base &
@@ -146,9 +147,9 @@ export type JobSpec =
         readonly preset: PresetSnapshot
         readonly targetLang: string
         readonly sourceLang?: string
-        /** Jobs novos sempre trazem; jobs persistidos antigos só têm `alsoWriteSubtitle`. */
+        /** Always set on new jobs; legacy persisted jobs only have `alsoWriteSubtitle`. */
         readonly outputMode?: OutputMode
-        /** @deprecated Legado: `true` = `both`. Use `pipelineOutputMode`. */
+        /** @deprecated Legacy: `true` = `both`. Use `pipelineOutputMode`. */
         readonly alsoWriteSubtitle?: boolean
         readonly notes?: string
         readonly media?: MediaContextLookup
@@ -159,7 +160,7 @@ export type JobSpec =
         readonly cleanup?: SubtitleCleanupOptions
       })
 
-/** `memory` efetivo de um spec persistido (`undefined` = não traduz). */
+/** Effective `memory` mode of a persisted spec (`undefined` for non-translation jobs). */
 export function jobMemoryMode(spec: unknown): JobMemoryMode | undefined {
   const s = spec as { kind?: string; memory?: JobMemoryMode } | null
   if (s?.kind !== 'translate' && s?.kind !== 'pipeline') return undefined
@@ -167,8 +168,8 @@ export function jobMemoryMode(spec: unknown): JobMemoryMode | undefined {
 }
 
 /**
- * Arquivos que um spec persistido lê do disco: a origem, a legenda externa do pipeline e as
- * legendas de um mux. Lê o JSON cru com cuidado (specs antigos ou corrompidos dão `[]`).
+ * Files read from disk by a persisted spec: the source, external pipeline subtitle, and mux
+ * subtitles. Handles raw JSON defensively (legacy or corrupted specs return `[]`).
  */
 export function specInputPaths(spec: unknown): string[] {
   const s = spec as {
@@ -286,7 +287,7 @@ function requiredLang(tag: string): string {
 const optionalLang = (tag: string | undefined): string | undefined =>
   tag === undefined ? undefined : requiredLang(tag)
 
-/** Preset (estilo) + modelo e idioma: o pedido manda; senão, os padrões das configurações. */
+/** Preset (style) + model and language: request overrides settings defaults. */
 async function resolvePreset(
   req: { presetId?: string; model?: string; targetLang?: string },
   presets: PresetSource
@@ -316,8 +317,8 @@ const withNotes = (notes: string | undefined): { notes?: string } =>
   notes?.trim() ? { notes: notes.trim() } : {}
 
 /**
- * Pedido do renderer -> spec congelado. Revalida todos os caminhos no Main (o renderer nunca é
- * fonte confiável), copia o preset e aplica os padrões. Lança `INVALID_INPUT`/`INVALID_PATH`.
+ * Converts a renderer request into a frozen spec. Revalidates all paths in Main (the renderer is
+ * never trusted), snapshots the preset, and applies defaults. Throws `INVALID_INPUT`/`INVALID_PATH`.
  */
 export async function resolveJobSpec(
   raw: JobCreateRequest,
@@ -334,7 +335,7 @@ export async function resolveJobSpec(
     sourceExts,
     req.kind === 'translate' ? MAX_SUBTITLE_BYTES : undefined
   )
-  // A saída fica sempre ao lado da origem: sem escrita ali (ex.: volume `:ro` no Docker), falha já.
+  // Outputs are always written alongside the source: fail fast if unwritable (e.g., Docker `:ro` volume).
   const outputDir = await validateOutputDir(dirname(src.path)).catch((err: unknown) => {
     if (err instanceof AppError && err.message === 'not-writable')
       throw new AppError('OUTPUT_NOT_WRITABLE', 'The source folder is not writable')
@@ -372,7 +373,7 @@ export async function resolveJobSpec(
       const subtitles: MuxSubtitleSpec[] = []
       for (const s of req.subtitles) {
         const f = await validateInputFile(s.path, SUBTITLE_EXTENSIONS, MAX_SUBTITLE_BYTES)
-        // `und` (idioma desconhecido) é válido numa faixa de legenda; o padrão do batch mux.
+        // `und` (undetermined language) is valid for a subtitle track and is the batch mux default.
         const language = s.language.toLowerCase() === 'und' ? 'und' : requiredLang(s.language)
         subtitles.push({
           path: f.path,
@@ -406,7 +407,7 @@ export async function resolveJobSpec(
         ...withLang(optionalLang(req.sourceLang) ?? origin.sourceLang),
         setDefault: req.options?.setDefault ?? true,
         keepOriginalSubtitles: req.options?.keepOriginalSubtitles ?? true,
-        // `alsoWriteSubtitle` (legado) só vale sem `outputMode`: `true` = `both`.
+        // Legacy `alsoWriteSubtitle` only applies when `outputMode` is absent: `true` = `both`.
         outputMode: req.options?.outputMode ?? (req.options?.alsoWriteSubtitle ? 'both' : 'mux'),
         confirmBeforeTranslate: req.confirmBeforeTranslate ?? true,
         ...(req.deferConfirmToBatch ? { deferConfirmToBatch: true } : {}),
@@ -440,7 +441,7 @@ async function pipelineOrigin(
   }
 }
 
-/** Com tudo desligado (`keepLyrics` sozinho não limpa nada) o spec fica sem o campo. */
+/** Omit the field when all cleanup operations are disabled (`keepLyrics` alone cleans nothing). */
 const withCleanup = (
   c: SubtitleCleanupOptions | undefined
 ): { cleanup?: SubtitleCleanupOptions } =>

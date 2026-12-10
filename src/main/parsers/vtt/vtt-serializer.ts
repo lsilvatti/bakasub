@@ -3,7 +3,7 @@ import type { SubtitleDocument } from '../core/types'
 import { escapeVttText } from './inline-lexer'
 import type { VttCueData } from './types'
 
-/** Exato para o documento parseado; texto novo (sem `raw`) sai escapado. */
+/** Exact serialization for parsed documents; newly added text (without `raw`) is escaped. */
 export function serializeVtt(doc: SubtitleDocument<VttCueData>): string {
   let out = ''
   for (const item of doc.items) {

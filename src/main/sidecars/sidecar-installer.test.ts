@@ -26,7 +26,7 @@ const eperm = (): Error =>
 const ebusy = (): Error =>
   Object.assign(new Error('resource busy or locked, unlink'), { code: 'EBUSY' })
 
-describe('SidecarInstaller (escada de recuo no Windows)', () => {
+describe('SidecarInstaller (Windows fallback ladder)', () => {
   let dir: string
   const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
   const sleep = vi.fn(async () => {})
@@ -78,7 +78,7 @@ describe('SidecarInstaller (escada de recuo no Windows)', () => {
   const leftovers = async (): Promise<string[]> =>
     (await readdir(join(dir, 'archives'))).filter((n) => n.startsWith('.partial'))
 
-  it('rename falha N vezes com EPERM e depois passa', async () => {
+  it('retries rename after N EPERM failures and succeeds', async () => {
     let calls = 0
     const rename = vi.fn(async (a: string, b: string) => {
       if (++calls <= 2) throw eperm()
@@ -91,7 +91,7 @@ describe('SidecarInstaller (escada de recuo no Windows)', () => {
     expect(await leftovers()).toEqual([])
   })
 
-  it('rename sempre falha: cai no fallback de cópia da árvore podada', async () => {
+  it('falls back to copying the pruned tree when rename always fails', async () => {
     const cp = vi.fn(realFs.cp)
     await install(
       build({
@@ -105,7 +105,7 @@ describe('SidecarInstaller (escada de recuo no Windows)', () => {
     expect((await stat(join(final(), 'bin', 'ffmpeg'))).isFile()).toBe(true)
   })
 
-  it('rename e cópia sempre falham na podada: instala a árvore completa', async () => {
+  it('installs the full tree when both rename and copy fail on the pruned tree', async () => {
     const renames: string[] = []
     const cps: string[] = []
     const fs = {
@@ -121,12 +121,12 @@ describe('SidecarInstaller (escada de recuo no Windows)', () => {
     }
     await install(build(fs))
     expect(cps).toHaveLength(1)
-    // Árvore completa tem o README que a podada descarta.
+    // Full tree retains the README that pruning discards.
     expect((await stat(join(final(), 'README'))).isFile()).toBe(true)
     expect(renames.some((p) => !p.endsWith('-pruned'))).toBe(true)
   })
 
-  it('tudo falha: erro traz causa original + destino; rm do finally não mascara', async () => {
+  it('reports original cause and destination when all attempts fail without finally rm masking it', async () => {
     const fs = {
       rename: async () => {
         throw eperm()
@@ -146,7 +146,7 @@ describe('SidecarInstaller (escada de recuo no Windows)', () => {
     expect(log.warn).toHaveBeenCalled()
   })
 
-  it('rm que lança no finally não falha uma instalação bem-sucedida', async () => {
+  it('does not fail a successful install when finally rm throws', async () => {
     const fs = {
       rm: async (p: string, o?: { maxRetries?: number }) => {
         if (p.includes('.partial')) throw ebusy()
@@ -157,7 +157,7 @@ describe('SidecarInstaller (escada de recuo no Windows)', () => {
     expect((await stat(join(final(), 'bin', 'ffmpeg'))).isFile()).toBe(true)
   })
 
-  it('cópia já extraída que não roda mais é baixada de novo', async () => {
+  it('re-downloads an already extracted copy that no longer runs', async () => {
     await mkdir(join(final(), 'bin'), { recursive: true })
     await writeFile(join(final(), 'bin', 'ffmpeg'), 'quebrada')
     runner.run.mockImplementation(async (...args: unknown[]) => {
@@ -170,7 +170,7 @@ describe('SidecarInstaller (escada de recuo no Windows)', () => {
     expect(registry.update).toHaveBeenCalledTimes(1)
   })
 
-  it('collectGarbage remove .partial-* e tolera EBUSY', async () => {
+  it('collectGarbage removes .partial-* entries and tolerates EBUSY', async () => {
     const i = build({
       rm: async (p: string) => {
         if (p.endsWith('.partial-busy')) throw ebusy()

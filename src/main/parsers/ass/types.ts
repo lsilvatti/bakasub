@@ -1,15 +1,15 @@
 /**
- * Dados lossless de um evento `Dialogue:` ASS/SSA, opacos para as camadas independentes de formato.
- * `Style` e `Name` vivem em `Cue.style`/`Cue.actor`; o `Text` vive em `Cue.nodes`.
- * Os valores abaixo são os campos já sem espaços nas bordas ('' quando a coluna não existe).
+ * Lossless data for an ASS/SSA `Dialogue:` event, opaque to format-independent layers.
+ * `Style` and `Name` live on `Cue.style`/`Cue.actor`; `Text` lives in `Cue.nodes`.
+ * The fields below are trimmed (empty string when the column does not exist).
  */
 export interface AssCueData {
   /**
-   * Linha crua do início de `Dialogue:` até a vírgula que precede o `Text`, verbatim
-   * (a serialização exata é `prefix + texto`).
+   * Raw line from the start of `Dialogue:` through the comma preceding `Text`, verbatim
+   * (exact serialization is `prefix + text`).
    */
   readonly prefix: string
-  /** Coluna `Layer` (ASS) ou `Marked` (SSA, ex.: "Marked=0"). */
+  /** `Layer` column (ASS) or `Marked` column (SSA, e.g. "Marked=0"). */
   readonly layer: string
   readonly marginL: string
   readonly marginR: string

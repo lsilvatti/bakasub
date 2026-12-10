@@ -1,29 +1,26 @@
 import type { Preset } from '../../shared/ipc-contract'
 
 /**
- * Presets embutidos: imutáveis, versionados com o app (melhorar um prompt numa atualização não
- * exige migração; jobs congelam uma cópia). Sem modelo, glossário ou idioma: usam os padrões das
- * configurações. O texto é instrução para o modelo (inglês) e é complementado pelas regras fixas
- * de marcadores, que vêm depois e não podem ser desligadas.
+ * Built-in presets are immutable and versioned with the app (prompt updates require no DB
+ * migration; jobs freeze a copy). They omit model, glossary, and language so user settings
+ * apply. Prompt text is combined with non-optional formatting/marker rules in `prompt-builder.ts`.
  *
- * Cada prompt = cabeçalho + regras do tipo de mídia + trechos comuns abaixo. Os trechos comuns
- * existem para as regras não divergirem entre presets (antes, Anime não tinha adaptação de
- * piadas nem consistência de apelidos). O que vale para qualquer estilo (marcadores, formato,
- * idioms/gírias, imperativo, ortografia do idioma-alvo) mora no system prompt, não aqui, para a
- * mesma regra não existir em dois lugares.
+ * Each prompt is composed as: header + media-specific rules + shared blocks below. Universal
+ * rules (markers, output format, idioms/slang, imperatives, target-language orthography) live
+ * in the system prompt to avoid duplication.
  *
- * Mudar qualquer texto aqui invalida a Job Memory dos presets afetados (`prompt_hash`).
+ * Editing any prompt text here invalidates Job Memory entries for affected presets (`prompt_hash`).
  */
 
-/** Todo tipo de mídia: termos recorrentes e legibilidade. */
+/** Applies to all media types: recurring term consistency and subtitle readability. */
 const SHARED = [
   '- Keep names, nicknames (e.g. "Bro", "Boss"), forms of address and recurring terms consistent: once a term is rendered one way, reuse that exact rendering every time.',
   '- Keep lines short and easy to read at a glance; prefer concise phrasing over completeness.'
 ]
 
 /**
- * Ficção (filme, série, anime): voz dos personagens, trocadilhos e palavrões. Idioms, gírias e
- * imperativo NÃO entram aqui: são a regra fixa 6 do system prompt (`prompt-builder.ts`).
+ * Fiction (movies, series, anime): character voice, wordplay, and profanity.
+ * Idioms, slang, and imperatives are intentionally excluded here (handled by system prompt rule 6).
  */
 const FICTION = [
   "- Keep each character's voice and register consistent (formal vs. informal address, how they speak).",

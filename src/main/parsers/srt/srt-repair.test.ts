@@ -14,20 +14,20 @@ const T3 = '00:00:05,000 --> 00:00:06,000'
 const repair = (src: string, opts?: RepairOptions): RepairResult =>
   srtFormat.serializeRepaired(parseSrt(src), opts)
 
-describe('serializeRepaired: nada a corrigir', () => {
-  it('arquivo canônico sai idêntico e sem correções', () => {
+describe('serializeRepaired: nothing to fix', () => {
+  it('leaves canonical file identical with no applied fixes', () => {
     const src = `1\n${T1}\nA\n\n2\n${T2}\nB\n`
     expect(repair(src)).toEqual({ text: src, applied: [] })
   })
 
-  it('mantém o EOL do arquivo (CRLF)', () => {
+  it('preserves file EOL (CRLF)', () => {
     const src = `1\r\n${T1}\r\nA\r\n\r\n2\r\n${T2}\r\nB\r\n`
     expect(repair(src)).toEqual({ text: src, applied: [] })
   })
 })
 
-describe('serializeRepaired: correções automáticas', () => {
-  it('índices: ausente, duplicado e fora de sequência viram 1..N', () => {
+describe('serializeRepaired: automatic fixes', () => {
+  it('renumbers missing, duplicate, and out-of-sequence indices to 1..N', () => {
     const r = repair(`${T1}\nA\n\n5\n${T2}\nB\n\n5\n${T3}\nC\n`)
     expect(r.text).toBe(`1\n${T1}\nA\n\n2\n${T2}\nB\n\n3\n${T3}\nC\n`)
     expect(r.applied.map((a) => a.code)).toEqual([
@@ -37,7 +37,7 @@ describe('serializeRepaired: correções automáticas', () => {
     ])
   })
 
-  it('timing: ponto, padding e seta colada', () => {
+  it('fixes dot separator, padding, and arrow spacing in timing', () => {
     const r = repair('1\n0:00:01.5-->0:00:02.0\nA\n')
     expect(r.text).toBe(`1\n00:00:01,005 --> 00:00:02,000\nA\n`)
     expect(r.applied.map((a) => a.code)).toEqual([
@@ -47,25 +47,25 @@ describe('serializeRepaired: correções automáticas', () => {
     ])
   })
 
-  it('o valor em milissegundos nunca muda ao reescrever o timing', () => {
+  it('never alters millisecond values when rewriting timing', () => {
     const before = parseSrt('1\n1:2:3,4 --> 1:2:4\nA\n').items[0] as Cue<SrtCueData>
     const after = parseSrt(repair('1\n1:2:3,4 --> 1:2:4\nA\n').text).items[0] as Cue<SrtCueData>
     expect([after.start.ms, after.end.ms]).toEqual([before.start.ms, before.end.ms])
   })
 
-  it('75 minutos é reescrito como 01:15:00 (mesmo instante)', () => {
+  it('rewrites 75 minutes as 01:15:00 (same instant)', () => {
     const r = repair('1\n00:75:00,000 --> 00:75:01,000\nA\n')
     expect(r.text).toBe('1\n01:15:00,000 --> 01:15:01,000\nA\n')
     expect(r.applied.map((a) => a.code)).toEqual(['SRT_TIME_PADDING'])
   })
 
-  it('cues colados ganham linha em branco', () => {
+  it('inserts blank line between adjacent cues', () => {
     const r = repair(`1\n${T1}\nA\n2\n${T2}\nB\n`)
     expect(r.text).toBe(`1\n${T1}\nA\n\n2\n${T2}\nB\n`)
     expect(r.applied.map((a) => a.code)).toEqual(['SRT_MISSING_BLANK_LINE'])
   })
 
-  it('EOL misto é unificado no dominante', () => {
+  it('normalizes mixed EOLs to the dominant EOL', () => {
     const src = `1\r\n${T1}\r\nA\r\nB\n\r\n2\r\n${T2}\nC\r\n`
     const meta = decodeSubtitle(new TextEncoder().encode(src)).meta
     expect(meta.dominantEol).toBe('\r\n')
@@ -74,48 +74,48 @@ describe('serializeRepaired: correções automáticas', () => {
     expect(r.applied[0]).toMatchObject({ code: 'SRT_EOL_MIXED' })
   })
 
-  it('espaços no fim de linhas de texto, de timing e em linhas "em branco"', () => {
+  it('strips trailing whitespace on text, timing, and blank lines', () => {
     const r = repair(`1\n${T1}  \nA \nB\t\n \t \n2\n${T2}\nC\n`)
     expect(r.text).toBe(`1\n${T1}\nA\nB\n\n2\n${T2}\nC\n`)
     expect(new Set(r.applied.map((a) => a.code))).toEqual(new Set(['SRT_TRAILING_WS']))
   })
 
-  it('espaço no fim não toca em espaços internos nem em tags', () => {
+  it('trailing whitespace strip does not alter internal spaces or tags', () => {
     expect(repair(`1\n${T1}\n<i>a  b</i> \n`).text).toBe(`1\n${T1}\n<i>a  b</i>\n`)
   })
 
-  it('o espaço entre tags no meio da linha fica', () => {
+  it('preserves space between mid-line tags', () => {
     const src = `1\n${T1}\n<i>Oi</i> <b>você</b>\n{\\an8} <i>tchau</i>\n`
     expect(repair(src)).toEqual({ text: src, applied: [] })
   })
 
-  it('linhas em branco no início do arquivo são removidas', () => {
+  it('removes leading blank lines at the start of the file', () => {
     expect(repair(`\n\n1\n${T1}\nA\n`).text).toBe(`1\n${T1}\nA\n`)
   })
 })
 
-describe('serializeRepaired: itens só-relato são preservados', () => {
-  it('fim antes do início, sobreposição e cue vazio não são alterados', () => {
+describe('serializeRepaired: report-only items are preserved', () => {
+  it('leaves end-before-start, overlap, and empty cue untouched', () => {
     const src = `1\n00:00:05,000 --> 00:00:02,000\nA\n\n2\n00:00:01,000 --> 00:00:03,000\n\n3\n${T3}\nC\n`
     const r = repair(src)
     expect(r.text).toBe(src)
     expect(r.applied).toEqual([])
   })
 
-  it('coordenadas são mantidas (com espaçamento normalizado)', () => {
+  it('preserves coordinates with normalized spacing', () => {
     const r = repair(`1\n${T1}    X1:10 X2:20\nA\n`)
     expect(r.text).toBe(`1\n${T1} X1:10 X2:20\nA\n`)
   })
 })
 
-describe('serializeRepaired: blocos não parseados', () => {
+describe('serializeRepaired: unparsed blocks', () => {
   const src = `1\n${T1}\nA\n\nsolto\n\n2\n${T2}\nB\n`
 
-  it('keep (padrão): permanece verbatim na posição original', () => {
+  it('keep (default): stays verbatim at original position', () => {
     expect(repair(src)).toEqual({ text: src, applied: [] })
   })
 
-  it('drop: é removido e registrado', () => {
+  it('drop: removes block and records it in applied fixes', () => {
     const r = repair(src, { unparsed: 'drop' })
     expect(r.text).toBe(`1\n${T1}\nA\n\n2\n${T2}\nB\n`)
     expect(r.applied).toEqual([
@@ -123,7 +123,7 @@ describe('serializeRepaired: blocos não parseados', () => {
     ])
   })
 
-  it('numera pela posição na saída, mesmo com IDs salteados (falas removidas)', () => {
+  it('numbers cues by output position even with gapped IDs (removed lines)', () => {
     const doc = parseSrt(
       '1\n00:00:01,000 --> 00:00:02,000\nA\n\n2\n00:00:03,000 --> 00:00:04,000\nB\n\n3\n00:00:05,000 --> 00:00:06,000\nC\n'
     )
@@ -133,12 +133,12 @@ describe('serializeRepaired: blocos não parseados', () => {
     )
   })
 
-  it('drop do primeiro item não deixa linhas em branco no início', () => {
+  it('dropping the first item leaves no leading blank lines', () => {
     expect(repair(`lixo\n\n1\n${T1}\nA\n`, { unparsed: 'drop' }).text).toBe(`1\n${T1}\nA\n`)
   })
 })
 
-describe('serializeRepaired: propriedades', () => {
+describe('serializeRepaired: properties', () => {
   const lineGen = fc.constantFrom(
     '1',
     '12',
@@ -180,7 +180,7 @@ describe('serializeRepaired: propriedades', () => {
   }
 
   for (const unparsed of ['keep', 'drop'] as const) {
-    it(`idempotente (${unparsed}): reparar o resultado não muda nada nem aplica correções`, () => {
+    it(`idempotent (${unparsed}): repairing the output changes nothing and applies no fixes`, () => {
       fc.assert(
         fc.property(doc, (src) =>
           withDoc(src, (d) => {
@@ -199,7 +199,7 @@ describe('serializeRepaired: propriedades', () => {
     })
   }
 
-  it('o resultado reparsado não tem diagnósticos auto pendentes', () => {
+  it('reparsed output has no remaining auto-fixable diagnostics', () => {
     fc.assert(
       fc.property(doc, (src) =>
         withDoc(src, (d) => {
@@ -211,7 +211,7 @@ describe('serializeRepaired: propriedades', () => {
     )
   })
 
-  it('timecodes e texto dos cues são preservados (só espaço no fim de linha pode mudar)', () => {
+  it('preserves cue timecodes and text (only trailing line whitespace may change)', () => {
     const snapshot = (d: ReturnType<typeof parseSrt>): string[] =>
       d.items
         .filter((i): i is Cue<SrtCueData> => i.kind === 'cue')
@@ -232,7 +232,7 @@ describe('serializeRepaired: propriedades', () => {
     )
   })
 
-  it('o EOL do resultado é uniforme', () => {
+  it('produces uniform EOLs', () => {
     fc.assert(
       fc.property(doc, (src) =>
         withDoc(src, (d) => {

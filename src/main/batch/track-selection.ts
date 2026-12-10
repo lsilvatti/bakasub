@@ -8,9 +8,8 @@ import type { SubtitleTrack } from '../media/mkv-probe'
 export type NoTrackReason = 'no-subtitle-track' | 'no-supported-track'
 
 /**
- * Fonte a traduzir de um vídeo: a regra única de `shared/subtitle-source.ts` (idioma de origem,
- * completa, ASS, diálogo; empate embutida × solta vai para a embutida) aplicada às faixas
- * embutidas e às legendas soltas ao lado do vídeo.
+ * Picks the translation source for a video using the shared rule in `shared/subtitle-source.ts`
+ * (source language, full track, ASS, dialogue; embedded wins ties over loose subtitles).
  */
 export function selectTranslationSource(
   tracks: readonly SubtitleTrack[],
@@ -19,11 +18,11 @@ export function selectTranslationSource(
 ): SubtitleSourcePick | { reason: NoTrackReason } {
   const pick = pickSubtitleSource(tracks, looseSubtitles, preferredLangs)
   if (pick) return pick
-  // Há faixas, mas nenhuma de texto (VobSub/PGS) nem solta utilizável: o vídeo existe sem fonte.
+  // Video has tracks, but none are text-based (e.g. VobSub/PGS) and no usable loose subtitle exists.
   return { reason: tracks.length > 0 ? 'no-supported-track' : 'no-subtitle-track' }
 }
 
-/** Extração em lote: por padrão todas as faixas de texto suportadas. */
+/** Batch extract defaults to all supported text subtitle tracks. */
 export function selectExtractTracks(
   tracks: readonly SubtitleTrack[]
 ): { trackIds: number[] } | { reason: NoTrackReason } {

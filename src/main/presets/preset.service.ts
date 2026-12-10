@@ -29,7 +29,7 @@ function parse(input: PresetInput): PresetData {
 const readOnly = (id: string): AppError =>
   new AppError('PRESET_READ_ONLY', `Built-in preset ${id} cannot be changed; duplicate it instead`)
 
-/** Presets embutidos (código, imutáveis) + personalizados (banco). */
+/** Manages immutable built-in presets (in code) alongside custom presets (in SQLite). */
 export class PresetService {
   private readonly newId: () => string
   constructor(
@@ -58,7 +58,7 @@ export class PresetService {
     return this.insert(parse(input), null)
   }
 
-  /** Cópia editável; o nome padrão é "<nome> (copy)", "(copy 2)"… até ficar livre. */
+  /** Creates an editable copy; defaults to "<name> (copy)", "(copy 2)", etc. until free. */
   async duplicate(id: string, name?: string): Promise<Preset> {
     const src = await this.get(id)
     const data = parse({
@@ -71,7 +71,7 @@ export class PresetService {
     return this.insert(data, src.id)
   }
 
-  /** Arquivo de troca com os presets pedidos (embutidos inclusive), na ordem dada. */
+  /** Exports the requested presets (including built-ins) in the given order. */
   async exportPresets(ids: readonly string[]): Promise<PresetFile> {
     if (ids.length === 0) throw new AppError('INVALID_INPUT', 'No presets to export')
     const list: Preset[] = []
@@ -80,9 +80,10 @@ export class PresetService {
   }
 
   /**
-   * Importa como presets personalizados novos (nunca sobrescreve). Nomes já usados (embutidos,
-   * existentes ou repetidos no próprio arquivo): `rename` -> "<nome> (imported)", "(imported 2)"…;
-   * `skip` -> ignorado. Entradas inválidas são relatadas; as válidas entram numa transação.
+   * Imports entries as new custom presets (never overwrites). On name conflicts (against
+   * built-ins, existing presets, or duplicates within the file), `rename` appends
+   * "(imported)", "(imported 2)", etc., while `skip` omits them. Invalid entries are
+   * reported separately; valid ones are inserted in a single transaction.
    */
   async importPresets(
     text: string,
@@ -151,7 +152,7 @@ export class PresetService {
       throw new AppError('PRESET_NAME_TAKEN', `Preset name already exists: ${name}`)
   }
 
-  /** `base` = "<nome> (copy)" ou "<nome> (imported)"; colisões viram "(copy 2)", "(imported 2)"… */
+  /** Resolves a unique name from `base` ("<name> (copy)" or "(imported)"), incrementing the suffix on collision. */
   private async freeName(
     base: string,
     taken: (name: string) => Promise<boolean> = (n) => this.nameTaken(n)

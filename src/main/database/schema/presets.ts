@@ -2,22 +2,19 @@ import { sql } from 'drizzle-orm'
 import { integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import type { GlossaryEntry, MediaType } from '../../../shared/ipc-contract'
 
-/**
- * Presets PERSONALIZADOS. Os embutidos vivem no código (`src/main/presets/builtin-presets.ts`)
- * e nunca são gravados aqui.
- */
+/** Custom presets only. Built-in presets live in `src/main/presets/builtin-presets.ts` and are never stored here. */
 export const presets = sqliteTable('presets', {
   id: text('id').primaryKey(),
   name: text('name').notNull().unique(),
   mediaType: text('media_type').$type<MediaType>().notNull(),
   temperature: real('temperature').notNull(),
-  /** Orientação de estilo (System Prompt). */
+  /** Style guidance injected into the System Prompt. */
   prompt: text('prompt').notNull(),
   glossary: text('glossary', { mode: 'json' })
     .$type<GlossaryEntry[]>()
     .notNull()
     .default(sql`'[]'`),
-  /** Id do preset de origem quando copiado. */
+  /** Source preset ID when duplicated. */
   copiedFrom: text('copied_from'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' })
     .notNull()

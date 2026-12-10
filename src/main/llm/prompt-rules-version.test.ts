@@ -4,8 +4,8 @@ import { languageNoteTags } from './language-notes'
 import { buildSystemPrompt, PROMPT_RULES_VERSION } from './prompt-builder'
 
 /**
- * Impressão digital do texto fixo do System Prompt: regras, notas de cada idioma e os
- * invólucros de glossário/estilo/mídia (com conteúdo de amostra constante).
+ * Fingerprint of the fixed System Prompt text: rules, per-language notes, and glossary/style/media
+ * wrappers (using constant sample content).
  */
 function rulesFingerprint(): string {
   const langs = [...languageNoteTags(), 'ja']
@@ -23,9 +23,9 @@ function rulesFingerprint(): string {
 }
 
 /**
- * Histórico: versão -> impressão digital do texto fixo nessa versão. Mudou o texto do prompt
- * (ou de `language-notes.ts`)? Incremente `PROMPT_RULES_VERSION` e acrescente a nova linha aqui.
- * Nunca edite uma linha existente: isso reaproveitaria no cache traduções feitas com outras regras.
+ * History mapping version -> fixed-text fingerprint. When changing prompt text or
+ * `language-notes.ts`, bump `PROMPT_RULES_VERSION` and append a new entry here. Never edit an
+ * existing entry, or cached translations from older rules would be reused.
  */
 const FINGERPRINTS: Readonly<Record<number, string>> = {
   1: '1c690d5fd6fe6cc6ef57f770636ea74076754c46b9c68576d20786e66c53ea4a',
@@ -34,13 +34,13 @@ const FINGERPRINTS: Readonly<Record<number, string>> = {
 }
 
 describe('PROMPT_RULES_VERSION', () => {
-  it('o texto fixo do System Prompt corresponde à versão atual (mudou o texto? incremente a versão)', () => {
+  it('matches the fixed System Prompt text for the current version (bump version if text changes)', () => {
     expect({ version: PROMPT_RULES_VERSION, fingerprint: rulesFingerprint() }).toEqual({
       version: PROMPT_RULES_VERSION,
       fingerprint: FINGERPRINTS[PROMPT_RULES_VERSION]
     })
   })
-  it('cada versão tem um texto distinto', () => {
+  it('assigns a distinct fingerprint to each version', () => {
     const values = Object.values(FINGERPRINTS)
     expect(new Set(values).size).toBe(values.length)
   })

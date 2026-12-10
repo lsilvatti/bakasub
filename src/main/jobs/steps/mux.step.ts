@@ -13,8 +13,8 @@ import type { Step } from '../step-context'
 const SPACE_MARGIN = 1.05
 
 /**
- * Junta as legendas ao vídeo e substitui o MKV de origem (troca atômica: `.partial` + rename). Uma
- * nova tentativa de falas ou nova tradução troca a faixa do BakaSub naquele idioma.
+ * Muxes subtitles into the video and atomically replaces the source MKV (`.partial` + rename).
+ * A line retry or re-translation replaces the existing BakaSub track for that language.
  */
 export const muxStep: Step = async (ctx) => {
   const { spec } = ctx
@@ -56,10 +56,9 @@ export const muxStep: Step = async (ctx) => {
     subtitleBytes = spec.subtitles.reduce((n, s) => n + s.size, 0)
   } else throw new AppError('INVALID_INPUT', `mux step in a ${spec.kind} job`)
 
-  // O vídeo é substituído no lugar (de MP4, vira `<base>.mkv` ao lado): gravado em `.partial` e
-  // renomeado por cima só no fim. O lock garante que dois jobs no mesmo arquivo não se atropelem.
-  // Um job de antes desta regra gravou um MKV à parte: a nova tentativa ou retradução dele
-  // substitui esse arquivo, como antes.
+  // Replace the video in place (for MP4, writes `<base>.mkv` alongside): write to `.partial` and
+  // rename over the target only on completion. The path lock serializes concurrent jobs on the same
+  // file. Legacy jobs wrote a separate MKV; retries and re-translations still replace that file.
   const previous =
     spec.kind === 'pipeline'
       ? (ctx.artifacts.patch?.previous.mkv ?? ctx.artifacts.replace?.mkv)
@@ -73,8 +72,8 @@ export const muxStep: Step = async (ctx) => {
         dirname(final),
         Math.ceil((spec.sourceSize + subtitleBytes) * SPACE_MARGIN)
       )
-      // Lido agora, e não no probe: outro job (ou uma tentativa anterior deste) pode já ter
-      // substituído o arquivo. Uma tradução anterior do BakaSub no mesmo idioma sai, não duplica.
+      // Re-probed now rather than reusing the initial probe: another job (or a prior attempt of
+      // this one) may have replaced the file. Any existing BakaSub track in the same language is dropped.
       const tracks =
         final === spec.source
           ? (await ctx.deps.mkv.probe(spec.source, ctx.signal)).subtitles

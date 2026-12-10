@@ -77,7 +77,6 @@ export function MediaPanel({
         <p className="text-sm text-muted-foreground">
           {t('media.identifying', { query: fileName })}
         </p>
-        {/* The shape of what comes back: year and kind, then the synopsis. */}
         <div aria-hidden className="grid animate-pulse gap-2">
           <span className="h-3 w-40 rounded-md bg-muted" />
           <span className="h-3 w-full rounded-md bg-muted" />
@@ -111,7 +110,6 @@ export function MediaPanel({
               className="aspect-[2/3] w-full rounded-md object-cover shadow-lg ring-1 ring-black/20 animate-fade-in"
             />
           ) : identify.isPending ? (
-            // Skeleton in the poster's shape while the title is being identified.
             <div aria-hidden className="aspect-[2/3] w-full animate-pulse rounded-md bg-muted" />
           ) : (
             <div className="grid aspect-[2/3] w-full place-items-center rounded-md border border-dashed text-muted-foreground">

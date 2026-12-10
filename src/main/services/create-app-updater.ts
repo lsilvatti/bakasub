@@ -6,11 +6,11 @@ import { shutdown } from './shutdown-coordinator'
 import type { AppUpdateStatus } from '../../shared/ipc-contract'
 import { AppUpdater, type UpdaterLike } from './app-updater'
 
-/** Liga o `AppUpdater` ao electron-updater real. Só o composition root importa este arquivo. */
+/** Wires `AppUpdater` to `electron-updater`. Only imported by the composition root. */
 export function createAppUpdater(deps: {
   hasActiveJobs: () => boolean
   events: Pick<EventBus, 'emit'>
-  /** Cada transição, além do renderer (ex.: notificação nativa de versão nova). */
+  /** Invoked on every state transition in addition to renderer events (e.g. native update notification). */
   onStatus?: (status: AppUpdateStatus) => void
 }): AppUpdater {
   return new AppUpdater({

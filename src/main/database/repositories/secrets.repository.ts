@@ -15,7 +15,7 @@ export interface VaultKeyRow {
   readonly protection: 'os' | 'none'
 }
 
-/** Acesso cru a `secrets` e `vault_keys`. Nunca decifra: isso é do `SecretVault`. */
+/** Raw access to `secrets` and `vault_keys`. Decryption is handled by `SecretVault`. */
 export class SecretsRepository {
   constructor(private readonly db: Database) {}
 
@@ -41,7 +41,7 @@ export class SecretsRepository {
     return rows.sort((a, b) => b.version - a.version)[0] ?? null
   }
 
-  /** Grava (ou reembrulha) a chave mestra. */
+  /** Inserts or re-wraps a master key version. */
   async putKey(row: VaultKeyRow): Promise<void> {
     await this.db
       .insert(vaultKeys)
@@ -52,7 +52,7 @@ export class SecretsRepository {
       })
   }
 
-  /** Recomeço do cofre: descarta chaves mestras e todos os segredos, atomicamente. */
+  /** Atomically wipes all master keys and secrets to reset the vault. */
   async reset(): Promise<void> {
     await this.db.transaction(async (tx) => {
       await tx.delete(secrets)

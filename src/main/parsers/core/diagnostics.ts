@@ -1,13 +1,13 @@
 export type DiagnosticSeverity = 'info' | 'warn' | 'error'
 
 /**
- * `auto`: o serializer reparado corrige de forma determinística e segura.
- * `report`: só informa; corrigir exigiria decisão do usuário ou alteraria conteúdo.
+ * `auto`: fixed deterministically and safely by the repaired serializer.
+ * `report`: informational only; fixing would require user input or alter content.
  */
 export type FixPolicy = 'auto' | 'report'
 
 export type DiagnosticCode =
-  // SRT: corrigíveis
+  // SRT: auto-fixable
   | 'SRT_INDEX_MISSING'
   | 'SRT_INDEX_DUPLICATE'
   | 'SRT_INDEX_GAP'
@@ -17,7 +17,7 @@ export type DiagnosticCode =
   | 'SRT_MISSING_BLANK_LINE'
   | 'SRT_EOL_MIXED'
   | 'SRT_TRAILING_WS'
-  // SRT: somente relato
+  // SRT: report-only
   | 'SRT_END_BEFORE_START'
   | 'SRT_OVERLAP'
   | 'SRT_EMPTY_CUE'
@@ -30,20 +30,20 @@ export type DiagnosticCode =
   | 'ASS_END_BEFORE_START'
   | 'ASS_FORMAT_MISSING'
   | 'ASS_UNPARSEABLE_EVENT'
-  // WebVTT: corrigíveis
+  // WebVTT: auto-fixable
   | 'VTT_HEADER_MISSING'
   | 'VTT_TIME_FORMAT'
   | 'VTT_MISSING_BLANK_LINE'
   | 'VTT_ARROW_IN_TEXT'
   | 'VTT_EOL_MIXED'
-  // WebVTT: somente relato
+  // WebVTT: report-only
   | 'VTT_END_BEFORE_START'
   | 'VTT_EMPTY_CUE'
   | 'VTT_UNPARSEABLE_BLOCK'
-  // Segmentação
+  // Segmentation
   | 'SEG_MARKER_COLLISION'
 
-/** Quais códigos o serializer reparado sabe corrigir. Fonte única para parser, serializer e docs. */
+/** Codes the repaired serializer can auto-fix. Single source of truth for parser, serializer, and docs. */
 export const FIX_POLICY: Readonly<Record<DiagnosticCode, FixPolicy>> = {
   SRT_INDEX_MISSING: 'auto',
   SRT_INDEX_DUPLICATE: 'auto',
@@ -76,7 +76,7 @@ export const FIX_POLICY: Readonly<Record<DiagnosticCode, FixPolicy>> = {
   SEG_MARKER_COLLISION: 'report'
 }
 
-/** Referência estável a um item do documento. */
+/** Stable reference to a document item. */
 export type ItemRef = { kind: 'cue'; cueId: number } | { kind: 'block'; blockIndex: number }
 
 export interface Diagnostic {
@@ -88,11 +88,11 @@ export interface Diagnostic {
   /** 1-based. */
   readonly column: number
   readonly ref?: ItemRef
-  /** Parâmetros para a UI localizar a mensagem (o Main não envia texto localizado). */
+  /** Parameters for UI localization (the main process never sends localized text). */
   readonly params?: Readonly<Record<string, string | number>>
 }
 
-/** Correção aplicada pelo serializer reparado (uma por ocorrência). */
+/** Fix applied by the repaired serializer (one per occurrence). */
 export interface AppliedFix {
   readonly code: DiagnosticCode
   readonly ref?: ItemRef

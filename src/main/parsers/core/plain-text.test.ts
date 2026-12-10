@@ -8,42 +8,42 @@ const close = (name: string): Node => ({ type: 'tag', raw: `</${name}>`, name, k
 const br: Node = { type: 'br', raw: '\n' }
 
 describe('cuePlainText', () => {
-  it('descarta tags e junta o texto', () => {
+  it('strips tags and joins text', () => {
     expect(cuePlainText({ nodes: [t('Olá '), open('i'), t('mundo'), close('i'), t('!')] })).toBe(
       'Olá mundo!'
     )
   })
 
-  it('troca quebras de linha por espaço', () => {
+  it('replaces line breaks with spaces', () => {
     expect(cuePlainText({ nodes: [t('- Oi'), br, t('- Olá')] })).toBe('- Oi - Olá')
   })
 
-  it('cue sem texto resulta em string vazia', () => {
+  it('returns an empty string for a cue without text', () => {
     expect(cuePlainText({ nodes: [open('i'), close('i')] })).toBe('')
   })
 })
 
 describe('cuePlainText: ASS', () => {
-  it('\\h (espaço rígido ASS) vira espaço', () => {
+  it('converts \\h (ASS hard space) to a space', () => {
     expect(cuePlainText({ nodes: [t('Olá\\hmundo')] })).toBe('Olá mundo')
   })
 })
 
 describe('normalizeForHash', () => {
-  it('NFC: formas compostas e decompostas são iguais', () => {
+  it('NFC: composed and decomposed forms are equal', () => {
     expect(normalizeForHash('café')).toBe(normalizeForHash('café'))
     expect(normalizeForHash('café')).toBe('café')
   })
-  it('\\h vira espaço, espaços (inclusive NBSP e tab) colapsam, trim', () => {
+  it('converts \\h to space, collapses whitespace (including NBSP and tab), and trims', () => {
     expect(normalizeForHash('  Olá\\h\\h \tmundo  ')).toBe('Olá mundo')
   })
-  it('preserva caixa e pontuação', () => {
+  it('preserves case and punctuation', () => {
     expect(normalizeForHash('OK.')).not.toBe(normalizeForHash('ok.'))
   })
-  it('preserva marcadores do payload', () => {
+  it('preserves payload markers', () => {
     expect(normalizeForHash('Olá  <g1>mundo</g1> <br/> x')).toBe('Olá <g1>mundo</g1> <br/> x')
   })
-  it('idempotente', () => {
+  it('is idempotent', () => {
     const s = ' a\\h b  c '
     expect(normalizeForHash(normalizeForHash(s))).toBe(normalizeForHash(s))
   })

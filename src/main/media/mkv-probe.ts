@@ -7,11 +7,11 @@ export type SubtitleFormatId = SubtitleTextFormat
 export interface SubtitleTrack {
   readonly id: number
   readonly codecId: string
-  /** `null` quando a faixa não pode ser traduzida (ver `unsupported`). */
+  /** `null` when the track cannot be translated (see `unsupported`). */
   readonly format: SubtitleFormatId | null
-  /** Só MP4: o track ID do container, por onde o ffmpeg seleciona a faixa. */
+  /** MP4 only: container track ID used by ffmpeg to select the stream. */
   readonly streamId?: number
-  /** `image-based`: PGS/VobSub/DVB (exigiria OCR, fora do escopo). `no-parser`: texto sem parser. */
+  /** `image-based`: PGS/VobSub/DVB (requires OCR, out of scope). `no-parser`: unsupported text codec. */
   readonly unsupported?: 'image-based' | 'no-parser'
   readonly language?: string
   readonly name?: string
@@ -21,11 +21,11 @@ export interface SubtitleTrack {
 }
 
 export interface MkvInfo {
-  /** Origem MP4: as legendas são extraídas pelo ffmpeg (`mkvextract` só lê Matroska). */
+  /** MP4 source: subtitles are extracted via ffmpeg (`mkvextract` only reads Matroska). */
   readonly mp4?: true
   readonly subtitles: readonly SubtitleTrack[]
   readonly attachments: number
-  /** Quadros por segundo da primeira faixa de vídeo; ausente se o container não informa. */
+  /** Frames per second of the first video track; omitted if not reported by the container. */
   readonly fps?: number
 }
 
@@ -37,7 +37,7 @@ const CODECS: Readonly<Record<string, SubtitleFormatId>> = {
   'S_TEXT/WEBVTT': 'vtt'
 }
 const IMAGE_CODECS = new Set(['S_HDMV/PGS', 'S_VOBSUB', 'S_DVBSUB', 'S_IMAGE/BMP'])
-/** MP4 não traz `codec_id`: o `mkvmerge` só dá o nome do codec. */
+/** MP4 containers omit `codec_id`; `mkvmerge` only exposes the codec name. */
 const MP4_CONTAINER = 'MP4/QuickTime'
 
 const Identify = z.looseObject({
@@ -69,14 +69,13 @@ const Identify = z.looseObject({
   attachments: z.array(z.unknown()).optional()
 })
 
-/** `default_duration` é a duração de um quadro em nanossegundos. */
+/** `default_duration` is the duration of a single frame in nanoseconds. */
 function toFps(defaultDuration: unknown): number | undefined {
   return typeof defaultDuration === 'number' && defaultDuration > 0
     ? 1e9 / defaultDuration
     : undefined
 }
 
-/** Formato de uma faixa de legenda, ou o motivo de não dar para usá-la. */
 function trackFormat(
   codecId: string,
   mp4: { codec: string; streamId: number | undefined } | null
@@ -86,15 +85,15 @@ function trackFormat(
     if (format) return { format }
     return { format, unsupported: IMAGE_CODECS.has(codecId) ? 'image-based' : 'no-parser' }
   }
-  // `Timed Text` (tx3g/mov_text) é a faixa de texto usual do MP4; o ffmpeg a converte para SRT.
+  // `Timed Text` (tx3g/mov_text) is the standard MP4 text track; ffmpeg converts it to SRT.
   if (mp4.codec === 'Timed Text' && mp4.streamId !== undefined)
     return { format: 'srt', streamId: mp4.streamId }
   return { format: null, unsupported: mp4.codec === 'VobSub' ? 'image-based' : 'no-parser' }
 }
 
 /**
- * `mkvmerge -J` -> faixas de legenda e fps do vídeo.
- * Lança para JSON fora da forma ou container não reconhecido.
+ * Parses `mkvmerge -J` output into subtitle tracks and video fps.
+ * Throws on malformed JSON or an unrecognized container.
  */
 export function parseIdentify(json: unknown): MkvInfo {
   const id = Identify.parse(json)

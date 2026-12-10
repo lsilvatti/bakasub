@@ -11,7 +11,7 @@ interface MapCase {
 }
 
 const MAP_CASES: MapCase[] = [
-  // Vazio / sem casamento
+  // Empty / no match
   {
     name: 'empty mappings keeps POSIX path unchanged',
     path: '/anime/Show/ep01.mkv',
@@ -43,7 +43,7 @@ const MAP_CASES: MapCase[] = [
     expected: 'C:\\Anime\\ep01.mkv'
   },
 
-  // Prefixo mais longo vence
+  // Longest prefix wins
   {
     name: 'longest prefix wins when shorter prefix appears first',
     path: '/anime/ovas/specials/ep01.mkv',
@@ -82,7 +82,7 @@ const MAP_CASES: MapCase[] = [
     expected: '/host/other/ep01.mkv'
   },
 
-  // Fronteira de segmento
+  // Segment boundaries
   {
     name: 'respects segment boundary: /anime does not match /animes/x',
     path: '/animes/Show/ep01.mkv',
@@ -108,7 +108,7 @@ const MAP_CASES: MapCase[] = [
     expected: '\\\\nas\\media2\\ep01.mkv'
   },
 
-  // Barra final e separadores repetidos
+  // Trailing slashes and duplicate separators
   {
     name: 'handles trailing slashes on from, to, and input path',
     path: '/anime/',
@@ -212,7 +212,7 @@ const MAP_CASES: MapCase[] = [
     expected: 'E:\\Media\\Anime\\Show\\Ep01.mkv'
   },
 
-  // Segurança: .. recusado
+  // Security: reject .. traversal
   {
     name: 'input path containing .. traversal segment is not translated',
     path: '/anime/../etc/passwd',

@@ -1,39 +1,38 @@
 /**
- * Modelos recomendados para legendas, na ordem em que aparecem. Curada à mão, num só arquivo.
+ * Hand-curated recommended models for subtitles, in display order.
  *
- * Base: ranking do ai-subtitle-translator (rodada de 15/09/2026). Ele traduz para húngaro (sem
- * gênero gramatical), em lotes de 100 falas e sem contexto: não mede concordância de gênero e
- * não serve para o custo (o custo vem do estimador do app, ver `preflight/episode-cost.ts`).
- * Validação própria de inglês para português (#158, 01/12/2026, Peaky Blinders S01E01): os três
- * ficaram sem defeito e acertaram 20/20 falas de concordância de gênero. `inception/mercury-2.5` e
- * `meta/muse-spark-1.3-contributor` saíram: o primeiro não existe no OpenRouter e o segundo não
- * chega ao catálogo recebido com a chave.
- * Segunda rodada (#175, 02/12/2026, Gurren Lagann S01E10, .ass sem nome de falante): o
- * DeepSeek V4.1 Flash (snapshot fixo 1017) entrou no lugar do V4 Flash: 20/20 contra 17/20 em
- * gênero, nenhuma fala fora de lugar, custo menor. Snapshot fixo de propósito: aliases `~…-latest`
- * mudam de modelo sem aviso e podem ser cobrados por outro preço (o Haiku latest saiu 10× o
- * catálogo).
+ * Baseline: ai-subtitle-translator ranking (2026-09-15 run). It translates to Hungarian (no
+ * grammatical gender) in 100-line batches without context, so it neither tests gender agreement
+ * nor reflects real cost (cost comes from the app estimator, see `preflight/episode-cost.ts`).
+ * Internal EN->PT-BR validation (#158, 2026-12-01, Peaky Blinders S01E01): all three passed
+ * cleanly with 20/20 on gender agreement. `inception/mercury-2.5` and
+ * `meta/muse-spark-1.3-contributor` were dropped (missing from OpenRouter / absent from the
+ * authenticated catalog).
+ * Second round (#175, 2026-12-02, Gurren Lagann S01E10, .ass without speaker names): DeepSeek
+ * V4.1 Flash (pinned 1017 snapshot) replaced V4 Flash—20/20 vs 17/20 on gender, no shifted
+ * lines, lower cost. Pinned snapshots are intentional: `~…-latest` aliases switch models without
+ * notice and can bill at a different rate (Haiku latest billed 10x catalog price).
  *
- * Só entram os ids presentes no catálogo do OpenRouter naquele momento (`recommendedIds`).
+ * Only IDs present in the current OpenRouter catalog are returned (`recommendedIds`).
  *
- * Ficam de fora, de propósito:
- * - modelos grátis: nenhum terminou um filme no ranking;
- * - Tencent Hy-MT2: inserem tags `<i>`/`<br>` que o arquivo não tem;
- * - Gemma 4: mistura outros alfabetos no texto;
- * - Qwen 3.8 Flash, Tencent Hy3, MiniMax M3.1 Flash, Nemotron 3 Super, Solar Mini 4.5 e o alias
- *   do V4 Flash latest: põem a tradução da fala vizinha no lugar de blocos de falas (#175);
- * - Gemini 2.5 Flash Lite: erra a concordância de gênero em português (o 3.1 acerta).
+ * Intentionally excluded:
+ * - free models: none finished a full movie in the benchmark;
+ * - Tencent Hy-MT2: injects `<i>`/`<br>` tags absent from the source;
+ * - Gemma 4: mixes other scripts into the output;
+ * - Qwen 3.8 Flash, Tencent Hy3, MiniMax M3.1 Flash, Nemotron 3 Super, Solar Mini 4.5, and the
+ *   V4 Flash latest alias: shift neighboring translations across blocks of lines (#175);
+ * - Gemini 2.5 Flash Lite: fails Portuguese gender agreement (3.1 passes).
  */
 export const RECOMMENDED_MODEL_IDS: readonly string[] = [
-  // O mais barato.
+  // Cheapest.
   'deepseek/deepseek-v4.1-flash-1017',
-  // Rápido. Entra no lugar do Gemini 2.5 Flash Lite.
+  // Fast. Replaces Gemini 2.5 Flash Lite.
   'google/gemini-3.1-flash-lite',
-  // Melhor leitura.
+  // Best readability.
   'openai/gpt-5.6-luna'
 ]
 
-/** Recomendados presentes no catálogo, na ordem curada. Um modelo ausente some, sem erro. */
+/** Recommended models present in the catalog, in curated order. Missing models are omitted. */
 export function recommendedIds(catalogIds: Iterable<string>): string[] {
   const present = new Set(catalogIds)
   return RECOMMENDED_MODEL_IDS.filter((id) => present.has(id))

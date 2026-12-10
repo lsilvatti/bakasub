@@ -139,7 +139,6 @@ describe('works', () => {
 
     it('is the one title of every included file', () => {
       expect(singleWork(autoGroup(show), show)?.id).toBe('tmdb:7')
-      // The movie is left out: the show is all that remains.
       const left = applyEdits(rows, { '/a/movie.mkv': { include: false } })
       expect(singleWork(autoGroup(left), left)?.id).toBe('tmdb:7')
       expect(singleWork(autoGroup(rows), rows)).toBeNull()
@@ -253,7 +252,6 @@ describe('batch wizard state', () => {
       notes: 'batch',
       options: { outputMode: 'mux', setDefault: true, keepOriginalSubtitles: true }
     })
-    // Media context off: no media and no episode numbers.
     const off = buildBatchRequest(
       plan,
       rows,

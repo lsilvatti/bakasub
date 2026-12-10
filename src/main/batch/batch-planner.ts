@@ -18,10 +18,9 @@ import {
 } from '../media/loose-subtitles'
 import { selectExtractTracks, selectTranslationSource } from './track-selection'
 
-/** `mkvmerge -J` é leve: alguns em paralelo, sem saturar o disco. */
+/** `mkvmerge -J` is lightweight; cap concurrency to avoid saturating disk I/O. */
 const PROBE_CONCURRENCY = 4
 
-/** Enumera pasta ou arquivos avulsos, com as extensões aceitas pelo `kind`. */
 async function enumerate(
   source: BatchPlanRequest['source'],
   extensions: readonly string[]
@@ -40,8 +39,8 @@ async function enumerate(
 }
 
 /**
- * Plano de `mux`: vídeos e legendas varridos juntos e pareados (`mux-pairing.ts`). Sem probe:
- * o job valida as legendas (parse) e o MKV.
+ * Plans a `mux` batch by scanning and pairing videos with subtitles (`mux-pairing.ts`).
+ * Skips probing: the job itself validates the parsed subtitles and MKV container.
  */
 export async function planMuxBatch(req: BatchMuxPlanRequest): Promise<BatchMuxPlan> {
   const { files, rejected, truncated, root } = await enumerate(req.source, [
@@ -58,15 +57,15 @@ export async function planMuxBatch(req: BatchMuxPlanRequest): Promise<BatchMuxPl
 }
 
 /**
- * Plano de um batch: enumera (pasta ou arquivos avulsos), faz o probe dos MKV e pré-seleciona
- * as faixas. Nada é criado aqui: a UI mostra o plano, o usuário ajusta e chama `create`.
+ * Builds a batch plan by enumerating inputs, probing MKVs, and pre-selecting tracks.
+ * Performs no writes; the UI presents this plan for review before calling `create`.
  */
 export async function planBatch(
   req: BatchPlanRequest,
   deps: {
     mkv: Pick<MkvToolnix, 'probe'>
     preferredSourceLangs: () => Promise<string[]>
-    /** Legendas soltas ao lado do vídeo (`pipeline`). Padrão: `discoverLooseSubtitles`. */
+    /** Sidecar subtitles next to the video (`pipeline`). Defaults to `discoverLooseSubtitles`. */
     looseSubtitles?: (
       videoPath: string,
       opts: DiscoverLooseSubtitlesOptions
@@ -108,7 +107,7 @@ export async function planBatch(
       return { ...base, tracks, selected: pick.trackIds }
     }
 
-    // A listagem nunca derruba o plano: pasta ilegível = nenhuma solta (o módulo já registra).
+    // Listing failures never abort the plan: an unreadable folder yields no loose subtitles (already logged by the module).
     const loose = await discover(f.path, {
       targetLang: req.targetLang,
       confine: opts.confine

@@ -28,18 +28,18 @@ export const silentLog: LlmLog = { info: noop, warn: noop, debug: noop }
 export type Sleep = (ms: number, signal?: AbortSignal) => Promise<void>
 
 export interface UsageTotals {
-  /** Respostas concluídas (tentativas falhas não contam). */
+  /** Completed responses (failed attempts are excluded). */
   requests: number
   promptTokens: number
   completionTokens: number
   cachedTokens: number
-  /** Créditos OpenRouter (1 = 1 USD), incluindo gerações interrompidas consultadas em `/generation`. */
+  /** OpenRouter credits (1 = 1 USD), including interrupted generations fetched via `/generation`. */
   cost: number
-  /** Alguma geração interrompida não pôde ter o custo consultado. */
+  /** True if at least one interrupted generation failed its cost lookup. */
   costIncomplete: boolean
 }
 
-/** Sinal interno: o chamador cancelou. `translateDocument` converte em `TranslationCancelled`. */
+/** Internal signal for caller cancellation; `translateDocument` maps it to `TranslationCancelled`. */
 export class CancelRequested extends Error {
   constructor() {
     super('cancelled')
@@ -47,8 +47,8 @@ export class CancelRequested extends Error {
 }
 
 /**
- * Sinal interno: outra lane falhou e o job está drenando. Só interrompe esperas e novas
- * requisições; um stream em voo nunca é abortado por isso (a resposta já está sendo paga).
+ * Internal signal when another lane fails and the job is draining. Interrupts waits and new
+ * requests only; in-flight streams are never aborted because they are already being billed.
  */
 export class DrainRequested extends Error {
   constructor() {
@@ -56,7 +56,7 @@ export class DrainRequested extends Error {
   }
 }
 
-/** Erro fatal de transporte (já classificado). */
+/** Classified fatal transport error. */
 export class FatalLlmError extends Error {
   constructor(
     readonly code: AppErrorCode,
@@ -71,29 +71,27 @@ export type SessionResponse =
       type: 'ok'
       content: string
       finishReason: string | null
-      /** Saída cobrada (inclui raciocínio); `null` sem `usage`. */
+      /** Billed output tokens (including reasoning), or `null` if `usage` was omitted. */
       completionTokens: number | null
-      /** Parte de `completionTokens` gasta em raciocínio; `null` quando não informada. */
+      /** Portion of `completionTokens` spent on reasoning, or `null` if unreported. */
       reasoningTokens: number | null
-      /** Para o diagnóstico de respostas inválidas. */
       model: string
       mode: OutputMode
-      /** Caracteres de `delta.reasoning` no stream (0 = nenhum). */
+      /** Character count of streamed `delta.reasoning` (0 if none). */
       reasoningChars: number
-      /** Provedor upstream informado no stream; `null` quando ausente. */
+      /** Upstream provider reported in the stream, or `null` if absent. */
       provider: string | null
-      /** Tokens de prompt servidos do cache do provedor; `null` sem `usage`. */
+      /** Prompt tokens served from provider cache, or `null` if `usage` was omitted. */
       cachedTokens: number | null
     }
   | { type: 'moderated' }
 
-/** Atraso antes de consultar `/generation` (o registro pode não estar pronto na hora). */
+/** Delay before querying `/generation`, as records may not be immediately available. */
 const COST_LOOKUP_DELAY_MS = 1500
 const COST_LOOKUP_TIMEOUT_MS = 5000
 
 export const OPENROUTER_PRIVACY_URL = 'https://openrouter.ai/settings/privacy'
 
-/** 404 em todos os degraus: o modelo não é a única causa possível. */
 export function noEndpointMessage(model: string, detail: string): string {
   return (
     `No OpenRouter endpoint accepted requests for ${model} in any output mode ` +
@@ -104,9 +102,9 @@ export function noEndpointMessage(model: string, detail: string): string {
 }
 
 /**
- * Uma conversa de job com um modelo: aplica retry de transporte, escolhe o modo de saída
- * estruturada e acumula o uso. Gerações interrompidas (abort, inatividade, erro no stream)
- * têm o custo consultado em segundo plano; `settle()` espera essas consultas.
+ * Manages a job's LLM transport session: applies retries, downgrades structured output modes,
+ * and tracks usage. Interrupted generations (abort, timeout, stream error) trigger background
+ * cost lookups awaited by `settle()`.
  */
 export class LlmSession {
   readonly usage: UsageTotals = {
@@ -121,9 +119,9 @@ export class LlmSession {
 
   private readonly now: () => number
   private readonly outputMode: OutputModeState
-  /** `reasoning` mandado em toda requisição (ver `planReasoning`); ausente = nada. */
+  /** `reasoning` payload sent on every request (see `planReasoning`), omitted if undefined. */
   private readonly reasoning: ReasoningRequest | undefined
-  /** O corpo do primeiro erro HTTP desta sessão (= lane) já foi para o log. */
+  /** Tracks whether the first HTTP error body on this lane has already been logged. */
   private errorBodyLogged = false
 
   constructor(
@@ -132,12 +130,12 @@ export class LlmSession {
       sleep: Sleep
       random: () => number
       log: LlmLog
-      /** Limitador global (compartilhado entre jobs). */
+      /** Global rate limiter shared across jobs. */
       limiter: RateLimiter
-      /** Lida a cada requisição: mudanças em Settings valem para jobs em andamento. */
+      /** Read per request so Settings changes take effect for running jobs. */
       retryConfig?: () => Promise<RetryConfig>
       now?: () => number
-      /** Começo (`WaitInfo`) e fim (`null`) de uma espera, para a UI. */
+      /** Notifies the UI when a wait starts (`WaitInfo`) or ends (`null`). */
       onWait?: (w: WaitInfo | null) => void
     },
     private readonly params: {
@@ -145,11 +143,11 @@ export class LlmSession {
       lane: RateLane
       temperature: number
       signal?: AbortSignal
-      /** `session_id` do OpenRouter (sticky routing: mesmo provedor, cache do prefixo). */
+      /** OpenRouter `session_id` for sticky provider routing and prefix cache hits. */
       sessionId?: string
-      /** Drenagem (ver `DrainRequested`): corta esperas e novas requisições, não o stream. */
+      /** Drain signal (see `DrainRequested`): cancels waits and new requests, not in-flight streams. */
       drain?: AbortSignal
-      /** Modo de saída do job, compartilhado entre lanes. Ausente: um só desta sessão. */
+      /** Shared output mode state across lanes; defaults to a session-local instance. */
       outputMode?: OutputModeState
     }
   ) {
@@ -164,7 +162,7 @@ export class LlmSession {
     maxTokens: number
   ): Promise<SessionResponse> {
     const { signal, lane, drain } = this.params
-    // Esperas (vaga, cooldown, backoff) param com cancelamento ou drenagem; o `chat`, só com cancelamento.
+    // Waits (lease, cooldown, backoff) stop on cancel or drain; in-flight `chat` stops only on cancel.
     const waitSignal = drain && signal ? AbortSignal.any([signal, drain]) : (drain ?? signal)
     const interrupted = (): Error =>
       signal?.aborted || !drain?.aborted ? new CancelRequested() : new DrainRequested()
@@ -228,7 +226,7 @@ export class LlmSession {
           cachedTokens: res.usage?.cachedTokens ?? null
         }
       } catch (err) {
-        // Libera antes de qualquer espera: backoff não segura vaga em voo de outras lanes.
+        // Release lease before any backoff wait so other lanes are not blocked.
         lease.release(
           err instanceof LlmError && (err.kind === 'rate-limit' || err.kind === 'budget-busy')
             ? 'throttled'
@@ -236,7 +234,7 @@ export class LlmSession {
         )
         if (!(err instanceof LlmError)) throw err
         if (!this.errorBodyLogged && err.details.body !== undefined) {
-          // Uma vez por lane: o corpo costuma ser igual entre tentativas e lanes.
+          // Log once per lane since error bodies are usually identical across retries.
           this.errorBodyLogged = true
           this.deps.log.warn(
             `chat failed body model=${this.params.model.id} mode=${mode} ` +
@@ -246,7 +244,7 @@ export class LlmSession {
         if (err.generationId && ['aborted', 'timeout', 'stream-error'].includes(err.kind))
           this.lookupCost(err.generationId)
         if (err.kind === 'unsupported-params') {
-          // Determinístico: sem backoff nem tentativa gasta; desce um degrau (para o job todo).
+          // Deterministic: downgrade output mode across the job without backoff or spending an attempt.
           const next = this.outputMode.downgrade(mode)
           if (!next) {
             this.deps.log.warn(
@@ -285,7 +283,7 @@ export class LlmSession {
             return { type: 'moderated' }
           case 'retry':
             if (d.scope === 'lane') {
-              // 429: a faixa inteira espera; o próximo `acquire` (deste e de outros jobs) segura.
+              // 429: cool down the whole lane so subsequent acquires across jobs wait.
               this.deps.limiter.cooldown(lane, this.now() + d.delayMs)
               break
             }
@@ -301,7 +299,7 @@ export class LlmSession {
     }
   }
 
-  /** Espera as consultas de custo pendentes (cada uma tem teto próprio). */
+  /** Awaits pending background cost lookups (each has its own timeout). */
   async settle(): Promise<void> {
     await Promise.allSettled(this.costLookups)
   }
@@ -335,7 +333,7 @@ export class LlmSession {
   }
 }
 
-/** `sleep` real, abortável. */
+/** Abortable timer-based `Sleep` implementation. */
 export const realSleep: Sleep = (ms, signal) =>
   new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(signal.reason)

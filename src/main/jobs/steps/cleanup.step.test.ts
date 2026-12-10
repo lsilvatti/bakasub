@@ -1,6 +1,6 @@
 /**
- * Limpeza antes da tradução, de ponta a ponta: runner, steps, preflight, tradução e Job Memory
- * reais; só o LLM e o mkvtoolnix são falsos.
+ * End-to-end pre-translation cleanup: real runner, steps, preflight, translation, and Job Memory;
+ * only the LLM and mkvtoolnix are mocked.
  */
 import {
   mkdirSync,
@@ -54,7 +54,7 @@ const timing = (n: number, sep: string): string => {
 const srt = (...texts: string[]): string =>
   texts.map((t, i) => `${i + 1}\n${timing(i + 1, ',')}\n${t}\n`).join('\n')
 
-/** Falas 1, 3 e 5 saem; 2 e 4 mudam; as demais ficam como estão. Ids restantes com buracos. */
+/** Lines 1, 3, and 5 are removed; 2 and 4 change; the rest stay unchanged. Remaining IDs have gaps. */
 const DIRTY = srt(
   '[door slams]',
   'JOHN: I told you, Bro, we are done.',
@@ -286,7 +286,7 @@ describe('cleanup in a translate job', () => {
     await run(translateSpec('ep.en.srt', DIRTY))
     const cleaned = await run(translateSpec('ep.en.srt', DIRTY, ALL))
 
-    // Só `JOHN:` muda o texto enviado: as tags em volta de uma fala inteira nunca foram enviadas.
+    // Only `JOHN:` changes the text sent: tags wrapping an entire cue were never sent.
     expect(cleaned.result.preflight?.lines).toMatchObject({ cached: 4, toTranslate: 1 })
     expect(cleaned.result.cache).toMatchObject({ hits: 4, misses: 1 })
 

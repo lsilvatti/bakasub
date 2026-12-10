@@ -6,7 +6,7 @@ const node = process.execPath
 const script = (code: string): string[] => ['-e', code]
 
 describe('ProcessRunner', () => {
-  it('captura stdout/stderr e o código de saída', async () => {
+  it('captures stdout/stderr and the exit code', async () => {
     const r = await new ProcessRunner(log).run(
       node,
       script('process.stdout.write("ok"); process.stderr.write("err"); process.exit(1)')
@@ -14,7 +14,7 @@ describe('ProcessRunner', () => {
     expect(r).toEqual({ code: 1, stdout: 'ok', stderr: 'err' })
   })
 
-  it('onStdoutLine: linhas completas, mesmo quebradas entre chunks e com CRLF', async () => {
+  it('onStdoutLine: emits complete lines even when split across chunks or using CRLF', async () => {
     const lines: string[] = []
     await new ProcessRunner(log).run(
       node,
@@ -26,7 +26,7 @@ describe('ProcessRunner', () => {
     expect(lines).toEqual(['#GUI#progress 10%', '#GUI#warning x', 'fim'])
   })
 
-  it('abort encerra o processo e rejeita com CANCELLED', async () => {
+  it('aborts the process and rejects with CANCELLED', async () => {
     const ac = new AbortController()
     const p = new ProcessRunner(log).run(node, script('setInterval(() => {}, 1000)'), {
       signal: ac.signal,
@@ -36,8 +36,8 @@ describe('ProcessRunner', () => {
     await expect(p).rejects.toMatchObject({ code: 'CANCELLED' })
   })
 
-  describe('limite de stdout', () => {
-    it('lê payload acima de 1 MB quando maxStdoutBytes permite', async () => {
+  describe('stdout limit', () => {
+    it('reads payloads larger than 1 MB when maxStdoutBytes allows it', async () => {
       const r = await new ProcessRunner(log).run(
         node,
         script('process.stdout.write("x".repeat(3 * 1024 * 1024))'),
@@ -47,7 +47,7 @@ describe('ProcessRunner', () => {
       expect(r.stdoutTruncated).toBeUndefined()
     })
 
-    it('marca stdoutTruncated ao passar do teto (padrão 1 MB)', async () => {
+    it('sets stdoutTruncated when exceeding the limit (default 1 MB)', async () => {
       const r = await new ProcessRunner(log).run(
         node,
         script('process.stdout.write("x".repeat(2 * 1024 * 1024))')
@@ -56,7 +56,7 @@ describe('ProcessRunner', () => {
       expect(Buffer.byteLength(r.stdout)).toBeLessThanOrEqual(1_000_000)
     })
 
-    it('conta bytes UTF-8, não caracteres', async () => {
+    it('counts UTF-8 bytes rather than characters', async () => {
       const r = await new ProcessRunner(log).run(
         node,
         script('process.stdout.write("é".repeat(600))'),
@@ -67,7 +67,7 @@ describe('ProcessRunner', () => {
   })
 
   describe('--gui-mode (onStdoutLine)', () => {
-    it('não acumula o stdout integral: só a cauda', async () => {
+    it('keeps only the tail instead of buffering full stdout', async () => {
       let count = 0
       const r = await new ProcessRunner(log).run(
         node,
@@ -81,7 +81,7 @@ describe('ProcessRunner', () => {
       expect(r.stdoutTruncated).toBeUndefined()
     })
 
-    it('code 0 não monta o resumo de stdout para o log', async () => {
+    it('skips building the stdout log summary on exit code 0', async () => {
       const info = vi.fn()
       const split = vi.spyOn(String.prototype, 'split')
       try {
@@ -93,7 +93,7 @@ describe('ProcessRunner', () => {
         const closeSplits = split.mock.calls.filter(
           ([sep]) => sep instanceof RegExp && sep.source === '\\r\\n|\\r|\\n'
         )
-        // só o split incremental do chunk; nenhum split extra no close
+        // Only the incremental chunk split; no extra split on close.
         expect(closeSplits.length).toBe(1)
       } finally {
         split.mockRestore()
@@ -101,7 +101,7 @@ describe('ProcessRunner', () => {
       expect(info.mock.calls.at(-1)?.[0]).not.toContain('stdout:')
     })
 
-    it('code != 0 loga a cauda sem as linhas #GUI#', async () => {
+    it('logs the tail without #GUI# lines on non-zero exit code', async () => {
       const info = vi.fn()
       await new ProcessRunner({ ...log, info }).run(
         node,
@@ -111,7 +111,7 @@ describe('ProcessRunner', () => {
       expect(info.mock.calls.at(-1)?.[0]).toContain('stdout: Error: boom')
     })
 
-    it('captureStdout: true força captura integral mesmo com onStdoutLine', async () => {
+    it('captureStdout: true forces full capture even with onStdoutLine', async () => {
       const r = await new ProcessRunner(log).run(
         node,
         script('process.stdout.write("y".repeat(64 * 1024))'),
@@ -122,7 +122,7 @@ describe('ProcessRunner', () => {
   })
 
   describe('disposeAll', () => {
-    it('retorna assim que os filhos fecham, sem esperar o graceMs', async () => {
+    it('returns as soon as child processes exit without waiting for graceMs', async () => {
       const runner = new ProcessRunner(log)
       const p = runner.run(node, script('setInterval(() => {}, 1000)')).catch(() => undefined)
       await new Promise((r) => setTimeout(r, 100))
@@ -132,34 +132,37 @@ describe('ProcessRunner', () => {
       await p
     })
 
-    // Windows não tem sinais POSIX: child.kill('SIGTERM') encerra o processo via TerminateProcess,
-    // sem chance de o filho ignorar o sinal.
-    it.skipIf(process.platform === 'win32')('manda SIGKILL a quem ignora SIGTERM após graceMs', async () => {
-      const runner = new ProcessRunner(log)
-      let markReady!: () => void
-      const ready = new Promise<void>((r) => {
-        markReady = r
-      })
-      const p = runner.run(
-        node,
-        script(
-          'process.on("SIGTERM", () => {}); console.log("ready"); setInterval(() => {}, 1000)'
-        ),
-        {
-          onStdoutLine: (line) => {
-            if (line === 'ready') markReady()
+    // Windows lacks POSIX signals: child.kill('SIGTERM') terminates immediately via TerminateProcess,
+    // so the child cannot ignore the signal.
+    it.skipIf(process.platform === 'win32')(
+      'sends SIGKILL after graceMs to processes ignoring SIGTERM',
+      async () => {
+        const runner = new ProcessRunner(log)
+        let markReady!: () => void
+        const ready = new Promise<void>((r) => {
+          markReady = r
+        })
+        const p = runner.run(
+          node,
+          script(
+            'process.on("SIGTERM", () => {}); console.log("ready"); setInterval(() => {}, 1000)'
+          ),
+          {
+            onStdoutLine: (line) => {
+              if (line === 'ready') markReady()
+            }
           }
-        }
-      )
-      await ready
-      const t0 = Date.now()
-      await runner.disposeAll(300)
-      expect(Date.now() - t0).toBeGreaterThanOrEqual(290)
-      const r = await p
-      expect(r.code).toBeNull()
-    })
+        )
+        await ready
+        const t0 = Date.now()
+        await runner.disposeAll(300)
+        expect(Date.now() - t0).toBeGreaterThanOrEqual(290)
+        const r = await p
+        expect(r.code).toBeNull()
+      }
+    )
 
-    it('sem filhos vivos retorna de imediato', async () => {
+    it('returns immediately when no child processes are running', async () => {
       const t0 = Date.now()
       await new ProcessRunner(log).disposeAll(5000)
       expect(Date.now() - t0).toBeLessThan(50)

@@ -35,7 +35,7 @@ function make(installUnit: ReturnType<typeof vi.fn>): SidecarManager {
 }
 
 describe('SidecarManager.install', () => {
-  it('falha do ffmpeg não impede o mkvtoolnix e é reportada por unidade', async () => {
+  it('reports ffmpeg failure per unit without blocking mkvtoolnix', async () => {
     const installUnit = vi.fn(async (u: { tools: Array<{ name: string }> }) => {
       if (u.tools[0].name === 'ffmpeg') throw new AppError('EXTRACT_FAILED', 'EPERM boom')
     })
@@ -48,7 +48,7 @@ describe('SidecarManager.install', () => {
     })
   })
 
-  it('todas falham: relança o primeiro erro, mas tenta todas', async () => {
+  it('rethrows the first error when all units fail after attempting all of them', async () => {
     const installUnit = vi.fn(async () => {
       throw new AppError('EXTRACT_FAILED', 'EPERM boom')
     })

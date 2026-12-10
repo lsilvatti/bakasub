@@ -268,7 +268,6 @@ describe('ArrArtworkService', () => {
     const cache = new ArtworkCache({ dir, maxBytes: 1024 * 1024 })
     const artwork = new ArrArtworkService({ cache, sonarr, radarr })
 
-    // Before listSeries/listMovies is called, every ID is unknown -> null (404), 0 network calls.
     expect(await artwork.get('sonarr', 12, 'poster')).toBeNull()
     expect(await artwork.get('radarr', 77, 'poster')).toBeNull()
     expect(server.requests).toHaveLength(0)
@@ -298,7 +297,6 @@ describe('ArrArtworkService', () => {
         backdropUrl: null
       }
     ])
-    // Ensure external CDN URLs and API keys never appear in serialized DTOs.
     const serialized = JSON.stringify({ series, movies })
     expect(serialized).not.toContain('thetvdb.com')
     expect(serialized).not.toContain('image.tmdb.org')
@@ -306,30 +304,26 @@ describe('ArrArtworkService', () => {
     expect(serialized).not.toContain(radarrKey)
 
     const beforeUnknown = server.requests.length
-    // Unknown ID, series without artwork, and movie without fanart -> null with 0 network calls.
     expect(await artwork.get('sonarr', 999, 'poster')).toBeNull()
     expect(await artwork.get('sonarr', 25, 'poster')).toBeNull()
     expect(await artwork.get('radarr', 77, 'fanart')).toBeNull()
     expect(server.requests).toHaveLength(beforeUnknown)
 
-    // First open fetches poster-250.jpg and caches on disk.
     const firstPoster = await artwork.get('sonarr', 12, 'poster')
     expect(firstPoster).toMatchObject({ contentType: 'image/jpeg' })
     expect(existsSync(firstPoster!.path)).toBe(true)
     expect(poster250Calls).toBe(1)
 
-    // Fanart tries fanart-360.jpg (404), falls back to fanart.jpg, and caches as .png.
     const firstFanart = await artwork.get('sonarr', 12, 'fanart')
     expect(firstFanart).toMatchObject({ contentType: 'image/png' })
     expect(fanart360Calls).toBe(1)
     expect(fanartFullCalls).toBe(1)
 
-    // Radarr poster-250.jpg (webp).
     const radarrPoster = await artwork.get('radarr', 77, 'poster')
     expect(radarrPoster).toMatchObject({ contentType: 'image/webp' })
     expect(radarrPosterCalls).toBe(1)
 
-    // Second open (even after memory TTL expires and listSeries refreshes) hits disk cache: 0 mediacover calls.
+    // Disk cache still serves after memory TTL expiry and listSeries refresh.
     nowMs += 120_000
     await sonarr.listSeries()
     expect(seriesCalls).toBe(2)
@@ -346,7 +340,6 @@ describe('ArrArtworkService', () => {
     expect(fanartFullCalls).toBe(1)
     expect(radarrPosterCalls).toBe(1)
 
-    // Turning Sonarr off clears known IDs and returns null without hitting the network.
     const countBeforeDisable = server.requests.length
     sonarrEnabled = false
     expect(await artwork.get('sonarr', 12, 'poster')).toBeNull()
@@ -459,12 +452,10 @@ describe('ArrArtworkService', () => {
     await radarr.listMovies()
     await radarr.rescanMovie(77)
 
-    // Rescan must not forget artwork: both the rescanned movie and the others keep serving.
     expect(await artwork.get('radarr', 77, 'poster')).not.toBeNull()
     expect(await artwork.get('radarr', 88, 'poster')).not.toBeNull()
     expect(server.requests.filter((r) => r.url === '/api/v3/movie')).toHaveLength(1)
 
-    // A single-movie refresh updates only that movie's artwork entry.
     movie88HasPoster = false
     await radarr.getMovie(88)
     expect(await artwork.get('radarr', 88, 'poster')).toBeNull()

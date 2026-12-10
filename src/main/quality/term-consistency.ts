@@ -9,55 +9,55 @@ import type {
 import { cuePlainText, normalizeForHash, type Cue, type SubtitleDocument } from '../parsers'
 
 /**
- * Passada de consistência de termos, local e determinística (sem LLM).
+ * Local, deterministic term consistency pass (no LLM).
  *
- * 1. Candidatos: palavras da origem que aparecem capitalizadas em ≥ `minCues` falas, ao menos
- *    uma vez no meio da frase (descarta "What", "Hey" de início de frase) e quase nunca em
- *    minúsculas (descarta palavras comuns). Pega nomes próprios, apelidos e termos do mundo.
- * 2. Variantes, por candidato, nas traduções das falas onde ele aparece:
- *    - "mantido": a própria palavra está na tradução;
- *    - associadas: de forma gulosa, entre as falas ainda não cobertas, a palavra da tradução
- *      mais ligada ao termo (coeficiente de Dice entre "falas com o termo" e "falas com a
- *      palavra" no arquivo todo). Palavras comuns ("de", "que") têm frequência alta e pontuação
- *      baixa; a tradução do termo ("mano") se concentra nas falas dele.
- * 3. Relata só os termos com ≥ 2 variantes.
+ * 1. Candidates: source words capitalized in >= `minCues` cues, appearing at least once
+ *    mid-sentence (filters out sentence-initial words like "What", "Hey") and rarely in
+ *    lowercase (filters out common words). Captures proper nouns, nicknames, and world terms.
+ * 2. Variants per candidate across cues where it appears:
+ *    - "kept": the source term itself appears in the translation;
+ *    - associated: greedily selects from uncovered cues the translation word most strongly
+ *      associated with the term via Dice coefficient across the whole file. Common words
+ *      ("de", "que") have high document frequency and low Dice; true renderings concentrate
+ *      in the term's cues.
+ * 3. Reports only terms with >= 2 variants.
  *
- * Linear no tamanho do texto; o passo 2 só percorre as falas de cada candidato.
- * Limitação: precisa de escrita com caixa (latina, cirílica, grega) na origem, e uma variante
- * precisa aparecer em ≥ 2 falas para não ser confundida com ruído.
+ * Linear in text size; step 2 only scans each candidate's cues.
+ * Limitations: requires a cased source script (Latin, Cyrillic, Greek), and a variant must
+ * appear in >= 2 cues to avoid noise.
  */
 
 export interface TermConsistencyOptions {
-  /** Falas mínimas com o termo capitalizado. */
+  /** Minimum cues containing the capitalized term. */
   readonly minCues?: number
-  /** Variantes no máximo por termo (inclui a mantida). */
+  /** Maximum variants reported per term (including kept). */
   readonly maxVariants?: number
-  /** Termos no máximo no relatório. */
+  /** Maximum terms included in the report. */
   readonly maxTerms?: number
-  /** Glossário do preset, para indicar termos já fixados. */
+  /** Preset glossary used to flag terms that already have a pinned target. */
   readonly glossary?: readonly GlossaryEntry[]
-  /** Falas a ignorar (ficaram sem tradução). */
+  /** Cue IDs to skip (e.g. untranslated lines). */
   readonly skipCueIds?: ReadonlySet<number>
 }
 
 export const TERM_CONSISTENCY_DEFAULTS = { minCues: 3, maxVariants: 4, maxTerms: 50 } as const
 
-/** Fração máxima de ocorrências em minúsculas para ainda ser termo. */
+/** Maximum lowercase occurrence ratio for a word to still qualify as a term. */
 const MAX_LOWER_RATIO = 0.25
-/** Uma variante associada precisa aparecer em ≥ 2 falas e ter Dice ≥ isto. */
+/** Minimum cues and Dice score required for an associated variant. */
 const MIN_VARIANT_CUES = 2
 const MIN_DICE = 0.3
 const MAX_EXAMPLES = 3
 const MAX_EXCERPT = 120
 
-/** Pronomes e interjeições que o inglês sempre capitaliza. */
+/** Pronouns and interjections that English always capitalizes. */
 const STOPWORDS = new Set(['i', "i'm", "i'll", "i've", "i'd", 'ok', 'okay'])
 
 const WORD = /[\p{L}\p{N}](?:[\p{L}\p{N}'’-]*[\p{L}\p{N}])?/gu
 const UPPER_START = /^\p{Lu}/u
 const HAS_LOWER = /\p{Ll}/u
 const POSSESSIVE = /['’]s$/iu
-/** Pontuação de abertura entre o fim da frase anterior e a palavra. */
+/** Leading punctuation/whitespace allowed between a sentence boundary and the next word. */
 const OPENERS = new Set([
   ' ',
   '\t',
@@ -81,9 +81,9 @@ interface Analyzed {
   readonly cue: Cue<unknown>
   readonly source: string
   readonly translation: string
-  /** Palavras da origem (minúsculas), para não contar como variante o que já estava lá. */
+  /** Lowercased source words, used to exclude words already present in the source. */
   readonly sourceWords: ReadonlySet<string>
-  /** Palavras da tradução (minúsculas), inteiras e partes de hifenizadas. */
+  /** Lowercased target words, including both full hyphenated forms and their parts. */
   readonly targetWords: ReadonlySet<string>
 }
 
@@ -110,9 +110,9 @@ export function analyzeTermConsistency(
 
   const analyzed = new Map<number, Analyzed>()
   const stats = new Map<string, TermStats>()
-  /** Em quantas falas traduzidas cada palavra aparece. */
+  /** Document frequency: number of translated cues containing each word. */
   const df = new Map<string, number>()
-  /** Grafias de cada palavra na tradução (peso maior no meio da frase), para mostrar a usual. */
+  /** Observed target casings per word (mid-sentence weighted higher) to pick the display form. */
   const targetSurfaces = new Map<string, Map<string, number>>()
 
   for (const item of source.items) {
@@ -121,11 +121,11 @@ export function analyzeTermConsistency(
     if (!target) continue
     const src = cuePlainText(item)
     const tgt = cuePlainText(target)
-    // Igual à origem: não traduzível (karaokê, letreiro) ou falhou; não diz nada sobre o termo.
+    // Identical to source: untranslatable (karaoke, signs) or failed; carries no translation signal.
     if (normalizeForHash(src) === normalizeForHash(tgt)) continue
 
     const sourceWords = new Set<string>()
-    // Letreiro todo em maiúsculas: a caixa não distingue nomes.
+    // All-caps line (e.g. signs): casing cannot distinguish proper nouns.
     const casedLine = HAS_LOWER.test(src)
     for (const m of src.matchAll(WORD)) {
       const word = m[0].replace(POSSESSIVE, '')
@@ -147,7 +147,7 @@ export function analyzeTermConsistency(
       const key = m[0].toLowerCase()
       const parts = key.includes('-') ? [key, ...key.split('-')] : [key]
       for (const p of parts) targetWords.add(p)
-      // Início de frase só desempata: a grafia sugerida é a do meio da frase ("mano", não "Mano").
+      // Sentence-initial occurrences only break ties; prefer mid-sentence casing ("mano", not "Mano").
       const weight = sentenceStart(tgt, m.index) ? 1 : 1000
       const surfaces = targetSurfaces.get(key) ?? new Map<string, number>()
       targetSurfaces.set(key, surfaces)
@@ -222,7 +222,7 @@ const MAX_GLOSSARY_DEVIATIONS = 50
 const fold = (s: string): string => s.normalize('NFC').toLowerCase()
 const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** Termo de origem na fala: CJK (sem espaços) por substring; demais, palavra(s) inteira(s). */
+/** Matches a source term in a cue: substring for CJK (no spaces), whole-word boundary otherwise. */
 function sourceMatcher(term: string): (text: string) => boolean {
   const t = fold(term.trim()).replace(/\s+/gu, ' ')
   if (CJK.test(t)) return (text) => fold(text).includes(t)
@@ -234,9 +234,9 @@ function sourceMatcher(term: string): (text: string) => boolean {
 }
 
 /**
- * Para cada entrada do glossário com alvo, as falas em que o termo de origem aparece (inclusive
- * várias palavras, minúsculas ou CJK) mas a tradução não traz o alvo. Determinística e só
- * informativa. O alvo é achado como substring (aceita flexão: "mano" em "manos").
+ * Informational glossary audit: for each entry with a target, finds cues where the source
+ * term appears (including multi-word, lowercase, or CJK) but the target is missing from
+ * the translation. Target matching uses substring to tolerate inflections ("mano" in "manos").
  */
 function auditGlossary(
   glossary: readonly GlossaryEntry[],
@@ -273,7 +273,7 @@ function auditGlossary(
   return out.slice(0, MAX_GLOSSARY_DEVIATIONS)
 }
 
-/** Mantido (se aparecer) + associadas gulosas sobre as falas ainda não cobertas. */
+/** Collects the kept rendering (if present) plus greedy Dice-scored variants on uncovered cues. */
 function findRenderings(
   key: string,
   cues: readonly Analyzed[],
@@ -314,13 +314,14 @@ function findRenderings(
   return renderings
 }
 
-/** Sufixos de flexão aceitos (plural, feminino): "mano"/"manos", "Bro"/"Bros", "amigo"/"amiga". */
+/** Accepted inflection suffixes (plural/gender): "mano"/"manos", "Bro"/"Bros", "amigo"/"amiga". */
 const INFLECTION = /^(?:s|es|a|as|o|os)$/u
 const MIN_FAMILY_LENGTH = 4
 
 /**
- * Mesma palavra ou flexão curta. Raiz com ≥ 4 caracteres e sufixo restrito, para não fundir
- * palavras distintas ("rei"/"reino", "sol"/"solo").
+ * Checks whether two words are the same or short inflections of each other.
+ * Requires a stem of >= 4 chars and a restricted suffix to avoid merging distinct words
+ * ("rei"/"reino", "sol"/"solo").
  */
 function sameFamily(a: string, b: string): boolean {
   if (a === b) return true
@@ -338,7 +339,7 @@ function containsFamily(words: ReadonlySet<string>, r: string): boolean {
   return false
 }
 
-/** Início do texto ou depois de ".", "!", "?", "…" (ignorando aspas, travessões e espaços). */
+/** True if `index` is at text start or immediately after sentence-ending punctuation (ignoring openers). */
 function sentenceStart(text: string, index: number): boolean {
   let i = index - 1
   while (i >= 0 && OPENERS.has(text[i])) i--
@@ -370,7 +371,7 @@ function excerpt(s: string): string {
   return t.length > MAX_EXCERPT ? `${t.slice(0, MAX_EXCERPT - 1)}…` : t
 }
 
-/** Uma linha para o log do job: "term consistency: 2 of 14 terms vary — Bro: mano ×40, Bro ×6; …". */
+/** Single-line job log summary: "term consistency: 2 of 14 terms vary — Bro: mano ×40, Bro ×6; …". */
 export function describeVariations(r: TermConsistencyReport, max = 10): string {
   const head = `term consistency: ${r.terms.length} of ${r.candidates} recurring terms vary (${r.analyzedCues} lines compared)`
   if (!r.terms.length) return head
@@ -380,7 +381,7 @@ export function describeVariations(r: TermConsistencyReport, max = 10): string {
   return `${head} — ${list.join('; ')}${r.terms.length > max ? '; …' : ''}`
 }
 
-/** Linha de log da auditoria do glossário, ou `null` sem desvios. */
+/** Single-line job log summary for glossary deviations, or `null` when none occurred. */
 export function describeGlossaryDeviations(r: TermConsistencyReport, max = 10): string | null {
   const d = r.glossaryDeviations
   if (!d?.length) return null

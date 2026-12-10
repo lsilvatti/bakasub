@@ -18,7 +18,7 @@ export function createMediaContextModule(o: {
   tmdb: TmdbClient
   service: MediaContextService
   artwork: ArtworkCache
-  /** Apaga do `media_cache` o que passou do TTL (manutenção periódica). */
+  /** Deletes expired entries from `media_cache` (periodic maintenance). */
   pruneCache: () => Promise<number>
 } {
   const tmdb = new TmdbClient({ credential: () => o.vault.get('tmdb.credential') })

@@ -39,13 +39,13 @@ export interface SubtitleCacheLimits {
   readonly partialMaxAgeMs: number
 }
 
-/** Limites da poda de `cache/opensubtitles` (ver `pruneCache`). */
+/** Pruning limits for `cache/opensubtitles` (see `pruneCache`). */
 export const SUBTITLE_CACHE_LIMITS: SubtitleCacheLimits = {
-  /** Legenda sem uso (download ou acerto de cache) há mais que isso é apagada. */
+  /** Evict cached subtitles unused (downloaded or hit) longer than this. */
   maxAgeMs: 30 * DAY_MS,
-  /** Acima disso, as menos usadas recentemente saem primeiro. */
+  /** Above this count, least-recently-used entries are evicted first. */
   maxFiles: 200,
-  /** `.partial` mais velho que isso é sobra de um processo que morreu no meio da escrita. */
+  /** `.partial` files older than this are leftovers from an interrupted write. */
   partialMaxAgeMs: 60 * 60 * 1000
 }
 
@@ -110,7 +110,7 @@ export class SubtitleSourceService {
   }
 
   private readonly now: () => number
-  /** Um único `POST /download` por arquivo, mesmo com cliques simultâneos. */
+  /** Coalesces concurrent downloads per fileId into a single `POST /download`. */
   private readonly downloads = new SharedFlight<number, SubtitleDownload>()
 
   async search(req: SubtitleSearchRequest, signal?: AbortSignal): Promise<SubtitleSearchResponse> {
@@ -143,8 +143,8 @@ export class SubtitleSourceService {
       )
     ])
     if (signal?.aborted) throw new AppError('CANCELLED', 'Subtitle search cancelled')
-    // Uma falha transitória de uma das buscas não descarta a outra. A busca por título é a
-    // principal: sem ela e sem nada pela hash, o erro dela é o que o usuário precisa ver.
+    // A transient failure in one search does not discard the other. Title search is primary:
+    // if it fails and hash search yields nothing, surface the title search error.
     const byHash = hashOut.status === 'fulfilled' ? hashOut.value : []
     if (queryOut.status === 'rejected' && byHash.length === 0) throw queryOut.reason
     const byQuery = queryOut.status === 'fulfilled' ? queryOut.value : []
@@ -172,19 +172,19 @@ export class SubtitleSourceService {
   }
 
   /**
-   * Chamadas simultâneas para o mesmo `fileId` compartilham um único download (um único
-   * `POST /download`, que é o que gasta cota). Cada uma desiste sozinha pelo seu `signal`; o
-   * download só é abortado quando todas desistiram.
+   * Concurrent calls for the same `fileId` share one download (a single quota-consuming
+   * `POST /download`). Each caller aborts independently via its `signal`; the underlying
+   * download is only aborted once all callers give up.
    */
   download(fileId: number, signal?: AbortSignal): Promise<SubtitleDownload> {
     return this.downloads.run(fileId, (own) => this.fetchToCache(fileId, own), signal)
   }
 
   /**
-   * Poda `cache/opensubtitles`: apaga legendas sem uso há mais de `maxAgeMs`, depois as menos
-   * usadas recentemente até sobrarem `maxFiles`, e `.partial` órfãos. Nunca apaga um arquivo de
-   * `inUse` (caminhos reais referenciados por jobs que ainda podem rodar) nem um download em
-   * andamento. O uso conta pelo `mtime`, renovado a cada acerto de cache. Devolve quantos saíram.
+   * Prunes `cache/opensubtitles`: deletes entries unused longer than `maxAgeMs`, evicts LRU
+   * entries down to `maxFiles`, and removes orphaned `.partial` files. Never removes paths in
+   * `inUse` (real paths referenced by runnable jobs) or active downloads. Usage is tracked via
+   * `mtime` (refreshed on cache hits). Returns the number of deleted files.
    */
   async pruneCache(
     inUse: ReadonlySet<string>,
@@ -244,7 +244,7 @@ export class SubtitleSourceService {
     const path = join(this.d.cacheDir, name)
     const base = { path, name, format: 'srt' as const }
     if (await this.isValid(path)) {
-      // Renova o uso: a poda do cache conta a idade a partir do último uso, não do download.
+      // Refresh mtime: cache pruning measures age from last use, not download time.
       const at = new Date(this.now())
       await utimes(path, at, at).catch(() => undefined)
       return { ...base, cached: true }
@@ -259,8 +259,7 @@ export class SubtitleSourceService {
     const bytes = await this.fetchFile(link, signal)
 
     await mkdir(this.d.cacheDir, { recursive: true })
-    // Nome único: um download antigo ainda escrevendo (abortado, ou de outro processo) nunca
-    // divide o arquivo temporário com o atual.
+    // Unique temp name so a still-writing aborted download or another process never collides with this one.
     const partial = `${path}.${randomUUID()}.partial`
     try {
       await writeFile(partial, bytes)

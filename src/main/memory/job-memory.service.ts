@@ -13,62 +13,61 @@ const DAY_MS = 86_400_000
 
 export type PruneDays = 1 | 3 | 7 | 30
 
-/** Tudo que um job precisa para consultar/gravar o cache: chave canônica + lexer do formato. */
+/** Everything a job needs to query/write the cache: canonical key + format lexer. */
 export interface MemoryContext {
   readonly key: MemoryKey
-  /** Lexer do formato, para validar payloads contra o esqueleto atual. */
+  /** Format lexer used to validate payloads against the current skeleton. */
   readonly lexInline: InlineLexer
   readonly sourceLang?: string
 }
 
 export interface MemoryHitResult {
-  /** Payload traduzido, já validado contra o esqueleto do cue atual. */
+  /** Translated payload already validated against the current cue skeleton. */
   readonly translated: string
   readonly unit: HashedUnit
 }
 
 export interface DocumentLookup {
-  /** Por `cueId`. */
+  /** Keyed by `cueId`. */
   readonly hits: ReadonlyMap<number, MemoryHitResult>
   /**
-   * Cues traduzíveis sem tradução válida em cache, em ordem de documento, um por context hash:
-   * o primeiro de cada grupo representa os demais (ver `copies`).
+   * Translatable cues without a valid cached translation, in document order, deduplicated by
+   * context hash (the first cue in each group represents the rest; see `copies`).
    */
   readonly misses: readonly HashedUnit[]
   /**
-   * Misses com o mesmo context hash de um representante em `misses`, por `cueId` dele: mesma
-   * chave de cache, logo mesma tradução (ex.: letreiro animado quadro a quadro). Traduz-se só o
-   * representante e a tradução é reaplicada em cada cópia.
+   * Misses sharing the same context hash as a representative in `misses`, keyed by its `cueId`
+   * (e.g., frame-by-frame animated signs). Only the representative is translated and reused across copies.
    */
   readonly copies: ReadonlyMap<number, readonly HashedUnit[]>
 }
 
 export interface ChunkEntry {
   readonly hashed: HashedUnit
-  /** Payload traduzido devolvido pelo LLM. */
+  /** Translated payload returned by the LLM. */
   readonly translated: string
 }
 
 export interface CommitResult {
   readonly written: number
-  /** `cueId`s cuja tradução não validou e não foi gravada. */
+  /** `cueId`s whose translation failed validation and was not saved. */
   readonly rejected: readonly number[]
 }
 
 export interface JobMemoryServiceOptions {
   now?: () => number
-  /** `true` enquanto houver job ativo; o prune é recusado nesse estado. */
+  /** `true` while a job is active; pruning is rejected in this state. */
   isBusy?: () => boolean
 }
 
 /**
- * Política do Job Memory sobre o repositório: lookup validado, escrita por chunk e prune.
- * Todo hit passa por `validateTranslation` (corrompido ou incompatível = miss); toda escrita é
- * uma transação por chunk, iniciada só se o job não foi cancelado.
+ * Job Memory policy over the repository: validated lookups, per-chunk transactional writes, and
+ * pruning. Every hit is verified via `validateTranslation` (corrupt or incompatible entries count
+ * as misses); each chunk write runs in a single transaction only if the job has not been cancelled.
  */
 export class JobMemoryService {
   private readonly inflight = new Set<Promise<unknown>>()
-  /** Fim da fila de escritas (ver `write`). */
+  /** Tail of the serialized write queue (see `write`). */
   private writes: Promise<unknown> = Promise.resolve()
   private disposed = false
   private readonly now: () => number
@@ -82,14 +81,14 @@ export class JobMemoryService {
     this.isBusy = options.isBusy ?? (() => false)
   }
 
-  /** Canoniza idioma e glossário. Lança `RangeError` para tag de idioma inválida. */
+  /** Canonicalizes language and glossary. Throws `RangeError` for an invalid language tag. */
   static context(input: {
     targetLang: string
     model: string
     glossary: readonly unknown[]
-    /** Orientação de estilo do preset (entra na chave junto com o glossário). */
+    /** Preset style guidance (hashed into the key alongside the glossary). */
     stylePrompt?: string
-    /** Obra do job (`mediaScope(spec.media?.details)`); ausente = `''` (cache sem obra). */
+    /** Job media scope (`mediaScope(spec.media?.details)`); defaults to `''` (unscoped cache). */
     mediaScope?: string
     lexInline: InlineLexer
     sourceLang?: string
@@ -110,12 +109,11 @@ export class JobMemoryService {
     doc: SubtitleDocument<unknown>,
     ctx: MemoryContext,
     options: {
-      /** Consulta sem marcar uso (preflight); um preflight cancelado não segura entradas. */
+      /** Lookup without touching `last_used_at` (preflight), so cancelled preflights do not keep old entries alive. */
       peek?: boolean
       /**
-       * Job com "ignorar traduções salvas": nenhum hit (nem consulta ao banco), tudo é miss. As
-       * cópias continuam agrupadas: o mesmo context hash é a mesma linha do cache, e a gravação
-       * do representante sobrescreve a entrada antiga.
+       * For jobs ignoring saved translations: returns no hits (skips DB lookup) and treats everything
+       * as a miss. Copies remain grouped so the representative write overwrites the existing cache entry.
        */
       skip?: boolean
     } = {}
@@ -137,8 +135,8 @@ export class JobMemoryService {
       const row = rows.get(u.hash)
       const valid =
         row !== undefined &&
-        // Mesma normalização do hash: diferenças cosméticas (NFC, NBSP, espaços) entre releases
-        // não viram miss; texto normalizado distinto (colisão real) continua rejeitado.
+        // Same normalization as the hash: cosmetic differences (NFC, NBSP, whitespace) across releases
+        // still hit, while distinct normalized text (real hash collision) is rejected.
         normalizeForHash(row.sourceText) === normalizeForHash(u.unit.payload) &&
         validateTranslation(u.unit, row.translatedText, ctx.lexInline).length === 0
       if (valid) {
@@ -161,8 +159,8 @@ export class JobMemoryService {
   }
 
   /**
-   * Grava um chunk validado numa única transação. Abortado antes de começar => `CANCELLED` e
-   * nada é gravado; uma transação já iniciada termina (é curta) e o shutdown espera por ela.
+   * Persists a validated chunk in a single transaction. If aborted before starting, throws
+   * `CANCELLED` without writing; an already-started transaction completes and shutdown waits for it.
    */
   async commitChunk(
     ctx: MemoryContext,
@@ -195,7 +193,7 @@ export class JobMemoryService {
     return this.repo.stats()
   }
 
-  /** Remove entradas não usadas há mais de N dias (ou todas). Recusado com job ativo. */
+  /** Removes entries unused for more than N days (or all). Rejected while a job is active. */
   async prune(scope: PruneDays | 'all'): Promise<{ deleted: number }> {
     if (this.isBusy())
       throw new AppError('MEMORY_BUSY', 'Cannot prune the job memory while a job is running')
@@ -206,16 +204,16 @@ export class JobMemoryService {
     )
   }
 
-  /** Para o shutdown: recusa novas escritas e espera as que estão em andamento. */
+  /** For shutdown: rejects new writes and waits for in-flight ones to finish. */
   async dispose(): Promise<void> {
     this.disposed = true
     await Promise.allSettled([...this.inflight])
   }
 
   /**
-   * Escritas em fila única no processo. As transações do libsql pegam conexões distintas do
-   * pool e a espera por lock do SQLite é síncrona (trava a thread): duas transações de escrita
-   * simultâneas (lanes paralelas, jobs concorrentes) dariam SQLITE_BUSY ou congelariam o main.
+   * Serializes writes within the process. libsql transactions acquire distinct pool connections
+   * and SQLite lock waits block the thread, so concurrent writes (parallel lanes or jobs) would
+   * cause SQLITE_BUSY or stall the main process.
    */
   private write<T>(fn: () => Promise<T>): Promise<T> {
     const p = this.writes.then(fn, fn)

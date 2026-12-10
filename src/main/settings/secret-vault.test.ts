@@ -3,7 +3,7 @@ import { SecretsRepository } from '../database/repositories/secrets.repository'
 import { SecretVault, type SafeStorageLike } from './secret-vault'
 import { openTestDatabase } from '../database/test-db'
 
-/** safeStorage falso: "cifra" invertendo bytes com prefixo, como um backend do SO. */
+/** Fake safeStorage that "encrypts" by reversing bytes with a prefix to simulate an OS backend. */
 function fakeSafe(
   available = true,
   backend = 'gnome_libsecret'
@@ -31,7 +31,7 @@ beforeEach(async () => {
 afterEach(() => t.close())
 
 describe('SecretVault', () => {
-  it('set/get/has/delete com proteção do SO', async () => {
+  it('supports set/get/has/delete with OS protection', async () => {
     const v = await SecretVault.open(repo, fakeSafe())
     expect(v.protection).toBe('os')
     expect(await v.has('openrouter.apiKey')).toBe(false)
@@ -42,7 +42,7 @@ describe('SecretVault', () => {
     expect(await v.get('openrouter.apiKey')).toBeNull()
   })
 
-  it('o banco nunca contém o segredo nem a chave mestra em claro', async () => {
+  it('never stores the secret or master key in plaintext in the database', async () => {
     const v = await SecretVault.open(repo, fakeSafe())
     await v.set('openrouter.apiKey', 'sk-or-SEGREDO')
     const rows = await t.client.execute('SELECT * FROM secrets')
@@ -51,13 +51,13 @@ describe('SecretVault', () => {
     expect(Buffer.from(ct).toString('utf8')).not.toContain('SEGREDO')
   })
 
-  it('reabrir usa a mesma chave mestra (persistida)', async () => {
+  it('reuses the persisted master key on reopen', async () => {
     const safe = fakeSafe()
     await (await SecretVault.open(repo, safe)).set('openrouter.apiKey', 'abc')
     expect(await (await SecretVault.open(repo, safe)).get('openrouter.apiKey')).toBe('abc')
   })
 
-  it('AAD: ciphertext copiado para outra chave não decifra', async () => {
+  it('rejects ciphertext copied to another key via AAD', async () => {
     const v = await SecretVault.open(repo, fakeSafe())
     await v.set('outra.chave' as never, 'abc')
     await t.client.execute(
@@ -67,14 +67,14 @@ describe('SecretVault', () => {
     expect(await v.get('openrouter.apiKey')).toBeNull()
   })
 
-  it('ciphertext adulterado: get devolve null (e não lança)', async () => {
+  it('returns null without throwing on tampered ciphertext', async () => {
     const v = await SecretVault.open(repo, fakeSafe())
     await v.set('openrouter.apiKey', 'abc')
     await t.client.execute('UPDATE secrets SET tag = zeroblob(16)')
     expect(await v.get('openrouter.apiKey')).toBeNull()
   })
 
-  it("sem safeStorage ou backend basic_text: protection 'none'", async () => {
+  it("sets protection to 'none' without safeStorage or with basic_text backend", async () => {
     expect((await SecretVault.open(repo, null)).protection).toBe('none')
     const t2 = await openTestDatabase()
     const v2 = await SecretVault.open(new SecretsRepository(t2.db), fakeSafe(true, 'basic_text'))
@@ -84,7 +84,7 @@ describe('SecretVault', () => {
     t2.close()
   })
 
-  it("'none' é promovida a 'os' quando o SO fica disponível, preservando os segredos", async () => {
+  it("promotes protection from 'none' to 'os' when OS storage becomes available while preserving secrets", async () => {
     const v = await SecretVault.open(repo, null)
     await v.set('openrouter.apiKey', 'abc')
     const promoted = await SecretVault.open(repo, fakeSafe())
@@ -92,7 +92,7 @@ describe('SecretVault', () => {
     expect(await promoted.get('openrouter.apiKey')).toBe('abc')
   })
 
-  it('chave mestra irrecuperável (keyring trocado): cofre recriado, segredos descartados', async () => {
+  it('recreates vault and discards secrets when master key is unrecoverable (keyring changed)', async () => {
     const safe = fakeSafe()
     await (await SecretVault.open(repo, safe)).set('openrouter.apiKey', 'abc')
     safe.broken = true

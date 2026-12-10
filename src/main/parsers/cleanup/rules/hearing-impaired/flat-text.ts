@@ -1,18 +1,18 @@
 import { text } from '../../../core/nodes'
 import type { Node } from '../../../core/types'
 
-/** Intervalo `[start, end)` sobre o texto plano da fala. */
+/** Half-open `[start, end)` range in the cue's flat text. */
 export type Range = readonly [start: number, end: number]
 
 export interface FlatLine {
-  /** Posição da linha no texto plano. */
+  /** Offset of this line in the flat text. */
   readonly start: number
   readonly text: string
 }
 
 /**
- * O que a fala mostra: textos concatenados e `\n` por quebra de linha. Tags ficam de fora, então um
- * trecho pode atravessá-las; é sobre este texto que as regras procuram o que cortar.
+ * Visible cue text with `\n` for line breaks. Tags are omitted so spans can cross tag boundaries;
+ * rules match ranges against this representation.
  */
 export const flatText = (nodes: readonly Node[]): string =>
   nodes.map((n) => (n.type === 'text' ? n.value : n.type === 'br' ? '\n' : '')).join('')
@@ -29,8 +29,8 @@ export function flatLines(flat: string): FlatLine[] {
 export const wholeLine = (line: FlatLine): Range => [line.start, line.start + line.text.length]
 
 /**
- * Corta do texto os intervalos dados (podem se sobrepor). Tags e quebras de linha nunca saem. Sem
- * nada a cortar, devolve a própria lista.
+ * Cuts the given (possibly overlapping) ranges from text nodes. Tags and line breaks are never
+ * removed. Returns the original array reference when nothing is cut.
  */
 export function cutText(nodes: readonly Node[], ranges: readonly Range[]): readonly Node[] {
   if (ranges.length === 0) return nodes

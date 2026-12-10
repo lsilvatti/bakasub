@@ -23,7 +23,7 @@ export async function openDatabase(o: {
   return {
     db,
     async close() {
-      // Checkpoint antes de fechar para não deixar WAL grande/inconsistente.
+      // Checkpoint before closing to avoid leaving a large or inconsistent WAL.
       try {
         await client.execute('PRAGMA wal_checkpoint(TRUNCATE)')
       } finally {

@@ -5,7 +5,7 @@ import { canonicalTag } from '../media/languages'
 import { SETTINGS_SCHEMA, type SettingKey } from './settings-schema'
 import type { SettingsService } from './settings.service'
 
-/** As únicas chaves que o renderer lê e altera. Chaves internas (cache de modelos) ficam de fora. */
+/** Setting keys exposed to the renderer for read/write; internal keys (e.g. model cache) stay excluded. */
 export const PUBLIC_SETTING_KEYS = [
   'translation.defaultModel',
   'translation.defaultTargetLang',
@@ -61,16 +61,16 @@ const canonicalLangs = (tags: readonly string[]): string[] => {
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
 
 /**
- * Leitura e escrita das configurações públicas, com as regras que ligam chaves entre si:
- * o modelo padrão está sempre nos favoritos, o idioma padrão sempre nos idiomas de destino,
- * e o preset padrão existe. Ficam aqui (Main), não só na UI, para valer em qualquer caminho.
+ * Reads and updates public settings while enforcing cross-key invariants:
+ * the default model stays in favorites, the default target language stays in target languages,
+ * and the default preset must exist. Enforced in Main so all callers obey the same rules.
  */
 export class PreferencesService {
   constructor(
     private readonly d: {
       settings: SettingsService
       presetExists: (id: string) => Promise<boolean>
-      /** Chaves que mudaram de fato (ex.: concorrência => reprocessar a fila). */
+      /** Called with keys whose values actually changed (e.g. concurrency changes re-kick the queue). */
       onChanged?: (keys: PublicKey[]) => void
     }
   ) {}
@@ -130,7 +130,7 @@ export class PreferencesService {
     return next
   }
 
-  /** Volta as chaves ao padrão de fábrica (Settings → "Restore defaults"), com as mesmas regras. */
+  /** Resets keys to schema defaults (Settings -> "Restore defaults") under the same invariants. */
   async reset(keys: readonly string[]): Promise<PublicSettings> {
     const unknown = keys.filter((k) => !(PUBLIC_SETTING_KEYS as readonly string[]).includes(k))
     if (unknown.length)
@@ -142,8 +142,8 @@ export class PreferencesService {
   }
 
   /**
-   * Patch que muda o padrão: o novo padrão entra na lista. Patch que só mexe na lista e tira o
-   * padrão atual: conflito (o usuário precisa escolher outro padrão antes).
+   * Changing the default auto-adds it to the list; removing the current default from the list
+   * without changing the default raises a conflict.
    */
   private keepDefaultInList(
     next: PublicSettings,

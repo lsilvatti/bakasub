@@ -16,7 +16,7 @@ import { estimateTokens } from './token-estimate'
 
 const LIMITS: ChunkLimits = { maxLines: 40, maxTokens: 2000 }
 
-/** Falas de 1,5 s a cada 2 s; `gaps` = índices seguidos de 30 s de silêncio. */
+/** 1.5s cues spaced every 2s; `gaps` = indices followed by 30s of silence. */
 function units(
   n: number,
   o: {
@@ -53,7 +53,7 @@ const heads = (lanes: HashedUnit[][][]): number[] => lanes.map((l) => l[0][0].ti
 const chunkTotal = (lanes: HashedUnit[][][]): number => lanes.reduce((n, l) => n + l.length, 0)
 
 describe('countChunks', () => {
-  it('bate com planChunks (linhas, orçamento de tokens, linha maior que o orçamento)', () => {
+  it('matches planChunks (line limits, token budget, and oversized lines)', () => {
     const payloads = Array.from({ length: 300 }, (_, i) => 'x'.repeat(((i * 7919) % 97) * 9 + 1))
     const us = units(300, { payload: (i) => payloads[i] })
     const tokens = us.map((u) => estimateTokens(u.unit.payload))
@@ -71,14 +71,14 @@ describe('countChunks', () => {
 })
 
 describe('planLanes', () => {
-  it('poucos chunks: uma lane só (mínimo de 2 chunks por lane)', () => {
+  it('uses a single lane when there are too few chunks (minimum 2 chunks per lane)', () => {
     expect(planLanes(units(79), { maxLanes: 4, limits: LIMITS })).toHaveLength(1)
     expect(planLanes(units(120), { maxLanes: 4, limits: LIMITS })).toHaveLength(1)
     expect(planLanes(units(160), { maxLanes: 4, limits: LIMITS })).toHaveLength(2)
     expect(planLanes([], { maxLanes: 4, limits: LIMITS })).toEqual([])
   })
 
-  it('minChunksPerLane 1: uma lane por chunk, mesmos chunks do sequencial', () => {
+  it('allows one lane per chunk when minChunksPerLane is 1, matching sequential chunks', () => {
     const us = units(300)
     const lanes = planLanes(us, { maxLanes: 8, limits: LIMITS, minChunksPerLane: 1 })
     expect(lanes).toHaveLength(8)
@@ -86,12 +86,12 @@ describe('planLanes', () => {
     expect(planLanes(us, { maxLanes: 8, limits: LIMITS })).toHaveLength(4)
   })
 
-  it('perJob 1: exatamente o plano sequencial', () => {
+  it('matches the sequential plan when maxLanes is 1', () => {
     const us = units(400)
     expect(planLanes(us, { maxLanes: 1, limits: LIMITS })).toEqual([planChunks(us, LIMITS)])
   })
 
-  it('nunca aumenta o total de chunks (custo igual ao sequencial)', () => {
+  it('never increases total chunk count (same cost as sequential)', () => {
     for (const n of [160, 199, 400, 413, 777]) {
       const us = units(n, { gaps: [37, 101, 250, 333, 600] })
       const lanes = planLanes(us, { maxLanes: 4, limits: LIMITS })
@@ -100,26 +100,26 @@ describe('planLanes', () => {
     }
   })
 
-  it('com folga, corta no maior silêncio da janela', () => {
-    // 150 linhas = 4 chunks; cortes livres 70..80; ideal 75; silêncio depois do 72.
+  it('cuts at the longest silence within the window when slack allows', () => {
+    // 150 lines = 4 chunks; free cuts 70..80; ideal 75; silence after 72.
     const lanes = planLanes(units(150, { gaps: [72] }), { maxLanes: 2, limits: LIMITS })
     expect(heads(lanes)).toEqual([0, 73])
   })
 
-  it('silêncio fora da janela não puxa o corte', () => {
+  it('ignores silences outside the cut window', () => {
     const lanes = planLanes(units(150, { gaps: [10] }), { maxLanes: 2, limits: LIMITS })
     expect(heads(lanes)[1]).toBeGreaterThanOrEqual(70)
     expect(heads(lanes)[1]).toBeLessThanOrEqual(80)
   })
 
-  it('linhas em cache logo antes do corte valem como silêncio (o before já sai traduzido)', () => {
-    // Índices 74..76 em cache (não são misses): cortar no 77 dá 3 linhas traduzidas de contexto.
+  it('treats cached lines immediately before a cut like silence (pre-translated context)', () => {
+    // Indices 74..76 cached (not misses): cutting at 77 gives 3 translated context lines.
     const us = units(153, { skip: (i) => i >= 74 && i <= 76 })
     const lanes = planLanes(us, { maxLanes: 2, limits: LIMITS })
     expect(heads(lanes)).toEqual([0, 77])
   })
 
-  it('arquivo grande: rápido o bastante para o main thread', () => {
+  it('handles large files fast enough for the main thread', () => {
     const us = units(5000, { gaps: [900, 2100, 3700] })
     const t0 = performance.now()
     const lanes = planLanes(us, { maxLanes: 8, limits: LIMITS })
@@ -128,7 +128,7 @@ describe('planLanes', () => {
   })
 })
 
-/** PRNG determinístico (mulberry32): os casos aleatórios são os mesmos em toda execução. */
+/** Deterministic PRNG (mulberry32) so randomized test cases are reproducible. */
 function rng(seed: number): () => number {
   let a = seed >>> 0
   return () => {
@@ -141,8 +141,8 @@ function rng(seed: number): () => number {
 }
 
 /**
- * `planLanes` antes da troca para prefixo/sufixo: cada candidato chamava `countChunks` duas
- * vezes (O(N²) por corte). Mantido aqui só como oráculo de equivalência.
+ * Pre-prefix/suffix `planLanes`: each candidate called `countChunks` twice (O(N²) per cut).
+ * Kept here as an equivalence oracle.
  */
 function planLanesQuadratic(misses: readonly HashedUnit[], o: LanePlanOptions): Lane[] {
   const ordered = [...misses].sort((a, b) => a.timeIndex - b.timeIndex)
@@ -214,7 +214,7 @@ function planLanesQuadratic(misses: readonly HashedUnit[], o: LanePlanOptions): 
 const laneIds = (lanes: Lane[]): number[][][] =>
   lanes.map((l) => l.map((c) => c.map((u) => u.cueId)))
 
-/** Linhas aleatórias: tamanhos de 0 a ~3x o orçamento, silêncios e buracos de cache. */
+/** Randomized cues: lengths from 0 to ~3x budget, silences, and cache holes. */
 function randomUnits(rand: () => number, n: number): HashedUnit[] {
   const out = units(n, {
     gaps: Array.from({ length: n }, (_, i) => i).filter(() => rand() < 0.05),
@@ -226,12 +226,12 @@ function randomUnits(rand: () => number, n: number): HashedUnit[] {
     },
     skip: () => rand() < 0.1
   })
-  // Entrada fora de ordem: `planLanes` ordena por `timeIndex`.
+  // Out-of-order input: `planLanes` sorts by `timeIndex`.
   return out.sort(() => rand() - 0.5)
 }
 
 describe('suffixChunks / prefixChunks', () => {
-  it('batem com countChunks em todo índice (orçamento, linhas, linha maior que o orçamento)', () => {
+  it('match countChunks at every index (token budget, line limits, and oversized lines)', () => {
     const rand = rng(7)
     for (const limits of [LIMITS, { maxLines: 3, maxTokens: 60 }, { maxLines: 1, maxTokens: 10 }])
       for (let round = 0; round < 20; round++) {
@@ -251,7 +251,7 @@ describe('suffixChunks / prefixChunks', () => {
 })
 
 describe('planLanes O(K·N)', () => {
-  it('saída idêntica à versão quadrática em entradas aleatórias', () => {
+  it('matches the quadratic reference on randomized inputs', () => {
     const rand = rng(2026)
     const limitsSet = [LIMITS, { maxLines: 7, maxTokens: 150 }, { maxLines: 40, maxTokens: 90 }]
     for (let round = 0; round < 150; round++) {
@@ -265,13 +265,13 @@ describe('planLanes O(K·N)', () => {
     }
   })
 
-  it('3.000 falas: poucos milissegundos', () => {
+  it('plans 3,000 cues in a few milliseconds', () => {
     const us = units(3000, {
       gaps: [400, 1100, 1900, 2600],
       payload: (i) => `Line ${i} ${'word '.repeat(i % 13)}`
     })
     const o = { maxLanes: 16, limits: LIMITS, minChunksPerLane: 1 }
-    planLanes(us, o) // aquece o JIT
+    planLanes(us, o) // warm up JIT
     const t0 = performance.now()
     const lanes = planLanes(us, o)
     expect(performance.now() - t0).toBeLessThan(20)

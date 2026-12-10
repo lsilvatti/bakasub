@@ -3,17 +3,17 @@ import type { RepeatKeys } from '../jobs/artifacts'
 
 export interface BatchEstimateItem {
   readonly estimate: PreflightEstimate
-  /** Ausente = o arquivo é cobrado por inteiro (`memory: 'skip'`, job antigo, nova tentativa). */
+  /** Omitted when the file must be billed in full (`memory: 'skip'`, legacy job, or retry). */
   readonly repeats?: RepeatKeys
 }
 
 /**
- * Total do lote. Os arquivos de um mesmo grupo de cache (`cacheGroupKey`) traduzem um depois do
- * outro (aquecimento, `jobs/warmup.ts`): uma fala que vai à IA em mais de um deles sai do cache a
- * partir do segundo. Cada chave (grupo + context hash) entra no total uma vez; nos arquivos em que
- * ela se repete, a fala conta em `repeated`, não em `toTranslate`, e o custo do arquivo cai na
- * proporção dos tokens de origem dessas falas. Linhas curtas já levam a anterior no hash, então só
- * se repetem com o mesmo contexto, como no cache. Local e determinístico.
+ * Aggregates batch preflight totals locally and deterministically.
+ * Files in the same cache group (`cacheGroupKey`) translate sequentially (`jobs/warmup.ts`), so
+ * lines sent to the LLM in an earlier file hit the cache in later ones. Each `(group, contextHash)`
+ * is billed once; subsequent occurrences count under `repeated` and reduce the file's estimated
+ * cost proportionally to their source tokens. Short lines already include the previous line in
+ * their hash, matching cache semantics.
  */
 export function batchPreflight(
   items: readonly BatchEstimateItem[]
@@ -33,7 +33,7 @@ export function batchPreflight(
   return { toTranslate, repeated, cost, approximate }
 }
 
-/** Falas do arquivo já vistas no grupo e a fração dos seus tokens; registra as novas. */
+/** Returns how many lines and what fraction of tokens were already seen in the group, then records the new hashes. */
 function repeatedShare(
   r: RepeatKeys,
   seen: Map<string, Set<string>>
@@ -53,7 +53,7 @@ function repeatedShare(
   }
   for (const hash of r.hashes) group.add(hash)
   if (!lines) return { lines: 0, tokens: 0 }
-  // Sem tokens (só tags?): a proporção das falas.
+  // Fall back to line ratio when token counts are zero (e.g. tag-only lines).
   return { lines, tokens: all ? dup / all : lines / r.hashes.length }
 }
 

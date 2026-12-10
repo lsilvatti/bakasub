@@ -3,7 +3,7 @@ import type { PresetSuggestion } from '@renderer/lib/preset-suggestion'
 import type { BatchRow } from './batch-rows'
 
 /**
- * A "work" (obra): the unit of context of a batch. Its files share the TMDB media and the
+ * A "work": the unit of context of a batch. Its files share the TMDB media and the
  * preset (always per work: suggested from TMDB) and, when customized, the model, language and
  * notes. Settings are never per file.
  */

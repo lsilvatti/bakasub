@@ -8,17 +8,17 @@ export interface RunOptions {
   env?: Record<string, string>
   signal?: AbortSignal
   timeoutMs?: number
-  /** Janela entre SIGTERM e SIGKILL. */
+  /** Grace period between SIGTERM and SIGKILL. */
   killGraceMs?: number
-  /** Cada linha completa de stdout (sem EOL), ex.: `#GUI#progress 42%` do mkvtoolnix. */
+  /** Invoked for each complete stdout line (without EOL), e.g., mkvtoolnix `#GUI#progress 42%`. */
   onStdoutLine?: (line: string) => void
   /**
-   * Acumula o stdout integral em `RunResult.stdout`. Padrão: `true`, exceto quando
-   * `onStdoutLine` consome o stream (`--gui-mode`): aí só a cauda (~8 KB) é mantida,
-   * para diagnóstico no log de falha.
+   * Accumulates full stdout in `RunResult.stdout`. Defaults to `true`, except when
+   * `onStdoutLine` consumes the stream (`--gui-mode`), in which case only an ~8 KB tail
+   * is kept for failure diagnostics.
    */
   captureStdout?: boolean
-  /** Teto em bytes UTF-8 do stdout capturado. Padrão 1 MB; acima disso `stdoutTruncated`. */
+  /** Maximum captured stdout in UTF-8 bytes (default 1 MB); sets `stdoutTruncated` when exceeded. */
   maxStdoutBytes?: number
 }
 
@@ -26,19 +26,19 @@ export interface RunResult {
   code: number | null
   stdout: string
   stderr: string
-  /** `true` quando o stdout passou de `maxStdoutBytes` e foi cortado. */
+  /** `true` when stdout exceeded `maxStdoutBytes` and was truncated. */
   stdoutTruncated?: boolean
 }
 
 const DEFAULT_STDOUT_CAP = 1_000_000
 const STDERR_CAP = 1_000_000
-/** Cauda de stdout guardada quando a captura integral está desligada. */
+/** Stdout tail retained when full capture is disabled. */
 const STDOUT_TAIL = 8 * 1024
 const EOL = /\r\n|\r|\n/
 
 /**
- * Único ponto de spawn de CLIs externos: captura stderr no log, aplica timeout/abort
- * (SIGTERM -> SIGKILL) e rastreia filhos vivos para descarte no shutdown.
+ * Single spawn point for external CLIs: logs stderr, enforces timeout/abort
+ * (SIGTERM -> SIGKILL), and tracks live children for shutdown disposal.
  */
 export class ProcessRunner {
   private readonly live = new Set<ChildProcess>()
@@ -152,8 +152,8 @@ export class ProcessRunner {
   }
 
   /**
-   * Encerra todos os filhos vivos: SIGTERM, espera o `close` de todos (ou `graceMs`, o que
-   * vier primeiro) e manda SIGKILL a quem sobrou. Registrar no ShutdownCoordinator.
+   * Terminates all live children: sends SIGTERM, waits for all to close (or `graceMs`),
+   * then sends SIGKILL to any survivors. Registered with `ShutdownCoordinator`.
    */
   async disposeAll(graceMs = 2000): Promise<void> {
     const children = [...this.live]

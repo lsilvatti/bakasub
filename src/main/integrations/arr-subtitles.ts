@@ -140,14 +140,14 @@ export interface DirScanner {
   scanFile(mappedVideoPath: string, embedded: readonly LibrarySubtitle[]): Promise<FileSubtitleScan>
 }
 
+/** Max directory listings retained per scanner (LRU); bounds heap on libraries with thousands of folders. */
+export const DIR_CACHE_MAX_ENTRIES = 96
+
 /**
  * Creates a directory scanner that performs at most one `readdir` per unique directory and reuses
  * its listing across all episodes/files sharing that folder. Missing paths yield `fileMissing: true`,
  * while unreadable folders (`EACCES`/`EPERM`) yield empty external subtitles + a warning without throwing.
  */
-/** Max directory listings retained per scanner (LRU); bounds heap on libraries with thousands of folders. */
-export const DIR_CACHE_MAX_ENTRIES = 96
-
 export function createDirScanner(opts?: {
   readdir?: ReaddirFn
   log?: Pick<ScopedLogger, 'warn'>

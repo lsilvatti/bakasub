@@ -14,7 +14,7 @@ const fileSchema = z.object({ tools: z.record(z.string(), entrySchema) })
 
 export type InstalledEntry = z.infer<typeof entrySchema>
 
-/** Estado persistido em userData/bin/installed.json (escrita atômica e serializada). */
+/** Persisted state in `userData/bin/installed.json` with serialized atomic writes. */
 export class InstalledRegistry {
   private queue: Promise<unknown> = Promise.resolve()
 
@@ -35,7 +35,7 @@ export class InstalledRegistry {
     return {}
   }
 
-  /** Aplica `mutate` sobre o estado atual de forma serializada. */
+  /** Applies `mutate` to the current state sequentially. */
   update(mutate: (tools: Record<string, InstalledEntry>) => void): Promise<void> {
     const run = async (): Promise<void> => {
       const tools = await this.read()

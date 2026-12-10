@@ -13,7 +13,6 @@ import { qk } from './query-keys'
 /** Jobs per request; "Show more" asks for the next page. */
 export const HISTORY_PAGE_SIZE = 50
 
-/** Status filter of the History view: every finished job, or one outcome. */
 export type HistoryStatusFilter =
   | 'all'
   | Extract<JobHistoryStatus, 'completed' | 'completed-with-warnings' | 'failed' | 'cancelled'>
@@ -54,7 +53,6 @@ export function useJobHistory(filters: HistoryFilters): UseInfiniteQueryResult<H
       const jobs = [...new Map(data.pages.flatMap((p) => p.items).map((j) => [j.id, j])).values()]
       return { jobs, total: data.pages.at(-1)?.total ?? 0 }
     },
-    // A new filter keeps the previous rows on screen until its first page arrives.
     placeholderData: keepPreviousData
   })
 }

@@ -10,43 +10,43 @@ const decodeAll = (chunks: Uint8Array[]): SseEvent[] => {
 const one = (s: string): SseEvent[] => decodeAll([enc.encode(s)])
 
 describe('SseDecoder', () => {
-  it('data simples e [DONE]', () => {
+  it('decodes simple data events and [DONE]', () => {
     expect(one('data: {"a":1}\n\ndata: [DONE]\n\n')).toEqual([
       { data: '{"a":1}' },
       { data: '[DONE]' }
     ])
   })
-  it('ignora comentários (keep-alive da OpenRouter)', () => {
+  it('ignores comment lines (OpenRouter keep-alives)', () => {
     expect(one(': OPENROUTER PROCESSING\n\ndata: x\n\n')).toEqual([{ data: 'x' }])
   })
-  it('várias linhas data viram uma, unidas por \\n', () => {
+  it('joins multiple data lines with \\n', () => {
     expect(one('data: a\ndata: b\n\n')).toEqual([{ data: 'a\nb' }])
   })
-  it('CRLF e CR isolado como fim de linha', () => {
+  it('handles CRLF and lone CR line endings', () => {
     expect(one('data: a\r\n\r\ndata: b\r\rdata: c\n\n')).toEqual([
       { data: 'a' },
       { data: 'b' },
       { data: 'c' }
     ])
   })
-  it('event/id; só um espaço após ":" é removido; campo sem ":"', () => {
+  it('parses event/id, strips only one leading space after ":", and handles fields without ":"', () => {
     expect(one('event: e\nid: 7\ndata:  dois\ndata\n\n')).toEqual([
       { event: 'e', id: '7', data: ' dois\n' }
     ])
   })
-  it('bloco sem data não é despachado; bloco final sem linha em branco é descartado', () => {
+  it('skips blocks without data and discards trailing blocks without a blank line', () => {
     expect(one('event: x\n\ndata: fim')).toEqual([])
   })
-  it('UTF-8 multibyte cortado entre chunks', () => {
+  it('handles multibyte UTF-8 split across chunks', () => {
     const bytes = enc.encode('data: olá 日本\n\n')
     const chunks = [...bytes].map((b) => new Uint8Array([b]))
     expect(decodeAll(chunks)).toEqual([{ data: 'olá 日本' }])
   })
-  it('BOM inicial é ignorado', () => {
+  it('ignores leading UTF-8 BOM', () => {
     expect(one('﻿data: a\n\n')).toEqual([{ data: 'a' }])
   })
 
-  it('propriedade: qualquer fatiamento produz os mesmos eventos', () => {
+  it('property: arbitrary chunk boundaries produce identical events', () => {
     const line = fc.oneof(
       fc.string({ maxLength: 12 }).map((s) => `data: ${s.replace(/[\r\n]/g, '')}`),
       fc.constantFrom(': OPENROUTER PROCESSING', 'event: e', 'id: 1', 'data', 'data:x')

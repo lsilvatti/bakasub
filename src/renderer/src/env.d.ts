@@ -3,7 +3,7 @@ import type { BakaSubApi } from '@shared/ipc-contract'
 
 declare global {
   interface Window {
-    /** Única superfície exposta pelo preload (contextBridge). */
+    /** Sole API surface exposed by the preload script via contextBridge. */
     readonly api: BakaSubApi
   }
 }

@@ -73,7 +73,6 @@ export function ModelPicker({
   const [showAll, setShowAll] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [search, setSearch] = useState('')
-  // The input stays instant; the list is filtered once typing pauses.
   const query = useDebounced(search, 150)
   const set = (patch: Partial<ModelListOptions>): void => setOpts((o) => ({ ...o, ...patch }))
   const all = useMemo(() => models.data?.models ?? [], [models.data])

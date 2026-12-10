@@ -214,7 +214,6 @@ describe('GET /api/v1/* read-only dashboard API', () => {
       ]
     )
 
-    // 1) completed (30 hits, 10 misses => 40 lines, 0.012 USD)
     await jobRepo.insert({
       id: 'j1',
       kind: 'pipeline',
@@ -237,7 +236,6 @@ describe('GET /api/v1/* read-only dashboard API', () => {
       }
     })
 
-    // 2) completed-with-warnings (2 failedLines remain, lineRetry cost added)
     await jobRepo.insert({
       id: 'j2',
       kind: 'translate',
@@ -276,7 +274,7 @@ describe('GET /api/v1/* read-only dashboard API', () => {
       }
     })
 
-    // 3) completed with cache.skipped = true (should still count translatedLines, not dilute cacheHitRate)
+    // cache.skipped still counts translatedLines without diluting cacheHitRate
     await jobRepo.insert({
       id: 'j3',
       kind: 'translate',
@@ -299,7 +297,6 @@ describe('GET /api/v1/* read-only dashboard API', () => {
       }
     })
 
-    // 4) running job with partial progress
     await jobRepo.insert({
       id: 'j4',
       kind: 'pipeline',
@@ -314,7 +311,6 @@ describe('GET /api/v1/* read-only dashboard API', () => {
       }
     })
 
-    // 5..8) queued, awaiting-confirmation, failed, interrupted, cancelled
     await jobRepo.insert({
       id: 'j5',
       kind: 'extract',

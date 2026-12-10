@@ -325,24 +325,20 @@ describe('SeriesDetailPage', () => {
     const translateSelectedBtn = screen.getByRole('button', { name: /Translate selected/ })
     expect((translateSelectedBtn as HTMLButtonElement).disabled).toBe(true)
 
-    // Select entire Season 1
     await userEvent.click(season1Checkbox)
     expect(season1Checkbox.getAttribute('aria-checked')).toBe('true')
     expect(translateSelectedBtn.textContent).toContain('(2)')
     expect(screen.getByText(/episodes selected/)).toBeTruthy()
     expect((translateSelectedBtn as HTMLButtonElement).disabled).toBe(false)
 
-    // Deselect one episode → season checkbox becomes indeterminate (mixed)
     await userEvent.click(
       screen.getByRole('checkbox', { name: 'S01E01 The Platform Nine Express' })
     )
     expect(season1Checkbox.getAttribute('aria-checked')).toBe('mixed')
 
-    // Re-click season checkbox → selects all in Season 1 again
     await userEvent.click(season1Checkbox)
     expect(season1Checkbox.getAttribute('aria-checked')).toBe('true')
 
-    // Trigger batch entry
     await userEvent.click(translateSelectedBtn)
     expect(onWizardEntry).toHaveBeenCalledTimes(1)
     expect(onWizardEntry).toHaveBeenCalledWith({
@@ -378,7 +374,6 @@ describe('SeriesDetailPage', () => {
       ]
     })
 
-    // Clear selection
     await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
     expect((translateSelectedBtn as HTMLButtonElement).disabled).toBe(true)
   })
@@ -416,15 +411,13 @@ describe('SeriesDetailPage', () => {
     }) as HTMLButtonElement
     expect(missingCheckbox.disabled).toBe(true)
 
-    // Season "select all" only selects the existing episode (1 episode selected)
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select all episodes in Season 1' }))
     expect(screen.getByText(/episode selected/)).toBeTruthy()
     expect(missingCheckbox.getAttribute('aria-checked')).toBe('false')
 
-    // Missing episode has only 1 Translate button on the whole screen (for ep 201, not ep 202)
+    // Only the existing episode (ep 201) renders a Translate button
     expect(screen.getAllByRole('button', { name: 'Translate' })).toHaveLength(1)
 
-    // Subtitle chip inside the missing episode row is disabled
     const missingRow = missingCheckbox.closest('[data-episode-id="202"]') as HTMLElement
     const chip = within(missingRow).getByRole('button', { name: /en/ }) as HTMLButtonElement
     expect(chip.disabled).toBe(true)
@@ -488,11 +481,9 @@ describe('SeriesDetailPage', () => {
 
     await screen.findByText('Covered Episode')
 
-    // Active job badge + View in queue link on episode 101
     expect(screen.getByText('Translating · 64%')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'View in queue' })).toBeTruthy()
 
-    // Target non-forced tag uses primary highlight; forced tag uses warning style and says "forced"
     const row101 = document.querySelector('[data-episode-id="101"]') as HTMLElement
     const targetChip = within(row101).getByRole('button', { name: /pt-BR.*loose \.srt/ })
     expect(targetChip.className).toContain('bg-primary-soft')
@@ -501,7 +492,6 @@ describe('SeriesDetailPage', () => {
     const forcedChip = within(row102).getByRole('button', { name: /pt-BR.*embedded.*forced/ })
     expect(forcedChip.className).toContain('text-warning')
 
-    // Click loose tag → calls callback immediately
     await userEvent.click(targetChip)
     expect(onWizardEntry).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -510,7 +500,6 @@ describe('SeriesDetailPage', () => {
       })
     )
 
-    // Click embedded tag → enters probing state while Promise is pending
     const jaChip = within(row102).getByRole('button', { name: /ja.*embedded/ })
     await userEvent.click(jaChip)
     expect(await within(row102).findByText('Reading the video…')).toBeTruthy()

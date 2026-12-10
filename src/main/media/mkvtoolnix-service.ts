@@ -17,8 +17,8 @@ export interface ToolResolver {
 }
 
 /**
- * Teto do JSON de `mkvmerge -J`: MKVs com muitas faixas, capítulos e fontes anexadas
- * passam com folga de 1 MB.
+ * Max stdout buffer for `mkvmerge -J`: MKVs with many tracks, chapters, and embedded fonts
+ * easily exceed 1 MB.
  */
 export const PROBE_MAX_STDOUT_BYTES = 16 * 1024 * 1024
 
@@ -29,9 +29,9 @@ export interface ToolRunOptions {
 }
 
 /**
- * Fachada do mkvtoolnix: resolve o binário verificado (sidecar), roda via `ProcessRunner`
- * (abort -> SIGTERM/SIGKILL, sem timeout: arquivos grandes demoram) e interpreta `--gui-mode`
- * e os códigos de saída (1 = avisos, sucesso).
+ * Facade over mkvtoolnix: resolves verified sidecar binaries, runs via `ProcessRunner`
+ * (abort -> SIGTERM/SIGKILL, no timeout since large files take time), and parses `--gui-mode`
+ * output and exit codes (1 = warnings, still success).
  */
 export class MkvToolnix {
   constructor(

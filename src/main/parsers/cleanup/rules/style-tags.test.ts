@@ -3,7 +3,7 @@ import { vttFormat } from '../../vtt'
 import { cleanDocument } from '../clean-document'
 import { cleaned, cuesOf, TAGS } from '../test-support'
 
-describe('remover tags de estilo: SRT', () => {
+describe('remove style tags: SRT', () => {
   it.each([
     ['<i>Oi</i>', 'Oi'],
     ['<b><u><s>Oi</s></u></b>', 'Oi'],
@@ -37,14 +37,14 @@ describe('remover tags de estilo: SRT', () => {
   })
 
   it.each(['<i></i>', '<i> </i>', '{\\i1}{\\i0}', '{\\an8}<b></b>'])(
-    '%j não tem texto visível: a fala sai',
+    'drops %j when no visible text remains',
     (input) => {
       expect(cleaned('srt', input, TAGS)).toBeNull()
     }
   )
 })
 
-describe('remover tags de estilo: WebVTT', () => {
+describe('remove style tags: WebVTT', () => {
   it.each([
     ['<c.yellow.bg_blue>Oi</c>', 'Oi'],
     ['<i><b><u>Oi</u></b></i>', 'Oi'],
@@ -67,13 +67,13 @@ describe('remover tags de estilo: WebVTT', () => {
   })
 
   it.each(['<i></i>', '<i>&nbsp;</i>', '<ruby><rt>só leitura</rt></ruby>'])(
-    '%j não tem texto visível: a fala sai',
+    'drops %j when no visible text remains',
     (input) => {
       expect(cleaned('vtt', input, TAGS)).toBeNull()
     }
   )
 
-  it('mantém o falante de <v>, as configurações e o bloco STYLE', () => {
+  it('preserves <v> speaker, cue settings, and STYLE block', () => {
     const src =
       'WEBVTT\n\nSTYLE\n::cue(v) { color: red }\n\n00:01.000 --> 00:02.000 align:end\n<v Ana>Oi</v>\n'
     const { doc } = cleanDocument(vttFormat.parse(src), TAGS)

@@ -8,7 +8,7 @@ import type { SecretVault } from '../settings/secret-vault'
 import { defineOperation, type AnyOperation } from './operation'
 
 const apiKeyInput = z.object({
-  // Sem formato rígido (a OpenRouter pode mudar o prefixo); só limites e sem espaços/controles.
+  // No strict prefix check (OpenRouter may change prefixes); only length bounds and printable ASCII.
   apiKey: z
     .string()
     .trim()
@@ -20,9 +20,9 @@ const apiKeyInput = z.object({
 export function settingsOperations(deps: {
   vault: SecretVault
   preferences: PreferencesService
-  /** A cota free é da conta da key: trocar a key invalida o cache de `GET /key`. */
+  /** Free quota is tied to the API key's account; changing the key invalidates the `GET /key` cache. */
   freeQuota: Pick<FreeQuota, 'invalidate'>
-  /** Confere a key no OpenRouter antes de salvar (`LLM_AUTH`, `NETWORK`). */
+  /** Validates the key against OpenRouter before saving (`LLM_AUTH`, `NETWORK`). */
   validateApiKey: (key: string) => Promise<unknown>
 }): AnyOperation[] {
   const status = async (): Promise<ApiKeyStatus> => ({
@@ -36,7 +36,7 @@ export function settingsOperations(deps: {
     defineOperation('settings:set-api-key', {
       input: apiKeyInput,
       handle: async ({ apiKey }) => {
-        // Redige antes da chamada: um erro de rede pode ecoar a key no log.
+        // Register for redaction before the request in case a network error echoes the key in logs.
         redactor.add(apiKey)
         await deps.validateApiKey(apiKey)
         await deps.vault.set('openrouter.apiKey', apiKey)
@@ -69,7 +69,7 @@ export function settingsOperations(deps: {
     }),
     defineOperation('settings:get', { handle: () => deps.preferences.snapshot() }),
     defineOperation('settings:update', {
-      // Forma livre aqui: a validação por chave (e a recusa de chaves internas) é do PreferencesService.
+      // Unconstrained here: per-key validation (and rejection of internal keys) is handled by PreferencesService.
       input: z.record(z.string(), z.unknown()),
       handle: (patch) => deps.preferences.update(patch)
     }),

@@ -1,18 +1,16 @@
 import type { Node, SubtitleDocument } from '../core/types'
 
 export interface CleanupOptions {
-  /** Trechos para surdos: delimitados, rótulos de quem fala e, sem `keepLyrics`, letras. */
+  /** Hearing-impaired elements: delimited spans, speaker labels, and (unless `keepLyrics`) lyrics. */
   readonly hearingImpaired: boolean
-  /** Só tem efeito junto de `hearingImpaired`. */
+  /** Only effective when `hearingImpaired` is enabled. */
   readonly keepLyrics: boolean
   readonly removeTags: boolean
   readonly removeEmoji: boolean
 }
 
 export interface CleanupReport {
-  /** Falas que saíram do documento. */
   readonly removedCues: number
-  /** Falas que ficaram, com o texto alterado. */
   readonly changedCues: number
 }
 
@@ -21,33 +19,32 @@ export interface CleanupResult<F> {
   readonly report: CleanupReport
 }
 
-/** O que as regras descobriram sobre uma fala enquanto a limpavam. */
+/** Metadata collected by rules while cleaning a cue. */
 export interface CueFindings {
-  /** Rótulos de quem fala tirados de linhas que continuam na fala. */
+  /** Speaker labels stripped from lines that remain in the cue. */
   readonly speakers: string[]
-  /** Há mais alguém na cue além de quem foi rotulado: o rótulo não vale para ela toda. */
+  /** True when another speaker is present in the cue, so a stripped label does not apply to all of it. */
   severalPeople: boolean
 }
 
 /**
- * Uma limpeza sobre os nós de uma fala. Pode descartar ou trocar nós de texto e tags, mas nunca
- * remove quebras de linha: quem apara as linhas alteradas é o motor.
+ * A cleanup pass over a cue's nodes. May drop or replace text and tag nodes, but must never remove
+ * line breaks; the engine tidies modified lines.
  */
 export interface CleanupRule {
   /**
-   * `true` quando a regra tira conteúdo (emoji, trechos para surdos): a fala que sobrar sem letra
-   * nem dígito sai. Remover só formatação não apaga fala com texto visível.
+   * `true` when the rule strips content (emoji, hearing-impaired): a cue left without letters or
+   * digits is removed. Stripping formatting alone never drops a cue with visible text.
    */
   readonly removesContent: boolean
-  /** Texto que segura a fala mesmo sem letra nem dígito (as notas, com letras mantidas). */
+  /** Predicate that preserves a cue even without letters or digits (e.g. notes when keeping lyrics). */
   readonly spares?: (text: string) => boolean
-  /** Sem nada a remover, devolve a própria lista (o motor detecta mudança por referência). */
+  /** Must return the original array reference when unchanged (the engine detects changes by identity). */
   apply(nodes: readonly Node[], findings: CueFindings): readonly Node[]
 }
 
-/** O que a limpeza precisa saber de um formato. */
 export interface CleanupDialect {
   readonly tagRule: CleanupRule
-  /** Reinterpreta o texto depois de uma passada: o que sobrou pode formar tags ou timings. */
+  /** Re-parses cue nodes after a pass, since remaining text may form new tags or timing lines. */
   normalize(nodes: readonly Node[]): readonly Node[]
 }

@@ -4,7 +4,7 @@ import { withPathLock } from './path-lock'
 const tick = (): Promise<void> => new Promise<void>((r) => setTimeout(r, 5))
 
 describe('withPathLock', () => {
-  it('serializa o mesmo caminho', async () => {
+  it('serializes operations on the same path', async () => {
     const order: string[] = []
     let release!: () => void
     const hold = new Promise<void>((r) => (release = r))
@@ -21,7 +21,7 @@ describe('withPathLock', () => {
     expect(order).toEqual(['a:start', 'a:end', 'b'])
   })
 
-  it('caminhos equivalentes compartilham a chave', async () => {
+  it('shares the lock key for equivalent normalized paths', async () => {
     const order: string[] = []
     let release!: () => void
     const hold = new Promise<void>((r) => (release = r))
@@ -37,7 +37,7 @@ describe('withPathLock', () => {
     expect(order).toEqual(['a', 'b'])
   })
 
-  it('aborta na espera sem aguardar o detentor, sem rodar fn e sem quebrar a fila', async () => {
+  it('aborts while waiting without waiting for the holder, running fn, or breaking the queue', async () => {
     const order: string[] = []
     let release!: () => void
     const hold = new Promise<void>((r) => (release = r))
@@ -57,7 +57,7 @@ describe('withPathLock', () => {
     expect(order).toEqual(['a', 'c'])
   })
 
-  it('signal já abortado rejeita sem rodar fn', async () => {
+  it('rejects immediately without running fn when signal is already aborted', async () => {
     const ac = new AbortController()
     ac.abort()
     let ran = false
@@ -67,7 +67,7 @@ describe('withPathLock', () => {
     expect(ran).toBe(false)
   })
 
-  it('libera o lock quando fn falha', async () => {
+  it('releases the lock when fn throws', async () => {
     await expect(
       withPathLock('/x/c.mkv', async () => {
         throw new Error('boom')

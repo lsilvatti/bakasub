@@ -42,7 +42,7 @@ const ADVANCED_KEYS: (keyof PublicSettings)[] = [
 ]
 const TIERS: readonly FreeTierSetting[] = ['auto', 'under-10', 'over-10']
 
-/** Faixa recomendada de uma setting de concorrência, com a consequência de cada lado. */
+/** Builds the recommended range and low/high warnings for a concurrency setting. */
 function useRecommended(): (
   key: keyof typeof CONCURRENCY_RECOMMENDED,
   low: string,
@@ -172,7 +172,7 @@ function PaidSettings(): React.JSX.Element {
   const [perJob] = useSetting('llm.concurrency.perJob')
   const [paidRpm, setPaidRpm] = useSetting('llm.rateLimit.paidRpm')
   const [paid, setPaid] = useSetting('llm.concurrency.paidMaxInFlight')
-  // Jobs rodando juntos × lanes de cada um: acima do teto, lanes ficam esperando vaga.
+  // Concurrent jobs × lanes per job: above the cap, lanes wait for a slot.
   const wanted = jobs !== undefined && perJob !== undefined ? jobs * perJob : null
   const starved = wanted !== null && paid !== undefined && jobs! > 1 && wanted > paid
 

@@ -17,12 +17,12 @@ beforeAll(() => {
 })
 
 describe('scanFolder', () => {
-  it('não recursivo: só a raiz, ordem natural, extensões filtradas', async () => {
+  it('scans root only in natural order with extension filtering when non-recursive', async () => {
     const r = await scanFolder(root, { recursive: false, extensions: ['.mkv'] })
     expect(r.files.map((f) => f.relPath)).toEqual(['ep2.mkv', 'ep10.mkv'])
     expect(r.truncated).toBe(false)
   })
-  it('recursivo: subpastas com relDir; ignora ocultas e symlinks de diretório', async () => {
+  it('scans subfolders with relDir while ignoring hidden directories and directory symlinks', async () => {
     const r = await scanFolder(root, { recursive: true, extensions: ['.mkv'] })
     expect(r.files.map((f) => f.relPath)).toEqual([
       'ep2.mkv',
@@ -32,14 +32,14 @@ describe('scanFolder', () => {
     ])
     expect(r.files[3].relDir).toBe(join('S02', 'extras'))
   })
-  it('limites de arquivos e profundidade', async () => {
+  it('enforces maxFiles and maxDepth limits', async () => {
     expect(
       (await scanFolder(root, { recursive: true, extensions: ['.mkv'], maxFiles: 2 })).truncated
     ).toBe(true)
     const shallow = await scanFolder(root, { recursive: true, extensions: ['.mkv'], maxDepth: 1 })
     expect(shallow.files.map((f) => f.relPath)).not.toContain(join('S02', 'extras', 'op.mkv'))
   })
-  it('raiz inválida => INVALID_PATH', async () => {
+  it('rejects invalid root paths with INVALID_PATH', async () => {
     await expect(
       scanFolder('rel', { recursive: false, extensions: ['.mkv'] })
     ).rejects.toMatchObject({
@@ -52,7 +52,7 @@ describe('scanFolder', () => {
 })
 
 describe('collectFiles', () => {
-  it('valida cada caminho; inválidos voltam com o motivo', async () => {
+  it('validates each path and reports rejection reasons for invalid ones', async () => {
     const r = await collectFiles(
       [join(root, 'ep2.mkv'), join(root, 'notes.txt'), '/nao/existe.mkv'],
       ['.mkv']

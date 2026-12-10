@@ -1,6 +1,6 @@
 import type { LineBreakNode, Node, TagKind, TagNode, TextNode } from './types'
 
-/** `raw` só para formatos que escapam texto (VTT): marca o nó como original, mesmo se igual. */
+/** `raw` is only for formats that escape text (VTT): marks the node as original even if unchanged. */
 export const text = (value: string, raw?: string): TextNode =>
   raw === undefined ? { type: 'text', value } : { type: 'text', value, raw }
 export const br = (raw = '\n'): LineBreakNode => ({ type: 'br', raw })
@@ -11,12 +11,12 @@ export const tag = (raw: string, name: string, kind: TagKind): TagNode => ({
   kind
 })
 
-/** Texto cru que o nó ocupa no arquivo. */
+/** Raw text this node occupies in the source file. */
 export function nodeRaw(node: Node): string {
   return node.type === 'text' ? (node.raw ?? node.value) : node.raw
 }
 
-/** `escapeText` só se aplica a TextNodes sem `raw` (criados pela tradução ou pelo reparo). */
+/** `escapeText` only applies to TextNodes without `raw` (created by translation or repair). */
 export function nodesRaw(nodes: readonly Node[], escapeText?: (value: string) => string): string {
   let out = ''
   for (const n of nodes)

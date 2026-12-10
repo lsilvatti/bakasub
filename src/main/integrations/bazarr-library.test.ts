@@ -143,14 +143,12 @@ describe('BazarrLibraryIndex', () => {
       ]
     })
 
-    // First call populates cache (1 GET each).
     expect(await index.resolvePaths(['/media/tv/Existing Show/ep01.pt-BR.srt'], config)).toEqual([
       { kind: 'series', id: 10 }
     ])
     expect(listSeries).toHaveBeenCalledTimes(1)
     expect(listMovies).toHaveBeenCalledTimes(1)
 
-    // Second call hits warm cache (0 extra GETs).
     expect(
       await index.resolvePaths(['/media/movies/Existing Movie/Existing Movie.pt-BR.srt'], config)
     ).toEqual([{ kind: 'movie', id: 20 }])
@@ -158,7 +156,6 @@ describe('BazarrLibraryIndex', () => {
     expect(listMovies).toHaveBeenCalledTimes(1)
 
     clock += BAZARR_MISS_RELOAD_COOLDOWN_MS
-    // Cache miss triggers ONE reload and resolves newly added series.
     seriesList = [...seriesList, { sonarrSeriesId: 11, path: '/tv/New Show', profileId: null }]
     expect(
       await index.resolvePaths(
@@ -169,11 +166,9 @@ describe('BazarrLibraryIndex', () => {
     expect(listSeries).toHaveBeenCalledTimes(2)
     expect(listMovies).toHaveBeenCalledTimes(2)
 
-    // Still outside, within cooldown -> no refetch.
     expect(await index.resolvePaths(['/downloads/unrelated/video.pt-BR.srt'], config)).toEqual([])
     expect(listSeries).toHaveBeenCalledTimes(2)
 
-    // After cooldown -> exactly one reload, returns [], no loop.
     clock += BAZARR_MISS_RELOAD_COOLDOWN_MS
     expect(await index.resolvePaths(['/downloads/unrelated/video.pt-BR.srt'], config)).toEqual([])
     expect(listSeries).toHaveBeenCalledTimes(3)
@@ -227,15 +222,12 @@ describe('BazarrLibraryIndex', () => {
     await index.resolvePaths(['/tv/Show/ep01.srt'], makeConfig({ url: 'http://a:6767' }))
     expect(listSeries).toHaveBeenCalledTimes(1)
 
-    // Same URL hits cache.
     await index.resolvePaths(['/tv/Show/ep02.srt'], makeConfig({ url: 'http://a:6767' }))
     expect(listSeries).toHaveBeenCalledTimes(1)
 
-    // Different URL invalidates cache and reloads.
     await index.resolvePaths(['/tv/Show/ep02.srt'], makeConfig({ url: 'http://b:6767' }))
     expect(listSeries).toHaveBeenCalledTimes(2)
 
-    // Disabled config clears cache and makes zero calls.
     expect(await index.resolvePaths(['/tv/Show/ep02.srt'], makeConfig({ enabled: false }))).toEqual(
       []
     )
@@ -325,7 +317,6 @@ describe('BazarrLibraryIndex.rules', () => {
     expect(rules.ruleFor('/media/tv/Outra Serie/S01E01.mkv')).toBeNull()
     expect(rules.ruleFor('/elsewhere/file.mkv')).toBeNull()
 
-    // 1 GET per endpoint for the whole list, none per ruleFor call.
     for (const fn of Object.values(client)) expect(fn).toHaveBeenCalledTimes(1)
     expect(await index.rules(config)).toBe(rules)
     expect(client.listSeries).toHaveBeenCalledTimes(1)

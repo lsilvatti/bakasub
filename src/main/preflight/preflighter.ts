@@ -32,30 +32,30 @@ export interface PreflightInput {
   readonly targetLang: string
   readonly sourceLang?: string
   readonly media?: string
-  /** Obra na chave do Job Memory (`mediaScope`); ausente = `''`. Igual no preflight e no job. */
+  /** Media identifier for the Job Memory key (`mediaScope`); defaults to `''`. Must match the job. */
   readonly mediaScope?: string
-  /** `skip`: estimativa sem desconto de hits (o job vai ignorar o cache). Padrão `use`. */
+  /** `skip` excludes cache hits from the estimate (the job will bypass cache). Defaults to `use`. */
   readonly memory?: JobMemoryMode
-  /** Tradução parcial (nova tentativa de algumas falas): a estimativa conta só elas. */
+  /** Partial translation (retrying selected cues): restricts the estimate to those cues. */
   readonly scope?: LookupScope
 }
 
-/** Reparos e rodadas extras: requisições além de uma por chunk. */
+/** Multiplier accounting for extra repair and retry requests beyond one per chunk. */
 const REQUEST_MARGIN = 1.25
 
 export interface PreflightOutput {
   readonly estimate: Omit<PreflightEstimate, 'decision'>
   readonly coverage: CoverageReport
-  /** 3 a 4 falas entre as que vão à IA; vazio quando nada vai. */
+  /** Sample cues to be sent to the LLM; empty when nothing is sent. */
   readonly sample?: PreflightSampleLine[]
   /**
-   * As falas que vão à IA (representantes sem cache, em ordem): context hash e tokens do texto
-   * de origem. O total do lote conta uma vez as que se repetem entre arquivos (`batch-preflight.ts`).
+   * Uncached representative cues sent to the LLM, in order (context hash and source token count).
+   * Batch totals deduplicate hashes across files (`batch-preflight.ts`).
    */
   readonly misses: readonly { readonly hash: string; readonly tokens: number }[]
 }
 
-/** Liga catálogo (preço e capacidades), Job Memory em `peek` e o estimador. Sem rede de LLM. */
+/** Combines the model catalog, read-only Job Memory lookup (`peek`), and cost estimator without calling the LLM. */
 export class Preflighter {
   constructor(
     private readonly deps: {
@@ -64,9 +64,9 @@ export class Preflighter {
         get(options?: { signal?: AbortSignal }): Promise<CatalogSnapshot>
       }
       memory: JobMemoryService
-      /** Cota diária de modelos free. Sem ela, o preflight não fala de cota. */
+      /** Daily quota provider for free models; omitted quota skips free-tier checks. */
       freeQuota?: { status(signal?: AbortSignal): Promise<FreeQuotaStatus> }
-      /** `llm.concurrency.perJob` (o corte em lanes muda os chunks). Padrão 1. */
+      /** `llm.concurrency.perJob` (lane splitting affects chunking). Defaults to 1. */
       lanes?: () => Promise<number>
     }
   ) {}
@@ -80,7 +80,7 @@ export class Preflighter {
       )
     const snapshot = await this.deps.models.get({ signal })
     const glossary = parseGlossary(input.preset.glossary).entries
-    // Mesma chave do `translateDocument`, para a taxa de acerto bater com a execução real.
+    // Must match `translateDocument`'s context key so cache hit rates align with execution.
     const ctx = JobMemoryService.context({
       targetLang: input.targetLang,
       model: model.id,
@@ -113,8 +113,8 @@ export class Preflighter {
         : null
     const requests = Math.ceil(estimate.lines.chunks * REQUEST_MARGIN)
     const coverage = analyzeCoverage(input.doc)
-    // A estimativa leva a conta inteira das falas: lote e resultado não têm a cobertura. Numa
-    // tradução parcial, as falas da conta são só as do escopo.
+    // Carry full line counts on the estimate since batch/result views omit coverage.
+    // Partial translations count only scoped cues.
     const { skipped, untranslated } = input.scope
       ? { skipped: 0, untranslated: 0 }
       : coverage.totals
@@ -135,7 +135,6 @@ export class Preflighter {
           }
         : withMemory,
       coverage,
-      // As falas enviadas à IA: os representantes sem cache (já restritos ao escopo, se houver).
       sample: pickSample(
         input.doc,
         lookup.misses.map((m) => m.cueId)

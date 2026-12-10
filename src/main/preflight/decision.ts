@@ -8,28 +8,28 @@ export interface DecisionInput {
   readonly estimate: Pick<PreflightEstimate, 'cost' | 'freeQuota'>
   /** `preflight.autoConfirmBelowUsd`. */
   readonly threshold: number
-  /** Nova tentativa de algumas falas: o custo sempre aparece antes (ver `jobs:retry-lines`). */
+  /** Retry of specific lines: cost is always shown first (see `jobs:retry-lines`). */
   readonly retry?: boolean
-  /** Refeito pela revisão (troca de cache ou de modelo): volta a parar. */
+  /** Recomputed from the review screen (cache or model change): must pause again. */
   readonly reviewing?: boolean
-  /** Estimativa já aceita antes (retry do que não terminou): não pergunta de novo. */
+  /** Estimate already accepted earlier (resuming an unfinished job): do not prompt again. */
   readonly preconfirmed?: boolean
 }
 
 /**
- * Se o job para na revisão de custo antes de traduzir. Uma regra só para o job (`preflight.step`)
- * e para o rótulo do botão do assistente (`StartPreview`), que precisa dizer o que vai acontecer.
+ * Determines whether the job pauses for cost review before translating. Shared by both the job
+ * runner (`preflight.step`) and the wizard's action label (`StartPreview`).
  */
 export function preflightDecision(i: DecisionInput): PreflightDecision {
   const { spec } = i
   if (spec.kind !== 'translate' && spec.kind !== 'pipeline') return 'auto-confirmed'
   const confirm = spec.confirmBeforeTranslate || !!i.retry
-  // Arquivo de um lote: o limite vale para o total, que o lote decide quando todos estiverem prontos.
+  // Batch file: the threshold applies to the batch total once all files are estimated.
   const deferred = spec.deferConfirmToBatch === true
   const cost = i.estimate.cost
-  // Limite 0 (padrão): só custo zero (tudo em cache, ou modelo free) segue sozinho.
+  // Threshold 0 (default): only zero cost (fully cached or free model) proceeds automatically.
   const cheap = cost !== null && (cost.high < i.threshold || cost.high === 0)
-  // Cota free insuficiente: custo zero não pode confirmar sozinho (o usuário precisa ver o aviso).
+  // Insufficient free quota: zero cost cannot auto-confirm (user must see the warning).
   const shortQuota = i.estimate.freeQuota?.enough === false
   if (!confirm || (cheap && !deferred && !shortQuota && !i.reviewing)) return 'auto-confirmed'
   return i.preconfirmed && !shortQuota ? 'confirmed' : 'needs-confirmation'

@@ -4,22 +4,22 @@ import { parseTimingLine, type ParsedTiming } from './timing-line'
 
 export interface ScannedCue {
   kind: 'cue'
-  /** Offset inicial do bloco (linha de índice, ou de timing se não houver índice). */
+  /** Starting offset of the block (index line, or timing line if no index). */
   start: number
-  /** Offset final do bloco (fim do conteúdo da última linha; sem o EOL dela). */
+  /** Ending offset of the block (end of the last line's content, excluding its EOL). */
   end: number
   line: number
   endLine: number
   index: { raw: string; eol: string } | null
   timing: { raw: string; parsed: ParsedTiming }
-  /** EOL entre a linha de timing e o texto ('' quando o cue não tem texto). */
+  /** EOL between the timing line and text ('' when the cue has no text). */
   timingEol: string
   /**
-   * Sem índice e colado a uma linha só de dígitos que ficou como texto do cue anterior
-   * (o número não era `índice anterior + 1`): a ambiguidade é relatada, nunca resolvida em silêncio.
+   * Indexless cue glued to a digit-only line kept as the previous cue's text (the number was not
+   * `previous index + 1`): ambiguity is reported, never silently resolved.
    */
   ambiguousIndex?: { line: number; value: string }
-  /** Região do texto: input.slice(textStart, end). Vazia quando o cue não tem texto. */
+  /** Text slice: `input.slice(textStart, end)`. Empty when the cue has no text. */
   textStart: number
 }
 
@@ -38,15 +38,15 @@ const BLANK = /^\s*$/
 const INDEX = /^\s*\d+\s*$/
 
 /**
- * Divide o arquivo em cues e blocos não parseados, ancorando nas linhas de timing ("-->").
+ * Splits the file into cues and unparsed blocks, anchored on timing lines ("-->").
  *
- * Um cue começa numa linha de timing válida (precedida, se existir, por uma linha só com dígitos
- * que vira o índice). O texto vai até: linha em branco, outra linha de timing, ou índice+timing
- * colados. No caso colado (sem linha em branco), uma linha só de dígitos antes de um timing só é
- * índice se for o índice do cue anterior + 1; senão é texto do cue anterior. Linhas não-vazias fora de qualquer cue formam blocos `unparsed`.
+ * A cue starts at a valid timing line (preceded, if present, by a digit-only index line). Its text
+ * runs until a blank line, another timing line, or a glued index+timing pair. When glued (no blank
+ * line), a digit-only line before a timing only counts as an index if it equals `previous index + 1`;
+ * otherwise it stays as the previous cue's text. Non-empty lines outside cues become `unparsed` blocks.
  *
- * Os offsets garantem o round-trip: o texto entre itens (EOL + linhas em branco) é recuperado
- * por quem consome via `input.slice(prevEnd, item.start)`.
+ * Offsets guarantee lossless round-tripping: gaps between items (EOL + blank lines) are recovered
+ * via `input.slice(prevEnd, item.start)`.
  */
 export function scanBlocks(input: string): ScannedItem[] {
   const lines = splitLines(input)
@@ -54,7 +54,7 @@ export function scanBlocks(input: string): ScannedItem[] {
 
   const isTiming = (i: number): boolean =>
     i < lines.length && parseTimingLine(lines[i].text) !== null
-  /** Início de cue em `i`: timing direto, ou índice imediatamente seguido de timing. */
+  /** Cue start at `i`: a timing line, or an index line immediately followed by a timing line. */
   const startsCue = (i: number): boolean =>
     isTiming(i) || (i + 1 < lines.length && INDEX.test(lines[i].text) && isTiming(i + 1))
 
@@ -71,7 +71,7 @@ export function scanBlocks(input: string): ScannedItem[] {
       const timingLine = lines[t]
       const parsed = parseTimingLine(timingLine.text)!
 
-      // Índice esperado para um próximo cue colado; sem índice no cue atual, qualquer um serve.
+      // Expected index for a glued next cue; if the current cue has no index, any number matches.
       const expected = indexLine ? Number(indexLine.text.trim()) + 1 : null
       const startsGluedCue = (k: number): boolean =>
         isTiming(k) ||
@@ -104,7 +104,7 @@ export function scanBlocks(input: string): ScannedItem[] {
       continue
     }
 
-    // Execução de linhas não-vazias que não pertencem a nenhum cue.
+    // Run of non-empty lines belonging to no cue.
     let j = i
     while (j < lines.length && !BLANK.test(lines[j].text) && !startsCue(j)) j++
     const run = lines.slice(i, j)

@@ -24,15 +24,15 @@ export interface SidecarModuleOptions {
   log: Log
   platform?: string
   arch?: string
-  /** `system` = só as ferramentas instaladas, sem download (servidor). Padrão `managed`. */
+  /** `system` uses only pre-installed tools without downloading (server mode). Defaults to `managed`. */
   mode?: SidecarMode
-  /** Dev `--no-sidecar`: ignora as ferramentas do sistema, para testar o download. */
+  /** Dev flag (`--no-sidecar`): ignores system tools to test managed downloads. */
   ignoreSystemTools?: boolean
-  /** Ambiente em que as ferramentas do sistema são procuradas (`PATH`). */
+  /** Environment used to locate system tools (`PATH`). */
   env?: NodeJS.ProcessEnv
 }
 
-/** Composition root do módulo de sidecars — livre de `electron`, portanto testável em Node puro. */
+/** Composition root for the sidecars module; decoupled from `electron` for pure Node testing. */
 export function createSidecarModule(o: SidecarModuleOptions): {
   manager: VideoToolManager
   runner: ProcessRunner

@@ -1,21 +1,21 @@
 import type { Timecode } from '../core/types'
 
 const TIME = /^(\d+):(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?$/
-/** Forma que o Aegisub escreve: `H:MM:SS.cc`. */
+/** Canonical Aegisub format: `H:MM:SS.cc`. */
 const CANONICAL = /^\d+:\d{2}:\d{2}\.\d{2}$/
 
 export interface ParsedAssTime {
   readonly timecode: Timecode
-  /** `false` quando o valor é legível mas foge de `H:MM:SS.cc` (relato, sem normalização). */
+  /** `false` when parseable but non-canonical (reported as diagnostic without normalizing). */
   readonly canonical: boolean
 }
 
-/** Fração: 1 dígito = décimos, 2 = centésimos (padrão), 3 = milissegundos. */
+/** Fractional digits: 1 = tenths, 2 = centiseconds (standard), 3 = milliseconds. */
 function fractionMs(frac: string | undefined): number {
   return frac ? Number(frac.padEnd(3, '0')) : 0
 }
 
-/** `null` quando o campo não é um tempo legível. O `raw` guarda o campo como escrito. */
+/** Returns `null` if unparseable; `raw` preserves the original field text verbatim. */
 export function parseAssTime(field: string): ParsedAssTime | null {
   const trimmed = field.trim()
   const m = TIME.exec(trimmed)
@@ -27,7 +27,7 @@ export function parseAssTime(field: string): ParsedAssTime | null {
   }
 }
 
-/** `H:MM:SS.cc`, truncando para centésimos. */
+/** Formats milliseconds as `H:MM:SS.cc`, truncating to centiseconds. */
 export function formatAssTime(ms: number): string {
   const cs = Math.floor(Math.max(0, ms) / 10)
   const h = Math.floor(cs / 360000)

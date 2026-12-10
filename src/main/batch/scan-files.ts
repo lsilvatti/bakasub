@@ -4,21 +4,21 @@ import { AppError } from '../errors'
 import { MAX_SUBTITLE_BYTES, SUBTITLE_EXTENSIONS, validateInputFile } from '../media/path-guard'
 
 export interface ScannedFile {
-  /** Caminho real (symlinks resolvidos). */
+  /** Resolved real path (symlinks followed). */
   readonly path: string
   readonly size: number
-  /** Relativo à raiz do batch (pasta) ou só o nome (arquivos avulsos). */
+  /** Path relative to the batch root folder, or basename for standalone files. */
   readonly relPath: string
-  /** Diretório relativo, base do espelhamento de pastas ('' na raiz). */
+  /** Relative directory used for folder mirroring ('' at root). */
   readonly relDir: string
 }
 
 export interface ScanOptions {
   readonly recursive: boolean
   readonly extensions: readonly string[]
-  /** Padrão 2000. */
+  /** Defaults to 2000. */
   readonly maxFiles?: number
-  /** Padrão 10. */
+  /** Defaults to 10. */
   readonly maxDepth?: number
 }
 
@@ -31,9 +31,9 @@ function limitFor(path: string): number | undefined {
 }
 
 /**
- * Enumera uma pasta escolhida no diálogo do Main. Ignora entradas ocultas e não segue symlinks
- * de diretório (sem ciclos); cada arquivo passa pelo mesmo validador dos jobs. Ordem natural
- * (`ep2` antes de `ep10`), arquivos da pasta antes das subpastas.
+ * Enumerates a folder selected in the Main dialog. Skips hidden entries and does not follow
+ * directory symlinks (prevents cycles); each file passes through the standard job validator.
+ * Uses natural sort (`ep2` before `ep10`), listing a directory's files before its subfolders.
  */
 export async function scanFolder(
   root: string,
@@ -82,7 +82,7 @@ export async function scanFolder(
   return { root: realRoot, files, truncated }
 }
 
-/** Arquivos avulsos (diálogo múltiplo ou drag & drop): valida um por um. */
+/** Validates standalone file selections (multi-file dialog or drag & drop) one by one. */
 export async function collectFiles(
   paths: readonly string[],
   extensions: readonly string[]

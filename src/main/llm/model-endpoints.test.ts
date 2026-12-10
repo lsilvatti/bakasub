@@ -108,7 +108,7 @@ describe('ModelEndpoints', () => {
     const listEndpoints = vi.fn(() => new Promise<unknown[]>((r) => release.push(r)))
     const e = new ModelEndpoints({ listEndpoints })
     const calls = [e.routing(model()), e.routing(model()), e.routing(model())]
-    // `structuredOutputs` muda o piso: outra chave, outra requisição.
+    // `structuredOutputs` changes the floor price, so it uses a distinct cache key and request.
     const other = e.routing(model({ structuredOutputs: false }))
     await vi.waitFor(() => expect(release).toHaveLength(2))
     release[0]([ep('fp8', '0.00000007', '0.00000014')])
@@ -133,7 +133,7 @@ describe('ModelEndpoints', () => {
     ])
     expect(listEndpoints).toHaveBeenCalledOnce()
     expect(onError).toHaveBeenCalledOnce()
-    // Terminada (com falha), a próxima chamada tenta de novo.
+    // Once the failed flight settles, the next call retries.
     await e.routing(model())
     expect(listEndpoints).toHaveBeenCalledTimes(2)
   })

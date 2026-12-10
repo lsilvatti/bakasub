@@ -28,12 +28,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Última release estável
+      - name: Resolve latest stable release
         id: meta
         shell: bash
         run: |
           TAG="$(git tag --list 'v*' --sort=-v:refname | grep -v -- '-' | head -n1)"
-          test -n "$TAG" || { echo "::error::Nenhuma tag de release estável"; exit 1; }
+          test -n "$TAG" || { echo "::error::No stable release tag found"; exit 1; }
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
           # main's smoke test, kept before checking out the tag (older tags do not have it).
@@ -43,10 +43,10 @@ jobs:
         with:
           ref: ${{ steps.meta.outputs.tag }}
 
-      - name: Configurar Docker Buildx
+      - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build sem cache para smoke test
+      - name: Build without cache for smoke test
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -56,11 +56,11 @@ jobs:
           no-cache: true
           tags: bakasub-smoke:${{ steps.meta.outputs.version }}
 
-      - name: Smoke test Docker
+      - name: Docker smoke test
         shell: bash
         run: '"$RUNNER_TEMP/docker-smoke.sh" "bakasub-smoke:${{ steps.meta.outputs.version }}" "${{ steps.meta.outputs.version }}"'
 
-      - name: Login no GHCR
+      - name: Log in to GHCR
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -68,7 +68,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # Same layers as the smoke-tested build (local builder cache), now pushed.
-      - name: Push da imagem para o GHCR
+      - name: Push image to GHCR
         uses: docker/build-push-action@v6
         with:
           context: .

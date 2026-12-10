@@ -17,8 +17,8 @@ import { JobRunner } from './job-runner'
 import type { StepDeps, SubtitleTranslator } from './step-context'
 
 /**
- * Nova tentativa só das falas que ficaram no original, de ponta a ponta: Job Manager e runner
- * reais, banco e Job Memory reais, preflight e `translateDocument` reais; só o OpenRouter é falso.
+ * End-to-end retry of lines left untranslated: real JobManager, runner, DB, Job Memory, preflight,
+ * and `translateDocument`; only OpenRouter is mocked.
  */
 
 const model = (id: string): ModelInfo => ({
@@ -33,7 +33,7 @@ const model = (id: string): ModelInfo => ({
 })
 const MODELS = [model('a/b'), model('c/d')]
 
-/** Dez falas (a regra de falhas aceita uma). A 3 tem tag: um modelo que a perde é recusado. */
+/** Ten lines (the failure threshold allows one). Line 3 has a tag: a model that drops it is rejected. */
 const LINES = [
   'Good morning.',
   'Where is everyone?',
@@ -51,7 +51,7 @@ const SRT = LINES.map((l, i) => {
   return `${i + 1}\n00:00:${s},000 --> 00:00:${s},800\n${l}\n`
 }).join('\n')
 
-/** Ids pedidos em `<target>` (tradução) ou em `<source>` (reparo). */
+/** IDs requested in `<target>` (translation) or `<source>` (repair). */
 function targets(req: ChatRequest): Map<number, string> {
   const user = req.messages.find((m) => m.role === 'user')!.content
   const target = user.slice(user.indexOf('<target>'))
@@ -69,11 +69,11 @@ let source: string
 let memory: JobMemoryService
 let manager: JobManager
 let events: JobProgressEvent[]
-/** Pedidos ao LLM, na ordem, com o modelo. */
+/** LLM requests in order, with their model. */
 let calls: { model: string; ids: number[] }[]
-/** O modelo perde a tag da fala 3 (falha de validação). */
+/** Model drops the tag on line 3 (triggers validation failure). */
 let breakLine3: boolean
-/** Uma chamada fica presa até o abort (cancelamento/encerramento no meio). */
+/** Hangs a call until aborted (simulates mid-flight cancellation/shutdown). */
 let hang: boolean
 let ids: number
 
@@ -148,7 +148,7 @@ const request = (): JobCreateRequest => ({
   confirmBeforeTranslate: false
 })
 
-/** Traduz o arquivo com a fala 3 recusada: o ponto de partida de todos os casos. */
+/** Translates the file with line 3 rejected: starting point for all cases. */
 async function translatedWithOneFailure(): Promise<{ job: Job; output: string; before: string }> {
   breakLine3 = true
   const created = await manager.create(request())
@@ -180,14 +180,14 @@ afterEach(async () => {
 })
 
 describe('jobs:retry-lines', () => {
-  it('estima e envia só as falas que falharam; o resto do arquivo não muda', async () => {
+  it('estimates and sends only failed lines while leaving the rest of the file unchanged', async () => {
     const { job, output, before } = await translatedWithOneFailure()
     expect(job.result!.failedLines!.map((f) => f.cueId)).toEqual([3])
     expect(before).toContain('Say <i>hello</i> to them.')
 
     await manager.retryLines(job.id)
     await status(job.id, 'awaiting-confirmation')
-    // O custo aparece antes: a estimativa conta só a fala que falhou.
+    // Cost is shown beforehand: the estimate counts only the failed line.
     const review = await manager.preflight(job.id)
     expect(review!.estimate).toMatchObject({
       lineRetry: true,
@@ -198,7 +198,6 @@ describe('jobs:retry-lines', () => {
 
     await manager.confirm(job.id)
     await status(job.id, 'completed')
-    // Só a fala 3 foi pedida como alvo.
     expect(calls.flatMap((c) => c.ids)).toEqual([3])
 
     const after = readFileSync(output, 'utf8')
@@ -211,14 +210,14 @@ describe('jobs:retry-lines', () => {
       outputs: [output],
       failedLines: [],
       lineRetry: { lines: 1, translated: 1, usage: { requests: 1 } },
-      // Custo e conta da tradução do arquivo continuam os de antes.
+      // Cost and counts from the original file translation remain unchanged.
       usage: job.result!.usage,
       cache: job.result!.cache,
       preflight: job.result!.preflight
     })
   })
 
-  it('a fala traduzida entra no Job Memory: traduzir o arquivo de novo não chama o LLM', async () => {
+  it('stores retried line in Job Memory so retranslating the file hits cache without calling the LLM', async () => {
     const { job } = await translatedWithOneFailure()
     await manager.retryLines(job.id)
     await status(job.id, 'awaiting-confirmation')
@@ -232,7 +231,7 @@ describe('jobs:retry-lines', () => {
     expect((await manager.get(again.id)).result!.cache).toMatchObject({ hits: 10, misses: 0 })
   })
 
-  it('troca de modelo: a estimativa e a tradução usam o modelo escolhido', async () => {
+  it('uses the chosen model override for both preflight estimate and translation', async () => {
     const { job } = await translatedWithOneFailure()
     await manager.retryLines(job.id, 'c/d')
     await status(job.id, 'awaiting-confirmation')
@@ -243,7 +242,7 @@ describe('jobs:retry-lines', () => {
     expect((await manager.get(job.id)).translation?.model).toBe('c/d')
   })
 
-  it('cancelar na confirmação devolve o job ao resultado de antes, sem tocar no arquivo', async () => {
+  it('cancelling during confirmation restores the previous result without modifying the file', async () => {
     const { job, output, before } = await translatedWithOneFailure()
     await manager.retryLines(job.id)
     await status(job.id, 'awaiting-confirmation')
@@ -253,7 +252,7 @@ describe('jobs:retry-lines', () => {
     expect(readFileSync(output, 'utf8')).toBe(before)
     expect(calls).toEqual([])
 
-    // E dá para tentar de novo depois.
+    // Retrying again afterwards still works.
     await manager.retryLines(job.id)
     await status(job.id, 'awaiting-confirmation')
     await manager.confirm(job.id)
@@ -261,7 +260,7 @@ describe('jobs:retry-lines', () => {
     expect(readFileSync(output, 'utf8')).toContain('PT Say <i>hello</i> to them.')
   })
 
-  it('cancelar no meio da tradução: arquivo intacto, resultado de antes', async () => {
+  it('cancelling mid-translation leaves the file intact and restores the previous result', async () => {
     const { job, output, before } = await translatedWithOneFailure()
     await manager.retryLines(job.id)
     await status(job.id, 'awaiting-confirmation')
@@ -275,7 +274,7 @@ describe('jobs:retry-lines', () => {
     expect(readFileSync(output, 'utf8')).toBe(before)
   })
 
-  it('encerrar o app no meio: interrompido, arquivo intacto; o retry termina a tentativa', async () => {
+  it('shutting down mid-flight marks job interrupted with file intact and allows retry to finish', async () => {
     const { job, output, before } = await translatedWithOneFailure()
     await manager.retryLines(job.id)
     await status(job.id, 'awaiting-confirmation')
@@ -290,7 +289,7 @@ describe('jobs:retry-lines', () => {
     await manager.init()
     const stopped = await manager.get(job.id)
     expect(stopped.status).toBe('interrupted')
-    // O resultado de antes continua mostrando as saídas.
+    // Previous result still lists the outputs.
     expect(stopped.result!.outputs).toEqual(job.result!.outputs)
     expect(readFileSync(output, 'utf8')).toBe(before)
 
@@ -302,7 +301,7 @@ describe('jobs:retry-lines', () => {
     )
   })
 
-  it('recusa job sem falas no original e job cuja tradução não está mais guardada', async () => {
+  it('rejects jobs without failed lines or whose base translation is no longer stored', async () => {
     const other = join(root, 'ep02.en.srt')
     writeFileSync(other, '1\n00:00:01,000 --> 00:00:02,000\nAll good here.\n')
     const ok = await manager.create({ ...request(), source: other })
@@ -310,7 +309,7 @@ describe('jobs:retry-lines', () => {
     await expect(manager.retryLines(ok.id)).rejects.toMatchObject({ code: 'JOB_INVALID_STATE' })
 
     const { job } = await translatedWithOneFailure()
-    // Workdir recolhido (mais de 7 dias): a tradução de partida não existe mais.
+    // Workdir purged (older than 7 days): base translation no longer exists.
     rmSync(join(root, 'jobs', job.id), { recursive: true, force: true })
     await expect(manager.retryLines(job.id)).rejects.toMatchObject({ code: 'JOB_INVALID_STATE' })
   })

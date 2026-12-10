@@ -1,11 +1,11 @@
 import type { AppErrorCode } from '../errors'
 import type { LlmError } from './openrouter-client'
 
-/** Valores ajustáveis em Settings → Avançado (`llm.retry.*`). */
+/** Configurable in Settings -> Advanced (`llm.retry.*`). */
 export interface RetryConfig {
-  /** Tentativas com 429/502/503. */
+  /** Max attempts for 429/502/503. */
   readonly maxThrottled: number
-  /** Tentativas com 5xx, timeout, erro no stream e rede. */
+  /** Max attempts for 5xx, timeout, stream error, and network failures. */
   readonly maxTransient: number
   readonly baseDelayMs: number
   readonly maxDelayMs: number
@@ -18,20 +18,20 @@ export const DEFAULT_RETRY_CONFIG: RetryConfig = {
   maxDelayMs: 30_000
 }
 
-/** `Retry-After`/`X-RateLimit-Reset` maiores que isto são limitados (servidor exagerando). */
+/** Caps overly long server-sent `Retry-After` / `X-RateLimit-Reset` hints. */
 export const RETRY_AFTER_CAP_MS = 60_000
 
 export type RetryDecision =
   /**
-   * `lane`: 429 ou 402 de orçamento em voo; a faixa inteira entra em cooldown (todos os jobs esperam).
-   * `request`: só esta requisição espera.
+   * `lane`: 429 or 402 in-flight budget; pauses the entire lane (all jobs wait).
+   * `request`: only this request waits.
    */
   | { action: 'retry'; delayMs: number; scope: 'lane' | 'request' }
   | { action: 'fatal'; code: AppErrorCode }
   | { action: 'moderated' }
   | { action: 'cancel' }
 
-/** Exponencial (base, 2×base, 4×base…) com jitter em [50%, 100%] e teto `maxDelayMs`. */
+/** Exponential backoff (base, 2x, 4x…) with [50%, 100%] jitter capped at `maxDelayMs`. */
 export function backoffDelay(
   attempt: number,
   config: Pick<RetryConfig, 'baseDelayMs' | 'maxDelayMs'> = DEFAULT_RETRY_CONFIG,
@@ -41,7 +41,7 @@ export function backoffDelay(
   return Math.round(base * (0.5 + random() / 2))
 }
 
-/** Espera pedida pelo servidor (`Retry-After`, senão `X-RateLimit-Reset`), limitada. */
+/** Server-requested wait (`Retry-After`, else `X-RateLimit-Reset`), capped. */
 function serverHint(err: LlmError, now: number): number | undefined {
   const reset = err.details.rateLimit?.resetAtMs
   const hint = err.retryAfterMs ?? (reset !== undefined ? Math.max(0, reset - now) : undefined)
@@ -49,8 +49,8 @@ function serverHint(err: LlmError, now: number): number | undefined {
 }
 
 /**
- * O que fazer com um erro de transporte na tentativa `attempt` (1-based) de uma requisição.
- * Erros de conteúdo (JSON/marcadores) não passam por aqui: são do `ChunkTranslator`.
+ * Decides how to handle a transport error on `attempt` (1-based) of a request.
+ * Content errors (JSON/markers) do not go through here—they are handled by `ChunkTranslator`.
  */
 export function decide(
   err: LlmError,
@@ -69,8 +69,8 @@ export function decide(
       return { action: 'fatal', code: 'LLM_BAD_REQUEST' }
     case 'daily-limit':
       return { action: 'fatal', code: 'LLM_DAILY_LIMIT' }
-    // Determinístico: repetir igual nunca resolve. `LlmSession` rebaixa o modo de saída antes de
-    // chegar aqui; este caso só vale quando não há degrau abaixo.
+    // Deterministic: retrying unchanged never succeeds. `LlmSession` downgrades the output mode
+    // before reaching here; this case only fires when no lower tier exists.
     case 'unsupported-params':
       return { action: 'fatal', code: 'LLM_NO_ENDPOINT' }
     case 'moderation':
@@ -84,8 +84,8 @@ export function decide(
       return {
         action: 'retry',
         delayMs: serverHint(err, now) ?? backoffDelay(attempt, config, random),
-        // 503 costuma ser do modelo/provedor, não da conta: não trava a faixa.
-        // 402 de orçamento em voo é da conta inteira, como o 429.
+        // 503 is usually model/provider-specific, not account-wide: don't stall the lane.
+        // 402 in-flight budget is account-wide, like 429.
         scope: err.kind === 'unavailable' ? 'request' : 'lane'
       }
     case 'server':

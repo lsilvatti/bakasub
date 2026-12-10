@@ -35,29 +35,29 @@ const reason = async (p: Promise<unknown>): Promise<unknown> =>
   )
 
 describe('validateInputFile', () => {
-  it('arquivo regular com extensão permitida', async () => {
+  it('accepts regular file with allowed extension', async () => {
     expect(await validateInputFile(join(dir, 'ep.mkv'), ['.mkv'])).toEqual({
       path: join(dir, 'ep.mkv'),
       size: 10
     })
   })
-  it('symlink para arquivo é resolvido', async () => {
+  it('resolves symlink to a file', async () => {
     expect((await validateInputFile(join(dir, 'link.mkv'), ['.mkv'])).path).toBe(
       join(dir, 'ep.mkv')
     )
   })
   it.each([
-    ['relativo', 'ep.mkv', 'relative'],
-    ['inexistente', '/nao/existe.mkv', 'not-found'],
-    ['diretório', 'pasta.mkv', 'not-a-file'],
-    ['symlink para diretório', 'linkdir.mkv', 'not-a-file'],
-    ['extensão fora da lista', 'virus.exe', 'extension'],
-    ['extensão de outro tipo', 'ep.ass', 'extension']
+    ['relative path', 'ep.mkv', 'relative'],
+    ['non-existent file', '/nao/existe.mkv', 'not-found'],
+    ['directory', 'pasta.mkv', 'not-a-file'],
+    ['symlink to directory', 'linkdir.mkv', 'not-a-file'],
+    ['disallowed extension', 'virus.exe', 'extension'],
+    ['extension of another type', 'ep.ass', 'extension']
   ])('%s => INVALID_PATH', async (_label, name, why) => {
     const p = name.startsWith('/') || name === 'ep.mkv' ? name : join(dir, name)
     expect(await reason(validateInputFile(p, ['.mkv']))).toBe(`INVALID_PATH:${why}`)
   })
-  it('acima do limite de tamanho', async () => {
+  it('rejects file above size limit', async () => {
     expect(await reason(validateInputFile(join(dir, 'ep.mkv'), ['.mkv'], 5))).toBe(
       'INVALID_PATH:too-large'
     )
@@ -65,10 +65,10 @@ describe('validateInputFile', () => {
 })
 
 describe('validateOutputDir', () => {
-  it('diretório gravável', async () => {
+  it('accepts writable directory', async () => {
     expect(await validateOutputDir(dir)).toBe(dir)
   })
-  it('arquivo não é diretório', async () => {
+  it('rejects a file as output directory', async () => {
     expect(await reason(validateOutputDir(join(dir, 'ep.mkv')))).toBe(
       'INVALID_PATH:not-a-directory'
     )
@@ -76,7 +76,7 @@ describe('validateOutputDir', () => {
 })
 
 describe('ensureFreeSpace', () => {
-  it('passa com pouco; DISK_FULL com absurdo', async () => {
+  it('passes for small requirement and throws DISK_FULL for excessive size', async () => {
     await expect(ensureFreeSpace(dir, 1)).resolves.toBeUndefined()
     await expect(ensureFreeSpace(dir, Number.MAX_SAFE_INTEGER)).rejects.toMatchObject({
       code: 'DISK_FULL'

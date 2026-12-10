@@ -72,8 +72,8 @@ export class CachedMediaProvider implements MediaProvider {
   }
 
   /**
-   * Limpeza periódica: apaga o que passou do TTL do seu tipo (buscas > 1 dia, o resto > 30 dias).
-   * Uma entrada vencida ainda serve offline, mas sem isto `media_cache` cresce a cada busca nova.
+   * Periodic cleanup: deletes entries past their TTL (searches > 1 day, everything else > 30 days).
+   * Expired entries still serve as offline fallback, but without pruning `media_cache` grows unbounded.
    */
   pruneExpired(): Promise<number> {
     const now = this.now()

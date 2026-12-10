@@ -5,13 +5,13 @@ import { AppError } from '../../errors'
 import type { ProcessRunner } from '../process-runner'
 import type { Extractor } from './extractor'
 
-/** zip e 7z via 7za (pacote `7zip-bin`) — sem depender de ferramentas do SO. */
+/** Extracts zip/7z archives via bundled `7za` (`7zip-bin`) without relying on OS tools. */
 export class SevenZipExtractor implements Extractor {
   private resolved: Promise<string> | null = null
 
   /**
-   * @param bundledPath 7za empacotado (pode estar em mount somente-leitura, ex.: AppImage)
-   * @param toolsDir diretório gravável (userData/bin/tools) para a cópia executável
+   * @param bundledPath Bundled `7za` binary (may live on a read-only mount such as an AppImage)
+   * @param toolsDir Writable directory (`userData/bin/tools`) for an executable copy if needed
    */
   constructor(
     private readonly runner: ProcessRunner,
@@ -39,20 +39,20 @@ export class SevenZipExtractor implements Extractor {
   }
 
   /**
-   * O npm não preserva o bit de execução do 7za e, no AppImage, o binário fica num squashfs
-   * somente-leitura (chmod in-place falha com EROFS). Se não for executável, usa uma cópia.
+   * npm does not preserve the executable bit on `7za`, and in an AppImage the binary lives
+   * on a read-only squashfs mount (`chmod` fails with EROFS). Falls back to a writable copy.
    */
   private async ensureExecutable(): Promise<string> {
     if (process.platform === 'win32') return this.bundledPath
-    // access(X_OK) não é confiável em FUSE/squashfs (AppImage): responde OK e o spawn falha com
-    // EACCES. O bit de execução do mode é a fonte da verdade.
+    // access(X_OK) is unreliable on FUSE/squashfs (AppImage): it may report OK while spawn
+    // fails with EACCES. Check the mode execute bits directly as the source of truth.
     const bundled = await stat(this.bundledPath)
     if ((bundled.mode & 0o111) !== 0) {
       try {
         await access(this.bundledPath, constants.X_OK)
         return this.bundledPath
       } catch {
-        /* segue para a cópia */
+        /* fall through to writable copy */
       }
     }
     const target = join(this.toolsDir, basename(this.bundledPath))

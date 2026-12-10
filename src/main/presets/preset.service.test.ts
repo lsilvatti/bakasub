@@ -26,8 +26,8 @@ const custom = {
   glossary: [{ source: 'Konoha', target: 'Folha' }]
 }
 
-describe('presets embutidos', () => {
-  it('quatro, imutáveis, com temperatura e prompt por tipo de mídia', async () => {
+describe('built-in presets', () => {
+  it('provides four immutable presets with media-type-specific temperature and prompt', async () => {
     const list = await svc.list()
     expect(list.filter((p) => p.builtin).map((p) => [p.id, p.mediaType, p.temperature])).toEqual([
       ['builtin:movie', 'Movie', 0.35],
@@ -43,14 +43,14 @@ describe('presets embutidos', () => {
     expect(Object.isFrozen(BUILTIN_PRESETS[0])).toBe(true)
   })
 
-  it('não podem ser alterados nem removidos', async () => {
+  it('rejects updates and deletions', async () => {
     await expect(svc.update('builtin:anime', custom)).rejects.toMatchObject({
       code: 'PRESET_READ_ONLY'
     })
     await expect(svc.delete('builtin:anime')).rejects.toMatchObject({ code: 'PRESET_READ_ONLY' })
   })
 
-  it('regras comuns não divergem entre presets', () => {
+  it('keeps shared rules consistent across presets', () => {
     const prompt = (id: string): string => BUILTIN_PRESETS.find((p) => p.id === id)!.prompt
     const has = (re: RegExp): string[] =>
       BUILTIN_PRESETS.filter((p) => re.test(p.prompt)).map((p) => p.id)
@@ -59,27 +59,25 @@ describe('presets embutidos', () => {
     expect(has(/nicknames .*forms of address and recurring terms consistent/)).toEqual(all)
     expect(has(/Keep lines short/)).toEqual(all)
     expect(has(/Adapt wordplay, puns and jokes/)).toEqual(fiction)
-    // Idioms são regra fixa do system prompt (regra 6), não do preset: não duplicar.
+    // Idioms are enforced by system prompt rule 6, not presets; ensure no duplication.
     expect(has(/Adapt slang|word for word/)).toEqual([])
     expect(has(/Do not censor or soften profanity/)).toEqual(fiction)
     expect(has(/voice and register consistent/)).toEqual(fiction)
-    // Anime ganha as regras comuns sem perder as específicas.
     expect(prompt('builtin:anime')).toMatch(/honorifics/)
     expect(prompt('builtin:anime')).toMatch(/culturally specific terms/)
-    // Cada regra aparece uma vez só (composição sem duplicar trechos).
     for (const p of BUILTIN_PRESETS) {
       const lines = p.prompt.split('\n')
       expect(new Set(lines).size).toBe(lines.length)
     }
   })
 
-  it('prompts estáveis (mudanças são deliberadas)', () => {
+  it('keeps prompts stable (changes are deliberate)', () => {
     expect(BUILTIN_PRESETS.map((p) => p.prompt)).toMatchSnapshot()
   })
 })
 
-describe('presets personalizados', () => {
-  it('create do zero; aparecem depois dos embutidos', async () => {
+describe('custom presets', () => {
+  it('creates custom presets from scratch and lists them after built-ins', async () => {
     const p = await svc.create(custom)
     expect(p).toMatchObject({ id: 'p1', builtin: false, mediaType: 'anime', copiedFrom: null })
     expect((await svc.list()).map((x) => x.id)).toEqual([
@@ -91,7 +89,7 @@ describe('presets personalizados', () => {
     ])
   })
 
-  it('duplicate copia um embutido (ou personalizado) com novo nome', async () => {
+  it('duplicates a built-in or custom preset with a new name', async () => {
     const copy = await svc.duplicate('builtin:anime', 'Meu anime')
     const anime = await svc.get('builtin:anime')
     expect(copy).toMatchObject({
@@ -107,7 +105,7 @@ describe('presets personalizados', () => {
     expect((await svc.duplicate(copy.id)).name).toBe('Meu anime (copy 2)')
   })
 
-  it('validação, nome único (inclusive contra embutidos) e update', async () => {
+  it('validates input, enforces unique names (including against built-ins), and supports updates', async () => {
     for (const bad of [
       { ...custom, name: ' ' },
       { ...custom, temperature: 2.5 },
@@ -125,7 +123,7 @@ describe('presets personalizados', () => {
     await expect(svc.get('nope')).rejects.toMatchObject({ code: 'PRESET_NOT_FOUND' })
   })
 
-  it('delete recusado com job ativo', async () => {
+  it('rejects deletion while used by an active job', async () => {
     const p = await svc.create(custom)
     inUse.add(p.id)
     await expect(svc.delete(p.id)).rejects.toMatchObject({ code: 'PRESET_IN_USE' })
@@ -139,7 +137,7 @@ describe('export / import', () => {
   const file = (presets: unknown[]): string =>
     JSON.stringify({ format: 'bakasub-presets', version: 1, exportedAt: 'x', presets })
 
-  it('exporta embutidos e personalizados; id inexistente => PRESET_NOT_FOUND', async () => {
+  it('exports built-in and custom presets; unknown ID throws PRESET_NOT_FOUND', async () => {
     const p = await svc.create(custom)
     const f = await svc.exportPresets(['builtin:anime', p.id])
     expect(f.presets.map((x) => x.name)).toEqual(['Anime', 'Anime: Naruto'])
@@ -147,7 +145,7 @@ describe('export / import', () => {
     await expect(svc.exportPresets([])).rejects.toMatchObject({ code: 'INVALID_INPUT' })
   })
 
-  it('round-trip: o que sai entra como personalizado novo, com nome livre', async () => {
+  it('round-trips exported presets as new custom presets with unique names', async () => {
     const p = await svc.create(custom)
     const text = JSON.stringify(await svc.exportPresets(['builtin:anime', p.id]))
     const r = await svc.importPresets(text)
@@ -162,7 +160,7 @@ describe('export / import', () => {
     ])
   })
 
-  it("onConflict 'skip' ignora nomes existentes; repetidos no mesmo arquivo também conflitam", async () => {
+  it("skips existing and duplicate in-file names when onConflict is 'skip'", async () => {
     await svc.create(custom)
     const entry = { ...custom }
     const r = await svc.importPresets(
@@ -176,7 +174,7 @@ describe('export / import', () => {
     ])
   })
 
-  it('entradas inválidas são relatadas e as válidas importadas', async () => {
+  it('reports invalid entries while importing valid ones', async () => {
     const r = await svc.importPresets(
       file([
         { ...custom, temperature: 7 },
@@ -187,7 +185,7 @@ describe('export / import', () => {
     expect(r.skipped).toEqual([{ index: 0, name: 'Anime: Naruto', reason: 'temperature' }])
   })
 
-  it('arquivo inválido => INVALID_PRESET_FILE e nada é gravado', async () => {
+  it('throws INVALID_PRESET_FILE on invalid file without saving anything', async () => {
     await expect(svc.importPresets('{')).rejects.toMatchObject({ code: 'INVALID_PRESET_FILE' })
     expect((await svc.list()).filter((p) => !p.builtin)).toEqual([])
   })

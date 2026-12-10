@@ -55,7 +55,7 @@ export function meetsMinimum(version: string, minimum: string): boolean {
   return true
 }
 
-/** Argumentos de sonda por ferramenta (ffmpeg usa `-version`). */
+/** Probe arguments per tool (ffmpeg uses `-version`). */
 export function probeArgs(toolName: string): string[] {
   return toolName === 'ffmpeg' ? ['-version'] : ['--version']
 }

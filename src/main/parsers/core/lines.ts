@@ -1,10 +1,10 @@
-/** Linha física do arquivo, com offsets para recortes lossless. */
+/** Physical file line with offsets for lossless slicing. */
 export interface Line {
-  /** Offset do primeiro caractere da linha. */
+  /** Offset of the line's first character. */
   start: number
-  /** Offset logo após o último caractere do conteúdo (antes do EOL). */
+  /** Offset immediately after the last content character (before EOL). */
   end: number
-  /** Offset logo após o EOL. */
+  /** Offset immediately after the EOL. */
   next: number
   text: string
   eol: string
@@ -12,7 +12,7 @@ export interface Line {
   no: number
 }
 
-/** Divide em linhas preservando o EOL real de cada uma (`\n`, `\r\n` ou `\r`). */
+/** Splits into lines while preserving each line's actual EOL (`\n`, `\r\n`, or `\r`). */
 export function splitLines(input: string): Line[] {
   const lines: Line[] = []
   let pos = 0

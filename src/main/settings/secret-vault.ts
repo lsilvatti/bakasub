@@ -1,16 +1,15 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import type { SecretsRepository } from '../database/repositories/secrets.repository'
 
-/** Subconjunto do `safeStorage` do Electron (injetado: o cofre não importa `electron`). */
+/** Subset of Electron's `safeStorage`, injected to keep the vault decoupled from `electron`. */
 export interface SafeStorageLike {
   isEncryptionAvailable(): boolean
   encryptString(plain: string): Buffer
   decryptString(encrypted: Buffer): string
-  /** Só Linux. `basic_text` = sem keyring real (ofuscação). */
+  /** Linux only. `basic_text` indicates obfuscation without a real OS keyring. */
   getSelectedStorageBackend?(): string
 }
 
-/** Segredos conhecidos. Novos segredos entram aqui. */
 export type SecretKey =
   | 'openrouter.apiKey'
   | 'tmdb.credential'
@@ -22,7 +21,7 @@ export type SecretKey =
   | 'integrations.sonarr.apiKey'
   | 'integrations.radarr.apiKey'
 
-/** `os`: chave mestra protegida pelo cofre do SO. `none`: guardada crua no banco. */
+/** `os`: master key wrapped by the OS keyring. `none`: stored raw in SQLite. */
 export type VaultProtection = 'os' | 'none'
 
 const KEY_VERSION = 1
@@ -34,17 +33,16 @@ function osAvailable(safe: SafeStorageLike | null): safe is SafeStorageLike {
 }
 
 /**
- * Envelope encryption: uma chave mestra aleatória (32 bytes) cifra cada segredo com
- * AES-256-GCM (IV por registro; o nome do segredo é AAD, então copiar ciphertext entre linhas
- * é detectado). A chave mestra fica em `vault_keys`, embrulhada pelo `safeStorage` quando o SO
- * oferece um cofre real.
+ * Envelope encryption: a random 32-byte master key encrypts each secret with AES-256-GCM
+ * (unique IV per record; secret key name as AAD to prevent cross-row ciphertext swapping).
+ * The master key lives in `vault_keys`, wrapped by `safeStorage` when an OS keyring is available.
  */
 export class SecretVault {
   private constructor(
     private readonly repo: SecretsRepository,
     private readonly master: Buffer,
     readonly protection: VaultProtection,
-    /** `true` quando a chave mestra anterior era irrecuperável e o cofre foi recriado. */
+    /** `true` when the previous master key could not be unwrapped and the vault was recreated. */
     readonly recovered: boolean
   ) {}
 
@@ -55,14 +53,14 @@ export class SecretVault {
     if (stored) {
       const master = unwrap(stored.wrapped, stored.protection, safe)
       if (master) {
-        // Promoção: chave guardada crua passa a ser protegida quando o SO oferece cofre.
+        // Upgrade raw master key to OS-wrapped storage once a keyring becomes available.
         if (stored.protection === 'none' && os) {
           await repo.putKey({ ...stored, wrapped: wrap(master, safe), protection: 'os' })
           return new SecretVault(repo, master, 'os', false)
         }
         return new SecretVault(repo, master, stored.protection, false)
       }
-      // Keyring trocado/perdido: sem a chave mestra os segredos são lixo. Recomeça.
+      // Keyring changed or lost; existing secrets are unrecoverable, so reset the vault.
       await repo.reset()
     }
 
@@ -84,7 +82,7 @@ export class SecretVault {
     await this.repo.put(key, { ciphertext, iv, tag: cipher.getAuthTag(), keyVersion: KEY_VERSION })
   }
 
-  /** `null` quando ausente ou quando não autentica (adulterado/movido): nunca lança por conteúdo. */
+  /** Returns `null` if missing or authentication fails (tampered/moved); never throws on content errors. */
   async get(key: SecretKey): Promise<string | null> {
     const row = await this.repo.get(key)
     if (!row) return null

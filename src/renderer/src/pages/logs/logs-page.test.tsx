@@ -184,7 +184,6 @@ describe('Logs', () => {
   it('level and area filters work inside the job filter', async () => {
     setup(`/logs?job=${JOB_ID}`)
     const log = await screen.findByRole('log')
-    // Opened for a job: warnings and errors of that job first.
     await within(log).findByText('mkvextract stderr')
     expect(within(log).queryByText('job started')).toBeNull()
     expect(within(log).queryByText('chat ok chunk=1')).toBeNull()
@@ -376,7 +375,6 @@ describe('Logs', () => {
     fireEvent.scroll(log)
     const jump = await screen.findByRole('button', { name: 'Jump to the end' })
 
-    // New lines while scrolled up do not pull the view down.
     act(() => fake.emit('logs:entry', [line('while reading')]))
     expect(log.scrollTop).toBe(0)
 

@@ -7,7 +7,7 @@ import type { SrtCueData } from './types'
 
 const EOL_RE = /\r\n|\r|\n/g
 
-/** Reduz um separador a EOLs puros (remove espaços/tabs de linhas "em branco") e unifica o EOL. */
+/** Strips spaces/tabs from blank separator lines and normalizes EOLs. */
 function normalizeSeparator(s: string, eol: Eol): { value: string; stripped: boolean } {
   const onlyEols = (s.match(EOL_RE) ?? []).map(() => eol).join('')
   return { value: onlyEols, stripped: s.replace(EOL_RE, '') !== '' }
@@ -22,16 +22,16 @@ function trimLineEnds(nodes: readonly Node[]): { nodes: Node[]; changed: boolean
     const trimmed = n.value.replace(/[ \t]+$/, '')
     if (trimmed === n.value) return [n]
     changed = true
-    // Texto composto só de espaços no fim da linha desaparece por inteiro.
+    // Drop text nodes that become empty after trimming trailing whitespace.
     return trimmed === '' ? [] : [{ type: 'text', value: trimmed }]
   })
   return { nodes: out, changed }
 }
 
 /**
- * Serializa aplicando SOMENTE correções `auto` (ver FIX_POLICY). Itens `report`
- * (fim<início, sobreposição, cue vazio, coordenadas) são preservados.
- * Idempotente: reparar o resultado não aplica nada.
+ * Serializes while applying ONLY `auto` fixes (see FIX_POLICY). `report`-only items
+ * (end < start, overlap, empty cue, coordinates) are preserved.
+ * Idempotent: repairing the output applies no further changes.
  */
 export function repairSrt(
   doc: SubtitleDocument<SrtCueData>,
@@ -73,7 +73,7 @@ export function repairSrt(
       fixed('SRT_MISSING_BLANK_LINE', ref, item.line)
     }
 
-    // Índice: sempre a posição entre os cues da saída (1..N); `id` tem saltos se falas saíram.
+    // Sequential output index (1..N); `id` may have gaps if cues were dropped.
     const canonicalIndex = String(++cueNumber)
     if (f.index === null) fixed('SRT_INDEX_MISSING', ref, item.line)
     else if (f.index.raw !== canonicalIndex) {
@@ -84,7 +84,7 @@ export function repairSrt(
     }
     if (f.index) seenIndexes.add(Number(f.index.raw.trim()))
 
-    // Timing: regenera a partir de `ms`; preserva coordenadas (relato) normalizando o espaçamento.
+    // Rebuilt from `ms`; preserves coordinates (`report`) while normalizing spacing.
     const timingLine = f.index ? item.line + 1 : item.line
     const extras = f.extras.trim()
     const timing = `${formatTimecode(item.start.ms)} --> ${formatTimecode(item.end.ms)}${extras ? ` ${extras}` : ''}`
@@ -95,11 +95,10 @@ export function repairSrt(
       if (quirks?.padding) fixed('SRT_TIME_PADDING', ref, timingLine)
       if (quirks?.arrowSpacing) fixed('SRT_ARROW_SPACING', ref, timingLine)
       if (f.extras !== '' && extras === '') fixed('SRT_TRAILING_WS', ref, timingLine)
-      // Reescrita sem quirk específico (ex.: 75 minutos -> 01:15:00): é normalização de padding.
+      // Rewrite without a specific quirk (e.g., 75 minutes -> 01:15:00) counts as padding normalization.
       if (applied.length === before) fixed('SRT_TIME_PADDING', ref, timingLine)
     }
 
-    // Texto
     const trimmed = trimLineEnds(item.nodes)
     if (trimmed.changed) fixed('SRT_TRAILING_WS', ref, item.line)
     const nodes = trimmed.nodes.map((n): Node => (n.type === 'br' ? { ...n, raw: eol } : n))
@@ -115,7 +114,6 @@ export function repairSrt(
   return { text: out + trailing.value, applied }
 }
 
-/** Garante ao menos uma linha em branco (dois EOLs) entre itens. */
 function ensureBlankLine(sep: string, eol: Eol): string {
   return (sep.match(EOL_RE)?.length ?? 0) < 2 ? eol + eol : sep
 }

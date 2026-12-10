@@ -1,13 +1,13 @@
 import type { FreeQuotaStatus, FreeTierSetting } from '../../shared/ipc-contract'
 import type { KeyInfo } from './openrouter-client'
 
-/** Cotas diárias de modelos free do OpenRouter (UTC), por créditos comprados (total histórico). */
+/** OpenRouter daily `:free` model quotas (UTC) by lifetime purchased credits tier. */
 export const FREE_DAILY_LIMIT = { 'under-10': 50, 'over-10': 1000 } as const
 const KEY_INFO_TTL_MS = 30_000
 
 /**
- * Cota diária de modelos `:free`: patamar (menos/mais de US$ 10 comprados) lido de `GET /key`,
- * a não ser que o usuário fixe o patamar em Settings. Sem resposta, assume 50/dia.
+ * Tracks daily `:free` model quota via `GET /key` (under/over $10 purchased credits),
+ * unless overridden in Settings. Falls back to 50/day when unavailable.
  */
 export class FreeQuota {
   private cached: { at: number; info: KeyInfo | null } | null = null
@@ -23,7 +23,7 @@ export class FreeQuota {
     this.now = d.now ?? Date.now
   }
 
-  /** Esquece o `/key` em cache (ex.: a API key mudou). */
+  /** Clears cached `/key` info (e.g. after API key changes). */
   invalidate(): void {
     this.cached = null
   }
@@ -62,7 +62,7 @@ export class FreeQuota {
   private async info(signal?: AbortSignal): Promise<KeyInfo | null> {
     const now = this.now()
     if (this.cached && now - this.cached.at < KEY_INFO_TTL_MS) return this.cached.info
-    // Sem key, offline, 401…: a cota fica "desconhecida", nunca derruba quem perguntou.
+    // Missing key, offline, or 401: report unknown quota instead of throwing.
     const info = await this.d.keyInfo(signal).catch(() => null)
     this.cached = { at: now, info }
     return info

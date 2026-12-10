@@ -143,7 +143,6 @@ describe('PostJobNotifier (generic & Jellyfin)', () => {
     emitJob('j3', 'completed-with-warnings', ['/data/media/Anime/ep03.mkv'], 'mux')
     await flushMicrotasks()
 
-    // Still inside the 5 s debounce window from j3: nothing sent yet.
     await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS - 1)
     expect(notifyPathsUpdated).not.toHaveBeenCalled()
 
@@ -176,7 +175,6 @@ describe('PostJobNotifier (generic & Jellyfin)', () => {
 
     const { sub } = buildJellyfinSubscription()
 
-    // Emit jobs every 3 s (< 5 s debounce) for 30 s, including a duplicate path.
     emitJob('j0', 'completed', ['/media/dup.srt', '/media/0.srt'])
     await flushMicrotasks()
 
@@ -187,17 +185,15 @@ describe('PostJobNotifier (generic & Jellyfin)', () => {
       await flushMicrotasks()
     }
 
-    // At 27 s nothing has fired yet because debounce keeps resetting.
     expect(notifyPathsUpdated).not.toHaveBeenCalled()
 
-    // Advancing the remaining 3 s hits the 30 s ceiling from j0.
     nowMs += 3_000
     await vi.advanceTimersByTimeAsync(3_000)
     await sub.idle()
 
     expect(notifyPathsUpdated).toHaveBeenCalledTimes(1)
     const sent = notifyPathsUpdated.mock.calls[0]?.[0] as string[]
-    expect(sent).toHaveLength(11) // dup.srt once + 0..9
+    expect(sent).toHaveLength(11)
     expect(sent.filter((p) => p === '/media/dup.srt')).toHaveLength(1)
     expect(sub.getLastAttempt('jellyfin')).toEqual({
       at: new Date(nowMs).toISOString(),
@@ -250,11 +246,9 @@ describe('PostJobNotifier (generic & Jellyfin)', () => {
   it('does not accumulate when integration is disabled or missing an API key', async () => {
     const { sub } = buildJellyfinSubscription()
 
-    // Case 1: disabled (default)
     emitJob('j1', 'completed', ['/media/a.srt'])
     await flushMicrotasks()
 
-    // Case 2: enabled, but no API key
     await integrations.set({ id: 'jellyfin', enabled: true, url: 'http://jellyfin.local:8096' })
     emitJob('j2', 'completed', ['/media/b.srt'])
     await flushMicrotasks()
@@ -267,7 +261,6 @@ describe('PostJobNotifier (generic & Jellyfin)', () => {
     expect(notifyPathsUpdated).not.toHaveBeenCalled()
     expect(sub.getLastAttempt('jellyfin')).toBeNull()
 
-    // Case 3: enabled + key, then disabled before debounce fires -> no call
     emitJob('j3', 'completed', ['/media/c.srt'])
     await flushMicrotasks()
     await integrations.set({ id: 'jellyfin', enabled: false })
@@ -302,7 +295,6 @@ describe('PostJobNotifier (generic & Jellyfin)', () => {
     await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
     await sub.idle()
 
-    // Job itself remains completed in our store / untouched.
     expect(jobsById.get('j-err')?.status).toBe('completed')
     expect(sub.getLastAttempt('jellyfin')).toEqual({
       at: new Date(nowMs).toISOString(),
@@ -312,7 +304,6 @@ describe('PostJobNotifier (generic & Jellyfin)', () => {
     })
     expect(logWarn).toHaveBeenCalledTimes(1)
 
-    // Subsequent success clears the error.
     emitJob('j-ok', 'completed', ['/media/c.srt'])
     await flushMicrotasks()
     nowMs += POST_JOB_DEBOUNCE_MS
@@ -343,7 +334,6 @@ describe('PostJobNotifier (generic & Jellyfin)', () => {
     emitJob('j-pending', 'completed', ['/media/pending.srt'])
     await flushMicrotasks()
 
-    // Shutdown completes immediately without waiting for the 5 s debounce.
     let resolved = false
     const stopPromise = shutdown.run().then(() => {
       resolved = true
@@ -352,11 +342,9 @@ describe('PostJobNotifier (generic & Jellyfin)', () => {
     expect(resolved).toBe(true)
     await stopPromise
 
-    // Advancing timers past debounce/maxWait must never trigger Jellyfin.
     await vi.advanceTimersByTimeAsync(POST_JOB_MAX_WAIT_MS + 5_000)
     expect(notifyPathsUpdated).not.toHaveBeenCalled()
 
-    // Also verify an in-flight notify receives abort signal on dispose.
     const inflightSignals: AbortSignal[] = []
     const hangingTarget = vi.fn((_items: readonly string[], signal: AbortSignal) => {
       inflightSignals.push(signal)
@@ -524,7 +512,6 @@ describe('PostJobNotifier (generic & Jellyfin)', () => {
 
     const { sub } = buildJellyfinSubscription()
 
-    // Cancelled line retry transitions running -> completed-with-warnings with restored: true: must not notify.
     jobsById.set('j-restored', makeJob('j-restored', 'completed-with-warnings', ['/media/old.srt']))
     events.emit('jobs:progress', { id: 'j-restored', status: 'running', progress: { step: null } })
     events.emit('jobs:progress', {
@@ -540,7 +527,6 @@ describe('PostJobNotifier (generic & Jellyfin)', () => {
     expect(notifyPathsUpdated).not.toHaveBeenCalled()
     expect(attemptEvents).toEqual([])
 
-    // Real completion emits integrations:attempt when the coalesced batch flushes.
     emitJob('j-live', 'completed', ['/media/live.srt'])
     await flushMicrotasks()
     await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
@@ -582,7 +568,6 @@ describe('PostJobNotifier (generic & Jellyfin)', () => {
       expect(notifyPathsUpdated).toHaveBeenCalledTimes(1)
       expect(notifyPathsUpdated.mock.calls[0]?.[0]).toEqual(['/media/pending.srt'])
 
-      // Disposed afterwards: neither the old timers nor new jobs reach Jellyfin again.
       emitJob('j-late', 'completed', ['/media/late.srt'])
       await vi.advanceTimersByTimeAsync(POST_JOB_MAX_WAIT_MS + 5_000)
       expect(notifyPathsUpdated).toHaveBeenCalledTimes(1)
@@ -701,7 +686,6 @@ describe('PostJobNotifier (generic & Jellyfin)', () => {
       }
       expect(lastStatus.size).toBe(0)
 
-      // A retry starts a fresh cycle.
       expect(trackJobTransition(lastStatus, 'j1', 'queued')).toBe(true)
       expect(lastStatus.get('j1')).toBe('queued')
     })
@@ -998,7 +982,6 @@ describe('PostJobNotifier (Bazarr with fake server & fake timers)', () => {
     expect(server.requests).toHaveLength(0)
     expect(sub.getLastAttempt('bazarr')).toBeNull()
 
-    // Also turning off during debounce prevents any scan call.
     await integrations.set({
       id: 'bazarr',
       enabled: true,
@@ -1072,7 +1055,6 @@ describe('PostJobNotifier (Bazarr with fake server & fake timers)', () => {
       },
       movies: []
     })
-    // Ensure GET /api/series reads dynamic `series` array:
     await server.close()
 
     const requests: RecordedBazarrRequest[] = []
@@ -1119,7 +1101,6 @@ describe('PostJobNotifier (Bazarr with fake server & fake timers)', () => {
 
     const { sub } = buildBazarrSubscription()
 
-    // Batch 1: populates cache + scans series 10.
     emitJob('b1', ['/tv/InitialShow/ep01.srt'])
     await flushMicrotasks()
     await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
@@ -1127,7 +1108,6 @@ describe('PostJobNotifier (Bazarr with fake server & fake timers)', () => {
     expect(requests.filter((r) => r.method === 'GET')).toHaveLength(2)
     expect(requests.filter((r) => r.method === 'PATCH')).toHaveLength(1)
 
-    // Batch 2: cache hit -> 0 GETs, 1 PATCH.
     emitJob('b2', ['/tv/InitialShow/ep02.srt'])
     await flushMicrotasks()
     await vi.advanceTimersByTimeAsync(POST_JOB_DEBOUNCE_MS)
@@ -1135,7 +1115,6 @@ describe('PostJobNotifier (Bazarr with fake server & fake timers)', () => {
     expect(requests.filter((r) => r.method === 'GET')).toHaveLength(2)
     expect(requests.filter((r) => r.method === 'PATCH')).toHaveLength(2)
 
-    // Batch 3: new series added in Bazarr -> after the miss cooldown, 1 reload (2 GETs) + 1 PATCH.
     await vi.advanceTimersByTimeAsync(BAZARR_MISS_RELOAD_COOLDOWN_MS)
     series = [...series, { sonarrSeriesId: 22, path: '/tv/BrandNewShow', profileId: null }]
     emitJob('b3', ['/tv/BrandNewShow/ep01.srt'])
@@ -1340,7 +1319,6 @@ describe('PostJobNotifier (Sonarr and Radarr with fake server & fake timers)', (
       onSeriesRescanned: (id) => rescannedSeries.push(id)
     })
 
-    // Pre-warm cache for series 12 episodes & files.
     expect((await sonarr.listEpisodeFiles(12))[0]?.embeddedSubtitles).toEqual(['en'])
     await sonarr.listEpisodes(12)
 
@@ -1377,7 +1355,6 @@ describe('PostJobNotifier (Sonarr and Radarr with fake server & fake timers)', (
       count: 1
     })
 
-    // Cache for series 12 was invalidated by RescanSeries, so next read sees updated mediaInfo.
     expect((await sonarr.listEpisodeFiles(12))[0]?.embeddedSubtitles).toEqual(['en', 'pt'])
 
     sub.dispose()
@@ -1451,7 +1428,6 @@ describe('PostJobNotifier (Sonarr and Radarr with fake server & fake timers)', (
       count: 1
     })
 
-    // Cache invalidated after RescanMovie -> next read fetches updated mediaInfo.
     expect((await radarr.listMovies())[0]?.embeddedSubtitles).toEqual(['en', 'pt'])
 
     sub.dispose()
@@ -1529,7 +1505,6 @@ describe('PostJobNotifier (Sonarr and Radarr with fake server & fake timers)', (
     expect(sub.getLastAttempt('sonarr')).toBeNull()
     expect(sub.getLastAttempt('radarr')).toBeNull()
 
-    // Turning off during the debounce window also suppresses all calls.
     await integrations.set({
       id: 'sonarr',
       enabled: true,
@@ -1671,7 +1646,6 @@ describe('PostJobNotifier (Sonarr and Radarr with fake server & fake timers)', (
 
     const { sonarr, sub } = buildArrSubscription()
 
-    // Batch with 2 series: 10 returns 404 (invalidates cache) and 20 still gets rescanned.
     emitJob('s-del', ['/tv/Deleted/ep01.srt'])
     emitJob('s-ok', ['/tv/Active/ep01.srt'])
     await flushMicrotasks()
@@ -1684,7 +1658,6 @@ describe('PostJobNotifier (Sonarr and Radarr with fake server & fake timers)', (
     ])
     expect(sub.getLastAttempt('sonarr')).toMatchObject({ ok: false, error: 'SONARR_HTTP' })
 
-    // Because 404 invalidated the series cache, a new listSeries() fetches fresh data.
     seriesList = [{ id: 20, title: 'Active Show', path: '/tv/Active' }]
     expect((await sonarr.listSeries()).map((s) => s.id)).toEqual([20])
 

@@ -6,11 +6,11 @@ import type { Log } from './types'
 
 export interface ManifestResult<T> {
   data: T
-  /** true quando a rede falhou e o último manifest válido em cache foi usado. */
+  /** `true` when the network fetch failed and the last valid cached manifest was used. */
   offline: boolean
 }
 
-/** Busca manifests remotos com timeout, validação Zod e fallback para o último cache válido. */
+/** Fetches remote manifests with timeout, Zod validation, and fallback to the last valid cache. */
 export class ManifestClient {
   constructor(private readonly deps: { cacheDir: string; timeoutMs: number; log: Log }) {}
 
@@ -30,7 +30,7 @@ export class ManifestClient {
       )
       return { data: parsed.data, offline: false }
     } catch (err) {
-      // Manifest remoto inválido NÃO cai no cache: seria mascarar adulteração/erro de publicação.
+      // Do not fall back to cache on an invalid remote manifest; that would mask tampering or bad releases.
       if (err instanceof AppError && err.code === 'INVALID_MANIFEST') throw err
       this.deps.log.warn(`manifest ${name} fetch failed, trying cache`, err)
       const cached = await this.readCache(name, schema)

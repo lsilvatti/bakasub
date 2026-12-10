@@ -37,7 +37,7 @@ import { planBatch, planMuxBatch } from './batch-planner'
 import { batchPreflight, type BatchEstimateItem } from './batch-preflight'
 import { mapPool } from './pool'
 
-/** Resolução dos itens (validação de caminho + lookup do TMDB por episódio) em paralelo. */
+/** Concurrency cap for item resolution (path validation + per-episode TMDB lookups). */
 const RESOLVE_CONCURRENCY = 4
 
 const TERMINAL: ReadonlySet<JobStatus> = new Set([
@@ -47,7 +47,7 @@ const TERMINAL: ReadonlySet<JobStatus> = new Set([
   'cancelled',
   'interrupted'
 ])
-/** O que "Tentar de novo os que falharam" pega: o que a UI conta como falha. */
+/** Statuses targeted by "retry failed", matching what the UI counts as failed. */
 const RETRY_FAILED: ReadonlySet<JobStatus> = new Set(['failed', 'interrupted'])
 const MAX_ITEMS = 2000
 
@@ -182,7 +182,7 @@ type ParsedPathItem = Exclude<ParsedItem, { video: string }>
 const isMuxItem = (item: ParsedItem): item is Extract<ParsedItem, { video: string }> =>
   'video' in item
 
-/** Confinamento de caminho do transporte (servidor): vale para a pasta que o plano lista. */
+/** Server transport path confinement applied to the folder enumerated by the plan. */
 export interface PlanOptions {
   readonly confine?: (path: string) => Promise<string>
 }
@@ -192,23 +192,23 @@ export interface BatchServiceDeps {
   readonly jobs: JobManager
   readonly mkv: Pick<MkvToolnix, 'probe'>
   readonly presets: PresetSource
-  /** TMDB por obra (mesma fonte dos jobs avulsos); sem ela os jobs vão sem contexto de mídia. */
+  /** Per-work TMDB lookup (shared with standalone jobs); omitted means no media context. */
   readonly media?: MediaLookupSource
   readonly preferredSourceLangs: () => Promise<string[]>
-  /** `preflight.autoConfirmBelowUsd`: aplicado ao custo total do lote. Sem ele, o usuário sempre confirma. */
+  /** `preflight.autoConfirmBelowUsd` applied to the batch total. When omitted, user confirmation is always required. */
   readonly autoConfirmBelowUsd?: () => Promise<number> | number
   readonly newId?: () => string
 }
 
 /**
- * Modo batch: plano (varredura + probe + seleção automática) e criação atômica de um grupo de
- * jobs independentes. O batch não executa nada; o estado é agregado dos jobs.
+ * Plans batches (scan + probe + track auto-selection) and atomically creates independent jobs.
+ * A batch has no execution loop of its own; its state is aggregated from its jobs.
  */
 export class BatchService {
   private readonly newId: () => string
-  /** Lotes cujo custo total já foi decidido (automático ou entregue ao usuário): decide uma vez. */
+  /** Batches whose total-cost decision is final (auto-confirmed or deferred to the user). */
   private readonly decided = new Set<string>()
-  /** Cauda da fila de `settleTotal` por lote: dois jobs pausando juntos decidem em série. */
+  /** Per-batch `settleTotal` promise chain so concurrent pauses settle serially. */
   private readonly settling = new Map<string, Promise<void>>()
   constructor(private readonly deps: BatchServiceDeps) {
     this.newId = deps.newId ?? randomUUID
@@ -248,8 +248,8 @@ export class BatchService {
         videos.add(video)
       })
 
-    // Tudo é resolvido e validado ANTES de inserir: um item ruim recusa o batch inteiro (o
-    // erro reportado é o do primeiro item, em ordem, independente do paralelismo).
+    // Resolve and validate all items before inserting so any failure rejects the entire batch,
+    // always reporting the first failing item in input order regardless of concurrency.
     const resolved = await mapPool(req.items, RESOLVE_CONCURRENCY, async (item, i) => {
       try {
         return { spec: await this.resolveItem(req, item, i, exts) }
@@ -288,7 +288,7 @@ export class BatchService {
     return this.get(id)
   }
 
-  /** Três queries no total: os lotes, as contagens agregadas e a projeção das estimativas. */
+  /** Runs three queries total: batches, aggregated status counts, and awaiting preflight projections. */
   async list(): Promise<Batch[]> {
     const rows = await this.deps.batches.list()
     const ids = rows.map((r) => r.id)
@@ -305,7 +305,7 @@ export class BatchService {
     const row = await this.deps.batches.get(id)
     if (!row) throw new AppError('BATCH_NOT_FOUND', `Batch ${id} not found`)
     const counts = await this.deps.batches.counts(id)
-    // Sem nenhum job na Fila (todos arquivados): para quem usa a Fila, o lote já foi removido.
+    // No active queue jobs left (all archived): treat the batch as removed from the queue.
     if (Object.keys(counts).length === 0)
       throw new AppError('BATCH_NOT_FOUND', `Batch ${id} not found`)
     const preflights = counts['awaiting-confirmation']
@@ -320,14 +320,14 @@ export class BatchService {
   }
 
   /**
-   * Todos os jobs do lote, sem validar a existência. Direto pelo `batch_id` (sem o teto global de
-   * `jobs:list`): um lote grande ou antigo não perde jobs.
+   * Lists all jobs for a batch by `batch_id` without checking batch existence or hitting the
+   * global `jobs:list` cap, so large or older batches never lose jobs.
    */
   private jobsOf(id: string): Promise<Job[]> {
     return this.deps.jobs.listByBatch(id)
   }
 
-  /** Enfileirados primeiro (para a fila não puxar o próximo do batch), depois os que rodam. */
+  /** Cancels queued/waiting jobs before running ones so the queue does not pick up the next batch item. */
   async cancel(id: string): Promise<Batch> {
     await this.get(id)
     const jobs = await this.jobsOf(id)
@@ -339,7 +339,6 @@ export class BatchService {
     return this.get(id)
   }
 
-  /** Confirma todos os jobs do batch que aguardam a estimativa. */
   async confirm(id: string): Promise<Batch> {
     const waiting = (await this.jobs(id)).filter((j) => j.status === 'awaiting-confirmation')
     await this.deps.jobs.confirmMany(waiting.map((j) => j.id))
@@ -347,10 +346,9 @@ export class BatchService {
   }
 
   /**
-   * Põe de volta na fila só os jobs do lote que falharam ou foram interrompidos, no mesmo lote e
-   * com o mesmo spec (cada um retoma da etapa que parou, como `jobs:retry`). Concluídos e
-   * cancelados ficam como estão. A decisão do total já foi tomada: quem parar na confirmação
-   * espera o usuário. Sem nenhum para tentar de novo, devolve o lote como está.
+   * Re-queues only failed or interrupted jobs in place with their original specs (resuming from the
+   * failed step like `jobs:retry`). Completed and cancelled jobs are untouched; the batch total
+   * decision is already final, so any job pausing for confirmation waits for the user.
    */
   async retryFailed(id: string): Promise<Batch> {
     const failed = (await this.jobs(id)).filter((j) => RETRY_FAILED.has(j.status))
@@ -359,18 +357,17 @@ export class BatchService {
   }
 
   /**
-   * Chamado quando um job do lote para na confirmação. Quando todos os arquivos já têm estimativa,
-   * aplica o limite das Configurações ao custo total: abaixo dele (ou custo zero) o lote segue
-   * sozinho; senão fica para o usuário confirmar uma vez. Decide uma vez por lote: uma nova
-   * estimativa pedida pelo usuário não é confirmada por ele. Chamadas do mesmo lote rodam em
-   * série, e a decisão fica em `batches.options.totalDecided` (vale após reiniciar o app).
+   * Invoked when a batch job pauses for confirmation. Once all live jobs have estimates, applies the
+   * auto-confirm threshold to the batch total (auto-confirming when below threshold or zero-cost;
+   * otherwise deferring to the user). Serialized per batch and persisted in `batches.options.totalDecided`
+   * so re-estimates and app restarts never auto-confirm twice.
    */
   async settleTotal(jobId: string): Promise<void> {
     const limit = this.deps.autoConfirmBelowUsd
     if (!limit) return
     const batchId = (await this.deps.jobs.get(jobId)).batchId
     if (!batchId || this.decided.has(batchId)) return
-    // Serializa por lote: o teste "todos aguardando" e a marcação da decisão não podem intercalar.
+    // Serialize per batch so the "all awaiting" check and decision claim cannot interleave.
     const run = (this.settling.get(batchId) ?? Promise.resolve()).then(() =>
       this.settle(batchId, limit)
     )
@@ -386,21 +383,20 @@ export class BatchService {
     if (this.decided.has(batchId)) return
     const row = await this.deps.batches.get(batchId)
     if (!row) return
-    // Decidido numa execução anterior do app: reestimativas não confirmam sozinhas.
+    // Already decided in a previous app run: re-estimates do not auto-confirm.
     if (row.options.totalDecided === true) {
       this.decided.add(batchId)
       return
     }
     const live = (await this.jobsOf(batchId)).filter((j) => !TERMINAL.has(j.status))
     const waiting = live.filter((j) => j.status === 'awaiting-confirmation')
-    // Ainda há arquivo na fila ou sendo estimado: o total ainda não existe.
+    // Other live jobs are still queued or running preflight; total is not ready yet.
     if (!waiting.length || waiting.length !== live.length) return
     this.decided.add(batchId)
-    // Persistida antes de confirmar: uma falha depois disso deixa a confirmação para o usuário,
-    // nunca confirma duas vezes.
+    // Persist before confirming so a crash afterward defers to the user rather than confirming twice.
     if (!(await this.deps.batches.claimTotalDecision(batchId))) return
     const estimates = waiting.map((j) => j.result?.preflight)
-    // Cota free curta: o usuário precisa ver o aviso, mesmo com custo zero.
+    // Insufficient free quota: always show the warning to the user even when cost is zero.
     if (estimates.some((e) => !e || e.freeQuota?.enough === false)) return
     const cost = (await this.preflightTotals(batchId))?.cost ?? null
     const threshold = await limit()
@@ -409,8 +405,8 @@ export class BatchService {
   }
 
   /**
-   * Só quando todos os jobs terminaram: tira os jobs da Fila (arquivados, sem os diretórios). O lote
-   * some da listagem e fica no banco enquanto algum job arquivado apontar para ele.
+   * Archives all batch jobs once none are active, removing their work directories. The batch drops
+   * out of queue listings but remains in the database while archived jobs still reference it.
    */
   async remove(id: string): Promise<void> {
     const b = await this.get(id)
@@ -443,7 +439,7 @@ export class BatchService {
     })
   }
 
-  /** Padrões do batch, substituídos pelos da obra do item; a mídia vem só da obra. */
+  /** Merges batch defaults with group overrides; media context comes exclusively from the group. */
   private translation(
     req: ParsedCreate,
     item: ParsedPathItem
@@ -465,7 +461,7 @@ export class BatchService {
           }
         : {}),
       confirmBeforeTranslate: req.confirmBeforeTranslate,
-      // Com confirmação, o limite das Configurações vale para o total do lote, não por arquivo.
+      // When confirmation is enabled, apply the auto-confirm threshold to the batch total rather than per file.
       ...(req.confirmBeforeTranslate !== false ? { deferConfirmToBatch: true } : {}),
       ...(req.memory ? { memory: req.memory } : {}),
       ...(req.cleanup ? { cleanup: req.cleanup } : {})
@@ -534,13 +530,13 @@ export class BatchService {
     }
   }
 
-  /** Total do lote a partir da projeção leve (uma query, sem ler artefato por job). */
+  /** Computes batch preflight totals via a single lightweight projection query (no per-job artifact reads). */
   private async preflightTotals(id: string): Promise<Batch['preflight']> {
     return preflightOf(await this.deps.jobs.awaitingPreflights([id]))
   }
 }
 
-/** Total dos jobs que aguardam confirmação, cada fala repetida entre arquivos contada uma vez. */
+/** Aggregates preflight totals across awaiting jobs, deduplicating repeated lines across files. */
 function preflightOf(waiting: readonly AwaitingPreflight[]): NonNullable<Batch['preflight']> {
   const items: BatchEstimateItem[] = waiting.flatMap(({ estimate, repeats }) =>
     estimate ? [{ estimate, ...(repeats ? { repeats } : {}) }] : []
@@ -570,7 +566,7 @@ function toDto(
   }
 }
 
-/** Rótulos das obras com mídia do TMDB, sem repetir (`groups` congelado nas opções do batch). */
+/** Deduplicated titles of TMDB-backed groups persisted in batch options. */
 function worksOf(options: Record<string, unknown>): { works?: string[] } {
   const groups = Array.isArray(options.groups) ? (options.groups as BatchGroup[]) : []
   const works = [

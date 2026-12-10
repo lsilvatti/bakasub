@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`buildSystemPrompt > estável (cache de prompt do provedor) 1`] = `
+exports[`buildSystemPrompt > remains stable for provider prompt caching 1`] = `
 "<glossary>
 Mandatory terminology. These rules override every other instruction.
 1. "senpai": keep Japanese honorifics
@@ -35,7 +35,7 @@ Rules (they always apply, even if the style guidance above says otherwise):
 Output: a single JSON object mapping each <target> line id (as a string) to its translation, with every id present and nothing else. Example: {"12": "…", "13": "…"}"
 `;
 
-exports[`mensagens > repair: descreve cada problema com o marcador concreto 1`] = `
+exports[`messages > repair: describes each issue with the concrete marker 1`] = `
 "Your previous translations of these lines had problems. Translate each <source> again, fixing every listed problem. Answer with the same JSON format, only for these ids.
 
 <target>
@@ -50,7 +50,7 @@ exports[`mensagens > repair: descreve cada problema com o marcador concreto 1`] 
 </target>"
 `;
 
-exports[`mensagens > translate: context (com traduções) e target com payload 1`] = `
+exports[`messages > translate: includes context (with translations) and target payload 1`] = `
 "<context>
 <before>
 <line id="1"><source>Hi</source><translation>Oi</translation></line>
@@ -66,7 +66,7 @@ exports[`mensagens > translate: context (com traduções) e target com payload 1
 </target>"
 `;
 
-exports[`speaker > ASS com Name: speaker em <target> e <context>; vazio/genérico: sem atributo 1`] = `
+exports[`speaker > ASS with Name: adds speaker to <target> and <context>; empty/generic omits attribute 1`] = `
 "<context>
 <before>
 <line id="1" speaker="Kamina"><source>Who the hell do you think I am?</source><translation>Quem diabos você pensa que eu sou?</translation></line>
@@ -83,7 +83,7 @@ exports[`speaker > ASS com Name: speaker em <target> e <context>; vazio/genéric
 </target>"
 `;
 
-exports[`speaker > escapa aspas, <, >, & e quebras; corta em 60 caracteres 1`] = `
+exports[`speaker > escapes quotes, <, >, &, and line breaks; truncates at 60 characters 1`] = `
 "<context>
 <before>
 <line id="1" speaker="O'Neil &quot;the &lt;Boss&gt;&quot; &amp; co."><source>Hi</source></line>

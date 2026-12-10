@@ -2,9 +2,9 @@ import type { Cue, Item } from '../types'
 import { buildPayload, findMarkerCollision, type Skeleton } from './payload-codec'
 
 export interface TranslationUnit {
-  /** Ordinal do cue no documento: a chave do JSON `{ "ID": "Translation" }`. */
+  /** 1-based cue ordinal in the document: the key in `{ "ID": "Translation" }`. */
   readonly cueId: number
-  /** Texto com marcadores, enviado ao LLM. */
+  /** Text with markers sent to the LLM. */
   readonly payload: string
   readonly skeleton: Skeleton
 }
@@ -17,9 +17,9 @@ export type UntranslatedReason =
   | 'UNTRANSLATED_MARKER_COLLISION'
   | 'UNTRANSLATED_KARAOKE'
   | 'UNTRANSLATED_BAD_EVENT'
-  /** Camada de LLM: a linha esgotou as tentativas de validação. */
+  /** LLM layer: line exhausted validation retries. */
   | 'UNTRANSLATED_VALIDATION_FAILED'
-  /** Camada de LLM: bloqueada pela moderação do provedor. */
+  /** LLM layer: blocked by provider moderation. */
   | 'UNTRANSLATED_CONTENT_FILTERED'
 
 export type Classification =
@@ -28,20 +28,20 @@ export type Classification =
   | { status: 'untranslated'; reason: UntranslatedReason; params?: Record<string, string> }
 
 const HAS_LETTER = /\p{L}/u
-/** Desenho vetorial ASS: `\p1`, `\p2`… (`\p0` encerra; `\pos` não casa: `p` seguido de dígito). */
+/** ASS vector drawing: `\p1`, `\p2`… (`\p0` ends drawing; `\pos` does not match). */
 const DRAWING = /\\p0*[1-9]/
-/** Karaokê ASS: `\k`, `\K`, `\kf`, `\ko` seguidos de duração. */
+/** ASS karaoke: `\k`, `\K`, `\kf`, `\ko` followed by duration. */
 const KARAOKE = /\\(?:kf|ko|k|K)\d/
 
-/** Animação/posicionamento por evento: `\t(`, `\move`, `\org`, `\pos`. */
+/** Per-event animation/positioning: `\t(`, `\move`, `\org`, `\pos`. */
 const ANIMATED = /\\(?:t\(|move|org)/
 const POSITIONED = /\\(?:pos|move)\(/
-/** Fragmento de karaokê tipografado: 1 evento por letra/sílaba (até 4 caracteres, sem espaço). */
+/** Typeset karaoke fragment: 1 event per letter/syllable (up to 4 chars, no whitespace). */
 const FRAGMENT_MAX_CHARS = 4
 
 /**
- * Karaokê "typeset" (sem `\k`): cada letra/sílaba é um evento próprio, posicionado e animado.
- * Traduzir um fragmento ("shii", "k") não tem sentido e corrompe o efeito; o texto vira ruído.
+ * Typeset karaoke (without `\k`): each letter/syllable is its own positioned and animated event.
+ * Translating a fragment ("shii", "k") is meaningless and corrupts the effect.
  */
 function isKaraokeFragment(cue: Cue<unknown>): boolean {
   const text = cue.nodes
@@ -61,8 +61,8 @@ function hasOverride(cue: Cue<unknown>, re: RegExp): boolean {
 }
 
 /**
- * Única fonte de verdade sobre "isto vai para o LLM?". Tanto a segmentação quanto o relatório
- * de cobertura passam por aqui, então o relatório não pode divergir do pipeline.
+ * Single source of truth for whether an item goes to the LLM. Both segmentation and coverage
+ * reporting go through here so the report cannot diverge from the pipeline.
  */
 export function classify(item: Item<unknown>): Classification {
   if (item.kind === 'unparsed') {
@@ -81,7 +81,7 @@ export function classify(item: Item<unknown>): Classification {
 }
 
 export function classifyCue(cue: Cue<unknown>): Classification {
-  // Reconhecido pelas tags, não pelo formato: o núcleo continua agnóstico.
+  // Matched by tags rather than format so the core stays format-agnostic.
   if (hasOverride(cue, DRAWING)) return { status: 'skipped', reason: 'SKIPPED_DRAWING' }
   if (hasOverride(cue, KARAOKE)) return { status: 'untranslated', reason: 'UNTRANSLATED_KARAOKE' }
   if (isKaraokeFragment(cue)) return { status: 'skipped', reason: 'SKIPPED_FRAGMENT' }
@@ -101,7 +101,7 @@ export function classifyCue(cue: Cue<unknown>): Classification {
   return { status: 'translatable', unit: { cueId: cue.id, payload, skeleton } }
 }
 
-/** `null` quando o cue não deve ir ao LLM (sem letras ou com colisão de marcador). */
+/** Returns `null` when the cue should not be sent to the LLM (no letters or marker collision). */
 export function toTranslationUnit(cue: Cue<unknown>): TranslationUnit | null {
   const c = classifyCue(cue)
   return c.status === 'translatable' ? c.unit : null

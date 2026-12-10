@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import type { Database } from '../init'
 import { settings } from '../schema'
 
-/** Acesso cru a `settings`. Tipagem e validação ficam no `SettingsService`. */
+/** Raw access to `settings`. Typing and validation live in `SettingsService`. */
 export class SettingsRepository {
   constructor(private readonly db: Database) {}
 

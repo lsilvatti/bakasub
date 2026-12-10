@@ -4,7 +4,7 @@ import { AppError } from '../../errors'
 import type { ProcessRunner } from '../process-runner'
 import type { Extractor } from './extractor'
 
-/** AppImage type 2: `--appimage-extract` descompacta o squashfs sem FUSE. */
+/** Type-2 AppImage extractor using `--appimage-extract` to unpack squashfs without FUSE. */
 export class AppImageExtractor implements Extractor {
   constructor(private readonly runner: ProcessRunner) {}
 
@@ -14,7 +14,7 @@ export class AppImageExtractor implements Extractor {
       cwd: stagingDir,
       signal,
       timeoutMs: 10 * 60_000,
-      // Evita que o runtime tente montar via FUSE.
+      // Prevent the AppImage runtime from attempting a FUSE mount.
       env: { APPIMAGE_EXTRACT_AND_RUN: '1' }
     })
     if (res.code !== 0) {

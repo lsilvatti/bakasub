@@ -1,11 +1,11 @@
 import type { AppliedFix } from './diagnostics'
 import type { DocumentMeta, FormatId, Node, SubtitleDocument } from './types'
 
-/** Tokeniza o texto de um cue em Text/Tag/LineBreak segundo as regras do formato. */
+/** Tokenizes a cue's text into Text/Tag/LineBreak nodes per format rules. */
 export type InlineLexer = (text: string) => Node[]
 
 export interface RepairOptions {
-  /** O que fazer com blocos não parseados: manter verbatim (padrão) ou descartar. */
+  /** How to handle unparsed blocks: keep verbatim (default) or drop. */
   unparsed?: 'keep' | 'drop'
 }
 
@@ -14,17 +14,19 @@ export interface RepairResult {
   applied: AppliedFix[]
 }
 
-/** Contrato de um formato: o parser só desmonta e monta texto. */
+/** Format contract: the parser only disassembles and reassembles text. */
 export interface SubtitleFormat<F = unknown> {
   readonly id: FormatId
-  /** Usado pela segmentação para detectar tags inventadas pelo LLM sem conhecer o formato. */
+  /** Used by segmentation to detect LLM-invented tags without format-specific knowledge. */
   readonly lexInline: InlineLexer
-  /** Nunca lança por conteúdo; só `SubtitleParseError` para entrada vazia/sem cues válidos. */
-  /** `meta` vem do `decodeSubtitle`; se omitido, é derivado do próprio texto (UTF-8, sem BOM). */
+  /**
+   * Never throws on malformed content; only throws `SubtitleParseError` on empty input or no valid cues.
+   * `meta` comes from `decodeSubtitle`; if omitted, it is derived from `text` (UTF-8, no BOM).
+   */
   parse(text: string, meta?: DocumentMeta): SubtitleDocument<F>
-  /** Exato: `serialize(parse(s)) === s`. */
+  /** Lossless: `serialize(parse(s)) === s`. */
   serialize(doc: SubtitleDocument<F>): string
-  /** Aplica apenas correções `fix: 'auto'` e devolve o que foi alterado. */
+  /** Applies only `fix: 'auto'` repairs and returns what changed. */
   serializeRepaired(doc: SubtitleDocument<F>, options?: RepairOptions): RepairResult
 }
 

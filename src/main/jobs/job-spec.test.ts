@@ -18,7 +18,7 @@ beforeAll(() => {
 })
 
 describe('resolveJobSpec', () => {
-  it('translate: congela o preset resolvido, idioma padrão do perfil, sourceLang do nome, saída ao lado', async () => {
+  it('translate: freezes resolved preset, profile default targetLang, filename sourceLang, and sibling outputDir', async () => {
     const s = await resolveJobSpec(
       { kind: 'translate', source: join(dir, 'ep01.en.srt'), presetId: 'p-test' },
       presets
@@ -44,7 +44,7 @@ describe('resolveJobSpec', () => {
     })
   })
 
-  it("memory: 'skip' congelado no spec; valor desconhecido é INVALID_INPUT", async () => {
+  it("freezes memory: 'skip' in spec and rejects unknown values with INVALID_INPUT", async () => {
     const base = {
       kind: 'translate' as const,
       source: join(dir, 'ep01.en.srt'),
@@ -90,7 +90,7 @@ describe('resolveJobSpec', () => {
       presetId: 'p-test'
     }
     expect(await resolveJobSpec(base, presets)).not.toHaveProperty('cleanup')
-    // `keepLyrics` sozinho não limpa nada.
+    // `keepLyrics` alone performs no cleanup.
     const off = { hearingImpaired: false, keepLyrics: true, removeTags: false, removeEmoji: false }
     expect(await resolveJobSpec({ ...base, cleanup: off }, presets)).not.toHaveProperty('cleanup')
   })
@@ -113,14 +113,14 @@ describe('resolveJobSpec', () => {
     ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
   })
 
-  it('jobMemoryMode: jobs antigos sem o campo = use; jobs que não traduzem = undefined', () => {
+  it('jobMemoryMode: defaults legacy jobs without the field to use and returns undefined for non-translation jobs', () => {
     expect(jobMemoryMode({ kind: 'translate' })).toBe('use')
     expect(jobMemoryMode({ kind: 'pipeline', memory: 'skip' })).toBe('skip')
     expect(jobMemoryMode({ kind: 'extract' })).toBeUndefined()
     expect(jobMemoryMode(null)).toBeUndefined()
   })
 
-  it('pipeline: opções padrão; sourceLang explícito canonizado', async () => {
+  it('pipeline: applies default options and canonicalizes explicit sourceLang', async () => {
     const s = await resolveJobSpec(
       {
         kind: 'pipeline',
@@ -146,7 +146,7 @@ describe('resolveJobSpec', () => {
     })
   })
 
-  it('pipeline: outputMode, migração de alsoWriteSubtitle; overwrite antigo é ignorado', async () => {
+  it('pipeline: resolves outputMode, migrates alsoWriteSubtitle, and ignores legacy overwrite', async () => {
     const req = {
       kind: 'pipeline' as const,
       source: join(dir, 'ep01.mkv'),
@@ -160,7 +160,7 @@ describe('resolveJobSpec', () => {
     expect(await mode({ alsoWriteSubtitle: true })).toMatchObject({ outputMode: 'both' })
     expect(await mode({ alsoWriteSubtitle: false })).toMatchObject({ outputMode: 'mux' })
     expect(await mode({ outputMode: 'subtitle' })).toMatchObject({ outputMode: 'subtitle' })
-    // outputMode explícito vence o legado
+    // Explicit outputMode overrides the legacy option.
     expect(await mode({ outputMode: 'subtitle', alsoWriteSubtitle: true })).toMatchObject({
       outputMode: 'subtitle'
     })
@@ -168,7 +168,7 @@ describe('resolveJobSpec', () => {
     await expect(mode({ outputMode: 'nope' })).rejects.toMatchObject({ code: 'INVALID_INPUT' })
   })
 
-  it('extract: nomeação padrão (player com uma faixa, track com várias) e explícita', async () => {
+  it('extract: uses default naming (player for single track, track for multiple) and respects explicit naming', async () => {
     const ex = (trackIds: number[], options?: object): Promise<unknown> =>
       resolveJobSpec({ kind: 'extract', source: join(dir, 'ep01.mkv'), trackIds, options }, presets)
     expect(await ex([2])).toMatchObject({ naming: 'player' })
@@ -177,7 +177,7 @@ describe('resolveJobSpec', () => {
     expect(await ex([2], { naming: 'track' })).toMatchObject({ naming: 'track' })
   })
 
-  it('mux: idioma pré-preenchido pelo nome não é necessário quando enviado; nome padrão do idioma', async () => {
+  it('mux: canonicalizes provided language and derives default track name', async () => {
     const s = await resolveJobSpec(
       {
         kind: 'mux',
@@ -200,7 +200,7 @@ describe('resolveJobSpec', () => {
     })
   })
 
-  it('extract: ids únicos e não vazios', async () => {
+  it('extract: deduplicates trackIds and rejects empty lists', async () => {
     const s = await resolveJobSpec(
       { kind: 'extract', source: join(dir, 'ep01.mkv'), trackIds: [3, 2, 3] },
       presets
@@ -211,7 +211,7 @@ describe('resolveJobSpec', () => {
     ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
   })
 
-  it('caminhos inválidos: extensão errada para o tipo, relativo, pasta de saída inexistente', async () => {
+  it('rejects invalid paths (wrong extension for kind, relative path) and ignores legacy outputDir', async () => {
     await expect(
       resolveJobSpec(
         { kind: 'translate', source: join(dir, 'ep01.mkv'), presetId: 'p-test' },
@@ -221,7 +221,7 @@ describe('resolveJobSpec', () => {
     await expect(
       resolveJobSpec({ kind: 'extract', source: 'ep01.mkv', trackIds: [1] }, presets)
     ).rejects.toMatchObject({ code: 'INVALID_PATH' })
-    // Uma pasta de saída pedida (cliente antigo) é ignorada: a saída fica ao lado da origem.
+    // Legacy client-requested outputDir is ignored; outputs are always written next to the source.
     expect(
       await resolveJobSpec(
         {
@@ -236,7 +236,7 @@ describe('resolveJobSpec', () => {
   })
 
   it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
-    'pasta da origem sem escrita (ex.: volume :ro): OUTPUT_NOT_WRITABLE na criação',
+    'rejects read-only source directories (e.g. :ro volume) with OUTPUT_NOT_WRITABLE',
     async () => {
       const ro = join(dir, 'read-only')
       mkdirSync(ro)
@@ -252,7 +252,7 @@ describe('resolveJobSpec', () => {
     }
   )
 
-  it('forma inválida e idioma inválido => INVALID_INPUT', async () => {
+  it('rejects invalid job kind and invalid target language with INVALID_INPUT', async () => {
     await expect(resolveJobSpec({ kind: 'nope' } as never, presets)).rejects.toMatchObject({
       code: 'INVALID_INPUT'
     })
@@ -269,7 +269,7 @@ describe('resolveJobSpec', () => {
     ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
   })
 
-  it('preset padrão; modelo e idioma: pedido > padrão das configurações', async () => {
+  it('uses default preset and prefers request model/language over settings defaults', async () => {
     const builtin = { ...TEST_PRESET, id: 'builtin:anime' }
     const src = testPresetSource([builtin], { model: 'm/default', targetLang: 'es' })
     const s = await resolveJobSpec({ kind: 'translate', source: join(dir, 'ep01.en.srt') }, src)
@@ -289,14 +289,14 @@ describe('resolveJobSpec', () => {
     expect(s2).toMatchObject({ targetLang: 'fr', preset: { model: 'm/picked' } })
   })
 
-  it('sem modelo no pedido nem padrão: MODEL_NOT_SET', async () => {
+  it('rejects with MODEL_NOT_SET when neither request nor default provides a model', async () => {
     const src = testPresetSource([TEST_PRESET], { model: null })
     await expect(
       resolveJobSpec({ kind: 'translate', source: join(dir, 'ep01.en.srt') }, src)
     ).rejects.toMatchObject({ code: 'MODEL_NOT_SET' })
   })
 
-  it('sem idioma no pedido nem padrão: TARGET_LANG_NOT_SET', async () => {
+  it('rejects with TARGET_LANG_NOT_SET when neither request nor default provides a target language', async () => {
     const src = testPresetSource([TEST_PRESET], { targetLang: null })
     await expect(
       resolveJobSpec({ kind: 'translate', source: join(dir, 'ep01.en.srt') }, src)
@@ -308,7 +308,7 @@ describe('resolveJobSpec', () => {
     expect(s).toMatchObject({ targetLang: 'ja' })
   })
 
-  it('notas do usuário: trim; vazias somem; limite de tamanho', async () => {
+  it('user notes: trims whitespace, omits blank strings, and enforces length limit', async () => {
     const s = await resolveJobSpec(
       { kind: 'translate', source: join(dir, 'ep01.en.srt'), notes: '  Naruto, ep. 3  ' },
       presets

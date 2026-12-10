@@ -5,7 +5,7 @@ beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
 
 describe('createThrottle', () => {
-  it('emite o primeiro na hora, depois no máximo 1 por janela com o último valor', () => {
+  it('emits the first value immediately, then at most one per window with the latest value', () => {
     const out: number[] = []
     const t = createThrottle<number>(250, (v) => out.push(v))
     t.push(1)
@@ -17,7 +17,7 @@ describe('createThrottle', () => {
     vi.advanceTimersByTime(1000)
     expect(out).toEqual([1, 3])
   })
-  it('flush emite o pendente imediatamente; cancel descarta', () => {
+  it('flush emits pending value immediately; cancel discards it', () => {
     const out: number[] = []
     const t = createThrottle<number>(250, (v) => out.push(v))
     t.push(1)

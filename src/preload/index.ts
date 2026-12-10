@@ -12,7 +12,7 @@ const invoke: Invoke = (channel, ...args) => {
   return ipcRenderer.invoke(channel, ...args)
 }
 
-// Nunca expor `ipcRenderer` ou o `event` cru ao renderer.
+// Never expose raw `ipcRenderer` or `event` objects to the renderer.
 const api = createApiSurface(invoke, {
   files: { pathFor: (file) => webUtils.getPathForFile(file) },
   events: {

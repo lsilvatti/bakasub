@@ -1,2 +1,2 @@
-/** Episódio de referência do custo por episódio: cerca de 40 minutos e 800 falas. */
+/** Reference episode used for per-episode cost estimates (~40 minutes, 800 dialogue lines). */
 export const REFERENCE_EPISODE = { minutes: 40, lines: 800 } as const

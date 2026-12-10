@@ -1,7 +1,7 @@
 import { cp, rename, rm } from 'node:fs/promises'
 import type { Log } from './types'
 
-/** Códigos que indicam handle transitório (antivírus, indexador, processo ainda encerrando). */
+/** Errno codes indicating a transient file lock (antivirus, indexer, exiting process). */
 const TRANSIENT = new Set(['EPERM', 'EBUSY', 'EACCES'])
 
 export function errCode(err: unknown): string | undefined {
@@ -14,7 +14,7 @@ export function describeError(err: unknown): string {
   return code && !msg.includes(code) ? `${code}: ${msg}` : msg
 }
 
-/** Backoff do rename: ~10 s no Windows (varredura do Defender), curto nos demais. */
+/** Rename backoff schedule: ~10s on Windows (Defender scans), shorter elsewhere. */
 export function defaultRenameDelays(platform: string = process.platform): number[] {
   return platform === 'win32' ? [100, 200, 400, 800, 1500, 2000, 2000, 3000] : [100, 200, 400]
 }
@@ -33,7 +33,7 @@ export const realFs: FsOps = {
 
 export const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
-/** rename com retry/backoff em EPERM/EBUSY/EACCES. Registra o erro original antes de cada recuo. */
+/** Retries `rename` with backoff on EPERM/EBUSY/EACCES, logging the original error before each wait. */
 export async function renameWithRetry(
   fs: FsOps,
   from: string,
@@ -58,7 +58,7 @@ export async function renameWithRetry(
   }
 }
 
-/** Limpeza best-effort: nunca lança, só avisa. Sobras vão para o collectGarbage seguinte. */
+/** Best-effort removal: logs warnings instead of throwing; leftovers are swept by `collectGarbage`. */
 export async function bestEffortRm(fs: FsOps, path: string, log: Log): Promise<void> {
   try {
     await fs.rm(path, { maxRetries: 5, retryDelay: 200 })

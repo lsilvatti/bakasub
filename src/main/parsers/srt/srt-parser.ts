@@ -12,7 +12,6 @@ function countEols(s: string): number {
   return s.match(EOL_RE)?.length ?? 0
 }
 
-/** Linha termina em espaço/tab (antes de quebra ou do fim do cue). */
 function hasTrailingWhitespace(cue: Cue<SrtCueData>): boolean {
   return cue.nodes.some(
     (n, k) =>
@@ -23,8 +22,8 @@ function hasTrailingWhitespace(cue: Cue<SrtCueData>): boolean {
 }
 
 /**
- * Nunca lança por conteúdo. Lança `SubtitleParseError` apenas para entrada vazia
- * ou quando nenhum cue válido foi encontrado.
+ * Never throws on malformed content; throws `SubtitleParseError` only on empty input
+ * or when no valid cue is found.
  */
 export function parseSrt(
   input: string,
@@ -46,7 +45,7 @@ export function parseSrt(
   for (const [position, s] of scanned.entries()) {
     const leading = input.slice(prevEnd, s.start)
     prevEnd = s.end
-    // Linhas "em branco" com espaços/tabs: alguns leitores não as tratam como separador.
+    // "Blank" lines with spaces/tabs are not treated as separators by some players.
     if (/[^\r\n]/.test(leading)) {
       diagnostics.push(diagnostic('SRT_TRAILING_WS', 'info', { line: s.line }))
     }
@@ -100,7 +99,6 @@ export function parseSrt(
     const at = { line: s.line }
     const push = (d: Diagnostic): number => diagnostics.push(d)
 
-    // Índice
     if (!s.index) push(diagnostic('SRT_INDEX_MISSING', 'info', at, { ref }))
     else {
       const n = Number(s.index.raw.trim())
@@ -123,11 +121,9 @@ export function parseSrt(
         )
       )
 
-    // Separação entre cues
     if (position > 0 && countEols(leading) < 2)
       push(diagnostic('SRT_MISSING_BLANK_LINE', 'info', at, { ref }))
 
-    // Timing
     const tAt = { line: timingLine }
     if (parsed.quirks.dotSeparator) push(diagnostic('SRT_TIME_DOT_SEPARATOR', 'info', tAt, { ref }))
     if (parsed.quirks.padding) push(diagnostic('SRT_TIME_PADDING', 'info', tAt, { ref }))
@@ -146,7 +142,6 @@ export function parseSrt(
       push(diagnostic('SRT_OVERLAP', 'warn', tAt, { ref, params: { previousCueId: prevCue.id } }))
     }
 
-    // Texto
     if (cue.nodes.length === 0) {
       push(diagnostic('SRT_EMPTY_CUE', 'info', at, { ref }))
     } else if (hasTrailingWhitespace(cue)) {

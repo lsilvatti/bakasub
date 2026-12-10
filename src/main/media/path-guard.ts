@@ -7,7 +7,7 @@ import { logger } from '../logging/logger'
 import { MEDIA_EXTENSIONS, SUBTITLE_EXTENSIONS } from '../../shared/file-types'
 
 export { MEDIA_EXTENSIONS, SUBTITLE_EXTENSIONS }
-/** Legendas maiores que isto não são legendas. */
+/** Anything larger than this is not a valid subtitle file. */
 export const MAX_SUBTITLE_BYTES = 50 * 1024 * 1024
 
 type InvalidReason =
@@ -23,9 +23,9 @@ type InvalidReason =
 const invalid = (reason: InvalidReason): AppError => new AppError('INVALID_PATH', reason)
 
 /**
- * Único validador de caminhos vindos do renderer (diálogo ou drag & drop). Resolve symlinks e
- * exige: caminho absoluto, arquivo regular legível, extensão permitida (no nome pedido e no
- * destino real) e tamanho dentro do limite. A mensagem do erro é o motivo (estável, para a UI).
+ * Single validator for paths coming from the renderer (file dialogs or drag & drop). Resolves
+ * symlinks and enforces: absolute path, readable regular file, allowed extension (both requested
+ * and resolved targets), and size limit. Error messages use stable reason codes for the UI.
  */
 export async function validateInputFile(
   path: string,
@@ -73,9 +73,9 @@ export async function validateOutputDir(path: string): Promise<string> {
 const STATFS_UNSUPPORTED = new Set(['ENOSYS', 'EOPNOTSUPP', 'EINVAL'])
 
 /**
- * Falha cedo (`DISK_FULL`) em vez de quebrar no meio de um mux/extract. Montagens NAS/SMB/NFS/FUSE
- * podem não suportar `statfs` ou reportar 0 blocos: espaço indeterminado, segue com aviso (uma
- * falha real de escrita é tratada pela limpeza do `.partial`).
+ * Fails fast with `DISK_FULL` instead of breaking mid-mux/extract. NAS/SMB/NFS/FUSE mounts may
+ * not support `statfs` or report 0 blocks: warn and proceed (actual write failures are handled
+ * by `.partial` cleanup).
  */
 export async function ensureFreeSpace(dir: string, bytes: number): Promise<void> {
   let fs: Awaited<ReturnType<typeof statfs>>

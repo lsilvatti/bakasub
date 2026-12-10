@@ -22,14 +22,13 @@ export const cuesOf = <F>(doc: SubtitleDocument<F>): Cue<F>[] =>
 
 export type TextFormat = 'srt' | 'vtt'
 
-/** Documento de um cue só com o texto dado. */
 export function oneCue(format: TextFormat, body: string): SubtitleDocument<unknown> {
   return format === 'srt'
     ? srtFormat.parse(`1\n00:00:01,000 --> 00:00:02,000\n${body}\n`)
     : vttFormat.parse(`WEBVTT\n\n00:01.000 --> 00:02.000\n${body}\n`)
 }
 
-/** Texto do cue depois da limpeza, como sai no arquivo; `null` quando a fala foi removida. */
+/** Serialized cue text after cleanup, or `null` if the cue was removed. */
 export function cleaned(format: TextFormat, body: string, options: CleanupOptions): string | null {
   const [cue] = cuesOf(cleanDocument(oneCue(format, body), options).doc)
   if (!cue) return null

@@ -9,11 +9,10 @@ export type OpenSubtitlesLogin = z.infer<typeof Stored>
 export interface RunOptions {
   readonly signal?: AbortSignal
   /**
-   * A conta é opcional para esta chamada (busca): se o login da conta salva falha (senha
-   * trocada, 503, rede), a chamada segue anônima e este callback recebe o erro do login, para a
-   * UI avisar que a conta não entrou. Sem ele, a falha do login derruba a chamada.
-   * `CANCELLED` e `OPENSUBTITLES_KEY_MISSING` nunca caem para anônimo: a chamada anônima
-   * falharia igual.
+   * Makes account auth optional for this call (e.g. search): if saved-account login fails
+   * (changed password, 503, network), the call proceeds anonymously and passes the error here
+   * so the UI can warn the user. Without it, login failures abort the call.
+   * `CANCELLED` and `OPENSUBTITLES_KEY_MISSING` never fall back since anonymous calls would fail too.
    */
   readonly optionalAuth?: (err: AppError) => void
 }
@@ -25,13 +24,12 @@ export interface LoginStore {
 }
 
 /**
- * Sessão opcional do usuário. `generation` muda a cada `login()` e `logout()`: um login em
- * andamento que termina numa geração diferente da sua descarta o resultado, para que um
- * logout nunca seja desfeito. As escritas no cofre passam por uma fila, para que o `delete`
- * de um logout sempre rode depois de um `set` já iniciado.
+ * Optional user session. `generation` increments on every `login()` and `logout()`: an in-flight
+ * login finishing under a stale generation is discarded so a logout is never undone. Store writes
+ * are serialized so a logout `delete` always runs after any already-started `set`.
  *
- * O re-login em segundo plano é um só por geração (`SharedFlight`): cada chamador espera com o
- * seu próprio `signal`, e o `/login` só é abortado quando todos desistiram.
+ * Background re-logins are coalesced per generation via `SharedFlight`: each caller awaits with
+ * its own `signal`, and `/login` is only aborted once all callers give up.
  */
 export class OpenSubtitlesSession {
   private auth: OpenSubtitlesAuth | null = null
@@ -83,12 +81,12 @@ export class OpenSubtitlesSession {
     }
   }
 
-  /** Token atual (ou novo login); com `optionalAuth`, uma falha do login vira chamada anônima. */
+  /** Returns current token or logs in; with `optionalAuth`, login failures fall back to anonymous. */
   private async authFor(o: RunOptions): Promise<OpenSubtitlesAuth | null> {
     try {
       return await this.current(o.signal)
     } catch (err) {
-      // Só erros conhecidos do login caem para anônimo; um erro inesperado (bug, cofre) sobe.
+      // Only expected login AppErrors fall back to anonymous; unexpected errors (bugs, store) propagate.
       if (!o.optionalAuth || o.signal?.aborted || !(err instanceof AppError)) throw err
       if (err.code === 'CANCELLED' || err.code === 'OPENSUBTITLES_KEY_MISSING') throw err
       o.optionalAuth(err)
@@ -96,13 +94,13 @@ export class OpenSubtitlesSession {
     }
   }
 
-  /** Invalida o token e todo login em andamento. */
+  /** Invalidates the cached token and any in-flight login. */
   private next(): number {
     this.auth = null
     return ++this.generation
   }
 
-  /** Serializa as escritas no cofre; a falha de uma não bloqueia as seguintes. */
+  /** Serializes store writes; a failure in one does not block subsequent writes. */
   private write(op: () => Promise<void>): Promise<void> {
     const run = this.writes.then(op)
     this.writes = run.catch(() => undefined)
@@ -115,7 +113,7 @@ export class OpenSubtitlesSession {
     return this.relogins.run(gen, (own) => this.relogin(gen, own), signal)
   }
 
-  /** `signal` é o da tarefa compartilhada, nunca o de um chamador. */
+  /** `signal` belongs to the shared flight, never to an individual caller. */
   private async relogin(gen: number, signal: AbortSignal): Promise<OpenSubtitlesAuth | null> {
     const login = await this.stored()
     if (!login || gen !== this.generation) return null

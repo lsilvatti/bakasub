@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
-# Empacota o instalador Windows (NSIS) a partir do Linux usando wine dentro do Docker.
-# Pré-requisito: `npm run build` já executado (out/) e binários win32 do libsql presentes.
+# Packages the Windows (NSIS) installer from Linux using Wine inside Docker.
+# Prerequisite: `npm run build` already executed (out/) and win32 libsql binaries present.
 set -eu
 
 cd "$(dirname "$0")/.."

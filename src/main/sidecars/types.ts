@@ -16,9 +16,9 @@ export type ArchiveType = 'zip' | '7z' | 'appimage'
 export interface SidecarDirs {
   /** userData/bin */
   root: string
-  /** userData/bin/archives/<sha256>/ — conteúdo extraído, deduplicado por artefato. */
+  /** userData/bin/archives/<sha256>/ — extracted contents, deduplicated per artifact. */
   archives: string
-  /** userData/bin/downloads — arquivos .zip/.7z/.AppImage em trânsito. */
+  /** userData/bin/downloads — in-flight .zip/.7z/.AppImage archives. */
   downloads: string
   /** userData/bin/installed.json */
   registryFile: string
@@ -30,7 +30,7 @@ export interface ToolInstall {
   binaryRelativePath: string
 }
 
-/** Uma unidade = um artefato baixado; pode servir várias ferramentas (mkvextract + mkvmerge). */
+/** One downloaded artifact; may provide multiple tools (e.g. mkvextract + mkvmerge). */
 export interface InstallUnit {
   url: string
   sha256: string
@@ -53,7 +53,7 @@ export interface ResolvedSidecar {
   source: SidecarSource
   version: string
   path: string
-  /** Variáveis extras para spawn (ex.: LD_LIBRARY_PATH em AppImage extraído). */
+  /** Extra spawn env vars (e.g. LD_LIBRARY_PATH for extracted AppImages). */
   env: Record<string, string>
 }
 

@@ -3,20 +3,20 @@ import type { ResponseFormat } from './openrouter-client'
 import { responseSchema } from './prompt-builder'
 
 /**
- * Degraus do modo de saída, do mais estrito ao mais permissivo. Um 404 "No endpoints found"
- * (`unsupported-params`) desce um degrau; o Zod valida a resposta em qualquer um deles.
+ * Output mode tiers, ordered from strictest to most permissive. A 404 "No endpoints found"
+ * (`unsupported-params`) steps down one tier; Zod validates the response at every tier.
  *
- * - `json_schema_strict`: `json_schema` estrito + `provider.require_parameters` (só endpoints
- *   que suportam tudo).
- * - `json_schema`: o mesmo schema sem `require_parameters`; para o OpenRouter `response_format`
- *   vira preferência suave (endpoint sem suporte ignora).
- * - `json_object`: JSON livre.
- * - `prompt`: só a instrução no prompt.
+ * - `json_schema_strict`: strict `json_schema` + `provider.require_parameters` (only endpoints
+ *   supporting every parameter).
+ * - `json_schema`: same schema without `require_parameters`; OpenRouter treats `response_format`
+ *   as a soft preference (unsupported endpoints ignore it).
+ * - `json_object`: free-form JSON.
+ * - `prompt`: prompt instructions only.
  */
 export const OUTPUT_MODES = ['json_schema_strict', 'json_schema', 'json_object', 'prompt'] as const
 export type OutputMode = (typeof OUTPUT_MODES)[number]
 
-/** Primeiro degrau que o catálogo diz que o modelo suporta. */
+/** Strictest tier the model catalog reports as supported. */
 export function initialOutputMode(
   m: Pick<ModelInfo, 'structuredOutputs' | 'responseFormat'>
 ): OutputMode {
@@ -52,8 +52,8 @@ export interface OutputModeDowngrade {
 }
 
 /**
- * Modo de saída de um job, compartilhado por todas as lanes: depois de um rebaixamento nenhum
- * chunk (desta ou de outra lane) tenta o degrau anterior. Só desce.
+ * Per-job output mode shared across all lanes: once downgraded, no chunk (in this or any other
+ * lane) retries the previous tier. Strictly monotonic downward.
  */
 export class OutputModeState {
   private mode: OutputMode
@@ -72,8 +72,8 @@ export class OutputModeState {
   }
 
   /**
-   * A requisição feita em `failed` recebeu 404. Se outra lane já desceu de `failed`, só devolve o
-   * modo atual (sem descer de novo). `null`: não há degrau abaixo.
+   * Records a 404 for a request made in `failed`. If another lane already downgraded past `failed`,
+   * returns the current mode without stepping down again. Returns `null` if no lower tier exists.
    */
   downgrade(failed: OutputMode): { mode: OutputMode; changed: boolean } | null {
     if (OUTPUT_MODES.indexOf(this.mode) > OUTPUT_MODES.indexOf(failed))

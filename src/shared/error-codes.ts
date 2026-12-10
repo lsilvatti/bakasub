@@ -1,4 +1,4 @@
-/** Códigos de erro de domínio (`AppError`), estáveis: a UI traduz por código, nunca pela mensagem. */
+/** Stable domain error codes (`AppError`): the UI translates by code, never by message. */
 export const APP_ERROR_CODES = [
   'NETWORK',
   'INVALID_MANIFEST',
@@ -20,13 +20,13 @@ export const APP_ERROR_CODES = [
   'LLM_DAILY_LIMIT',
   'LLM_UNKNOWN_MODEL',
   'LLM_TOO_MANY_FAILURES',
-  /** O raciocínio do modelo esgotou `max_tokens` mesmo com o orçamento ampliado. */
+  /** Model reasoning exhausted `max_tokens` even with the expanded budget. */
   'LLM_REASONING_BUDGET',
   'LLM_NO_ENDPOINT',
   'INVALID_PATH',
-  /** A pasta da origem (onde as saídas ficam) não aceita escrita. */
+  /** Source directory (where outputs are written) is not writable. */
   'OUTPUT_NOT_WRITABLE',
-  /** O arquivo a substituir está aberto em outro programa (Windows). */
+  /** Target file to replace is open in another program (Windows). */
   'FILE_IN_USE',
   'DISK_FULL',
   'PRESET_NOT_FOUND',
@@ -38,12 +38,12 @@ export const APP_ERROR_CODES = [
   'INVALID_INPUT',
   'JOB_NOT_FOUND',
   'JOB_INVALID_STATE',
-  /** O job foi arquivado (saiu da Fila): não há mais de onde retomar. */
+  /** Job was archived (removed from Queue) and can no longer be resumed. */
   'JOB_ARCHIVED',
   'BATCH_NOT_FOUND',
   'MEDIA_TOOL_FAILED',
   'INVALID_SUBTITLE',
-  /** A limpeza escolhida no job tiraria todas as falas da legenda. */
+  /** Selected subtitle cleanup would strip every dialogue line. */
   'CLEANUP_REMOVED_ALL',
   'SETTINGS_CONFLICT',
   'TARGET_LANG_NOT_SET',
@@ -90,8 +90,8 @@ export const APP_ERROR_CODES = [
 export type AppErrorCode = (typeof APP_ERROR_CODES)[number]
 
 /**
- * Códigos que só a camada de transporte produz: `createHandler` (IPC), `runOperation`, e o
- * adaptador web quando o servidor não responde (`SERVER_UNREACHABLE`).
+ * Codes produced only by the transport layer: `createHandler` (IPC), `runOperation`, and the
+ * web adapter when the server is unreachable (`SERVER_UNREACHABLE`).
  */
 export const IPC_ERROR_CODES = [
   'UNAUTHORIZED',
@@ -107,6 +107,6 @@ export const IPC_ERROR_CODES = [
   'SERVER_UNREACHABLE'
 ] as const
 
-/** Tudo que pode chegar em `IpcError.code`. */
+/** All codes that can appear in `IpcError.code`. */
 export const ERROR_CODES = [...APP_ERROR_CODES, ...IPC_ERROR_CODES] as const
 export type ErrorCode = (typeof ERROR_CODES)[number]

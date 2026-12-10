@@ -20,10 +20,10 @@ export interface Issue {
 }
 
 /**
- * Valida a tradução contra o esqueleto: cada marcador exatamente uma vez, pares bem aninhados,
- * mesma quantidade de <br/>, sem quebra de linha crua e sem tags inventadas pelo modelo.
- * A posição das palavras e dos pares é livre (idiomas reordenam); marcadores soltos (`<xN/>`)
- * mantêm a ordem relativa original (`MARKER_ORDER`).
+ * Validates a translation against the skeleton: each marker appears once, pairs are properly
+ * nested, `<br/>` count matches, no raw newlines, and no model-invented tags. Word and pair
+ * positions are free (languages reorder), while standalone markers (`<xN/>`) must keep their
+ * original relative order (`MARKER_ORDER`).
  */
 export function validateTokens(
   skeleton: Skeleton,
@@ -47,7 +47,7 @@ export function validateTokens(
       case 'text': {
         if (tok.value.trim() !== '') anyText = true
         const lexed = lexInline(tok.value)
-        // Quebra "crua" = qualquer quebra que o lexer do formato reconheça (EOL no SRT, `\N` no ASS).
+        // Raw newline = any line break recognized by the format lexer (EOL in SRT, `\N` in ASS).
         if (!sawNewline && (/[\r\n]/.test(tok.value) || lexed.some((n) => n.type === 'br'))) {
           sawNewline = true
           issues.push({ code: 'RAW_NEWLINE' })
@@ -87,7 +87,7 @@ export function validateTokens(
         else if (singles.has(tok.id)) issues.push({ code: 'DUPLICATE_MARKER', id: tok.id })
         else {
           singles.add(tok.id)
-          // Overrides soltos têm efeito posicional: a ordem relativa original é preservada.
+          // Standalone overrides are positional, so their original relative order must be preserved.
           if (tok.id < lastSingle) issues.push({ code: 'MARKER_ORDER', id: tok.id })
           lastSingle = Math.max(lastSingle, tok.id)
         }

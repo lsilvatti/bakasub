@@ -9,7 +9,7 @@ export class IpcCallError extends Error {
   }
 }
 
-/** Converte o envelope IPC em throw, para integrar com TanStack Query. */
+/** Unwraps an IPC result envelope, throwing `IpcCallError` on failure for TanStack Query. */
 export async function unwrap<T>(call: Promise<IpcResult<T>>): Promise<T> {
   const result = await call
   if (!result.ok) throw new IpcCallError(result.error.code, result.error.message)

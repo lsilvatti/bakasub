@@ -1,12 +1,12 @@
 import type { SubtitleTextFormat } from './ipc-contract'
 
-/** Nomes que indicam faixa de placas/músicas (pouco ou nenhum diálogo). */
+/** Track names indicating signs/songs tracks (little or no dialogue). */
 const SIGNS = /sign|song|karaoke|lyric/i
 
-/** Nome que o mux dá à faixa que o app grava no MKV: `<Idioma> (BakaSub)`. */
+/** Track name pattern written by the muxer when embedding BakaSub output into MKV: `<Language> (BakaSub)`. */
 const BAKASUB_TRACK_NAME = /\(BakaSub\)\s*$/i
 
-/** O que a regra precisa de uma faixa embutida (`SubtitleTrack` do main e `SubtitleTrackInfo` do IPC). */
+/** Minimal embedded track shape required by ranking (`SubtitleTrack` in Main and `SubtitleTrackInfo` over IPC). */
 export interface EmbeddedTrackLike {
   readonly id: number
   readonly format: SubtitleTextFormat | null
@@ -16,18 +16,18 @@ export interface EmbeddedTrackLike {
   readonly eventCount?: number
 }
 
-/** O que a regra precisa de uma legenda solta (`LooseSubtitleInfo`). */
+/** Minimal sidecar subtitle shape required by ranking (`LooseSubtitleInfo`). */
 export interface LooseSubtitleLike {
   readonly path: string
   readonly format: SubtitleTextFormat
   readonly language: string | null
   readonly forced: boolean
   readonly sdh: boolean
-  /** Saída de uma execução anterior do BakaSub. */
+  /** Output from a previous BakaSub run. */
   readonly bakasubOutput: boolean
 }
 
-/** Fonte escolhida: referência à faixa embutida ou à legenda solta, nunca os dados copiados. */
+/** Selected source reference (embedded track or loose subtitle), never copied subtitle data. */
 export type SubtitleSourcePick =
   | { readonly origin: 'embedded'; readonly id: number }
   | { readonly origin: 'loose'; readonly path: string }
@@ -40,7 +40,7 @@ interface Candidate {
   readonly signs: boolean
   readonly sdh: boolean
   readonly eventCount: number
-  /** Saída anterior do BakaSub: nunca é escolhida sozinha. */
+  /** Previous BakaSub output; never auto-selected. */
   readonly output: boolean
 }
 
@@ -69,31 +69,30 @@ const loose = (l: LooseSubtitleLike): Candidate => ({
   output: l.bakasubOutput
 })
 
-/** ASS/SSA carregam estilo e posicionamento; SRT e VTT empatam. */
+/** ASS/SSA carry styling and positioning; SRT and VTT tie. */
 const styled = (f: SubtitleTextFormat): number => (f === 'ass' || f === 'ssa' ? 0 : 1)
 
 const identity = (c: Candidate): string | number =>
   c.pick.origin === 'embedded' ? c.pick.id : c.pick.path
 
 /**
- * Ranqueamento único das fontes de uma tradução: faixas embutidas e legendas soltas ao lado do
- * vídeo. É a regra do arquivo único e do lote; `a` vem antes de `b` quando o resultado é negativo.
+ * Unified ranking for translation sources (embedded tracks and adjacent loose subtitles),
+ * shared by single-file and batch flows. Negative means `a` ranks ahead of `b`.
  *
- * Critérios, em ordem (o primeiro que diferencia decide):
- * 1. Idioma: posição na lista "Traduzir de" (`en-US` casa com `en`); idioma desconhecido ou fora
- *    da lista vem depois de todos os preferidos.
- * 2. Completa antes de forçada.
- * 3. ASS/SSA antes de SRT/VTT; diálogo antes de placas/músicas (nome com sign/song/karaoke/lyric).
- * 4. Desempate embutida × solta, quando idioma, tipo e formato empatam: **a faixa embutida vence**
- *    (decisão do usuário, 08/12/2026). É a fonte que o release trouxe e não depende de um arquivo
- *    que pode ter sido baixado à parte. A legenda solta segue na lista como alternativa.
- * 5. Resto, sempre determinístico: mais eventos (só entre faixas embutidas; a solta não informa a
- *    contagem), sem SDH, e por fim o menor id da faixa ou o caminho em ordem alfabética.
+ * Criteria in priority order (first tie-breaker wins):
+ * 1. Language: position in the preferred source languages list (`en-US` matches `en`);
+ *    unknown or unlisted languages rank after all preferred ones.
+ * 2. Full tracks before forced tracks.
+ * 3. ASS/SSA before SRT/VTT; dialogue before signs/songs tracks.
+ * 4. Embedded vs. loose tie-breaker (same language, type, and format): embedded wins,
+ *    as it ships with the release rather than relying on an external file. Loose subtitles
+ *    remain in the list as alternatives.
+ * 5. Deterministic tie-breakers: higher event count (embedded only; loose files have no
+ *    count), non-SDH, then lowest track id or lexicographical path order.
  *
- * Saídas anteriores do BakaSub (legenda solta `<base>.<destino>.<ext>` ou `.bakasub.`, faixa
- * embutida `<Idioma> (BakaSub)`) vão para o fim da lista, depois de qualquer outra fonte, e
- * `pickSubtitleSource` nunca as escolhe: elas não ganham de uma legenda no idioma de origem nem
- * como último recurso.
+ * Previous BakaSub outputs (loose `<base>.<target>.<ext>` or `.bakasub.`, embedded
+ * `<Language> (BakaSub)`) sort last behind all other sources and are never auto-selected
+ * by `pickSubtitleSource`, even as a last resort.
  */
 function compare(prefs: readonly (string | undefined)[], a: Candidate, b: Candidate): number {
   const langRank = (c: Candidate): number => {
@@ -132,8 +131,8 @@ function rank(
 }
 
 /**
- * Fontes candidatas da melhor para a pior. Faixas sem formato de texto (VobSub/PGS) não entram.
- * A lista inclui as saídas anteriores do BakaSub, no fim, para a UI mostrá-las como alternativa.
+ * Candidate sources ordered best to worst. Non-text tracks (VobSub/PGS) are excluded.
+ * Previous BakaSub outputs remain at the end so the UI can offer them as manual alternatives.
  */
 export function rankSubtitleSources(
   tracks: readonly EmbeddedTrackLike[],
@@ -143,7 +142,7 @@ export function rankSubtitleSources(
   return rank(tracks, looseSubtitles, preferredLangs).map((c) => c.pick)
 }
 
-/** A fonte que a seleção automática escolhe (ver `compare`), ou `null` quando não há nenhuma. */
+/** Source chosen by auto-selection (see `compare`), or `null` when none is eligible. */
 export function pickSubtitleSource(
   tracks: readonly EmbeddedTrackLike[],
   looseSubtitles: readonly LooseSubtitleLike[],

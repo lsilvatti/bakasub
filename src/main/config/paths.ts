@@ -2,11 +2,11 @@ import { app } from 'electron'
 import { join } from 'node:path'
 
 /**
- * Tudo vive em `app.getPath('userData')`. Instalado: `<appData>/bakasub`; dev (`!isPackaged`):
- * `<appData>/bakasub-dev`; `BAKASUB_USER_DATA` sobrescreve os dois. O diretório é fixado por
- * `bootstrap/user-data.ts`, primeiro import do main (ver `config/user-data-dir.ts`).
- * A pasta de instalação não é usada: no AppImage ela é somente-leitura e no Windows
- * (perMachine=false) não é garantidamente gravável.
+ * Everything lives under `app.getPath('userData')`: `<appData>/bakasub` when packaged,
+ * `<appData>/bakasub-dev` in dev (`!isPackaged`), overridable via `BAKASUB_USER_DATA`.
+ * Resolved by `bootstrap/user-data.ts` (first import in main; see `config/user-data-dir.ts`).
+ * The install directory is never written to: AppImages are read-only and Windows per-user
+ * installs are not guaranteed to be writable.
  */
 export const paths = {
   userData: (): string => app.getPath('userData'),

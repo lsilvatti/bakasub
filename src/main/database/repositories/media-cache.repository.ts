@@ -2,7 +2,7 @@ import { and, eq, lt, or, sql } from 'drizzle-orm'
 import type { Database } from '../init'
 import { mediaCache } from '../schema'
 
-/** Acesso cru a `media_cache`. Política de TTL fica no `CachedMediaProvider`. */
+/** Raw access to `media_cache`. TTL policy lives in `CachedMediaProvider`. */
 export class MediaCacheRepository {
   constructor(private readonly db: Database) {}
 
@@ -20,9 +20,8 @@ export class MediaCacheRepository {
   }
 
   /**
-   * Apaga as entradas de cada prefixo de chave gravadas antes do instante dado (a política de
-   * TTL por tipo de chave é de quem chama). Prefixo comparado literalmente, sem `LIKE`.
-   * Devolve quantas linhas saíram.
+   * Deletes entries matching each literal key prefix (no `LIKE` wildcards) fetched before its
+   * cutoff timestamp. Returns the number of deleted rows.
    */
   async deleteStale(rules: readonly { prefix: string; before: number }[]): Promise<number> {
     if (rules.length === 0) return 0

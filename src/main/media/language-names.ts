@@ -124,8 +124,7 @@ const NAME_TO_TAG: ReadonlyMap<string, string> = (() => {
   ]
   for (const [name, code] of aliases) {
     const key = nameKey(name)
-    // Aliases win over Intl names: "Brazilian Portuguese" is Intl's own name for pt-BR, the rest
-    // are spellings it does not know.
+    // Keep Intl names when present; aliases fill in spellings Intl does not know.
     if (!map.has(key)) map.set(key, code)
   }
   return map

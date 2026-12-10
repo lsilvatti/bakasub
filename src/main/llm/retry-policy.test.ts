@@ -15,16 +15,16 @@ describe('decide', () => {
     ['bad-request', 'LLM_BAD_REQUEST'],
     ['daily-limit', 'LLM_DAILY_LIMIT'],
     ['unsupported-params', 'LLM_NO_ENDPOINT']
-  ] as const)('%s é fatal (%s)', (kind, code) => {
+  ] as const)('%s is fatal (%s)', (kind, code) => {
     expect(decide(e(kind), 1)).toEqual({ action: 'fatal', code })
   })
-  it('moderação não repete', () => {
+  it('does not retry moderation errors', () => {
     expect(decide(e('moderation'), 1)).toEqual({ action: 'moderated' })
   })
-  it('aborted => cancel', () => {
+  it('maps aborted to cancel', () => {
     expect(decide(e('aborted'), 1)).toEqual({ action: 'cancel' })
   })
-  it('402 de orçamento em voo: cooldown da faixa (é da conta), respeitando Retry-After', () => {
+  it('retries 402 in-flight budget exhaustion with lane cooldown, respecting Retry-After', () => {
     expect(decide(e('budget-busy', 4000), 1)).toEqual({
       action: 'retry',
       delayMs: 4000,
@@ -35,21 +35,21 @@ describe('decide', () => {
       code: 'LLM_UNAVAILABLE'
     })
   })
-  it('429: cooldown da faixa, respeitando Retry-After', () => {
+  it('retries 429 with lane cooldown, respecting Retry-After', () => {
     expect(decide(e('rate-limit', 7000), 1)).toEqual({
       action: 'retry',
       delayMs: 7000,
       scope: 'lane'
     })
   })
-  it('429 sem Retry-After usa X-RateLimit-Reset', () => {
+  it('uses X-RateLimit-Reset on 429 when Retry-After is absent', () => {
     expect(decide(e('rate-limit', undefined, { resetAtMs: 12_000 }), 1, { now: 2_000 })).toEqual({
       action: 'retry',
       delayMs: 10_000,
       scope: 'lane'
     })
   })
-  it('503: só a requisição espera; até maxThrottled tentativas', () => {
+  it('retries 503 with request-scoped delay up to maxThrottled attempts', () => {
     expect(decide(e('unavailable'), 1, { random: () => 1 })).toEqual({
       action: 'retry',
       delayMs: 1000,
@@ -58,24 +58,24 @@ describe('decide', () => {
     expect(decide(e('unavailable'), 4).action).toBe('retry')
     expect(decide(e('unavailable'), 5)).toEqual({ action: 'fatal', code: 'LLM_UNAVAILABLE' })
   })
-  it('5xx/timeout/stream/rede: até maxTransient tentativas', () => {
+  it('retries 5xx/timeout/stream/network errors up to maxTransient attempts', () => {
     for (const k of ['server', 'timeout', 'stream-error', 'network'] as const) {
       expect(decide(e(k), 2).action).toBe('retry')
       expect(decide(e(k), 3)).toEqual({ action: 'fatal', code: 'LLM_UNAVAILABLE' })
     }
   })
-  it('respeita a config', () => {
+  it('respects custom retry config', () => {
     const config = { ...DEFAULT_RETRY_CONFIG, maxThrottled: 2, maxTransient: 1 }
     expect(decide(e('rate-limit'), 2, { config }).action).toBe('fatal')
     expect(decide(e('network'), 1, { config }).action).toBe('fatal')
   })
-  it('espera pedida pelo servidor é limitada a 60 s', () => {
+  it('caps server-requested delay at 60 s', () => {
     expect(decide(e('rate-limit', 3_600_000), 1)).toMatchObject({ delayMs: 60_000 })
   })
 })
 
 describe('backoffDelay', () => {
-  it('exponencial com jitter [50%, 100%], teto configurável', () => {
+  it('computes exponential backoff with [50%, 100%] jitter and configurable cap', () => {
     const c = DEFAULT_RETRY_CONFIG
     expect(backoffDelay(1, c, () => 0)).toBe(500)
     expect(backoffDelay(1, c, () => 1)).toBe(1000)

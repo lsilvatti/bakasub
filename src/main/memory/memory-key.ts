@@ -2,14 +2,14 @@ import { createHash } from 'node:crypto'
 import type { MediaRef } from '../../shared/ipc-contract'
 import { PROMPT_RULES_VERSION } from '../llm/prompt-builder'
 
-/** BCP-47 canônico (`pt-br` -> `pt-BR`). Variantes regionais são chaves distintas. Lança `RangeError`. */
+/** Canonical BCP-47 tag (`pt-br` -> `pt-BR`). Regional variants are distinct keys. Throws `RangeError`. */
 export function canonicalLang(tag: string): string {
   const [canonical] = Intl.getCanonicalLocales(tag)
   if (!canonical) throw new RangeError(`Invalid language tag: ${tag}`)
   return canonical
 }
 
-/** JSON com chaves de objeto ordenadas; arrays mantêm a ordem (é a ordem no prompt). */
+/** JSON with sorted object keys; arrays preserve order (matching prompt order). */
 function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
   if (value !== null && typeof value === 'object') {
@@ -22,11 +22,11 @@ function canonicalJson(value: unknown): string {
 }
 
 /**
- * O que, no prompt, muda a tradução e entra na chave do cache: versão das regras fixas do
- * System Prompt (`PROMPT_RULES_VERSION`) + glossário + orientação de estilo do preset. sha256 do
- * JSON canônico; nunca vazio (a versão sempre entra). Presets com o mesmo glossário e estilo
- * compartilham cache; temperatura e o texto do contexto de mídia não entram (a obra entra à
- * parte, em `mediaScope`).
+ * Hashes the prompt inputs that affect translation output: fixed System Prompt rules version
+ * (`PROMPT_RULES_VERSION`), glossary, and preset style guidance. SHA-256 of canonical JSON
+ * (never empty since the rules version is always included). Presets with identical glossary and
+ * style share cache; temperature and media synopsis are excluded (the work is scoped separately
+ * via `mediaScope`).
  */
 export function promptHash(
   glossary: readonly unknown[],
@@ -40,10 +40,9 @@ export function promptHash(
 }
 
 /**
- * Escopo da obra na chave do cache: `tmdb:<kind>:<id>` da obra (série ou filme) congelada no
- * job; temporada e episódio ficam de fora (outra release ou outro episódio da mesma série dá
- * hit). Sem obra identificada, `''`, que só casa com `''`: uma entrada global nunca serve a um
- * job com obra, e vice-versa.
+ * Media scope for the cache key: `tmdb:<kind>:<id>` for the work (series or movie) pinned to the
+ * job, excluding season/episode so other releases or episodes of the same series hit. When
+ * unidentified, returns `''`, which only matches `''` (unscoped entries never match scoped jobs).
  */
 export function mediaScope(
   ref: Pick<MediaRef, 'provider' | 'kind' | 'id'> | null | undefined

@@ -1,6 +1,6 @@
 /**
- * Contrato IPC único (fonte da verdade) compartilhado entre main, preload e renderer.
- * Não importar zod/electron aqui: o preload roda em sandbox e só pode `require('electron')`.
+ * Single source of truth for the IPC contract shared between main, preload, and renderer.
+ * Do not import zod/electron here: preload runs in a sandbox and can only `require('electron')`.
  */
 
 export interface AppInfo {
@@ -18,8 +18,8 @@ export interface AppInfo {
 }
 
 /**
- * Estados do auto-update (ver docs/release.md). `unsupported`: dev, `linux-unpacked`, AppImage
- * sem `APPIMAGE` ou plataforma sem updater; use `fallbackUrl` para a página da release.
+ * Auto-update states (see docs/release.md). `unsupported`: dev, `linux-unpacked`, AppImage
+ * without `APPIMAGE`, or platforms without an updater; use `fallbackUrl` for the release page.
  */
 export type AppUpdateState =
   | 'idle'
@@ -39,26 +39,25 @@ export interface AppUpdateProgress {
   bytesPerSecond: number
 }
 
-/** Retrato completo do updater; também é o payload do evento push `app:update-state`. */
+/** Full updater snapshot; also the payload for the `app:update-state` push event. */
 export interface AppUpdateStatus {
   state: AppUpdateState
-  /** Versão em execução. */
   current: string
-  /** Versão publicada mais recente (a partir de `available`). */
+  /** Latest published version (set from `available` onward). */
   latest?: string
-  /** ISO 8601 da release. */
+  /** Release timestamp (ISO 8601). */
   publishedAt?: string
-  /** Notas da release (HTML vindo do GitHub, não confiável: sanitize antes de renderizar). */
+  /** Release notes (untrusted GitHub HTML: sanitize before rendering). */
   notes?: string
-  /** Bytes do download. */
+  /** Download size in bytes. */
   size?: number
-  /** Só em `downloading`. */
+  /** Only in `downloading`. */
   progress?: AppUpdateProgress
-  /** Só em `error`. */
+  /** Only in `error`. */
   error?: IpcError
-  /** `error` causado por rede/HTTP: o app segue normalmente. */
+  /** `error` caused by network/HTTP failure; the app continues normally. */
   offline?: boolean
-  /** Só em `unsupported`: página da release (passa em `isAllowedExternalUrl`). */
+  /** Only in `unsupported`: release page URL (passes `isAllowedExternalUrl`). */
   fallbackUrl?: string
 }
 
@@ -66,9 +65,9 @@ export interface AppUpdateInfo {
   current: string
   latest: string
   updateAvailable: boolean
-  /** Data da release (ISO 8601); vazio quando desconhecida. */
+  /** Release date (ISO 8601); empty when unknown. */
   publishedAt: string
-  /** true quando a checagem falhou por rede/HTTP. */
+  /** `true` when the check failed due to network/HTTP error. */
   offline: boolean
   notes?: string
   size?: number
@@ -97,15 +96,15 @@ export interface SidecarLoss {
 
 export interface SidecarToolStatus {
   name: string
-  /** false: nunca bloqueia `ready`, não é oferecida para download nem gera aviso. */
+  /** `false`: never blocks `ready`, not offered for download, and emits no warning. */
   required: boolean
-  /** Versão fixada para a cópia baixada (manifesto). */
+  /** Pinned version for the downloaded copy (manifest). */
   requiredVersion: string
   installedVersion: string | null
-  /** Origem da cópia em uso; `null` quando não há nenhuma. */
+  /** Origin of the active copy; `null` when none is available. */
   source: SidecarSource | null
   state: SidecarState
-  /** Caminho absoluto do executável quando instalado e íntegro. */
+  /** Absolute path to the executable when installed and valid. */
   path: string | null
   lost: SidecarLoss | null
 }
@@ -116,11 +115,11 @@ export interface SidecarReport {
   offline: boolean
   installDir: string
   tools: SidecarToolStatus[]
-  /** true quando todas as ferramentas obrigatórias estão `ok`. */
+  /** `true` when all required tools are `ok`. */
   ready: boolean
 }
 
-/** Unidade (artefato) que falhou; as demais seguem instaladas. */
+/** Failed artifact unit; other artifacts remain installed. */
 export interface SidecarInstallFailure {
   tools: string[]
   code: string
@@ -148,7 +147,7 @@ export type SidecarInstallResult =
 export type SidecarPhase = 'downloading' | 'extracting' | 'probing' | 'done'
 
 export interface SidecarProgress {
-  /** Ferramentas servidas pelo mesmo artefato, ex.: "mkvextract+mkvmerge". */
+  /** Tools served by the same artifact, e.g. `"mkvextract+mkvmerge"`. */
   archive: string
   phase: SidecarPhase
   received: number
@@ -157,24 +156,24 @@ export interface SidecarProgress {
 
 export interface MemoryStats {
   rows: number
-  /** Bytes em disco da tabela e índices do Job Memory. */
+  /** Disk size in bytes of the Job Memory table and indexes. */
   bytes: number
-  /** ISO 8601 do `last_used_at` mais antigo; `null` com o cache vazio. */
+  /** ISO 8601 of the oldest `last_used_at`; `null` when the cache is empty. */
   oldestUsedAt: string | null
 }
 
-/** "Não usado há mais de N dias", ou limpar tudo. */
+/** "Unused for more than N days", or clear all. */
 export type MemoryPruneScope = 1 | 3 | 7 | 30 | 'all'
 
 export interface MemoryPruneResult {
   deleted: number
-  /** Estado depois do prune (o tamanho em disco já reflete o `incremental_vacuum`). */
+  /** Stats after pruning (disk size already reflects `incremental_vacuum`). */
   stats: MemoryStats
 }
 
 /**
- * Configurações que o renderer pode ler e alterar (`settings:get`/`settings:update`).
- * Chaves internas (ex.: `models.cache`) nunca aparecem aqui.
+ * Settings readable and writable by the renderer (`settings:get`/`settings:update`).
+ * Internal keys (e.g. `models.cache`) are never exposed here.
  */
 export interface PublicSettings {
   'translation.defaultModel': string | null
@@ -186,29 +185,29 @@ export interface PublicSettings {
   'preflight.autoConfirmBelowUsd': number
   'tracks.preferredSourceLangs': string[]
   'logs.level': 'info' | 'debug'
-  /** Checagem silenciosa de atualização ~30 s após o boot. Nunca baixa nem instala sozinha. */
+  /** Silent update check ~30s after boot. Never downloads or installs automatically. */
   'updates.autoCheck': boolean
-  /** Notificações nativas do SO (só com a janela sem foco). Geral: desligado cala as categorias. */
+  /** Native OS notifications (only when unfocused). Master toggle silences all categories. */
   'notifications.enabled': boolean
-  /** Job avulso concluído / com avisos / falhou / aguardando confirmação. */
+  /** Standalone job completed, completed with warnings, failed, or awaiting confirmation. */
   'notifications.job': boolean
-  /** Batch concluído ou aguardando confirmação (uma notificação agregada por batch). */
+  /** Batch completed or awaiting confirmation (one aggregated notification per batch). */
   'notifications.batch': boolean
-  /** Nova versão disponível. */
+  /** New version available. */
   'notifications.update': boolean
-  /** O convite para pôr a chave do TMDB, mostrado depois da primeira tradução, foi dispensado. */
+  /** Whether the TMDB key prompt shown after the first translation was dismissed. */
   'tmdb.inviteDismissed': boolean
-  /** Telas sem arte própria mostram, apagada, a arte de uma obra da fila (sorteada por sessão). */
+  /** Screens without own artwork show dimmed artwork from a queued title (picked per session). */
   'ui.historyBackdrop': boolean
-  /** `null` = idioma do sistema (`navigator.language`). */
+  /** `null` = system language (`navigator.language`). */
   'ui.language': AppLanguage | null
-  /** Último modo de saída escolhido ao traduzir um vídeo; a UI começa por ele. */
+  /** Last output mode chosen when translating a video; used as the initial UI selection. */
   'output.mode': OutputMode
-  /** Última nomeação escolhida ao extrair legendas. */
+  /** Last naming scheme chosen when extracting subtitles. */
   'output.extractNaming': ExtractNaming
-  /** Última limpeza escolhida ao traduzir; a UI começa por ela. */
+  /** Last cleanup options chosen when translating; used as the initial UI selection. */
   'translation.cleanup': SubtitleCleanupOptions
-  /** Avançado (Settings → Advanced). Ver docs/rate-limits.md. */
+  /** Advanced (Settings -> Advanced). See docs/rate-limits.md. */
   'llm.rateLimit.freeRpm': number
   'llm.rateLimit.paidRpm': number | null
   'llm.rateLimit.freeTier': FreeTierSetting
@@ -217,16 +216,16 @@ export interface PublicSettings {
   'llm.retry.baseDelayMs': number
   'llm.retry.maxDelayMs': number
   'llm.retry.chunkRounds': number
-  /** Lanes paralelas por arquivo (1 = sequencial). */
+  /** Parallel lanes per file (`1` = sequential). */
   'llm.concurrency.perJob': number
-  /** Teto global de requisições em voo (todos os jobs), por faixa. */
+  /** Global cap of in-flight requests across all jobs, per tier. */
   'llm.concurrency.paidMaxInFlight': number
   'llm.concurrency.freeMaxInFlight': number
 }
 
 /**
- * Faixas recomendadas das settings de concorrência. Fora delas a UI avisa (sem bloquear); os
- * limites rígidos ficam no schema do main.
+ * Recommended ranges for concurrency settings. Outside these bounds the UI warns without
+ * blocking; hard limits are enforced by the main-process schema.
  */
 export const CONCURRENCY_RECOMMENDED = {
   'llm.concurrency.perJob': { min: 2, max: 4 },
@@ -234,17 +233,17 @@ export const CONCURRENCY_RECOMMENDED = {
   'llm.concurrency.freeMaxInFlight': { min: 2, max: 3 }
 } as const satisfies Partial<Record<keyof PublicSettings, { min: number; max: number }>>
 
-/** Idiomas da interface (os guias seguem o mesmo idioma). */
+/** Supported UI languages (user guides follow the same language). */
 export const APP_LANGUAGES = ['en', 'pt-BR'] as const
 export type AppLanguage = (typeof APP_LANGUAGES)[number]
 
 export type FreeTierSetting = 'auto' | 'under-10' | 'over-10'
 
-/** Cota diária de modelos `:free` no OpenRouter (zera 00:00 UTC). */
+/** Daily quota for `:free` OpenRouter models (resets at 00:00 UTC). */
 export interface FreeQuotaStatus {
-  /** `unknown`: `GET /key` não respondeu (sem key, offline); assume-se 50/dia. */
+  /** `unknown`: `GET /key` did not respond (no key or offline); assumes 50/day. */
   tier: 'under-10' | 'over-10' | 'unknown'
-  /** `override`: fixado em Settings (`llm.rateLimit.freeTier`). */
+  /** `override`: pinned in Settings (`llm.rateLimit.freeTier`). */
   source: 'auto' | 'override'
   limit: number
   used: number | null
@@ -253,41 +252,40 @@ export interface FreeQuotaStatus {
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
-/** Uma linha do log (arquivo JSON por linha), já sem segredos. */
+/** Single JSON-lines log entry, already scrubbed of secrets. */
 export interface LogEntry {
-  /** ISO 8601 (linhas antigas, em texto puro, trazem o horário como estava). */
+  /** ISO 8601 (legacy plain-text lines keep their original timestamp). */
   time: string
   level: LogLevel
-  /** `app`, `db`, `ipc`, `sidecar`, `llm`, `jobs`, `renderer`… */
+  /** `app`, `db`, `ipc`, `sidecar`, `llm`, `jobs`, `renderer`, etc. */
   scope: string
   msg: string
-  /** Presente em tudo que foi logado durante a execução de um job. */
+  /** Present on all entries logged during a job's execution. */
   jobId?: string
-  /** Erro (código + stack), stderr de ferramentas, corpo de resposta HTTP… */
+  /** Error (code + stack), tool stderr, HTTP response body, etc. */
   detail?: string
 }
 
 export interface LogTailQuery {
-  /** 1..2000, padrão 500. */
+  /** 1..2000, default 500. */
   limit?: number
   minLevel?: LogLevel
   scopes?: string[]
   jobId?: string
 }
 
-/** Resposta de `logs:tail`. */
 export interface LogTailResult {
-  /** Mais antigas primeiro. */
+  /** Oldest first. */
   entries: LogEntry[]
   /**
-   * Só com `jobId`: os arquivos de log ainda cobrem desde o início do job. `false` = linhas
-   * antigas já foram descartadas pela rotação (a UI cai no `result.logExcerpt`). `null` = sem
-   * `jobId` ou job desconhecido.
+   * With `jobId` only: whether log files still cover the job from the start. `false` = older
+   * lines were dropped by rotation (UI falls back to `result.logExcerpt`). `null` = no `jobId`
+   * or unknown job.
    */
   complete: boolean | null
 }
 
-/** Escopo de `logs:export`: sem `jobId`, todos os arquivos; com, só as linhas dessa tarefa. */
+/** Scope for `logs:export`: omit `jobId` for all files, or set it for a single job. */
 export interface LogExportQuery {
   jobId?: string
 }
@@ -300,7 +298,7 @@ export interface RendererErrorReport {
   source: 'boundary' | 'window' | 'promise'
 }
 
-/** Contexto de mídia (TMDB). `series` = TV no TMDB. */
+/** TMDB media context. `series` maps to TV on TMDB. */
 export type MediaKind = 'movie' | 'series'
 
 export interface MediaRef {
@@ -309,7 +307,7 @@ export interface MediaRef {
   kind: MediaKind
 }
 
-/** URLs de arte são `bakasub-media://…`: o Main baixa e guarda em cache; o renderer nunca vai à rede. */
+/** Artwork URLs use `bakasub-media://...`: main downloads and caches them; renderer never hits the network. */
 export interface MediaSearchResult extends MediaRef {
   title: string
   originalTitle?: string
@@ -319,13 +317,13 @@ export interface MediaSearchResult extends MediaRef {
 
 export interface MediaDetails extends MediaSearchResult {
   genres: string[]
-  /** Ids de gênero do TMDB (16 = Animation, 99 = Documentary): estáveis, ao contrário dos nomes. */
+  /** TMDB genre IDs (16 = Animation, 99 = Documentary): stable unlike localized names. */
   genreIds?: number[]
-  /** ISO 639-1 do TMDB (`ja`). */
+  /** TMDB ISO 639-1 code (e.g. `ja`). */
   originalLanguage?: string
-  /** ISO 3166-1 (`JP`); séries trazem `origin_country`, filmes `production_countries`. */
+  /** ISO 3166-1 (`JP`); series use `origin_country`, movies use `production_countries`. */
   originCountries?: string[]
-  /** Minutos (filme) ou duração típica do episódio (série). */
+  /** Minutes (movie) or typical episode duration (series). */
   runtime?: number
   synopsis: string
   backdropUrl?: string
@@ -338,19 +336,19 @@ export interface EpisodeDetails {
   synopsis?: string
 }
 
-/** O que o nome do arquivo diz sobre a mídia (parser de release). */
+/** Metadata extracted from the filename by the release-name parser. */
 export interface ReleaseNameInfo {
   title: string
   year?: number
   season?: number
   episode?: number
-  /** Numeração absoluta de anime (`Show - 28`): o usuário converte em temporada/episódio. */
+  /** Absolute anime numbering (`Show - 28`): user maps it to season/episode. */
   absoluteEpisode?: number
 }
 
 /**
- * Resultado da identificação automática. `matched` só quando o título (e o ano, se o nome tiver)
- * batem; senão `not-found` e o usuário busca. `no-key`: sem chave do TMDB (recurso opcional).
+ * Auto-identification result. `matched` only when title (and year, if present in filename)
+ * match; otherwise `not-found` so the user can search. `no-key`: TMDB key not configured.
  */
 export interface MediaIdentification {
   release: ReleaseNameInfo
@@ -399,9 +397,9 @@ export interface SubtitleSearchResponse {
   season?: number
   episode?: number
   /**
-   * `ErrorCode` do `/login` quando a conta salva não entrou e a busca rodou anônima:
-   * `OPENSUBTITLES_AUTH` = usuário ou senha recusados (entrar de novo); outro código = falha
-   * passageira. Ausente = sem conta salva ou login aceito.
+   * `/login` `ErrorCode` when the saved account failed to sign in and search fell back to
+   * anonymous: `OPENSUBTITLES_AUTH` = invalid credentials (re-login); other codes = transient
+   * failure. Absent when no account is saved or login succeeded.
    */
   accountError?: string
   results: SubtitleSearchResult[]
@@ -418,7 +416,7 @@ export interface SubtitleDownload {
 
 export interface ApiKeyStatus {
   present: boolean
-  /** `os`: protegida pelo cofre do sistema; `none`: sem keyring disponível (a UI deve avisar). */
+  /** `os`: protected by the OS keychain; `none`: no keyring available (UI should warn). */
   protection: 'os' | 'none'
 }
 
@@ -548,13 +546,13 @@ export interface GlossaryEntry {
   rule?: string
 }
 
-/** Rótulo livre ("Anime", "Sitcom"…); só informativo, não entra no prompt. */
+/** Free-form label ("Anime", "Sitcom"...); informational only, not injected into prompts. */
 export type MediaType = string
 
 /**
- * Preset de tradução: só ESTILO (prompt, temperatura, glossário, tipo de mídia). Modelo e idioma
- * de destino são escolhidos por job (padrões nas configurações). Os embutidos (`builtin: true`,
- * ids `builtin:*`) são imutáveis; os personalizados são criados do zero ou copiados (`copiedFrom`).
+ * Translation preset: style only (prompt, temperature, glossary, media type). Model and target
+ * language are chosen per job (defaults in settings). Built-ins (`builtin: true`, `builtin:*`
+ * IDs) are immutable; custom presets are created from scratch or duplicated (`copiedFrom`).
  */
 export interface Preset {
   id: string
@@ -562,17 +560,17 @@ export interface Preset {
   name: string
   mediaType: MediaType
   temperature: number
-  /** Orientação de estilo para o tipo de mídia (vai no System Prompt, antes das regras fixas). */
+  /** Style guidance for the media type (injected into the System Prompt before fixed rules). */
   prompt: string
   glossary: GlossaryEntry[]
   copiedFrom: string | null
-  /** `null` nos embutidos. */
+  /** `null` for built-in presets. */
   createdAt: string | null
 }
 
 export type PresetInput = Pick<Preset, 'name' | 'mediaType' | 'temperature' | 'prompt' | 'glossary'>
 
-/** Formatos de legenda em texto que o app lê, traduz e grava (a extensão do arquivo é o id). */
+/** Text subtitle formats the app reads, translates, and writes (file extension is the ID). */
 export type SubtitleTextFormat = 'srt' | 'ass' | 'ssa' | 'vtt'
 
 export type LibrarySubtitleSource = 'embedded' | 'external'
@@ -754,7 +752,7 @@ export type JobKind = 'extract' | 'translate' | 'mux' | 'pipeline'
 export type JobStatus =
   | 'queued'
   | 'running'
-  /** Reservado para o preflight (inativo nesta versão). */
+  /** Reserved for preflight (inactive in this version). */
   | 'awaiting-confirmation'
   | 'completed'
   | 'completed-with-warnings'
@@ -770,45 +768,43 @@ export interface JobMediaRequest {
 }
 
 export interface MuxOptions {
-  /** A faixa nova vira `default` e as legendas originais perdem o `default`. Padrão `true`. */
+  /** New track becomes `default` and original subtitles lose `default`. Default `true`. */
   setDefault?: boolean
-  /** Mantém as legendas originais no MKV novo. Padrão `true`. */
+  /** Keeps original subtitles in the new MKV. Default `true`. */
   keepOriginalSubtitles?: boolean
 }
 
 /**
- * Saída do `pipeline`: `mux` (MKV novo, padrão), `subtitle` (só a legenda ao lado do vídeo, o MKV
- * não é tocado) ou `both`.
+ * `pipeline` output: `mux` (new MKV, default), `subtitle` (subtitle file beside the video, MKV
+ * untouched), or `both`.
  */
 export type OutputMode = 'mux' | 'subtitle' | 'both'
 
 /**
- * Nome da legenda extraída: `player` = `<base>.<lang>.<ext>` (players carregam sozinhos; várias
- * faixas do mesmo idioma viram `<base>.<lang>.<n>.<ext>`), `track` = `<base>.<trackId>.<lang>.<ext>`.
+ * Extracted subtitle naming: `player` = `<base>.<lang>.<ext>` (auto-loaded by players; multiple
+ * tracks of the same language become `<base>.<lang>.<n>.<ext>`), `track` = `<base>.<trackId>.<lang>.<ext>`.
  */
 export type ExtractNaming = 'player' | 'track'
 
 /**
- * Job Memory num job de tradução: `use` (padrão) consulta e grava o cache; `skip` ("ignorar
- * traduções salvas") trata todas as linhas como misses, mas continua gravando: as traduções novas
- * sobrescrevem as antigas, então o cache é corrigido, não só contornado.
+ * Job Memory mode for a translation job: `use` (default) reads and writes the cache; `skip`
+ * treats all lines as misses while still writing, so new translations overwrite stale entries.
  */
 export type JobMemoryMode = 'use' | 'skip'
 
 /**
- * Limpeza opcional da legenda antes da tradução (SRT e WebVTT; ASS/SSA ficam intactos). Congelada
- * no spec; o retry reusa. Ausente = sem limpeza. Espelho de `CleanupOptions` do parser.
+ * Optional pre-translation subtitle cleanup (SRT and WebVTT; ASS/SSA untouched). Frozen in the
+ * spec and reused on retry. Absent = no cleanup. Mirrors parser `CleanupOptions`.
  */
 export interface SubtitleCleanupOptions {
-  /** Trechos para surdos. */
   hearingImpaired: boolean
-  /** Só tem efeito junto de `hearingImpaired`. */
+  /** Only effective when `hearingImpaired` is enabled. */
   keepLyrics: boolean
   removeTags: boolean
   removeEmoji: boolean
 }
 
-/** O que a limpeza fez no arquivo: falas que saíram e falas que ficaram com o texto alterado. */
+/** Summary of cleanup changes: removed cues and cues whose text was modified. */
 export interface SubtitleCleanupReport {
   removedCues: number
   changedCues: number
@@ -822,39 +818,39 @@ export interface SubtitleSyncRisk {
   frameRates?: { subtitle: number; video: number }
 }
 
-/** Pedido do renderer. Caminhos vêm do diálogo/drag & drop e são revalidados no Main. */
+/** Request from the renderer. Paths come from dialogs/drag & drop and are revalidated in main. */
 export type JobCreateRequest =
   | {
       kind: 'extract'
       source: string
       trackIds: number[]
       options?: {
-        /** Padrão: `player` com uma só faixa, `track` com várias. */
+        /** Default: `player` for a single track, `track` for multiple tracks. */
         naming?: ExtractNaming
       }
     }
   | {
       kind: 'translate'
       source: string
-      /** Padrão: `translation.defaultPresetId`. */
+      /** Default: `translation.defaultPresetId`. */
       presetId?: string
-      /** Id OpenRouter. Padrão: `translation.defaultModel`. */
+      /** OpenRouter model ID. Default: `translation.defaultModel`. */
       model?: string
-      /** Notas/contexto do usuário (sinopse, personagens…), até 4000 caracteres; vai no `<media>`. */
+      /** User notes/context (synopsis, characters...), up to 4000 chars; injected into `<media>`. */
       notes?: string
       /**
-       * Contexto do TMDB escolhido na UI (só quando "Include" está marcado). O Main busca os
-       * detalhes e os congela no job.
+       * TMDB context selected in the UI (only when "Include" is checked). Main fetches and freezes
+       * the details on the job.
        */
       media?: JobMediaRequest
-      /** Padrão: `translation.defaultTargetLang`. */
+      /** Default: `translation.defaultTargetLang`. */
       targetLang?: string
       sourceLang?: string
-      /** Para em `awaiting-confirmation` com a estimativa de custo. Padrão `true`. */
+      /** Pauses at `awaiting-confirmation` with the cost estimate. Default `true`. */
       confirmBeforeTranslate?: boolean
-      /** Só o Main (lotes) usa: a decisão do custo fica com o total do lote. */
+      /** Internal to main (batches): defers cost confirmation to the batch total. */
       deferConfirmToBatch?: boolean
-      /** Padrão `use`. Congelado no spec; o retry herda (ou troca, ver `jobs:retry`). */
+      /** Default `use`. Frozen in the spec; retry inherits (or overrides via `jobs:retry`). */
       memory?: JobMemoryMode
       cleanup?: SubtitleCleanupOptions
     }
@@ -870,42 +866,42 @@ export type JobCreateRequest =
       /** Exactly one of `trackId` and `subtitle` (a subtitle from outside the video). */
       trackId?: number
       subtitle?: { path: string; language?: string; syncRisk?: SubtitleSyncRisk }
-      /** Padrão: `translation.defaultPresetId`. */
+      /** Default: `translation.defaultPresetId`. */
       presetId?: string
-      /** Id OpenRouter. Padrão: `translation.defaultModel`. */
+      /** OpenRouter model ID. Default: `translation.defaultModel`. */
       model?: string
-      /** Notas/contexto do usuário (sinopse, personagens…), até 4000 caracteres; vai no `<media>`. */
+      /** User notes/context (synopsis, characters...), up to 4000 chars; injected into `<media>`. */
       notes?: string
       /**
-       * Contexto do TMDB escolhido na UI (só quando "Include" está marcado). O Main busca os
-       * detalhes e os congela no job.
+       * TMDB context selected in the UI (only when "Include" is checked). Main fetches and freezes
+       * the details on the job.
        */
       media?: JobMediaRequest
-      /** Padrão: `translation.defaultTargetLang`. */
+      /** Default: `translation.defaultTargetLang`. */
       targetLang?: string
       sourceLang?: string
       options?: MuxOptions & {
-        /** Padrão `mux`. */
+        /** Default `mux`. */
         outputMode?: OutputMode
-        /** @deprecated Use `outputMode`: `true` = `both`. Ignorado se `outputMode` vier. */
+        /** @deprecated Use `outputMode`: `true` = `both`. Ignored when `outputMode` is set. */
         alsoWriteSubtitle?: boolean
         includeSourceSubtitle?: boolean
       }
-      /** Para em `awaiting-confirmation` com a estimativa de custo. Padrão `true`. */
+      /** Pauses at `awaiting-confirmation` with the cost estimate. Default `true`. */
       confirmBeforeTranslate?: boolean
-      /** Só o Main (lotes) usa: a decisão do custo fica com o total do lote. */
+      /** Internal to main (batches): defers cost confirmation to the batch total. */
       deferConfirmToBatch?: boolean
-      /** Padrão `use`. Congelado no spec; o retry herda (ou troca, ver `jobs:retry`). */
+      /** Default `use`. Frozen in the spec; retry inherits (or overrides via `jobs:retry`). */
       memory?: JobMemoryMode
       cleanup?: SubtitleCleanupOptions
     }
 
-/** `[from, to)` em posições da linha do tempo dos traduzíveis (`timeIndex`). */
+/** `[from, to)` indices in the translatable timeline (`timeIndex`). */
 export type TimelineRange = readonly [from: number, to: number]
 
 /**
- * Onde do episódio a tradução está. Faixas compactadas; posições vão de 0 a `total`.
- * `active` = chunks em voo; `lanes` = segmento de cada lane (cortes = fronteiras de paralelismo).
+ * Translation progress across the episode. Compacted ranges spanning `0..total`.
+ * `active` = chunks in flight; `lanes` = each lane's segment (boundaries mark parallelism splits).
  */
 export interface TranslationTimeline {
   total: number
@@ -918,39 +914,37 @@ export interface TranslationTimeline {
 
 export interface JobProgress {
   step: JobStep | null
-  /** 0..1 dentro da etapa, quando conhecido. */
+  /** `0..1` within the current step, when known. */
   stepFraction?: number
-  /** Etapa de tradução. */
   translation?: {
     done: number
     total: number
     cached: number
-    /** Chunks concluídos, total e em voo (as lanes rodam em paralelo). */
+    /** Completed, total, and in-flight chunks (lanes run in parallel). */
     chunk?: { completed: number; count: number; inFlight: number }
-    /** Mapa da linha do tempo para a barra de progresso. */
     timeline?: TranslationTimeline
   }
   cost?: number
   /**
-   * Parado esperando o OpenRouter: `rate-limit` (teto por minuto), `cooldown` (429 recente na
-   * faixa; vale para todos os jobs), `backoff` (retry após erro). Ausente = trabalhando.
+   * Waiting on OpenRouter: `rate-limit` (per-minute cap), `cooldown` (recent 429 on this tier;
+   * shared across jobs), `backoff` (retry after error). Absent when actively working.
    */
   waiting?: { reason: 'rate-limit' | 'cooldown' | 'backoff'; untilMs: number }
 }
 
 /**
- * Fala que ficou no idioma original. `excerpt`/`location` vêm do documento de origem (mesmo
- * formato de `CoverageEntry`); ausentes em jobs gravados antes de existirem.
+ * Cue left in the source language. `excerpt`/`location` come from the source document (same
+ * format as `CoverageEntry`); absent on jobs recorded before these fields existed.
  */
 export interface FailedLine {
   cueId: number
   reason: 'UNTRANSLATED_VALIDATION_FAILED' | 'UNTRANSLATED_CONTENT_FILTERED'
-  /** ≤ 120 caracteres, controles visíveis. */
+  /** <= 120 chars, control characters rendered visibly. */
   excerpt?: string
   location?: { line: number; endLine: number; startMs?: number; endMs?: number }
 }
 
-/** Uma fala onde o termo aparece: origem e tradução em texto corrido (≤ 120 caracteres). */
+/** Single cue where a term appears: plain-text source and translation (<= 120 chars). */
 export interface TermOccurrence {
   cueId: number
   line: number
@@ -959,60 +953,60 @@ export interface TermOccurrence {
   translation: string
 }
 
-/** Uma forma de traduzir o termo e quantas falas a usam. */
+/** One translation variant of a term and how many cues use it. */
 export interface TermVariant {
-  /** Como aparece na tradução (a grafia mais frequente). */
+  /** Surface form in the translation (most frequent spelling). */
   text: string
   cues: number
-  /** O termo foi mantido como no original. */
+  /** Term was kept as in the source. */
   kept: boolean
-  /** Até 3 falas de exemplo. */
+  /** Up to 3 example cues. */
   examples: TermOccurrence[]
 }
 
-/** Termo recorrente da origem traduzido de mais de uma forma no mesmo arquivo. */
+/** Recurring source term translated in more than one way in the same file. */
 export interface TermVariation {
-  /** Grafia mais frequente na origem (ex.: "Bro"). */
+  /** Most frequent spelling in the source (e.g. `"Bro"`). */
   term: string
-  /** Falas traduzidas em que o termo aparece. */
+  /** Translated cues containing this term. */
   cues: number
-  /** Ordenadas pela mais usada. Sempre ≥ 2. */
+  /** Ordered by frequency descending. Always >= 2. */
   variants: TermVariant[]
-  /** Falas com o termo em que nenhuma das variantes foi encontrada (reformulação, omissão). */
+  /** Cues containing the term where none of the variants matched (rephrasing, omission). */
   unmatched: number
-  /** O glossário do preset já fixava este termo (`target`) e mesmo assim houve variação. */
+  /** Set when the preset glossary already pinned this term (`target`) yet variation still occurred. */
   glossaryTarget?: string
 }
 
 /**
- * Entrada do glossário (com `target`) cujo alvo não aparece em algumas falas onde o termo de
- * origem aparece. Só informativo: nunca falha nem bloqueia o job.
+ * Glossary entry (with `target`) whose target is missing from some cues containing the source
+ * term. Informational only: never fails or blocks the job.
  */
 export interface GlossaryDeviation {
   source: string
   target: string
-  /** Falas traduzidas com o termo de origem. */
+  /** Translated cues containing the source term. */
   cues: number
-  /** Dessas, as que não trazem o alvo. */
+  /** Subset of `cues` missing the expected target. */
   deviations: number
-  /** Até 3 falas sem o alvo. */
+  /** Up to 3 cues missing the target. */
   examples: TermOccurrence[]
 }
 
 /**
- * Passada local de consistência após a tradução (sem LLM): termos recorrentes da origem (nomes,
- * apelidos, termos capitalizados) e as formas diferentes como foram traduzidos.
+ * Local post-translation consistency pass (no LLM): recurring source terms (names, nicknames,
+ * capitalized terms) and the different ways they were translated.
  */
 export interface TermConsistencyReport {
-  /** Falas comparadas (traduzidas de fato; as que ficaram iguais à origem não contam). */
+  /** Compared cues (actually translated; cues left identical to source are excluded). */
   analyzedCues: number
-  /** Termos recorrentes examinados. */
+  /** Recurring terms examined. */
   candidates: number
-  /** Só os termos com variação, do mais frequente ao menos. */
+  /** Only terms with variation, ordered most to least frequent. */
   terms: TermVariation[]
-  /** Preset do job: onde fixar a variante escolhida. */
+  /** Job preset where the chosen variant can be pinned. */
   preset: { id: string; name: string }
-  /** Aderência ao glossário do preset (só entradas com desvio). Informativo. */
+  /** Adherence to the preset glossary (entries with deviations only). Informational. */
   glossaryDeviations?: GlossaryDeviation[]
 }
 
@@ -1036,18 +1030,18 @@ export type JobWarning =
   | { code: 'tool'; message: string }
 
 /**
- * Últimas linhas `warn`/`error` do job, guardadas ao terminar (com teto de linhas e de bytes),
- * já redigidas. Cada linha é um `LogEntry` em JSON. Sobrevive à rotação de `main.log`.
+ * Last `warn`/`error` log lines for the job, captured on completion (capped by line count and
+ * bytes) and scrubbed. Each line is a JSON `LogEntry`. Survives `main.log` rotation.
  */
 export interface JobLogExcerpt {
   lines: string[]
-  /** Havia mais linhas do que o teto: as mais antigas ficaram de fora. */
+  /** More lines existed than the cap; oldest were dropped. */
   truncated: boolean
 }
 
 export interface JobResult {
   outputs: string[]
-  /** Legenda gravada (`translate`/`pipeline` com saída `subtitle`/`both`); também está em `outputs`. */
+  /** Written subtitle path (`translate`/`pipeline` with `subtitle`/`both` output); also listed in `outputs`. */
   subtitle?: string
   /** A plain string is the sentence a job saved before warnings had codes. */
   warnings: (JobWarning | string)[]
@@ -1060,35 +1054,34 @@ export interface JobResult {
     costIncomplete: boolean
   }
   /**
-   * `misses` inclui as `copies` (falas preenchidas com a tradução de outra; ausente em jobs
-   * anteriores a este campo). `skipped`: o job ignorou as traduções salvas (`memory: 'skip'`);
-   * `hits` é 0.
+   * `misses` includes `copies` (cues filled from another cue's translation; absent on older
+   * jobs). `skipped`: job bypassed saved translations (`memory: 'skip'`); `hits` is 0.
    */
   cache?: { hits: number; misses: number; copies?: number; skipped?: boolean }
   failedLines?: FailedLine[]
-  /** Termos traduzidos de formas diferentes (ausente em jobs anteriores a esta passada). */
+  /** Terms translated inconsistently (absent on jobs created before this pass). */
   consistency?: TermConsistencyReport
-  /** O usuário dispensou as sugestões de `consistency` neste job (`jobs:dismiss-consistency`). */
+  /** User dismissed consistency suggestions on this job (`jobs:dismiss-consistency`). */
   consistencyDismissed?: boolean
-  /** O que a limpeza fez na legenda traduzida (só jobs com `cleanup`). */
+  /** Cleanup summary on the translated subtitle (jobs with `cleanup` only). */
   cleanup?: SubtitleCleanupReport
-  /** Estimativa do preflight (a cobertura completa vem de `jobs:preflight`). */
+  /** Preflight estimate (full coverage is fetched via `jobs:preflight`). */
   preflight?: PreflightEstimate
   /**
-   * Novas tentativas das falas que ficaram no original (`jobs:retry-lines`). `usage`, `cache` e
-   * `preflight` continuam sendo os da tradução do arquivo; aqui ficam a última tentativa (`lines`
-   * enviadas, `translated` que entraram no arquivo) e o custo somado de todas.
+   * Retries of cues left untranslated (`jobs:retry-lines`). `usage`, `cache`, and `preflight`
+   * remain those of the full translation; this holds the latest retry (`lines` sent, `translated`
+   * applied to the output) and cumulative usage across retries.
    */
   lineRetry?: {
     lines: number
     translated: number
     usage?: NonNullable<JobResult['usage']>
   }
-  /** Resumo de avisos e erros do job no log; gravado logo depois do estado terminal. */
+  /** Summary of job warnings and errors from the log; saved right after reaching a terminal state. */
   logExcerpt?: JobLogExcerpt
 }
 
-/** Mídia congelada no job, para a fila (título, arte, episódio). Sem sinopse. */
+/** Media metadata frozen on the job for the queue (title, artwork, episode). Excludes synopsis. */
 export interface JobMediaSummary {
   title: string
   kind: MediaKind
@@ -1122,16 +1115,16 @@ export interface Job {
   kind: JobKind
   batchId: string | null
   status: JobStatus
-  /** Etapa atual (running) ou onde parou (failed/cancelled/interrupted). */
+  /** Current step (`running`) or where it stopped (`failed`/`cancelled`/`interrupted`). */
   step: JobStep | null
-  /** Nome do arquivo de origem (para listar sem expor o caminho completo à toa). */
+  /** Source filename (displayed in lists without unnecessarily exposing full paths). */
   source: string
   progress: JobProgress
-  /** Só com contexto de mídia incluído. */
+  /** Only when media context is included. */
   media?: JobMediaSummary
-  /** Só `translate`/`pipeline`: modelo, preset e idiomas congelados no spec. */
+  /** `translate`/`pipeline` only: model, preset, and languages frozen in the spec. */
   translation?: JobTranslationSummary
-  /** Só `translate`/`pipeline`: a escolha congelada no spec (jobs antigos = `use`). */
+  /** `translate`/`pipeline` only: mode frozen in the spec (legacy jobs default to `use`). */
   memory?: JobMemoryMode
   result: JobResult | null
   error: { code: string; message: string } | null
@@ -1140,34 +1133,34 @@ export interface Job {
   updatedAt: string
   startedAt: string | null
   finishedAt: string | null
-  /** Quando saiu da Fila (`jobs:remove`). Ausente = na Fila. Arquivado não retoma (`JOB_ARCHIVED`). */
+  /** Set when removed from the Queue (`jobs:remove`). Absent = in Queue. Archived jobs cannot resume (`JOB_ARCHIVED`). */
   archivedAt?: string
 }
 
-/** Estados que o Histórico lista: tudo o que terminou, na Fila ou arquivado. */
+/** Statuses shown in History: all terminal jobs, whether queued or archived. */
 export type JobHistoryStatus =
   'completed' | 'completed-with-warnings' | 'failed' | 'cancelled' | 'interrupted'
 
 export interface JobHistoryRequest {
   limit: number
   offset: number
-  /** Ausente = todos os terminais. */
+  /** Absent = all terminal statuses. */
   status?: JobHistoryStatus
-  /** Período de criação do job (ISO 8601; `from` inclusivo, `to` exclusivo). */
+  /** Job creation window (ISO 8601; `from` inclusive, `to` exclusive). */
   from?: string
   to?: string
-  /** Nome do arquivo de origem ou da obra (sem acento nem caixa). Ver `JobRepository.historyPage`. */
+  /** Source filename or media title (case- and accent-insensitive). See `JobRepository.historyPage`. */
   query?: string
 }
 
-/** Mesmo formato de `JobRepository.listPage`; `Job.archivedAt` presente = arquivado. */
+/** Same shape as `JobRepository.listPage`; `Job.archivedAt` set means archived. */
 export interface JobHistoryPage {
   total: number
   items: Job[]
   hasMore: boolean
 }
 
-/** Um job por id, ou os arquivados há mais de N dias. */
+/** Single job by ID, or archived jobs older than N days. */
 export type JobPurgeRequest = { id: string } | { olderThanDays: number }
 
 export interface JobPurgeResult {
@@ -1178,14 +1171,14 @@ export interface JobProgressEvent {
   id: string
   status: JobStatus
   progress: JobProgress
-  /** Presente quando uma tentativa de falas foi cancelada e o resultado anterior foi restaurado sem reescrever saídas. */
+  /** Set when a line-retry was cancelled and the previous result was restored without rewriting outputs. */
   restored?: true
 }
 
 export interface SubtitleTrackInfo {
   id: number
   codecId: string
-  /** `null` = não traduzível/extraível nesta versão (ver `unsupported`). */
+  /** `null` = not translatable/extractable in this version (see `unsupported`). */
   format: SubtitleTextFormat | null
   unsupported?: 'image-based' | 'no-parser'
   /** MP4 only: the track ID inside the file. */
@@ -1230,22 +1223,22 @@ export interface ModelSummary {
   contextLength: number | null
   maxCompletionTokens: number | null
   isModerated: boolean
-  /** USD por token; `null` = preço dinâmico. */
+  /** USD per token; `null` = dynamic pricing. */
   pricing: { prompt: number; completion: number } | null
   structuredOutputs: boolean
   responseFormat: boolean
-  /** Família do tokenizer (GPT, Claude…): só GPT tem contagem local exata. */
+  /** Tokenizer family (GPT, Claude...): only GPT has exact local token counting. */
   tokenizer?: string
   /**
-   * Custo estimado em US$ de um episódio de referência (40 min, 800 falas), pelo estimador do
-   * app com o preço do catálogo. `null` com preço dinâmico.
+   * Estimated USD cost for a reference episode (40 min, 800 cues) using catalog pricing.
+   * `null` for dynamic pricing.
    */
   episodeCost: number | null
 }
 
 export interface ModelList {
   models: ModelSummary[]
-  /** Ids recomendados para legendas presentes no catálogo, na ordem curada. */
+  /** Recommended model IDs for subtitles present in the catalog, in curated order. */
   recommended: string[]
   fetchedAt: string
   offline: boolean
@@ -1268,7 +1261,7 @@ export interface BatchPlanRequest {
   targetLang?: string
 }
 
-/** Plano do batch `mux`: pasta ou arquivos soltos com MKVs e legendas misturados. */
+/** Plan request for a `mux` batch: folder or loose files mixing MKVs and subtitles. */
 export interface BatchMuxPlanRequest {
   kind: 'mux'
   source: BatchSource
@@ -1276,60 +1269,60 @@ export interface BatchMuxPlanRequest {
 
 export interface BatchPlanItem {
   path: string
-  /** Relativo à pasta do batch (ou só o nome, para arquivos avulsos). */
+  /** Relative to the batch folder (or basename only for loose files). */
   relPath: string
-  /** Faixas do MKV (`extract`/`pipeline`). */
+  /** MKV tracks (`extract`/`pipeline`). */
   tracks?: SubtitleTrackInfo[]
-  /** Seleção automática: várias no `extract`, uma no `pipeline`, nenhuma no `translate`. */
+  /** Auto-selected tracks: multiple for `extract`, one for `pipeline`, none for `translate`. */
   selected: number[]
   /**
-   * `pipeline`: a legenda solta escolhida como fonte do item (vazio `selected`). Mesma forma do
-   * `subtitle` de `batches:create`. Só existe quando ela venceu o ranqueamento.
+   * `pipeline`: loose subtitle selected as the item's source (`selected` is empty). Same shape as
+   * `subtitle` in `batches:create`. Only present when it won ranking.
    */
   subtitle?: { path: string; language?: string }
-  /** `pipeline`: legendas soltas ao lado do vídeo, em ordem natural de nome (alternativas na UI). */
+  /** `pipeline`: loose subtitles beside the video, in natural name order (UI alternatives). */
   looseSubtitles?: LooseSubtitleInfo[]
-  /** Arquivo sem o que processar (o usuário pode removê-lo do plano ou escolher outra faixa). */
+  /** File with nothing to process (user can drop it from the plan or pick another track). */
   skipped?: 'no-subtitle-track' | 'no-supported-track' | 'probe-failed'
   error?: string
 }
 
 export interface BatchPlan {
   kind: BatchKind
-  /** Pasta de origem (espelhamento) ou `null`. */
+  /** Source root folder (for path mirroring) or `null`. */
   root: string | null
   items: BatchPlanItem[]
-  /** Caminhos recusados pelo validador (arquivos avulsos). */
+  /** Paths rejected by the validator (loose files). */
   rejected: { path: string; reason: string }[]
-  /** Pasta com mais arquivos que o limite. */
+  /** Folder exceeded the file limit. */
   truncated: boolean
 }
 
 export interface BatchMuxPlanFile {
   path: string
-  /** Relativo à pasta do batch (ou só o nome, para arquivos avulsos). */
+  /** Relative to the batch folder (or basename only for loose files). */
   relPath: string
 }
 
 export interface BatchMuxPlanSubtitle extends BatchMuxPlanFile {
-  /** Do sufixo do nome (`.pt-BR.srt`); `und` sem sufixo. Editável no `create`. */
+  /** Derived from filename suffix (`.pt-BR.srt`); `und` when missing. Editable in `create`. */
   language: string
 }
 
 export interface BatchMuxPlanItem {
   video: BatchMuxPlanFile
-  /** 1..32, em ordem natural. `matchedBy`: nome-base igual (certo) ou temporada/episódio. */
+  /** 1..32, in natural order. `matchedBy`: exact stem match or season/episode match. */
   subtitles: (BatchMuxPlanSubtitle & { matchedBy: 'name' | 'episode' })[]
 }
 
 /**
- * Plano de `kind: 'mux'`. Pareamento determinístico (docs/jobs.md): ambiguidade nunca é
- * resolvida sozinha, vai para `unmatched*` para o usuário decidir.
+ * Plan for `kind: 'mux'`. Deterministic pairing (docs/jobs.md): ambiguity is never auto-resolved
+ * and is placed in `unmatched*` for the user to decide.
  */
 export interface BatchMuxPlan {
   kind: 'mux'
   root: string | null
-  /** Só vídeos com ao menos uma legenda. */
+  /** Only videos with at least one matched subtitle. */
   items: BatchMuxPlanItem[]
   unmatchedVideos: BatchMuxPlanFile[]
   unmatchedSubtitles: BatchMuxPlanSubtitle[]
@@ -1338,12 +1331,12 @@ export interface BatchMuxPlan {
 }
 
 /**
- * Obra de um batch (`translate`/`pipeline`): a unidade de contexto. Os arquivos da obra
- * compartilham a mídia do TMDB e, quando definidos, preset, modelo, idioma e notas, que
- * substituem os padrões do batch. Sem `media`, os jobs da obra não levam contexto de mídia.
+ * Title group in a `translate`/`pipeline` batch: the unit of context. Files in the group share
+ * TMDB media and, when set, override the batch's preset, model, language, and notes. Without
+ * `media`, jobs in the group carry no media context.
  */
 export interface BatchGroup {
-  /** Rótulo da obra na UI. */
+  /** Group label shown in the UI. */
   name?: string
   media?: MediaRef
   presetId?: string
@@ -1361,14 +1354,14 @@ export interface BatchCreateItem {
    * folder as the video (`INVALID_INPUT` otherwise); see docs/subtitle-sources.md.
    */
   subtitle?: { path: string; language?: string }
-  /** Índice em `groups`. */
+  /** Index into `groups`. */
   group?: number
-  /** Episódio da obra (série), quando a obra tem `media`. */
+  /** Series episode when the group has `media`. */
   season?: number
   episode?: number
 }
 
-/** Item de um batch `mux`: um MKV e 1..32 legendas externas (validadas e lidas no job). */
+/** Item in a `mux` batch: one MKV and 1..32 external subtitles (validated and read during the job). */
 export interface BatchMuxCreateItem {
   video: string
   subtitles: { path: string; language: string; name?: string; default?: boolean }[]
@@ -1377,54 +1370,54 @@ export interface BatchMuxCreateItem {
 export interface BatchCreateRequest {
   kind: BatchKind
   name?: string
-  /** `plan.root`: revalidado. */
+  /** `plan.root`, revalidated in main. */
   root: string | null
-  /** `BatchMuxCreateItem` se e somente se `kind: 'mux'`. */
+  /** `BatchMuxCreateItem` if and only if `kind: 'mux'`. */
   items: (BatchCreateItem | BatchMuxCreateItem)[]
-  /** Só `translate`/`pipeline` (`mux` com `groups` é `INVALID_INPUT`). */
+  /** `translate`/`pipeline` only (`mux` with `groups` returns `INVALID_INPUT`). */
   groups?: BatchGroup[]
-  /** Padrões do batch (cada um cai no padrão das configurações quando omitido). */
+  /** Batch defaults (each falls back to app settings when omitted). */
   presetId?: string
   model?: string
   notes?: string
   targetLang?: string
   sourceLang?: string
-  /** A saída fica sempre ao lado de cada arquivo e substitui o que já existe. */
+  /** Output is always written beside each source file and overwrites existing files. */
   options?: MuxOptions & {
-    /** `pipeline`. Padrão `mux`. */
+    /** `pipeline`. Default `mux`. */
     outputMode?: OutputMode
     /** @deprecated Use `outputMode`. */
     alsoWriteSubtitle?: boolean
-    /** `pipeline`: itens com `subtitle` levam a legenda original também no MKV. Padrão `false`. */
+    /** `pipeline`: items with `subtitle` also embed the original subtitle in the MKV. Default `false`. */
     includeSourceSubtitle?: boolean
-    /** `extract`. Padrão: `player` com uma só faixa por item, `track` com várias. */
+    /** `extract`. Default: `player` for a single track per item, `track` for multiple. */
     extractNaming?: ExtractNaming
   }
   confirmBeforeTranslate?: boolean
-  /** `translate`/`pipeline`: vale para todos os jobs do batch. Padrão `use`. */
+  /** `translate`/`pipeline`: applies to all jobs in the batch. Default `use`. */
   memory?: JobMemoryMode
-  /** `translate`/`pipeline`: vale para todos os jobs do batch. */
+  /** `translate`/`pipeline`: applies to all jobs in the batch. */
   cleanup?: SubtitleCleanupOptions
 }
 
 export interface Batch {
   id: string
-  /** `null`: arquivos avulsos sem nome dado; a UI monta o rótulo a partir de `total`. */
+  /** `null`: unnamed loose files; the UI builds a label from `total`. */
   name: string | null
   kind: BatchKind
   root: string | null
   createdAt: string
   total: number
   counts: Partial<Record<JobStatus, number>>
-  /** `active` enquanto algum job não é terminal. */
+  /** `active` while any job is non-terminal. */
   state: 'active' | 'finished'
-  /** Obras identificadas no TMDB (rótulo de cada grupo com `media`), na ordem dos grupos. */
+  /** TMDB-identified works (label of each group with `media`), in group order. */
   works?: string[]
   /**
-   * Total das estimativas dos jobs em `awaiting-confirmation` (`cost: null` se algum preço é
-   * dinâmico). Cada fala que vai à IA em mais de um arquivo do mesmo grupo de cache conta uma vez:
-   * `toTranslate` sem as repetidas, que ficam em `repeated` (a soma de `lines.toTranslate` dos
-   * arquivos é `toTranslate + repeated`).
+   * Aggregated preflight estimates for jobs in `awaiting-confirmation` (`cost: null` if any price
+   * is dynamic). Lines sent to the LLM across multiple files in the same cache group are counted
+   * once: `toTranslate` excludes duplicates, which are tracked in `repeated` (sum of per-file
+   * `lines.toTranslate` equals `toTranslate + repeated`).
    */
   preflight?: {
     awaiting: number
@@ -1440,7 +1433,7 @@ export interface Range {
   high: number
 }
 
-/** Por que um bloco não vai ao LLM (`skipped` benigno, `untranslated` fica no original). */
+/** Why a block is not sent to the LLM (`skipped` is benign; `untranslated` stays in the source language). */
 export type CoverageReason =
   | 'SKIPPED_NO_LETTERS'
   | 'SKIPPED_EMPTY_BLOCK'
@@ -1454,19 +1447,19 @@ export type CoverageReason =
   | 'UNTRANSLATED_VALIDATION_FAILED'
   | 'UNTRANSLATED_CONTENT_FILTERED'
 
-/** Espelho serializável do `CoverageReport` do parser (o Main checa a compatibilidade no tipo). */
+/** Serializable mirror of the parser's `CoverageReport` (main verifies type compatibility). */
 export interface CoverageEntry {
   ref: { kind: 'cue'; cueId: number } | { kind: 'block'; blockIndex: number }
   status: 'skipped' | 'untranslated'
   severity: 'info' | 'warn'
   reason: CoverageReason
-  /** Para a UI localizar a mensagem; o Main nunca manda texto. */
+  /** Used by the UI to localize the message; main never sends display text. */
   params: Readonly<Record<string, string | number>>
   location: { line: number; endLine: number; startMs?: number; endMs?: number }
-  /** ≤ 120 caracteres, controles visíveis. */
+  /** <= 120 chars, control characters rendered visibly. */
   excerpt: string
   outcome: 'kept-original' | 'omitted'
-  /** Código do diagnóstico do parser que causou o bloco, quando houver. */
+  /** Parser diagnostic code that caused this entry, when applicable. */
   cause?: string
   actions: readonly ('edit-raw' | 'ignore')[]
 }
@@ -1480,64 +1473,60 @@ export interface CoverageReport {
     untranslated: number
   }
   byReason: Readonly<Partial<Record<CoverageReason, number>>>
-  /** `untranslated` primeiro, depois `skipped`; ordem do documento. */
+  /** `untranslated` first, then `skipped`; in document order. */
   entries: readonly CoverageEntry[]
-  /** `entries` cortado (totais completos). */
+  /** `entries` truncated (totals remain complete). */
   truncated: boolean
 }
 
-/** Pedaço de uma fala da prévia: texto, tag de formatação (`{\an8}`, `<i>`) ou quebra de linha. */
+/** Segment of a preview cue: text, formatting tag (`{\an8}`, `<i>`), or line break. */
 export interface PreflightSamplePart {
-  /** `tag` só em jobs antigos; hoje o Main grava só texto e quebras. */
+  /** `tag` only appears on legacy jobs; main now stores only text and breaks. */
   kind: 'text' | 'tag' | 'break'
-  /** Controles visíveis; o conjunto de todos os pedaços tem no máximo 120 caracteres. */
+  /** Control characters rendered visibly; all parts combined are at most 120 chars. */
   text: string
 }
 
-/** A fala real, entre as que vão à IA, desenhada como legenda na confirmação de custo. */
+/** Actual cue among those sent to the LLM, rendered as a subtitle in cost confirmation. */
 export interface PreflightSampleLine {
   cueId: number
-  /** Linha (1-based) onde a fala começa no arquivo. */
+  /** 1-based line number where the cue starts in the file. */
   line: number
   startMs: number
   parts: readonly PreflightSamplePart[]
 }
 
-/** Severidade de um diagnóstico do parser. */
-
 export type DiagnosticSeverity = 'info' | 'warn' | 'error'
 
-/** Espelho serializável do `Diagnostic` do parser (o Main checa a compatibilidade no tipo). */
+/** Serializable mirror of the parser's `Diagnostic` (main verifies type compatibility). */
 export interface ParserDiagnostic {
-  /** Código estável (ex.: `SRT_OVERLAP`); a UI localiza a mensagem. */
+  /** Stable code (e.g. `SRT_OVERLAP`); localized by the UI. */
   code: string
   severity: DiagnosticSeverity
-  /** `auto`: a exportação reparada corrige sozinha; `report`: só informa. */
+  /** `auto`: repaired export fixes automatically; `report`: informational only. */
   fix: 'auto' | 'report'
   /** 1-based. */
   line: number
   /** 1-based. */
   column: number
   ref?: { kind: 'cue'; cueId: number } | { kind: 'block'; blockIndex: number }
-  /** Para a UI localizar a mensagem; o Main nunca manda texto. */
+  /** Used by the UI to localize the message; main never sends display text. */
   params?: Readonly<Record<string, string | number>>
 }
 
 /**
- * Confiança da detecção de encoding. `certain`: decisão determinística (BOM ou UTF-8 estrito);
- * os demais derivam da pontuação do detector (`score`): `high` ≥ 0.8, `medium` ≥ 0.5, senão `low`.
+ * Encoding detection confidence. `certain`: deterministic (BOM or strict UTF-8); others map from
+ * detector `score`: `high` >= 0.8, `medium` >= 0.5, otherwise `low`.
  */
 export type EncodingConfidence = 'certain' | 'high' | 'medium' | 'low'
 
 export interface DetectedEncoding {
-  /** Ex.: `utf-8`, `utf-16le`, `windows-1252`. */
+  /** e.g. `utf-8`, `utf-16le`, `windows-1252`. */
   name: string
   confidence: EncodingConfidence
-  /** 0..1 do detector; `null` quando `confidence` é `certain`. */
+  /** Detector score (`0..1`); `null` when `confidence` is `certain`. */
   score: number | null
-  /** O arquivo tinha BOM. */
   bom: boolean
-  /** Estilo de quebra de linha do arquivo. */
   eol: 'lf' | 'crlf' | 'cr' | 'mixed'
 }
 
@@ -1546,31 +1535,30 @@ export interface SubtitleInspection {
   format: SubtitleTextFormat
   encoding: DetectedEncoding
   diagnostics: {
-    /** Ordem do arquivo. Cortado em `maxItems` (500); os totais seguem completos. */
+    /** Document order. Capped at `maxItems` (500); totals remain complete. */
     items: ParserDiagnostic[]
     totals: Record<DiagnosticSeverity, number>
     truncated: boolean
   }
-  /** O que não seria traduzido (sem falhas do LLM: nada foi enviado). */
+  /** What would not be translated (no LLM failures since nothing was sent). */
   coverage: CoverageReport
 }
 
-/** Estimativa do preflight (antes de qualquer chamada ao LLM). */
+/** Preflight estimate computed before any LLM call. */
 export interface PreflightEstimate {
   model: {
     id: string
-    /** USD por token; `null` = preço dinâmico. */
+    /** USD per token; `null` = dynamic pricing. */
     pricing: { prompt: number; completion: number } | null
     catalogFetchedAt: string | null
   }
-  /** Tokenizer local (o200k) diferente do do modelo: faixa alargada em ±20%. */
+  /** Local tokenizer (o200k) differs from the model's: range widened by +/-20%. */
   approximate: boolean
   /**
-   * `total`: falas traduzíveis = `cached` + `toTranslate` + `copies`. `toTranslate`: falas
-   * distintas enviadas ao LLM. `copies`: falas com o mesmo context hash de uma delas (letreiro
-   * quadro a quadro), resolvidas sem requisição. `skipped` (nada a traduzir) e `untranslated`
-   * (ficam como estão) completam as falas do arquivo (`CoverageReport.totals`); ausentes em jobs
-   * anteriores a estes campos.
+   * `total`: translatable cues = `cached` + `toTranslate` + `copies`. `toTranslate`: distinct cues
+   * sent to the LLM. `copies`: cues sharing a context hash with another (e.g. frame-by-frame
+   * signs), resolved without a request. `skipped` (nothing to translate) and `untranslated`
+   * (kept as-is) complete the file's cues (`CoverageReport.totals`); absent on older jobs.
    */
   lines: {
     total: number
@@ -1581,113 +1569,112 @@ export interface PreflightEstimate {
     skipped?: number
     untranslated?: number
   }
-  /** O job ignora as traduções salvas: `cached` é 0 e o custo é cheio. Ausente em jobs antigos. */
+  /** Job bypasses saved translations: `cached` is 0 and full cost applies. Absent on legacy jobs. */
   memory?: JobMemoryMode
   /**
-   * Só jobs com `cleanup`. `lines` já conta a legenda limpa: as falas do arquivo são as de
-   * `lines` mais `removedCues`.
+   * Only for jobs with `cleanup`. `lines` counts the cleaned subtitle; original cue count is
+   * `lines` + `removedCues`.
    */
   cleanup?: SubtitleCleanupReport
   tokens: { input: Range; output: Range }
-  /** USD; `null` quando o preço é dinâmico. */
+  /** USD; `null` for dynamic pricing. */
   cost: Range | null
   /**
-   * Só para modelos free: requisições previstas (chunks + margem de reparo) contra o que resta da
-   * cota diária. `enough: null` = cota desconhecida. Não bloqueia; força a confirmação.
+   * Free models only: expected requests (chunks + repair margin) against remaining daily quota.
+   * `enough: null` = unknown quota. Does not block; forces confirmation.
    */
   freeQuota?: FreeQuotaStatus & { requests: number; enough: boolean | null }
-  /** Decisão tomada pelo job. */
   decision: 'auto-confirmed' | 'needs-confirmation' | 'confirmed'
   /**
-   * Nova tentativa de algumas falas (`jobs:retry-lines`): `lines` conta só elas; o resto do
-   * arquivo fica como está.
+   * Retry of specific cues (`jobs:retry-lines`): `lines` counts only those cues; the rest of the
+   * file is untouched.
    */
   lineRetry?: true
 }
 
 /**
- * O que entrou no System Prompt de um job de tradução (idêntico em todos os chunks). Gravado
- * pelo preflight, antes de qualquer chamada ao LLM.
+ * Contents of a translation job's System Prompt (identical across all chunks), recorded during
+ * preflight before any LLM call.
  */
 export interface PromptSummary {
-  /** Texto exato enviado como mensagem `system`. */
+  /** Exact text sent as the `system` message. */
   system: string
-  /** Tokens do System Prompt (o200k; aproximado para modelos de outra família). */
+  /** System Prompt tokens (o200k; approximate for other model families). */
   systemTokens: number
   glossaryEntries: number
-  /** O preset tem orientação de estilo (`<style>`). */
+  /** Whether the preset includes style guidance (`<style>`). */
   style: boolean
-  /** Bloco `<media>`: o que foi incluído. */
+  /** `<media>` block inclusion flags. */
   media: {
     tmdb: boolean
     episode: boolean
     notes: boolean
     /**
-     * O usuário pediu o contexto do TMDB, mas ele não pôde ser obtido: o `ErrorCode` do motivo
-     * (jobs antigos guardam a frase pronta).
+     * Set when the user requested TMDB context but it could not be fetched: `ErrorCode` reason
+     * (legacy jobs store a plain sentence).
      */
     unavailable?: string
   }
 }
 
 export interface PresetImportResult {
-  /** `null` se o diálogo foi cancelado. */
+  /** `null` if the dialog was cancelled. */
   path: string | null
   imported: Preset[]
-  /** Entradas não importadas: inválidas (campo com problema) ou `name-taken` com `onConflict: 'skip'`. */
+  /** Entries not imported: invalid fields or `name-taken` with `onConflict: 'skip'`. */
   skipped: { index: number; name?: string; reason: string }[]
 }
 
-/** `code` é um `ErrorCode` (ver `error-codes.ts`); tipado como string porque o Main é a fonte. */
+/** `code` is an `ErrorCode` (see `error-codes.ts`); typed as `string` because main is the source of truth. */
 export type IpcError = { code: string; message: string }
 export type IpcResult<T> = { ok: true; data: T } | { ok: false; error: IpcError }
 
-/** Canais request/response (ipcRenderer.invoke <-> ipcMain.handle). */
-/** O que um pedido faria se criado agora (`jobs:start-preview`). */
+/** What a request would do if created now (`jobs:start-preview`). */
 export interface StartPreview {
-  /** Pararia na revisão de custo; `null` = só dá para saber depois. */
+  /** Whether it would pause for cost review; `null` = only determinable later. */
   readonly needsReview: boolean | null
-  /** Falas que iriam à IA (`0` = tudo em cache: a ação se chama "Gerar legenda", como na revisão). */
+  /** Cues that would be sent to the LLM (`0` = all cached). */
   readonly toTranslate?: number
 }
 
+/** Request/response channels (`ipcRenderer.invoke` <-> `ipcMain.handle`). */
 export interface IpcInvokeContract {
   'app:get-info': { req: void; res: AppInfo }
-  /** Nunca rejeita por falha de rede: devolve `offline: true`. Sem download nem instalação. */
+  /** Never rejects on network failure: returns `offline: true`. No download or install. */
   'app:check-update': { req: void; res: AppUpdateInfo }
-  /** Snapshot atual do updater, sem rede (o renderer lê ao montar; depois segue `app:update-state`). */
+  /** Current updater snapshot, no network (renderer reads on mount, then follows `app:update-state`). */
   'app:get-update-state': { req: void; res: AppUpdateStatus }
   /**
-   * Inicia o download (só em `available`, senão `UPDATE_NOT_READY`; `UPDATE_UNSUPPORTED` fora do
-   * AppImage/instalador). Retorna na hora com `downloading`; progresso e fim vêm por `app:update-state`.
+   * Starts download (only in `available`, else `UPDATE_NOT_READY`; `UPDATE_UNSUPPORTED` outside
+   * AppImage/installer). Returns immediately with `downloading`; progress and completion arrive via `app:update-state`.
    */
   'app:download-update': { req: void; res: AppUpdateStatus }
   'app:cancel-update-download': { req: void; res: { cancelled: boolean } }
   /**
-   * Só em `downloaded` (senão `UPDATE_NOT_READY`). Com job executando e sem `confirmJobs`,
-   * `UPDATE_JOBS_ACTIVE`. Com confirmação: aborta jobs, encerra sidecars/DB e reinicia instalando.
+   * Only in `downloaded` (else `UPDATE_NOT_READY`). With active jobs and no `confirmJobs`, returns
+   * `UPDATE_JOBS_ACTIVE`. When confirmed, aborts jobs, closes sidecars/DB, and restarts to install.
    */
   'app:install-update': { req: { confirmJobs?: boolean }; res: { installing: true } }
-  /** Só HTTPS para hosts da allowlist do Main (TMDB, OpenRouter, GitHub, Buy Me a Coffee); senão `URL_NOT_ALLOWED`. */
+  /** HTTPS only for hosts in main's allowlist (TMDB, OpenRouter, GitHub, Buy Me a Coffee); else `URL_NOT_ALLOWED`. */
   'app:open-external': { req: { url: string }; res: { opened: true } }
   /**
-   * O wizard de boas-vindas terminou ("Concluir"): libera a checagem automática de update da
-   * sessão (se `updates.autoCheck` e a regra de onboarding valerem). Idempotente.
+   * Welcome wizard finished: enables automatic update checks for this session (when
+   * `updates.autoCheck` and onboarding rules apply). Idempotent.
    */
   'app:onboarding-finished': { req: void; res: { acknowledged: true } }
   'sidecars:check': { req: void; res: SidecarReport }
-  /** O que `sidecars:install` baixaria; a UI mostra antes de pedir o aceite. Vazio = nada a baixar. */
+  /** What `sidecars:install` would download; shown in UI before user confirmation. Empty = nothing to download. */
   'sidecars:plan': { req: { tools: string[] }; res: SidecarDownloadPlan }
-  /** Chamado só depois do aceite na própria UI (`sidecars:plan`). */
+  /** Called only after user confirmation in the UI (`sidecars:plan`). */
   'sidecars:install': { req: { tools: string[] }; res: SidecarInstallResult }
   'sidecars:cancel': { req: void; res: { cancelled: boolean } }
   'memory:stats': { req: void; res: MemoryStats }
-  /** Recusado com `MEMORY_BUSY` enquanto houver job ativo. */
+  /** Rejected with `MEMORY_BUSY` while any job is active. */
   'memory:prune': { req: { olderThanDays: MemoryPruneScope }; res: MemoryPruneResult }
-  /** Somente escrita: a chave nunca volta ao renderer. Conferida em `GET /key` antes (`LLM_AUTH`). */
+  /** Write-only: key never returns to renderer. Validated via `GET /key` first (`LLM_AUTH`). */
   'settings:set-api-key': { req: { apiKey: string }; res: ApiKeyStatus }
   'settings:clear-api-key': { req: void; res: ApiKeyStatus }
-  /** Validada no TMDB (`GET /configuration`) antes de ir para o vault: `TMDB_AUTH` se recusada. */
+  /** Validated against TMDB (`GET /configuration`) before storing in the vault: `TMDB_AUTH` if rejected. */
   'settings:set-tmdb-key': { req: { key: string }; res: TmdbKeyStatus }
   'settings:clear-tmdb-key': { req: void; res: TmdbKeyStatus }
   'settings:tmdb-key-status': { req: void; res: TmdbKeyStatus }
@@ -1701,7 +1688,7 @@ export interface IpcInvokeContract {
   'settings:opensubtitles-logout': { req: void; res: OpenSubtitlesStatus }
   'subtitles:search': { req: SubtitleSearchRequest; res: SubtitleSearchResponse }
   'subtitles:download': { req: { fileId: number }; res: SubtitleDownload }
-  /** Só o nome do arquivo é usado (nada é lido do disco). */
+  /** Uses only the filename (nothing is read from disk). */
   'media:identify': { req: { name: string }; res: MediaIdentification }
   'media:search': { req: { query: string }; res: MediaSearchResult[] }
   'media:lookup': {
@@ -1715,149 +1702,151 @@ export interface IpcInvokeContract {
   'settings:rotate-dashboard-key': { req: void; res: GeneratedDashboardKey }
   'settings:clear-dashboard-key': { req: void; res: DashboardKeyStatus }
   'settings:get': { req: void; res: PublicSettings }
-  /** Patch parcial, validado por chave; aplica as regras de favoritos/idiomas (`SETTINGS_CONFLICT`). */
+  /** Partial patch, validated per key; enforces favorites/languages rules (`SETTINGS_CONFLICT`). */
   'settings:update': { req: Partial<PublicSettings>; res: PublicSettings }
-  /** Volta as chaves ao padrão de fábrica ("Restore defaults"), com as mesmas regras do update. */
+  /** Restores keys to factory defaults under the same validation rules as `settings:update`. */
   'settings:reset': { req: { keys: (keyof PublicSettings)[] }; res: PublicSettings }
-  /** Últimas entradas (mais antigas primeiro), de todos os arquivos rotacionados. */
+  /** Latest entries (oldest first) across all rotated log files. */
   'logs:tail': { req: LogTailQuery; res: LogTailResult }
-  /** Liga/desliga o envio de `logs:entry` (só enquanto a tela de logs está aberta). */
+  /** Toggles `logs:entry` streaming (only while the logs screen is open). */
   'logs:watch': { req: { on: boolean }; res: { watching: boolean } }
   'logs:open-folder': { req: void; res: { opened: boolean } }
   /**
-   * Diálogo nativo para salvar; home vira `~` e segredos são removidos. `null` = cancelado.
-   * Com `jobId`, só as linhas dessa tarefa.
+   * Native save dialog; home path becomes `~` and secrets are scrubbed. `null` = cancelled.
+   * With `jobId`, exports only lines for that job.
    */
   'logs:export': { req: LogExportQuery | void; res: { path: string | null } }
-  /** Erro do renderer gravado no log (escopo `renderer`), com limite de taxa. */
+  /** Renderer error written to the log (`renderer` scope), rate-limited. */
   'logs:report': { req: RendererErrorReport; res: { accepted: boolean } }
-  /** Embutidos primeiro, depois os personalizados. */
+  /** Built-ins first, then custom presets. */
   'presets:list': { req: void; res: Preset[] }
   'presets:create': { req: PresetInput; res: Preset }
-  /** `PRESET_READ_ONLY` nos embutidos. */
+  /** `PRESET_READ_ONLY` for built-ins. */
   'presets:update': { req: { id: string; preset: PresetInput }; res: Preset }
-  /** Cópia editável (de embutido ou personalizado); nome padrão "<nome> (copy)". */
+  /** Editable copy (from built-in or custom); default name `"<name> (copy)"`. */
   'presets:duplicate': { req: { id: string; name?: string }; res: Preset }
-  /** `PRESET_READ_ONLY` nos embutidos; `PRESET_IN_USE` enquanto um job não terminal o usa. */
+  /** `PRESET_READ_ONLY` for built-ins; `PRESET_IN_USE` while referenced by a non-terminal job. */
   'presets:delete': { req: { id: string }; res: { deleted: true } }
-  /** Diálogo nativo de salvar; `path: null` se cancelado. Embutidos também podem ser exportados. */
+  /** Native save dialog; `path: null` if cancelled. Built-ins can also be exported. */
   'presets:export': { req: { ids: string[] }; res: { path: string | null; count: number } }
-  /** Diálogo nativo de abrir (.json); sempre cria presets personalizados novos. */
+  /** Native open dialog (.json); always creates new custom presets. */
   'presets:import': {
     req: { onConflict?: 'rename' | 'skip' }
     res: PresetImportResult
   }
   'models:list': { req: { force?: boolean }; res: ModelList }
-  /** Cota diária de modelos `:free` (`GET /key`, cache de 30 s; override em Settings). */
+  /** Daily quota for `:free` models (`GET /key`, cached 30s; overridable in Settings). */
   'models:free-quota': { req: void; res: FreeQuotaStatus }
-  /** Faixas de legenda de um MKV (caminho revalidado no Main). */
+  /** Subtitle tracks of a video file (path revalidated in main). */
   'media:probe': {
     /** `targetLang` marks `<base>.<targetLang>.<ext>` (the name the app writes) as `bakasubOutput`. */
     req: { path: string; targetLang?: string }
     res: MediaProbe
   }
-  /** Diálogo nativo; caminhos já validados. `[]` se cancelado. */
+  /** Native dialog; paths are pre-validated. `[]` if cancelled. */
   'dialog:open-files': {
     req: { kind: OpenDialogKind; multiple?: boolean }
     res: { paths: string[] }
   }
-  /** Responde já com o job enfileirado; a execução é assíncrona (`jobs:progress`). */
+  /** Returns the queued job immediately; execution runs asynchronously (`jobs:progress`). */
   'jobs:create': { req: JobCreateRequest; res: Job }
   /**
-   * Se o pedido, criado agora, pararia na revisão de custo. Sem criar job nem chamar o LLM: lê a
-   * origem e a Job Memory. `null` quando só dá para saber depois (faixa embutida de vídeo) ou falhou.
+   * Checks whether creating this request now would pause for cost review, without creating a job
+   * or calling the LLM (reads source and Job Memory). `null` when only determinable later
+   * (embedded video track) or on failure.
    */
   'jobs:start-preview': { req: JobCreateRequest; res: StartPreview }
   'jobs:list': { req: void; res: Job[] }
   'jobs:get': { req: { id: string }; res: Job }
   'jobs:cancel': { req: { id: string }; res: Job }
   /**
-   * `memory` ausente = a escolha original do job. Trocar refaz o preflight e a tradução (os
-   * artefatos dessas etapas são descartados); só `translate`/`pipeline`.
+   * Omitting `memory` keeps the job's original choice. Changing it reruns preflight and
+   * translation (discarding those artifacts); `translate`/`pipeline` only.
    */
   'jobs:retry': { req: { id: string; memory?: JobMemoryMode }; res: Job }
   /**
-   * Nova tentativa só das falas que ficaram no original de um job `completed-with-warnings`
-   * (`translate`/`pipeline`). Volta à fila, estima só essas falas e para para confirmação (onde o
-   * modelo pode ser trocado); depois substitui as saídas no lugar. `model` ausente = o do job.
-   * Sem a tradução guardada (mais de 7 dias) → `JOB_INVALID_STATE`; job arquivado → `JOB_ARCHIVED`.
+   * Retries only untranslated cues of a `completed-with-warnings` job (`translate`/`pipeline`).
+   * Re-queues, estimates only those cues, pauses for confirmation (model may be changed), then
+   * replaces outputs in place. Omitting `model` reuses the job's model. Missing saved translation
+   * (> 7 days) -> `JOB_INVALID_STATE`; archived job -> `JOB_ARCHIVED`.
    */
   'jobs:retry-lines': { req: { id: string; model?: string }; res: Job }
   /**
-   * Job concluído: um job novo com as mesmas escolhas que ignora o cache e substitui no lugar as
-   * saídas do anterior. Passa pela revisão de custo como qualquer job.
+   * Completed job: creates a new job with the same settings that skips cache and overwrites the
+   * previous outputs in place. Goes through cost review like any job.
    */
   'jobs:retranslate': { req: { id: string }; res: Job }
   /**
-   * Tira da Fila um job terminal (`JOB_INVALID_STATE` nos demais): apaga o workdir e arquiva a linha
-   * (custo, modelo, avisos e cobertura ficam; o job some de `jobs:list`). Repetir não faz nada.
+   * Removes a terminal job from the Queue (`JOB_INVALID_STATE` otherwise): deletes its workdir
+   * and archives the row (cost, model, warnings, and coverage remain; hidden from `jobs:list`).
+   * Idempotent.
    */
   'jobs:remove': { req: { id: string }; res: { removed: true } }
-  /** Arquiva todos os concluídos/cancelados (falhas e interrompidos ficam). */
+  /** Archives all completed/cancelled jobs (failed and interrupted remain). */
   'jobs:clear-completed': { req: void; res: { removed: string[] } }
   /**
-   * Histórico paginado: jobs terminais, arquivados ou ainda na Fila, do mais recente ao mais antigo.
-   * `query` olha só os 2.000 mais recentes que passam nos outros filtros (sem varrer a tabela).
+   * Paginated history: terminal jobs (archived or still in Queue), newest first.
+   * `query` scans only the 2,000 most recent matches of the other filters (no full table scan).
    */
   'jobs:history': { req: JobHistoryRequest; res: JobHistoryPage }
   /**
-   * Apaga de vez: um job terminal por id, ou os arquivados há mais de `olderThanDays` dias. Apaga
-   * também o que sobrou do workdir. Job ativo → `JOB_INVALID_STATE`; id desconhecido → `JOB_NOT_FOUND`.
-   * Sai de `/api/v1/stats`.
+   * Permanently deletes a terminal job by ID, or archived jobs older than `olderThanDays`. Also
+   * cleans any leftover workdir. Active job -> `JOB_INVALID_STATE`; unknown ID -> `JOB_NOT_FOUND`.
+   * Excluded from `/api/v1/stats`.
    */
   'jobs:purge': { req: JobPurgeRequest; res: JobPurgeResult }
-  /** `awaiting-confirmation` -> fila; retoma na tradução, sem reextrair nem reestimar. */
+  /** `awaiting-confirmation` -> queued; resumes at translation without re-extracting or re-estimating. */
   'jobs:confirm': { req: { id: string }; res: Job }
   /**
-   * Troca o `memory` de um job em `awaiting-confirmation`: refaz só o preflight (volta à fila e
-   * para de novo para confirmação, mesmo abaixo do limite de confirmação automática).
+   * Changes `memory` on an `awaiting-confirmation` job: reruns preflight only (re-queues and
+   * pauses again for confirmation even if below the auto-confirm threshold).
    */
   'jobs:set-memory': { req: { id: string; memory: JobMemoryMode }; res: Job }
   /**
-   * Troca o modelo de um job em `awaiting-confirmation` (o preset congelado não muda no resto):
-   * refaz só o preflight, como `jobs:set-memory`.
+   * Changes the model on an `awaiting-confirmation` job (rest of the frozen preset is unchanged):
+   * reruns preflight only, same as `jobs:set-memory`.
    */
   'jobs:set-model': { req: { id: string; model: string }; res: Job }
-  /** Esconde as sugestões de consistência de termos deste job (job terminal; não toca no preset). */
+  /** Hides term-consistency suggestions for this terminal job (does not modify the preset). */
   'jobs:dismiss-consistency': { req: { id: string }; res: Job }
   /**
-   * Mostra no gerenciador de arquivos as saídas que o job registrou (um arquivo por pasta). O
-   * caminho nunca vem do renderer. `missing`: saídas que não existem mais (apagadas ou movidas).
+   * Reveals the job's recorded outputs in the OS file manager (one file per folder). Paths never
+   * come from the renderer. `missing`: outputs that no longer exist (deleted or moved).
    */
   'jobs:reveal': { req: { id: string }; res: { revealed: string[]; missing: string[] } }
   /**
-   * Inspeciona uma legenda (.srt/.ass/.ssa/.vtt) sem custo de LLM e sem criar job: diagnósticos
-   * do parser, cobertura e encoding detectado. Caminho revalidado no Main.
+   * Inspects a subtitle file (.srt/.ass/.ssa/.vtt) with no LLM cost and no job creation: parser
+   * diagnostics, coverage, and detected encoding. Path revalidated in main.
    */
   'files:inspect': { req: { path: string }; res: SubtitleInspection }
-  /** Estimativa + cobertura completa (o que não será traduzido, onde e por quê). */
+  /** Estimate and full coverage (what will not be translated, where, and why). */
   'jobs:preflight': {
     req: { id: string }
     res: {
       estimate: PreflightEstimate
       coverage: CoverageReport
       prompt?: PromptSummary
-      /** Ausente em jobs anteriores a este campo e quando nada vai à IA. */
+      /** Absent on jobs created before this field and when nothing is sent to the LLM. */
       sample?: PreflightSampleLine[]
     } | null
   }
-  /** Pasta de entrada de um batch (legível). `null` se cancelado. */
+  /** Readable input folder for a batch. `null` if cancelled. */
   'dialog:open-folder': { req: void; res: { path: string | null } }
-  /** Varre, faz o probe e pré-seleciona faixas; não cria nada. */
+  /** Scans, probes, and pre-selects tracks without creating any jobs. */
   'batches:plan': { req: BatchPlanRequest | BatchMuxPlanRequest; res: BatchPlan | BatchMuxPlan }
-  /** Cria o batch e todos os jobs numa transação (um item inválido recusa tudo). */
+  /** Creates the batch and all its jobs in one transaction (any invalid item rejects the whole batch). */
   'batches:create': { req: BatchCreateRequest; res: Batch }
   'batches:list': { req: void; res: Batch[] }
   'batches:get': { req: { id: string }; res: Batch }
   'batches:jobs': { req: { id: string }; res: Job[] }
   'batches:cancel': { req: { id: string }; res: Batch }
-  /** Só batches sem jobs ativos; remove também os jobs. */
+  /** Only batches with no active jobs; also removes their jobs. */
   'batches:remove': { req: { id: string }; res: { removed: true } }
-  /** Confirma todos os jobs do batch em `awaiting-confirmation`. */
+  /** Confirms all jobs in the batch currently in `awaiting-confirmation`. */
   'batches:confirm': { req: { id: string }; res: Batch }
   /**
-   * Volta à fila só os jobs do batch que falharam ou foram interrompidos (mesmo batch, mesmo spec,
-   * retomando da etapa que parou). Concluídos e cancelados não mudam.
+   * Re-queues only failed or interrupted jobs in the batch (same batch and spec, resuming from
+   * where each stopped). Completed and cancelled jobs are untouched.
    */
   'batches:retry-failed': { req: { id: string }; res: Batch }
   'integrations:list': { req: void; res: IntegrationsMap }
@@ -1895,24 +1884,24 @@ export interface IpcInvokeContract {
   'library:radarr-prioritize': { req: { movieIds: number[] }; res: { queued: number } }
 }
 
-/** Para onde o clique numa notificação nativa leva a janela (evento `app:navigate`). */
+/** Navigation destination when clicking a native notification (`app:navigate` event). */
 export type NavigationTarget =
   { kind: 'job'; id: string } | { kind: 'batch'; id: string } | { kind: 'settings'; tab: 'about' }
 
-/** Canais push (main -> renderer). Payload tipado por canal. */
+/** Push channels (main -> renderer). Payload typed per channel. */
 export interface IpcEventContract {
   'sidecars:progress': SidecarProgress
-  /** Uma ferramenta deixou de estar disponível: o relatório em cache está velho. */
+  /** A tool became unavailable; the cached sidecar report is stale. */
   'sidecars:changed': null
-  /** Cada transição do updater; `downloading` com throttle de 250 ms. */
+  /** Emitted on every updater transition; `downloading` is throttled to 250 ms. */
   'app:update-state': AppUpdateStatus
-  /** Throttle de 250 ms por job; transições de estado saem na hora. */
+  /** Throttled to 250 ms per job; status transitions are emitted immediately. */
   'jobs:progress': JobProgressEvent
-  /** Lotes a cada 250 ms, só enquanto `logs:watch` estiver ligado. */
+  /** Batched every 250 ms, only while `logs:watch` is enabled. */
   'logs:entry': LogEntry[]
-  /** Clique numa notificação nativa: a janela já foi mostrada/focada; o renderer navega. */
+  /** Native notification clicked: window is already shown/focused; renderer navigates. */
   'app:navigate': NavigationTarget
-  /** Resultado da última tentativa pós-tarefa enviada a uma integração. */
+  /** Result of the latest post-job notification sent to an integration. */
   'integrations:attempt': { id: IntegrationId; attempt: IntegrationNotifyAttempt }
   /** Notifies the UI when Sonarr/Radarr coverage or subtitle discovery updates/invalidates. */
   'library:coverage-updated': LibraryCoverageUpdatedEvent
@@ -1921,7 +1910,7 @@ export interface IpcEventContract {
 export type InvokeChannel = keyof IpcInvokeContract
 export type EventChannel = keyof IpcEventContract
 
-/** Allowlists em runtime — o preload só expõe o que está listado aqui. */
+/** Runtime allowlists — preload exposes only the channels listed here. */
 export const INVOKE_CHANNELS = [
   'app:get-info',
   'app:check-update',
@@ -2038,7 +2027,7 @@ export const EVENT_CHANNELS = [
   'library:coverage-updated'
 ] as const satisfies readonly EventChannel[]
 
-/** Superfície tipada de `window.api`. */
+/** Typed surface of `window.api`. */
 export interface BakaSubApi {
   app: {
     getInfo(): Promise<IpcResult<AppInfo>>
@@ -2191,7 +2180,7 @@ export interface BakaSubApi {
   }
   files: {
     inspect(path: string): Promise<IpcResult<SubtitleInspection>>
-    /** Drag & drop: caminho real de um `File` (`webUtils.getPathForFile`). Revalidado no Main. */
+    /** Drag & drop: resolves the real path of a `File` (`webUtils.getPathForFile`). Revalidated in main. */
     pathFor(file: File): string
   }
   events: {

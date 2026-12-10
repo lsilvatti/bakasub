@@ -6,7 +6,7 @@ import { sidecarManifestSchema } from './manifest.schema'
 const read = (p: string): unknown => JSON.parse(readFileSync(resolve(p), 'utf8'))
 
 describe('sidecarManifestSchema', () => {
-  // O arquivo publicado (consumido via raw.githubusercontent.com) e a fixture precisam validar.
+  // Both the published manifest (served via raw.githubusercontent.com) and the test fixture must validate.
   it.each(['manifests/sidecar.json', 'src/main/sidecars/__fixtures__/sidecar.json'])(
     'validates %s',
     (file) => {

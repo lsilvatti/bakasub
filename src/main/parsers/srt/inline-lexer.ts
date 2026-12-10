@@ -2,18 +2,17 @@ import { br, tag, text } from '../core/nodes'
 import type { Node } from '../core/types'
 
 /**
- * Tags HTML-like reconhecidas (whitelist). Qualquer outra coisa entre `<>` é texto:
- * "<3", "a < b", "<Nome>", "<br>".
- * Atributos não são interpretados; ficam no `raw`.
+ * Whitelisted HTML-like tags; anything else inside `<>` is treated as text
+ * (e.g., "<3", "a < b", "<Name>", "<br>"). Attributes remain unparsed in `raw`.
  */
 const HTML_TAG = /<(\/)?(i|b|u|s|font|c|v|lang)(?=[\s.>])[^<>\r\n]*>/iy
 
-/** Bloco de override estilo ASS que vaza para SRT. Sem `\` dentro, é texto ("{laughs}"). */
+/** ASS-style override block leaking into SRT. Without `\`, treated as text ("{laughs}"). */
 const OVERRIDE = /\{[^{}\r\n]*\\[^{}\r\n]*\}/y
 
 /**
- * Tokeniza o conteúdo textual de um cue. Invariante: a concatenação dos `raw` dos nós
- * devolvidos é exatamente `input`, e nunca há dois TextNodes adjacentes nem TextNode vazio.
+ * Tokenizes cue text. Invariant: concatenating `raw` across returned nodes equals `input`,
+ * with no adjacent or empty TextNodes.
  */
 export function lexInline(input: string): Node[] {
   const nodes: Node[] = []

@@ -3,14 +3,14 @@ import type { Artifacts } from './artifacts'
 import type { JobSpec } from './job-spec'
 
 /**
- * O que se perdeu por a origem ser MP4. Derivado dos artefatos persistidos, e não de `ctx.warn`:
- * o aviso vale mesmo quando a etapa foi concluída numa execução anterior (confirmação, retry).
+ * Lossy side effects caused by an MP4 source. Derived from persisted artifacts rather than
+ * `ctx.warn` so notices survive across resumed runs (confirmation, retry).
  */
 export function mp4Notices(spec: JobSpec, a: Artifacts): JobWarning[] {
   if (!a.probe?.mp4) return []
   const notices: JobWarning[] = []
   if (a.extract?.files.length) notices.push({ code: 'mp4-extracted' })
-  // O `mkvmerge` converte as faixas de texto mantidas e descarta itálico e negrito.
+  // `mkvmerge` converts kept text tracks and strips italic/bold styling.
   const keptText =
     a.mux &&
     (spec.kind === 'mux' || spec.kind === 'pipeline') &&

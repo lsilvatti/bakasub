@@ -27,7 +27,6 @@ function TimeCell({ job, mode }: { job: Job; mode: QueueMode }): React.JSX.Eleme
   const ms = elapsedMs(job, now)
   const duration = ms === null ? UNKNOWN : formatElapsed(ms)
   if (mode === 'queue') return <>{duration}</>
-  // History: when it ended (else when it was created) over how long it took.
   const when = createdLabel(job.finishedAt ?? job.createdAt, i18n.language)
   return (
     <span className="grid">

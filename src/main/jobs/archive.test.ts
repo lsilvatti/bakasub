@@ -8,7 +8,7 @@ const preflight = {
 }
 
 describe('archivedArtifacts', () => {
-  it('guarda o preflight sem as repetições e promove o idioma da faixa extraída', () => {
+  it('keeps preflight without repeats and promotes the extracted track language', () => {
     const out = archivedArtifacts(
       { kind: 'translate', trackId: 3 },
       {
@@ -26,7 +26,7 @@ describe('archivedArtifacts', () => {
     })
   })
 
-  it('arquivar duas vezes dá o mesmo resultado', () => {
+  it('is idempotent when archiving twice', () => {
     const spec = { kind: 'translate', trackId: 3 }
     const once = archivedArtifacts(spec, {
       extract: { files: [{ trackId: 3, language: 'ja' }] },
@@ -35,7 +35,7 @@ describe('archivedArtifacts', () => {
     expect(archivedArtifacts(spec, once)).toEqual(once)
   })
 
-  it('artefatos ausentes ou de job antigo viram {} sem lançar', () => {
+  it('returns {} without throwing for missing or legacy job artifacts', () => {
     expect(archivedArtifacts({ kind: 'extract' }, null)).toEqual({})
     expect(archivedArtifacts({ kind: 'translate' }, undefined)).toEqual({})
     expect(archivedArtifacts('lixo', {})).toEqual({})

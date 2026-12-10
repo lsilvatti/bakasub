@@ -5,8 +5,8 @@ import { summarizePrompt } from './prompt-summary'
 import { translationInput } from './translation-input'
 
 /**
- * Estima tokens/custo antes de qualquer chamada ao LLM e decide se o job precisa de
- * confirmação. A decisão fica no artefato; o runner pausa antes de `translate`.
+ * Estimates tokens/cost before any LLM call and decides whether the job needs confirmation.
+ * The decision is stored in the artifact; the runner pauses before `translate`.
  */
 export const preflightStep: Step = async (ctx) => {
   const input = await translationInput(ctx)
@@ -41,15 +41,15 @@ export const preflightStep: Step = async (ctx) => {
       // `enough: false` is only decided with a known count.
       remaining: estimate.freeQuota!.remaining ?? 0
     })
-  // Só o total do lote usa as chaves, e só enquanto o job aguarda confirmação (o `JobManager` as
-  // apaga ao confirmar ou cancelar); `cacheGroupKey` é `null` com `memory: 'skip'` (sem desconto).
+  // Only the batch total uses these keys, and only while awaiting confirmation (`JobManager` clears
+  // them on confirm or cancel); `cacheGroupKey` is `null` with `memory: 'skip'` (no discount).
   const batched = 'deferConfirmToBatch' in ctx.spec && ctx.spec.deferConfirmToBatch === true
   const waits = decision === 'needs-confirmation'
   const group = batched && waits && !input.retry ? cacheGroupKey(ctx.spec) : null
   ctx.artifacts.preflight = {
     estimate: {
       ...estimate,
-      // Nova tentativa: a conta é só das falas enviadas; a limpeza é da tradução do arquivo.
+      // Line retry: counts reflect only the retried cues; cleanup belongs to the full-file translation.
       ...(input.cleanup && !input.retry ? { cleanup: input.cleanup } : {}),
       ...(input.retry ? { lineRetry: true as const } : {}),
       decision

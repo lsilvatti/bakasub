@@ -9,31 +9,31 @@ import {
   type TranslationUnit
 } from '../parsers'
 
-/** Sobe quando a normalização ou a composição mudar: entradas antigas deixam de casar. */
+/** Bump when normalization or hash composition changes to invalidate older entries. */
 export const CONTEXT_HASH_VERSION = 'v2'
-/** Frases com até este número de palavras levam a linha anterior no hash. */
+/** Sentences up to this word count include the previous line in their hash. */
 export const SHORT_SENTENCE_WORDS = 3
 
 export interface ContextHashOptions {
-  /** Idioma de origem (BCP-47) para o `Intl.Segmenter`; ausente => locale padrão do ICU. */
+  /** Source language (BCP-47) for `Intl.Segmenter`; defaults to the ICU locale when omitted. */
   sourceLang?: string
 }
 
 export interface HashedUnit {
   readonly cueId: number
   readonly hash: string
-  /** Unidade de tradução do cue (payload + esqueleto), já calculada por `classify`. */
+  /** Translation unit (payload + skeleton) already produced by `classify`. */
   readonly unit: TranslationUnit
-  /** `true` quando a linha anterior entrou no hash. */
+  /** `true` when the previous line was included in the hash. */
   readonly contextUsed: boolean
-  /** Posição na linha do tempo dos traduzíveis (`start.ms`, empate pela ordem do arquivo). */
+  /** Position in the translatable timeline (`start.ms`, ties broken by document order). */
   readonly timeIndex: number
-  /** Início e fim do cue (ms). Usados para cortar o arquivo em lanes nos intervalos entre falas. */
+  /** Cue bounds (ms), used to split the file into lanes on gaps between lines. */
   readonly startMs: number
   readonly endMs: number
-  /** Texto puro normalizado do cue (contexto do LLM e linha anterior do hash). */
+  /** Normalized plain text of the cue (used as LLM context and previous-line hash input). */
   readonly plain: string
-  /** Falante (`Cue.actor` sem valores genéricos, ver `speakerOf`). Vai ao prompt e ao hash. */
+  /** Speaker (`Cue.actor` excluding generic values; see `speakerOf`). Included in prompt and hash. */
   readonly speaker?: string
 }
 
@@ -55,7 +55,7 @@ function segmenterFor(lang: string | undefined): Intl.Segmenter {
   return seg
 }
 
-/** Palavras segundo o ICU (`isWordLike`): pontuação não conta e CJK é segmentado por dicionário. */
+/** Counts words via ICU (`isWordLike`): ignores punctuation and segments CJK by dictionary. */
 export function countWords(text: string, lang?: string): number {
   let n = 0
   for (const s of segmenterFor(lang).segment(text)) if (s.isWordLike) n++
@@ -67,17 +67,17 @@ function sha256(s: string): string {
 }
 
 /**
- * Context hash do Job Memory para cada cue traduzível, em ordem de documento.
+ * Computes Job Memory context hashes for each translatable cue, in document order.
  *
- * Sem falante: `hash = sha256("v2\0" + prev + "\0" + payload)`.
- * Com falante: `hash = sha256("v2\x01" + speaker + "\0" + prev + "\0" + payload)`.
+ * Without speaker: `sha256("v2\0" + prev + "\0" + payload)`.
+ * With speaker: `sha256("v2\x01" + speaker + "\0" + prev + "\0" + payload)`.
  *
- * `payload` normalizado (texto + forma dos marcadores; o `raw` das tags não entra), `prev` = texto
- * puro normalizado do cue traduzível anterior por `start.ms` (empate: ordem do arquivo), apenas
- * quando o cue atual tem até 3 palavras, e `speaker` = `speakerOf(cue.actor)` (sem genéricos e sem
- * caracteres de controle, então o `\x01` após a versão e o primeiro `\0` delimitam o campo sem
- * ambiguidade). A mesma frase dita por personagens diferentes vira entradas (e unidades) distintas.
- * Cues não traduzíveis (desenho, karaokê, sem letras…) não recebem hash nem servem de contexto.
+ * `payload` is normalized (text + marker structure, excluding raw tags); `prev` is the normalized
+ * plain text of the preceding translatable cue by `start.ms` (ties broken by document order),
+ * included only when the current cue has at most `SHORT_SENTENCE_WORDS` words; `speaker` is
+ * `speakerOf(cue.actor)` (stripped of generics and control chars, so `\x01` and `\0` delimit it
+ * unambiguously). The same line spoken by different characters yields distinct entries.
+ * Non-translatable cues (drawings, karaoke, non-letter cues, etc.) are neither hashed nor used as context.
  */
 export function computeContextHashes(
   doc: SubtitleDocument<unknown>,

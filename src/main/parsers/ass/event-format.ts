@@ -1,4 +1,4 @@
-/** Posição (0-based) de cada coluna conhecida no `Format:` de `[Events]`; -1 quando ausente. */
+/** 0-based index of each known column in `[Events]` `Format:`, or -1 when absent. */
 export interface EventFormat {
   readonly count: number
   readonly layer: number
@@ -28,12 +28,12 @@ function build(columns: readonly string[]): EventFormat | null {
     effect: at('effect'),
     text: at('text')
   }
-  // `Text` precisa ser a última coluna: ele absorve as vírgulas restantes.
+  // `Text` must be the last column because it absorbs all remaining commas.
   if (format.start < 0 || format.end < 0 || format.text !== columns.length - 1) return null
   return format
 }
 
-/** Colunas padrão de ASS v4.00+ e SSA v4.00 (`Marked` ocupa o lugar de `Layer`). */
+/** Default columns for ASS v4.00+ and SSA v4.00 (`Marked` occupies the `Layer` slot). */
 export const DEFAULT_EVENT_FORMAT: EventFormat = build([
   'layer',
   'start',
@@ -47,7 +47,7 @@ export const DEFAULT_EVENT_FORMAT: EventFormat = build([
   'text'
 ])!
 
-/** `body` é o que vem depois de "Format:". `null` quando inutilizável (falta Start/End ou Text não é o último). */
+/** Parses the text after `Format:`. Returns `null` if Start/End is missing or Text is not last. */
 export function parseEventFormat(body: string): EventFormat | null {
   return build(body.split(',').map((c) => c.trim().toLowerCase()))
 }

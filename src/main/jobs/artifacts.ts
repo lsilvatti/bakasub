@@ -13,7 +13,7 @@ export interface FileArtifact {
   readonly sha256: string
 }
 
-/** Saídas de cada etapa, persistidas em `jobs.artifacts` (base do retry por etapa). */
+/** Per-step outputs persisted in `jobs.artifacts` for step-level retry. */
 export interface Artifacts {
   probe?: { tracks: SubtitleTrack[]; mp4?: true }
   extract?: {
@@ -24,41 +24,41 @@ export interface Artifacts {
     failedLines: import('../../shared/ipc-contract').FailedLine[]
     usage: NonNullable<import('../../shared/ipc-contract').JobResult['usage']>
     cache: NonNullable<import('../../shared/ipc-contract').JobResult['cache']>
-    /** Passada de consistência de termos (ausente em jobs anteriores a ela). */
+    /** Term consistency pass report (absent on older jobs). */
     consistency?: import('../../shared/ipc-contract').TermConsistencyReport
-    /** Só jobs com limpeza. */
+    /** Present only on jobs with subtitle cleanup enabled. */
     cleanup?: import('../../shared/ipc-contract').SubtitleCleanupReport
   }
   preflight?: {
     estimate: import('../../shared/ipc-contract').PreflightEstimate
-    /** `CoverageReport` completa (servida por `jobs:preflight`). */
+    /** Full `CoverageReport` served by `jobs:preflight`. */
     coverage: import('../parsers').CoverageReport
-    /** System Prompt e blocos enviados (ausente em jobs anteriores a este campo). */
+    /** System Prompt and sent blocks (absent on older jobs). */
     prompt?: import('../../shared/ipc-contract').PromptSummary
-    /** Falas de amostra da confirmação de custo (ausente em jobs anteriores a este campo). */
+    /** Sample lines shown in cost confirmation (absent on older jobs). */
     sample?: import('../../shared/ipc-contract').PreflightSampleLine[]
     /**
-     * Chaves de cache das falas que vão à IA, para o total do lote contar uma vez as repetidas
-     * entre arquivos (`batch/batch-preflight.ts`). Só jobs de lote que usam o cache, fora de nova
-     * tentativa de falas, e só enquanto aguardam confirmação: confirmar ou cancelar as apaga.
+     * Cache keys of lines going to the LLM so batch totals count cross-file repeats once
+     * (`batch/batch-preflight.ts`). Set only for cached batch jobs awaiting confirmation;
+     * cleared on confirm or cancel.
      */
     repeats?: RepeatKeys
   }
   /**
-   * Preflight refeito a pedido da revisão (`jobs:set-memory`): a nova estimativa sempre para
-   * para confirmação, mesmo abaixo de `preflight.autoConfirmBelowUsd`. Consumido pelo preflight.
+   * Set when preflight is re-run from review (`jobs:set-memory`): forces confirmation even below
+   * `preflight.autoConfirmBelowUsd`. Consumed by the preflight step.
    */
   reestimate?: true
   /**
-   * Retry de um job cuja estimativa já tinha sido aceita: o preflight é refeito (a Job Memory
-   * mudou), mas a nova estimativa não para de novo para confirmação, salvo cota free insuficiente.
-   * Consumido pelo preflight.
+   * Retry of a job whose estimate was already accepted: preflight re-runs (Job Memory may have
+   * changed) without pausing for confirmation again unless free quota is insufficient. Consumed
+   * by the preflight step.
    */
   preconfirmed?: true
   /**
-   * Nova tentativa das falas que ficaram no original (`jobs:retry-lines`): a tradução de antes
-   * (`base`, cópia no workdir) é o arquivo de partida; só `cueIds` vão ao LLM e as saídas de
-   * antes são substituídas no lugar. `previous` devolve o job ao estado anterior num cancelamento.
+   * Retry of untranslated lines (`jobs:retry-lines`): starts from `base` (copied in workdir),
+   * sends only `cueIds` to the LLM, and replaces prior outputs in place. `previous` restores the
+   * prior state on cancellation.
    */
   patch?: {
     base: FileArtifact & { format: SubtitleTextFormat }
@@ -66,27 +66,27 @@ export interface Artifacts {
     previous: {
       status: 'completed-with-warnings'
       result: import('../../shared/ipc-contract').JobResult
-      /** Artefatos de antes (`translate.file` = `base`): restaurados num cancelamento. */
+      /** Prior artifacts (`translate.file` = `base`), restored on cancellation. */
       artifacts: Omit<Artifacts, 'patch'>
-      /** Legenda publicada antes (substituída no lugar). */
+      /** Previously published subtitle path (replaced in place). */
       subtitle?: string
-      /** MKV gerado antes (substituído no lugar). */
+      /** Previously muxed MKV path (replaced in place). */
       mkv?: string
     }
   }
   /**
-   * Nova tradução sem o cache de um job concluído (`jobs:retranslate`): as saídas dele, que este job
-   * substitui no lugar (troca atômica no fim; cancelar ou falhar não as toca).
+   * Uncached retranslation of a completed job (`jobs:retranslate`): holds prior output paths to
+   * replace atomically on completion; cancelling or failing leaves them untouched.
    */
   replace?: {
-    /** Legenda publicada pelo job anterior. */
+    /** Subtitle published by the previous job. */
     subtitle?: string
-    /** MKV gerado pelo job anterior. */
+    /** MKV muxed by the previous job. */
     mkv?: string
   }
   /**
-   * Só em job arquivado (`jobs.archived_at`): o que `jobs/archive.ts` promove das etapas de retomada
-   * apagadas, para o detalhe continuar mostrando.
+   * Present only on archived jobs (`jobs.archived_at`): metadata promoted by `jobs/archive.ts`
+   * from pruned resume steps so job details remain complete.
    */
   archived?: { sourceLang?: string }
   validate?: { ok: true }
@@ -101,7 +101,7 @@ export async function fileArtifact(path: string): Promise<FileArtifact> {
   return { path, size, sha256: hash.digest('hex') }
 }
 
-/** O arquivo ainda está lá e é o mesmo (tamanho + sha256). */
+/** Returns true if the artifact file still exists with matching size and SHA-256. */
 export async function verifyArtifact(a: FileArtifact): Promise<boolean> {
   try {
     const now = await fileArtifact(a.path)
@@ -111,7 +111,7 @@ export async function verifyArtifact(a: FileArtifact): Promise<boolean> {
   }
 }
 
-/** Uma etapa está concluída quando seu artefato existe e os arquivos dele conferem. */
+/** A step is complete when its artifact record exists and its referenced files verify. */
 export async function isStepComplete(step: JobStep, a: Artifacts): Promise<boolean> {
   switch (step) {
     case 'probe':
@@ -126,7 +126,7 @@ export async function isStepComplete(step: JobStep, a: Artifacts): Promise<boole
       return a.validate !== undefined
     case 'write':
     case 'mux':
-      // Saídas finais: nunca "reaproveitadas" num retry (o job só falha antes delas existirem).
+      // Final outputs are never reused on retry (jobs only fail before they are written).
       return false
   }
 }
@@ -136,7 +136,7 @@ async function allValid(files: readonly FileArtifact[]): Promise<boolean> {
   return true
 }
 
-/** Copia para `.partial` no mesmo diretório e renomeia: nunca deixa um arquivo final pela metade. */
+/** Copies to a `.partial` sibling and atomically renames to avoid leaving half-written files. */
 export async function atomicCopy(src: string, finalPath: string): Promise<void> {
   const partial = outputNames.partial(finalPath)
   try {
@@ -149,9 +149,9 @@ export async function atomicCopy(src: string, finalPath: string): Promise<void> 
 }
 
 /**
- * Chave de cache das falas de um job sem cache: `group` é a chave do Job Memory sem o context
- * hash (`cacheGroupKey`); `hashes[i]` (prefixo de 16 hex do context hash, colisão desprezível
- * dentro de um lote) tem `tokens[i]` tokens no texto de origem.
+ * Cache keys for uncached lines in a job: `group` is the Job Memory key without the context hash
+ * (`cacheGroupKey`); `hashes[i]` (16-hex prefix of the context hash, negligible collision risk
+ * within a batch) corresponds to `tokens[i]` source tokens.
  */
 export interface RepeatKeys {
   group: string

@@ -147,7 +147,6 @@ export function BatchWizard({ onSwitchMode }: { onSwitchMode: () => void }): Rea
   const valid = (s: BatchStep): boolean =>
     batchStepValid(s, { rows, grouping, options: state.options, defaults })
   const reachable = (s: BatchStep): boolean => batchCanGo({ ...state, step }, steps, s, valid)
-  // Same step motion as the single-file wizard (View Transition in the direction of travel).
   const go = (s: BatchStep): void =>
     withViewTransition(
       () => dispatch({ type: 'go', step: s, index: steps.indexOf(s), draw: newDraw() }),

@@ -22,7 +22,7 @@ const job = (id: string): NewJob => ({
 })
 
 describe('BatchRepository', () => {
-  it('insere o batch e os jobs numa transação; contagem por status', async () => {
+  it('inserts batch and jobs in a transaction and counts by status', async () => {
     await batches.insertWithJobs(batch, [job('a'), job('b')])
     await jobs.update('b', { status: 'completed' })
     expect(await batches.get('b1')).toMatchObject({ name: 'Temporada 1' })
@@ -32,14 +32,14 @@ describe('BatchRepository', () => {
     expect((await batches.jobIds('b1')).sort()).toEqual(['a', 'b'])
   })
 
-  it('atômico: um job inválido não deixa nem o batch nem os outros jobs', async () => {
+  it('rolls back both batch and jobs atomically if any job fails', async () => {
     await jobs.insert(job('dup'))
     await expect(batches.insertWithJobs(batch, [job('x'), job('dup')])).rejects.toThrow()
     expect(await batches.get('b1')).toBeNull()
     expect(await jobs.get('x')).toBeNull()
   })
 
-  it('claimTotalDecision: marca uma vez e preserva as outras opções', async () => {
+  it('marks claimTotalDecision only once while preserving other options', async () => {
     await batches.insertWithJobs({ ...batch, options: { presetId: 'p' } }, [])
     const claims = await Promise.all([
       batches.claimTotalDecision('b1'),
@@ -51,13 +51,13 @@ describe('BatchRepository', () => {
     expect((await batches.get('b1'))!.options).toEqual({ presetId: 'p', totalDecided: true })
   })
 
-  it('delete remove o batch (os jobs são removidos pelo serviço)', async () => {
+  it('deletes the batch row (jobs are removed by the service)', async () => {
     await batches.insertWithJobs(batch, [])
     await batches.delete('b1')
     expect(await batches.get('b1')).toBeNull()
   })
 
-  it('countsMany: contagens de vários lotes numa query; lote vazio fica de fora', async () => {
+  it('fetches status counts for multiple batches in one query and omits empty batches', async () => {
     await batches.insertWithJobs(batch, [job('a'), job('b'), job('c')])
     await batches.insertWithJobs({ ...batch, id: 'b2' }, [job('d')])
     await batches.insertWithJobs({ ...batch, id: 'b3' }, [job('e')])
@@ -71,7 +71,7 @@ describe('BatchRepository', () => {
     expect((await batches.countsMany([])).size).toBe(0)
   })
 
-  it('deleteOrphans apaga só lotes sem nenhum job restante', async () => {
+  it('deletes only batches with no remaining jobs on deleteOrphans', async () => {
     await batches.insertWithJobs(batch, [job('a'), job('b')])
     await batches.insertWithJobs({ ...batch, id: 'b2' }, [job('c')])
     await jobs.deleteMany(['a'])
@@ -83,7 +83,7 @@ describe('BatchRepository', () => {
     expect(await batches.deleteOrphans()).toEqual([])
   })
 
-  it('arquivar jobs não apaga o lote: counts/list/jobIds só veem a Fila, deleteOrphans mantém', async () => {
+  it('keeps batches when jobs are archived: counts/list/jobIds only see active queue and deleteOrphans preserves them', async () => {
     await batches.insertWithJobs(batch, [job('a'), job('b')])
     await batches.insertWithJobs({ ...batch, id: 'b2' }, [job('c')])
     await jobs.update('a', { status: 'completed' })
@@ -100,13 +100,13 @@ describe('BatchRepository', () => {
       b1: { queued: 1 }
     })
     expect(await batches.jobIds('b1')).toEqual(['b'])
-    // b2 só tem arquivado: sai da listagem, mas a linha e o batch_id continuam.
+    // b2 only has archived jobs: omitted from list(), but the row and batch_id remain.
     expect((await batches.list()).map((b) => b.id)).toEqual(['b1'])
     expect(await batches.deleteOrphans()).toEqual([])
     expect(await batches.get('b2')).not.toBeNull()
     expect((await jobs.get('c'))!.batchId).toBe('b2')
     expect(await jobs.byBatch('b2')).toEqual([])
-    // Só some quando a última linha (o histórico) é apagada.
+    // Only removed once the last referencing job row (history) is deleted.
     await jobs.deleteMany(['c'])
     expect(await batches.deleteOrphans()).toEqual(['b2'])
   })

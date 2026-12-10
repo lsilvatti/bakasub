@@ -3,19 +3,18 @@ import { AppError } from '../errors'
 interface Flight<T> {
   readonly promise: Promise<T>
   readonly controller: AbortController
-  /** Chamadores que ainda esperam e podem desistir (os sem `signal` nunca desistem). */
+  /** Active waiters that can abort (callers without a `signal` never abort). */
   waiters: number
-  /** Há chamador sem `signal`: a tarefa nunca é abortada. */
+  /** At least one caller has no `signal`, so the task is never aborted. */
   pinned: boolean
 }
 
 /**
- * Uma tarefa por chave, compartilhada por todos os chamadores simultâneos (single-flight).
+ * Single-flight coordinator: shares one in-flight task per key across concurrent callers.
  *
- * Cada chamador espera com o seu próprio `signal`: abortar só desiste da espera dele (rejeita
- * com `CANCELLED`). A tarefa recebe um `signal` próprio, abortado apenas quando todos os
- * chamadores desistiram; nesse momento a chave sai do mapa, e o próximo chamador começa uma
- * tarefa nova em vez de herdar uma já abortada.
+ * Each caller awaits with its own `signal`: aborting only rejects that caller with `CANCELLED`.
+ * The underlying task gets its own `signal`, aborted only when all callers have given up; the
+ * key is removed immediately so the next caller starts fresh instead of inheriting an aborted run.
  */
 export class SharedFlight<K, T> {
   private readonly flights = new Map<K, Flight<T>>()
@@ -31,7 +30,7 @@ export class SharedFlight<K, T> {
           if (this.flights.get(key) === created) this.flights.delete(key)
         })
       const created: Flight<T> = { promise, controller, waiters: 0, pinned: false }
-      // Sem chamador vivo para observar a rejeição, ela não pode virar `unhandledRejection`.
+      // Prevent unhandledRejection if the flight rejects after all callers have detached.
       promise.catch(() => undefined)
       this.flights.set(key, created)
       flight = created
@@ -39,7 +38,6 @@ export class SharedFlight<K, T> {
     return this.wait(key, flight, signal)
   }
 
-  /** Há tarefa em andamento para a chave. */
   has(key: K): boolean {
     return this.flights.has(key)
   }

@@ -50,26 +50,22 @@ describe('assertAllowedPaths', () => {
     const symMkv = join(media, 'escape.mkv')
     const symDir = join(media, 'escape-dir')
 
-    // media:probe
     await expect(assertAllowedPaths('media:probe', { path: okMkv }, roots)).resolves.toBeUndefined()
     await reject('media:probe', { path: outMkv })
     await reject('media:probe', { path: symMkv })
     await reject('media:probe', { path: join(media, '..', 'outside', 'secret.mkv') })
 
-    // files:inspect
     await expect(
       assertAllowedPaths('files:inspect', { path: okSrt }, roots)
     ).resolves.toBeUndefined()
     await reject('files:inspect', { path: outSrt })
     await reject('files:inspect', { path: symMkv })
 
-    // subtitles:search
     await expect(
       assertAllowedPaths('subtitles:search', { videoPath: okMkv, languages: [] }, roots)
     ).resolves.toBeUndefined()
     await reject('subtitles:search', { videoPath: outMkv, languages: [] })
 
-    // jobs:create and jobs:start-preview
     for (const ch of ['jobs:create', 'jobs:start-preview'] as const) {
       await expect(
         assertAllowedPaths(
@@ -94,7 +90,6 @@ describe('assertAllowedPaths', () => {
       })
     }
 
-    // batches:plan
     await expect(
       assertAllowedPaths(
         'batches:plan',
@@ -110,7 +105,6 @@ describe('assertAllowedPaths', () => {
     })
     await reject('batches:plan', { kind: 'extract', source: { type: 'files', paths: [symMkv] } })
 
-    // batches:create
     await expect(
       assertAllowedPaths(
         'batches:create',

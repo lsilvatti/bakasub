@@ -3,7 +3,7 @@ import { AppError } from '../errors'
 import { buildSubtitleExtractArgs, stripDefaultFont, type Mp4Extraction } from './ffmpeg'
 import type { CommandRunner, ToolResolver } from './mkvtoolnix-service'
 
-/** Uma saída que não existe fica para a etapa de extração acusar. */
+/** Missing outputs are left for the extraction step to report. */
 async function clean(path: string): Promise<void> {
   const srt = await readFile(path, 'utf8').catch((err: NodeJS.ErrnoException) => {
     if (err.code === 'ENOENT') return null
@@ -13,9 +13,9 @@ async function clean(path: string): Promise<void> {
 }
 
 /**
- * Fachada do ffmpeg, usado só para legendas de MP4. Ele é opcional: a falta vira
- * `FFMPEG_MISSING`, para a interface oferecer o download dele. Abort -> o `ProcessRunner`
- * encerra o processo; sem timeout (arquivos grandes demoram).
+ * Facade over ffmpeg, used only for MP4 subtitles. Optional sidecar: absence maps to
+ * `FFMPEG_MISSING` so the UI can prompt for download. Abort terminates the process via
+ * `ProcessRunner`; no timeout is set because large files take time.
  */
 export class Ffmpeg {
   constructor(
@@ -23,7 +23,7 @@ export class Ffmpeg {
     private readonly tools: ToolResolver
   ) {}
 
-  /** Para falhar no começo do job, antes de qualquer trabalho. */
+  /** Fails fast at job start, before any work begins. */
   async ensureAvailable(): Promise<void> {
     await this.resolve()
   }

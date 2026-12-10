@@ -10,8 +10,8 @@ export { MAX_PRESET_FILE_BYTES }
 export const MAX_PRESETS_PER_FILE = 500
 
 /**
- * Arquivo de troca de presets. Sem ids, `builtin`, `copiedFrom` ou datas: um preset importado é
- * sempre um preset personalizado novo. `version` permite migrar o formato no futuro.
+ * Portable preset exchange format. Omits IDs, `builtin`, `copiedFrom`, and timestamps because
+ * imported presets are always created as new custom presets. `version` supports future migrations.
  */
 export interface PresetFile {
   format: typeof PRESET_FILE_FORMAT
@@ -47,8 +47,8 @@ export interface ParsedPresetFile {
 }
 
 /**
- * Valida o envelope (lança `INVALID_PRESET_FILE`) e cada preset com o MESMO schema da criação.
- * Entradas inválidas são relatadas, não derrubam o arquivo inteiro; campos desconhecidos somem.
+ * Validates the envelope (throws `INVALID_PRESET_FILE`) and each entry with `PresetInputSchema`.
+ * Invalid entries are collected without failing the whole file; unknown fields are stripped.
  */
 export function parsePresetFile(text: string): ParsedPresetFile {
   let json: unknown

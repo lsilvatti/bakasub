@@ -1,4 +1,4 @@
-/** Comparação numérica de versões pontilhadas ("103.0", "9.0.2", "1.0.0-beta"). Pré-release < release. */
+/** Numeric comparison for dotted version strings (e.g. "103.0", "9.0.2", "1.0.0-beta"). Pre-releases sort before releases. */
 export function compareVersions(a: string, b: string): -1 | 0 | 1 {
   const parse = (v: string): { nums: number[]; pre: boolean } => {
     const [core, pre] = v.trim().replace(/^v/i, '').split(/-(.+)/)

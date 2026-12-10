@@ -1,4 +1,4 @@
-/** `fn` sobre `xs` com no máximo `n` em paralelo; a saída mantém a ordem da entrada. */
+/** Maps `fn` over `xs` with at most `n` concurrent calls, preserving input order. */
 export async function mapPool<T, R>(
   xs: readonly T[],
   n: number,

@@ -4,7 +4,6 @@ import type { PresetInput } from '../../shared/ipc-contract'
 export const MAX_PRESET_PROMPT = 4000
 export const MAX_USER_NOTES = 4000
 
-/** Entrada da termbase: `source` + ao menos `target` ou `rule`. */
 export const GlossaryEntrySchema = z
   .object({
     source: z.string().trim().min(1).max(200),
@@ -20,13 +19,13 @@ export const LangTagSchema = z.string().transform((tag, ctx) => {
     const [canonical] = Intl.getCanonicalLocales(tag)
     if (canonical) return canonical
   } catch {
-    // cai no issue abaixo
+    // Fall through to report invalid language tag below.
   }
   ctx.addIssue({ code: 'custom', message: 'invalid BCP-47 language tag' })
   return z.NEVER
 })
 
-/** Rótulo livre, só informativo. */
+/** Free-form informational label. */
 export const MediaTypeSchema = z.string().trim().min(1).max(40)
 
 export const PresetInputSchema = z.object({

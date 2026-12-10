@@ -1,9 +1,9 @@
 import { br, tag, text } from '../core/nodes'
 import type { Node } from '../core/types'
 
-/** Tags de cue do WebVTT (whitelist). Classes (`.x`) e anotação ficam no `raw`. */
+/** Whitelisted WebVTT cue tags. Classes (`.x`) and annotations remain in `raw`. */
 const TAG = /<(\/)?(c|i|b|u|v|lang|ruby|rt)(?=[\s.>])[^<>\r\n]*>/iy
-/** Timestamp interno (`<00:01.500>`): marca tempo de karaokê; não tem par. */
+/** Inline karaoke timestamp (`<00:01.500>`); unpaired marker. */
 const TIMESTAMP = /<(?:\d{2,}:)?\d{2}:\d{2}\.\d{3}>/y
 const ENTITY = /&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|(amp|lt|gt|nbsp|lrm|rlm|quot|apos));/y
 
@@ -21,14 +21,14 @@ const NAMED: Readonly<Record<string, string>> = {
 function decodeEntity(m: RegExpExecArray): string | null {
   if (m[3]) return NAMED[m[3]]
   const cp = m[1] ? Number(m[1]) : parseInt(m[2], 16)
-  // Fora do Unicode, surrogate ou NUL: não decodifica (fica literal).
+  // Out-of-range Unicode, surrogate, or NUL: leave literal.
   if (cp === 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) return null
   return String.fromCodePoint(cp)
 }
 
 /**
- * Tokeniza o texto de um cue WebVTT. Invariantes: a concatenação de `raw ?? value` é `input`;
- * nunca há TextNodes adjacentes nem vazios. Entidades são decodificadas em `value`.
+ * Tokenizes WebVTT cue text. Invariants: concatenating `raw ?? value` equals `input`,
+ * with no adjacent or empty TextNodes. HTML entities are decoded in `value`.
  */
 export function lexVttInline(input: string): Node[] {
   const nodes: Node[] = []
@@ -95,14 +95,14 @@ const ESCAPES: Readonly<Record<string, string>> = {
   '\u200f': '&rlm;'
 }
 
-/** Inverso do lexer para texto novo (tradução): `-->` no texto vira `--&gt;`, sempre válido. */
+/** Inverse of the lexer for new text (translations): escapes `-->` as `--&gt;` so output stays valid. */
 export function escapeVttText(value: string): string {
   return value.replace(/[&<>\u00a0\u200e\u200f]/g, (c) => ESCAPES[c])
 }
 
 const VOICE = /^<v(?:\.[^\s>]*)*[ \t]+([^>]*)>$/i
 
-/** Falante da primeira tag `<v Nome>`; `undefined` sem anotação. */
+/** Extracts the speaker from the first `<v Name>` tag, or `undefined` if none. */
 export function voiceOf(nodes: readonly Node[]): string | undefined {
   for (const n of nodes) {
     if (n.type !== 'tag' || n.name !== 'v' || n.kind !== 'open') continue

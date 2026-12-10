@@ -16,7 +16,7 @@ export type TextFormatId = SubtitleTextFormat
 
 const FORMATS: Readonly<Record<TextFormatId, SubtitleFormat<unknown>>> = {
   srt: srtFormat as SubtitleFormat<unknown>,
-  // O dialeto ASS/SSA real vem do conteúdo; o mesmo objeto serve aos dois.
+  // The actual ASS/SSA dialect comes from the file content; both share the same format object.
   ass: assFormat as SubtitleFormat<unknown>,
   ssa: assFormat as SubtitleFormat<unknown>,
   vtt: vttFormat as SubtitleFormat<unknown>
@@ -32,7 +32,7 @@ export function formatFromPath(path: string): TextFormatId {
   throw new AppError('INVALID_SUBTITLE', `Unsupported subtitle extension: ${basename(path)}`)
 }
 
-/** Lê, decodifica e parseia. Arquivo ilegível => `INVALID_SUBTITLE` (com o nome, sem o caminho). */
+/** Reads, decodes, and parses a subtitle file. Unparseable files throw `INVALID_SUBTITLE` (filename only, no full path). */
 export async function readSubtitle(
   path: string,
   id: TextFormatId = formatFromPath(path)
@@ -48,7 +48,7 @@ export async function readSubtitle(
   }
 }
 
-/** Serializa com as correções `auto` e grava em UTF-8 (BOM se a origem tinha). */
+/** Serializes with `auto` repairs and writes UTF-8 (preserving BOM if present in the source). */
 export async function writeSubtitle(
   path: string,
   doc: SubtitleDocument<unknown>,

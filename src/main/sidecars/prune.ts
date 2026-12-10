@@ -15,9 +15,9 @@ async function walk(dir: string, root: string, out: string[]): Promise<void> {
 }
 
 /**
- * AppImage: binários + fecho transitivo de DT_NEEDED resolvido em usr/lib
- * (mesmo diretório exposto via LD_LIBRARY_PATH). Libs do sistema (libc, libm...) não estão no
- * AppImage e são ignoradas. Cadeias de symlink (.so -> .so.1 -> .so.1.2.3) são preservadas.
+ * AppImage: keeps target binaries plus the transitive closure of `DT_NEEDED` libraries
+ * resolved under `usr/lib` (the same directory exposed via `LD_LIBRARY_PATH`). System libs
+ * (libc, libm, ...) are not in the AppImage and are skipped. Symlink chains are preserved.
  */
 async function elfKeepSet(root: string, binaries: string[]): Promise<Set<string>> {
   const all: string[] = []
@@ -46,7 +46,7 @@ async function elfKeepSet(root: string, binaries: string[]): Promise<Set<string>
   return keep
 }
 
-/** zip/7z (Windows): binários + DLLs vizinhas. */
+/** zip/7z (Windows): keeps target binaries and sibling DLLs. */
 async function siblingKeepSet(root: string, binaries: string[]): Promise<Set<string>> {
   const keep = new Set<string>(binaries)
   const dirs = new Set(binaries.map((b) => posix.dirname(b)))
@@ -59,8 +59,8 @@ async function siblingKeepSet(root: string, binaries: string[]): Promise<Set<str
 }
 
 /**
- * Copia apenas o necessário para `dest`. O original NÃO é alterado: quem chama valida `dest`
- * (probe) e, se falhar, mantém o diretório completo.
+ * Copies only the required subset into `dest` without modifying `root`. Callers probe `dest`
+ * and fall back to the full tree if validation fails.
  */
 export async function copyPruned(
   root: string,

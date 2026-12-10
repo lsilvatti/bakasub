@@ -26,14 +26,14 @@ const identify = JSON.stringify({
 })
 
 describe('MkvToolnix', () => {
-  it('probe: mkvmerge -J resolvido pelo SidecarManager', async () => {
+  it('probe: runs mkvmerge -J resolved by SidecarManager', async () => {
     const r = fakeRunner(() => ({ code: 0, stdout: identify, stderr: '' }))
     const info = await new MkvToolnix(r, tools).probe('/v/ep.mkv')
     expect(r.calls[0]).toEqual({ cmd: '/bin/mkvmerge', args: ['-J', '/v/ep.mkv'] })
     expect(info.subtitles[0]).toMatchObject({ id: 2, format: 'ass', language: 'en' })
   })
 
-  it('probe pede teto de 16 MB e falha explicitamente se truncado', async () => {
+  it('probe requests a 16 MB stdout cap and fails explicitly if truncated', async () => {
     let seen: RunOptions | undefined
     const r = fakeRunner((_c, _a, opts) => {
       seen = opts
@@ -46,7 +46,7 @@ describe('MkvToolnix', () => {
     expect(seen?.maxStdoutBytes).toBe(16 * 1024 * 1024)
   })
 
-  it('probe com erro: MEDIA_TOOL_FAILED com a mensagem do JSON', async () => {
+  it('probe error: throws MEDIA_TOOL_FAILED with message from JSON', async () => {
     const r = fakeRunner(() => ({
       code: 2,
       stdout: JSON.stringify({ errors: ['The file could not be opened'] }),
@@ -58,7 +58,7 @@ describe('MkvToolnix', () => {
     })
   })
 
-  it('mux: progresso via --gui-mode, exit 1 = avisos', async () => {
+  it('mux: reports progress via --gui-mode and treats exit 1 as warnings', async () => {
     const r = fakeRunner((_c, _a, opts) => {
       opts.onStdoutLine?.('#GUI#progress 50%')
       opts.onStdoutLine?.('#GUI#warning Track 3: odd timestamps')
@@ -82,7 +82,7 @@ describe('MkvToolnix', () => {
     expect(r.calls[0].cmd).toBe('/bin/mkvmerge')
   })
 
-  it('extract: exit 2 => MEDIA_TOOL_FAILED com os #GUI#error', async () => {
+  it('extract: exit 2 throws MEDIA_TOOL_FAILED with #GUI#error details', async () => {
     const r = fakeRunner((_c, _a, opts) => {
       opts.onStdoutLine?.('#GUI#error No track with the ID 9')
       return { code: 2, stdout: '', stderr: '' }
@@ -96,7 +96,7 @@ describe('MkvToolnix', () => {
     expect(r.calls[0].cmd).toBe('/bin/mkvextract')
   })
 
-  it('passa env do sidecar e o signal ao runner', async () => {
+  it('forwards sidecar env and abort signal to the runner', async () => {
     const ac = new AbortController()
     const r = fakeRunner((_c, _a, opts) => {
       expect(opts.env).toEqual({ X: '1' })

@@ -8,20 +8,17 @@ import type { StepDeps } from './step-context'
 
 export interface RunHooks {
   readonly signal: AbortSignal
-  /** Persistir a etapa corrente antes de executá-la. */
+  /** Persists the current step before executing it. */
   onStep(step: JobStep): Promise<void>
-  /** Persistir os artefatos após cada etapa concluída (base do retry). */
+  /** Persists artifacts after each completed step (used to resume retries). */
   onArtifacts(artifacts: Artifacts): Promise<void>
   onProgress(progress: JobProgress): void
   /**
-   * Consultado antes da tradução: `true` = o 1º arquivo do grupo de cache do lote ainda não gravou
-   * a dele (ver `warmup.ts`). O job para ali, com as etapas anteriores salvas, e volta à fila.
+   * Checked before translation: returns `true` if the cache group's first file has not persisted
+   * its translation yet (see `warmup.ts`), pausing the job back to the queue with prior steps saved.
    */
   holdBeforeTranslate?(): Promise<boolean>
-  /**
-   * Consultado quando a tradução vai começar: vagas da fila que ela pode usar (`warmupLaneShare`).
-   * Ausente = 1.
-   */
+  /** Checked right before translation starts: number of queue slots it may use (`warmupLaneShare`; defaults to 1). */
   laneShare?(): Promise<number>
 }
 
@@ -30,7 +27,7 @@ export interface RunOutcome {
   readonly result: JobResult
 }
 
-/** Falha numa etapa: carrega onde parou e o resultado parcial (ex.: custo já gasto). */
+/** Step failure carrying the failing step and partial result (e.g., spend already incurred). */
 export class StepFailure extends Error {
   constructor(
     readonly step: JobStep,
@@ -43,8 +40,8 @@ export class StepFailure extends Error {
 }
 
 /**
- * Executa as etapas de UM job, retomando da primeira etapa cujo artefato não confere (retry).
- * Não conhece fila, banco nem IPC: só `hooks`.
+ * Runs the steps of a single job, resuming from the first step whose artifact is missing or stale.
+ * Decoupled from queue, database, and IPC via `hooks`.
  */
 export class JobRunner {
   constructor(private readonly deps: StepDeps) {}
@@ -58,7 +55,7 @@ export class JobRunner {
 
     let start = 0
     while (start < plan.length && (await isStepComplete(plan[start], artifacts))) start++
-    // Tudo a partir da primeira etapa incompleta é refeito: artefatos posteriores são descartados.
+    // Discard artifacts from the first incomplete step onward so they re-run cleanly.
     for (const step of plan.slice(start)) delete artifacts[step]
 
     const warnings: JobWarning[] = []
@@ -67,10 +64,10 @@ export class JobRunner {
       this.result(artifacts, [...mp4Notices(input.spec, artifacts), ...warnings], usage)
 
     for (const step of plan.slice(start)) {
-      // Preflight pediu confirmação: encerra aqui (libera o slot); `jobs:confirm` retoma.
+      // Preflight requires confirmation: stop here to release the slot; `jobs:confirm` resumes.
       if (step === 'translate' && artifacts.preflight?.estimate.decision === 'needs-confirmation')
         return { status: 'awaiting-confirmation', result: partial() }
-      // Aquecimento do lote: libera o slot e espera na fila o 1º arquivo do grupo.
+      // Batch warmup: release the slot and wait in the queue for the group's first file.
       if (step === 'translate' && (await hooks.holdBeforeTranslate?.()))
         return { status: 'held', result: partial() }
       const laneShare = step === 'translate' ? await hooks.laneShare?.() : undefined
@@ -96,10 +93,10 @@ export class JobRunner {
       await hooks.onArtifacts(artifacts)
     }
 
-    // Nova tentativa de falas: o resultado é o do arquivo, atualizado (ver `lineRetryResult`).
+    // Line retry: merge the patched outcome into the original file result (see `lineRetryResult`).
     const result = artifacts.patch ? lineRetryResult(artifacts.patch, partial()) : partial()
     if (artifacts.patch) {
-      // Saídas substituídas: a tentativa acabou (uma próxima parte do arquivo novo).
+      // Outputs replaced: clear `patch` so any future retry starts from the updated file.
       delete artifacts.patch
       await hooks.onArtifacts(artifacts)
     }
@@ -110,7 +107,7 @@ export class JobRunner {
   private result(a: Artifacts, warnings: JobWarning[], usage: JobResult['usage']): JobResult {
     return {
       outputs: [...(a.write?.outputs ?? []), ...(a.mux ? [a.mux.output] : [])],
-      // Legenda gravada por `translate`/`pipeline`; no `extract` são várias (ficam em `outputs`).
+      // Single subtitle written by `translate`/`pipeline`; `extract` writes multiple tracks into `outputs`.
       ...(a.write && a.translate && a.write.outputs[0] ? { subtitle: a.write.outputs[0] } : {}),
       warnings: [...warnings],
       ...(usage ? { usage } : {}),

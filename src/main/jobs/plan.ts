@@ -19,7 +19,7 @@ export const STEPS: Readonly<Record<JobStep, Step>> = {
   mux: muxStep
 }
 
-/** Etapas de cada tipo de job, em ordem. */
+/** Ordered execution steps for each job kind. */
 export function planFor(spec: JobSpec): JobStep[] {
   switch (spec.kind) {
     case 'extract':

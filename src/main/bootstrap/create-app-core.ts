@@ -105,7 +105,7 @@ export interface AppCore {
   checkTools(): void
 }
 
-/** Limpeza periódica (servidor headless de vida longa): diária, adiada de hora em hora se ocupada. */
+/** Periodic maintenance (long-lived headless server): runs daily, deferred hourly while busy. */
 const MAINTENANCE_FIRST_DELAY_MS = 10 * 60_000
 const MAINTENANCE_INTERVAL_MS = 24 * 60 * 60_000
 const MAINTENANCE_RETRY_MS = 60 * 60_000
@@ -124,7 +124,7 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
 
   const database = await openDatabase({ file: o.paths.database, migrations: o.paths.migrations })
   shutdown.register('database', () => database.close())
-  // LIFO: registrado depois do banco => termina as escritas em andamento antes do close.
+  // LIFO: registered after database so in-flight writes finish before closing.
   let isBusy = (): boolean => false
   const memory = new JobMemoryService(new JobMemoryRepository(database.db), {
     isBusy: () => isBusy()
@@ -173,7 +173,7 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     ignoreSystemTools: o.ignoreSystemTools,
     env: o.env
   })
-  // Remove `.partial-*` e artefatos órfãos de instalações anteriores (best-effort, não bloqueia o boot).
+  // Best-effort cleanup of `.partial-*` and orphaned artifacts from prior installs (non-blocking).
   void sidecarModule.manager.collectGarbage()
   shutdown.register('sidecars', async () => {
     sidecarModule.manager.dispose()
@@ -337,7 +337,7 @@ export async function createAppCore(o: AppCoreOptions): Promise<AppCore> {
     async start(): Promise<void> {
       shutdown.register('jobs', () => jobModule.jobs.dispose(5000))
       await jobModule.jobs.init()
-      // LIFO: registrado depois de `jobs`, para antes deles e bem antes do banco fechar.
+      // LIFO: registered after `jobs` so it stops before them and well before the database closes.
       const maintenance = new PeriodicMaintenance({
         tasks: [
           { name: 'job garbage collection', run: () => jobModule.jobs.collectGarbage() },

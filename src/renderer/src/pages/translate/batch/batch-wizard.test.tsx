@@ -300,7 +300,6 @@ describe('Translate several files', () => {
 
     expect(await screen.findByRole('heading', { name: 'Check the titles' })).toBeTruthy()
     expect(screen.getByText(/With a free TMDB key/)).toBeTruthy()
-    // Without a key there is nothing to search: no TMDB field on the works.
     expect(screen.queryByText('TMDB match')).toBeNull()
     expect(screen.queryByRole('article', { name: 'The Show' })).toBeNull()
 
@@ -325,10 +324,8 @@ describe('Translate several files', () => {
     expect(screen.getByText('1 left out')).toBeTruthy()
     expect(screen.getByText('2 titles recognized')).toBeTruthy()
     expect(screen.queryByText(/This folder has videos and subtitle files/)).toBeNull()
-    // Only the first step's rows: no tracks, works or defaults not seen yet.
     expect(summaryRows()).toEqual(['Source', 'Files'])
     const main = screen.getByRole('main')
-    /** The step opened at the top, with focus on `title`. */
     const opened = (title: HTMLElement): void => {
       expect(main.scrollTop).toBe(0)
       expect(document.activeElement).toBe(title)
@@ -347,7 +344,6 @@ describe('Translate several files', () => {
 
     expect(await screen.findByRole('heading', { name: 'Check the titles' })).toBeTruthy()
     const show = screen.getByRole('article', { name: 'The Show' })
-    // Nothing was changed by hand yet: there is nothing to undo.
     expect(screen.queryByRole('button', { name: 'Group automatically again' })).toBeNull()
     // Absolute numbering (`Show - 02`) read as season 1.
     expect(
@@ -372,7 +368,6 @@ describe('Translate several files', () => {
     await next()
 
     expect(await screen.findByRole('heading', { name: 'How to translate each title' })).toBeTruthy()
-    // One preset per work, suggested from TMDB; there is no batch-wide preset.
     const showCard = screen.getByRole('button', { name: /^The Show/ }).closest('article')!
     const movieCard = screen.getByRole('button', { name: /^The Movie/ }).closest('article')!
     expect(await within(showCard).findByText('Suggested: Japanese animation on TMDB')).toBeTruthy()
@@ -423,13 +418,11 @@ describe('Translate several files', () => {
 
     expect(await screen.findByRole('button', { name: 'Translate all' })).toBeTruthy()
     opened(screen.getByRole('region', { name: 'Batch' }))
-    // The total, then each file's estimate.
     expect(screen.getByText('900 lines go to the AI')).toBeTruthy()
     expect(screen.getAllByText('US$ 0.030 – 0.040')).toHaveLength(3)
     expect(
       screen.getAllByText('300 lines in the file · 300 sent to the AI · 3 requests')
     ).toHaveLength(3)
-    // The batch screen has no step bar of its own: the wizard's steps end at Output.
     expect(screen.queryByRole('list', { name: 'Steps' })).toBeNull()
     expect(screen.getByText('US$ 0.100 – 0.120')).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Translate all' }))
@@ -460,7 +453,6 @@ describe('Translate several files', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Translate 3 files' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Back to adjust' }))
 
-    // Dropped, not kept as cancelled; nothing confirmed.
     expect(await screen.findByRole('heading', { name: 'Output' })).toBeTruthy()
     expect(cancel).toHaveBeenCalledWith('b1')
     expect(remove).toHaveBeenCalledWith('b1')
@@ -475,7 +467,6 @@ describe('Translate several files', () => {
       'Into',
       'Write'
     ])
-    // Same files, titles (TMDB), presets and language as the first time.
     await userEvent.click(screen.getByRole('button', { name: 'Translate 3 files' }))
     expect(create).toHaveBeenCalledTimes(2)
     expect(create.mock.calls[1][0]).toEqual(create.mock.calls[0][0])
@@ -544,7 +535,6 @@ describe('Translate several files', () => {
       await screen.findByRole('heading', { name: 'Check the subtitle tracks' })
       await next()
 
-      // Straight to the preset: the same form as a single file, with the suggestion.
       expect(await screen.findByRole('heading', { name: 'How to translate' })).toBeTruthy()
       expect(screen.queryByRole('heading', { name: 'Check the titles' })).toBeNull()
       expect(await screen.findByText('Suggested: Japanese animation on TMDB')).toBeTruthy()
@@ -554,7 +544,6 @@ describe('Translate several files', () => {
 
       await screen.findByRole('heading', { name: 'Output' })
       expect(screen.queryByRole('checkbox', { name: /confirmation/ })).toBeNull()
-      // The Titles step is skipped, but its summary row stays.
       expect(screen.getByRole('button', { name: /^Titles: The Show · 2 episodes/ })).toBeTruthy()
       await userEvent.click(screen.getByRole('button', { name: 'Translate 2 files' }))
       expect(create).toHaveBeenCalledWith({
@@ -601,7 +590,6 @@ describe('Translate several files', () => {
       expect(eps.textContent).toBe('S01E01–S01E02')
       expect(eps.className).toContain('data')
       expect(screen.getByText('The Show', { selector: 'p' })).toBeTruthy()
-      // The summary keeps its Titles row: title and number of episodes.
       expect(
         screen.getByRole('button', { name: /^Titles: The Show · 2 episodes\. Edit Titles/ })
       ).toBeTruthy()
@@ -671,12 +659,10 @@ describe('Translate several files', () => {
       await next()
       await screen.findByRole('heading', { name: 'Check the subtitle tracks' })
 
-      // The episode without a text source stays out, saying how to get one.
       expect(screen.getByText(/Translate each one on its own to search OpenSubtitles/)).toBeTruthy()
       await userEvent.click(screen.getByText(/1 left out/))
       expect(screen.getByText('Only image subtitles (PGS, VobSub)')).toBeTruthy()
 
-      // The whole-title choice lists the embedded track and the loose subtitle.
       await userEvent.click(screen.getByRole('button', { name: /The Show/ }))
       await userEvent.click(screen.getByRole('combobox', { name: /Track for the whole title/ }))
       expect(await screen.findByRole('option', { name: /Full.*\(2\/4\)/ })).toBeTruthy()

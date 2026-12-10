@@ -4,7 +4,7 @@ import { computeContextHashes, type HashedUnit } from '../memory/context-hash'
 import { srtFormat } from '../parsers/srt'
 import { estimatePreflight } from './estimate'
 
-/** Falas típicas de diálogo (comprimentos variados), repetidas em ordem fixa: determinístico. */
+/** Typical dialogue lines of varying lengths, cycled deterministically. */
 const POOL = [
   'Where were you last night?',
   'I told you, I was at the office until ten, and then I went straight home. Why does it matter?',
@@ -36,7 +36,7 @@ const stamp = (ms: number): string => {
   return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)},${pad(ms % 1000, 3)}`
 }
 
-/** Legenda sintética (SRT) com o episódio de referência: falas em intervalos regulares. */
+/** Synthetic reference episode (SRT) with evenly spaced lines. */
 function referenceDoc(): ReturnType<typeof srtFormat.parse> {
   const step = Math.floor((REFERENCE_EPISODE.minutes * 60_000) / REFERENCE_EPISODE.lines)
   const blocks = Array.from({ length: REFERENCE_EPISODE.lines }, (_, i) => {
@@ -50,8 +50,8 @@ let reference: { doc: ReturnType<typeof referenceDoc>; units: HashedUnit[] } | n
 function getReference(): NonNullable<typeof reference> {
   if (!reference) {
     const doc = referenceDoc()
-    // O falante só vem de formatos com ator (ASS). Aqui ele é aplicado direto, para o prompt
-    // levar o mesmo rótulo que leva em um arquivo real.
+    // Speakers normally come from actor-aware formats (ASS); assign them directly here so the
+    // prompt includes the same speaker labels as a real file.
     const units = computeContextHashes(doc).map((u, i) =>
       i % 3 === 0 ? { ...u, speaker: SPEAKERS[((i / 3) % SPEAKERS.length) | 0] } : u
     )
@@ -61,15 +61,15 @@ function getReference(): NonNullable<typeof reference> {
 }
 
 /**
- * O que muda de um modelo para outro na contagem de tokens: o esquema JSON (`structuredOutputs`)
- * e se o tokenizer local é exato. O resto é igual, então a contagem roda uma vez por combinação.
+ * Token counts only vary across models by JSON schema support (`structuredOutputs`) and whether
+ * the local tokenizer is exact; cache once per combination.
  */
 const tokenCache = new Map<string, ReturnType<typeof estimatePreflight>['tokens']>()
 
 /**
- * Custo estimado, em US$, de um episódio de referência com este modelo. Usa o estimador do
- * preflight (o prompt real do BakaSub: contexto, glossário, falante e regras), com o preço do
- * catálogo do momento. É o meio da faixa de incerteza do estimador. `null` com preço dinâmico.
+ * Estimated USD cost of a reference episode on this model, using the real preflight estimator
+ * (context, glossary, speakers, and rules) and current catalog pricing. Returns the midpoint of
+ * the uncertainty range, or `null` for dynamic pricing.
  */
 export function episodeCost(model: ModelInfo): number | null {
   if (!model.pricing) return null

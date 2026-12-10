@@ -5,16 +5,16 @@ import { translationInput } from '../jobs/steps/translation-input'
 import { preflightDecision } from './decision'
 
 export interface StartPreviewDeps {
-  /** O mesmo `resolveJobSpec` do `jobs:create`, para a resposta valer para o job que será criado. */
+  /** Same `resolveJobSpec` used by `jobs:create` so the preview matches the actual job. */
   resolve(request: JobCreateRequest): Promise<JobSpec>
   readonly preflight: PreflightDeps
   readonly log?: { warn(message: string, err?: unknown): void }
 }
 
 /**
- * Antecipa, sem criar job, se a tradução vai parar na revisão de custo (`jobs:start-preview`).
- * Só lê a origem e a Job Memory (`peek`); nada vai ao LLM e nada é gravado. `null` quando não dá
- * para saber antes (`needsReview: null`): faixa embutida de vídeo (o texto só existe após o `mkvextract`) ou falha.
+ * Predicts whether a translation will pause for cost review (`jobs:start-preview`) without creating
+ * a job, calling the LLM, or writing state. Returns `needsReview: null` for embedded video tracks
+ * (text is unavailable before `mkvextract`) or on failure.
  */
 export class StartPreviewService {
   constructor(private readonly deps: StartPreviewDeps) {}
@@ -44,7 +44,7 @@ export class StartPreviewService {
         toTranslate: estimate.lines.toTranslate
       }
     } catch (err) {
-      // O job refaz tudo e mostra o erro de verdade; aqui o botão só fica com o rótulo padrão.
+      // Real errors surface when the job actually runs; fall back to the default button label here.
       this.deps.log?.warn('start preview failed; the button keeps its default label', err)
       return UNKNOWN
     }

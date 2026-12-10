@@ -1,7 +1,7 @@
 export interface Extractor {
   /**
-   * Extrai `archive` para dentro de `stagingDir`.
-   * Retorna o diretório que deve virar a raiz do artefato (pode ser `stagingDir` ou um subdiretório).
+   * Extracts `archive` into `stagingDir` and returns the directory that should become
+   * the artifact root (either `stagingDir` itself or a subdirectory).
    */
   extract(archive: string, stagingDir: string, signal?: AbortSignal): Promise<string>
 }

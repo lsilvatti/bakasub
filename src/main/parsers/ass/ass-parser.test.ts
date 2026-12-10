@@ -34,18 +34,18 @@ Dialogue: 2,0:00:07.00,0:00:08.00,Default,,0,0,0,,{\\p1}m 0 0 l 100 0 100 100 0 
 const cuesOf = (doc: SubtitleDocument<AssCueData>): Cue<AssCueData>[] =>
   doc.items.filter((i): i is Cue<AssCueData> => i.kind === 'cue')
 
-describe('parseAss: estrutura', () => {
+describe('parseAss: structure', () => {
   const doc = parseAss(FIXTURE)
   const [a, k, d] = cuesOf(doc)
 
-  it('só Dialogue: de [Events] vira cue; Comment: e o resto ficam em leading', () => {
+  it('only Dialogue: lines in [Events] become cues; Comment: and other lines stay in leading', () => {
     expect(doc.format).toBe('ass')
     expect(doc.items).toHaveLength(3)
     expect(k.leading).toContain('Comment: 0,0:00:03.00')
     expect(a.leading).toContain('[Script Info]')
   })
 
-  it('campos, metadados e tempo', () => {
+  it('parses fields, metadata, and timings', () => {
     expect(a).toMatchObject({
       id: 1,
       style: 'Default',
@@ -60,41 +60,41 @@ describe('parseAss: estrutura', () => {
     expect(d.id).toBe(3)
   })
 
-  it('Text vai até o fim, preservando vírgulas', () => {
+  it('reads Text to the end of the line, preserving commas', () => {
     expect(a.nodes.map((n) => (n.type === 'text' ? n.value : n.raw)).join('')).toBe(
       '{\\an8}Olá, {\\i1}mundo{\\i0}\\Ncom, vírgulas, no texto'
     )
     expect(a.nodes.filter((n) => n.type === 'br')).toHaveLength(1)
   })
 
-  it('round-trip exato', () => {
+  it('round-trips verbatim', () => {
     expect(serializeAss(doc)).toBe(FIXTURE)
   })
 
-  it('sem diagnósticos no fixture limpo', () => {
+  it('produces no diagnostics on a clean fixture', () => {
     expect(doc.diagnostics).toEqual([])
   })
 })
 
-describe('parseAss: dialeto', () => {
+describe('parseAss: dialect', () => {
   const ev = 'Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Oi\n'
-  it('SSA por ScriptType v4.00', () => {
+  it('detects SSA from ScriptType v4.00', () => {
     expect(parseAss(`[Script Info]\nScriptType: v4.00\n\n[Events]\n${ev}`).format).toBe('ssa')
   })
-  it('SSA por seção [V4 Styles] sem ScriptType', () => {
+  it('detects SSA from [V4 Styles] section without ScriptType', () => {
     expect(parseAss(`[V4 Styles]\nFormat: Name\n\n[Events]\n${ev}`).format).toBe('ssa')
   })
-  it('ASS por padrão', () => {
+  it('defaults to ASS', () => {
     expect(parseAss(`[Events]\n${ev}`).format).toBe('ass')
   })
-  it('SSA: coluna Marked ocupa o lugar de Layer', () => {
+  it('SSA: Marked column takes the place of Layer', () => {
     const src = `[Script Info]\nScriptType: v4.00\n[Events]\nFormat: Marked, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: Marked=0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Oi\n`
     expect(cuesOf(parseAss(src))[0].format.layer).toBe('Marked=0')
   })
 })
 
-describe('parseAss: Format e eventos defeituosos', () => {
-  it('Format: ausente usa colunas padrão e avisa uma vez', () => {
+describe('parseAss: Format and malformed events', () => {
+  it('uses default columns and warns once when Format: is missing', () => {
     const src = `[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,A\nDialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,,B\n`
     const doc = parseAss(src)
     expect(cuesOf(doc)).toHaveLength(2)
@@ -103,9 +103,9 @@ describe('parseAss: Format e eventos defeituosos', () => {
     ])
   })
 
-  it('Format: com colunas reordenadas', () => {
+  it('handles Format: with reordered columns', () => {
     const src = `[Events]\nFormat: Start, End, Text, \nDialogue: x\n`
-    // Text não é o último: inválido, cai nos padrões (e o evento fica ilegível)
+    // Text is not last: invalid format falls back to defaults (making the event unparseable)
     const doc = (): SubtitleDocument<AssCueData> => parseAss(src)
     expect(doc).toThrow(SubtitleParseError)
 
@@ -117,7 +117,7 @@ describe('parseAss: Format e eventos defeituosos', () => {
     expect(c.nodes).toEqual([{ type: 'text', value: 'Olá, você' }])
   })
 
-  it('poucas colunas ou tempo ilegível: UnparsedBlock bad-event, verbatim', () => {
+  it('preserves events with too few columns or unreadable timestamps as bad-event UnparsedBlock verbatim', () => {
     const src = `[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Ok\nDialogue: 0,xx,0:00:02.00,Default,,0,0,0,,Ruim\nDialogue: 0,0:00:01.00\n`
     const doc = parseAss(src)
     const blocks = doc.items.filter((i) => i.kind === 'unparsed')
@@ -131,28 +131,28 @@ describe('parseAss: Format e eventos defeituosos', () => {
     })
   })
 
-  it('tempo legível fora do padrão e fim<início só geram relato', () => {
+  it('only emits diagnostics for non-canonical readable timestamps and end < start', () => {
     const src = `[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:03.5,0:00:02.00,Default,,0,0,0,,Oi\n`
     const doc = parseAss(src)
     expect(doc.diagnostics.map((x) => x.code)).toEqual(['ASS_TIME_FORMAT', 'ASS_END_BEFORE_START'])
     expect(serializeAss(doc)).toBe(src)
   })
 
-  it('entrada vazia e sem eventos lançam SubtitleParseError', () => {
+  it('throws SubtitleParseError on empty input or missing events', () => {
     expect(() => parseAss('  \n')).toThrowError(SubtitleParseError)
     expect(() => parseAss('[Script Info]\nTitle: x\n')).toThrowError(SubtitleParseError)
   })
 
-  it('Dialogue: fora de [Events] é trivia', () => {
+  it('treats Dialogue: outside [Events] as trivia', () => {
     const src = `[Fonts]\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,x\n[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,y\n`
     expect(cuesOf(parseAss(src))).toHaveLength(1)
   })
 })
 
-describe('saída estilo mkvextract (BOM + CRLF + Comment: no cabeçalho)', () => {
+describe('mkvextract-style output (BOM + CRLF + Comment: in header)', () => {
   const body = FIXTURE.replace(/\n/g, '\r\n')
   const bytes = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(body, 'utf8')])
-  it('decodifica, parseia e reproduz', () => {
+  it('decodes, parses, and round-trips', () => {
     const { text, meta } = decodeSubtitle(bytes)
     expect(meta.bom).toBe(true)
     const doc = assFormat.parse(text, meta)
@@ -161,31 +161,31 @@ describe('saída estilo mkvextract (BOM + CRLF + Comment: no cabeçalho)', () =>
   })
 })
 
-describe('classify / cobertura', () => {
+describe('classify / coverage', () => {
   const doc = parseAss(FIXTURE)
   const [a, k, d] = cuesOf(doc)
 
-  it('texto normal é traduzível; pares viram <gN>', () => {
+  it('marks normal text as translatable and converts pairs into <gN>', () => {
     const unit = toTranslationUnit(a)!
     expect(unit.payload).toBe('Olá, <g1>mundo</g1><br/>com, vírgulas, no texto')
     expect(unit.skeleton.head).toHaveLength(1)
   })
-  it('desenho: skipped; karaokê: untranslated', () => {
+  it('classifies drawings as skipped and karaoke as untranslated', () => {
     expect(classify(d)).toEqual({ status: 'skipped', reason: 'SKIPPED_DRAWING' })
     expect(classify(k)).toEqual({ status: 'untranslated', reason: 'UNTRANSLATED_KARAOKE' })
   })
-  it('\\pos e \\p0 não são desenho', () => {
+  it('does not treat \\pos and \\p0 as drawings', () => {
     const c = cuesOf(
       parseAss(`[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,D,,0,0,0,,{\\pos(1,2)\\p0}Oi\n`)
     )[0]
     expect(classify(c).status).toBe('translatable')
   })
-  it('relatório agrega os motivos novos', () => {
+  it('aggregates new reasons in coverage report', () => {
     const r = analyzeCoverage(doc)
     expect(r.byReason).toEqual({ UNTRANSLATED_KARAOKE: 1, SKIPPED_DRAWING: 1 })
     expect(r.totals).toMatchObject({ translatable: 1, skipped: 1, untranslated: 1 })
   })
-  it('bad-event aparece na cobertura com a causa ASS', () => {
+  it('reports bad-event in coverage with the ASS cause', () => {
     const r = analyzeCoverage(
       parseAss(
         `[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,D,,0,0,0,,Ok\nDialogue: 0,xx,0:00:02.00,D,,0,0,0,,Ruim\n`
@@ -198,11 +198,11 @@ describe('classify / cobertura', () => {
   })
 })
 
-describe('tradução: reinjeção no ASS', () => {
+describe('translation: ASS reinjection', () => {
   const a = cuesOf(parseAss(FIXTURE))[0]
   const unit = toTranslationUnit(a)!
 
-  it('reconstrói a linha com tags e quebras originais', () => {
+  it('reconstructs the line with original tags and line breaks', () => {
     const r = applyTranslation(
       a,
       unit,
@@ -217,7 +217,7 @@ describe('tradução: reinjeção no ASS', () => {
       'Default,Bob,0,0,0,,{\\an8}Hello, {\\i1}world{\\i0}\\Nwith, commas, in the text'
     )
   })
-  it('rejeita \\N cru, {tag} inventada e comentário', () => {
+  it('rejects raw \\N, invented {tag}, and comments', () => {
     const lex = assFormat.lexInline
     expect(validateTranslation(unit, 'Hi <g1>x</g1><br/>a\\Nb', lex).map((i) => i.code)).toContain(
       'RAW_NEWLINE'
@@ -229,7 +229,7 @@ describe('tradução: reinjeção no ASS', () => {
       validateTranslation(unit, 'Hi {nota} <g1>x</g1><br/>a', lex).map((i) => i.code)
     ).toContain('INVENTED_TAG')
   })
-  it('MARKER_ORDER: overrides soltos mantêm a ordem', () => {
+  it('MARKER_ORDER: standalone overrides preserve order', () => {
     const c = cuesOf(
       parseAss(`[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,D,,0,0,0,,A {\\an8}B {\\pos(1,2)}C\n`)
     )[0]
@@ -241,7 +241,7 @@ describe('tradução: reinjeção no ASS', () => {
     ).toEqual(['MARKER_ORDER'])
   })
 
-  describe('overrides intra-palavra', () => {
+  describe('intra-word overrides', () => {
     const ev = (body: string): Cue<unknown> =>
       cuesOf(parseAss(`[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,D,,0,0,0,,${body}\n`))[0]
     const apply = (body: string, translated: string): string => {
@@ -251,28 +251,28 @@ describe('tradução: reinjeção no ASS', () => {
       return nodesRaw(r.cue.nodes)
     }
 
-    it('saem do payload: o modelo recebe a frase limpa', () => {
+    it('strips them from payload so the model receives clean text', () => {
       const u = toTranslationUnit(ev('{\\fs270\\b1}Ne{\\blur1.5}xt Ti{\\blur3}me'))!
       expect(u.payload).toBe('Next Time')
       expect(u.skeleton.markers).toEqual({})
     })
 
-    it('voltam na posição proporcional, dentro de uma palavra', () => {
+    it('reinjects them at proportional positions within a word', () => {
       expect(apply('{\\fs270\\b1}Ne{\\blur1.5}xt Ti{\\blur3}me', 'Próxima Vez')).toBe(
         '{\\fs270\\b1}Pr{\\blur1.5}óxima V{\\blur3}ez'
       )
     })
 
-    it('tradução idêntica reproduz a linha original', () => {
+    it('reproduces the original line on identical translation', () => {
       const body = '{\\fs270}Ne{\\blur1.5}xt Ti{\\blur3}me'
       expect(apply(body, 'Next Time')).toBe(body)
     })
 
-    it('overrides colados viajam juntos e na ordem', () => {
+    it('keeps adjacent overrides together and in order', () => {
       expect(apply('Ab{\\blur1}{\\c&HFF&}cd', 'Wxyz')).toBe('Wx{\\blur1}{\\c&HFF&}yz')
     })
 
-    it('ficam no seu segmento: nunca atravessam um marcador', () => {
+    it('stays within its segment and never crosses a marker', () => {
       const c = ev('Ab{\\blur1}cdef {\\an8}gh')
       const u = toTranslationUnit(c)!
       expect(u.payload).toBe('Abcdef <x1/>gh')
@@ -281,31 +281,31 @@ describe('tradução: reinjeção no ASS', () => {
       )
     })
 
-    it('segmento traduzido vazio ainda recebe o override', () => {
+    it('still receives the override when the translated segment is empty', () => {
       expect(apply('Ab{\\blur1}cd {\\an8}ef', '<x1/>tudo')).toBe('{\\blur1}{\\an8}tudo')
     })
 
-    it('override entre espaço e letra continua marcador', () => {
+    it('keeps an override between space and letter as a marker', () => {
       expect(toTranslationUnit(ev('Olá {\\i1}mundo'))!.payload).toBe('Olá <x1/>mundo')
     })
   })
 
-  describe('texto vertical (uma letra por \\N)', () => {
-    // Letreiro real (Azumanga Daioh S01E01, faixa "KAA Edited"): "All you can eat" em coluna.
+  describe('vertical text (one letter per \\N)', () => {
+    // Real sign (Azumanga Daioh S01E01, "KAA Edited" track): "All you can eat" laid out vertically.
     const HEAD = '{\\fnGomo\\fs60\\pos(40.5,1035)}'
     const BODY = `${HEAD}A\\Nl\\Nl\\N\\Ny\\No\\Nu\\N\\Nc\\Na\\Nn\\N\\Ne\\Na\\Nt`
     const ev = (body: string): Cue<unknown> =>
       cuesOf(parseAss(`[Events]\nDialogue: 0,0:18:04.00,0:18:09.00,D,,0,0,0,,${body}\n`))[0]
     const lex = assFormat.lexInline
 
-    it('o modelo recebe a frase inteira, sem <br/>', () => {
+    it('gives the model the whole phrase without <br/>', () => {
       const u = toTranslationUnit(ev(BODY))!
       expect(u.payload).toBe('All you can eat')
       expect(u.skeleton.brs).toEqual([])
       expect(u.skeleton.vertical).toBeDefined()
     })
 
-    it('a tradução volta em coluna, com qualquer número de letras e as tags intactas', () => {
+    it('reinjects the translation vertically with any length and intact tags', () => {
       const c = ev(BODY)
       const u = toTranslationUnit(c)!
       expect(validateTranslation(u, 'Rodízio livre', lex)).toEqual([])
@@ -315,19 +315,19 @@ describe('tradução: reinjeção no ASS', () => {
       expect(nodesRaw(r.cue.nodes)).toBe(`${HEAD}R\\No\\Nd\\Ní\\Nz\\Ni\\No\\N\\Nl\\Ni\\Nv\\Nr\\Ne`)
     })
 
-    it('tradução idêntica reproduz a linha original', () => {
+    it('reproduces the original line on identical translation', () => {
       const c = ev(BODY)
       const r = applyTranslation(c, toTranslationUnit(c)!, 'All you can eat', lex)
       expect(r.ok && nodesRaw(r.cue.nodes)).toBe(BODY)
     })
 
-    it('espaços extras na tradução viram uma única linha vazia', () => {
+    it('collapses extra spaces in the translation into a single blank line', () => {
       const c = ev(BODY)
       const r = applyTranslation(c, toTranslationUnit(c)!, '  Só   isso ', lex)
       expect(r.ok && nodesRaw(r.cue.nodes)).toBe(`${HEAD}S\\Nó\\N\\Ni\\Ns\\Ns\\No`)
     })
 
-    it('<br/> ou \\N do modelo são rejeitados', () => {
+    it('rejects <br/> or \\N produced by the model', () => {
       const u = toTranslationUnit(ev(BODY))!
       expect(validateTranslation(u, 'Coma<br/>à vontade', lex).map((i) => i.code)).toEqual([
         'BR_COUNT_MISMATCH'
@@ -337,7 +337,7 @@ describe('tradução: reinjeção no ASS', () => {
       ])
     })
 
-    it('linhas comuns com quebra não são texto vertical', () => {
+    it('does not treat regular multi-line cues as vertical text', () => {
       expect(toTranslationUnit(ev('Oi\\Ntudo bem?'))!.skeleton.vertical).toBeUndefined()
       expect(toTranslationUnit(ev('A\\NB'))!.payload).toBe('A<br/>B')
       expect(toTranslationUnit(ev('A\\N{\\i1}B\\NC'))!.skeleton.vertical).toBeUndefined()
@@ -345,8 +345,8 @@ describe('tradução: reinjeção no ASS', () => {
   })
 })
 
-describe('reparo ASS', () => {
-  it('unifica EOL misto no dominante e só isso', () => {
+describe('ASS repair', () => {
+  it('normalizes mixed EOLs to the dominant one and nothing else', () => {
     const src = FIXTURE.replace(/\n/g, '\r\n').replace('\r\nComment', '\nComment')
     const doc = parseAss(src)
     expect(doc.diagnostics.map((x) => x.code)).toContain('ASS_EOL_MIXED')
@@ -354,17 +354,17 @@ describe('reparo ASS', () => {
     expect(r.text).toBe(FIXTURE.replace(/\n/g, '\r\n'))
     expect(r.applied).toEqual([{ code: 'ASS_EOL_MIXED', line: 1 }])
   })
-  it('arquivo limpo: idêntico e idempotente', () => {
+  it('leaves a clean file identical and idempotent', () => {
     const doc = parseAss(FIXTURE)
     const r = repairAss(doc)
     expect(r.text).toBe(FIXTURE)
     expect(r.applied).toEqual([])
   })
-  it('relatos (tempo fora do padrão) não são alterados', () => {
+  it('does not modify non-canonical timestamps', () => {
     const src = `[Events]\nDialogue: 0,0:00:03.5,0:00:02.00,D,,0,0,0,,  Oi  \n`
     expect(repairAss(parseAss(src)).text).toBe(src)
   })
-  it("unparsed: 'drop' remove a linha sem deixar linha em branco", () => {
+  it("unparsed: 'drop' removes the line without leaving a blank line", () => {
     const src = `[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,D,,0,0,0,,Ok\nDialogue: 0,xx,0:00:02.00,D,,0,0,0,,Ruim\nDialogue: 0,0:00:03.00,0:00:04.00,D,,0,0,0,,Fim\n`
     const r = repairAss(parseAss(src), { unparsed: 'drop' })
     expect(r.text).toBe(
@@ -373,56 +373,56 @@ describe('reparo ASS', () => {
     expect(r.applied.map((x) => x.code)).toEqual(['ASS_UNPARSEABLE_EVENT'])
   })
 
-  describe("unparsed: 'drop' preserva a trivia do evento descartado", () => {
+  describe("unparsed: 'drop' preserves trivia of the dropped event", () => {
     const OK1 = 'Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Um'
     const OK2 = 'Dialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,,Dois'
     const BAD = 'Dialogue: 0,xx,0:00:02.00,Default,,0,0,0,,Ruim'
     const FONTS = '[Fonts]\nfontname: a.ttf\n!!!!\n\n'
     const drop = (src: string): string => repairAss(parseAss(src), { unparsed: 'drop' }).text
 
-    it('primeiro evento: mantém [Script Info], [V4+ Styles], [Fonts] e Format:', () => {
+    it('first event: keeps [Script Info], [V4+ Styles], [Fonts], and Format:', () => {
       const head = HEADER.replace('[Events]', `${FONTS}[Events]`)
       expect(drop(`${head}${BAD}\n${OK1}\n`)).toBe(`${head}${OK1}\n`)
     })
-    it('primeiro e único evento descartado: o cabeçalho vai para o fim', () => {
+    it('first and only event dropped: moves header to trailing', () => {
       const src = `${HEADER}Comment: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,c\n${BAD}\n${OK1}\n`
       const parsed = parseAss(src)
-      // Só o evento ruim; o cabeçalho e o Comment estão no leading dele.
+      // Only the bad event remains; header and Comment live in its leading trivia.
       const d = { ...parsed, items: parsed.items.slice(0, 1) }
       expect(repairAss(d, { unparsed: 'drop' }).text).toBe(
         `${HEADER}Comment: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,c\n`
       )
     })
-    it('evento intermediário: Comment: e seção anteriores ficam, sem linha em branco extra', () => {
+    it('middle event: keeps preceding Comment: and section without extra blank line', () => {
       const src = `${HEADER}${OK1}\nComment: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,nota\n; obs\n${BAD}\n${OK2}\n`
       expect(drop(src)).toBe(
         `${HEADER}${OK1}\nComment: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,nota\n; obs\n${OK2}\n`
       )
     })
-    it('eventos ruins consecutivos acumulam a trivia de todos', () => {
+    it('consecutive bad events accumulate trivia from all of them', () => {
       const src = `${HEADER}${OK1}\n; a\n${BAD}\n; b\n${BAD}\n${OK2}\n`
       expect(drop(src)).toBe(`${HEADER}${OK1}\n; a\n; b\n${OK2}\n`)
     })
-    it('último evento: a trivia vai para o fim do arquivo', () => {
+    it('last event: moves trivia to the end of the file', () => {
       expect(drop(`${HEADER}${OK1}\n; fim\n${BAD}\n`)).toBe(`${HEADER}${OK1}\n; fim\n`)
       expect(drop(`${HEADER}${OK1}\n${BAD}\n\n[Fonts]\n`)).toBe(`${HEADER}${OK1}\n\n[Fonts]\n`)
     })
-    it('último evento sem EOL final: não acrescenta EOL', () => {
+    it('last event without trailing EOL: does not append EOL', () => {
       expect(drop(`${HEADER}${OK1}\n${BAD}`)).toBe(`${HEADER}${OK1}`)
     })
-    it('unifica o EOL da trivia herdada', () => {
+    it('normalizes EOL of inherited trivia', () => {
       const src = `${HEADER}${BAD}\n${OK1}\n`
         .replace(/\n/g, '\r\n')
         .replace('\r\n[Events]', '\n[Events]')
       expect(drop(src)).toBe(`${HEADER}${OK1}\n`.replace(/\n/g, '\r\n'))
     })
-    it('\\r antes e \\n depois do evento descartado não viram um único \\r\\n', () => {
+    it('\\r before and \\n after a dropped event do not merge into a single \\r\\n', () => {
       expect(drop(`[Events]\n${OK1}\r${BAD}\n\n`)).toBe(`[Events]\n${OK1}\n\n`)
     })
   })
 })
 
-describe('propriedade: serialize(parse(s)) === s', () => {
+describe('property: serialize(parse(s)) === s', () => {
   const piece = fc.constantFrom(
     'Dialogue: 0,0:00:01.00,0:00:02.00,Default,Bob,0,0,0,,Olá, {\\i1}x{\\i0}\\Ny',
     'Dialogue: 0,0:00:0x.00,0:00:02.00,Default,,0,0,0,,ruim',
@@ -451,12 +451,12 @@ describe('propriedade: serialize(parse(s)) === s', () => {
         tail
     )
 
-  it('qualquer entrada que parseia reproduz o original', () => {
+  it('reproduces the original for any parseable input', () => {
     fc.assert(
       fc.property(doc, (s) => {
         const d = parseAss(s)
         expect(serializeAss(d)).toBe(s)
-        // reparo não lança e é idempotente
+        // repair does not throw and is idempotent
         const r = repairAss(d)
         expect(repairAss(parseAss(r.text)).text).toBe(r.text)
       }),
@@ -464,7 +464,7 @@ describe('propriedade: serialize(parse(s)) === s', () => {
     )
   })
 
-  it("unparsed: 'drop' remove exatamente as linhas dos eventos descartados", () => {
+  it("unparsed: 'drop' removes exactly the lines of dropped events", () => {
     const lines = (s: string): string[] => s.split(/\r\n|\r|\n/)
     fc.assert(
       fc.property(doc, (s) => {

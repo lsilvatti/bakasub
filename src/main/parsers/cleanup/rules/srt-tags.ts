@@ -2,10 +2,10 @@ import { tag } from '../../core/nodes'
 import type { Node } from '../../core/types'
 import type { CleanupRule } from '../types'
 
-/** `\an`, `\a` e `\pos` posicionam a legenda; `\alpha` não casa (letra depois de `\a`). */
+/** `\an`, `\a`, and `\pos` position the subtitle; `\alpha` does not match (letter after `\a`). */
 const POSITION = /^\\(?:an?(?![a-z])|pos[ \t]*\()/
 
-/** Overrides do bloco, separados nas `\` de fora dos parênteses (`\t(…\fs30)` é um só). */
+/** Splits an override block on `\` outside parentheses (so `\t(…\fs30)` stays intact). */
 function splitOverrides(body: string): string[] {
   const parts: string[] = []
   let depth = 0
@@ -23,7 +23,7 @@ function splitOverrides(body: string): string[] {
   return parts.filter((p) => p !== '')
 }
 
-/** O bloco só com os overrides de posição: o próprio nó, um novo, ou nenhum. */
+/** Returns the block with only positioning overrides kept (reusing `node` when unchanged). */
 function keepPosition(node: Node & { type: 'tag' }): Node[] {
   const parts = splitOverrides(node.raw.slice(1, -1))
   const kept = parts.filter((p) => POSITION.test(p))
@@ -32,7 +32,7 @@ function keepPosition(node: Node & { type: 'tag' }): Node[] {
   return [tag(`{${kept.map((p) => p.trim()).join('')}}`, '', 'override')]
 }
 
-/** Remove as tags HTML-like e os overrides de estilo; a posição fica. */
+/** Removes HTML-like tags and styling overrides while preserving positioning overrides. */
 export const srtTagRule: CleanupRule = {
   removesContent: false,
   apply(nodes) {

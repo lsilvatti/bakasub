@@ -56,8 +56,8 @@ export class SidecarManager implements VideoToolManager {
   ) {}
 
   /**
-   * Somente leitura/rede de metadados: NUNCA baixa binários. Sonda tudo de novo e funciona sem
-   * manifesto, porque as ferramentas do sistema não dependem dele.
+   * Read-only metadata check: never downloads binaries. Re-probes every tool and works without
+   * a manifest, since system tools do not depend on it.
    */
   async check(): Promise<SidecarReport> {
     let manifest: SidecarManifest | null = null
@@ -98,8 +98,8 @@ export class SidecarManager implements VideoToolManager {
   }
 
   /**
-   * Caminho + env para spawn, usado pelos serviços de ffmpeg/mkvtoolnix. Ordem: ferramenta do
-   * sistema válida, depois a cópia baixada que ainda roda.
+   * Resolves binary path and spawn env for ffmpeg/mkvtoolnix services.
+   * Precedence: valid system tool first, then a runnable downloaded copy.
    */
   async resolve(name: string): Promise<ResolvedSidecar> {
     const system = await this.d.system.detect(name)
@@ -211,8 +211,8 @@ export class SidecarManager implements VideoToolManager {
   }
 
   /**
-   * Instala ferramentas pedidas. Passa SEMPRE pelo ConsentGate: no desktop o aceite foi dado na
-   * própria UI (`sidecars:plan`); no servidor o gate recusa.
+   * Installs requested tools. Always checks `ConsentGate`: desktop approves after UI review
+   * (`sidecars:plan`), while the server gate declines all downloads.
    */
   async install(requested: string[]): Promise<SidecarInstallResult> {
     if (this.active) throw new AppError('SIDECAR_BUSY', 'Já existe uma instalação em andamento')
@@ -226,7 +226,7 @@ export class SidecarManager implements VideoToolManager {
       const accepted = await this.d.consent.confirmDownload(this.describe(units))
       if (!accepted) return { outcome: 'declined' }
 
-      // Cada unidade é independente: a falha de uma não impede as demais.
+      // Units are independent: a failure in one does not block the rest.
       const installed: string[] = []
       const failures: SidecarInstallFailure[] = []
       let firstError: unknown
@@ -262,7 +262,7 @@ export class SidecarManager implements VideoToolManager {
     }
   }
 
-  /** Best-effort (boot e fim de instalação): sobras `.partial-*` travadas ficam para a próxima vez. */
+  /** Best-effort (boot and post-install): locked `.partial-*` leftovers are retried next time. */
   async collectGarbage(): Promise<void> {
     try {
       await this.d.installer.collectGarbage()
@@ -277,7 +277,7 @@ export class SidecarManager implements VideoToolManager {
     return true
   }
 
-  /** Para o ShutdownCoordinator. */
+  /** Called by ShutdownCoordinator. */
   dispose(): void {
     this.active?.abort()
   }
@@ -290,11 +290,6 @@ export class SidecarManager implements VideoToolManager {
     return tool.artifacts[this.d.platform]?.[this.d.arch]
   }
 
-  /**
-   * Agrupa ferramentas que compartilham o mesmo artefato (mesmo sha256) em uma única unidade. As
-   * irmãs entram mesmo sem terem sido pedidas (ex.: já vêm do sistema): o diretório do artefato é
-   * um só, e uma cópia podada sem elas quebraria quem o usasse depois.
-   */
   /** Archives to fetch for the requested tools that are not current yet. */
   private async pendingUnits(
     manifest: SidecarManifest,
@@ -326,6 +321,11 @@ export class SidecarManager implements VideoToolManager {
     }
   }
 
+  /**
+   * Groups tools sharing the same artifact (same sha256) into a single unit. Siblings are
+   * included even if unrequested (e.g. already on the system): the artifact shares one directory,
+   * so pruning siblings would break later callers.
+   */
   private planUnits(manifest: SidecarManifest, names: string[]): InstallUnit[] {
     const bySha = new Map<string, InstallUnit>()
     for (const name of names) {

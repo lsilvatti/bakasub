@@ -1,6 +1,6 @@
 /**
- * Regra única de "onboarded" (router do renderer e gate da checagem automática de update no Main):
- * o mínimo para traduzir é uma key do OpenRouter, um modelo padrão e um idioma de destino padrão.
+ * Single source of truth for "onboarded" state (used by the renderer router and Main's auto-update gate):
+ * translating requires at least an OpenRouter API key, a default model, and a default target language.
  */
 export interface OnboardingFacts {
   apiKeyPresent: boolean

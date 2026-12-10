@@ -10,7 +10,7 @@ function make(id: Extract<FormatId, 'ass' | 'ssa'>): SubtitleFormat<AssCueData> 
   return {
     id,
     lexInline,
-    // O dialeto real (`doc.format`) vem do conteúdo, não do objeto usado para parsear.
+    // Actual dialect (`doc.format`) is detected from content, not from the format instance used.
     parse: parseAss,
     serialize: serializeAss,
     serializeRepaired: repairAss

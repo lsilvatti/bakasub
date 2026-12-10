@@ -14,14 +14,14 @@ const jsonFilter = (lang: UiLanguage): FileFilter[] => [
   { name: dialogText(lang).presetFiles, extensions: ['json'] }
 ]
 
-/** Nome sugerido no diálogo de salvar ou no download HTTP (sem caracteres inválidos). */
+/** Suggested filename for save dialogs or HTTP downloads, stripped of invalid characters. */
 export function suggestedPresetFilename(names: readonly string[]): string {
   const base = names.length === 1 ? names[0] : 'bakasub-presets'
-  // eslint-disable-next-line no-control-regex -- controles são inválidos em nomes de arquivo
+  // eslint-disable-next-line no-control-regex -- control characters are invalid in filenames
   return `${base.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').slice(0, 80)}.json`
 }
 
-/** Serializa os presets pedidos com o nome sugerido para gravação ou download. */
+/** Serializes the requested presets with a suggested filename for saving or download. */
 export async function exportPresetsText(
   presets: Pick<PresetService, 'exportPresets'>,
   ids: readonly string[]
@@ -34,7 +34,7 @@ export async function exportPresetsText(
   }
 }
 
-/** Valida o limite de bytes e importa o conteúdo usando o `PresetService`. */
+/** Enforces the byte size limit and imports the payload via `PresetService`. */
 export async function importPresetsText(
   presets: Pick<PresetService, 'importPresets'>,
   text: string,
@@ -71,7 +71,7 @@ export function presetOperations(deps: {
       }
     }),
 
-    // Arquivos só pelo FilePicker do host: o caller nunca escolhe um caminho.
+    // File paths come exclusively from the host FilePicker; callers never supply a path.
     defineOperation('presets:export', {
       input: z.object({ ids: z.array(id).min(1).max(500) }),
       handle: async ({ ids }, ctx) => {

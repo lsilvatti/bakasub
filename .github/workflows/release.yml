@@ -3,7 +3,7 @@ name: Release
 on:
   push:
     tags: ['v*']
-  # Execução manual: compila e publica os artefatos do run, mas NÃO cria release.
+  # Manual run: builds and uploads run artifacts, but does NOT create a release.
   workflow_dispatch:
 
 permissions:
@@ -36,38 +36,38 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      - name: Resolver versão e validar tag
+      - name: Resolve version and validate tag
         id: meta
         shell: bash
         run: |
           VERSION="$(node -p "require('./package.json').version")"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           if [[ "$GITHUB_REF" == refs/tags/v* && "$GITHUB_REF_NAME" != "v$VERSION" ]]; then
-            echo "::error::Tag $GITHUB_REF_NAME difere da versão do package.json (v$VERSION)"
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version (v$VERSION)"
             exit 1
           fi
 
-      - name: Instalar dependências
+      - name: Install dependencies
         run: npm ci
 
       - name: Lint
         run: npx eslint src
 
-      - name: Testes
+      - name: Tests
         run: npm test
 
-      - name: Validar manifests/** com o schema do app
+      - name: Validate manifests/** against app schema
         run: npx vitest run src/main/sidecars/manifest.schema.test.ts
 
-      - name: Migrations Drizzle consistentes
+      - name: Verify Drizzle migrations consistency
         run: npm run db:check
 
-      # ---------- Linux: AppImage + linux-unpacked ----------
+      # Linux: AppImage + linux-unpacked
       - name: Build Linux
         if: matrix.name == 'linux'
         run: npm run dist:linux
 
-      - name: Smoke test Linux (binário desempacotado + libsql + migrations)
+      - name: Linux smoke test (unpacked binary + libsql + migrations)
         if: matrix.name == 'linux'
         shell: bash
         run: |
@@ -75,23 +75,23 @@ jobs:
           timeout 20 xvfb-run -a dist/linux-unpacked/bakasub --no-sandbox || true
           grep -q "database ready" "$HOME/.config/bakasub/logs/main.log"
 
-      - name: Empacotar Linux
+      - name: Package Linux
         if: matrix.name == 'linux'
         shell: bash
         run: |
           mkdir release
           cp "dist/bakasub-${{ steps.meta.outputs.version }}.AppImage" release/
-          # Metadados do electron-updater (sha512; o blockmap da AppImage vai embutido, sem arquivo .blockmap).
+          # electron-updater metadata (sha512; AppImage blockmap is embedded, no separate .blockmap file).
           cp dist/latest-linux.yml release/
-          # tar preserva o bit de execução (zip não preserva).
+          # tar preserves the executable bit (zip does not).
           tar -czf "release/bakasub-${{ steps.meta.outputs.version }}-linux-x64-unpacked.tar.gz" -C dist linux-unpacked
 
-      # ---------- Windows: instalador NSIS + win-unpacked ----------
+      # Windows: NSIS installer + win-unpacked
       - name: Build Windows
         if: matrix.name == 'windows'
         run: npm run dist:win
 
-      - name: Smoke test Windows (binário desempacotado + libsql + migrations)
+      - name: Windows smoke test (unpacked binary + libsql + migrations)
         if: matrix.name == 'windows'
         shell: pwsh
         run: |
@@ -101,10 +101,10 @@ jobs:
           $log = Join-Path $env:APPDATA "bakasub/logs/main.log"
           if (-not (Select-String -Path $log -Pattern "database ready" -Quiet)) {
             Get-Content $log -ErrorAction SilentlyContinue
-            throw "O app não inicializou o banco (libsql/migrations)"
+            throw "App failed to initialize database (libsql/migrations)"
           }
 
-      - name: Empacotar Windows
+      - name: Package Windows
         if: matrix.name == 'windows'
         shell: pwsh
         run: |
@@ -132,14 +132,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Resolver tags da imagem
+      - name: Resolve image tags
         id: meta
         shell: bash
         run: |
           VERSION="${{ needs.build.outputs.version }}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           TAGS="ghcr.io/lsilvatti/bakasub:$VERSION"
-          # Pré-releases (com `-` no semver/tag) não movem a tag :latest.
+          # Pre-releases (with `-` in semver/tag) do not move the :latest tag.
           if [[ "$VERSION" != *-* ]]; then
             TAGS="$TAGS"$'\n'"ghcr.io/lsilvatti/bakasub:latest"
           fi
@@ -149,10 +149,10 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Configurar Docker Buildx
+      - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build Docker para smoke test (linux/amd64)
+      - name: Build Docker image for smoke test (linux/amd64)
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -163,15 +163,15 @@ jobs:
           cache-from: type=gha,scope=docker-amd64
           cache-to: type=gha,mode=max,scope=docker-amd64
 
-      - name: Medir tamanho da imagem
+      - name: Measure image size
         shell: bash
         run: docker images "bakasub-smoke:${{ steps.meta.outputs.version }}"
 
-      - name: Smoke test Docker (hardening do compose, /healthz, sidecars e /api/v1/health)
+      - name: Docker smoke test (compose hardening, /healthz, sidecars, and /api/v1/health)
         shell: bash
         run: scripts/docker-smoke.sh "bakasub-smoke:${{ steps.meta.outputs.version }}" "${{ steps.meta.outputs.version }}"
 
-      - name: Login no GHCR
+      - name: Log in to GHCR
         if: startsWith(github.ref, 'refs/tags/v')
         uses: docker/login-action@v3
         with:
@@ -179,7 +179,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Push da imagem para o GHCR
+      - name: Push image to GHCR
         if: startsWith(github.ref, 'refs/tags/v')
         uses: docker/build-push-action@v6
         with:
@@ -197,7 +197,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=docker-amd64
 
   release:
-    name: Publicar release
+    name: Publish release
     needs: [build, docker]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
@@ -210,7 +210,7 @@ jobs:
           path: release
           merge-multiple: true
 
-      - name: Conferir os artefatos esperados
+      - name: Verify expected artifacts
         shell: bash
         run: |
           V="${GITHUB_REF_NAME#v}"
@@ -218,25 +218,25 @@ jobs:
                    "bakasub-$V-linux-x64-unpacked.tar.gz" "bakasub-$V-win-x64-unpacked.zip" \
                    latest.yml latest-linux.yml \
                    "bakasub-$V-setup.exe.blockmap"; do
-            test -s "release/$f" || { echo "::error::Faltando $f"; exit 1; }
+            test -s "release/$f" || { echo "::error::Missing $f"; exit 1; }
           done
-          # O updater resolve o arquivo pelo nome citado no yml: eles precisam bater.
-          grep -q "bakasub-$V-setup.exe" release/latest.yml || { echo "::error::latest.yml não cita o setup.exe"; exit 1; }
-          grep -q "bakasub-$V.AppImage" release/latest-linux.yml || { echo "::error::latest-linux.yml não cita a AppImage"; exit 1; }
+          # The updater resolves files by the exact names listed in the yml files.
+          grep -q "bakasub-$V-setup.exe" release/latest.yml || { echo "::error::latest.yml does not reference setup.exe"; exit 1; }
+          grep -q "bakasub-$V.AppImage" release/latest-linux.yml || { echo "::error::latest-linux.yml does not reference AppImage"; exit 1; }
 
-      - name: Gerar SHA256SUMS
+      - name: Generate SHA256SUMS
         shell: bash
         working-directory: release
-        # Só os binários baixados à mão; latest*.yml já trazem sha512 e são lidos pelo updater.
+        # Only manually downloaded binaries; latest*.yml already carry sha512 for the updater.
         run: sha256sum bakasub-*.AppImage bakasub-*-setup.exe bakasub-*.tar.gz bakasub-*.zip > SHA256SUMS.txt
 
-      - name: Criar release (rascunho)
+      - name: Create draft release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           PRE=""; [[ "$GITHUB_REF_NAME" == *-* ]] && PRE="--prerelease"
-          # Rascunho: revise e PUBLIQUE manualmente. O updater só enxerga releases publicadas (é o "go" do update).
+          # Draft: review and PUBLISH manually. The updater only sees published releases.
           gh release create "$GITHUB_REF_NAME" release/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "BakaSub $GITHUB_REF_NAME" \

@@ -8,22 +8,21 @@ import { reasoningStarved } from './reasoning'
 import { parseTranslations } from './response-parser'
 import { estimateTokens } from './token-estimate'
 
-/** 1 tradução + 2 reparos. */
+/** 1 initial translation + 2 repair attempts. */
 export const MAX_CONTENT_ATTEMPTS = 3
-/** Divisões por moderação até isolar a(s) linha(s) bloqueada(s). */
+/** Max binary splits to isolate content-filtered lines. */
 const MAX_MODERATION_SPLITS = 3
 /**
- * Divisões por `finish_reason: length` (resposta visível cortada). No teto, a rodada cortada
- * passa a gastar tentativa de conteúdo: o chunk termina em no máximo `MAX_CONTENT_ATTEMPTS`
- * rodadas por folha em vez de dividir até linhas soltas (O(N) requisições).
+ * Max binary splits on `finish_reason: length` (truncated visible output). Once reached,
+ * further truncations consume content attempts instead of splitting down to single lines (O(N) requests).
  */
 export const MAX_LENGTH_SPLITS = 3
 const RESPONSE_LOG_LIMIT = 2048
-/** Folga de `max_tokens` para modelos cujo raciocínio não pode ser desligado. */
+/** Extra `max_tokens` headroom for models whose reasoning cannot be disabled. */
 export const REASONING_SLACK_TOKENS = 1024
 /**
- * Teto do multiplicador de orçamento quando o raciocínio esgota `max_tokens` (1x -> 2x -> 4x):
- * no máximo 2 requisições extras antes de `LLM_REASONING_BUDGET`.
+ * Max `max_tokens` multiplier when reasoning exhausts the output budget (1x -> 2x -> 4x):
+ * at most 2 retries before throwing `LLM_REASONING_BUDGET`.
  */
 export const MAX_BUDGET_FACTOR = 4
 
@@ -36,7 +35,7 @@ export interface LineFailure {
 }
 
 export interface ChunkSink {
-  /** Traduções validadas de uma rodada (o chamador grava no Job Memory). */
+  /** Validated translations from a round (persisted to Job Memory by the caller). */
   accept(entries: readonly { unit: HashedUnit; translated: string }[]): Promise<void>
   fail(failure: LineFailure): void
 }
@@ -44,31 +43,27 @@ export interface ChunkSink {
 interface Attempt {
   count: number
   returned: string | null
-  /** Do validador de marcadores ou da guarda de conteúdo (`chunk-guard`). */
   issues: (Issue | GuardIssue)[]
 }
 
 type Entry = { unit: HashedUnit; translated: string }
 
-/** Profundidade de divisão por motivo; cada um tem seu teto. */
 interface SplitDepth {
   moderation: number
   length: number
 }
 
 /**
- * Ciclo de um chunk: traduzir -> validar por linha (marcadores, depois a guarda de conteúdo:
- * duplicação em bloco, eco, razão de tamanho) -> aceitar as válidas -> reparar só as inválidas
- * (até 3 tentativas por linha; na última, problemas só da guarda são aceitos com aviso).
- * `length` com a saída gasta em raciocínio repete o mesmo chunk com orçamento maior; `length`
- * com texto longo divide ao meio; moderação divide até isolar. Sequencial: cada rodada usa as
- * traduções já conhecidas como contexto.
+ * Runs the per-chunk translation loop: translate -> validate markers and content guard ->
+ * accept valid lines -> repair invalid lines (up to `MAX_CONTENT_ATTEMPTS`; guard-only issues
+ * are accepted with a warning on the final attempt). Handles reasoning-starved `length` by
+ * growing `max_tokens`, visible truncation by splitting, and moderation by binary splitting.
+ * Sequential so each round benefits from newly accepted translations as context.
  */
 export class ChunkTranslator {
   /**
-   * Multiplicador do `max_tokens`. Sobe (2x, até `MAX_BUDGET_FACTOR`) quando o raciocínio esgota
-   * o orçamento e fica para os próximos chunks da lane: o mesmo modelo vai raciocinar parecido,
-   * e `max_tokens` é teto, não cobrança.
+   * `max_tokens` multiplier (grows 2x up to `MAX_BUDGET_FACTOR` on reasoning starvation).
+   * Persists across subsequent chunks on the same lane since `max_tokens` is a cap, not a floor.
    */
   private budgetFactor = 1
 
@@ -80,10 +75,10 @@ export class ChunkTranslator {
       known: Map<number, string>
       lexInline: InlineLexer
       maxCompletionTokens: number | null
-      /** Idiomas do job: a guarda só checa eco e tamanho quando os dois são conhecidos e diferem. */
+      /** Job languages; content guard checks echo and length ratio only when both are known and differ. */
       sourceLang?: string
       targetLang: string
-      /** Tokens somados ao `max_tokens` quando o raciocínio não pode ser desligado. */
+      /** Extra tokens added to `max_tokens` when model reasoning cannot be disabled. */
       reasoningSlack?: number
       log: LlmLog
     },
@@ -95,8 +90,7 @@ export class ChunkTranslator {
   }
 
   /**
-   * `attempts` é do chunk inteiro: as divisões recebem o mesmo mapa, então uma linha não ganha
-   * tentativas novas só por cair numa metade.
+   * `attempts` is shared across splits so a line never gets extra retries by being split into a half.
    */
   private async runLines(
     lines: readonly HashedUnit[],
@@ -106,7 +100,7 @@ export class ChunkTranslator {
     for (const u of lines)
       if (!attempts.has(u.cueId)) attempts.set(u.cueId, { count: 0, returned: null, issues: [] })
     let pending = [...lines]
-    /** Já aceitas nesta chamada: entram na checagem de duplicação das rodadas seguintes. */
+    // Lines already accepted in this call; included in duplicate detection for subsequent rounds.
     const acceptedHere: GuardLine[] = []
     const accept = async (entries: Entry[]): Promise<void> => {
       await this.acceptAll(entries)
@@ -136,8 +130,8 @@ export class ChunkTranslator {
       }
 
       if (res.finishReason === 'length' && reasoningStarved(res, estimateTokens)) {
-        // Dividir não resolve: cada metade raciocina de novo e repete System + <context>.
-        // Mesmo chunk, orçamento maior, sem gastar tentativa de conteúdo.
+        // Splitting does not help (each half re-reasons and repeats system + context);
+        // retry the same chunk with a larger budget without consuming content attempts.
         if (this.grow(pending, maxTokens)) {
           this.env.log.warn(
             `reasoning used the output budget (reasoning=${res.reasoningTokens ?? '?'}/` +
@@ -159,9 +153,8 @@ export class ChunkTranslator {
       )
 
       if (res.finishReason === 'length' && pending.length > 1 && depth.length < MAX_LENGTH_SPLITS) {
-        // Resposta cortada: aceita as linhas completas e válidas antes do corte (sem gastar
-        // tentativa) e divide só o resto ao meio. No teto, cai na rodada normal abaixo, que aceita
-        // o que veio e gasta tentativa do resto.
+        // Truncated output: accept valid lines before the cutoff without spending attempts,
+        // then split only the remainder. At the split cap, fall through to normal handling below.
         const valid: Entry[] = []
         if (parsed.ok)
           for (const u of pending) {
@@ -172,7 +165,7 @@ export class ChunkTranslator {
             )
               valid.push({ unit: u, translated: value })
           }
-        // Sem tentativa para gastar: o que a guarda segura vai para a divisão junto com o resto.
+        // No attempts spent here: lines held by the content guard are split along with the rest.
         const held = this.guard(valid, acceptedHere)
         const kept = valid.filter((e) => !held.has(e.unit.cueId))
         if (held.size)
@@ -190,8 +183,7 @@ export class ChunkTranslator {
           for (const half of halves(rest)) await this.runLines(half, next, attempts)
           return
         }
-        // Uma linha só: nada a dividir; segue nesta chamada (mesmas tentativas, mesmo contexto
-        // de duplicação).
+        // Single line left: nothing to split; continue in this call keeping attempts and guard context.
         pending = rest
         continue
       }
@@ -203,7 +195,7 @@ export class ChunkTranslator {
         for (const u of pending) {
           const a = attempts.get(u.cueId)!
           a.count++
-          // Sem nada aproveitável: a próxima rodada usa o prompt de tradução, não o de reparo.
+          // Nothing usable returned: next round falls back to the translate prompt instead of repair.
           a.returned = null
           a.issues = []
         }
@@ -240,7 +232,7 @@ export class ChunkTranslator {
           const a = attempts.get(e.unit.cueId)!
           const codes = `${e.unit.cueId}:${soft.map(formatIssue).join('+')}`
           if (a.count >= MAX_CONTENT_ATTEMPTS) {
-            // Pode ser legítimo (citação no original, falas que coincidem): melhor que falhar.
+            // May be legitimate (original quote, identical lines); accept with warning rather than fail.
             accepted.push(e)
             waived.push(codes)
             continue
@@ -279,7 +271,7 @@ export class ChunkTranslator {
           this.sink.fail({
             cueId: u.cueId,
             reason: 'UNTRANSLATED_VALIDATION_FAILED',
-            // Problemas só da guarda nunca chegam aqui (são aceitos na última tentativa).
+            // Guard-only issues never reach here (they are accepted on the final attempt).
             issues: a.issues.filter(isMarkerIssue)
           })
         else next.push(u)
@@ -305,7 +297,7 @@ export class ChunkTranslator {
     for (const e of entries) this.env.known.set(e.unit.cueId, e.translated)
   }
 
-  /** Texto da legenda só em `debug`. */
+  /** Logs subtitle content only at debug level. */
   private logContent(res: OkResponse): void {
     this.env.log.debug(`response content: ${res.content.slice(0, RESPONSE_LOG_LIMIT)}`)
   }
@@ -334,8 +326,8 @@ export class ChunkTranslator {
   }
 
   /**
-   * ~2,5× o `<target>` + overhead do JSON, com piso, + folga de raciocínio, vezes o
-   * `budgetFactor`; limitado pelo máximo do modelo.
+   * Computes `max_tokens`: ~2.5x target payload + JSON overhead (with a floor) + reasoning slack,
+   * scaled by `budgetFactor` and capped by the model limit.
    */
   private maxTokens(pending: readonly HashedUnit[]): number {
     const target = pending.reduce((n, u) => n + estimateTokens(u.unit.payload), 0)
@@ -345,7 +337,7 @@ export class ChunkTranslator {
     return this.env.maxCompletionTokens ? Math.min(want, this.env.maxCompletionTokens) : want
   }
 
-  /** Dobra o orçamento, se ainda cabe (teto do fator e do modelo). `false` = não há para onde subir. */
+  /** Doubles `budgetFactor` if doing so increases `maxTokens`; returns `false` when already capped. */
   private grow(pending: readonly HashedUnit[], current: number): boolean {
     while (this.budgetFactor < MAX_BUDGET_FACTOR) {
       this.budgetFactor = Math.min(this.budgetFactor * 2, MAX_BUDGET_FACTOR)
@@ -357,7 +349,7 @@ export class ChunkTranslator {
 
 type OkResponse = Extract<SessionResponse, { type: 'ok' }>
 
-/** Campos de diagnóstico de uma resposta (sem conteúdo da legenda). */
+/** Formats diagnostic metadata for a response without logging subtitle text. */
 export function describe(res: OkResponse): string {
   return (
     `model=${res.model} provider=${res.provider ?? '?'} mode=${res.mode} ` +

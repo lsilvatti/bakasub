@@ -9,13 +9,12 @@ const CLOSER_OF: Readonly<Record<string, string>> = {
   '【': '】'
 }
 const CLOSERS: ReadonlySet<string> = new Set(Object.values(CLOSER_OF))
-/** Antes de um trecho no começo da linha só pode haver o travessão (ou outros trechos que saem). */
+/** Before a line-leading span, only a dialogue dash (or other removed spans) may appear. */
 const LINE_PREFIX = /^\s*(?:[-‐‑–—]\s*)?$/u
 const COLON = /^[^\S\n]*:(?:[^\S\n]+|(?=\n|$))/
-/** `:(`, `;)`, `:-(`: soltos no texto, não abrem nem fecham trecho. `(escute:)` não é um. */
+/** Standalone emoticons (`:(`, `;)`, `:-(`) neither open nor close spans; `(listen:)` is not one. */
 const EMOTICON = /(?<!\S)[:;]-?[()]+(?![\p{L}\p{N}])/gu
 
-/** Posições dos parênteses que fazem parte de um emoticon. */
 function emoticonParentheses(flat: string): ReadonlySet<number> {
   const positions = new Set<number>()
   for (const match of flat.matchAll(EMOTICON)) {
@@ -35,10 +34,10 @@ function startsLine(flat: string, start: number, ranges: readonly Range[]): bool
   return LINE_PREFIX.test(before)
 }
 
-/** Em `[Man]: Oi` ou `(Man): Oi`, no começo da linha, os dois-pontos são do rótulo e vão junto. */
+/** In `[Man]: Hi` or `(Man): Hi` at line start, the colon belongs to the label and is removed too. */
 function takeLabelColons(flat: string, ranges: readonly Range[]): Range[] {
   const sorted = [...ranges].sort((a, b) => a[0] - b[0])
-  // Em ordem: em `[a]: [b]: x`, o segundo só começa a linha depois de o primeiro levar o seu.
+  // In order: in `[a]: [b]: x`, the second span only starts the line after the first takes its colon.
   sorted.forEach(([start, end], i) => {
     if (!/[\])]/.test(flat[end - 1]) || !startsLine(flat, start, sorted)) return
     const colon = COLON.exec(flat.slice(end))
@@ -48,9 +47,9 @@ function takeLabelColons(flat: string, ranges: readonly Range[]): Range[] {
 }
 
 /**
- * Trechos delimitados, com os delimitadores (e os dois-pontos de um `[…]:` ou `(…):` no começo da
- * linha). Só pares completos: um abre sem fecha (ou o contrário) fica no texto. `{…}` com barra
- * invertida é override, não descrição.
+ * Delimited spans including their delimiters (and the trailing colon of a line-leading `[…]:` or
+ * `(…):`). Only matched pairs are returned; unmatched delimiters stay. `{…}` containing a backslash
+ * is treated as an override tag, not a description.
  */
 export function delimitedRanges(flat: string): Range[] {
   const ranges: Range[] = []

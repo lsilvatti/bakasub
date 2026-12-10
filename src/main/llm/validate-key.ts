@@ -2,8 +2,8 @@ import { AppError } from '../errors'
 import { LlmError, type KeyInfo } from './openrouter-client'
 
 /**
- * Confere uma key candidata em `GET /key` antes de ir para o cofre. Recusada => `LLM_AUTH`;
- * sem rede => `NETWORK` (nada é salvo: o usuário tenta de novo).
+ * Validates a candidate API key against `GET /key` before storing it in the vault.
+ * Rejected => `LLM_AUTH`; unreachable => `NETWORK` (nothing is saved so the user can retry).
  */
 export async function validateOpenRouterKey(
   keyInfo: (signal: AbortSignal, key: string) => Promise<KeyInfo>,

@@ -35,7 +35,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('PeriodicMaintenance', () => {
-  it('roda após o atraso inicial e depois a cada intervalo, com timer unref', async () => {
+  it('runs after initial delay and on each interval with an unreffed timer', async () => {
     const unref = vi.spyOn(globalThis, 'setTimeout')
     const m = make([task('a'), task('b')])
     m.start()
@@ -50,7 +50,7 @@ describe('PeriodicMaintenance', () => {
     unref.mockRestore()
   })
 
-  it('com a fila ocupada não roda e tenta de novo em retryMs', async () => {
+  it('skips run when queue is busy and retries after retryMs', async () => {
     busy = true
     const m = make([task('a')])
     m.start()
@@ -65,7 +65,7 @@ describe('PeriodicMaintenance', () => {
     await m.dispose()
   })
 
-  it('uma tarefa que falha é registrada e não impede as outras', async () => {
+  it('logs a failing task without blocking remaining tasks', async () => {
     const m = make([
       task('a', async () => {
         throw new Error('boom')
@@ -78,7 +78,7 @@ describe('PeriodicMaintenance', () => {
     expect(log.info).toHaveBeenCalledWith('maintenance: b done (3 removed)')
   })
 
-  it('dispose cancela o próximo disparo e espera a rodada em curso', async () => {
+  it('cancels the next scheduled run and awaits the in-flight run on dispose', async () => {
     let release!: () => void
     const m = make([task('slow', () => new Promise<void>((r) => (release = r))), task('after')])
     const run = m.runOnce()
@@ -89,7 +89,7 @@ describe('PeriodicMaintenance', () => {
     release()
     await d
     await run
-    // Encerrado no meio: a tarefa seguinte não roda, nem rodadas novas.
+    // Disposed mid-run: subsequent tasks and future runs are skipped.
     expect(calls).toEqual(['slow'])
     expect(await m.runOnce()).toBe(false)
     m.start()

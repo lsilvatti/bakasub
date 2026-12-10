@@ -1,5 +1,5 @@
-// Garante os binários nativos do libsql de outras plataformas para builds cruzados.
-// O npm só instala optionalDependencies compatíveis com o host; aqui forçamos as demais.
+// Ensures cross-platform libsql native binaries are present for cross-builds.
+// npm only installs optionalDependencies matching the host, so we force-install the rest here.
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'

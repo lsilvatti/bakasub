@@ -2,7 +2,7 @@ import { nodesRaw } from '../core/nodes'
 import type { SubtitleDocument } from '../core/types'
 import type { AssCueData } from './types'
 
-/** Exato: reproduz o texto decodificado de entrada byte a byte. */
+/** Exact round-trip serializer: reproduces the decoded input text byte-for-byte. */
 export function serializeAss(doc: SubtitleDocument<AssCueData>): string {
   let out = ''
   for (const item of doc.items) {

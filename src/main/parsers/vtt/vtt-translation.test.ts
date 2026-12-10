@@ -9,8 +9,8 @@ const doc = vttFormat.parse(
 )
 const cue = doc.items[0] as Cue<VttCueData>
 
-describe('VTT na segmentação', () => {
-  it('o payload leva o texto decodificado; a voz fica no esqueleto', () => {
+describe('VTT segmentation', () => {
+  it('puts decoded text in payload while keeping voice tag in skeleton', () => {
     const c = classify(cue)
     expect(c.status).toBe('translatable')
     if (c.status !== 'translatable') return
@@ -18,7 +18,7 @@ describe('VTT na segmentação', () => {
     expect(cuePlainText(cue)).toBe('Tom & Jerry <3')
   })
 
-  it('a tradução volta escapada e com tags, timing e configurações intactos', () => {
+  it('re-escapes translation while keeping tags, timing, and settings intact', () => {
     const c = classify(cue)
     if (c.status !== 'translatable') throw new Error('not translatable')
     const r = applyTranslation(cue, c.unit, '<g1>Tom & Jerry</g1> --> amo <3', vttFormat.lexInline)
@@ -32,14 +32,14 @@ describe('VTT na segmentação', () => {
     expect(vttFormat.parse(out.text).diagnostics).toEqual([])
   })
 
-  it('tag VTT inventada pelo LLM é rejeitada', () => {
+  it('rejects VTT tags invented by the LLM', () => {
     const c = classify(cue)
     if (c.status !== 'translatable') throw new Error('not translatable')
     const r = applyTranslation(cue, c.unit, '<g1>Tom</g1> <b>x</b>', vttFormat.lexInline)
     expect(r.ok).toBe(false)
   })
 
-  it('cobertura: timestamps internos não bloqueiam a tradução', () => {
+  it('coverage: inline timestamps do not block translation', () => {
     const d = vttFormat.parse('WEBVTT\n\n00:01.000 --> 00:02.000\nUm <00:01.500>dois\n')
     expect(analyzeCoverage(d).entries ?? []).toEqual([])
   })

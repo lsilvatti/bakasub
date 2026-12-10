@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`presets embutidos > prompts estáveis (mudanças são deliberadas) 1`] = `
+exports[`built-in presets > keeps prompts stable (changes are deliberate) 1`] = `
 [
   "Media type: feature film.
 - Write natural, idiomatic dialogue, as in a professional theatrical subtitle.

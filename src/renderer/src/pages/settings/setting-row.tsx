@@ -47,11 +47,11 @@ export function SettingRow({
   )
 }
 
-/** Faixa recomendada dentro dos limites aceitos, com o aviso de cada lado. */
+/** Recommended band within accepted bounds, with low/high warning messages. */
 export interface Recommended {
   readonly min: number
   readonly max: number
-  /** Consequência de ficar abaixo / acima. */
+  /** Warning shown when below / above the recommended range. */
   readonly low: string
   readonly high: string
 }

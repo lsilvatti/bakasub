@@ -1,11 +1,11 @@
-/** Dados lossless de um cue SRT, opacos para as camadas independentes de formato. */
+/** Lossless SRT cue metadata, opaque to format-agnostic layers. */
 export interface SrtCueData {
-  /** Linha de índice como escrita (sem EOL) e o EOL que a segue; `null` quando não há índice. */
+  /** Index line as written (without EOL) and its trailing EOL; `null` when absent. */
   readonly index: { readonly raw: string; readonly eol: string } | null
-  /** Linha de timing completa, como escrita (sem EOL). */
+  /** Full timing line as written (without EOL). */
   readonly timingRaw: string
-  /** EOL entre a linha de timing e o texto ('' quando o cue não tem texto). */
+  /** EOL between the timing line and cue text ('' when the cue has no text). */
   readonly timingEol: string
-  /** Texto após o timecode final (coordenadas "X1:..." ou só espaços). */
+  /** Trailing content after the end timecode (coordinates like "X1:..." or spaces). */
   readonly extras: string
 }

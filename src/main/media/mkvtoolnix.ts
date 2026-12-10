@@ -1,4 +1,4 @@
-/** Linha do `--gui-mode` do mkvtoolnix. */
+/** Parsed event from mkvtoolnix `--gui-mode` output. */
 export type GuiEvent =
   | { readonly type: 'progress'; readonly percent: number }
   | { readonly type: 'warning' | 'error'; readonly message: string }
@@ -13,7 +13,7 @@ export function parseGuiLine(line: string): GuiEvent | null {
   return { type: m[1] as 'warning' | 'error', message: m[2] }
 }
 
-/** mkvtoolnix: 0 = sucesso, 1 = sucesso com avisos, 2 (ou sinal) = erro. */
+/** mkvtoolnix exit codes: 0 = ok, 1 = warnings (success), 2 or signal = error. */
 export function interpretExit(code: number | null): 'ok' | 'warnings' | 'error' {
   return code === 0 ? 'ok' : code === 1 ? 'warnings' : 'error'
 }
@@ -27,20 +27,20 @@ export interface MuxSubtitle {
 
 export interface MuxPlan {
   readonly source: string
-  /** Caminho temporário (renomeado para o final só após sucesso). */
+  /** Temporary output path (renamed to final destination only after success). */
   readonly output: string
   readonly subtitles: readonly MuxSubtitle[]
-  /** Ids das legendas da origem (para tirar o `default` delas). */
+  /** Source subtitle track IDs (used to clear their `default` flag). */
   readonly sourceSubtitleTrackIds: readonly number[]
-  /** Legendas da origem que não passam para a saída (tradução anterior do BakaSub). */
+  /** Source subtitle track IDs excluded from output (e.g. previous BakaSub translation). */
   readonly dropSubtitleTrackIds?: readonly number[]
   readonly setDefault: boolean
   readonly keepOriginalSubtitles: boolean
 }
 
 /**
- * `mkvmerge` mantém todas as faixas e anexos da origem (inclusive fontes). Opções de um arquivo
- * vêm antes dele; `0:` refere-se à única faixa de cada arquivo de legenda.
+ * `mkvmerge` preserves all source tracks and attachments (including fonts). Per-file options
+ * precede the input path; `0:` targets the single track in each subtitle file.
  */
 export function buildMuxArgs(p: MuxPlan): string[] {
   const args = ['--gui-mode', '-o', p.output]
@@ -65,7 +65,7 @@ export function buildMuxArgs(p: MuxPlan): string[] {
   return args
 }
 
-/** Uma única passada de `mkvextract` com todas as faixas pedidas. */
+/** Builds arguments for a single `mkvextract` pass covering all requested tracks. */
 export function buildExtractArgs(
   source: string,
   tracks: readonly { trackId: number; output: string }[]

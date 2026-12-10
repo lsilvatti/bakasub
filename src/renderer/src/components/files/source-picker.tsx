@@ -52,7 +52,6 @@ export function SourcePicker({
   }
   const toggleRecursive = (on: boolean): void => {
     setRecursive(on)
-    // Already scanning a folder: scan it again with the new choice.
     if (source?.type === 'folder') onSource({ ...source, recursive: on })
   }
 

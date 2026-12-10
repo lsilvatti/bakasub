@@ -68,4 +68,8 @@ Existing screens that predate these rules are migrated by dedicated tasks; code 
 - Do not announce that you are being "sincere", "direct", or "serious"; simply act with that rigor.
 - Communicate exclusively in Brazilian Portuguese (PT-BR), even though this prompt is in English.
 - When generating code, enforce advanced modularity and separation of concerns (Design Patterns, Repositories, Services, Lexers). Reject monolithic implementations.
+- **Comments & Clean Code:**
+  - Write all comments, test descriptions (`describe`/`it`/`test`), script comments, and CI workflow comments/labels exclusively in English across the entire repository (only user-facing localized copy/i18n and localized documentation such as `README-pt.md` use other languages).
+  - Follow Clean Code principles whenever possible, prioritizing self-documenting names and clear structure for maximum readability.
+  - Avoid unnecessary or redundant comments that merely restate what the code already expresses. Keep comments only when they explain non-obvious *why* (business constraints, protocol quirks, invariants, workarounds, or edge cases) or serve as public contract documentation (JSDoc).
 - Always output code blocks explicitly in markdown.

@@ -51,7 +51,7 @@ let repo: JobRepository
 let manager: JobManager
 let ids: number
 
-/** Espera a fila assentar: sem timers fixos (flaky sob carga). */
+/** Waits for the queue to settle without fixed timers (which flake under load). */
 async function tick(): Promise<void> {
   for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r))
   await new Promise((r) => setTimeout(r, 20))
@@ -121,7 +121,7 @@ const done = (p: Pending, status: RunOutcome['status'] = 'completed'): void =>
   p.resolve({ status, result: { outputs: ['/out/a.pt-BR.srt'], warnings: [] } })
 
 describe('JobManager', () => {
-  it('create enfileira, executa e conclui; diretório de trabalho é removido no sucesso', async () => {
+  it('create enqueues, runs, completes, and removes workdir on success', async () => {
     const job = await manager.create(req())
     expect(job).toMatchObject({ id: 'job-1', status: 'queued', kind: 'translate', source: 'a.srt' })
     await until(() => pending.length === 1)
@@ -138,7 +138,7 @@ describe('JobManager', () => {
     expect(events.at(-1)).toMatchObject({ id: 'job-1', status: 'completed' })
   })
 
-  it('concorrência e FIFO', async () => {
+  it('enforces concurrency limit and FIFO order', async () => {
     for (let i = 0; i < 3; i++) await manager.create(req())
     await tick()
     expect(pending.map((p) => p.id)).toEqual(['job-1', 'job-2'])
@@ -148,7 +148,7 @@ describe('JobManager', () => {
     expect(pending.map((p) => p.id)).toEqual(['job-1', 'job-2', 'job-3'])
   })
 
-  it('cancel: na fila não executa; rodando aborta e vira cancelled', async () => {
+  it('cancel: prevents queued jobs from running; aborts running jobs and marks them cancelled', async () => {
     concurrency = 1
     await manager.create(req())
     await manager.create(req())
@@ -164,7 +164,7 @@ describe('JobManager', () => {
     await expect(manager.cancel('nope')).rejects.toMatchObject({ code: 'JOB_NOT_FOUND' })
   })
 
-  it('falha: erro tipado e etapa; workdir mantido; retry retoma com os artefatos salvos', async () => {
+  it('failure: records typed error and step, keeps workdir, and retry resumes with saved artifacts', async () => {
     await manager.create(req())
     await tick()
     const p = pending[0]
@@ -191,7 +191,7 @@ describe('JobManager', () => {
     await expect(manager.retry('job-1')).rejects.toMatchObject({ code: 'JOB_INVALID_STATE' })
   })
 
-  describe('resumo do log ao terminar', () => {
+  describe('log excerpt on completion', () => {
     const excerpt = { lines: ['{"msg":"w"}'], truncated: false }
     function withExcerpt(logExcerpt: (id: string) => Promise<typeof excerpt>): JobManager {
       return new JobManager({
@@ -210,7 +210,7 @@ describe('JobManager', () => {
       })
     }
 
-    it('grava o resumo em result.logExcerpt sem perder o resto do resultado', async () => {
+    it('saves excerpt into result.logExcerpt without losing the rest of the result', async () => {
       const m = withExcerpt(async () => excerpt)
       await m.init()
       const job = await m.create(req())
@@ -222,7 +222,7 @@ describe('JobManager', () => {
       await m.dispose(100)
     })
 
-    it('falha na leitura dos logs não falha o job', async () => {
+    it('does not fail the job when reading logs fails', async () => {
       const m = withExcerpt(async () => {
         throw new Error('disk gone')
       })
@@ -237,7 +237,7 @@ describe('JobManager', () => {
       await m.dispose(100)
     })
 
-    it('job sem resultado (falhou) ganha um resultado só com o resumo', async () => {
+    it('failed job without a result receives a result containing only the log excerpt', async () => {
       const m = withExcerpt(async () => ({ lines: [], truncated: false }))
       ;(m as unknown as { deps: { runner: unknown } }).deps.runner = {
         run: async () => {
@@ -258,7 +258,7 @@ describe('JobManager', () => {
     })
   })
 
-  describe('retry refaz a estimativa quando a tradução não terminou', () => {
+  describe('retry re-runs preflight when translation did not finish', () => {
     const estimate = (decision: 'confirmed' | 'needs-confirmation'): PreflightEstimate => ({
       model: { id: 'a/b', pricing: null, catalogFetchedAt: null },
       approximate: true,
@@ -280,7 +280,7 @@ describe('JobManager', () => {
       await tick()
     }
 
-    it('estimativa aceita: descarta o preflight e marca preconfirmed', async () => {
+    it('accepted estimate: discards preflight and sets preconfirmed', async () => {
       await failAt({
         probe: { tracks: [] },
         preflight: { estimate: estimate('confirmed'), coverage: { byReason: {} } }
@@ -290,7 +290,7 @@ describe('JobManager', () => {
       expect(pending[1].input.artifacts).toEqual({ probe: { tracks: [] }, preconfirmed: true })
     })
 
-    it('cancelado na revisão: refaz e pede confirmação de novo', async () => {
+    it('cancelled during review: re-runs preflight and asks for confirmation again', async () => {
       await failAt({
         probe: { tracks: [] },
         preflight: { estimate: estimate('needs-confirmation'), coverage: { byReason: {} } }
@@ -301,7 +301,7 @@ describe('JobManager', () => {
     })
   })
 
-  it('erro inesperado (não AppError) vira INTERNAL', async () => {
+  it('maps unexpected non-AppError failures to INTERNAL', async () => {
     await manager.create(req())
     await tick()
     pending[0].reject(
@@ -311,7 +311,7 @@ describe('JobManager', () => {
     expect((await manager.get('job-1')).error).toEqual({ code: 'INTERNAL', message: 'bug' })
   })
 
-  it('a linha de falha do job fica no log do job', async () => {
+  it('records the job failure line under the job log context', async () => {
     await manager.create(req())
     await tick()
     pending[0].reject(
@@ -321,7 +321,7 @@ describe('JobManager', () => {
     expect(logged).toContainEqual({ msg: 'job job-1 failed: LLM_AUTH x', jobId: 'job-1' })
   })
 
-  it('remove só terminais: apaga o workdir e arquiva a linha', async () => {
+  it('remove only accepts terminal jobs, deletes workdir, and archives the row', async () => {
     await manager.create(req())
     await tick()
     await expect(manager.remove('job-1')).rejects.toMatchObject({ code: 'JOB_INVALID_STATE' })
@@ -331,7 +331,7 @@ describe('JobManager', () => {
     await tick()
     await manager.remove('job-1')
     expect(existsSync(join(workRoot, 'job-1'))).toBe(false)
-    // A linha fica: o detalhe (resultado, erro) continua abrindo, só sai da Fila.
+    // The row stays so detail views (result, error) still work; it is only hidden from the queue.
     expect(await manager.get('job-1')).toMatchObject({
       status: 'failed',
       error: { code: 'LLM_AUTH' },
@@ -339,13 +339,13 @@ describe('JobManager', () => {
     })
     expect((await manager.list()).map((j) => j.id)).toEqual([])
     await expect(manager.remove('nope')).rejects.toMatchObject({ code: 'JOB_NOT_FOUND' })
-    // Arquivar de novo não faz nada (nem muda a data).
+    // Re-archiving is a no-op and preserves the original timestamp.
     const first = (await manager.get('job-1')).archivedAt
     await manager.remove('job-1')
     expect((await manager.get('job-1')).archivedAt).toBe(first)
   })
 
-  it('clearFinished arquiva só concluídos/cancelados, com workdir apagado', async () => {
+  it('clearFinished archives only completed/cancelled jobs and deletes their workdirs', async () => {
     concurrency = 1
     await manager.create(req())
     await manager.create(req())
@@ -358,12 +358,11 @@ describe('JobManager', () => {
       archivedAt: expect.any(String)
     })
     expect((await manager.list()).map((j) => j.id)).toEqual(['job-1'])
-    // O que roda (job-1) não é tocado.
     expect((await manager.get('job-1')).status).toBe('running')
     expect(await manager.clearFinished()).toEqual([])
   })
 
-  describe('histórico e exclusão definitiva', () => {
+  describe('history and permanent deletion', () => {
     async function finished(id: string, status: JobStatus = 'completed'): Promise<void> {
       await repo.insert({
         id,
@@ -374,7 +373,7 @@ describe('JobManager', () => {
       mkdirSync(join(workRoot, id), { recursive: true })
     }
 
-    it('history junta arquivados e terminais da Fila, sem os ativos, e marca archivedAt', async () => {
+    it('history combines archived and terminal queue jobs, excludes active ones, and sets archivedAt', async () => {
       await finished('f1')
       await finished('f2', 'failed')
       await finished('f3', 'running')
@@ -391,11 +390,11 @@ describe('JobManager', () => {
       expect(some.hasMore).toBe(true)
     })
 
-    it('purge por id apaga a linha e o workdir, arquivada ou não, e sai das métricas', async () => {
+    it('purge by id deletes row and workdir whether archived or not, removing it from metrics', async () => {
       await finished('p1')
       await finished('p2')
       await manager.remove('p1')
-      mkdirSync(join(workRoot, 'p1'), { recursive: true }) // sobra no disco
+      mkdirSync(join(workRoot, 'p1'), { recursive: true }) // leftover on disk
       await expect(manager.purge({ id: 'p1' })).resolves.toEqual({ deleted: 1 })
       await expect(manager.purge({ id: 'p2' })).resolves.toEqual({ deleted: 1 })
       expect(existsSync(join(workRoot, 'p1'))).toBe(false)
@@ -405,7 +404,7 @@ describe('JobManager', () => {
       await expect(manager.purge({ id: 'p1' })).rejects.toMatchObject({ code: 'JOB_NOT_FOUND' })
     })
 
-    it('purge recusa tarefa ativa e não apaga nada', async () => {
+    it('purge rejects active jobs without deleting anything', async () => {
       await manager.create(req())
       await tick()
       expect((await manager.get('job-1')).status).toBe('running')
@@ -418,7 +417,7 @@ describe('JobManager', () => {
       expect(existsSync(join(workRoot, 'q1'))).toBe(true)
     })
 
-    it('purge por idade apaga só os arquivados há mais de N dias', async () => {
+    it('purge by age deletes only jobs archived more than N days ago', async () => {
       for (const id of ['o1', 'o2', 'n1', 'fila']) await finished(id)
       await manager.remove('o1')
       await manager.remove('o2')
@@ -438,13 +437,13 @@ describe('JobManager', () => {
       expect(await repo.get('o2')).toBeNull()
       expect(existsSync(join(workRoot, 'o1'))).toBe(false)
       expect(await repo.get('n1')).not.toBeNull()
-      // Terminal na Fila (não arquivado) nunca entra na limpeza por idade.
+      // Unarchived terminal jobs in the queue are never purged by age.
       expect(await repo.get('fila')).not.toBeNull()
       await expect(manager.purge({ olderThanDays: 30 })).resolves.toEqual({ deleted: 0 })
     })
   })
 
-  describe('arquivados', () => {
+  describe('archived jobs', () => {
     const preflight = {
       estimate: { decision: 'confirmed' },
       coverage: { total: 1 },
@@ -467,7 +466,7 @@ describe('JobManager', () => {
       mkdirSync(join(workRoot, id), { recursive: true })
     }
 
-    it('poda as etapas de retomada e guarda o que o detalhe mostra', async () => {
+    it('prunes resume artifacts and keeps only detail-view data', async () => {
       await seed('old', 'completed', {
         probe: { tracks: [] },
         extract: { files: [{ path: '/x', size: 1, sha256: 'h', trackId: 2, language: 'ja' }] },
@@ -501,7 +500,7 @@ describe('JobManager', () => {
       })
     })
 
-    it('job anterior à migração (sem artefatos) arquiva e abre', async () => {
+    it('pre-migration job without artifacts archives and opens cleanly', async () => {
       await seed('legacy', 'cancelled', {}, { kind: 'translate', source: join(root, 'a.srt') })
       await manager.remove('legacy')
       expect((await repo.get('legacy'))!.artifacts).toEqual({})
@@ -509,7 +508,7 @@ describe('JobManager', () => {
       expect(await manager.get('legacy')).toMatchObject({ status: 'cancelled' })
     })
 
-    it('retry, retry-lines, retranslate e retryMany recusam arquivado', async () => {
+    it('retry, retryLines, retranslate, and retryMany reject archived jobs', async () => {
       await seed('f', 'failed', {})
       await seed('w', 'completed-with-warnings', {})
       await repo.update('w', {
@@ -524,14 +523,14 @@ describe('JobManager', () => {
       expect((await manager.get('f')).status).toBe('failed')
     })
 
-    it('arquivados continuam em stats e fora das entradas em uso', async () => {
+    it('archived jobs remain in stats and are excluded from inputsInUse', async () => {
       await seed('f', 'failed', {})
       await manager.remove('f')
       expect((await manager.statsRows()).map((r) => r.status)).toEqual(['failed'])
       expect([...(await manager.inputsInUse())]).toEqual([])
     })
 
-    it('a coleta apaga o workdir que sobrou de um arquivado', async () => {
+    it('garbage collection removes leftover workdir of an archived job', async () => {
       await seed('f', 'failed', {})
       await manager.remove('f')
       mkdirSync(join(workRoot, 'f'), { recursive: true })
@@ -540,7 +539,7 @@ describe('JobManager', () => {
     })
   })
 
-  it('inputsInUse: entradas de todo job que ainda pode rodar (retry incluído), não dos concluídos', async () => {
+  it('inputsInUse includes inputs from all runnable/retryable jobs and excludes completed ones', async () => {
     const insert = (id: string, status: JobStatus, spec: unknown): Promise<unknown> =>
       repo.insert({ id, kind: 'pipeline', spec, status })
     await insert('q', 'queued', {
@@ -576,7 +575,7 @@ describe('JobManager', () => {
     ])
   })
 
-  it('clearFinished mantém o lote e o batchId dos arquivados', async () => {
+  it('clearFinished preserves batch and batchId for archived jobs', async () => {
     const batches = new BatchRepository(t.db)
     const b = { name: '', kind: 'translate' as const, root: null, options: {} }
     const job = (id: string, status: 'cancelled' | 'failed'): NewJob => ({
@@ -588,17 +587,17 @@ describe('JobManager', () => {
     await batches.insertWithJobs({ ...b, id: 'b1' }, [job('x1', 'cancelled')])
     await batches.insertWithJobs({ ...b, id: 'b2' }, [job('x2', 'cancelled'), job('x3', 'failed')])
     expect((await manager.clearFinished()).sort()).toEqual(['x1', 'x2'])
-    // O lote do histórico continua: o arquivado aponta para ele.
+    // The batch stays in history because the archived job still references it.
     expect(await batches.get('b1')).not.toBeNull()
     expect((await repo.get('x1'))!.batchId).toBe('b1')
     await manager.collectGarbage()
     expect(await batches.get('b1')).not.toBeNull()
-    // Na Fila, só o lote que ainda tem trabalho.
+    // Only the batch with remaining work appears in the active queue.
     expect((await batches.list()).map((x) => x.id)).toEqual(['b2'])
     expect(await batches.counts('b2')).toEqual({ failed: 1 })
   })
 
-  it('collectGarbage remove workdirs órfãos e lotes sem jobs', async () => {
+  it('collectGarbage removes orphan workdirs and empty batches', async () => {
     const batches = new BatchRepository(t.db)
     await batches.insertWithJobs(
       { id: 'b1', name: '', kind: 'translate', root: null, options: {} },
@@ -610,7 +609,7 @@ describe('JobManager', () => {
     expect(await batches.get('b1')).toBeNull()
   })
 
-  it('isPresetInUse considera jobs não terminais', async () => {
+  it('isPresetInUse tracks non-terminal jobs', async () => {
     concurrency = 1
     await manager.create(req())
     await tick()
@@ -621,7 +620,7 @@ describe('JobManager', () => {
     expect(await manager.isPresetInUse('p-test')).toBe(false)
   })
 
-  it('dispose aborta e marca interrupted (não cancelled)', async () => {
+  it('dispose aborts running jobs and marks them interrupted (not cancelled)', async () => {
     await manager.create(req())
     await tick()
     await manager.dispose(500)
@@ -629,8 +628,8 @@ describe('JobManager', () => {
     await expect(manager.create(req())).rejects.toMatchObject({ code: 'CANCELLED' })
   })
 
-  describe('shutdown: races com start() e escritas tardias', () => {
-    it('dispose() durante start() suspenso em I/O não inicia runner.run e devolve o job à fila', async () => {
+  describe('shutdown: races with start() and late writes', () => {
+    it('dispose() while start() is awaiting I/O skips runner.run and returns job to queued', async () => {
       let release!: () => void
       const gate = new Promise<void>((r) => (release = r))
       const update = repo.update.bind(repo)
@@ -652,7 +651,7 @@ describe('JobManager', () => {
       expect(logged.filter((l) => /failed/.test(l.msg))).toEqual([])
     })
 
-    it('dispose() concorrente devolve a mesma espera (idempotente)', async () => {
+    it('concurrent dispose() calls share the same shutdown promise (idempotent)', async () => {
       await manager.create(req())
       await until(() => pending.length === 1)
       const a = manager.dispose(500)
@@ -661,12 +660,12 @@ describe('JobManager', () => {
       expect((await repo.get('job-1'))!.status).toBe('interrupted')
     })
 
-    it('timeout do dispose: callbacks tardios não leem nem escrevem no banco fechado', async () => {
+    it('dispose timeout: late callbacks do not read from or write to the closed database', async () => {
       await manager.dispose(10)
       const stuck: Pending[] = []
       const m2 = new JobManager({
         repo,
-        // Runner que ignora o abort (sidecar travado): só termina quando o kill acontece.
+        // Runner that ignores abort (simulating a stuck sidecar) until explicitly settled.
         runner: {
           run: (input, hooks) =>
             new Promise<RunOutcome>((resolve, reject) => {
@@ -700,7 +699,7 @@ describe('JobManager', () => {
       expect((await repo.get(stuck[0].id))!.status).toBe('interrupted')
       expect((await repo.get(stuck[1].id))!.status).toBe('interrupted')
 
-      // Banco "fechado": qualquer acesso lança, como o LibSQL após `close()`.
+      // Simulate a closed database: any access throws, matching LibSQL after `close()`.
       const closed = (): never => {
         throw new Error('database closed')
       }
@@ -709,7 +708,7 @@ describe('JobManager', () => {
       events.length = 0
       logged.length = 0
 
-      // Kill dos sidecars acorda os handlers: um falha, o outro conclui; hooks ainda disparam.
+      // Sidecar kill wakes the handlers: one fails, one finishes, and hooks still fire.
       await expect(stuck[0].hooks.onStep('mux')).resolves.toBeUndefined()
       stuck[0].hooks.onProgress({
         step: 'translate',
@@ -729,17 +728,17 @@ describe('JobManager', () => {
       vi.restoreAllMocks()
     })
 
-    it('job que termina no limite do prazo mantém o estado final', async () => {
+    it('job completing right at the shutdown deadline preserves its final state', async () => {
       await manager.create(req())
       await until(() => pending.length === 1)
-      // Responde ao abort só depois do prazo, concluindo em vez de cancelar.
+      // Completes right at the deadline instead of cancelling.
       done(pending[0])
       await manager.dispose(500)
       expect((await repo.get('job-1'))!.status).toBe('completed')
     })
   })
 
-  it('init: running vira interrupted, órfãos e terminais antigos têm o workdir removido', async () => {
+  it('init marks running jobs as interrupted and removes orphan and old terminal workdirs', async () => {
     await manager.dispose(100)
     await repo.insert({ id: 'old-run', kind: 'translate', spec: {}, status: 'running' })
     await repo.insert({ id: 'old-fail', kind: 'translate', spec: {}, status: 'failed' })
@@ -765,7 +764,7 @@ describe('JobManager', () => {
     await m2.dispose(10)
   })
 
-  it('progresso: evento com throttle e persistência por chunk', async () => {
+  it('progress: throttles emitted events and persists chunk progress', async () => {
     await manager.create(req())
     await tick()
     const h = pending[0].hooks
@@ -776,13 +775,13 @@ describe('JobManager', () => {
     expect(events.filter((e) => e.status === 'running').length).toBeLessThanOrEqual(2)
   })
 
-  describe('escritas de progresso: ordem e guarda', () => {
+  describe('progress writes: ordering and guard', () => {
     const chunk = (done: number): Parameters<RunHooks['onProgress']>[0] => ({
       step: 'translate',
       translation: { done, total: 100, cached: 0 }
     })
 
-    /** Atrasa só as escritas de progresso (latência assimétrica frente às transições). */
+    /** Delays only progress writes to simulate asymmetric latency against state transitions. */
     function slowProgress(): { release(): void; writes: number[] } {
       let release!: () => void
       const gate = new Promise<void>((r) => (release = r))
@@ -798,24 +797,24 @@ describe('JobManager', () => {
       return { release, writes }
     }
 
-    it('progresso lento não sobrescreve o estado final após finish()', async () => {
+    it('slow progress write does not overwrite terminal state after finish()', async () => {
       await manager.create(req())
       await until(() => pending.length === 1)
       const slow = slowProgress()
       pending[0].hooks.onProgress(chunk(40))
       done(pending[0])
       await tick()
-      // A transição terminal espera o progresso pendente: nada terminou ainda.
+      // Terminal transition waits for the in-flight progress write.
       expect((await repo.get('job-1'))!.status).toBe('running')
       slow.release()
       await until(async () => (await repo.get('job-1'))!.status === 'completed')
       const row = (await repo.get('job-1'))!
       expect(slow.writes).toEqual([40])
-      // Uma escrita atrasada pós-`finish` traria `step: 'translate'` de volta.
+      // A late post-finish write would have overwritten `step` back to `'translate'`.
       expect(row.progress.step).toBeNull()
     })
 
-    it('snapshots pendentes coalescem numa escrita só com o mais recente', async () => {
+    it('pending progress snapshots coalesce into a single write with the latest value', async () => {
       await manager.create(req())
       await until(() => pending.length === 1)
       const slow = slowProgress()
@@ -828,7 +827,7 @@ describe('JobManager', () => {
       expect((await repo.get('job-1'))!.progress.translation?.done).toBe(40)
     })
 
-    it('onStep espera o progresso pendente e vence na ordem', async () => {
+    it('onStep waits for pending progress write and wins in order', async () => {
       await manager.create(req())
       await until(() => pending.length === 1)
       const slow = slowProgress()
@@ -843,7 +842,7 @@ describe('JobManager', () => {
       expect(row.progress).toEqual({ step: 'mux' })
     })
 
-    it('progresso tardio não reverte pause (awaiting-confirmation)', async () => {
+    it('late progress write does not revert pause (awaiting-confirmation)', async () => {
       await manager.create(req())
       await until(() => pending.length === 1)
       const slow = slowProgress()
@@ -857,10 +856,10 @@ describe('JobManager', () => {
       expect(row.progress.step).toBe('preflight')
     })
 
-    it('escrita de progresso em job que saiu de running não altera o banco', async () => {
+    it('progress write on a job that left running does not modify the database', async () => {
       await manager.create(req())
       await until(() => pending.length === 1)
-      // Estado terminal gravado por fora (ex.: outro caminho já encerrou o job).
+      // Terminal state written externally (e.g., another path already ended the job).
       await repo.update('job-1', { status: 'cancelled', progress: { step: null } })
       pending[0].hooks.onProgress(chunk(40))
       await tick()
@@ -869,7 +868,7 @@ describe('JobManager', () => {
       expect(row.progress).toEqual({ step: null })
     })
 
-    it('falha numa escrita de progresso não trava as seguintes', async () => {
+    it('failure in one progress write does not block subsequent writes', async () => {
       await manager.create(req())
       await until(() => pending.length === 1)
       const guarded = repo.updateWhileRunning.bind(repo)
@@ -891,7 +890,7 @@ describe('JobManager', () => {
     })
   })
 
-  it('awaiting-confirmation libera o slot; confirm retoma com a decisão confirmada', async () => {
+  it('awaiting-confirmation releases the queue slot; confirm resumes with confirmed decision', async () => {
     concurrency = 1
     await manager.create(req())
     await manager.create(req())
@@ -911,7 +910,7 @@ describe('JobManager', () => {
       status: 'awaiting-confirmation',
       result: { outputs: [], warnings: [], preflight: estimate }
     })
-    await until(() => pending.length === 2) // o slot foi liberado para o job-2
+    await until(() => pending.length === 2) // slot was released for job-2
     const j = await manager.get('job-1')
     expect(j).toMatchObject({ status: 'awaiting-confirmation', finishedAt: null })
     expect(j.result?.preflight?.decision).toBe('needs-confirmation')
@@ -926,7 +925,7 @@ describe('JobManager', () => {
     expect(pending[2].input.artifacts.preflight?.estimate.decision).toBe('confirmed')
   })
 
-  describe('memory (ignorar traduções salvas)', () => {
+  describe('memory (skipping saved translations)', () => {
     const estimate = {
       model: { id: 'a/b', pricing: null, catalogFetchedAt: null },
       approximate: true,
@@ -938,7 +937,7 @@ describe('JobManager', () => {
     const specMemory = async (id: string): Promise<unknown> =>
       ((await repo.get(id))!.spec as { memory?: string }).memory
 
-    it("congela no spec (padrão 'use') e expõe no job", async () => {
+    it("freezes memory mode in spec (default 'use') and exposes it on the job", async () => {
       expect((await manager.create(req())).memory).toBe('use')
       expect((await manager.create({ ...req(), memory: 'skip' } as JobCreateRequest)).memory).toBe(
         'skip'
@@ -946,10 +945,10 @@ describe('JobManager', () => {
       expect(await specMemory('job-2')).toBe('skip')
     })
 
-    it('retry herda a escolha original; trocar descarta preflight e tradução', async () => {
+    it('retry inherits original memory mode; changing it discards preflight and translation', async () => {
       await manager.create({ ...req(), memory: 'skip' } as JobCreateRequest)
       await tick()
-      // Tradução concluída (arquivo confere): o retry mantém o preflight dela.
+      // Translation already completed (file matches): retry keeps its preflight.
       writeFileSync(join(root, 't.srt'), 'x')
       const translated = {
         file: { ...(await fileArtifact(join(root, 't.srt'))), format: 'srt' as const },
@@ -1012,7 +1011,7 @@ describe('JobManager', () => {
       }
     })
 
-    it('retry com memory num job que não traduz: INVALID_INPUT', async () => {
+    it('retry with memory override on a non-translation job fails with INVALID_INPUT', async () => {
       writeFileSync(join(root, 'a.mkv'), 'x')
       await manager.create({ kind: 'extract', source: join(root, 'a.mkv'), trackIds: [1] })
       await tick()
@@ -1027,7 +1026,7 @@ describe('JobManager', () => {
       await expect(manager.retry('job-1', 'skip')).rejects.toMatchObject({ code: 'INVALID_INPUT' })
     })
 
-    it('revisão: setMemory refaz só o preflight e força nova confirmação', async () => {
+    it('review: setMemory re-runs only preflight and forces a new confirmation', async () => {
       await manager.create(req())
       await tick()
       await pending[0].hooks.onArtifacts({
@@ -1039,7 +1038,6 @@ describe('JobManager', () => {
       })
       await until(async () => (await manager.get('job-1')).status === 'awaiting-confirmation')
 
-      // Mesma escolha: nada muda.
       expect((await manager.setMemory('job-1', 'use')).status).toBe('awaiting-confirmation')
       const j = await manager.setMemory('job-1', 'skip')
       expect(j).toMatchObject({ status: 'queued', memory: 'skip', result: null })
@@ -1052,7 +1050,7 @@ describe('JobManager', () => {
     })
   })
 
-  describe('revisão: setModel', () => {
+  describe('review: setModel', () => {
     const estimate: PreflightEstimate = {
       model: { id: 'a/b', pricing: null, catalogFetchedAt: null },
       approximate: true,
@@ -1074,10 +1072,9 @@ describe('JobManager', () => {
       await until(async () => (await manager.get('job-1')).status === 'awaiting-confirmation')
     }
 
-    it('troca o modelo congelado, refaz só o preflight e força nova confirmação', async () => {
+    it('updates frozen model, re-runs only preflight, and forces a new confirmation', async () => {
       await awaitReview()
       const before = (await manager.get('job-1')).translation!
-      // Mesmo modelo: nada muda.
       expect((await manager.setModel('job-1', before.model!)).status).toBe('awaiting-confirmation')
 
       const j = await manager.setModel('job-1', 'acme/other')
@@ -1094,7 +1091,7 @@ describe('JobManager', () => {
       })
     })
 
-    it('num job que não traduz: JOB_INVALID_STATE fora da revisão', async () => {
+    it('rejects non-translation job outside review with JOB_INVALID_STATE', async () => {
       writeFileSync(join(root, 'a.mkv'), 'x')
       await manager.create({ kind: 'extract', source: join(root, 'a.mkv'), trackIds: [1] })
       await tick()
@@ -1104,8 +1101,8 @@ describe('JobManager', () => {
     })
   })
 
-  describe('retranslate (sem o cache)', () => {
-    it('cria um job novo com o spec congelado, memory skip, fora do lote, substituindo as saídas que existem', async () => {
+  describe('retranslate (bypassing cache)', () => {
+    it('creates a new standalone job with frozen spec, memory skip, replacing existing outputs', async () => {
       const published = join(root, 'a.pt-BR.srt')
       writeFileSync(published, 'old')
       await manager.create({ ...req(), deferConfirmToBatch: true } as JobCreateRequest)
@@ -1115,7 +1112,7 @@ describe('JobManager', () => {
         result: { outputs: [published], warnings: [], subtitle: published }
       })
       await until(async () => (await manager.get('job-1')).status === 'completed')
-      // O MKV de antes foi apagado: não entra no `replace`.
+      // Previous MKV was deleted, so it is omitted from `replace`.
       await repo.update('job-1', {
         artifacts: { mux: { output: join(root, 'gone.mkv'), warnings: [] } }
       })
@@ -1125,11 +1122,10 @@ describe('JobManager', () => {
       const row = (await repo.get('job-2'))!
       expect(row.spec).toMatchObject({ memory: 'skip', deferConfirmToBatch: false })
       expect(row.artifacts).toEqual({ replace: { subtitle: published } })
-      // O job de antes fica como estava.
       expect((await manager.get('job-1')).status).toBe('completed')
     })
 
-    it('só para job concluído que traduz', async () => {
+    it('only allows completed translation jobs', async () => {
       await manager.create(req())
       await until(() => pending.length === 1)
       await expect(manager.retranslate('job-1')).rejects.toMatchObject({
@@ -1139,7 +1135,7 @@ describe('JobManager', () => {
     })
   })
 
-  it('dismissConsistency grava a flag no resultado de um job terminal com relatório', async () => {
+  it('dismissConsistency persists the flag on a terminal job with a consistency report', async () => {
     const consistency = {
       analyzedCues: 1,
       candidates: 1,
@@ -1159,13 +1155,13 @@ describe('JobManager', () => {
     expect((await manager.dismissConsistency('job-1')).result?.consistencyDismissed).toBe(true)
     done(pending[1])
     await until(async () => (await manager.get('job-2')).status === 'completed')
-    // Sem relatório de consistência não há o que dispensar.
+    // Cannot dismiss when there is no consistency report.
     await expect(manager.dismissConsistency('job-2')).rejects.toMatchObject({
       code: 'JOB_INVALID_STATE'
     })
   })
 
-  it('as chaves de repetição do preflight saem ao confirmar e ao cancelar', async () => {
+  it('clears preflight repeat keys on confirm and cancel', async () => {
     concurrency = 2
     await manager.create(req())
     await manager.create(req())
@@ -1193,7 +1189,7 @@ describe('JobManager', () => {
     expect((await stored('job-2')).preflight?.estimate).toEqual(estimate)
   })
 
-  it('awaiting-confirmation sobrevive ao reinício (não vira interrupted) e pode ser cancelado', async () => {
+  it('awaiting-confirmation survives restart (stays awaiting-confirmation) and can be cancelled', async () => {
     await manager.create(req())
     await until(() => pending.length === 1)
     pending[0].resolve({ status: 'awaiting-confirmation', result: { outputs: [], warnings: [] } })
@@ -1214,14 +1210,14 @@ describe('JobManager', () => {
   })
 })
 
-describe('JobManager: aquecimento do cache no lote', () => {
+describe('JobManager: batch cache warmup', () => {
   const SRT = '1\n00:00:01,000 --> 00:00:02,000\nHi\n'
   const PREFLIGHT = {
     preflight: { estimate: { decision: 'auto' }, coverage: {} }
   } as unknown as Artifacts
   const TRANSLATED = { ...PREFLIGHT, translate: {} } as unknown as Artifacts
 
-  /** Lote de tradução com os arquivos na ordem dada; ids `b-1`, `b-2`… */
+  /** Creates a translation batch in the given file order with ids `b-1`, `b-2`, ... */
   async function batchOf(
     files: string[],
     over: Partial<Extract<JobCreateRequest, { kind: 'translate' }>> = {}
@@ -1246,7 +1242,7 @@ describe('JobManager: aquecimento do cache no lote', () => {
   const status = (id: string, s: string): Promise<void> =>
     until(async () => (await manager.get(id)).status === s)
 
-  /** Runner falso até a tradução: grava o preflight e respeita a espera. */
+  /** Fake runner up to translation: saves preflight and honors the warmup hold. */
   async function toTranslate(p: Pending): Promise<boolean> {
     await p.hooks.onArtifacts(PREFLIGHT)
     const held = (await p.hooks.holdBeforeTranslate?.()) ?? false
@@ -1254,7 +1250,7 @@ describe('JobManager: aquecimento do cache no lote', () => {
     return held
   }
 
-  it('o 2º espera na fila e é liberado quando o 1º grava a tradução, antes do fim dele', async () => {
+  it('holds follower in queue and releases it once leader saves translation, before leader finishes', async () => {
     await batchOf(['Show - 01.srt', 'Show - 02.srt'])
     await until(() => runs('b-1') === 1 && runs('b-2') === 1)
     expect(await toTranslate(run('b-2'))).toBe(true)
@@ -1262,13 +1258,13 @@ describe('JobManager: aquecimento do cache no lote', () => {
     expect(events.at(-1)).toMatchObject({ id: 'b-2', status: 'queued' })
     expect((await manager.get('b-2')).startedAt).toBeNull()
     await tick()
-    // Com slot livre, continua na fila: o preflight já está feito e o 1º não traduziu.
+    // Stays queued despite a free slot: preflight is done and the first file has not translated yet.
     expect(runs('b-2')).toBe(1)
 
     expect(await toTranslate(run('b-1'))).toBe(false)
     await run('b-1').hooks.onArtifacts(TRANSLATED)
     await until(() => runs('b-2') === 2)
-    // Liberado com o 1º ainda rodando (gravação/mux).
+    // Released while the first file is still running (write/mux).
     expect((await manager.get('b-1')).status).toBe('running')
     expect(run('b-2').input.artifacts.preflight).toBeDefined()
     expect(await toTranslate(run('b-2'))).toBe(false)
@@ -1277,7 +1273,7 @@ describe('JobManager: aquecimento do cache no lote', () => {
     await status('b-2', 'completed')
   })
 
-  it('o 1º traduz com as vagas dos que esperam por ele (até jobs.concurrency)', async () => {
+  it('grants leader the slots of waiting siblings up to jobs.concurrency', async () => {
     concurrency = 4
     await batchOf(['Show - 01.srt', 'Show - 02.srt', 'Show - 03.srt'])
     await until(() => runs('b-1') === 1 && runs('b-2') === 1 && runs('b-3') === 1)
@@ -1285,19 +1281,19 @@ describe('JobManager: aquecimento do cache no lote', () => {
     expect(await toTranslate(run('b-3'))).toBe(true)
     await status('b-3', 'queued')
     expect(await toTranslate(run('b-1'))).toBe(false)
-    // Ele mais os 2 que esperam: 3 vagas (há 4).
+    // Itself plus 2 waiting siblings = 3 slots (out of 4 available).
     expect(await run('b-1').hooks.laneShare?.()).toBe(3)
     expect(logged.some((l) => l.msg.includes('3 queue slots'))).toBe(true)
-    // Os demais do grupo nunca ganham vagas extras.
+    // Siblings in the group never receive extra slots.
     await run('b-1').hooks.onArtifacts(TRANSLATED)
     await until(() => runs('b-2') === 2 && runs('b-3') === 2)
     expect(await run('b-2').hooks.laneShare?.()).toBe(1)
-    // Ninguém mais esperando: o 1º volta a 1.
+    // No siblings waiting anymore: first file drops back to 1 slot.
     expect(await run('b-1').hooks.laneShare?.()).toBe(1)
     for (const id of ['b-1', 'b-2', 'b-3']) await manager.cancel(id)
   })
 
-  it('job avulso: 1 vaga', async () => {
+  it('standalone job receives 1 slot', async () => {
     writeFileSync(join(root, 'a.srt'), SRT)
     const single = await manager.create(req())
     await until(() => pending.some((p) => p.id === single.id))
@@ -1305,7 +1301,7 @@ describe('JobManager: aquecimento do cache no lote', () => {
     await manager.cancel(single.id)
   })
 
-  it('vagas extras limitadas por jobs.concurrency', async () => {
+  it('caps extra warmup slots at jobs.concurrency', async () => {
     await batchOf(['Show - 01.srt', 'Show - 02.srt', 'Show - 03.srt'])
     await until(() => runs('b-1') === 1 && runs('b-2') === 1)
     expect(await toTranslate(run('b-2'))).toBe(true)
@@ -1318,7 +1314,7 @@ describe('JobManager: aquecimento do cache no lote', () => {
     await manager.cancel('b-3')
   })
 
-  it('o 1º falha ou é cancelado: os demais do grupo seguem', async () => {
+  it('releases waiting siblings when leader fails', async () => {
     await batchOf(['Show - 01.srt', 'Show - 02.srt', 'Show - 03.srt'])
     await until(() => runs('b-1') === 1 && runs('b-2') === 1)
     expect(await toTranslate(run('b-2'))).toBe(true)
@@ -1339,7 +1335,7 @@ describe('JobManager: aquecimento do cache no lote', () => {
     await manager.cancel('b-3')
   })
 
-  it('cancelar o 1º também libera', async () => {
+  it('releases waiting siblings when leader is cancelled', async () => {
     await batchOf(['Show - 01.srt', 'Show - 02.srt'])
     await until(() => runs('b-1') === 1 && runs('b-2') === 1)
     expect(await toTranslate(run('b-2'))).toBe(true)
@@ -1350,7 +1346,7 @@ describe('JobManager: aquecimento do cache no lote', () => {
     await manager.cancel('b-2')
   })
 
-  it('memory skip: sem espera', async () => {
+  it('does not hold followers when memory is skip', async () => {
     await batchOf(['Show - 01.srt', 'Show - 02.srt'], { memory: 'skip' })
     await until(() => runs('b-1') === 1 && runs('b-2') === 1)
     expect(await toTranslate(run('b-2'))).toBe(false)
@@ -1358,7 +1354,7 @@ describe('JobManager: aquecimento do cache no lote', () => {
     await manager.cancel('b-2')
   })
 
-  it('obras ou modelos diferentes no mesmo lote não se esperam', async () => {
+  it('different works or models in the same batch do not wait on each other', async () => {
     writeFileSync(join(root, 'Other - 01.srt'), SRT)
     await batchOf(['Show - 01.srt', 'Show - 02.srt'])
     const other = await resolveJobSpec(
@@ -1376,7 +1372,7 @@ describe('JobManager: aquecimento do cache no lote', () => {
     for (const id of ['b-1', 'b-2', 'o-1']) await manager.cancel(id)
   })
 
-  it('confirmar o lote não solta o 2º antes de o 1º voltar à fila', async () => {
+  it('confirming a batch does not release follower before leader is re-queued', async () => {
     await batchOf(['Show - 01.srt', 'Show - 02.srt'])
     await until(() => runs('b-1') === 1 && runs('b-2') === 1)
     for (const id of ['b-1', 'b-2']) {
@@ -1394,7 +1390,7 @@ describe('JobManager: aquecimento do cache no lote', () => {
     await manager.cancel('b-2')
   })
 
-  it('reinício com o 1º interrompido: os demais seguem, sem ficar presos', async () => {
+  it('after restart with interrupted leader, siblings proceed without getting stuck', async () => {
     await batchOf(['Show - 01.srt', 'Show - 02.srt'])
     await until(() => runs('b-1') === 1 && runs('b-2') === 1)
     expect(await toTranslate(run('b-2'))).toBe(true)
@@ -1429,7 +1425,7 @@ describe('JobManager: aquecimento do cache no lote', () => {
     expect(await b2.hooks.holdBeforeTranslate?.()).toBe(false)
     b2.resolve({ status: 'completed', result: { outputs: [], warnings: [] } })
 
-    // Retomar o 1º não o faz esperar ninguém.
+    // Retrying the first file does not make it wait on siblings.
     await m2.retry('b-1')
     await until(() => started.some((p) => p.id === 'b-1'))
     expect(await started.find((p) => p.id === 'b-1')!.hooks.holdBeforeTranslate?.()).toBe(false)

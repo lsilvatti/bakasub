@@ -255,10 +255,6 @@ export interface ArrLibraryCommonOptions {
   eventBatchMs?: number
 }
 
-// ---------------------------------------------------------------------------
-// Sonarr Library & Coverage Service
-// ---------------------------------------------------------------------------
-
 export type SonarrLibraryClient = Pick<
   SonarrClient,
   'listSeries' | 'listEpisodes' | 'listEpisodeFiles' | 'invalidate' | 'invalidateSeries'
@@ -920,10 +916,6 @@ export class SonarrLibraryService {
     return task
   }
 }
-
-// ---------------------------------------------------------------------------
-// Radarr Library & Coverage Service
-// ---------------------------------------------------------------------------
 
 export type RadarrLibraryClient = Pick<RadarrClient, 'listMovies' | 'getMovie' | 'invalidate'>
 

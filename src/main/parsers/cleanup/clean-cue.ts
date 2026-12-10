@@ -7,7 +7,7 @@ export type CueOutcome =
   | {
       readonly kind: 'changed'
       readonly nodes: readonly Node[]
-      /** O único rótulo tirado de uma fala de uma pessoa só; senão, não dá para saber quem fala. */
+      /** The single speaker label stripped from a single-speaker cue; omitted when ambiguous. */
       readonly speaker?: string
     }
   | { readonly kind: 'removed' }
@@ -21,9 +21,9 @@ const sameNodes = (a: readonly Node[], b: readonly Node[]): boolean =>
   a.length === b.length && a.every((n, i) => n === b[i])
 
 /**
- * Aplica as regras até nada mais mudar: ao tirar uma tag, o texto vizinho pode formar outra tag
- * ou um emoji, e limpar duas vezes tem de ser igual a limpar uma. Cada passada que muda algo
- * encurta o texto, então o laço termina.
+ * Applies rules until a fixed point: stripping a tag can merge adjacent text into another tag
+ * or emoji, and cleaning twice must equal cleaning once. Each changing pass shortens the text,
+ * so the loop always terminates.
  */
 export function cleanCue(
   original: readonly Node[],

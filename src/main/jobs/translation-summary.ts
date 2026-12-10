@@ -11,7 +11,7 @@ interface FrozenTranslation {
 
 interface ExtractedFiles {
   extract?: { files?: readonly { trackId?: unknown; language?: unknown }[] }
-  /** Idioma promovido quando o job foi arquivado e `extract` saiu (`jobs/archive.ts`). */
+  /** Language promoted when the job was archived and `extract` was dropped (`jobs/archive.ts`). */
   archived?: { sourceLang?: unknown }
 }
 

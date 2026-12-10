@@ -2,15 +2,13 @@ import { translationSummary } from './translation-summary'
 import type { Artifacts } from './artifacts'
 
 /**
- * O que um job arquivado guarda de `artifacts`: só o que o `JobDetail` mostra depois que o job saiu
- * da Fila (estimativa, cobertura, instruções enviadas à IA, amostras). As etapas de retomada
- * (`probe`, `extract`, `translate`, `validate`, `write`, `mux`) e os marcadores de retry
- * (`patch`, `replace`, `reestimate`, `preconfirmed`) apontam para o workdir, que é apagado, e as
- * chaves de repetição do lote só servem enquanto o job aguarda confirmação: tudo isso sai.
+ * Prunes `artifacts` for an archived job, keeping only what `JobDetail` displays after leaving the
+ * Queue (estimate, coverage, prompt summary, sample lines). Resume step outputs (`probe`,
+ * `extract`, `translate`, `validate`, `write`, `mux`), retry markers (`patch`, `replace`,
+ * `reestimate`, `preconfirmed`), and batch repeat keys are dropped since the workdir is deleted.
  *
- * O idioma de origem, que `translationSummary` lê da faixa extraída, é promovido para
- * `archived.sourceLang` antes de `extract` sair. Aceita artefatos ausentes ou de jobs anteriores a
- * qualquer campo (`{}` ou `null`).
+ * Promotes `sourceLang` (otherwise read from `extract`) into `archived.sourceLang` before dropping
+ * `extract`. Tolerates missing or legacy artifacts (`{}` or `null`).
  */
 export function archivedArtifacts(spec: unknown, raw: unknown): Artifacts {
   const a = (raw ?? {}) as Artifacts

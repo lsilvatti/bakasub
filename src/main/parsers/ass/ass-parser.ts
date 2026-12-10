@@ -14,7 +14,7 @@ interface SplitEvent {
   text: string
 }
 
-/** Separa nas primeiras `count - 1` vírgulas; o restante é o `Text` (que pode ter vírgulas). */
+/** Splits on the first `count - 1` commas; the remainder is `Text` (which may contain commas). */
 function splitEvent(line: string, count: number): SplitEvent | null {
   const fields: string[] = []
   let from = line.indexOf(':') + 1
@@ -71,8 +71,9 @@ function parseEvent(line: string, f: EventFormat): EventResult {
 }
 
 /**
- * Nunca lança por conteúdo. Lança `SubtitleParseError` apenas para entrada vazia ou sem nenhum
- * evento `Dialogue:` legível. Só `Dialogue:` de `[Events]` vira Cue; o resto é trivia em `leading`.
+ * Never throws on malformed content; throws `SubtitleParseError` only for empty input or when no
+ * valid `Dialogue:` event is found. Only `Dialogue:` lines under `[Events]` become cues; everything
+ * else is preserved as trivia in `leading`.
  */
 export function parseAss(
   input: string,

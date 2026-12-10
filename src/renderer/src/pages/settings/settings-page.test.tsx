@@ -208,12 +208,12 @@ describe('Settings', () => {
 
     await userEvent.clear(perJob)
     await userEvent.type(perJob, '6')
-    // Avisa enquanto digita, antes de salvar; não bloqueia.
+    // Warns while typing before saving; does not block.
     expect(screen.getByText(/translation may read less consistently/)).toBeTruthy()
     expect(marker()?.hasAttribute('data-off')).toBe(true)
     await userEvent.tab()
     expect(update).toHaveBeenCalledWith({ 'llm.concurrency.perJob': 6 })
-    // 2 jobs × 6 = 12 requisições contra um teto de 8.
+    // 2 jobs × 6 = 12 requests against a cap of 8.
     expect(
       await screen.findByText(/2 jobs use up to 6 requests each, 12 in total, above the limit of 8/)
     ).toBeTruthy()

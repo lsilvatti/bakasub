@@ -34,7 +34,7 @@ export class SidecarInstaller {
       registry: InstalledRegistry
       idleTimeoutMs: number
       log: Log
-      /** Injetáveis para teste. */
+      /** Test seams. */
       fs?: FsOps
       sleep?: (ms: number) => Promise<void>
       renameDelaysMs?: number[]
@@ -116,8 +116,8 @@ export class SidecarInstaller {
   }
 
   /**
-   * Remove diretórios de artefatos que nenhuma ferramenta registrada referencia + restos de staging
-   * (`.partial-*`). Best-effort: um arquivo ainda travado (EBUSY) fica para o próximo boot.
+   * Removes unreferenced artifact directories and leftover staging dirs (`.partial-*`).
+   * Best-effort: locked files (EBUSY) are left for the next boot.
    */
   async collectGarbage(): Promise<void> {
     const referenced = new Set(
@@ -129,7 +129,7 @@ export class SidecarInstaller {
       this.d.log.info(`sidecar gc: removendo ${name}`)
       await bestEffortRm(this.fs, join(this.d.dirs.archives, name), this.d.log)
     }
-    // Downloads parciais (.part) são mantidos por 7 dias para permitir resume.
+    // Keep partial downloads (.part) for 7 days to allow resume.
     const maxAgeMs = 7 * 24 * 3600 * 1000
     for (const name of await readdir(this.d.dirs.downloads).catch(() => [] as string[])) {
       const full = join(this.d.dirs.downloads, name)
@@ -139,8 +139,8 @@ export class SidecarInstaller {
   }
 
   /**
-   * Escada de recuo para publicar em `final` (handles transitórios no Windows):
-   * rename com backoff -> cópia da árvore podada -> mesma coisa com a árvore completa (nunca executada).
+   * Fallback ladder to publish into `final` (handles transient Windows file locks):
+   * rename with backoff -> copy pruned tree -> repeat with the full tree (never executed).
    */
   private async adopt(pruned: string | null, fullRoot: string, final: string): Promise<void> {
     const candidates = pruned ? [pruned, fullRoot] : [fullRoot]
@@ -163,7 +163,7 @@ export class SidecarInstaller {
       try {
         await bestEffortRm(this.fs, final, this.d.log)
         await this.fs.cp(src, final)
-        // Origem possivelmente travada: o finally/GC cuidam dela.
+        // Source may still be locked; finally/GC will clean it up.
         await bestEffortRm(this.fs, src, this.d.log)
         return
       } catch (err) {
@@ -179,7 +179,7 @@ export class SidecarInstaller {
     )
   }
 
-  /** Executa cada ferramenta (chmod + sonda) a partir de `root`. */
+  /** Ensures execute permissions and probes each tool under `root`. */
   private async probeAll(root: string, unit: InstallUnit, signal: AbortSignal): Promise<void> {
     for (const tool of unit.tools) {
       const bin = resolveInside(root, tool.binaryRelativePath)
@@ -199,8 +199,8 @@ export class SidecarInstaller {
   }
 
   /**
-   * Gera uma cópia enxuta (binários + dependências) e a valida. Qualquer falha cai de volta
-   * para a árvore completa — a poda é otimização, nunca pode impedir a instalação.
+   * Builds and probes a pruned copy (binaries + dependencies). Any failure falls back
+   * to the full tree — pruning is an optimization and must never block installation.
    */
   private async tryPrune(
     fullRoot: string,

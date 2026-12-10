@@ -180,7 +180,6 @@ function toJobItem(row: JobRow): ApiV1JobItem {
 
 type JobStatsSnapshot = Omit<ApiV1Stats, 'memoryEntries'>
 
-/** Aggregates the lightweight job rows (status/progress/result) into the `/stats` job metrics. */
 function aggregateJobStats(
   rows: Pick<JobRow, 'status' | 'progress' | 'result' | 'archivedAt'>[]
 ): JobStatsSnapshot {
@@ -256,10 +255,7 @@ function aggregateJobStats(
   return stats
 }
 
-/**
- * Registers the versioned read-only dashboard endpoints under `/api/v1`.
- * To add new read-only routes later, append a `defineReadRoute(...)` entry here.
- */
+/** Registers the versioned read-only dashboard endpoints under `/api/v1`. */
 export function createApiV1Routes(deps: ApiV1Deps): ReadRouteRegistry {
   const now = deps.now ?? Date.now
   const startedAt = deps.startedAt ?? now()

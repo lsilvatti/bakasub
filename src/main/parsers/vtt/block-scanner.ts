@@ -4,18 +4,18 @@ import { parseVttTiming, type ParsedVttTiming } from './timing-line'
 
 export interface ScannedVttCue {
   kind: 'cue'
-  /** Offset do identificador (ou do timing, sem identificador). */
+  /** Offset of the identifier (or timing line when absent). */
   start: number
-  /** Fim do conteúdo da última linha do cue (sem o EOL). */
+  /** End offset of the cue's last line (excluding EOL). */
   end: number
   line: number
   endLine: number
   identifier: { raw: string; eol: string } | null
   timing: { raw: string; parsed: ParsedVttTiming; line: number }
   timingEol: string
-  /** Região do texto: input.slice(textStart, end). */
+  /** Cue text range: `input.slice(textStart, end)`. */
   textStart: number
-  /** Começa sem linha em branco antes (colado a um cue ou a um bloco de trivia). */
+  /** Starts without a preceding blank line (glued to a cue or trivia block). */
   glued: boolean
 }
 
@@ -31,21 +31,20 @@ export interface ScannedVttUnparsed {
 export type ScannedVttItem = ScannedVttCue | ScannedVttUnparsed
 
 export interface VttScan {
-  /** A primeira linha é `WEBVTT` (opcionalmente seguida de espaço/tab e texto). */
+  /** First line is `WEBVTT` (optionally followed by space/tab and text). */
   hasHeader: boolean
   items: ScannedVttItem[]
 }
 
 export const HEADER = /^WEBVTT(?:[ \t].*)?$/
-/** Blocos de trivia: comentário, folha de estilo, região. */
+/** Trivia blocks: comments, stylesheets, and regions. */
 const TRIVIA = /^(?:NOTE|STYLE|REGION)(?:[ \t].*)?$/
 const BLANK = /^\s*$/
 
 /**
- * Divide o arquivo em blocos (separados por linhas em branco) e cada bloco em cues ancorados nos
- * timings. Cabeçalho, NOTE, STYLE e REGION não viram itens: ficam no `leading` do item seguinte
- * (ou no `trailing` do documento). Dentro de um bloco, linhas antes de um timing colado pertencem
- * ao cue anterior, como no parser da spec; quem as relata é o `glued`.
+ * Splits input into blank-line-separated blocks and extracts cues anchored on timing lines.
+ * Header, NOTE, STYLE, and REGION stay in the next item's `leading` (or document `trailing`).
+ * Within a block, lines before a glued timing belong to the previous cue per spec (`glued` flags it).
  */
 export function scanVtt(input: string): VttScan {
   const lines = splitLines(input)
@@ -92,8 +91,8 @@ function scanBlock(block: Line[], isHeader: boolean, items: ScannedVttItem[]): v
 
   const first = timings[0].k
   let identifier: Line | null = null
-  // Trivia engole as linhas antes do primeiro timing; num bloco comum, a linha imediatamente
-  // anterior é o identificador e o que vem antes dela não pertence a nenhum cue.
+  // Trivia absorbs lines before the first timing; in regular blocks, the line immediately
+  // preceding the timing is the cue identifier and anything earlier is unparsed.
   if (!trivia && first > 0) {
     identifier = block[first - 1]
     if (first > 1) pushUnparsed(0, first - 1)

@@ -117,7 +117,7 @@ afterEach(async () => {
 })
 
 describe('BatchService.plan', () => {
-  it('pipeline de pasta recursiva: uma faixa por arquivo (ASS > SRT), falhas de probe no plano', async () => {
+  it('plans a recursive folder pipeline with one track per file (ASS > SRT) and records probe failures', async () => {
     const plan = await svc.plan({
       kind: 'pipeline',
       source: { type: 'folder', path: join(root, 'show'), recursive: true }
@@ -133,7 +133,7 @@ describe('BatchService.plan', () => {
     expect(plan.items[1].tracks).toHaveLength(3)
   })
 
-  it('extract: todas as faixas de texto', async () => {
+  it('selects all text tracks for extract plans', async () => {
     const plan = await svc.plan({
       kind: 'extract',
       source: { type: 'files', paths: [join(root, 'show', 'ep1.mkv')] }
@@ -142,7 +142,7 @@ describe('BatchService.plan', () => {
     expect(plan.items[0].selected).toEqual([2, 3])
   })
 
-  it('translate: só legendas, sem probe; recusados listados', async () => {
+  it('plans translate with subtitles only, skipping probe and listing rejected files', async () => {
     const plan = await svc.plan({
       kind: 'translate',
       source: {
@@ -157,7 +157,7 @@ describe('BatchService.plan', () => {
 })
 
 describe('BatchService.create', () => {
-  it('cria batch + jobs atomicamente; a saída fica ao lado de cada arquivo', async () => {
+  it('creates batch and jobs atomically with output next to each file', async () => {
     const b = await svc.create({
       kind: 'pipeline',
       root: join(root, 'show'),
@@ -181,7 +181,7 @@ describe('BatchService.create', () => {
     expect(runs[1].spec).toMatchObject({ trackId: 2, outputDir: join(root, 'show', 'S02') })
   })
 
-  it('repassa outputMode (e o legado alsoWriteSubtitle) ao job do pipeline, e naming ao extract', async () => {
+  it('forwards outputMode (and legacy alsoWriteSubtitle) to pipeline jobs and naming to extract jobs', async () => {
     await svc.create({
       kind: 'pipeline',
       root: null,
@@ -214,13 +214,13 @@ describe('BatchService.create', () => {
     expect(runs[2].spec).toMatchObject({ kind: 'extract', naming: 'player' })
   })
 
-  it('saída ao lado de cada arquivo; arquivos avulsos ficam sem nome', async () => {
+  it('writes output next to each file and leaves standalone files unnamed', async () => {
     const b = await svc.create({
       kind: 'extract',
       root: null,
       items: [{ path: join(root, 'show', 'ep2.mkv'), trackIds: [2, 3] }]
     })
-    // O rótulo é montado na UI, no idioma dela.
+    // Label is constructed in the UI in the active locale.
     expect(b.name).toBeNull()
     expect((await svc.get(b.id)).name).toBeNull()
     await until(() => runs.length === 1)
@@ -231,7 +231,7 @@ describe('BatchService.create', () => {
     })
   })
 
-  it('item inválido: nada é criado', async () => {
+  it('creates nothing when an item is invalid', async () => {
     await expect(
       svc.create({
         kind: 'pipeline',
@@ -278,7 +278,7 @@ describe('BatchService.create', () => {
     expect(await jobs.list()).toEqual([])
   })
 
-  it('sem presetId usa o preset padrão das configurações', async () => {
+  it('falls back to the default preset from settings when presetId is omitted', async () => {
     await svc.create({
       kind: 'translate',
       root: null,
@@ -289,12 +289,12 @@ describe('BatchService.create', () => {
   })
 })
 
-describe('BatchService.create: legenda solta por item', () => {
+describe('BatchService.create: external subtitle per item', () => {
   const show = (...p: string[]): string => join(root, 'show', ...p)
   const srt = '1\n00:00:01,000 --> 00:00:02,000\nHi\n'
   const done: RunOutcome = { status: 'completed', result: { outputs: [], warnings: [] } }
 
-  it('lote misto: itens com trackIds e itens com subtitle, na mesma criação', async () => {
+  it('supports mixed batches with both trackIds and external subtitle items', async () => {
     writeFileSync(show('S02', 'ep1.en.srt'), srt)
     await svc.create({
       kind: 'pipeline',
@@ -320,7 +320,7 @@ describe('BatchService.create: legenda solta por item', () => {
     expect(runs[1].spec).not.toHaveProperty('externalSubtitle')
     runs[1].resolve(done)
     await until(() => runs.length === 3)
-    // Sem idioma no item, vale o do nome do arquivo (como no `jobs:create`).
+    // Without an explicit item language, falls back to the filename (same as `jobs:create`).
     expect(runs[2].spec).toMatchObject({
       outputDir: show('S02'),
       sourceLang: 'en',
@@ -328,7 +328,7 @@ describe('BatchService.create: legenda solta por item', () => {
     })
   })
 
-  it('includeSourceSubtitle vale só para itens com legenda solta, e não com outputMode subtitle', async () => {
+  it('applies includeSourceSubtitle only to external subtitle items and not with outputMode subtitle', async () => {
     await svc.create({
       kind: 'pipeline',
       root: show(),
@@ -358,7 +358,7 @@ describe('BatchService.create: legenda solta por item', () => {
     expect(runs[2].spec).toMatchObject({ externalSubtitle: { includeInMux: false } })
   })
 
-  it('trackIds junto com subtitle, ou subtitle fora do pipeline, é INVALID_INPUT e nada é criado', async () => {
+  it('rejects trackIds combined with subtitle or subtitle outside pipeline with INVALID_INPUT', async () => {
     const both = {
       path: show('ep1.mkv'),
       trackIds: [3],
@@ -378,7 +378,7 @@ describe('BatchService.create: legenda solta por item', () => {
     expect(await svc.list()).toEqual([])
   })
 
-  it('recusa legenda fora da pasta do vídeo, relativa, inexistente ou de outra extensão', async () => {
+  it('rejects subtitles outside the video folder, relative paths, missing files, or invalid extensions', async () => {
     writeFileSync(show('ep1.txt'), 'x')
     const refused = async (subtitle: string, reason: string): Promise<void> => {
       await expect(
@@ -396,7 +396,7 @@ describe('BatchService.create: legenda solta por item', () => {
         message: expect.stringContaining(`item 1: subtitle: ${reason}`)
       })
     }
-    // Outra pasta (a legenda de `show/` com o vídeo de `show/S02/`, e uma pasta alheia ao lote).
+    // Different folders (subtitle in `show/` paired with video in `show/S02/`, and an unrelated folder).
     await expect(
       svc.create({
         kind: 'pipeline',
@@ -412,7 +412,7 @@ describe('BatchService.create: legenda solta por item', () => {
     await refused(join(out, 'other.en.srt'), 'outside-video-folder')
     await refused('ep1.en.srt', 'relative')
     await refused(show('missing.en.srt'), 'not-found')
-    // A pasta certa, mas não é legenda: a extensão decide (`validateInputFile`).
+    // Same folder, but not a subtitle: extension check rejects it (`validateInputFile`).
     await expect(
       svc.create({
         kind: 'pipeline',
@@ -429,8 +429,8 @@ describe('BatchService.create: legenda solta por item', () => {
   })
 })
 
-describe('BatchService: estado agregado, cancel e remove', () => {
-  it('cancel cancela enfileirados e o que roda; remove só quando tudo terminou', async () => {
+describe('BatchService: aggregated state, cancel, and remove', () => {
+  it('cancels queued and running jobs and only allows remove once finished', async () => {
     const b = await svc.create({
       kind: 'extract',
       root: null,
@@ -440,13 +440,13 @@ describe('BatchService: estado agregado, cancel e remove', () => {
     await expect(svc.remove(b.id)).rejects.toMatchObject({ code: 'JOB_INVALID_STATE' })
     const c = await svc.cancel(b.id)
     expect(c).toMatchObject({ state: 'finished', counts: { cancelled: 2 } })
-    expect(runs).toHaveLength(1) // o 2º nunca começou
+    expect(runs).toHaveLength(1) // second job never started
     await svc.remove(b.id)
     await expect(svc.get(b.id)).rejects.toMatchObject({ code: 'BATCH_NOT_FOUND' })
     expect(await jobs.list()).toEqual([])
   })
 
-  it('preflight do batch: soma das estimativas em espera; confirm confirma todos', async () => {
+  it('aggregates awaiting preflight estimates and confirms all jobs at once', async () => {
     const b = await svc.create({
       kind: 'pipeline',
       root: null,
@@ -486,7 +486,7 @@ describe('BatchService: estado agregado, cancel e remove', () => {
     expect(c.preflight).toBeUndefined()
   })
 
-  it('retryFailed põe de volta na fila só os que falharam, no mesmo lote', async () => {
+  it('requeues only failed jobs in the same batch on retryFailed', async () => {
     const b = await svc.create({
       kind: 'extract',
       root: null,
@@ -499,7 +499,7 @@ describe('BatchService: estado agregado, cancel e remove', () => {
     const status = async (): Promise<Record<string, string>> =>
       Object.fromEntries((await svc.jobs(b.id)).map((j) => [j.id, j.status]))
     await until(() => runs.length === 1)
-    // Nada falhou ainda: não muda nada.
+    // Nothing has failed yet; retryFailed is a no-op.
     const untouched = await status()
     await svc.retryFailed(b.id)
     expect(await status()).toEqual(untouched)
@@ -528,16 +528,16 @@ describe('BatchService: estado agregado, cancel e remove', () => {
       ids.filter((id) => id !== failedId).map((id) => before[id])
     )
     expect((await jobs.get(failedId)).attempt).toBe(2)
-    // O lote não foi recriado: mesmos jobs, mesmo id.
+    // Batch was not recreated: same ID and same job IDs.
     expect((await svc.list()).map((x) => x.id)).toEqual([b.id])
     expect((await svc.jobs(b.id)).map((j) => j.id).sort()).toEqual([...ids].sort())
   })
 
-  it('retryFailed de lote inexistente é BATCH_NOT_FOUND', async () => {
+  it('rejects retryFailed with BATCH_NOT_FOUND for an unknown batch', async () => {
     await expect(svc.retryFailed('nope')).rejects.toMatchObject({ code: 'BATCH_NOT_FOUND' })
   })
 
-  describe('limite aplicado ao total', () => {
+  describe('threshold applied to batch total', () => {
     const est = (high: number, extra: object = {}): NonNullable<JobResult['preflight']> => ({
       model: { id: 'a/b', pricing: { prompt: 0, completion: 0 }, catalogFetchedAt: null },
       approximate: false,
@@ -574,7 +574,7 @@ describe('BatchService: estado agregado, cancel e remove', () => {
       })
     }
 
-    it('os jobs do lote deixam a decisão do custo para o total', async () => {
+    it('defers per-job cost confirmation to the batch total', async () => {
       await create(withLimit(1))
       await until(() => runs.length === 1)
       expect(runs[0].spec).toMatchObject({
@@ -583,13 +583,13 @@ describe('BatchService: estado agregado, cancel e remove', () => {
       })
     })
 
-    it('total abaixo do limite: o lote segue sozinho, só depois de todos estimados', async () => {
+    it('auto-confirms when total is below threshold only after all jobs are estimated', async () => {
       const s = withLimit(1)
       const b = await create(s)
       await pause(1, est(0.3))
       await until(async () => (await svc.get(b.id)).counts['awaiting-confirmation'] === 1)
       await s.settleTotal((await svc.jobs(b.id))[0].id)
-      // O 2º arquivo ainda não tem estimativa: nada é confirmado.
+      // Second file has no estimate yet, so nothing is confirmed.
       expect((await svc.get(b.id)).counts['awaiting-confirmation']).toBe(1)
       await pause(2, est(0.3))
       await until(async () => (await svc.get(b.id)).counts['awaiting-confirmation'] === 2)
@@ -597,7 +597,7 @@ describe('BatchService: estado agregado, cancel e remove', () => {
       expect((await svc.get(b.id)).counts.queued).toBe(2)
     })
 
-    it('cada arquivo abaixo do limite, mas o total acima: espera o usuário', async () => {
+    it('waits for user confirmation when individual files are below threshold but total exceeds it', async () => {
       const s = withLimit(0.5)
       const b = await create(s)
       await pause(1, est(0.3))
@@ -605,12 +605,12 @@ describe('BatchService: estado agregado, cancel e remove', () => {
       await until(async () => (await svc.get(b.id)).counts['awaiting-confirmation'] === 2)
       await s.settleTotal((await svc.jobs(b.id))[1].id)
       expect((await svc.get(b.id)).counts['awaiting-confirmation']).toBe(2)
-      // Uma nova estimativa pedida depois não é confirmada sozinha.
+      // A subsequent re-estimate is not auto-confirmed.
       await s.settleTotal((await svc.jobs(b.id))[0].id)
       expect((await svc.get(b.id)).counts['awaiting-confirmation']).toBe(2)
     })
 
-    it('custo zero segue sozinho com o limite padrão (0)', async () => {
+    it('auto-confirms zero-cost batches with the default threshold (0)', async () => {
       const s = withLimit(0)
       const b = await create(s)
       await pause(1, est(0))
@@ -620,7 +620,7 @@ describe('BatchService: estado agregado, cancel e remove', () => {
       expect((await svc.get(b.id)).counts.queued).toBe(2)
     })
 
-    it('fala repetida entre arquivos conta uma vez no total e no limite', async () => {
+    it('counts repeated lines across files once toward batch total and threshold', async () => {
       const s = withLimit(0.5)
       const b = await create(s)
       const keys = (from: number): object => ({
@@ -640,7 +640,7 @@ describe('BatchService: estado agregado, cancel e remove', () => {
         })
       }
       await pauseWith(1, 0)
-      // 6 das 8 falas do 2º já vão à IA no 1º: 0,3 + 0,3 × 2/8 = 0,375, abaixo do limite.
+      // 6 of 8 lines in the second file overlap with the first: 0.3 + 0.3 * 2/8 = 0.375, below threshold.
       await pauseWith(2, 2)
       await until(async () => (await svc.get(b.id)).counts['awaiting-confirmation'] === 2)
       const total = (await s.get(b.id)).preflight!
@@ -650,7 +650,7 @@ describe('BatchService: estado agregado, cancel e remove', () => {
       expect((await svc.get(b.id)).counts.queued).toBe(2)
     })
 
-    it('cota free curta: o usuário confirma mesmo com custo zero', async () => {
+    it('requires user confirmation when free quota is insufficient even at zero cost', async () => {
       const s = withLimit(1)
       const b = await create(s)
       const short = { freeQuota: { used: 0, limit: 50, requests: 80, remaining: 5, enough: false } }
@@ -661,7 +661,7 @@ describe('BatchService: estado agregado, cancel e remove', () => {
       expect((await svc.get(b.id)).counts['awaiting-confirmation']).toBe(2)
     })
 
-    it('dois jobs pausando no mesmo tick: confirmMany roda uma vez', async () => {
+    it('runs confirmMany only once when two jobs pause on the same tick', async () => {
       const s = withLimit(1)
       const b = await create(s)
       await pause(1, est(0.3))
@@ -674,15 +674,15 @@ describe('BatchService: estado agregado, cancel e remove', () => {
       expect((await svc.get(b.id)).counts.queued).toBe(2)
     })
 
-    it('decisão persistida: após reiniciar, uma nova estimativa não confirma sozinha', async () => {
+    it('persists the threshold decision so a restart does not auto-confirm on re-estimation', async () => {
       const b = await create(withLimit(0.5))
       await pause(1, est(0.3))
       await pause(2, est(0.3))
       await until(async () => (await svc.get(b.id)).counts['awaiting-confirmation'] === 2)
-      // Total acima do limite: fica para o usuário, e a decisão é gravada no lote.
+      // Total exceeds threshold: deferred to user and persisted on the batch.
       await withLimit(0.5).settleTotal((await svc.jobs(b.id))[1].id)
       expect((await new BatchRepository(t.db).get(b.id))!.options.totalDecided).toBe(true)
-      // App reiniciado (novo serviço, sem memória) e limite maior: nada é confirmado.
+      // Simulated restart (fresh service, no in-memory state) with higher threshold: still not auto-confirmed.
       const confirmMany = vi.spyOn(jobs, 'confirmMany')
       await withLimit(10).settleTotal((await svc.jobs(b.id))[0].id)
       expect(confirmMany).not.toHaveBeenCalled()
@@ -690,7 +690,7 @@ describe('BatchService: estado agregado, cancel e remove', () => {
     })
   })
 
-  it('confirmBeforeTranslate repassado aos jobs', async () => {
+  it('forwards confirmBeforeTranslate to batch jobs', async () => {
     await svc.create({
       kind: 'pipeline',
       root: null,
@@ -702,7 +702,7 @@ describe('BatchService: estado agregado, cancel e remove', () => {
     expect(runs[0].spec).toMatchObject({ confirmBeforeTranslate: false })
   })
 
-  it("memory 'skip' vale para todos os jobs do batch", async () => {
+  it("applies memory 'skip' to all jobs in the batch", async () => {
     const batch = await svc.create({
       kind: 'pipeline',
       root: null,
@@ -720,7 +720,7 @@ describe('BatchService: estado agregado, cancel e remove', () => {
   })
 })
 
-describe('BatchService: obras (groups)', () => {
+describe('BatchService: works (groups)', () => {
   const lookup = vi.fn(
     async (
       ref: { id: number; kind: 'movie' | 'series' },
@@ -751,7 +751,7 @@ describe('BatchService: obras (groups)', () => {
       newId: () => 'batch-g'
     })
 
-  it('cada obra substitui os padrões do batch; mídia e episódio só vêm da obra', async () => {
+  it('overrides batch defaults per group and resolves media and episode only from the group', async () => {
     const created = await withGroups().create({
       kind: 'pipeline',
       root: null,
@@ -768,7 +768,7 @@ describe('BatchService: obras (groups)', () => {
         { path: join(root, 'show', 'S02', 'ep1.mkv'), trackIds: [3] }
       ]
     })
-    // Só as obras do TMDB dão nome ao batch.
+    // Only TMDB-backed groups populate batch works.
     expect(created.works).toEqual(['Show'])
     const specs = (await jobs.list()).map((j) => j.source)
     expect(specs).toHaveLength(3)
@@ -794,7 +794,7 @@ describe('BatchService: obras (groups)', () => {
     expect(runs[2].spec).not.toHaveProperty('media')
   })
 
-  it('obra inexistente, obras num extract ou item inválido: nada é criado, erro do primeiro item', async () => {
+  it('rejects unknown groups, groups on extract, or invalid items without creating anything', async () => {
     const svcG = withGroups()
     await expect(
       svcG.create({
@@ -835,7 +835,7 @@ describe('BatchService: mux', () => {
     language
   })
 
-  it('plan: pasta com MKVs e legendas pareados; sem probe; sobras listadas', async () => {
+  it('plans a folder by pairing MKVs and subtitles without probing and lists unmatched files', async () => {
     writeFileSync(show('ep2.pt-BR.srt'), 'x')
     writeFileSync(show('orphan.en.srt'), 'x')
     const plan = await svc.plan({ kind: 'mux', source: { type: 'folder', path: show() } })
@@ -854,7 +854,7 @@ describe('BatchService: mux', () => {
     expect(probe).not.toHaveBeenCalled()
   })
 
-  it('plan: arquivos avulsos; extensão inválida vai em rejected', async () => {
+  it('plans standalone files and puts invalid extensions in rejected', async () => {
     writeFileSync(show('notes.txt'), 'x')
     const plan = await svc.plan({
       kind: 'mux',
@@ -865,7 +865,7 @@ describe('BatchService: mux', () => {
     expect(plan.rejected).toEqual([{ path: show('notes.txt'), reason: 'extension' }])
   })
 
-  it('create: um job mux por MKV, opções do batch, FIFO, `und` aceito, saída ao lado', async () => {
+  it('creates one mux job per MKV in FIFO order with batch options, accepting und and writing output alongside', async () => {
     const b = await svc.create({
       kind: 'mux',
       root: join(root, 'show'),
@@ -901,7 +901,7 @@ describe('BatchService: mux', () => {
     })
   })
 
-  it('create: um item inválido recusa o batch inteiro com "item N"', async () => {
+  it('rejects the entire mux batch with "item N" if any item is invalid', async () => {
     const good = { video: show('ep1.mkv'), subtitles: [sub(show('ep1.en.srt'))] }
     await expect(
       svc.create({
@@ -924,7 +924,7 @@ describe('BatchService: mux', () => {
     expect(await jobs.list()).toEqual([])
   })
 
-  it('groups em batch mux e itens do formato errado são INVALID_INPUT', async () => {
+  it('rejects groups on mux batches and mismatched item shapes with INVALID_INPUT', async () => {
     const item = { video: show('ep1.mkv'), subtitles: [sub(show('ep1.en.srt'))] }
     await expect(
       svc.create({ kind: 'mux', root: null, items: [item], groups: [{ name: 'x' }] })
@@ -941,7 +941,7 @@ describe('BatchService: mux', () => {
     expect(await svc.list()).toEqual([])
   })
 
-  it('cancelar e remover como nos outros kinds', async () => {
+  it('cancels and removes mux batches like other kinds', async () => {
     const b = await svc.create({
       kind: 'mux',
       root: null,
@@ -959,7 +959,7 @@ describe('BatchService: mux', () => {
   })
 })
 
-describe('BatchService: lote grande (> 200 jobs) e projeção do total', () => {
+describe('BatchService: large batch (> 200 jobs) and total projection', () => {
   const N = 250
   const est = (high: number): NonNullable<JobResult['preflight']> => ({
     model: { id: 'a/b', pricing: { prompt: 0, completion: 0 }, catalogFetchedAt: null },
@@ -970,7 +970,7 @@ describe('BatchService: lote grande (> 200 jobs) e projeção do total', () => {
     decision: 'needs-confirmation' as const
   })
 
-  /** Lote com N jobs já estimados, mais antigo que 210 jobs avulsos (fora de `jobs:list`). */
+  /** Seeds a batch of N estimated jobs older than 210 standalone jobs (pushed outside `jobs:list`). */
   async function seed(id: string): Promise<void> {
     const repo = new JobRepository(t.db)
     await new BatchRepository(t.db).insertWithJobs(
@@ -988,7 +988,7 @@ describe('BatchService: lote grande (> 200 jobs) e projeção do total', () => {
         result: { outputs: [], warnings: [], preflight: est(0.01) },
         artifacts: { preflight: { estimate: est(0.01), coverage: {} } }
       })
-    // `insertWithJobs` espaça o lote em 1 ms por job: os avulsos vêm depois do último.
+    // `insertWithJobs` spaces batch jobs by 1 ms each; standalone jobs are timestamped after the last one.
     const later = new JobRepository(t.db, () => Date.now() + N + 1000)
     for (let i = 0; i < 210; i++)
       await later.insert({
@@ -999,7 +999,7 @@ describe('BatchService: lote grande (> 200 jobs) e projeção do total', () => {
       })
   }
 
-  it('batches:jobs, get/list e confirm enxergam todos os jobs; nenhum fica aguardando', async () => {
+  it('exposes all jobs in jobs, get, list, and confirm without leaving any awaiting', async () => {
     await seed('big')
     expect((await jobs.list()).some((j) => j.batchId === 'big')).toBe(false)
     expect(await svc.jobs('big')).toHaveLength(N)
@@ -1009,7 +1009,7 @@ describe('BatchService: lote grande (> 200 jobs) e projeção do total', () => {
     const [listed] = await svc.list()
     expect(listed.preflight).toMatchObject({ awaiting: N, toTranslate: 8 * N })
     expect(listed.preflight!.cost!.high).toBeCloseTo(0.01 * N)
-    // Sem N+1: uma projeção para a listagem inteira, nenhum artefato lido job a job.
+    // No N+1: one projection query for the whole list, no per-job artifact reads.
     expect(projection).toHaveBeenCalledTimes(1)
     expect(preflight).not.toHaveBeenCalled()
     expect((await svc.get('big')).preflight).toEqual(listed.preflight)
@@ -1020,7 +1020,7 @@ describe('BatchService: lote grande (> 200 jobs) e projeção do total', () => {
     expect((c.counts.queued ?? 0) + (c.counts.running ?? 0)).toBe(N)
   })
 
-  it('settleTotal decide com todos os jobs do lote grande', async () => {
+  it('evaluates settleTotal across all jobs in a large batch', async () => {
     await seed('big')
     const s = new BatchService({
       batches: new BatchRepository(t.db),
@@ -1036,7 +1036,7 @@ describe('BatchService: lote grande (> 200 jobs) e projeção do total', () => {
     expect((counts.queued ?? 0) + (counts.running ?? 0)).toBe(N)
   })
 
-  it('list: vários lotes numa só projeção; lote sem espera fica sem preflight', async () => {
+  it('projects multiple batches in a single query and omits preflight when none are awaiting', async () => {
     await seed('b-a')
     const b = await svc.create({
       kind: 'extract',

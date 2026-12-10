@@ -41,7 +41,6 @@ const fold = (text: string): string =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
 
-/** Search words of `query`; empty when the query is blank. */
 export const queryTerms = (query: string | undefined): string[] =>
   query ? fold(query).split(/\s+/).filter(Boolean) : []
 
@@ -63,7 +62,6 @@ const isFree = (m: ModelSummary): boolean =>
 const price = (m: ModelSummary): number | null =>
   m.pricing ? m.pricing.prompt + m.pricing.completion : null
 
-/** Families present in the catalog, sorted by name. */
 export const families = (models: readonly ModelSummary[]): string[] =>
   [...new Set(models.map((m) => familyOf(m.id)))].sort()
 
@@ -107,7 +105,6 @@ export function filterAndSortModels(
   return [...sorted.filter((m) => fav.has(m.id)), ...sorted.filter((m) => !fav.has(m.id))]
 }
 
-/** USD per 1M tokens. */
 const perMillion = (perToken: number): number => perToken * 1_000_000
 
 /** Both the input and the output price inside [min, max] (per 1M tokens). */

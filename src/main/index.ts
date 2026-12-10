@@ -87,12 +87,12 @@ if (!app.requestSingleInstanceLock()) {
         safeStorage,
         appVersion: app.getVersion(),
         systemLocale: () => app.getLocale(),
-        // 7za precisa estar fora do asar (ver asarUnpack).
+        // 7za must live outside the asar archive (see asarUnpack).
         sevenZipPath: path7za.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1'),
         consent: inAppConsent,
         ignoreSystemTools: noSidecar,
         integrationsEnabled,
-        // Os eventos de job só começam no `core.start()` abaixo: `notifier` já existe quando chegam.
+        // Job events only start after `core.start()` below, when `notifier` is already initialized.
         onJobEvent: (e) => notifier.onJobEvent(e),
         setLogLevel,
         logs: { file: logFile, keep: LOG_FILES_KEPT }
@@ -120,8 +120,8 @@ if (!app.requestSingleInstanceLock()) {
         log: logger.app
       })
       if (!notifications.isSupported()) logger.app.info('native notifications not supported')
-      // Registrado por último => descartado primeiro: aborta jobs (e seus processos) antes de
-      // sidecars, Job Memory e banco.
+      // Registered last => disposed first: aborts jobs and child processes before tearing down
+      // sidecars, Job Memory, and the database.
       await core.start()
 
       const appUpdate = createAppUpdater({
@@ -129,7 +129,7 @@ if (!app.requestSingleInstanceLock()) {
         events,
         onStatus: (status) => notifier.onUpdateStatus(status)
       })
-      // Avaliado já no boot: no primeiro uso o wizard abre e nada é consultado até ele terminar.
+      // Evaluated at boot: on first run the wizard opens and update checks wait until onboarding finishes.
       const autoCheck = scheduleAutoCheck(appUpdate, {
         enabled: () => jobModule.settings.get('updates.autoCheck'),
         onboarded: async () =>
@@ -149,7 +149,7 @@ if (!app.requestSingleInstanceLock()) {
       })
       registerIpc(operations)
       openMainWindow()
-      // A cada boot: origem, caminho e versão de cada ferramenta vão para o log (sem segurar a janela).
+      // Log each tool's source, path, and version on boot without blocking window creation.
       core.checkTools()
 
       app.on('activate', () => {
@@ -183,7 +183,7 @@ if (!app.requestSingleInstanceLock()) {
     if (process.platform !== 'darwin') app.quit()
   })
 
-  // Graceful shutdown: adia o quit até jobs/sidecars/DB serem liberados.
+  // Graceful shutdown: defer quit until jobs, sidecars, and the DB are disposed.
   let shuttingDown = false
   app.on('before-quit', (event) => {
     if (shuttingDown) return

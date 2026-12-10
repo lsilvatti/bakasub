@@ -12,7 +12,7 @@ export const RELEASES_URL = 'https://github.com/lsilvatti/bakasub/releases/lates
 const MAX_NOTES_CHARS = 20_000
 const PROGRESS_THROTTLE_MS = 250
 
-/** Subconjunto de `electron-updater` que o serviço usa (permite testar sem Electron). */
+/** Minimal `electron-updater` surface used by `AppUpdater` (enables unit testing without Electron). */
 export interface UpdaterLike {
   autoDownload: boolean
   autoInstallOnAppQuit: boolean
@@ -42,16 +42,15 @@ export interface AppUpdaterDeps {
   currentVersion: string
   isPackaged: boolean
   platform: NodeJS.Platform
-  /** `process.env.APPIMAGE`: só existe quando rodando como AppImage. */
+  /** `process.env.APPIMAGE`; only set when running as an AppImage. */
   appImagePath: string | undefined
   /** Host where in-app updates never apply (the server: the image is updated instead). */
   disabledReason?: string
   emit: (status: AppUpdateStatus) => void
-  /** Há job executando? */
   hasActiveJobs: () => boolean
-  /** Shutdown coordinator: aborta jobs, encerra sidecars e fecha o banco (idempotente). */
+  /** Idempotent shutdown coordinator: aborts jobs, stops sidecars, and closes the database. */
   shutdown: () => Promise<void>
-  /** Último recurso se o instalador falhar depois do shutdown. */
+  /** Last-resort exit if the installer fails after shutdown has already torn down state. */
   abort: () => void
   log: {
     info(...a: unknown[]): void
@@ -62,8 +61,8 @@ export interface AppUpdaterDeps {
 }
 
 /**
- * Auto-update sempre condicionado a ação do usuário: `check` só consulta, `download` só em
- * `available`, `install` só em `downloaded`. `quitAndInstall` vive exclusivamente em `install`.
+ * User-driven auto-updater: `check` only queries, `download` requires `available`,
+ * and `install` requires `downloaded`. `quitAndInstall` is only ever called by `install`.
  */
 export class AppUpdater {
   private status: AppUpdateStatus
@@ -82,7 +81,7 @@ export class AppUpdater {
     u.allowPrerelease = false
     u.allowDowngrade = false
     u.logger = d.log
-    // Sem listener, um 'error' do EventEmitter derrubaria o processo. O estado vem das promises.
+    // Without an 'error' listener, EventEmitter would crash the process; state is driven by promises.
     u.on('error', ((err: unknown) => d.log.warn('updater error', err)) as never)
     u.on('download-progress', ((p: AppUpdateProgress) => this.onProgress(p)) as never)
 
@@ -98,7 +97,7 @@ export class AppUpdater {
     return { ...this.status }
   }
 
-  /** Nunca rejeita: rede/HTTP viram `state: 'error'` + `offline`. */
+  /** Never rejects: network/HTTP failures transition to `state: 'error'` with `offline`. */
   check(): Promise<AppUpdateInfo> {
     const s = this.status.state
     if (s === 'unsupported' || s === 'downloading' || s === 'downloaded') {
@@ -110,7 +109,7 @@ export class AppUpdater {
     return this.checking
   }
 
-  /** Retorna na hora; progresso e resultado saem por `emit`. */
+  /** Starts the download immediately; progress and completion are delivered via `emit`. */
   download(): AppUpdateStatus {
     this.assertSupported()
     if (this.status.state === 'downloading' || this.status.state === 'downloaded') {
@@ -149,15 +148,13 @@ export class AppUpdater {
       await this.d.shutdown()
       this.d.updater.quitAndInstall(false, true)
     } catch (err) {
-      // O shutdown já fechou DB/jobs: o app não é mais utilizável, então encerra em vez de ficar meio-vivo.
+      // Shutdown already closed the DB and jobs; abort rather than leaving the app in a broken state.
       this.d.log.error('quitAndInstall failed after shutdown', err)
       this.d.abort()
       throw err
     }
     return { installing: true }
   }
-
-  // ---------------------------------------------------------------------------
 
   private async doCheck(): Promise<AppUpdateInfo> {
     this.set({ state: 'checking', error: undefined, offline: undefined })
@@ -235,7 +232,7 @@ export class AppUpdater {
 
   private set(patch: Partial<AppUpdateStatus> & { state?: AppUpdateState }): void {
     this.status = { ...this.status, ...patch }
-    // Chaves `undefined` somem do payload e do retrato.
+    // Strip `undefined` keys so they don't leak into emitted payloads or snapshots.
     for (const k of Object.keys(this.status) as (keyof AppUpdateStatus)[]) {
       if (this.status[k] === undefined) delete this.status[k]
     }
@@ -275,7 +272,7 @@ export class AppUpdater {
   }
 }
 
-/** Notas do GitHub (HTML) ou lista de notas por versão; truncadas. */
+/** Normalizes GitHub release notes (HTML string or per-version array) and truncates to `MAX_NOTES_CHARS`. */
 function normalizeNotes(
   raw: string | { note?: string | null }[] | null | undefined
 ): string | undefined {
@@ -298,30 +295,28 @@ function isNetworkFailure(err: unknown): boolean {
 }
 
 /**
- * Só o suficiente para a janela terminar o boot (load do renderer + checagem de sidecars) antes
- * da requisição ao GitHub; o resultado chega ao renderer por `app:update-state` ou pelo snapshot
- * lido no mount, então não há corrida com a assinatura do evento.
+ * Delays the GitHub request until initial boot (renderer load + sidecar check) settles.
+ * Results reach the renderer via `app:update-state` or the mount snapshot, avoiding listener races.
  */
 export const AUTO_CHECK_DELAY_MS = 3_000
 
 export interface AutoCheckHandle {
   /**
-   * O wizard de boas-vindas terminou: arma a checagem se ela ainda não ocorreu nesta sessão.
-   * Reavalia `onboarded` antes de armar, então um sinal espúrio não fura o gate.
+   * Signals that the onboarding wizard finished, arming the check if it has not run this session.
+   * Re-checks `onboarded` before arming so spurious signals cannot bypass the gate.
    */
   onboardingFinished(): void
-  /** Descarta o timer pendente; nada mais é checado automaticamente nesta sessão. */
+  /** Cancels any pending timer; no further automatic checks will run this session. */
   cancel(): void
 }
 
 /**
- * Checagem silenciosa única por sessão, desligável por `updates.autoCheck`. Só consulta: baixar e
- * instalar dependem de ação do usuário.
+ * Silent once-per-session update check, gated by `updates.autoCheck`. Only queries; downloading
+ * and installing always require user action.
  *
- * Gate de onboarding: `onboarded` é avaliado no boot. Se já estiver satisfeito, a checagem roda
- * após `delayMs` (comportamento de sempre). Senão o wizard está (ou vai estar) aberto e nada é
- * consultado até `onboardingFinished()`; a regra derivada sozinha não basta durante a sessão,
- * porque ela fica verdadeira no meio do wizard (passos opcionais vêm depois dos obrigatórios).
+ * Onboarding gate: `onboarded` is evaluated at boot. If already satisfied, the check runs after
+ * `delayMs`. Otherwise the wizard is active and nothing runs until `onboardingFinished()`, since
+ * the derived rule becomes true mid-wizard (optional steps follow required ones).
  */
 export function scheduleAutoCheck(
   updater: Pick<AppUpdater, 'check'>,
@@ -332,11 +327,11 @@ export function scheduleAutoCheck(
     log: { warn(...a: unknown[]): void }
   }
 ): AutoCheckHandle {
-  // idle: aguardando o wizard. evaluating: lendo `onboarded`. scheduled: timer armado.
-  // done: já checou (ou foi cancelado); terminal.
+  // idle: waiting for wizard; evaluating: reading `onboarded`; scheduled: timer armed;
+  // done: already checked or cancelled (terminal).
   let phase: 'idle' | 'evaluating' | 'scheduled' | 'done' = 'idle'
   let timer: ReturnType<typeof setTimeout> | null = null
-  // `onboardingFinished` chegou durante uma avaliação que pode ter lido o estado antigo.
+  // Tracks `onboardingFinished` arriving mid-evaluation, which may have read stale state.
   let rearm = false
 
   const run = (): void => {
@@ -363,7 +358,7 @@ export function scheduleAutoCheck(
         return false
       })
       .then((ok) => {
-        if (phase !== 'evaluating') return // cancelado durante a leitura
+        if (phase !== 'evaluating') return // cancelled while reading
         if (!ok) {
           phase = 'idle'
           if (rearm) arm()

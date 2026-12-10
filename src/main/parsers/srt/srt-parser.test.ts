@@ -16,10 +16,10 @@ const codes = (src: string): string[] => parseSrt(src).diagnostics.map((d) => d.
 const cues = (src: string): Cue<SrtCueData>[] =>
   parseSrt(src).items.filter((i): i is Cue<SrtCueData> => i.kind === 'cue')
 
-describe('parseSrt: estrutura', () => {
+describe('parseSrt: structure', () => {
   const src = `1\n${T1}\n{\\an8}Olá <i>mundo</i>\n- Tudo bem?\n\n2\n${T2}\nFim\n`
 
-  it('monta cues com id ordinal, timecodes, nós e linha', () => {
+  it('builds cues with ordinal id, timecodes, nodes, and line number', () => {
     const [a, b] = cues(src)
     expect(a).toMatchObject({
       kind: 'cue',
@@ -41,17 +41,17 @@ describe('parseSrt: estrutura', () => {
     expect(b).toMatchObject({ id: 2, line: 6, leading: '\n\n', nodes: [text('Fim')] })
   })
 
-  it('trailing guarda o EOL final; sem newline final fica vazio', () => {
+  it('stores final EOL in trailing; empty when there is no trailing newline', () => {
     expect(parseSrt(src).trailing).toBe('\n')
     expect(parseSrt(`1\n${T1}\nA`).trailing).toBe('')
     expect(parseSrt(`1\n${T1}\nA\n\n\n`).trailing).toBe('\n\n\n')
   })
 
-  it('o id é ordinal e ignora o índice do arquivo', () => {
+  it('assigns ordinal ids ignoring file indices', () => {
     expect(cues(`7\n${T1}\nA\n\n7\n${T2}\nB\n\n1\n${T3}\nC\n`).map((c) => c.id)).toEqual([1, 2, 3])
   })
 
-  it('usa o meta recebido (BOM/encoding vêm do decoder)', () => {
+  it('uses the provided meta (BOM/encoding from decoder)', () => {
     const meta: DocumentMeta = {
       encoding: 'windows-1252',
       confidence: 0.7,
@@ -63,24 +63,24 @@ describe('parseSrt: estrutura', () => {
   })
 })
 
-describe('parseSrt: erros', () => {
-  it.each(['', '   \n\r\n ', '\n\n'])('entrada vazia %j', (s) => {
+describe('parseSrt: errors', () => {
+  it.each(['', '   \n\r\n ', '\n\n'])('rejects empty input %j', (s) => {
     expect(() => parseSrt(s)).toThrowError(expect.objectContaining({ code: 'EMPTY_INPUT' }))
   })
 
-  it('arquivo sem nenhum cue válido', () => {
+  it('rejects files with no valid cues', () => {
     const run = (): unknown => parseSrt('isto não é uma legenda\nnem isto\n')
     expect(run).toThrow(SubtitleParseError)
     expect(run).toThrowError(expect.objectContaining({ code: 'NO_VALID_CUES' }))
   })
 })
 
-describe('parseSrt: diagnósticos', () => {
-  it('arquivo canônico não gera diagnósticos', () => {
+describe('parseSrt: diagnostics', () => {
+  it('emits no diagnostics for canonical file', () => {
     expect(codes(`1\n${T1}\nA\n\n2\n${T2}\nB\n`)).toEqual([])
   })
 
-  it('índice ausente, duplicado e fora de sequência', () => {
+  it('reports missing, duplicate, and out-of-sequence indices', () => {
     expect(codes(`${T1}\nA\n\n5\n${T2}\nB\n\n5\n${T3}\nC\n`)).toEqual([
       'SRT_INDEX_MISSING',
       'SRT_INDEX_GAP',
@@ -88,11 +88,11 @@ describe('parseSrt: diagnósticos', () => {
     ])
   })
 
-  it('cues colados', () => {
+  it('reports adjacent cues without blank line', () => {
     expect(codes(`1\n${T1}\nA\n2\n${T2}\nB\n`)).toEqual(['SRT_MISSING_BLANK_LINE'])
   })
 
-  it('timing com ponto, padding e seta colada', () => {
+  it('reports dot separator, irregular padding, and arrow spacing', () => {
     expect(codes('1\n0:00:01.5-->0:00:02.0\nA\n')).toEqual([
       'SRT_TIME_DOT_SEPARATOR',
       'SRT_TIME_PADDING',
@@ -100,24 +100,24 @@ describe('parseSrt: diagnósticos', () => {
     ])
   })
 
-  it('coordenadas viram TIMING_EXTRAS (relato); só espaço vira TRAILING_WS (corrige)', () => {
+  it('reports coordinates as TIMING_EXTRAS and trailing spaces as TRAILING_WS', () => {
     expect(codes(`1\n${T1} X1:1 X2:2\nA\n`)).toEqual(['SRT_TIMING_EXTRAS'])
     expect(codes(`1\n${T1}  \nA\n`)).toEqual(['SRT_TRAILING_WS'])
   })
 
-  it('fim antes do início e sobreposição', () => {
+  it('reports end before start and overlapping cues', () => {
     expect(codes('1\n00:00:05,000 --> 00:00:02,000\nA\n')).toEqual(['SRT_END_BEFORE_START'])
     expect(
       codes(`1\n00:00:01,000 --> 00:00:05,000\nA\n\n2\n00:00:03,000 --> 00:00:06,000\nB\n`)
     ).toEqual(['SRT_OVERLAP'])
   })
 
-  it('cue vazio e espaço no fim da linha de texto', () => {
+  it('reports empty cue and trailing whitespace on text line', () => {
     expect(codes(`1\n${T1}\n\n2\n${T2}\nB\n`)).toEqual(['SRT_EMPTY_CUE'])
     expect(codes(`1\n${T1}\nA \nB\n`)).toEqual(['SRT_TRAILING_WS'])
   })
 
-  it('bloco não parseado gera relato com o motivo', () => {
+  it('reports unparseable block with its reason', () => {
     const d = parseSrt(`1\n${T1}\nA\n\nsolto\n`).diagnostics
     expect(d).toHaveLength(1)
     expect(d[0]).toMatchObject({
@@ -129,43 +129,43 @@ describe('parseSrt: diagnósticos', () => {
     })
   })
 
-  it('EOL misto', () => {
+  it('reports mixed EOLs', () => {
     const src = `1\r\n${T1}\nA\r\n`
     const meta = decodeSubtitle(new TextEncoder().encode(src)).meta
     expect(parseSrt(src, meta).diagnostics.map((d) => d.code)).toContain('SRT_EOL_MIXED')
   })
 
-  it('cada diagnóstico traz a política de correção da tabela única', () => {
+  it('attaches the fix policy from the diagnostic table to each diagnostic', () => {
     const d = parseSrt(`${T1}\nA\n\n${T2}  \nB\n`).diagnostics
     expect(d.find((x) => x.code === 'SRT_INDEX_MISSING')?.fix).toBe('auto')
     expect(parseSrt(`1\n${T1} X1:1\nA\n`).diagnostics[0].fix).toBe('report')
   })
 })
 
-describe('serializeSrt: round-trip exato', () => {
+describe('serializeSrt: exact round-trip', () => {
   const rt = (s: string): string => serializeSrt(parseSrt(s))
 
   it.each([
-    ['canônico', `1\n${T1}\nA\n\n2\n${T2}\nB\n`],
+    ['canonical', `1\n${T1}\nA\n\n2\n${T2}\nB\n`],
     ['CRLF', `1\r\n${T1}\r\nA\r\n\r\n2\r\n${T2}\r\nB\r\n`],
-    ['sem newline final', `1\n${T1}\nA`],
-    ['EOL misto', `1\r\n${T1}\nA\r\nB\r\n\n2\n${T2}\rC`],
-    ['cues colados', `1\n${T1}\nA\n2\n${T2}\nB\n`],
-    ['sem índices', `${T1}\nA\n\n${T2}\nB\n`],
-    ['blank lines e espaços extras', `\n\n1\n${T1}\nA \n   \n\n\t\n2\n${T2}\nB\n\n\n`],
-    ['ponto, padding e coordenadas', `1\n0:0:1.5 --> 0:0:2 X1:1 Y1:2\nA\n`],
+    ['no trailing newline', `1\n${T1}\nA`],
+    ['mixed EOL', `1\r\n${T1}\nA\r\nB\r\n\n2\n${T2}\rC`],
+    ['adjacent cues', `1\n${T1}\nA\n2\n${T2}\nB\n`],
+    ['missing indices', `${T1}\nA\n\n${T2}\nB\n`],
+    ['extra blank lines and whitespace', `\n\n1\n${T1}\nA \n   \n\n\t\n2\n${T2}\nB\n\n\n`],
+    ['dot separator, padding, and coordinates', `1\n0:0:1.5 --> 0:0:2 X1:1 Y1:2\nA\n`],
     [
-      'bloco órfão e bad-timing',
+      'orphan block and bad-timing',
       `lixo\n\n1\n${T1}\nA\n\n2\n00:00:01,000 --> x\nB\n\n3\n${T3}\nC\n`
     ],
-    ['cue vazio', `1\n${T1}\n\n2\n${T2}\nB\n`],
-    ['tags, override, entidades, unicode', `1\n${T1}\n{\\an8}<i>Olá</i> &amp; <3 日本語 🎌\n`],
-    ['índice com espaços', `\n 3 \n${T1}\nA\n`]
+    ['empty cue', `1\n${T1}\n\n2\n${T2}\nB\n`],
+    ['tags, override, entities, unicode', `1\n${T1}\n{\\an8}<i>Olá</i> &amp; <3 日本語 🎌\n`],
+    ['index with whitespace', `\n 3 \n${T1}\nA\n`]
   ])('%s', (_name, s) => {
     expect(rt(s)).toBe(s)
   })
 
-  it('fixture de saída do mkvextract (BOM removido pelo decoder, regravado depois)', () => {
+  it('mkvextract output fixture (BOM stripped by decoder, restored on write)', () => {
     const raw = Uint8Array.from([
       0xef,
       0xbb,
@@ -214,12 +214,12 @@ describe('serializeSrt: round-trip exato', () => {
     try {
       return rt(s) === s
     } catch (e) {
-      if (e instanceof SubtitleParseError) return true // sem cues: nada a reproduzir
+      if (e instanceof SubtitleParseError) return true // no cues: nothing to round-trip
       throw e
     }
   }
 
-  it('sanidade: o gerador produz cues e blocos não parseados em volume relevante', () => {
+  it('sanity: generator produces cues and unparsed blocks at meaningful rates', () => {
     const samples = fc.sample(doc, { numRuns: 400, seed: 1 })
     let withCues = 0
     let withUnparsed = 0
@@ -229,18 +229,18 @@ describe('serializeSrt: round-trip exato', () => {
         withCues++
         if (d.items.some((i) => i.kind === 'unparsed')) withUnparsed++
       } catch {
-        /* sem cues */
+        /* no cues */
       }
     }
     expect(withCues / samples.length).toBeGreaterThan(0.5)
     expect(withUnparsed / samples.length).toBeGreaterThan(0.1)
   })
 
-  it('propriedade: serialize(parse(s)) === s para documentos gerados', () => {
+  it('property: serialize(parse(s)) === s for generated documents', () => {
     fc.assert(fc.property(doc, roundTrips), { numRuns: 500 })
   })
 
-  it('propriedade: continua exato com lixo binário arbitrário anexado', () => {
+  it('property: stays exact with arbitrary binary junk appended', () => {
     fc.assert(
       fc.property(fc.string({ unit: 'binary', maxLength: 80 }), (junk) =>
         roundTrips(`1\n${T1}\nA\n\n${junk}`)
@@ -251,7 +251,7 @@ describe('serializeSrt: round-trip exato', () => {
 })
 
 describe('parseSrt: SRT_AMBIGUOUS_INDEX', () => {
-  it('relata e mantém o número como texto do cue anterior', () => {
+  it('reports diagnostic and keeps the number as previous cue text', () => {
     const src = `1\n${T1}\nEm\n1999\n${T2}\nFim\n`
     const doc = parseSrt(src)
     const d = doc.diagnostics.find((x) => x.code === 'SRT_AMBIGUOUS_INDEX')

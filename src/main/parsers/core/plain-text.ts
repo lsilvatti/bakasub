@@ -1,12 +1,12 @@
 import type { Cue } from './types'
 
-/** `\h` do ASS: espaço rígido. Tratado como espaço comum em texto corrido e em hashes. */
+/** ASS hard space (`\h`); treated as a regular space in plain text and hashes. */
 const HARD_SPACE = /\\h/g
 const WHITESPACE_RUN = /\s+/gu
 
 /**
- * Texto corrido do cue: nós de texto concatenados, tags removidas, quebras de linha e `\h` como
- * espaço. Base para detecção de letras (coverage), contagem de palavras e o contexto do Job Memory.
+ * Plain text of a cue: concatenated text nodes with tags stripped, and line breaks and `\h`
+ * converted to spaces. Used for letter detection (coverage), word counts, and Job Memory context.
  */
 export function cuePlainText(cue: Pick<Cue, 'nodes'>): string {
   let out = ''
@@ -18,9 +18,9 @@ export function cuePlainText(cue: Pick<Cue, 'nodes'>): string {
 }
 
 /**
- * Forma canônica para hashing (Job Memory): NFC, `\h` -> espaço, espaços colapsados, trim.
- * A caixa e a pontuação são preservadas ("OK." e "ok." podem pedir traduções diferentes).
- * Idempotente. Mudar estas regras exige subir a versão do hash (`v1`).
+ * Canonical form for Job Memory hashing: NFC, `\h` -> space, collapsed whitespace, trimmed.
+ * Case and punctuation are preserved ("OK." and "ok." may require different translations).
+ * Idempotent. Changing these rules requires bumping the hash version (`v1`).
  */
 export function normalizeForHash(s: string): string {
   return s.normalize('NFC').replace(HARD_SPACE, ' ').replace(WHITESPACE_RUN, ' ').trim()

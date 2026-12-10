@@ -1,9 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { getGuide, type Guide, type GuideId } from './guides'
 
-/** O guia no idioma atual do app (troca junto com o idioma). */
 export function useGuide(id: GuideId): Guide {
   const { i18n } = useTranslation()
-  // `language` (o pedido), não `resolvedLanguage`: o guia pode existir num idioma que a UI ainda não tem.
+  // Use requested `language`, not `resolvedLanguage`: a guide may exist in a language the UI lacks.
   return getGuide(id, i18n.language)
 }

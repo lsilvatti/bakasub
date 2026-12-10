@@ -40,15 +40,15 @@ import { DEFAULT_RETRY_CONFIG, type RetryConfig } from './retry-policy'
 import { planLanes } from './segmenter'
 
 /**
- * Acima desta fração de falas distintas (context hash) esgotadas na validação, o job falha.
- * Moderação não conta; cópias de uma fala (letreiro quadro a quadro) contam uma vez só.
+ * Above this fraction of distinct lines (by context hash) exhausting validation retries, the job
+ * fails. Moderation failures are excluded; copies of a line (e.g. frame-by-frame signs) count once.
  */
 export const MAX_FAILED_RATIO = 0.1
-/** Espera antes da rodada extra N de um chunk (60 s, 120 s…). */
+/** Base delay before extra chunk round N (60 s, 120 s, …). */
 export const CHUNK_ROUND_DELAY_MS = 60_000
 
 export interface RetrySettings extends RetryConfig {
-  /** Rodadas extras de um chunk depois de esgotar o retry de transporte. */
+  /** Extra chunk rounds after transport retries are exhausted. */
   readonly chunkRounds: number
 }
 
@@ -57,25 +57,24 @@ export const DEFAULT_RETRY_SETTINGS: RetrySettings = { ...DEFAULT_RETRY_CONFIG, 
 export interface TranslateInput<F> {
   readonly doc: SubtitleDocument<F>
   readonly format: { readonly lexInline: InlineLexer }
-  /** Preset já resolvido (modelo definido). */
   readonly preset: {
     readonly model: string
     readonly glossary: readonly unknown[]
     readonly temperature: number
-    /** Orientação de estilo do tipo de mídia (System Prompt + chave do cache). */
+    /** Media-type style guidance (included in System Prompt and cache key). */
     readonly prompt: string
   }
   readonly targetLang: string
   readonly sourceLang?: string
-  /** Contexto de mídia (sinopse etc.), opcional. */
+  /** Optional media context (synopsis, etc.). */
   readonly media?: string
-  /** Obra na chave do Job Memory (`mediaScope`); ausente = `''`. Igual no preflight e no job. */
+  /** Media identifier in the Job Memory key (`mediaScope`); defaults to `''`. Must match preflight. */
   readonly mediaScope?: string
-  /** `skip`: nenhum hit do Job Memory; tudo vai ao LLM e as traduções novas sobrescrevem. */
+  /** `skip`: bypasses Job Memory reads; all lines go to the LLM and overwrite cached entries. */
   readonly memory?: JobMemoryMode
   /**
-   * Tradução parcial: só estas falas vão ao cache e ao LLM; as fixas servem de contexto e não
-   * contam nas linhas nem são gravadas (ver `scopeLookup`).
+   * Partial translation: only these lines hit cache/LLM; fixed lines act as context and are
+   * excluded from counts and persistence (see `scopeLookup`).
    */
   readonly scope?: LookupScope
   readonly limits?: Partial<ChunkLimits>
@@ -89,27 +88,27 @@ export interface TranslateDeps {
   readonly sleep?: Sleep
   readonly random?: () => number
   readonly now?: () => number
-  /** Limitador global do processo. Sem ele, só o cooldown local de 429 (sem teto por minuto). */
+  /** Process-wide rate limiter. When omitted, only local 429 cooldowns apply (no RPM cap). */
   readonly limiter?: RateLimiter
-  /** Lido a cada requisição/rodada (Settings → Avançado). */
+  /** Read on every request/round (Settings → Advanced). */
   readonly retrySettings?: () => Promise<RetrySettings>
-  /** Máximo de lanes deste arquivo (`llm.concurrency.perJob`). Padrão 1 = sequencial. */
+  /** Max lanes for this file (`llm.concurrency.perJob`). Defaults to 1 (sequential). */
   readonly lanes?: () => Promise<number>
-  /** `session_id` das requisições (sticky routing). Padrão: UUID por tradução. */
+  /** `session_id` for sticky routing. Defaults to a per-translation UUID. */
   readonly sessionId?: () => string
 }
 
 export interface TranslateProgress {
   readonly phase: 'lookup' | 'translating'
-  /** Linhas já resolvidas (do cache, traduzidas ou falhas); termina igual a `total`. */
+  /** Resolved lines (cached, translated, or failed); reaches `total` on completion. */
   readonly done: number
-  /** Total de linhas traduzíveis do documento. */
+  /** Total translatable lines in the document. */
   readonly total: number
   readonly cached: number
   readonly chunk?: { readonly completed: number; readonly count: number; readonly inFlight: number }
   readonly timeline?: TranslationTimeline
   readonly cost: number
-  /** Todas as lanes ativas paradas esperando (limite, cooldown ou backoff). Ausente = trabalhando. */
+  /** Set only when all active lanes are waiting (rate limit, cooldown, or backoff). */
   readonly waiting?: WaitInfo
 }
 
@@ -117,33 +116,32 @@ export interface TranslateOptions {
   readonly signal?: AbortSignal
   readonly onProgress?: (p: TranslateProgress) => void
   /**
-   * Vagas da fila que esta tradução pode usar (1º arquivo de um grupo de cache do lote, com
-   * outros esperando; ver `jobs/warmup.ts`). Acima de 1: até `lanes × laneShare` lanes, no máximo
-   * `MAX_LANES`. Ausente = 1.
+   * Queue slots this translation may use (e.g. first file in a batch cache group while others
+   * wait; see `jobs/warmup.ts`). Above 1, scales up to `lanes × laneShare`, capped at `MAX_LANES`.
    */
   readonly laneShare?: number
 }
 
-/** Teto de lanes de um arquivo, mesmo com `laneShare` (igual ao máximo de `llm.concurrency.perJob`). */
+/** Hard cap on lanes per file, even with `laneShare` (matches `llm.concurrency.perJob` max). */
 export const MAX_LANES = 8
 
 export interface TranslateResult<F> {
-  /** Cues traduzidos via `applyTranslation`; tudo o mais intacto. */
+  /** Cues updated via `applyTranslation`; all other items remain intact. */
   readonly doc: SubtitleDocument<F>
   readonly failed: readonly LineFailure[]
   readonly usage: UsageTotals
   readonly cache: { readonly hits: number; readonly misses: number; readonly skipped?: boolean }
-  /** Falas resolvidas reaplicando a tradução de outra com o mesmo context hash. */
+  /** Lines resolved by reusing the translation of another line with the same context hash. */
   readonly copies: number
   readonly status: 'completed' | 'completed-with-warnings'
   /**
-   * Avisos informativos (não mudam `status`): ex. o modo de saída rebaixado após um 404
-   * "No endpoints found". Quem chama decide como mostrar.
+   * Informational notices (do not change `status`), e.g. output mode downgrade after a 404
+   * "No endpoints found". Callers decide how to surface them.
    */
   readonly notices?: readonly JobWarning[]
 }
 
-/** Cancelado pelo chamador. O que já foi traduzido está no Job Memory; `usage` traz o custo. */
+/** Caller-initiated cancellation. Already-translated chunks remain in Job Memory; `usage` holds incurred cost. */
 export class TranslationCancelled extends AppError {
   constructor(readonly usage: UsageTotals) {
     super('CANCELLED', 'Translation cancelled')
@@ -151,12 +149,12 @@ export class TranslationCancelled extends AppError {
 }
 
 /**
- * Traduz um documento: lookup no Job Memory, só os misses vão ao LLM, em lanes paralelas
- * (`planLanes`), cada uma sequencial por dentro; gravação por chunk e montagem do documento
- * final. A serialização fica com quem chama.
+ * Translates a document: looks up Job Memory, sends only misses to the LLM across parallel lanes
+ * (`planLanes`, each sequential internally), persists per chunk, and reassembles the document.
+ * Serialization is left to the caller.
  *
- * Falha fatal numa lane drena o job: nenhuma requisição nova sai, as em voo terminam e o que
- * voltar válido é gravado. Cancelamento do chamador aborta tudo na hora.
+ * A fatal error in any lane drains the job: no new requests are sent, in-flight requests finish,
+ * and valid responses are saved. Caller cancellation aborts everything immediately.
  */
 export async function translateDocument<F>(
   input: TranslateInput<F>,
@@ -192,15 +190,15 @@ export async function translateDocument<F>(
   const known = new Map<number, string>()
   for (const [cueId, hit] of lookup.hits) known.set(cueId, hit.translated)
   for (const [cueId, fixed] of lookup.context) known.set(cueId, fixed.translated)
-  // Contexto do LLM: cache + traduções fixas + representantes. As cópias repetiriam a mesma fala.
-  // Ordenada uma vez: `buildContext` roda a cada chunk e reparo.
+  // LLM context: cache hits + fixed translations + representatives (copies would repeat the same line).
+  // Sorted once since `buildContext` runs on every chunk and repair.
   const timeline = new SortedTimeline([
     ...[...lookup.hits.values()].map((h) => h.unit),
     ...[...lookup.context.values()].map((c) => c.unit),
     ...lookup.misses
   ])
   const copyUnits = [...lookup.copies.values()].flat()
-  // Linhas do job: as fixas (contexto) ficam de fora das contas e do resultado.
+  // Job lines: fixed context lines are excluded from counts and output.
   const allUnits = [...[...lookup.hits.values()].map((h) => h.unit), ...lookup.misses, ...copyUnits]
   const total = allUnits.length
   const distinct = new Set(allUnits.map((u) => u.hash)).size
@@ -218,8 +216,8 @@ export async function translateDocument<F>(
   const boosted = share > 1
   const lanes = planLanes(lookup.misses, {
     maxLanes: boosted ? Math.max(perJob, Math.min(MAX_LANES, perJob * share)) : perJob,
-    // Os outros arquivos do grupo esperam este: o tempo vale mais que o `before` traduzido na
-    // cabeça de cada lane. Os cortes continuam livres (mesmos chunks, mesmo custo).
+    // Other files in the batch group are waiting on this one, so latency outweighs translated
+    // `before` context at lane heads. Cuts remain free (same chunk count and cost).
     ...(boosted ? { minChunksPerLane: 1 } : {}),
     limits: { ...DEFAULT_CHUNK_LIMITS, ...input.limits }
   })
@@ -235,16 +233,15 @@ export async function translateDocument<F>(
   })
   const translatedIdx = new Set<number>()
   const failedIdx = new Set<number>()
-  /** Chunk em voo de cada lane. */
+  // In-flight chunk per lane.
   const active = new Map<number, readonly HashedUnit[]>()
-  /** Espera atual de cada lane. */
+  // Current wait state per lane.
   const waits = new Map<number, WaitInfo>()
-  /** Lanes que ainda não terminaram. */
   const running = new Set<number>()
 
   const failed: LineFailure[] = []
   const failedIds = new Set<number>()
-  /** Representantes esgotados na validação (uma vez por grupo de cópias). */
+  // Representative lines that exhausted validation retries (counted once per copy group).
   let validationFailed = 0
   const markFailed = (f: LineFailure): void => {
     failed.push(f)
@@ -260,7 +257,7 @@ export async function translateDocument<F>(
   const sessions: LlmSession[] = []
   const usage = (): UsageTotals => sumUsage(sessions.map((s) => s.usage))
 
-  /** Só "esperando" quando todas as lanes ativas esperam; mostra a que volta primeiro. */
+  // Report "waiting" only when every active lane is waiting, showing whichever resumes earliest.
   const waiting = (): WaitInfo | undefined => {
     let first: WaitInfo | undefined
     for (const lane of running) {
@@ -303,7 +300,7 @@ export async function translateDocument<F>(
     stylePrompt: input.preset.prompt,
     media: input.media
   })
-  /** Um só para o job: um rebaixamento numa lane vale para todas. */
+  // Shared across the job so a downgrade in one lane applies to all lanes.
   const outputMode = new OutputModeState(initialOutputMode(model))
   const drain = new AbortController()
   let fatal: unknown = null
@@ -311,7 +308,7 @@ export async function translateDocument<F>(
     if (fatal === null) fatal = err
     drain.abort()
   }
-  /** Esperas entre rodadas param com cancelamento ou drenagem. */
+  // Inter-round waits abort on either caller cancellation or job drain.
   const waitSignal = signal ? AbortSignal.any([signal, drain.signal]) : drain.signal
 
   const runLane = async (laneIdx: number): Promise<void> => {
@@ -356,9 +353,9 @@ export async function translateDocument<F>(
       },
       {
         accept: async (entries) => {
-          // Sem `signal`: a resposta já foi paga e validada; o abort só impede novas requisições
-          // (a próxima `session.request` vê o signal e cancela). A transação é curta e atômica.
-          // Só os representantes: as cópias têm o mesmo context hash, logo a mesma linha no cache.
+          // No `signal`: the response is already paid for and validated; abort only blocks new
+          // requests (checked in the next `session.request`). The transaction is short and atomic.
+          // Only representatives are stored: copies share the same context hash and cache row.
           const r = await deps.memory.commitChunk(
             ctx,
             entries.map((e) => ({ hashed: e.unit, translated: e.translated }))
@@ -367,8 +364,8 @@ export async function translateDocument<F>(
           for (const e of entries) {
             translatedIdx.add(e.unit.timeIndex)
             for (const copy of lookup.copies.get(e.unit.cueId) ?? []) {
-              // Mesmo payload normalizado => mesma forma de marcadores; valida contra o esqueleto
-              // da própria cópia por segurança.
+              // Same normalized payload implies the same marker structure; validate against the
+              // copy's own skeleton as a safeguard.
               const issues = validateTranslation(copy.unit, e.translated, input.format.lexInline)
               if (issues.length > 0) {
                 markFailed({ cueId: copy.cueId, reason: 'UNTRANSLATED_VALIDATION_FAILED', issues })
@@ -398,7 +395,7 @@ export async function translateDocument<F>(
       emit()
       try {
         for (let round = 0; ; round++) {
-          // Numa rodada extra, só o que a anterior não resolveu (aceitas já estão no Job Memory).
+          // On extra rounds, only retry lines unresolved by earlier rounds (accepted ones are already in Job Memory).
           const rest = chunk.filter((u) => !known.has(u.cueId) && !failedIds.has(u.cueId))
           if (rest.length === 0) break
           try {
@@ -427,7 +424,7 @@ export async function translateDocument<F>(
           }
         }
       } catch (err) {
-        // Drenagem: outra lane já registrou o motivo; esta só sai.
+        // Drain: another lane already recorded the fatal error; just exit.
         if (!(err instanceof DrainRequested)) stop(err)
         return
       } finally {
@@ -523,7 +520,7 @@ function sumUsage(all: readonly UsageTotals[]): UsageTotals {
   return u
 }
 
-/** Posições -> faixas `[from, to)` ordenadas e fundidas. */
+/** Converts positions into sorted, merged `[from, to)` ranges. */
 export function toRanges(indices: Iterable<number>): TimelineRange[] {
   const sorted = [...new Set(indices)].sort((a, b) => a - b)
   const out: [number, number][] = []

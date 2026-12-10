@@ -36,7 +36,6 @@ function Cooldown({ until }: { until: number }): React.JSX.Element | null {
   return <span className="enter-fade text-warning">{t('status.cooldown', { seconds })}</span>
 }
 
-/** 0..1 for a running job: translation lines when known, else the step fraction. */
 function jobFraction(j: Job): number {
   const tr = j.progress.translation
   if (tr && tr.total > 0) return tr.done / tr.total
@@ -91,7 +90,6 @@ export function StatusBar(): React.JSX.Element {
   const keyMissing = apiKey?.present === false
   const tmdbMissing = tmdb?.present === false
 
-  // Only what the report knows: a tool with no version (never installed) reads as "—".
   const toolVersions = tools?.tools.map((x) => (
     <span key={x.name} className="block">
       {x.name} <span className="data">{x.installedVersion ?? '—'}</span>

@@ -15,7 +15,6 @@ import {
 
 const FORMATS: readonly TextFormat[] = ['srt', 'vtt']
 
-/** Documento com uma fala por texto. */
 function docOf(format: TextFormat, texts: readonly string[]): ReturnType<typeof oneCue> {
   const sep = format === 'srt' ? ',' : '.'
   const cues = texts
@@ -24,11 +23,11 @@ function docOf(format: TextFormat, texts: readonly string[]): ReturnType<typeof 
   return format === 'srt' ? srtFormat.parse(cues) : vttFormat.parse(`WEBVTT\n\n${cues}`)
 }
 
-describe.each(FORMATS)('trechos para surdos: %s', (format) => {
+describe.each(FORMATS)('hearing-impaired cues: %s', (format) => {
   describe.each([
-    ['sem manter letras', HI],
-    ['mantendo letras', HI_KEEP_LYRICS]
-  ])('delimitadores, %s', (_, options) => {
+    ['without keeping lyrics', HI],
+    ['keeping lyrics', HI_KEEP_LYRICS]
+  ])('delimiters, %s', (_, options) => {
     it.each([
       ['[suspira] Oi', 'Oi'],
       ['(rindo) Oi', 'Oi'],
@@ -50,14 +49,14 @@ describe.each(FORMATS)('trechos para surdos: %s', (format) => {
     })
 
     it.each(['Oi (sem fim', 'Oi) sem começo', '[um) Oi', '{a\\b} Oi', 'Oi {\nsem fim'])(
-      '%j fica como está',
+      'leaves %j unchanged',
       (input) => {
         expect(cleaned(format, input, options)).toBe(input)
       }
     )
   })
 
-  describe('`]:` e `):` no começo da linha', () => {
+  describe('`]:` and `):` at the start of a line', () => {
     it.each([
       ['[Man]: Oi', 'Oi'],
       ['[Man] : Oi', 'Oi'],
@@ -81,16 +80,16 @@ describe.each(FORMATS)('trechos para surdos: %s', (format) => {
       ['【Man】: Oi', ': Oi'],
       ['[ri] Ele disse: não', 'Ele disse: não'],
       ['[ri] :) oi', ':) oi']
-    ])('fora desse caso os dois-pontos ficam: %j → %j', (input, expected) => {
+    ])('keeps colon outside that pattern: %j → %j', (input, expected) => {
       expect(cleaned(format, input, HI)).toBe(expected)
     })
 
-    it('vale também em linha de letra', () => {
+    it('also applies to lyric lines', () => {
       expect(cleaned(format, '[Man]: ♪ lá ♪', HI_KEEP_LYRICS)).toBe('♪ lá ♪')
     })
   })
 
-  describe('rótulos de quem fala', () => {
+  describe('speaker labels', () => {
     it.each([
       ['JOHN: Oi', 'Oi'],
       ['- MAN 2: Oi', '- Oi'],
@@ -124,12 +123,12 @@ describe.each(FORMATS)('trechos para surdos: %s', (format) => {
       'RE:Zero é bom',
       'às 10:30 então',
       'I TOLD HIM: NO'
-    ])('%j fica como está', (input) => {
+    ])('leaves %j unchanged', (input) => {
       expect(cleaned(format, input, HI)).toBe(input)
     })
   })
 
-  describe('rótulos: falsos positivos', () => {
+  describe('speaker labels: false positives', () => {
     it.each([
       'I TOLD HIM: NO',
       'MAN: STOP!',
@@ -145,7 +144,7 @@ describe.each(FORMATS)('trechos para surdos: %s', (format) => {
       'AVISO: alta tensão',
       'ATENÇÃO: alta tensão',
       '- PS: oi'
-    ])('%j fica como está', (input) => {
+    ])('leaves %j unchanged', (input) => {
       const doc = docOf(format, [input, 'uma fala comum', 'outra fala comum'])
       expect(cleanDocument(doc, HI).doc).toBe(doc)
     })
@@ -163,9 +162,9 @@ describe.each(FORMATS)('trechos para surdos: %s', (format) => {
     })
   })
 
-  describe('emoticons não são parênteses', () => {
+  describe('emoticons are not parentheses', () => {
     it.each(['Oh :( perdi\nde novo :)', 'Oi :-( e tchau ;)', ':( perdi :)', 'Ah ;( não :-)'])(
-      '%j fica como está',
+      'leaves %j unchanged',
       (input) => {
         expect(cleaned(format, input, HI)).toBe(input)
       }
@@ -181,7 +180,7 @@ describe.each(FORMATS)('trechos para surdos: %s', (format) => {
     })
   })
 
-  describe('fala de duas pessoas', () => {
+  describe('two-speaker dialogue', () => {
     it.each([
       ['- [suspira]\n- Oi.', 'Oi.'],
       ['- Oi.\n- (ri)', 'Oi.'],
@@ -203,9 +202,9 @@ describe.each(FORMATS)('trechos para surdos: %s', (format) => {
     })
   })
 
-  describe('letras mantidas', () => {
+  describe('kept lyrics', () => {
     it.each(['♪ lá lá ♪', '♫ lá', '♪', 'JOHN: ♪ lá ♪', '♪ NANA: lá', 'NANA: lá ♫'])(
-      '%j fica como está',
+      'leaves %j unchanged',
       (input) => {
         expect(cleaned(format, input, HI_KEEP_LYRICS)).toBe(input)
       }
@@ -222,7 +221,7 @@ describe.each(FORMATS)('trechos para surdos: %s', (format) => {
     })
   })
 
-  describe('letras removidas', () => {
+  describe('removed lyrics', () => {
     it.each([
       ['♪ lá ♪ Oi', 'Oi'],
       ['Oi ♫ lá ♫ tchau', 'Oi tchau'],
@@ -250,47 +249,47 @@ describe.each(FORMATS)('trechos para surdos: %s', (format) => {
       '♪ um\ndois\ntrês ♪',
       '<i>♪ um\ndois ♪</i>',
       '(ri) ♪'
-    ])('%j sai', (input) => {
+    ])('drops %j', (input) => {
       expect(cleaned(format, input, HI)).toBeNull()
     })
   })
 
-  describe('remoção de falas', () => {
-    it.each(['[porta]', '(ri)...', '- (ri)', 'JOHN:', '[porta]\n(tiro)'])('%j sai', (input) => {
+  describe('cue removal', () => {
+    it.each(['[porta]', '(ri)...', '- (ri)', 'JOHN:', '[porta]\n(tiro)'])('drops %j', (input) => {
       const doc = docOf(format, ['oi', input])
       const { doc: out, report } = cleanDocument(doc, HI_KEEP_LYRICS)
       expect(cuesOf(out).map((c) => c.id)).toEqual([1])
       expect(report).toEqual({ removedCues: 1, changedCues: 0 })
     })
 
-    it('com um dígito a fala fica', () => {
+    it('keeps a cue that still contains a digit', () => {
       expect(cleaned(format, '(ri) 7', HI)).toBe('7')
     })
 
-    it.each(['...', '?!', '- ...'])('%j não foi alterada e fica', (input) => {
+    it.each(['...', '?!', '- ...'])('keeps %j unchanged when nothing was stripped', (input) => {
       expect(cleaned(format, input, HI)).toBe(input)
     })
 
-    it('keepLyrics sem hearingImpaired não faz nada', () => {
+    it('keepLyrics without hearingImpaired is a no-op', () => {
       const doc = docOf(format, ['[porta] JOHN: oi', '♪ lá ♪'])
       expect(cleanDocument(doc, { ...NO_CLEANUP, keepLyrics: true }).doc).toBe(doc)
     })
 
-    it('keepLyrics sem hearingImpaired não segura a fala que perdeu emoji', () => {
+    it('keepLyrics without hearingImpaired does not retain a cue emptied by emoji removal', () => {
       const options = { ...NO_CLEANUP, keepLyrics: true, removeEmoji: true }
       expect(cleaned(format, '♪ 😀', options)).toBeNull()
     })
   })
 
-  describe('o rótulo vira o falante', () => {
+  describe('label becomes speaker', () => {
     const speakers = (...texts: string[]): (string | undefined)[] =>
       cuesOf(cleanDocument(docOf(format, texts), HI).doc).map((c) => c.actor)
 
-    it('um único rótulo', () => {
+    it('single speaker label', () => {
       expect(speakers('JOHN: oi', '- MAN 2: oi', 'MARY:\noi')).toEqual(['JOHN', 'MAN 2', 'MARY'])
     })
 
-    it('dois rótulos não definem falante', () => {
+    it('does not set speaker when two labels are present', () => {
       expect(speakers('- JOHN: oi\n- MARY: tchau', 'JOHN: oi\nMARY: tchau')).toEqual([
         undefined,
         undefined
@@ -302,36 +301,36 @@ describe.each(FORMATS)('trechos para surdos: %s', (format) => {
       '- agora?\n- JOHN: em casa.',
       'agora?\n- JOHN: em casa.',
       'agora?\nJOHN: em casa.'
-    ])('em fala de duas pessoas o rótulo de uma não vale para a fala: %j', (input) => {
+    ])('does not apply a single label to a two-speaker cue: %j', (input) => {
       expect(speakers(input)).toEqual([undefined])
     })
 
-    it('uma pessoa em várias linhas, ou a única que sobrou, é o falante', () => {
+    it('sets speaker for a single person across multiple lines or the only remaining line', () => {
       expect(
         speakers('JOHN: eu acho\nque sim', '(ri)\nJOHN: oi', '- MAN 2: aonde vai?\n- (ri)')
       ).toEqual(['JOHN', 'JOHN', 'MAN 2'])
     })
 
-    it('o rótulo de uma linha removida não conta', () => {
+    it('ignores the label of a removed line', () => {
       expect(speakers('- JOHN: (ri)\n- MARY: oi', '- JOHN: (ri)\n- oi')).toEqual([
         'MARY',
         undefined
       ])
     })
 
-    it('chega à unidade enviada à IA', () => {
+    it('propagates speaker to the AI translation unit', () => {
       const { doc } = cleanDocument(docOf(format, ['JOHN: tudo bem com você']), HI)
       expect(computeContextHashes(doc)[0].speaker).toBe('JOHN')
     })
   })
 
-  describe('arquivo em maiúsculas', () => {
+  describe('all-caps file', () => {
     const texts = (...input: string[]): string[] =>
       cuesOf(cleanDocument(docOf(format, input), HI).doc).map((c) =>
         c.nodes.map((n) => (n.type === 'text' ? n.value : n.type === 'br' ? '\n' : '')).join('')
       )
 
-    it('com a maioria das falas em maiúsculas, os rótulos ficam', () => {
+    it('keeps labels when most cues are all-caps', () => {
       expect(texts('I TOLD HIM: NO', 'JOHN: GET OUT', 'oi')).toEqual([
         'I TOLD HIM: NO',
         'JOHN: GET OUT',
@@ -339,41 +338,41 @@ describe.each(FORMATS)('trechos para surdos: %s', (format) => {
       ])
     })
 
-    it('o resto da regra continua a valer', () => {
+    it('still applies the rest of the rule', () => {
       expect(texts('(RI) JOHN: SAIA', 'AGORA')).toEqual(['JOHN: SAIA', 'AGORA'])
     })
 
-    it('metade não é maioria', () => {
+    it('does not treat an exact half as a majority', () => {
       expect(texts('JOHN: oi', 'SAIA')).toEqual(['oi', 'SAIA'])
     })
 
-    it('descrições removidas e falas sem letras não entram na conta', () => {
+    it('excludes removed descriptions and letterless cues from the count', () => {
       expect(texts('[PORTA]', '(TIRO)', '123', 'JOHN: oi')).toEqual(['123', 'oi'])
     })
   })
 })
 
-describe('trechos para surdos: particularidades', () => {
-  it('SRT: uma linha só com tags não conta como pessoa no diálogo', () => {
+describe('hearing-impaired cues: edge cases', () => {
+  it('SRT: a tag-only line does not count as a dialogue speaker', () => {
     expect(cleaned('srt', '{\\an8}\n- (ri)\n- Oi.', HI)).toBe('{\\an8}\nOi.')
   })
 
-  it('SRT: o override de posição fica', () => {
+  it('SRT: preserves positioning override', () => {
     expect(cleaned('srt', '{\\an8}(ri) Oi', HI)).toBe('{\\an8}Oi')
     expect(cleaned('srt', '(um {\\an8} dois) Oi', HI)).toBe('{\\an8}Oi')
   })
 
-  it('VTT: o falante de <v> prevalece sobre o rótulo', () => {
+  it('VTT: <v> speaker takes precedence over speaker label', () => {
     const { doc } = cleanDocument(oneCue('vtt', '<v Ana>JOHN: oi'), HI)
     expect(cuesOf(doc)[0].actor).toBe('Ana')
   })
 
-  it('VTT: um falante genérico dá lugar ao rótulo', () => {
+  it('VTT: generic <v> speaker yields to speaker label', () => {
     const { doc } = cleanDocument(oneCue('vtt', '<v Unknown>JOHN: oi'), HI)
     expect(cuesOf(doc)[0].actor).toBe('JOHN')
   })
 
-  it('VTT: delimitadores escritos como entidade também saem', () => {
+  it('VTT: removes entity-encoded delimiters', () => {
     expect(cleaned('vtt', '&#91;ri&#93; Oi', HI)).toBe('Oi')
   })
 })

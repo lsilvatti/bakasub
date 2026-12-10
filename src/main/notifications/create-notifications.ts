@@ -1,21 +1,21 @@
 import { BrowserWindow, Notification } from 'electron'
 import type { NavigationTarget } from '../../shared/ipc-contract'
-// Mesmo PNG da janela (o nativeImage não lê SVG). Só o Linux usa o ícone do payload: Windows e
-// macOS mostram o ícone do app (no Windows, via AppUserModelId = `appId` do electron-builder).
+// Same PNG as the window (nativeImage does not support SVG). Only Linux uses the payload icon;
+// Windows and macOS show the app icon (Windows via AppUserModelId = electron-builder `appId`).
 import icon from '../../../resources/icon.png?asset'
 import { NotificationService, type MainWindowPort } from './notification.service'
 import type { NotificationKind } from './notification.service'
 
 export interface NotificationsOptions {
-  /** A janela principal atual (ou `null` se não existe, ex.: macOS com todas fechadas). */
+  /** Current main window, or `null` if none exists (e.g., macOS with all windows closed). */
   mainWindow: () => BrowserWindow | null
-  /** Recria a janela (macOS sem janelas abertas). */
+  /** Recreates the window (macOS when no windows are open). */
   createWindow: () => BrowserWindow
   setting: (key: 'notifications.enabled' | `notifications.${NotificationKind}`) => Promise<boolean>
   log: { warn(...a: unknown[]): void }
 }
 
-/** Liga o `NotificationService` ao Electron. Só o composition root importa este arquivo. */
+/** Wires `NotificationService` to Electron. Imported only by the composition root. */
 export function createNotificationService(o: NotificationsOptions): NotificationService {
   const alive = (): BrowserWindow | null => {
     const w = o.mainWindow()
@@ -36,7 +36,7 @@ export function createNotificationService(o: NotificationsOptions): Notification
       const send = (): void => {
         if (!w.isDestroyed()) w.webContents.send('app:navigate', target)
       }
-      // Janela recém-criada: o renderer só escuta depois de carregar.
+      // Newly created window: renderer only listens after finishing load.
       if (fresh || w.webContents.isLoading()) w.webContents.once('did-finish-load', send)
       else send()
     }

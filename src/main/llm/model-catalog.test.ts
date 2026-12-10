@@ -18,7 +18,7 @@ const raw = (id: string, over: Record<string, unknown> = {}): Record<string, unk
 })
 
 describe('parseModel', () => {
-  it('extrai capacidades, preço (USD/token) e moderação', () => {
+  it('extracts capabilities, pricing (USD/token), and moderation', () => {
     expect(parseModel(raw('a/b'))).toEqual({
       id: 'a/b',
       name: 'Model a/b',
@@ -30,11 +30,11 @@ describe('parseModel', () => {
       responseFormat: true
     })
   })
-  it('preço dinâmico (-1) => null; campos ausentes tolerados', () => {
+  it('maps dynamic pricing (-1) to null and tolerates missing fields', () => {
     const m = parseModel({ id: 'r/auto', pricing: { prompt: '-1', completion: '-1' } })
     expect(m).toMatchObject({ pricing: null, structuredOutputs: false, isModerated: false })
   })
-  it('item sem id => null', () => {
+  it('returns null when id is missing', () => {
     expect(parseModel({ name: 'x' })).toBeNull()
   })
 })
@@ -53,7 +53,7 @@ describe('ModelCatalog', () => {
   const catalog = (list: () => Promise<unknown[]>): ModelCatalog =>
     new ModelCatalog({ listModels: list }, settings, { now: () => now })
 
-  it('busca, guarda e reusa dentro do TTL', async () => {
+  it('fetches, caches, and reuses models within TTL', async () => {
     const list = vi.fn(async () => [raw('a/b'), { bad: true }])
     const c = catalog(list)
     expect((await c.get()).models.map((m) => m.id)).toEqual(['a/b'])
@@ -63,7 +63,7 @@ describe('ModelCatalog', () => {
     expect(list).toHaveBeenCalledTimes(1)
   })
 
-  it('TTL vencido => refetch', async () => {
+  it('refetches when TTL expires', async () => {
     const list = vi.fn(async () => [raw('a/b')])
     await catalog(list).get()
     now += 25 * HOUR
@@ -71,7 +71,7 @@ describe('ModelCatalog', () => {
     expect(list).toHaveBeenCalledTimes(2)
   })
 
-  it('falha de rede com cache vencido => cache com offline: true', async () => {
+  it('falls back to expired cache with offline: true on network failure', async () => {
     await catalog(async () => [raw('a/b')]).get()
     now += 48 * HOUR
     const r = await catalog(async () => {
@@ -81,7 +81,7 @@ describe('ModelCatalog', () => {
     expect(r.models).toHaveLength(1)
   })
 
-  it('falha sem cache nenhum => propaga', async () => {
+  it('propagates error when no cache exists', async () => {
     await expect(
       catalog(async () => {
         throw new LlmError('network', 'down')
@@ -89,7 +89,7 @@ describe('ModelCatalog', () => {
     ).rejects.toBeInstanceOf(LlmError)
   })
 
-  it('cache de versão antiga (sem reasoning) conta como vencido, mas serve offline', async () => {
+  it('treats legacy cache (without reasoning) as expired, but still serves it offline', async () => {
     await settings.set('models.cache', { fetchedAt: now, models: [parseModel(raw('a/b'))] })
     const list = vi.fn(async () => [
       raw('a/b', {
@@ -100,7 +100,7 @@ describe('ModelCatalog', () => {
     const r = await catalog(list).get()
     expect(list).toHaveBeenCalledTimes(1)
     expect(r.models[0].reasoning).toEqual({ mandatory: false, supportsMaxTokens: false })
-    // Relido do cache novo (v2) com o campo preservado.
+    // Re-read from the updated v2 cache with the field preserved.
     const again = await catalog(list).get()
     expect(list).toHaveBeenCalledTimes(1)
     expect(again.models[0].reasoning).toEqual({ mandatory: false, supportsMaxTokens: false })
@@ -113,7 +113,7 @@ describe('ModelCatalog', () => {
     expect(off.models[0].reasoning).toBeUndefined()
   })
 
-  it('find: modelo ausente no cache fresco força um refetch antes de desistir', async () => {
+  it('find forces a refetch before giving up when a model is missing from a fresh cache', async () => {
     const list = vi
       .fn<() => Promise<unknown[]>>()
       .mockResolvedValueOnce([raw('a/b')])

@@ -29,10 +29,10 @@ export interface ActivityNotifierDeps {
 }
 
 /**
- * Traduz eventos do app em notificações: transições de estado dos jobs (o `jobs:progress` repete
- * o estado a cada tick de progresso), um aviso agregado por batch e a versão nova do updater.
- * Jobs de batch nunca notificam sozinhos. O processamento é serializado para que dois jobs do
- * mesmo batch terminando juntos não gerem duas notificações de "batch concluído".
+ * Translates app events into notifications: job state transitions (`jobs:progress` repeats status
+ * on every progress tick), one aggregated notice per batch, and updater availability. Batch jobs
+ * never notify individually. Processing is serialized so concurrent completions in the same batch
+ * do not emit duplicate "batch finished" notifications.
  */
 export class ActivityNotifier {
   private readonly lastStatus = new Map<string, JobStatus>()
@@ -52,7 +52,7 @@ export class ActivityNotifier {
 
   onUpdateStatus(s: AppUpdateStatus): void {
     if (s.state !== 'available' || !s.latest || this.updateVersions.has(s.latest)) return
-    // Marcada mesmo se a janela estiver focada: aí o dialog in-app já avisou desta versão.
+    // Recorded even if the window is focused, since the in-app dialog already notifies about this version.
     this.updateVersions.add(s.latest)
     const latest = s.latest
     this.enqueue(async () => {
@@ -66,7 +66,7 @@ export class ActivityNotifier {
     })
   }
 
-  /** Resolve quando tudo o que já chegou foi processado (testes). */
+  /** Resolves once all queued events have been processed (for tests). */
   idle(): Promise<void> {
     return this.chain
   }
@@ -92,7 +92,7 @@ export class ActivityNotifier {
 
   private async handleBatch(batchId: string, status: JobStatus): Promise<void> {
     if (ACTIVE.has(status)) {
-      // Retry/confirmação: o batch volta a andar e poderá terminar (ou parar) de novo.
+      // Retry/confirmation: batch resumes and may finish or pause again.
       this.batchFinished.delete(batchId)
       this.batchAwaiting.delete(batchId)
       return
@@ -106,7 +106,7 @@ export class ActivityNotifier {
       this.batchFinished.add(batchId)
       const ok = n('completed') + n('completed-with-warnings')
       const failed = n('failed') + n('interrupted')
-      // Tudo cancelado: foi o usuário, não há o que avisar.
+      // All cancelled by the user; nothing to notify.
       if (ok === 0 && failed === 0) return
       const t = notificationText(await this.d.language())
       await this.d.notify({
@@ -123,7 +123,7 @@ export class ActivityNotifier {
       return
     }
 
-    // Parado esperando o usuário: nada mais anda até ele confirmar.
+    // Stalled waiting for user confirmation.
     const awaiting = n('awaiting-confirmation')
     if (awaiting === 0 || n('queued') + n('running') > 0) return
     if (this.batchAwaiting.has(batchId)) return

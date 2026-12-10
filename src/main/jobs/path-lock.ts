@@ -12,12 +12,11 @@ function abortReason(signal: AbortSignal): unknown {
 }
 
 /**
- * Serializa, dentro do processo, o trabalho sobre um mesmo arquivo: dois jobs que substituem o
- * mesmo MKV rodam um depois do outro, e o segundo parte do arquivo que o primeiro gravou.
+ * Serializes in-process work on the same file: two jobs replacing the same MKV run sequentially,
+ * so the second reads what the first wrote.
  *
- * Com `signal`, quem ainda espera a vez sai na hora ao abortar (sem esperar o detentor do lock);
- * o lugar na fila é liberado assim que o detentor anterior termina, então a ordem dos demais
- * não se perde.
+ * With `signal`, a waiting caller aborts immediately without waiting for the lock holder; its queue
+ * slot releases once the predecessor finishes, preserving FIFO order for remaining waiters.
  */
 export async function withPathLock<T>(
   path: string,

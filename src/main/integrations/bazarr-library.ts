@@ -269,6 +269,10 @@ function buildRules(snapshot: BazarrSnapshot, pathMappings: readonly PathMapping
   }
 }
 
+export const BAZARR_MISS_RELOAD_COOLDOWN_MS = 60_000
+/** Same validity as the Sonarr/Radarr coverage cache (`ARR_COVERAGE_TTL_MS`): rules are re-read on the next list load after it. */
+export const BAZARR_RULES_TTL_MS = 6 * 60 * 60 * 1000
+
 /**
  * In-memory index of Bazarr series and movies used to resolve BakaSub output paths
  * to `sonarrSeriesId` or `radarrId`, and to answer what Bazarr wants for a Library path
@@ -279,10 +283,6 @@ function buildRules(snapshot: BazarrSnapshot, pathMappings: readonly PathMapping
  * only inside `rules()`, in the same reload as the lists: on a cold cache or the user's explicit
  * refresh. Post-job reloads keep the rules already read and never fetch them.
  */
-export const BAZARR_MISS_RELOAD_COOLDOWN_MS = 60_000
-/** Same validity as the Sonarr/Radarr coverage cache (`ARR_COVERAGE_TTL_MS`): rules are re-read on the next list load after it. */
-export const BAZARR_RULES_TTL_MS = 6 * 60 * 60 * 1000
-
 export class BazarrLibraryIndex {
   private cache: BazarrSnapshot | null = null
   private inFlightReload: { url: string; withRules: boolean; promise: Promise<void> } | null = null

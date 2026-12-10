@@ -13,7 +13,7 @@ export class BatchRepository {
     private readonly now: () => number = Date.now
   ) {}
 
-  /** Tudo ou nada: o batch e todos os seus jobs. */
+  /** Atomically inserts the batch and all of its jobs. */
   async insertWithJobs(batch: NewBatch, items: readonly NewJob[]): Promise<BatchRow> {
     const at = new Date(this.now())
     return this.db.transaction(async (tx) => {
@@ -21,7 +21,7 @@ export class BatchRepository {
         .insert(batches)
         .values({ ...batch, createdAt: at })
         .returning()
-      // Mesmo instante para todos: a ordem FIFO dentro do batch vem do id sequencial abaixo.
+      // Offset createdAt by 1 ms per item to preserve FIFO ordering within the batch.
       for (const [i, j] of items.entries())
         await tx.insert(jobs).values({
           progress: { step: null },
@@ -40,7 +40,7 @@ export class BatchRepository {
     return row ?? null
   }
 
-  /** Lotes com ao menos um job na Fila: um lote só de arquivados não aparece (a linha continua). */
+  /** Lists batches with at least one non-archived queue job; fully archived batches are omitted while kept in the DB. */
   list(limit = 100): Promise<BatchRow[]> {
     return this.db
       .select()
@@ -52,7 +52,7 @@ export class BatchRepository {
       .limit(limit)
   }
 
-  /** Contagens dos jobs na Fila: os arquivados já saíram do lote (a linha deles só guarda o registro). */
+  /** Counts non-archived queue jobs by status; archived rows are excluded. */
   async counts(id: string): Promise<Partial<Record<JobStatus, number>>> {
     const rows = await this.db
       .select({ status: jobs.status, n: count() })
@@ -62,7 +62,7 @@ export class BatchRepository {
     return Object.fromEntries(rows.map((r) => [r.status, r.n]))
   }
 
-  /** `counts()` de vários lotes numa única query agregada (listagem sem N+1). */
+  /** Batched `counts()` across multiple batches in a single aggregate query (avoids N+1). */
   async countsMany(
     ids: readonly string[]
   ): Promise<Map<string, Partial<Record<JobStatus, number>>>> {
@@ -82,7 +82,7 @@ export class BatchRepository {
     return out
   }
 
-  /** Ids dos jobs do lote que ainda estão na Fila. */
+  /** IDs of non-archived queue jobs belonging to the batch. */
   async jobIds(id: string): Promise<string[]> {
     const rows = await this.db
       .select({ id: jobs.id })
@@ -92,8 +92,8 @@ export class BatchRepository {
   }
 
   /**
-   * Marca `options.totalDecided` se ainda não estiver marcado (compare-and-set numa só instrução).
-   * `true` só para quem marcou: a decisão do custo total do lote acontece uma vez, mesmo após reinício.
+   * Atomically sets `options.totalDecided` if unset (single-statement compare-and-set).
+   * Returns `true` only to the caller that claimed it, ensuring batch total decisions happen once even across restarts.
    */
   async claimTotalDecision(id: string): Promise<boolean> {
     const rows = await this.db
@@ -114,9 +114,9 @@ export class BatchRepository {
   }
 
   /**
-   * Apaga os lotes sem nenhuma linha em `jobs`. Job arquivado ainda é linha: o lote dele fica, para
-   * o `batchId` do histórico continuar apontando para algo. Seguro contra criação concorrente:
-   * `insertWithJobs` grava lote e jobs na mesma transação. Devolve os ids apagados.
+   * Deletes batches with no remaining rows in `jobs`. Archived jobs still count as rows so history
+   * entries keep a valid `batchId`. Safe under concurrent creation because `insertWithJobs` writes
+   * the batch and its jobs in one transaction. Returns the deleted IDs.
    */
   async deleteOrphans(): Promise<string[]> {
     const rows = await this.db

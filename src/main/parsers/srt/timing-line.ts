@@ -6,25 +6,25 @@ const TIMING = new RegExp(String.raw`^(\s*)(${TIME})(\s*)-->(\s*)(${TIME})(.*)$`
 export interface ParsedTiming {
   readonly start: Timecode
   readonly end: Timecode
-  /** Tudo que vem depois do timecode final (coordenadas "X1:..." ou só espaços). */
+  /** Everything after the end timecode (coordinates like "X1:..." or trailing spaces). */
   readonly extras: string
   readonly quirks: {
-    /** Separador "." em vez de ",". */
+    /** "." separator instead of ",". */
     readonly dotSeparator: boolean
-    /** Hora < 2 dígitos, minuto/segundo != 2 dígitos, milésimos != 3 dígitos ou ausentes. */
+    /** Hours < 2 digits, minutes/seconds != 2 digits, or milliseconds != 3 digits / missing. */
     readonly padding: boolean
-    /** Espaços diferentes de exatamente um antes e depois de "-->", ou espaço inicial. */
+    /** Spacing other than a single space around "-->", or leading whitespace. */
     readonly arrowSpacing: boolean
   }
 }
 
 function toMs(h: string, m: string, s: string, frac: string | undefined): number {
-  // Fração tratada como inteiro de milissegundos (mesmo critério de ffmpeg/libass):
-  // ",5" = 5 ms, não 500 ms. A correção de padding preserva esse valor.
+  // Fractional part is parsed as integer milliseconds (matching ffmpeg/libass):
+  // ",5" = 5 ms, not 500 ms. Padding repair preserves this value.
   return ((Number(h) * 60 + Number(m)) * 60 + Number(s)) * 1000 + (frac ? Number(frac) : 0)
 }
 
-/** Retorna `null` se a linha não for uma linha de timing reconhecível (mesmo com "-->"). */
+/** Returns `null` if the line is not a recognizable timing line (even if it contains "-->"). */
 export function parseTimingLine(line: string): ParsedTiming | null {
   const m = TIMING.exec(line)
   if (!m) return null
@@ -74,7 +74,7 @@ export function parseTimingLine(line: string): ParsedTiming | null {
   }
 }
 
-/** HH:MM:SS,mmm (hora com no mínimo 2 dígitos). */
+/** Formats milliseconds as HH:MM:SS,mmm (hours zero-padded to at least 2 digits). */
 export function formatTimecode(ms: number): string {
   const h = Math.floor(ms / 3_600_000)
   const m = Math.floor(ms / 60_000) % 60

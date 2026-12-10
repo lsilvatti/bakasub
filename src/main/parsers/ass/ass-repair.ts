@@ -7,12 +7,11 @@ import type { AssCueData } from './types'
 const EOL_RE = /\r\n|\r|\n/g
 
 /**
- * Junta a trivia herdada de eventos descartados ao trecho seguinte (`leading` do próximo item
- * ou `doc.trailing`). O evento ocupa uma linha e o EOL que a encerra é o primeiro caractere do
- * trecho seguinte: removê-lo apaga a linha sem deixar linha em branco. Se o evento era a última
- * linha do arquivo (sem EOL final), quem sai é o EOL que o antecedia, no fim de `carry`.
- * Os dois trechos já chegam com EOL unificado: juntar crus poderia fundir um `\r` final com um
- * `\n` inicial num único `\r\n` e engolir uma linha.
+ * Joins trivia inherited from dropped events with the following segment (next item's `leading`
+ * or `doc.trailing`). Each event occupies one line whose terminating EOL starts `next`; stripping
+ * it removes the line without leaving a blank line. If the dropped event was the last line
+ * without a trailing EOL, strip the preceding EOL from `carry` instead. Both inputs must already
+ * have unified EOLs so a trailing `\r` and leading `\n` cannot merge into a single `\r\n`.
  */
 function joinAfterDrop(carry: string, next: string, eol: Eol): string {
   if (next.startsWith(eol)) return carry + next.slice(eol.length)
@@ -20,12 +19,12 @@ function joinAfterDrop(carry: string, next: string, eol: Eol): string {
 }
 
 /**
- * Única correção `auto` do ASS: unificar o EOL no dominante. Tempo fora do padrão, `Format:`
- * ausente e fim<início são só relato, e não há trim (espaços finais do `Text` podem importar).
- * O `Text` nunca contém EOL (o evento ocupa uma linha), então só `leading`/`trailing` mudam.
+ * Only automatic fix for ASS: unify EOLs to the dominant one. Non-canonical timestamps, missing
+ * `Format:`, and end < start are diagnostic-only; no trimming is done (trailing spaces in `Text`
+ * can be significant). Since `Text` never contains EOLs, only `leading`/`trailing` change.
  *
- * Com `unparsed: 'drop'` só a linha do evento sai: o `leading` dele (cabeçalho, `[V4+ Styles]`,
- * `[Fonts]`, `Format:`, `Comment:`, `;`) passa ao item seguinte, como em `repairVtt`.
+ * With `unparsed: 'drop'`, only the event line is removed; its `leading` trivia (headers,
+ * `[V4+ Styles]`, `[Fonts]`, `Format:`, `Comment:`, `;`) is carried to the next item, matching `repairVtt`.
  */
 export function repairAss(
   doc: SubtitleDocument<AssCueData>,
@@ -36,7 +35,7 @@ export function repairAss(
   if (doc.meta.eol === 'mixed') applied.push({ code: 'ASS_EOL_MIXED', line: 1 })
 
   let out = ''
-  /** Trivia (EOL já unificado) de eventos descartados ainda sem dono; `null` = nenhum pendente. */
+  // Unified-EOL trivia carried from dropped events; null when none pending.
   let carry: string | null = null
   for (const item of doc.items) {
     const own = item.leading.replace(EOL_RE, eol)

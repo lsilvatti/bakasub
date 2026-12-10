@@ -9,71 +9,74 @@ const cueOf = (body: string): Cue<unknown> =>
 const payloadOf = (body: string): string | undefined => toTranslationUnit(cueOf(body))?.payload
 
 describe('payload', () => {
-  it('texto puro não ganha marcadores', () => {
+  it('adds no markers to plain text', () => {
     expect(payloadOf('Olá, mundo!')).toBe('Olá, mundo!')
   })
 
-  it('tags de abrir/fechar viram <gN> e preservam o escopo', () => {
+  it('converts open/close tags to <gN> and preserves scope', () => {
     expect(payloadOf('Olá <i>mundo</i>, tudo bem?')).toBe('Olá <g1>mundo</g1>, tudo bem?')
   })
 
-  it('override ASS no início sai do payload (fica no esqueleto)', () => {
+  it('moves leading ASS override out of payload into skeleton', () => {
     const unit = toTranslationUnit(cueOf('{\\an8}Texto'))!
     expect(unit.payload).toBe('Texto')
     expect(unit.skeleton.head).toHaveLength(1)
     expect(unit.skeleton.tail).toHaveLength(0)
   })
 
-  it('tag que envolve o cue inteiro sai do payload (par nas bordas)', () => {
+  it('moves tag wrapping the entire cue out of payload (boundary pair)', () => {
     const unit = toTranslationUnit(cueOf('<i>Hello</i>'))!
     expect(unit.payload).toBe('Hello')
     expect(unit.skeleton.head).toHaveLength(1)
     expect(unit.skeleton.tail).toHaveLength(1)
   })
 
-  it('tags por linha formam pares, não singles (a borda não separa pares)', () => {
+  it('keeps per-line tags as pairs rather than singles (boundaries do not split pairs)', () => {
     expect(payloadOf('<i>A</i>\n<i>B</i>')).toBe('<g1>A</g1><br/><g2>B</g2>')
   })
 
-  it('override no meio vira <xN/>', () => {
+  it('converts mid-cue override to <xN/>', () => {
     expect(payloadOf('Olá {\\i1}mundo{\\i0} fim')).toBe('Olá <x1/>mundo<x2/> fim')
   })
 
-  it('override nas duas bordas e no meio', () => {
+  it('handles overrides at both boundaries and in the middle', () => {
     const unit = toTranslationUnit(cueOf('{\\an8}Olá {\\i1}mundo{\\i0}'))!
     expect(unit.payload).toBe('Olá <x1/>mundo')
     expect(unit.skeleton.tail).toHaveLength(1)
   })
 
-  it('tags sem par viram <xN/>', () => {
+  it('converts unpaired tags to <xN/>', () => {
     expect(payloadOf('a <b>x</i> y')).toBe('a <x1/>x<x2/> y')
   })
 
-  it('aninhamento cruzado: o fecho que não casa vira single', () => {
+  it('crossed nesting: unmatched closing tag becomes single', () => {
     expect(payloadOf('a <b>x <i>y</b> z</i>')).toBe('a <x1/>x <g2>y<x3/> z</g2>')
   })
 
-  it('quebras de linha viram <br/>', () => {
+  it('converts line breaks to <br/>', () => {
     expect(payloadOf('- Oi\n- Olá')).toBe('- Oi<br/>- Olá')
   })
 
-  it('texto com < > & e entidades segue cru, sem escape', () => {
+  it('leaves < > & and entities raw without escaping', () => {
     expect(payloadOf('a < b &amp; <3')).toBe('a < b &amp; <3')
   })
 })
 
 describe('classify: cues', () => {
-  it.each(['♪♪', '...', '123', '<i>---</i>', '{\\an8}'])('sem letras é "skipped": %j', (body) => {
-    expect(classify(cueOf(body))).toEqual({ status: 'skipped', reason: 'SKIPPED_NO_LETTERS' })
-  })
+  it.each(['♪♪', '...', '123', '<i>---</i>', '{\\an8}'])(
+    'marks text without letters as "skipped": %j',
+    (body) => {
+      expect(classify(cueOf(body))).toEqual({ status: 'skipped', reason: 'SKIPPED_NO_LETTERS' })
+    }
+  )
 
-  it('com letras em qualquer script é traduzível', () => {
+  it('marks text with letters in any script as translatable', () => {
     for (const body of ['Hello', '日本語', 'Привет', 'مرحبا', '♪ la la ♪']) {
       expect(classify(cueOf(body)).status).toBe('translatable')
     }
   })
 
-  it.each(['<g1>', '</g2>', '<x3/>', '<br/>'])('colisão com marcador: %s', (marker) => {
+  it.each(['<g1>', '</g2>', '<x3/>', '<br/>'])('detects marker collision: %s', (marker) => {
     const c = classify(cueOf(`texto ${marker} aqui`))
     expect(c).toEqual({
       status: 'untranslated',
@@ -84,18 +87,18 @@ describe('classify: cues', () => {
   })
 
   it.each(['<G1>', '<g01>', '< g1>', '<g>', '<x1>', '<br>'])(
-    'quase-marcador não colide: %s',
+    'does not collide with near-markers: %s',
     (s) => {
       expect(classify(cueOf(`texto ${s} aqui`)).status).toBe('translatable')
     }
   )
 })
 
-describe('classify: blocos não parseados', () => {
+describe('classify: unparsed blocks', () => {
   const doc = srtFormat.parse(
     `1\n${T}\nA\n\norfão\n\n77\n\n2\n00:00:05,000 --> quebrado\nB\n\n3\n${T}\nC\n`
   )
-  it('mapeia cada motivo', () => {
+  it('maps each unparsed reason', () => {
     const reasons = doc.items
       .map((i) => (i.kind === 'unparsed' ? classify(i) : null))
       .filter(Boolean)
@@ -107,18 +110,18 @@ describe('classify: blocos não parseados', () => {
   })
 })
 
-describe('fragmentos de karaokê tipografado', () => {
+describe('typeset karaoke fragments', () => {
   const status = (body: string): string => classify(cueOf(body)).status
-  it('sílaba posicionada e animada é ignorada', () => {
+  it('skips positioned and animated syllable', () => {
     expect(classify(cueOf('{\\fscx100\\pos(1440.2,22.5)\\t(0,480,\\1c&HFFFFFF&)}shii'))).toEqual({
       status: 'skipped',
       reason: 'SKIPPED_FRAGMENT'
     })
   })
-  it('letra única com \\move é ignorada', () => {
+  it('skips single letter with \\move', () => {
     expect(status('{\\move(1,2,3,4)}k')).toBe('skipped')
   })
-  it('texto curto sem animação, frase e linha comum continuam traduzíveis', () => {
+  it('keeps short unanimated text, phrases, and normal lines translatable', () => {
     expect(status('{\\pos(10,10)}Exit')).toBe('translatable')
     expect(status('{\\pos(10,10)\\t(0,1,\\fscx90)}Hi there')).toBe('translatable')
     expect(status('Yes')).toBe('translatable')

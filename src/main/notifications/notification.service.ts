@@ -1,27 +1,27 @@
 import type { NavigationTarget } from '../../shared/ipc-contract'
 
-/** Categoria = toggle próprio em Settings (`notifications.<kind>`), abaixo do geral. */
+/** Category with its own Settings toggle (`notifications.<kind>`), gated by the global toggle. */
 export type NotificationKind = 'job' | 'batch' | 'update'
 
 export interface NotificationRequest {
   kind: NotificationKind
   title: string
   body: string
-  /** Para onde o clique leva a janela. */
+  /** Navigation target opened when the notification is clicked. */
   target: NavigationTarget
 }
 
-/** Uma notificação já criada pela plataforma (subconjunto de `electron.Notification`). */
+/** Platform notification instance (subset of `electron.Notification`). */
 export interface NativeNotificationLike {
   on(event: 'click' | 'close' | 'failed', listener: (...args: unknown[]) => void): unknown
   show(): void
 }
 
-/** Janela principal vista pelo serviço (o Electron fica no `create-notifications.ts`). */
+/** Main window port used by the service (Electron wiring lives in `create-notifications.ts`). */
 export interface MainWindowPort {
-  /** Visível, não minimizada e com o foco do SO. Sem janela = `false`. */
+  /** Visible, not minimized, and OS-focused. Returns `false` if no window exists. */
   isFocused(): boolean
-  /** Restaura/mostra/foca (ou recria) a janela e entrega o alvo ao renderer (`app:navigate`). */
+  /** Restores/shows/focuses (or recreates) the window and dispatches `app:navigate` to the renderer. */
   reveal(target: NavigationTarget): void
 }
 
@@ -36,14 +36,14 @@ export interface NotificationServiceDeps {
 }
 
 /**
- * Notificações nativas do SO, emitidas pelo Main (independem do renderer estar vivo). Só com a
- * janela sem foco — inclusive erros: com foco, a UI já mostra o evento. Nunca lança: uma falha da
- * plataforma vira log e `false`, sem afetar o job ou o app.
+ * Native OS notifications emitted from Main (independent of renderer lifecycle). Shown only when
+ * the window is unfocused, including errors (when focused, the UI already surfaces the event).
+ * Never throws: platform failures are logged and return `false` without affecting jobs or the app.
  */
 export class NotificationService {
   /**
-   * Referências vivas até `click`/`close`: sem elas o GC coleta o objeto e o clique se perde
-   * (comportamento conhecido do Electron no Windows/Linux).
+   * Holds references until `click`/`close` so GC does not collect the notification and drop clicks
+   * (known Electron behavior on Windows/Linux).
    */
   private readonly live = new Set<NativeNotificationLike>()
 
@@ -57,7 +57,7 @@ export class NotificationService {
     }
   }
 
-  /** `true` se a notificação foi mostrada. */
+  /** Returns `true` if the notification was shown. */
   async notify(req: NotificationRequest): Promise<boolean> {
     try {
       if (this.d.window.isFocused()) return false
@@ -89,7 +89,7 @@ export class NotificationService {
     }
   }
 
-  /** Notificações aguardando clique (testes/diagnóstico). */
+  /** Count of active notifications awaiting interaction (tests/diagnostics). */
   get pending(): number {
     return this.live.size
   }

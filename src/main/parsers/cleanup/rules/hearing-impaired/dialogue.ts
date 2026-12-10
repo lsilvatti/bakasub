@@ -1,19 +1,19 @@
 import type { Node } from '../../../core/types'
 import { cutText, flatLines, flatText, wholeLine, type Range } from './flat-text'
 
-/** Travessão de diálogo; `--` (interrupção) e `-5` não contam. */
+/** Dialogue dash; `--` (interruption) and `-5` do not count. */
 const DASH = /^\s*[-‐‑–—](?![-‐‑–—\d])\s*/u
 const LONE_DASH = /^\s*[-‐‑–—]\s*$/u
 
 export interface SettledDialogue {
   readonly nodes: readonly Node[]
-  /** Índices das linhas de quem perdeu a fala inteira. */
+  /** Indices of lines belonging to a speaker whose entire turn was removed. */
   readonly removedLines: ReadonlySet<number>
-  /** `true` quando a fala dessa linha é de quem abre a cue, e não há outra pessoa nela. */
+  /** `true` when this line belongs to the cue's opening speaker and no other speaker remains. */
   readonly speaksAlone: (line: number) => boolean
 }
 
-/** Linhas de cada pessoa: um travessão começa a vez; linhas sem ele continuam a anterior. */
+/** Groups lines by speaker turn: a dash starts a new turn; subsequent dashless lines continue it. */
 function turnsOf(lines: readonly string[]): number[][] {
   const turns: number[][] = []
   lines.forEach((line, i) => {
@@ -24,8 +24,8 @@ function turnsOf(lines: readonly string[]): number[][] {
 }
 
 /**
- * Arruma o diálogo depois dos cortes: sai a vez que perdeu conteúdo e ficou sem fala, sai o
- * travessão que sobrou sozinho e, se restar uma única pessoa, ela perde o travessão.
+ * Reconciles dialogue dashes after cuts: removes any turn left without speech, drops stray lone
+ * dashes, and removes the leading dash when only a single speaker remains.
  */
 export function settleDialogue(
   before: readonly Node[],
@@ -48,7 +48,7 @@ export function settleDialogue(
       }
       continue
     }
-    // Uma linha só com tags não é a fala de ninguém.
+    // A tag-only line is not anyone's speech.
     if (turn.some((i) => lines[i].text.trim() !== '')) remaining.push(turn)
     for (const i of turn) {
       if (changed(i) && LONE_DASH.test(lines[i].text)) ranges.push(wholeLine(lines[i]))
@@ -66,7 +66,7 @@ export function settleDialogue(
   return {
     nodes: cutText(after, ranges),
     removedLines,
-    // Um rótulo depois de uma linha já falada é a entrada de outra pessoa, mesmo sem travessão.
+    // A label after an already spoken line introduces a second speaker, even without a dash.
     speaksAlone: (line) => people <= 1 && line <= firstSpoken
   }
 }

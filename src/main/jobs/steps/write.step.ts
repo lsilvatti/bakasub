@@ -5,8 +5,8 @@ import { withPathLock } from '../path-lock'
 import type { Step } from '../step-context'
 
 /**
- * Publica os arquivos do diretório de trabalho ao lado da origem (cópia atômica). Um arquivo com o
- * mesmo nome é substituído; a própria origem nunca (aí o nome ganha ` (2)`).
+ * Publishes work-directory files alongside the source via atomic copy. Replaces an existing file
+ * with the same name, but never overwrites the source itself (appends ` (2)` instead).
  */
 export const writeStep: Step = async (ctx) => {
   const { spec } = ctx
@@ -26,8 +26,8 @@ export const writeStep: Step = async (ctx) => {
   } else if (spec.kind === 'translate' || spec.kind === 'pipeline') {
     const t = ctx.artifacts.translate
     if (!t) throw new AppError('INVALID_INPUT', 'Translated file is missing')
-    // Nova tentativa de falas ou nova tradução sem o cache: substitui no lugar a legenda publicada
-    // antes (nunca a origem).
+    // Line retry or cache-bypassing re-translation: replace the previously published subtitle in
+    // place (never the source).
     const previous = ctx.artifacts.patch?.previous.subtitle ?? ctx.artifacts.replace?.subtitle
     const final =
       previous && previous !== spec.source

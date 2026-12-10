@@ -5,31 +5,31 @@ import { DEV_USER_DATA_DIR, USER_DATA_ENV, resolveUserDataDir } from './user-dat
 const appData = resolve('/home/u/.config')
 
 describe('resolveUserDataDir', () => {
-  it('app instalado sem override mantém o padrão do Electron', () => {
+  it('keeps Electron default when packaged without an override', () => {
     expect(resolveUserDataDir({ isPackaged: true, appData, env: {} })).toBeNull()
   })
 
-  it('dev usa <appData>/bakasub-dev', () => {
+  it('uses <appData>/bakasub-dev in development', () => {
     expect(resolveUserDataDir({ isPackaged: false, appData, env: {} })).toBe(
       join(appData, DEV_USER_DATA_DIR)
     )
     expect(DEV_USER_DATA_DIR).toBe('bakasub-dev')
   })
 
-  it('override por env vence em dev e no instalado', () => {
+  it('prefers env override in both development and packaged modes', () => {
     const dir = resolve('/tmp/bakasub-e2e')
     for (const isPackaged of [true, false])
       expect(resolveUserDataDir({ isPackaged, appData, env: { [USER_DATA_ENV]: dir } })).toBe(dir)
   })
 
-  it('override relativo resolve a partir do cwd', () => {
+  it('resolves relative env override against cwd', () => {
     const cwd = resolve('/work/repo')
     expect(
       resolveUserDataDir({ isPackaged: false, appData, env: { [USER_DATA_ENV]: ' .data ' }, cwd })
     ).toBe(join(cwd, '.data'))
   })
 
-  it('override vazio ou só espaços é ignorado', () => {
+  it('ignores empty or whitespace-only env overrides', () => {
     for (const value of ['', '   '])
       expect(
         resolveUserDataDir({ isPackaged: false, appData, env: { [USER_DATA_ENV]: value } })

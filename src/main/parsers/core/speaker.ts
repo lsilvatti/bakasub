@@ -1,14 +1,14 @@
 /**
- * Falante de um cue a partir de `Cue.actor` (coluna `Name` do ASS/SSA, `<v Nome>` do VTT).
+ * Cue speaker derived from `Cue.actor` (ASS/SSA `Name` column, VTT `<v Name>`).
  *
- * Fonte única do que conta como falante "de verdade": usada pelo prompt (`speaker="…"`) e pelo
- * hash da Job Memory. Valores genéricos que fansubs e editores deixam na coluna não identificam
- * personagem e são descartados.
+ * Single source of truth for what counts as a real speaker, used by both the prompt (`speaker="…"`)
+ * and the Job Memory hash. Generic values left by fansubs and editors do not identify a character
+ * and are discarded.
  */
 
 /**
- * Comparados sem caixa, após `trim` e colapso de espaços. Tratados como "sem ator": não vão ao
- * prompt nem ao context hash. Alterar a lista muda hashes: suba `CONTEXT_HASH_VERSION`.
+ * Matched case-insensitively after trimming and collapsing whitespace. Treated as no actor: omitted
+ * from both the prompt and the context hash. Changing this list alters hashes — bump `CONTEXT_HASH_VERSION`.
  */
 const GENERIC_ACTORS: ReadonlySet<string> = new Set([
   'default',
@@ -45,7 +45,7 @@ const GENERIC_ACTORS: ReadonlySet<string> = new Set([
   'flashback'
 ])
 
-/** NFC, controles (incl. `\0`, separador do hash) viram espaço, espaços colapsados, trim. Caixa preservada. */
+/** NFC, control chars (incl. `\0` hash separator) -> space, collapsed whitespace, trimmed. Preserves case. */
 function normalize(raw: string): string {
   return raw
     .normalize('NFC')
@@ -53,7 +53,7 @@ function normalize(raw: string): string {
     .trim()
 }
 
-/** `true` quando o valor não identifica um personagem (vazio, genérico ou só pontuação/dígitos). */
+/** `true` when the value does not identify a character (empty, generic, or punctuation/digits only). */
 export function isGenericActor(actor: string | undefined): boolean {
   if (actor === undefined) return true
   const n = normalize(actor)
@@ -61,7 +61,7 @@ export function isGenericActor(actor: string | undefined): boolean {
   return GENERIC_ACTORS.has(n.toLowerCase())
 }
 
-/** Nome do falante normalizado (NFC, espaços colapsados, caixa preservada), ou `undefined` se ausente/genérico. */
+/** Normalized speaker name (NFC, collapsed spaces, case preserved), or `undefined` if absent/generic. */
 export function speakerOf(actor: string | undefined): string | undefined {
   return isGenericActor(actor) ? undefined : normalize(actor!)
 }

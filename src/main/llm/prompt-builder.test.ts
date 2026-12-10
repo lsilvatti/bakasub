@@ -17,7 +17,7 @@ import { buildContext } from './chunker'
 import { languageNotes } from './language-notes'
 
 describe('parseGlossary', () => {
-  it('aceita {source, target?, rule?}; descarta inválidos', () => {
+  it('accepts {source, target?, rule?} and discards invalid entries', () => {
     const r = parseGlossary([
       { source: 'senpai', rule: 'keep as is' },
       { source: 'Konoha', target: 'Folha' },
@@ -35,7 +35,7 @@ describe('parseGlossary', () => {
 })
 
 describe('languageName', () => {
-  it('nome por extenso em inglês, com variante', () => {
+  it('returns full English language name with variant', () => {
     expect(languageName('pt-BR')).toBe('Brazilian Portuguese')
     expect(languageName('ja')).toBe('Japanese')
   })
@@ -50,18 +50,18 @@ describe('buildSystemPrompt', () => {
       { source: 'Konoha', target: 'Folha' }
     ]
   })
-  it('glossário no topo, antes das regras', () => {
+  it('places glossary at the top before rules', () => {
     expect(p.indexOf('<glossary>')).toBeLessThan(p.indexOf('Rules'))
     expect(p).toContain('1. "senpai": keep Japanese honorifics')
     expect(p).toContain('2. "Konoha" → "Folha"')
   })
-  it('idiomas por extenso e regras de marcadores', () => {
+  it('includes full language names and marker rules', () => {
     expect(p).toContain('from English to Brazilian Portuguese')
     expect(p).toMatch(/<gN>…<\/gN>/)
     expect(p).toContain('<xN/>')
     expect(p).toContain('<br/>')
   })
-  it('estilo do preset entre o glossário e as regras fixas (que prevalecem)', () => {
+  it('places preset style between glossary and fixed rules (which take precedence)', () => {
     const sp = buildSystemPrompt({
       targetLang: 'pt-BR',
       glossary: [{ source: 'senpai', rule: 'keep' }],
@@ -77,7 +77,7 @@ describe('buildSystemPrompt', () => {
       buildSystemPrompt({ targetLang: 'pt-BR', glossary: [], stylePrompt: ' ' })
     ).not.toContain('<style>')
   })
-  it('regras de escrita idiomática parametrizadas pelo idioma-alvo', () => {
+  it('parameterizes idiomatic writing rules by target language', () => {
     expect(p).toContain('6. Write idiomatic Brazilian Portuguese')
     expect(p).toContain('imperative mood of Brazilian Portuguese')
     expect(p).toContain('Brazilian Portuguese notes:')
@@ -91,7 +91,7 @@ describe('buildSystemPrompt', () => {
     expect(ja).toContain('current official spelling of Japanese.\n\nOutput:')
     expect(ja).not.toContain(' notes:')
   })
-  it('regra de gênero só para idiomas com concordância', () => {
+  it('includes gender rule only for languages with grammatical gender', () => {
     const rule = /7\. .* marks gender where the source often does not/
     for (const targetLang of ['pt-BR', 'pt-PT', 'es', 'es-419', 'fr', 'de', 'it', 'ru', 'pl']) {
       const sp = buildSystemPrompt({ targetLang, glossary: [] })
@@ -106,24 +106,24 @@ describe('buildSystemPrompt', () => {
     expect(p).toContain('"Que cansaço!"')
     expect(buildSystemPrompt({ targetLang: 'es', glossary: [] })).toContain('"Estoy lista"')
   })
-  it('regra de gênero cabe em ~150 tokens (regra + exemplo pt-BR)', () => {
+  it('fits gender rule within ~150 tokens (rule + pt-BR example)', () => {
     const without = buildSystemPrompt({ targetLang: 'en', glossary: [] })
     const withRule = buildSystemPrompt({ targetLang: 'it', glossary: [] })
     const ruleChars = withRule.length - without.length - ('Italian'.length - 'English'.length)
     const noteChars = languageNotes('pt-BR').find((n) => n.startsWith('Gender:'))?.length ?? 0
-    // ~4 caracteres por token em inglês (o preflight conta com o tokenizer real).
+    // ~4 chars per token in English (preflight uses the real tokenizer).
     expect(Math.ceil((ruleChars + noteChars) / 4)).toBeLessThanOrEqual(150)
   })
-  it('sem glossário: sem bloco <glossary>', () => {
+  it('omits <glossary> block when glossary is empty', () => {
     expect(buildSystemPrompt({ targetLang: 'pt-BR', glossary: [] })).not.toContain('<glossary>')
   })
-  it('estável (cache de prompt do provedor)', () => {
+  it('remains stable for provider prompt caching', () => {
     expect(p).toMatchSnapshot()
   })
 })
 
-describe('mensagens', () => {
-  it('translate: context (com traduções) e target com payload', () => {
+describe('messages', () => {
+  it('translate: includes context (with translations) and target payload', () => {
     const m = buildTranslateMessage({
       context: {
         before: [{ cueId: 1, source: 'Hi', translation: 'Oi' }],
@@ -138,14 +138,14 @@ describe('mensagens', () => {
     expect(m).toContain('<line id="2">Hello <g1>world</g1></line>')
     expect(m).toContain('<line id="1"><source>Hi</source><translation>Oi</translation></line>')
   })
-  it('media vai no System Prompt (prefixo estável do cache), nunca na mensagem do chunk', () => {
+  it('places media in the System Prompt (stable cache prefix), never in chunk messages', () => {
     const base = { targetLang: 'pt-BR', glossary: [] }
     const sys = buildSystemPrompt({ ...base, media: '  Anime X, S01E02  ' })
     expect(sys).toContain('<media>\nAnime X, S01E02\n</media>')
     expect(sys.startsWith(buildSystemPrompt(base))).toBe(true)
     expect(buildSystemPrompt({ ...base, media: '   ' })).toBe(buildSystemPrompt(base))
   })
-  it('translate sem contexto omite os blocos', () => {
+  it('omits context and media blocks when context is empty', () => {
     const m = buildTranslateMessage({
       context: { before: [], after: [] },
       targets: [{ cueId: 1, payload: 'a' }]
@@ -153,7 +153,7 @@ describe('mensagens', () => {
     expect(m).not.toContain('<media>')
     expect(m).not.toContain('<context>')
   })
-  it('repair: descreve cada problema com o marcador concreto', () => {
+  it('repair: describes each issue with the concrete marker', () => {
     const cue = srtFormat.parse('1\n00:00:01,000 --> 00:00:02,000\nA <i>b</i> c {\\an8} d\n')
       .items[0] as Cue<unknown>
     const unit = toTranslationUnit(cue)!
@@ -178,13 +178,13 @@ describe('mensagens', () => {
 })
 
 describe('speaker', () => {
-  it('regra fixa explica o atributo (sempre, qualquer idioma)', () => {
+  it('explains the speaker attribute in fixed rules for any language', () => {
     for (const targetLang of ['pt-BR', 'ja', 'en'])
       expect(buildSystemPrompt({ targetLang, glossary: [] })).toContain(
         'Never translate the speaker name or put it in your output.'
       )
   })
-  it('ASS com Name: speaker em <target> e <context>; vazio/genérico: sem atributo', () => {
+  it('ASS with Name: adds speaker to <target> and <context>; empty/generic omits attribute', () => {
     const ev = (start: string, name: string, text: string): string =>
       `Dialogue: 0,${start},0:00:59.00,Default,${name},0,0,0,,${text}`
     const doc = assFormat.parse(
@@ -212,11 +212,11 @@ describe('speaker', () => {
     expect(m).toContain(`<line id="4" speaker="Yoko">I'm tired.</line>`)
     expect(m).toMatchSnapshot()
   })
-  it('escapa aspas, <, >, & e quebras; corta em 60 caracteres', () => {
+  it('escapes quotes, <, >, &, and line breaks; truncates at 60 characters', () => {
     expect(speakerAttrValue('Tom & "Jerry" <TL>')).toBe('Tom &amp; &quot;Jerry&quot; &lt;TL&gt;')
     expect(speakerAttrValue('A\nB\r\nC\u0000D E')).toBe('A B C D E')
     expect([...speakerAttrValue('é'.repeat(80))]).toHaveLength(60)
-    // corta antes de escapar: a entidade nunca fica pela metade
+    // Truncate before escaping so XML entities are never split mid-sequence.
     expect(speakerAttrValue(`${'a'.repeat(59)}&b`)).toBe(`${'a'.repeat(59)}&amp;`)
     const m = buildTranslateMessage({
       context: {
@@ -232,7 +232,7 @@ describe('speaker', () => {
     }
     expect(m.match(/speaker="/g)).toHaveLength(2)
   })
-  it('repair também leva o speaker', () => {
+  it('includes speaker in repair messages', () => {
     const cue = srtFormat.parse('1\n00:00:01,000 --> 00:00:02,000\nHi\n').items[0] as Cue<unknown>
     const m = buildRepairMessage({
       context: { before: [], after: [] },
@@ -240,10 +240,10 @@ describe('speaker', () => {
     })
     expect(m).toContain('<line id="1" speaker="Nia">\n<source>Hi</source>')
   })
-  it('a resposta não muda: o speaker não entra no schema nem na validação', () => {
+  it('keeps response unchanged: speaker is excluded from schema and validation', () => {
     expect(responseSchema([1, 2])).toEqual(responseSchema([1, 2]))
     expect(JSON.stringify(responseSchema([1, 2]))).not.toContain('speaker')
-    // Modelo que ecoa o nome: o parser trata como hoje (texto livre / chave extra), sem regra nova.
+    // Models echoing the speaker name are handled as before (plain text / extra key), with no special rule.
     const echoed = parseTranslations(
       '{"1": "Kamina: Quem você pensa que eu sou?", "speaker": "Kamina"}',
       [1]
@@ -259,7 +259,7 @@ describe('speaker', () => {
 })
 
 describe('responseSchema', () => {
-  it('chaves exatas, todas obrigatórias, sem extras', () => {
+  it('requires exact keys with no additional properties', () => {
     expect(responseSchema([3, 1])).toEqual({
       type: 'object',
       properties: { '3': { type: 'string' }, '1': { type: 'string' } },

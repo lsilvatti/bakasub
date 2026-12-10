@@ -2,9 +2,9 @@ import type { HashedUnit } from '../memory/context-hash'
 import { estimateTokens } from './token-estimate'
 
 export interface ChunkLimits {
-  /** Padrão 40. */
+  /** Default: 40. */
   readonly maxLines: number
-  /** Orçamento estimado do `<target>`. Padrão 2000. */
+  /** Estimated token budget for `<target>`. Default: 2000. */
   readonly maxTokens: number
 }
 
@@ -12,9 +12,8 @@ export const DEFAULT_CHUNK_LIMITS: ChunkLimits = { maxLines: 40, maxTokens: 2000
 export const DEFAULT_CONTEXT_WINDOW = { before: 5, after: 2 } as const
 
 /**
- * Agrupa os misses em chunks sequenciais, na ordem da linha do tempo. Guloso: fecha o chunk ao
- * atingir `maxLines` ou quando a próxima linha estouraria `maxTokens` (uma linha maior que o
- * orçamento vai sozinha).
+ * Greedily groups cache misses into sequential chunks ordered by `timeIndex`. Closes a chunk
+ * at `maxLines` or before exceeding `maxTokens` (a single line exceeding `maxTokens` goes alone).
  */
 export function planChunks(misses: readonly HashedUnit[], limits: ChunkLimits): HashedUnit[][] {
   const ordered = [...misses].sort((a, b) => a.timeIndex - b.timeIndex)
@@ -40,11 +39,10 @@ export function planChunks(misses: readonly HashedUnit[], limits: ChunkLimits): 
 
 export interface ContextLine {
   readonly cueId: number
-  /** Texto puro de origem (sem marcadores). */
+  /** Plain source text without inline markers. */
   readonly source: string
-  /** Texto puro da tradução já conhecida (cache ou chunk anterior). */
+  /** Plain text of an already known translation (from cache or a prior chunk). */
   readonly translation?: string
-  /** Falante da linha, quando conhecido (`HashedUnit.speaker`). */
   readonly speaker?: string
 }
 
@@ -53,7 +51,7 @@ export interface ChunkContext {
   readonly after: readonly ContextLine[]
 }
 
-/** Payload traduzido -> texto puro (marcadores removidos, `<br/>` como espaço). */
+/** Strips inline markers from a payload and replaces `<br/>` with spaces. */
 export function payloadPlain(payload: string): string {
   return payload
     .replace(/<br\/>/g, ' ')
@@ -63,9 +61,8 @@ export function payloadPlain(payload: string): string {
 }
 
 /**
- * Linha do tempo dos traduzíveis já ordenada por `timeIndex` (sort estável, uma vez por job).
- * `buildContext` roda a cada chunk e a cada reparo: com ela, cada chamada é O(log N + janela)
- * em vez de clonar e ordenar a linha do tempo inteira.
+ * Pre-sorted timeline of translatable cues (sorted once per job) so `buildContext` runs in
+ * O(log N + window) per chunk/repair instead of cloning and sorting every time.
  */
 export class SortedTimeline {
   readonly units: readonly HashedUnit[]
@@ -74,7 +71,7 @@ export class SortedTimeline {
     this.units = [...units].sort((a, b) => a.timeIndex - b.timeIndex)
   }
 
-  /** Primeiro índice com `timeIndex >= t` (`units.length` se nenhum). */
+  /** First index with `timeIndex >= t`, or `units.length`. */
   lowerBound(t: number): number {
     let lo = 0
     let hi = this.units.length
@@ -86,7 +83,7 @@ export class SortedTimeline {
     return lo
   }
 
-  /** Primeiro índice com `timeIndex > t` (`units.length` se nenhum). */
+  /** First index with `timeIndex > t`, or `units.length`. */
   upperBound(t: number): number {
     let lo = 0
     let hi = this.units.length
@@ -100,10 +97,9 @@ export class SortedTimeline {
 }
 
 /**
- * Vizinhos do chunk na linha do tempo dos traduzíveis: `before` cues antes do primeiro e
- * `after` depois do último, excluindo os próprios membros. Linhas anteriores levam a tradução
- * quando conhecida; as posteriores, só a origem. Um array solto é ordenado a cada chamada:
- * quem chama em laço passa um `SortedTimeline`.
+ * Collects surrounding cues (`before` preceding the first, `after` following the last),
+ * excluding chunk members. Preceding cues include known translations; following cues include
+ * source only. Pass a `SortedTimeline` when calling in a loop to avoid re-sorting.
  */
 export function buildContext(
   timeline: SortedTimeline | readonly HashedUnit[],

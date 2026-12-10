@@ -8,9 +8,9 @@ type Usage = NonNullable<JobResult['usage']>
 type Patch = NonNullable<Artifacts['patch']>
 
 /**
- * Escopo da nova tentativa: `cueIds` vão ao LLM; as outras falas levam a tradução que já está no
- * arquivo gerado (`base`), só como contexto. O id de um cue é o ordinal dele no documento, então
- * origem e arquivo gerado se alinham por id; tempos diferentes (arquivo trocado) = recusa.
+ * Retry scope: `cueIds` are sent to the LLM; all other lines carry their existing translation from
+ * `base` as context only. Cue IDs are document ordinals, so source and base align by ID;
+ * mismatched timestamps (replaced file) are rejected.
  */
 export function lineRetryScope(
   source: SubtitleDocument<unknown>,
@@ -41,8 +41,8 @@ export function lineRetryScope(
 }
 
 /**
- * O arquivo gerado de antes com os cues do escopo trocados pelos da nova tradução. Tudo o mais
- * (tempos, tags, falas traduzidas, blocos não parseados) sai exatamente como estava.
+ * Returns the previous output document with scoped cues replaced by the new translation.
+ * Everything else (timestamps, tags, already-translated lines, unparsed blocks) is preserved verbatim.
  */
 export function mergeRetriedLines(
   base: SubtitleDocument<unknown>,
@@ -53,7 +53,7 @@ export function mergeRetriedLines(
   const items = base.items.map((item): Item<unknown> => {
     if (item.kind !== 'cue' || !cueIds.has(item.id)) return item
     const next = fresh.get(item.id)
-    // `applyTranslation` só troca os nós: tempos, prefixo e o texto entre cues são os de antes.
+    // `applyTranslation` only swaps nodes: timestamps, prefix, and inter-cue text stay intact.
     return next ? { ...item, nodes: next.nodes } : item
   })
   return { ...base, items }
@@ -77,14 +77,13 @@ export function addUsage(a: Usage | undefined, b: Usage | undefined): Usage | un
 }
 
 /**
- * Resultado depois da nova tentativa: o do arquivo (custo, cache, estimativa e limpeza da tradução
- * inteira) com as saídas, as falas que ainda ficaram no original, a consistência recalculada e a
- * tentativa (`lineRetry`, custo somado de todas).
+ * Post-retry result: preserves the full-file stats (cost, cache, estimate, cleanup) while updating
+ * outputs, remaining failed lines, recomputed consistency, and cumulative `lineRetry` usage.
  */
 export function lineRetryResult(patch: Patch, current: JobResult): JobResult {
   const prev = patch.previous.result
   const remaining = current.failedLines ?? []
-  // Sugestões de termos recalculadas: a dispensa de antes não vale para o relatório novo.
+  // Consistency suggestions were recomputed: prior dismissal does not apply to the new report.
   const kept: JobResult = { ...prev }
   delete kept.consistencyDismissed
   return {
@@ -103,8 +102,8 @@ export function lineRetryResult(patch: Patch, current: JobResult): JobResult {
 }
 
 /**
- * Nova tentativa cancelada antes de mexer no arquivo: o job volta ao resultado de antes; o que já
- * foi pago entra no custo das tentativas.
+ * Retry cancelled before touching the file: restores the previous result while folding any
+ * already-incurred cost into `lineRetry`.
  */
 export function cancelledLineRetryResult(patch: Patch, spent: Usage | undefined): JobResult {
   const prev = patch.previous.result

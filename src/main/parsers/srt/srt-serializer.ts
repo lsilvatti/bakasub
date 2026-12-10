@@ -2,7 +2,7 @@ import { nodesRaw } from '../core/nodes'
 import type { SubtitleDocument } from '../core/types'
 import type { SrtCueData } from './types'
 
-/** Exato: reproduz o texto decodificado de entrada byte a byte. */
+/** Exact serialization: reproduces the decoded input text byte for byte. */
 export function serializeSrt(doc: SubtitleDocument<SrtCueData>): string {
   let out = ''
   for (const item of doc.items) {

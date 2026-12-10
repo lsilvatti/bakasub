@@ -1,9 +1,7 @@
 /**
- * Notas de escrita por idioma-alvo, anexadas às regras fixas do System Prompt.
- * Regras genéricas (idioms, imperativo, ortografia vigente) valem para qualquer idioma;
- * aqui ficam só os exemplos concretos que ancoram o modelo naquele idioma.
- * Chave: tag BCP 47 completa (`pt-BR`) com fallback para o idioma base (`pt`).
- * Texto em inglês, como o resto do prompt.
+ * Target-language writing notes appended to the System Prompt's fixed rules.
+ * Generic rules apply to all languages; this map provides concrete examples to anchor the model.
+ * Keyed by full BCP 47 tag (`pt-BR`) with fallback to the base language (`pt`).
  */
 const NOTES: Readonly<Record<string, readonly string[]>> = {
   'pt-BR': [
@@ -32,9 +30,8 @@ const NOTES: Readonly<Record<string, readonly string[]>> = {
 }
 
 /**
- * Idiomas-base com concordância de gênero em adjetivos, particípios ou verbos (o gênero de quem
- * fala/ouve aparece na frase). Recebem a regra de gênero do System Prompt. Idiomas sem essa
- * flexão (en, ja, zh, ko, tr, fi, hu, id…) não: a regra só gastaria tokens.
+ * Base languages with grammatical gender agreement on adjectives, participles, or verbs.
+ * Only these receive the System Prompt's gender rule; genderless languages omit it to save tokens.
  */
 const GENDER_AGREEMENT: ReadonlySet<string> = new Set([
   'pt',
@@ -81,8 +78,8 @@ export function languageNotes(tag: string): readonly string[] {
 }
 
 /**
- * Tags cujo texto fixo difere do genérico: com notas próprias ou com a regra de gênero
- * (para o teste de guarda de `PROMPT_RULES_VERSION`).
+ * Language tags whose prompt text differs from the generic baseline (custom notes or gender rule);
+ * used by the `PROMPT_RULES_VERSION` guard test.
  */
 export function languageNoteTags(): readonly string[] {
   return [...new Set([...Object.keys(NOTES), ...GENDER_AGREEMENT])]

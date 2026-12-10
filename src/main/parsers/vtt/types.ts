@@ -1,11 +1,11 @@
-/** Dados lossless de um cue WebVTT, opacos para as camadas independentes de formato. */
+/** Lossless WebVTT cue metadata, opaque to format-agnostic layers. */
 export interface VttCueData {
-  /** Linha de identificador (sem EOL) e o EOL que a segue; `null` sem identificador. */
+  /** Identifier line (without EOL) and its trailing EOL; `null` when absent. */
   readonly identifier: { readonly raw: string; readonly eol: string } | null
-  /** Linha de timing completa, como escrita (sem EOL). */
+  /** Full timing line as written (without EOL). */
   readonly timingRaw: string
-  /** EOL entre o timing e o texto ('' quando o cue não tem texto). */
+  /** EOL between the timing line and cue text ('' when the cue has no text). */
   readonly timingEol: string
-  /** Configurações após o timestamp final, com o espaço inicial (`' align:start'`) ou ''. */
+  /** Cue settings after the end timestamp, including the leading space (`' align:start'`) or ''. */
   readonly settings: string
 }

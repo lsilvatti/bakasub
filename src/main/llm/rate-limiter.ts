@@ -2,8 +2,8 @@ import type { Sleep } from './llm-session'
 import type { ModelInfo } from './model-catalog'
 
 /**
- * Faixas de limite do OpenRouter. Modelos `:free` dividem um limite por conta (20 req/min,
- * mais a cota diária); pagos não têm teto da plataforma (o 429 vem do provedor upstream).
+ * OpenRouter rate-limit lanes. `:free` models share an account-wide cap (20 req/min plus daily
+ * quota); paid models have no platform cap (429s come from upstream providers).
  */
 export type RateLane = 'free' | 'paid'
 
@@ -14,29 +14,29 @@ export const laneOf = (m: ModelInfo): RateLane =>
     : 'paid'
 
 export interface RateLimitConfig {
-  /** Requisições por minuto na faixa free. */
+  /** Requests per minute in the free lane. */
   readonly freeRpm: number
-  /** `null` = sem teto (só concorrência + backoff reativo). */
+  /** `null` = uncapped (concurrency + reactive backoff only). */
   readonly paidRpm: number | null
   /**
-   * Teto de requisições em voo na faixa, somando todos os jobs (`llm.concurrency.*MaxInFlight`).
-   * Ausente = sem teto. O limite efetivo é adaptativo (AIMD) abaixo deste teto.
+   * Max in-flight requests in the lane across all jobs (`llm.concurrency.*MaxInFlight`).
+   * Omitted = uncapped. The effective limit adapts via AIMD below this cap.
    */
   readonly freeMaxInFlight?: number
   readonly paidMaxInFlight?: number
 }
 
-/** Como a requisição terminou: `throttled` = 429 ou 402 de orçamento em voo (reduz o AIMD). */
+/** Request outcome: `throttled` = 429 or 402 in-flight budget (triggers AIMD decrease). */
 export type LeaseOutcome = 'ok' | 'throttled' | 'other'
 
-/** Vaga em voo. `release` é idempotente e deve ser chamado assim que a resposta (ou o erro) chega. */
+/** In-flight slot. `release` is idempotent and must be called as soon as a response or error arrives. */
 export interface Lease {
   release(outcome: LeaseOutcome): void
 }
 
-/** Sucessos seguidos para o AIMD subir +1. */
+/** Consecutive successes required for AIMD to increment by +1. */
 export const AIMD_INCREASE_AFTER = 5
-/** Faixa sem requisições por este tempo volta ao teto configurado. */
+/** Idle duration after which a lane resets back to its configured cap. */
 export const AIMD_IDLE_RESET_MS = 5 * 60_000
 
 export type WaitReason = 'rate-limit' | 'cooldown' | 'backoff'
@@ -49,44 +49,43 @@ export interface WaitInfo {
 const WINDOW_MS = 60_000
 
 interface QueueEntry {
-  /** Chamado quando a entrada vira a cabeça da fila. */
+  /** Invoked when this entry reaches the head of the queue. */
   start(): void
 }
 
-/** Lugar na fila: `ready` resolve quando chega a vez; `leave` é idempotente e passa a vez. */
+/** Queue slot: `ready` resolves when it is this caller's turn; `leave` is idempotent and passes the turn. */
 interface Turn {
   ready: Promise<void>
   leave(): void
 }
 
 interface LaneState {
-  /** Horários das requisições liberadas na última janela. */
+  /** Timestamps of requests released within the current window. */
   sent: number[]
   cooldownUntil: number
   /**
-   * Fila de espera explícita (ordem de chegada). `queue[0]` é quem está com a vez (esperando
-   * janela, cooldown ou vaga em voo); os demais esperam a vez e saem na hora se cancelados.
+   * Explicit FIFO wait queue. `queue[0]` holds the turn (waiting on window, cooldown, or an
+   * in-flight slot); others wait in line and exit immediately if aborted.
    */
   queue: QueueEntry[]
   inFlight: number
-  /** Teto lido da config no último `acquire`. */
+  /** Cap read from config on the last `acquire`. */
   cap: number
-  /** Limite efetivo do AIMD; `null` = o teto. */
+  /** Effective AIMD limit; `null` = cap. */
   limit: number | null
   successes: number
   lastActivity: number
-  /** Sobe a cada redução: um lease de antes dela não reduz de novo (uma redução por rajada). */
+  /** Incremented on each reduction so leases from before it do not reduce again (one per burst). */
   epoch: number
-  /** Quem espera vaga em voo (acordados a cada `release`). */
+  /** Callers waiting for an in-flight slot (woken on every `release`). */
   waiters: Set<() => void>
 }
 
 /**
- * Limitador proativo, único no processo e compartilhado por todos os jobs: janela deslizante
- * de 60 s por faixa, cooldown da faixa inteira depois de um 429 e teto de requisições em voo
- * com AIMD (metade em `throttled`, +1 a cada 5 sucessos seguidos, volta ao teto após 5 min
- * ociosa). A config é lida a cada `acquire`, então mudanças em Settings valem para jobs em
- * andamento.
+ * Process-wide proactive rate limiter shared across all jobs: 60s sliding window per lane,
+ * lane-wide cooldown after a 429, and AIMD in-flight cap (halved on `throttled`, +1 after 5
+ * consecutive successes, reset to cap after 5 min idle). Config is read on every `acquire` so
+ * Settings changes apply to running jobs.
  */
 export class RateLimiter {
   private readonly lanes: Record<RateLane, LaneState>
@@ -116,9 +115,9 @@ export class RateLimiter {
   }
 
   /**
-   * Espera a vez na faixa (ordem de chegada) e ocupa uma vaga em voo. Rejeita com o motivo do
-   * `signal` se cancelado (sem gastar vaga). Esperar vaga em voo não é reportado em `onWait`:
-   * é o paralelismo funcionando, não o OpenRouter segurando.
+   * Waits in FIFO order for the lane and acquires an in-flight slot. Rejects with `signal.reason`
+   * if aborted (without consuming a slot). Waiting for an in-flight slot is not reported to
+   * `onWait`—that is concurrency working, not OpenRouter throttling.
    */
   async acquire(
     lane: RateLane,
@@ -152,10 +151,10 @@ export class RateLimiter {
   }
 
   /**
-   * Entra na fila da faixa. Enquanto espera a vez, escuta `signal`: se cancelado, sai da fila e
-   * rejeita na hora, sem esperar a cabeça terminar um cooldown de 429 (até 60 s) nem atrasar o
-   * shutdown. Depois de ganhar a vez, o cancelamento fica com o laço de `acquire` (`sleep` e
-   * `slotFreed` já são abortáveis).
+   * Enqueues on the lane. While waiting for its turn, listens to `signal`: if aborted, leaves the
+   * queue and rejects immediately without waiting for the head's 429 cooldown (up to 60s) or
+   * delaying shutdown. Once at the head, cancellation is handled by `acquire`'s loop (`sleep` and
+   * `slotFreed` are abortable).
    */
   private enqueue(s: LaneState, signal?: AbortSignal): Turn {
     let resolve!: () => void
@@ -166,7 +165,7 @@ export class RateLimiter {
     })
     const onAbort = (): void => {
       const i = s.queue.indexOf(entry)
-      // Só sai por aqui quem ainda não tem a vez (a cabeça desliga este listener em `start`).
+      // Only non-head entries exit here (head detaches this listener in `start`).
       if (i > 0) s.queue.splice(i, 1)
       reject(signal?.reason)
     }
@@ -191,7 +190,7 @@ export class RateLimiter {
     }
   }
 
-  /** Limite efetivo agora (AIMD abaixo do teto). Para a UI e testes. */
+  /** Current effective in-flight limit (AIMD below cap). For UI and tests. */
   inFlightLimit(lane: RateLane): number {
     return this.effective(this.lanes[lane])
   }
@@ -215,9 +214,9 @@ export class RateLimiter {
         s.lastActivity = this.now()
         if (outcome === 'throttled') {
           s.successes = 0
-          // A rajada de 429 de requisições que já estavam em voo conta como um evento só.
+          // A burst of 429s from already in-flight requests counts as a single event.
           if (epoch === s.epoch) {
-            // Metade do limite efetivo; sem teto (infinito), metade do que estava em voo.
+            // Halve the effective limit; when uncapped (Infinity), halve what was in flight.
             const limit = this.effective(s)
             const base = Number.isFinite(limit) ? limit : s.inFlight + 1
             s.limit = Math.max(1, Math.floor(base / 2))
@@ -251,7 +250,7 @@ export class RateLimiter {
     })
   }
 
-  /** Pausa a faixa até `untilMs` (nunca encurta um cooldown já maior). */
+  /** Pauses the lane until `untilMs` (never shortens an existing longer cooldown). */
   cooldown(lane: RateLane, untilMs: number): void {
     const s = this.lanes[lane]
     s.cooldownUntil = Math.max(s.cooldownUntil, untilMs)
@@ -276,7 +275,7 @@ export class RateLimiter {
     const rpm = lane === 'free' ? cfg.freeRpm : cfg.paidRpm
     s.sent = s.sent.filter((t) => t > now - WINDOW_MS)
     if (rpm === null || s.sent.length < rpm) return null
-    // A vaga abre quando a (len - rpm + 1)-ésima mais antiga sai da janela.
+    // A slot opens when the (len - rpm + 1)-th oldest timestamp leaves the window.
     const oldest = s.sent[s.sent.length - rpm]
     return { reason: 'rate-limit', untilMs: oldest + WINDOW_MS }
   }

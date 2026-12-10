@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { PreflightSampleLine } from '@shared/ipc-contract'
 import { formatTimecode } from '@renderer/lib/format'
 
-/** Placa, letreiro ou desenho: jobs antigos gravaram falas assim na amostra. */
+/** Signs, overlays, or vector drawings: older jobs recorded these in the sample. */
 const SIGN = /\\(?:pos|move|org|i?clip|fn|fr[xyz]?|p0*[1-9])/
 const LETTER = /\p{L}/u
 

@@ -1,14 +1,14 @@
 export interface Mp4Extraction {
-  /** MP4 track ID (`properties.number` do `mkvmerge -J`). */
+  /** MP4 track ID (`properties.number` from `mkvmerge -J`). */
   readonly streamId: number
   readonly output: string
 }
 
 /**
- * Todas as faixas pedidas numa única leitura do MP4, convertidas para SRT (itálico e negrito
- * ficam). `-copyts` mantém a linha do tempo da origem, que é a do MKV gerado pelo `mkvmerge`;
- * sem ele o ffmpeg desconta o início do arquivo e a legenda sai fora de sincronia. `-f mov`
- * impede que o ffmpeg trate o arquivo como outro formato (listas que apontam para fora dele).
+ * Extracts all requested tracks in a single MP4 pass, converting to SRT (preserving italic/bold).
+ * `-copyts` preserves the source timeline so subtitles stay synced with `mkvmerge` output (without
+ * it, ffmpeg shifts timestamps relative to file start). `-f mov` prevents ffmpeg from probing
+ * the file as another format (e.g. playlists referencing external paths).
  */
 export function buildSubtitleExtractArgs(
   source: string,
@@ -30,9 +30,9 @@ export function buildSubtitleExtractArgs(
 }
 
 /**
- * Todo MP4 traz um estilo padrão na faixa (fonte e tamanho), que o ffmpeg repete em cada fala
- * como `<font face size>`: imporia essa fonte no player. Saem esses dois atributos; a tag que
- * fica vazia sai junto com o seu fechamento. Cor, itálico, negrito e sublinhado ficam.
+ * MP4 tracks carry a default font/size style that ffmpeg repeats on every cue as `<font face size>`,
+ * which would override the player's font. Strips those two attributes and removes any empty
+ * `<font>` wrapper along with its closing tag, while keeping color, italic, bold, and underline.
  */
 export function stripDefaultFont(srt: string): string {
   const kept: boolean[] = []

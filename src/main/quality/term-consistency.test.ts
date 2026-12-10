@@ -4,7 +4,7 @@ import { analyzeTermConsistency } from './term-consistency'
 
 const PRESET = { id: 'p1', name: 'Anime (meu)' }
 
-/** SRT com uma fala por par; os ids dos cues (ordinais) batem entre origem e tradução. */
+/** Builds paired SRT documents whose ordinal cue IDs match between source and translation. */
 function docs(pairs: readonly (readonly [string, string])[]): {
   source: SubtitleDocument<unknown>
   translated: SubtitleDocument<unknown>
@@ -22,7 +22,7 @@ function docs(pairs: readonly (readonly [string, string])[]): {
   }
 }
 
-/** Gurren Lagann S01E01: "Bro" ora vira "mano", ora fica "Bro"; "Simon" é sempre mantido. */
+/** Fixture where "Bro" alternates between "mano" and "Bro", while "Simon" is always kept. */
 const BRO_FIXTURE = [
   ['Bro, wait for me!', 'Mano, me espera!'],
   ["You're the best, Bro.", 'Você é o melhor, Bro.'],
@@ -45,14 +45,14 @@ describe('analyzeTermConsistency', () => {
     const r = analyzeTermConsistency(source, translated, PRESET)
 
     expect(r.preset).toEqual(PRESET)
-    // A fala igual à origem (letreiro) não entra na comparação.
+    // Lines identical to source (e.g. signs) are excluded from comparison.
     expect(r.analyzedCues).toBe(BRO_FIXTURE.length - 1)
     expect(r.terms.map((t) => t.term)).toEqual(['Bro'])
     const bro = r.terms[0]
     expect(bro.cues).toBe(6)
     expect(bro.unmatched).toBe(0)
     expect(bro.variants.map((v) => [v.text, v.cues, v.kept])).toEqual([
-      // Grafia do meio da frase, não a de início de fala ("Mano, me espera!").
+      // Mid-sentence casing is preferred over sentence-initial ("Mano, me espera!").
       ['mano', 4, false],
       ['Bro', 2, true]
     ])
@@ -69,7 +69,7 @@ describe('analyzeTermConsistency', () => {
   it('ignores sentence-initial words ("What") and common words', () => {
     const { source, translated } = docs(BRO_FIXTURE)
     const r = analyzeTermConsistency(source, translated, PRESET)
-    // Candidatos: Bro e Simon. "What" só aparece em início de frase.
+    // Candidates: Bro and Simon. "What" only appears at sentence start.
     expect(r.candidates).toBe(2)
   })
 
@@ -91,7 +91,7 @@ describe('analyzeTermConsistency', () => {
   })
 
   it('does not filter by glossary: the renderer hides terms by the current preset glossary', () => {
-    // "Bro" varia em todos os casos; o relatório só anota o alvo do glossário do job.
+    // "Bro" varies in all cases; the report only annotates the job's glossary target.
     const { source, translated } = docs(BRO_FIXTURE)
     const withTarget = analyzeTermConsistency(source, translated, PRESET, {
       glossary: [{ source: ' BRO ', target: 'mano' }]
@@ -208,7 +208,7 @@ describe('analyzeTermConsistency', () => {
       const byTerm = new Map(r.glossaryDeviations!.map((d) => [d.source, d]))
       expect(byTerm.get('Dark Lord')).toMatchObject({ cues: 2, deviations: 1 })
       expect(byTerm.get('Dark Lord')!.examples[0].cueId).toBe(1)
-      // "darkly lordly" não é a palavra inteira.
+      // "darkly lordly" does not match the whole-word boundary.
       expect(byTerm.get('お兄ちゃん')).toMatchObject({ cues: 2, deviations: 1 })
       expect(byTerm.has('ignored')).toBe(false)
     })

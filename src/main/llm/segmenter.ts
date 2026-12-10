@@ -2,50 +2,50 @@ import type { HashedUnit } from '../memory/context-hash'
 import { planChunks, type ChunkLimits } from './chunker'
 import { estimateTokens } from './token-estimate'
 
-/** Uma lane precisa de pelo menos isto de chunks: com 1, nenhum chunk teria `before` traduzido. */
+/** Minimum chunks per lane; with 1, no chunk would have a translated `before` context. */
 export const MIN_CHUNKS_PER_LANE = 2
-/** Janela de busca do corte, como fração do tamanho ideal de um segmento (±). */
+/** Cut search window as a ± fraction of the ideal segment size. */
 export const CUT_WINDOW = 0.25
-/** Peso de cada linha em cache logo antes do corte: vale como 10 s de silêncio. */
+/** Weight per cached line immediately before a cut (equivalent to 10 s of silence). */
 export const CACHED_LINE_BONUS_MS = 10_000
-/** Linhas em cache além disto não melhoram o corte (é o tamanho do `before`). */
+/** Cached lines beyond this do not improve the cut (matches the `before` window size). */
 const CACHED_LINES_CAP = 5
 
-/** Uma lane: chunks em ordem de tempo, traduzidos em sequência. */
+/** A lane of chunks ordered chronologically and translated sequentially. */
 export type Lane = HashedUnit[][]
 
 export interface LanePlanOptions {
-  /** Teto de lanes (setting `llm.concurrency.perJob`). */
+  /** Maximum lane count (`llm.concurrency.perJob` setting). */
   readonly maxLanes: number
   readonly limits: ChunkLimits
-  /** Padrão `MIN_CHUNKS_PER_LANE`. 1 só quando o tempo vale mais que o `before` traduzido. */
+  /** Defaults to `MIN_CHUNKS_PER_LANE`. Use 1 only when latency outweighs translated `before` context. */
   readonly minChunksPerLane?: number
 }
 
 /**
- * Divide os misses em lanes contíguas para tradução paralela. Cada lane é sequencial por dentro
- * (o `before` de cada chunk leva as traduções do anterior); só a cabeça de cada lane pode ficar
- * sem `before` traduzido. Os cortes ficam onde isso menos importa:
+ * Splits misses into contiguous lanes for parallel translation. Each lane runs sequentially so
+ * every chunk carries the previous chunk's translations in `before`; only a lane's head may lack
+ * translated `before` context. Cuts are placed where that matters least:
  *
- * 1. `K = min(maxLanes, floor(chunks / 2))`, no mínimo 1.
- * 2. Só cortes "livres": os que não aumentam o total de chunks em relação ao plano sequencial.
- *    Cada chunk a mais repete System Prompt + contexto, então custaria mais.
- * 3. O corte ideal divide os tokens estimados em K partes iguais. Na janela de ±25% de um
- *    segmento em volta dele, vence o maior `gap` (início da linha − fim da anterior), somado
- *    a 10 s por linha em cache logo antes do corte: com cache, o `before` já sai traduzido.
- *    Empate: o mais perto do ideal.
- * 4. Sem corte livre na janela: o livre mais perto do ideal (fronteiras do plano guloso sempre
- *    são livres). Cada segmento é então chunkado por `planChunks`.
+ * 1. `K = min(maxLanes, floor(chunks / 2))`, at least 1.
+ * 2. Only "free" cuts that do not increase the total chunk count compared to a sequential plan,
+ *    avoiding extra System Prompt + context overhead.
+ * 3. The ideal cut divides estimated tokens into K equal parts. Within ±25% of a segment around
+ *    it, the highest `gap` (`head.startMs - before.endMs`) plus 10 s per immediately preceding
+ *    cached line wins (cached lines already provide translated `before` context). Ties break by
+ *    proximity to the ideal cut.
+ * 4. If no free cut falls in the window, picks the nearest free cut to the ideal (greedy plan
+ *    boundaries are always free). Each segment is then chunked via `planChunks`.
  *
- * Sem folga (ex.: 400 linhas, chunks de 40), os cortes livres são só as fronteiras de chunk e
- * as lanes podem sair desiguais: o custo vale mais que o balanceamento.
+ * When there is no slack (e.g. 400 lines, 40-line chunks), free cuts are restricted to chunk
+ * boundaries and lanes may be uneven: cost takes priority over balance.
  */
 export function planLanes(misses: readonly HashedUnit[], o: LanePlanOptions): Lane[] {
   const ordered = [...misses].sort((a, b) => a.timeIndex - b.timeIndex)
   if (ordered.length === 0) return []
   const tokens = ordered.map((u) => estimateTokens(u.unit.payload))
   const n = ordered.length
-  // `suffix[i]` = chunks de `[i, n)`: O(N) uma vez, em vez de `countChunks` por candidato.
+  // suffix[i] = chunk count for [i, n); computed once in O(N) instead of calling countChunks per candidate.
   const suffix = suffixChunks(tokens, o.limits)
   const k = Math.max(
     1,
@@ -56,7 +56,7 @@ export function planLanes(misses: readonly HashedUnit[], o: LanePlanOptions): La
   )
   if (k === 1) return [planChunks(ordered, o.limits)]
 
-  // `cum[i]` = peso antes da linha i (mínimo 1 por linha, para linhas vazias contarem).
+  // cum[i] = weight before line i (at least 1 per line so empty lines still count).
   const cum = [0]
   for (const t of tokens) cum.push(cum[cum.length - 1] + Math.max(1, t))
   const segment = cum[n] / k
@@ -65,10 +65,10 @@ export function planLanes(misses: readonly HashedUnit[], o: LanePlanOptions): La
   let prev = 0
   for (let j = 1; j < k; j++) {
     const ideal = segment * j
-    // Corte em `i` = nova lane começa na linha i. Deixa ao menos 1 linha para cada lane restante.
+    // Cut at i starts a new lane at line i, leaving at least 1 line for each remaining lane.
     const lo = prev + 1
     const hi = n - (k - j)
-    // `prefix[i - prev]` = chunks de `[prev, i)`: O(N) por corte, O(K·N) no total.
+    // prefix[i - prev] = chunk count for [prev, i); O(N) per cut, O(K·N) total.
     const prefix = prefixChunks(tokens, prev, hi, o.limits)
     const rest = suffix[prev]
     const free = (i: number): boolean => prefix[i - prev] + suffix[i] === rest
@@ -86,7 +86,7 @@ export function planLanes(misses: readonly HashedUnit[], o: LanePlanOptions): La
       }
     }
     if (best === -1) best = nearestFree(lo, hi, closest(cum, ideal, lo, hi), free)
-    // Nenhum corte livre que deixe linhas para as lanes restantes: menos lanes.
+    // No free cut leaves lines for the remaining lanes: stop with fewer lanes.
     if (best === -1) break
     cuts.push(best)
     prev = best
@@ -102,9 +102,9 @@ export function planLanes(misses: readonly HashedUnit[], o: LanePlanOptions): La
 }
 
 /**
- * `out[i]` = `countChunks(tokens, i, n)` para todo `i` em `[0, n]`, em O(N). O primeiro chunk
- * guloso a partir de `i` termina em `end(i)`, e `end` não decresce com `i` (tirar a linha da
- * frente nunca encurta o chunk): duas pontas e `out[i] = 1 + out[end(i)]`, de trás para frente.
+ * `out[i]` = `countChunks(tokens, i, n)` for all `i` in `[0, n]`, in O(N). The first greedy chunk
+ * starting at `i` ends at `end(i)`, and `end` is non-decreasing with `i` (dropping the leading
+ * line never shortens the chunk): two pointers and `out[i] = 1 + out[end(i)]` backwards.
  */
 export function suffixChunks(tokens: readonly number[], limits: ChunkLimits): number[] {
   const n = tokens.length
@@ -116,7 +116,7 @@ export function suffixChunks(tokens: readonly number[], limits: ChunkLimits): nu
       end = i
       sum = 0
     }
-    // Mesma regra de `countChunks`: a primeira linha sempre entra; as demais enquanto couberem.
+    // Same rule as countChunks: the first line always fits; subsequent lines while within limits.
     while (
       end < n &&
       (end === i || (end - i < limits.maxLines && sum + tokens[end] <= limits.maxTokens))
@@ -133,7 +133,7 @@ export function suffixChunks(tokens: readonly number[], limits: ChunkLimits): nu
   return out
 }
 
-/** `out[i - from]` = `countChunks(tokens, from, i)` para todo `i` em `[from, to]`, em O(to − from). */
+/** `out[i - from]` = `countChunks(tokens, from, i)` for all `i` in `[from, to]`, in O(to − from). */
 export function prefixChunks(
   tokens: readonly number[],
   from: number,
@@ -158,8 +158,8 @@ export function prefixChunks(
 }
 
 /**
- * Quantos chunks `planChunks` faria com as linhas `[from, to)`, sem montar os arrays. Mesma
- * regra: fecha ao atingir `maxLines` ou quando a próxima linha estouraria `maxTokens`.
+ * Counts how many chunks `planChunks` would produce for `[from, to)` without allocating arrays.
+ * Uses the same boundary rule: closes a chunk at `maxLines` or before exceeding `maxTokens`.
  */
 export function countChunks(
   tokens: readonly number[],
@@ -195,7 +195,7 @@ function closest(cum: readonly number[], ideal: number, lo: number, hi: number):
   return best
 }
 
-/** Do `center` para fora, o primeiro corte livre (lado esquerdo primeiro no empate). */
+/** Expands outward from `center` to find the first free cut (prefers left on ties). */
 function nearestFree(lo: number, hi: number, center: number, free: (i: number) => boolean): number {
   for (let d = 0; center - d >= lo || center + d <= hi; d++) {
     if (center - d >= lo && free(center - d)) return center - d

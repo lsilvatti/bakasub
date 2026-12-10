@@ -1,10 +1,10 @@
 #!/usr/bin/env sh
-# Checagens + bump de versão + commit + tag + push.
-# Uso:
+# Checks + version bump + commit + tag + push.
+# Usage:
 #   npm run release:<patch|minor|major> [-- --dry-run]
 #   npm run release:rc [-- [patch|minor|major|x.y.z-rc.n]] [--dry-run]
 #   npm run release -- <x.y.z|prerelease ...> [--dry-run]
-# O push da tag `v*` dispara .github/workflows/release.yml (draft release; pre-release se houver `-`).
+# Pushing a `v*` tag triggers .github/workflows/release.yml (draft release; pre-release if `-` is present).
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -129,7 +129,7 @@ if [ -n "$NEXT_VERSION" ]; then
   echo "Release: v$CURRENT_VERSION -> v$NEXT_VERSION"
 fi
 
-# Mesmas checagens do CI antes de criar a tag: uma tag com CI vermelho queima a versão (tags nunca são reutilizadas).
+# Run the same checks as CI before tagging: a failing CI run burns the version (tags are never reused).
 npm run check
 npx electron-vite build
 
@@ -138,11 +138,11 @@ if [ "$DRY_RUN" -eq 1 ]; then
   exit 0
 fi
 
-# Atualiza package.json + package-lock.json, cria o commit e a tag anotada vX.Y.Z.
+# Updates package.json + package-lock.json, creates the commit and annotated vX.Y.Z tag.
 npm version "$@" -m "chore(release): v%s"
 
 VERSION=$(node -p "require('./package.json').version")
-# --atomic: ou o commit e a tag sobem juntos, ou nenhum sobe.
+# --atomic: push both commit and tag together, or neither.
 if ! git push --atomic origin main "v$VERSION"; then
   echo "" >&2
   echo "push falhou. Para desfazer o commit e a tag locais:" >&2

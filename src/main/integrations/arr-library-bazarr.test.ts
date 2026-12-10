@@ -71,10 +71,6 @@ function bazarrRules(o: {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Sonarr
-// ---------------------------------------------------------------------------
-
 const SERIES: SonarrSeries = {
   id: 7,
   title: 'Show',
@@ -236,7 +232,6 @@ describe('Sonarr coverage with Bazarr rules', () => {
     expect(res.computing).toBe(false)
 
     await service.prioritize([7])
-    // Nothing is queued for it: no episode lists were fetched.
     await new Promise((r) => setTimeout(r, 20))
     expect(client.listEpisodes).not.toHaveBeenCalled()
   })
@@ -371,10 +366,6 @@ describe('Sonarr coverage with Bazarr rules', () => {
     expect(client.listEpisodes).toHaveBeenCalledTimes(1)
   })
 })
-
-// ---------------------------------------------------------------------------
-// Radarr
-// ---------------------------------------------------------------------------
 
 const MOVIE: RadarrMovie = {
   id: 5,

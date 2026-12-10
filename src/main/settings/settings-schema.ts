@@ -6,95 +6,93 @@ import {
 import { cleanupSchema } from '../jobs/cleanup-schema'
 
 /**
- * Registro único das configurações comuns: chave -> schema + default. Ler uma chave ausente ou
- * com valor inválido devolve o default. Segredos NÃO entram aqui (ver `SecretVault`).
+ * Single registry of non-secret settings: key -> Zod schema + default value.
+ * Missing or invalid values fall back to the default. Secrets belong in `SecretVault`.
  */
 export const SETTINGS_SCHEMA = {
-  /** Catálogo de `/api/v1/models` com TTL (ver `src/main/llm/model-catalog.ts`). */
+  /** TTL-cached `/api/v1/models` catalog (see `src/main/llm/model-catalog.ts`). */
   'models.cache': {
     schema: z
       .object({
-        /** `MODELS_CACHE_VERSION`; ausente = cache anterior ao campo (versão 1). */
+        /** `MODELS_CACHE_VERSION`; omitted in legacy v1 cache entries. */
         version: z.number().int().optional(),
         fetchedAt: z.number(),
-        /** Itens já normalizados; o `ModelCatalog` revalida cada um ao ler. */
+        /** Pre-normalized entries; `ModelCatalog` revalidates each item on read. */
         models: z.array(z.unknown())
       })
       .nullable(),
     default: null
   },
-  /** Modelo OpenRouter usado quando o preset não define um. */
+  /** Fallback OpenRouter model when the active preset does not specify one. */
   'translation.defaultModel': { schema: z.string().min(1).max(200).nullable(), default: null },
-  /** Sem padrão de fábrica: o onboarding obriga o usuário a escolher. Sempre está em `targetLangs`. */
+  /** No factory default; onboarding requires a choice. Always a member of `targetLangs`. */
   'translation.defaultTargetLang': {
     schema: z.string().min(1).max(35).nullable(),
     default: null as string | null
   },
-  /** Idiomas de destino habilitados pelo usuário (tela Languages). BCP-47 canônico. */
+  /** Enabled target languages as canonical BCP-47 tags. */
   'translation.targetLangs': {
     schema: z.array(z.string().min(1).max(35)).max(30),
     default: [] as string[]
   },
-  /** Modelos favoritos (ids do OpenRouter): os únicos oferecidos ao traduzir. Contém o padrão. */
+  /** Favorited OpenRouter model IDs offered during translation; always includes the default. */
   'models.favorites': {
     schema: z.array(z.string().min(1).max(200)).max(50),
     default: [] as string[]
   },
-  /** Preset usado quando o job não escolhe um. */
   'translation.defaultPresetId': { schema: z.string().min(1).max(64), default: 'builtin:series' },
-  /** Idioma da interface e dos guias. `null` = seguir o idioma do sistema. */
+  /** UI and guide language; `null` follows the OS locale. */
   'ui.language': {
     schema: z.enum(['en', 'pt-BR']).nullable(),
     default: null as 'en' | 'pt-BR' | null
   },
-  /** Último modo de saída escolhido ao traduzir um vídeo (`mux` = MKV, `subtitle` = só legenda). */
+  /** Last selected video output mode (`mux` = MKV, `subtitle` = subtitle file only). */
   'output.mode': {
     schema: z.enum(['mux', 'subtitle', 'both']),
     default: 'mux' as 'mux' | 'subtitle' | 'both'
   },
-  /** Última nomeação escolhida ao extrair legendas (`player` = `<base>.<lang>.<ext>`). */
+  /** Last selected naming convention for extracted subtitles (`player` = `<base>.<lang>.<ext>`). */
   'output.extractNaming': {
     schema: z.enum(['player', 'track']),
     default: 'player' as 'player' | 'track'
   },
-  /** Última limpeza escolhida ao traduzir. `keepLyrics` só vale com `hearingImpaired`. */
+  /** Last selected cleanup options; `keepLyrics` only applies when `hearingImpaired` is enabled. */
   'translation.cleanup': {
     schema: cleanupSchema,
     default: { hearingImpaired: false, keepLyrics: true, removeTags: false, removeEmoji: false }
   },
-  /** `debug` = log detalhado (tela Settings: "Verbose logging"). Vale na hora. */
+  /** `debug` enables verbose logging immediately without restart. */
   'logs.level': { schema: z.enum(['info', 'debug']), default: 'info' as 'info' | 'debug' },
-  /** Checagem silenciosa de atualização após o boot (nunca baixa nem instala sozinha). */
+  /** Silent update check after boot; never downloads or installs automatically. */
   'updates.autoCheck': { schema: z.boolean(), default: true },
-  /** Notificações nativas (ver `src/main/notifications`). Categoria só vale com o geral ligado. */
+  /** Native notifications (see `src/main/notifications`). Category flags require `notifications.enabled`. */
   'notifications.enabled': { schema: z.boolean(), default: true },
   'notifications.job': { schema: z.boolean(), default: true },
   'notifications.batch': { schema: z.boolean(), default: true },
   'notifications.update': { schema: z.boolean(), default: true },
-  /** O convite para pôr a chave do TMDB (depois da primeira tradução) foi dispensado. */
+  /** Whether the post-first-translation prompt to add a TMDB key was dismissed. */
   'tmdb.inviteDismissed': { schema: z.boolean(), default: false },
-  /** Arte de uma obra da fila no fundo das telas sem arte própria (só renderer). */
+  /** Renderer-only: use artwork from a queued item as backdrop on screens without their own art. */
   'ui.historyBackdrop': { schema: z.boolean(), default: true },
-  /** Jobs executados ao mesmo tempo. */
   'jobs.concurrency': { schema: z.number().int().min(1).max(4), default: 2 },
   /**
-   * Preflight: o job segue sozinho se o custo máximo estimado (USD) ficar abaixo disto. `0` (padrão)
-   * = só quando o custo é zero. Sem opção "sempre perguntar": `null` apaga a linha (ver
-   * `SettingsRepository.set`) e voltaria ao padrão, e `0` já pergunta para qualquer custo. Quem
-   * nunca gravou o valor recebe o padrão; quem gravou um valor positivo mantém o seu.
+   * Auto-confirm preflight when estimated max cost (USD) is below this threshold.
+   * `0` (default) only auto-confirms zero-cost jobs. There is no "always ask" sentinel:
+   * `null` would delete the row (see `SettingsRepository.set`) and revert to default,
+   * and `0` already prompts for any non-zero cost.
    */
   'preflight.autoConfirmBelowUsd': { schema: z.number().min(0).max(1000), default: 0 },
   /**
-   * Avançado: limites e retry das chamadas ao OpenRouter (ver docs/rate-limits.md). Lidos a cada
-   * requisição, então valem para jobs em andamento. `freeRpm` 20 = limite do OpenRouter.
+   * OpenRouter rate limits and retry settings (see `docs/rate-limits.md`).
+   * Read per request so changes apply to in-flight jobs. `freeRpm` 20 matches OpenRouter's limit.
    */
   'llm.rateLimit.freeRpm': { schema: z.number().int().min(1).max(60), default: 20 },
-  /** `null` = sem teto (o OpenRouter não limita modelos pagos; o provedor pode devolver 429). */
+  /** `null` = uncapped (OpenRouter imposes no limit on paid models; upstream providers may still return 429). */
   'llm.rateLimit.paidRpm': {
     schema: z.number().int().min(1).max(1000).nullable(),
     default: null as number | null
   },
-  /** Patamar da cota diária free: `auto` lê `GET /key`; `under-10` = 50/dia, `over-10` = 1000/dia. */
+  /** Free daily quota tier: `auto` reads `GET /key`; `under-10` = 50/day, `over-10` = 1000/day. */
   'llm.rateLimit.freeTier': {
     schema: z.enum(['auto', 'under-10', 'over-10']),
     default: 'auto' as 'auto' | 'under-10' | 'over-10'
@@ -103,22 +101,22 @@ export const SETTINGS_SCHEMA = {
   'llm.retry.maxTransient': { schema: z.number().int().min(1).max(10), default: 3 },
   'llm.retry.baseDelayMs': { schema: z.number().int().min(250).max(10_000), default: 1000 },
   'llm.retry.maxDelayMs': { schema: z.number().int().min(1000).max(120_000), default: 30_000 },
-  /** Rodadas extras de um chunk (60 s, 120 s…) depois de esgotar o retry de transporte. */
+  /** Extra chunk-level retry rounds (60s, 120s, ...) after transport retries are exhausted. */
   'llm.retry.chunkRounds': { schema: z.number().int().min(0).max(5), default: 2 },
   /**
-   * Paralelismo da tradução (ver docs/llm.md, "Lanes"). `perJob` = máximo de lanes por arquivo
-   * (1 = sequencial); `*MaxInFlight` = teto global de requisições em voo por faixa, somando
-   * todos os jobs (o AIMD trabalha abaixo dele). Faixas recomendadas em `CONCURRENCY_RECOMMENDED`.
+   * Translation parallelism (see `docs/llm.md`, "Lanes"). `perJob` caps lanes per file
+   * (1 = sequential); `*MaxInFlight` caps global in-flight requests per tier across all jobs
+   * (AIMD operates below this ceiling). Recommended ranges live in `CONCURRENCY_RECOMMENDED`.
    */
   'llm.concurrency.perJob': { schema: z.number().int().min(1).max(8), default: 4 },
   'llm.concurrency.paidMaxInFlight': { schema: z.number().int().min(1).max(32), default: 8 },
   'llm.concurrency.freeMaxInFlight': { schema: z.number().int().min(1).max(10), default: 3 },
-  /** Idiomas de origem preferidos (ordem) na seleção automática de faixas do batch. */
+  /** Ordered preferred source languages for automatic batch track selection. */
   'tracks.preferredSourceLangs': {
     schema: z.array(z.string().min(1).max(35)).max(10),
     default: ['en']
   },
-  /** Configurações das integrações externas (API keys ficam no `SecretVault`). */
+  /** External integration settings (API keys are stored in `SecretVault`). */
   'integrations.jellyfin': {
     schema: integrationConfigSchema,
     default: DEFAULT_INTEGRATION_CONFIG

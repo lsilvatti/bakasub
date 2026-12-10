@@ -3,7 +3,7 @@ import { buildExtractArgs, buildMuxArgs, interpretExit, parseGuiLine } from './m
 import { parseIdentify } from './mkv-probe'
 import { toBcp47 } from './languages'
 
-/** Forma de `mkvmerge -J` (campos usados + ruído). Validar contra o binário real. */
+/** Representative `mkvmerge -J` payload (used fields + extra noise). Validate against the real binary. */
 const IDENTIFY = {
   container: { recognized: true, supported: true, type: 'Matroska' },
   tracks: [
@@ -57,7 +57,7 @@ const IDENTIFY = {
 }
 
 describe('toBcp47', () => {
-  it('ISO 639-2 (B e T) para BCP-47; und/desconhecido => undefined', () => {
+  it('maps ISO 639-2 (B and T) to BCP-47; und/unknown returns undefined', () => {
     expect(toBcp47('eng')).toBe('en')
     expect(toBcp47('jpn')).toBe('ja')
     expect(toBcp47('por')).toBe('pt')
@@ -70,7 +70,7 @@ describe('toBcp47', () => {
 
 describe('parseIdentify', () => {
   const info = parseIdentify(IDENTIFY)
-  it('só faixas de legenda, com formato, idioma, flags e eventos', () => {
+  it('extracts only subtitle tracks with format, language, flags, and event count', () => {
     expect(info.subtitles.map((t) => t.id)).toEqual([2, 3, 4, 5, 6, 7])
     expect(info.subtitles[0]).toEqual({
       id: 2,
@@ -84,22 +84,22 @@ describe('parseIdentify', () => {
     })
     expect(info.subtitles[1]).toMatchObject({ format: 'srt', language: 'pt-BR', forced: true })
   })
-  it('WebVTT é suportado; PGS e texto sem parser ficam desabilitados com motivo', () => {
+  it('supports WebVTT; marks PGS and unparsed text tracks unsupported with reason', () => {
     expect(info.subtitles[2]).toMatchObject({ format: null, unsupported: 'image-based' })
     expect(info.subtitles[3]).toMatchObject({ format: 'vtt', codecId: 'S_TEXT/WEBVTT' })
     expect(info.subtitles[3]).not.toHaveProperty('unsupported')
     expect(info.subtitles[4]).toMatchObject({ format: 'ssa', language: undefined })
     expect(info.subtitles[5]).toMatchObject({ format: null, unsupported: 'no-parser' })
   })
-  it('anexos contados (fontes do ASS)', () => {
+  it('counts attachments (ASS fonts)', () => {
     expect(info.attachments).toBe(1)
   })
-  it('container não reconhecido lança', () => {
+  it('throws on unrecognized container', () => {
     expect(() => parseIdentify({ container: { recognized: false }, tracks: [] })).toThrow()
   })
 })
 
-describe('parseIdentify: fps do vídeo', () => {
+describe('parseIdentify: video fps', () => {
   const video = (default_duration?: unknown, id = 0): object => ({
     id,
     type: 'video',
@@ -107,18 +107,18 @@ describe('parseIdentify: fps do vídeo', () => {
   })
   const fps = (...tracks: object[]): number | undefined => parseIdentify({ tracks }).fps
 
-  it('vem do default_duration (ns por quadro)', () => {
+  it('derives fps from default_duration (ns per frame)', () => {
     expect(fps(video(41708333))).toBeCloseTo(23.976, 3)
     expect(fps(video(40000000))).toBe(25)
   })
-  it('vale a primeira faixa de vídeo, mesmo sem duração', () => {
+  it('uses the first video track even when it lacks duration', () => {
     expect(fps(video(40000000), video(41708333, 1))).toBe(25)
     expect(fps(video(undefined), video(41708333, 1))).toBeUndefined()
   })
-  it.each([undefined, 0, -1, '41708333', null])('sem fps com default_duration %s', (v) => {
+  it.each([undefined, 0, -1, '41708333', null])('omits fps when default_duration is %s', (v) => {
     expect(parseIdentify({ tracks: [video(v)] })).not.toHaveProperty('fps')
   })
-  it('sem faixa de vídeo, sem fps', () => {
+  it('returns undefined fps when there is no video track', () => {
     expect(
       fps({ id: 0, type: 'audio', properties: { default_duration: 21333333 } })
     ).toBeUndefined()
@@ -126,7 +126,7 @@ describe('parseIdentify: fps do vídeo', () => {
 })
 
 describe('parseGuiLine', () => {
-  it('progresso, aviso, erro; o resto é null', () => {
+  it('parses progress, warning, and error; returns null for other lines', () => {
     expect(parseGuiLine('#GUI#progress 42%')).toEqual({ type: 'progress', percent: 42 })
     expect(parseGuiLine('#GUI#warning Something odd')).toEqual({
       type: 'warning',
@@ -138,7 +138,7 @@ describe('parseGuiLine', () => {
 })
 
 describe('interpretExit', () => {
-  it('0 = ok, 1 = avisos (sucesso), outros = erro', () => {
+  it('0 = ok, 1 = warnings (success), others = error', () => {
     expect(interpretExit(0)).toBe('ok')
     expect(interpretExit(1)).toBe('warnings')
     expect(interpretExit(2)).toBe('error')
@@ -160,7 +160,7 @@ describe('buildMuxArgs', () => {
     ],
     sourceSubtitleTrackIds: [2, 3]
   }
-  it('tira as faixas pedidas da origem (tradução anterior do BakaSub)', () => {
+  it('drops requested tracks from source (previous BakaSub translation)', () => {
     const args = buildMuxArgs({
       ...base,
       sourceSubtitleTrackIds: [2],
@@ -176,7 +176,7 @@ describe('buildMuxArgs', () => {
       '/v/ep.mkv'
     ])
   })
-  it('mantém originais tirando o default delas; nova faixa default com idioma e nome', () => {
+  it('keeps original tracks while clearing their default flag; sets new track as default with language and name', () => {
     expect(buildMuxArgs({ ...base, setDefault: true, keepOriginalSubtitles: true })).toEqual([
       '--gui-mode',
       '-o',
@@ -195,7 +195,7 @@ describe('buildMuxArgs', () => {
       '/w/sub.ass'
     ])
   })
-  it('sem setDefault não mexe nas originais; sem keep remove as legendas originais', () => {
+  it('leaves originals untouched when setDefault is false; removes original subtitles when keepOriginalSubtitles is false', () => {
     const a = buildMuxArgs({
       ...base,
       subtitles: [{ ...base.subtitles[0], default: false }],
@@ -209,7 +209,7 @@ describe('buildMuxArgs', () => {
 })
 
 describe('buildExtractArgs', () => {
-  it('uma chamada com todas as faixas', () => {
+  it('builds a single call for all tracks', () => {
     expect(
       buildExtractArgs('/v/ep.mkv', [
         { trackId: 2, output: '/w/2.ass' },

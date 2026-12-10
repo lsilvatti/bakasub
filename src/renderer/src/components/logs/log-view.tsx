@@ -18,7 +18,6 @@ const TONE: Record<LogLevel, 'muted' | 'primary' | 'warning' | 'destructive'> = 
 }
 /** Closer than this to the bottom counts as "at the end": new lines keep the view pinned there. */
 const FOLLOW_SLACK_PX = 32
-/** First guess for a one-line row, before it is measured. */
 const ROW_ESTIMATE_PX = 30
 
 /** Time of day in the app language (not the OS locale), so it reads like the rest of the app. */

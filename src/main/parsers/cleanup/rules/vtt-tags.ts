@@ -4,7 +4,7 @@ import type { CleanupRule } from '../types'
 const isTag = (node: Node, name: string, kind: 'open' | 'close'): boolean =>
   node.type === 'tag' && node.name === name && node.kind === kind
 
-/** Índice de quem fecha o `<rt>` aberto em `from` (`</rt>` ou `</ruby>`), ou -1. */
+/** Index of the tag closing `<rt>` opened at `from` (`</rt>` or `</ruby>`), or -1. */
 function rubyTextEnd(nodes: readonly Node[], from: number): number {
   return nodes.findIndex(
     (n, i) => i > from && (isTag(n, 'rt', 'close') || isTag(n, 'ruby', 'close'))
@@ -12,8 +12,8 @@ function rubyTextEnd(nodes: readonly Node[], from: number): number {
 }
 
 /**
- * Remove todas as tags de cue (inclusive timestamps internos) e o conteúdo de `<rt>`, que é a
- * leitura repetida do texto base. Um `<rt>` sem fechamento perde só a tag, nunca o texto.
+ * Removes all cue tags (including internal timestamps) and the contents of `<rt>` (ruby readings
+ * that duplicate the base text). An unclosed `<rt>` drops only its tag, never the trailing text.
  */
 export const vttTagRule: CleanupRule = {
   removesContent: false,

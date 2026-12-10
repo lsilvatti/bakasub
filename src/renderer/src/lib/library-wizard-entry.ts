@@ -33,9 +33,9 @@ export interface LibraryWizardMovieContext {
 }
 
 /**
- * Entry-point requests emitted by Library detail screens and implemented by #215
- * ("Entrada no wizard"). Embedded subtitle clicks may return a Promise while probing the file;
- * the UI keeps the clicked tag in its probing state until the Promise settles.
+ * Entry-point requests emitted by Library detail screens. Embedded subtitle clicks may return
+ * a Promise while probing the file; the UI keeps the clicked tag in its probing state until
+ * the Promise settles.
  */
 export type LibraryWizardEntryRequest =
   | {
@@ -63,7 +63,7 @@ export type LibraryWizardEntryRequest =
 export type LibraryWizardEntryHandler = (request: LibraryWizardEntryRequest) => void | Promise<void>
 
 const defaultHandler: LibraryWizardEntryHandler = () => {
-  // Implemented by ticket #215 (Library wizard entry).
+  // No-op until a handler is registered.
 }
 
 let registeredHandler: LibraryWizardEntryHandler = defaultHandler

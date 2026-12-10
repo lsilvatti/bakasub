@@ -1,7 +1,7 @@
 import type { JobStatus } from '../../shared/ipc-contract'
 import type { UiLanguage } from '../services/ui-language'
 
-/** Idiomas da UI; a resolução (`ui.language` → locale do SO) está em `services/ui-language.ts`. */
+/** UI languages; resolution (`ui.language` → OS locale) lives in `services/ui-language.ts`. */
 export type NotificationLanguage = UiLanguage
 
 export type JobNotifyStatus = Extract<
@@ -20,7 +20,7 @@ export interface BatchSummary {
 
 interface Texts {
   job: Record<JobNotifyStatus, string>
-  /** Batch sem nome gravado (arquivos avulsos). */
+  /** Fallback label for an unnamed batch (loose files). */
   unnamedBatch: (total: number) => string
   batchDone: string
   batchFailed: string

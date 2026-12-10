@@ -3,7 +3,7 @@ import { parseModel, type ModelInfo } from './model-catalog'
 import { planReasoning, reasoningStarved } from './reasoning'
 import { estimateTokens } from './token-estimate'
 
-/** Objetos `reasoning` reais de `GET /api/v1/models` (conferidos em 2026-11-22). */
+/** Real `reasoning` objects from `GET /api/v1/models` (verified 2026-11-22). */
 const CATALOG = {
   'nvidia/nemotron-3-super-120b-a12b': {
     mandatory: false,
@@ -25,7 +25,7 @@ const CATALOG = {
     default_effort: 'minimal'
   },
   'google/gemini-2.5-flash-lite': { mandatory: false },
-  /** Formas reais de modelos com raciocínio obrigatório. */
+  /** Representative shapes for models with mandatory reasoning. */
   'x/mandatory-efforts': {
     mandatory: true,
     supported_efforts: ['high', 'medium', 'low'],
@@ -39,7 +39,7 @@ const model = (id: keyof typeof CATALOG, params = ['reasoning', 'include_reasoni
   parseModel({ id, supported_parameters: params, reasoning: CATALOG[id] })!
 
 describe('parseModel: reasoning', () => {
-  it('normaliza o objeto do catálogo', () => {
+  it('normalizes the catalog reasoning object', () => {
     expect(model('nvidia/nemotron-3-super-120b-a12b').reasoning).toEqual({
       mandatory: false,
       supportedEfforts: ['medium', 'low', 'none'],
@@ -51,7 +51,7 @@ describe('parseModel: reasoning', () => {
       supportsMaxTokens: false
     })
   })
-  it('sem objeto, sem `reasoning` em supported_parameters ou objeto inválido => ausente', () => {
+  it('omits reasoning when object is missing, unsupported, or invalid', () => {
     expect(
       parseModel({ id: 'a/b', supported_parameters: ['reasoning'] })!.reasoning
     ).toBeUndefined()
@@ -60,7 +60,7 @@ describe('parseModel: reasoning', () => {
       parseModel({ id: 'a/b', supported_parameters: ['reasoning'], reasoning: 'yes' })
     ).toMatchObject({ id: 'a/b' })
   })
-  it('esforço desconhecido é descartado', () => {
+  it('discards unknown effort levels', () => {
     const m = parseModel({
       id: 'a/b',
       supported_parameters: ['reasoning'],
@@ -71,7 +71,7 @@ describe('parseModel: reasoning', () => {
 })
 
 describe('planReasoning', () => {
-  it('`none` aceito => effort none (Nemotron, Haiku 5.5, Gemini 3.1)', () => {
+  it('uses effort none when supported (Nemotron, Haiku 5.5, Gemini 3.1)', () => {
     for (const id of [
       'nvidia/nemotron-3-super-120b-a12b',
       'anthropic/claude-haiku-5.5',
@@ -79,18 +79,18 @@ describe('planReasoning', () => {
     ] as const)
       expect(planReasoning(model(id))).toEqual({ request: { effort: 'none' }, needsSlack: false })
   })
-  it('desligável sem lista de esforços => enabled: false (MiMo, Gemini 2.5)', () => {
+  it('uses enabled: false when disableable without effort list (MiMo, Gemini 2.5)', () => {
     for (const id of ['xiaomi/mimo-v2.6-flash', 'google/gemini-2.5-flash-lite'] as const)
       expect(planReasoning(model(id))).toEqual({ request: { enabled: false }, needsSlack: false })
   })
-  it('mandatory => menor esforço aceito + folga; sem lista, só a folga', () => {
+  it('uses lowest supported effort plus slack when mandatory, or slack only without effort list', () => {
     expect(planReasoning(model('x/mandatory-efforts'))).toEqual({
       request: { effort: 'low' },
       needsSlack: true
     })
     expect(planReasoning(model('x/mandatory-bare'))).toEqual({ needsSlack: true })
   })
-  it('sem controle no catálogo ou já desligado => nada', () => {
+  it('returns no request and no slack when uncontrolled or disabled by default', () => {
     expect(planReasoning(parseModel({ id: 'a/b' })!)).toEqual({ needsSlack: false })
     expect(planReasoning(model('x/default-off'))).toEqual({ needsSlack: false })
   })
@@ -102,16 +102,16 @@ describe('reasoningStarved', () => {
     completionTokens: number | null,
     reasoningTokens: number | null
   ): boolean => reasoningStarved({ content, completionTokens, reasoningTokens }, estimateTokens)
-  it('usa reasoning_tokens quando vem', () => {
+  it('uses reasoning_tokens when present', () => {
     expect(s('', 256, 256)).toBe(true)
     expect(s('{"1":"Olá', 256, 200)).toBe(true)
     expect(s('{"1":"x".repeat(300)', 1000, 10)).toBe(false)
   })
-  it('sem reasoning_tokens: texto visível muito menor que a saída cobrada', () => {
+  it('detects starvation when visible text is much smaller than billed completion tokens', () => {
     expect(s('', 256, null)).toBe(true)
     expect(s('x'.repeat(4000), 1000, null)).toBe(false)
   })
-  it('sem usage: só conteúdo vazio', () => {
+  it('flags only empty content when usage is unavailable', () => {
     expect(s('  ', null, null)).toBe(true)
     expect(s('{"1":"PT', null, null)).toBe(false)
   })

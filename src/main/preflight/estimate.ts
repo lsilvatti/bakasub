@@ -20,12 +20,12 @@ import type { DocumentLookup, MemoryHitResult } from '../memory/job-memory.servi
 import type { SubtitleDocument } from '../parsers'
 import { countMessageTokens, countTokens, isExactTokenizer, PER_MESSAGE } from './token-counter'
 
-/** Tradução ~20% maior que a origem (pt/es a partir de en) + overhead do JSON por linha. */
+/** Translations are ~20% longer than source (e.g., en -> pt/es), plus per-line JSON overhead. */
 const OUTPUT_RATIO = 1.2
 const JSON_OVERHEAD_PER_LINE = 8
-/** Reparos e retries de transporte. */
+/** Transport retries and repair passes. */
 const RETRY_MARGIN = 1.15
-/** Tokenizer local diferente do do modelo. */
+/** Uncertainty band when the local tokenizer differs from the model's. */
 const APPROX_LOW = 0.8
 const APPROX_HIGH = 1.2
 
@@ -37,21 +37,21 @@ export interface EstimateInput {
   readonly media?: string
   readonly model: ModelInfo
   /**
-   * Resultado de `lookupDocument(..., { peek: true })`; `context` (tradução parcial, ver
-   * `scopeLookup`) entra no contexto simulado sem contar como linha.
+   * Result of `lookupDocument(..., { peek: true })`; `context` (partial translation, see
+   * `scopeLookup`) feeds the simulated context without counting as translatable lines.
    */
   readonly lookup: DocumentLookup & { readonly context?: ReadonlyMap<number, MemoryHitResult> }
   readonly catalogFetchedAt: number | null
   readonly limits?: Partial<ChunkLimits>
-  /** `llm.concurrency.perJob`: o mesmo corte em lanes da execução. Padrão 1. */
+  /** `llm.concurrency.perJob`: matches the runtime lane split. Defaults to 1. */
   readonly maxLanes?: number
 }
 
 /**
- * Simula o envio com o MESMO código de produção (`planLanes`, `buildContext`, `PromptBuilder`,
- * `responseSchema`) e conta tokens localmente (o200k). Traduções ainda desconhecidas entram no
- * contexto como o próprio texto de origem (tamanho parecido). Cada lane é simulada só com o
- * cache e as próprias traduções, como na execução paralela. Determinístico.
+ * Simulates requests using the exact production pipeline (`planLanes`, `buildContext`,
+ * `PromptBuilder`, `responseSchema`) and counts tokens locally (o200k). Unknown translations
+ * use the source text as a length proxy in context; each lane only sees the cache and its own
+ * outputs, matching parallel execution. Deterministic.
  */
 export function estimatePreflight(input: EstimateInput): Omit<PreflightEstimate, 'decision'> {
   const { lookup, model } = input
@@ -73,10 +73,10 @@ export function estimatePreflight(input: EstimateInput): Omit<PreflightEstimate,
     limits: { ...DEFAULT_CHUNK_LIMITS, ...input.limits }
   })
   const chunks = lanes.flat()
-  // Cópias (mesmo context hash de um miss) não vão ao LLM: reaplicam a tradução do representante.
+  // Copies (same context hash as a miss) skip the LLM and reuse the representative's translation.
   const copies = [...lookup.copies.values()].reduce((n, g) => n + g.length, 0)
 
-  // O System Prompt é o mesmo em todo chunk: tokenizado uma vez, fora do laço.
+  // System prompt is identical across chunks: tokenize once outside the loop.
   const systemTokens = countTokens(system) + PER_MESSAGE
   let inputTokens = 0
   let outputTokens = 0
@@ -99,7 +99,7 @@ export function estimatePreflight(input: EstimateInput): Omit<PreflightEstimate,
 
   const approximate = !isExactTokenizer(model.tokenizer)
   const range = (base: number): Range => {
-    // Um único arredondamento sobre o produto dos fatores.
+    // Single rounding step over the product of factors.
     return approximate
       ? {
           low: Math.floor(base * APPROX_LOW),
@@ -108,15 +108,15 @@ export function estimatePreflight(input: EstimateInput): Omit<PreflightEstimate,
       : { low: base, high: Math.ceil(base * RETRY_MARGIN) }
   }
   const output = range(outputTokens)
-  // Raciocínio obrigatório: cada requisição pode gastar a folga inteira de `max_tokens`, cobrada
-  // como saída. Só no teto (o piso é o texto visível); contado pelo provedor, sem a faixa do
-  // tokenizer local, mas com os retries.
+  // Mandatory reasoning: each request may spend the full `max_tokens` slack, billed as output.
+  // Applied only to the upper bound (lower bound is visible text), provider-counted (no local
+  // tokenizer band) with retry margin.
   if (planReasoning(model).needsSlack)
     output.high += Math.ceil(chunks.length * REASONING_SLACK_TOKENS * RETRY_MARGIN)
   const tokens = { input: range(inputTokens), output }
   const p = model.pricing
-  // Pedidos vão primeiro ao provedor mais barato (`provider.sort: 'price'`): o piso é o preço
-  // dele; o teto, o maior entre ele e o de vitrine (para onde o fallback pode ir).
+  // Requests route to the cheapest provider first (`provider.sort: 'price'`): lower bound uses
+  // floor pricing; upper bound uses the max of floor and catalog pricing (fallback target).
   const floor = model.routing?.floorPricing
   const low = p && floor ? floor : p
   const high =

@@ -38,7 +38,7 @@ const pf = (find = async (id: string) => (id === 'a/b' ? MODEL : null)): Preflig
   })
 
 describe('Preflighter', () => {
-  it('estimativa + cobertura (o que não vai ao LLM)', async () => {
+  it('returns estimate and coverage for lines skipped before LLM', async () => {
     const r = await pf().run({
       doc,
       format: srtFormat,
@@ -57,7 +57,7 @@ describe('Preflighter', () => {
     expect(r.estimate.model.catalogFetchedAt).toBe(new Date(5).toISOString())
     expect(r.coverage.byReason).toEqual({ SKIPPED_NO_LETTERS: 1 })
   })
-  it('a conta das falas fecha, também com blocos que o parser não leu', async () => {
+  it('keeps line counts reconciled even with unparsed blocks', async () => {
     const broken = srtFormat.parse(
       [
         '1\n00:00:01,000 --> 00:00:02,000\nHello there my friend.',
@@ -81,7 +81,7 @@ describe('Preflighter', () => {
     )
   })
 
-  it('modelo fora do catálogo: LLM_UNKNOWN_MODEL', async () => {
+  it('throws LLM_UNKNOWN_MODEL when model is not in catalog', async () => {
     await expect(
       pf().run({
         doc,
@@ -92,7 +92,7 @@ describe('Preflighter', () => {
     ).rejects.toMatchObject({ code: 'LLM_UNKNOWN_MODEL' })
   })
 
-  it('modelo free: compara as requisições previstas com a cota diária', async () => {
+  it('compares predicted requests against daily quota for free models', async () => {
     const free = { ...MODEL, id: 'a/b:free' }
     const run = (remaining: number | null): ReturnType<Preflighter['run']> =>
       new Preflighter({
@@ -121,7 +121,7 @@ describe('Preflighter', () => {
     expect((await run(null)).estimate.freeQuota).toMatchObject({ enough: null })
   })
 
-  it('modelo pago: nada de cota', async () => {
+  it('skips quota checks for paid models', async () => {
     const r = await new Preflighter({
       models: {
         find: async () => MODEL,
@@ -143,7 +143,7 @@ describe('Preflighter', () => {
   })
 })
 
-describe('Preflighter e translateDocument: mesma chave do Job Memory', () => {
+describe('Preflighter and translateDocument: shared Job Memory key', () => {
   const preset = { model: 'a/b', glossary: [], temperature: 0.3, prompt: 'Anime' }
   const calls: ChatRequest[] = []
   const translate = (mediaScope?: string): ReturnType<typeof translateDocument> =>
@@ -189,7 +189,7 @@ describe('Preflighter e translateDocument: mesma chave do Job Memory', () => {
       })
     ).estimate.lines.cached
 
-  it('o preflight prevê o hit que o job dá; outra obra é miss e outra chamada ao LLM', async () => {
+  it('predicts cache hits matching job execution and isolates different media scopes', async () => {
     calls.length = 0
     await translate('tmdb:series:1')
     expect(await cached('tmdb:series:1')).toBe(1)
@@ -203,7 +203,7 @@ describe('Preflighter e translateDocument: mesma chave do Job Memory', () => {
     expect((await memory.stats()).rows).toBe(2)
   })
 
-  it('falas em cache não entram na amostra; sem cache, voltam', async () => {
+  it('excludes cached lines from sample and restores them when cache is skipped', async () => {
     const run = (memoryMode?: 'skip'): ReturnType<Preflighter['run']> =>
       pf().run({
         doc,
@@ -218,7 +218,7 @@ describe('Preflighter e translateDocument: mesma chave do Job Memory', () => {
     expect((await run('skip')).sample).toHaveLength(1)
   })
 
-  it('expõe hash e tokens das falas que vão à IA (total do lote)', async () => {
+  it('exposes hash and token count for lines sent to AI', async () => {
     const run = (memoryMode?: 'skip'): ReturnType<Preflighter['run']> =>
       pf().run({
         doc,
@@ -231,14 +231,13 @@ describe('Preflighter e translateDocument: mesma chave do Job Memory', () => {
     expect(cold.misses).toHaveLength(cold.estimate.lines.toTranslate)
     expect(cold.misses[0].hash).toMatch(/^[0-9a-f]{64}$/)
     expect(cold.misses[0].tokens).toBeGreaterThan(0)
-    // Determinístico: mesma chave a cada estimativa.
     expect((await run()).misses).toEqual(cold.misses)
     await translate()
     expect((await run()).misses).toEqual([])
     expect((await run('skip')).misses).toEqual(cold.misses)
   })
 
-  it("memory 'skip': 0 hits e o mesmo custo cheio de um cache vazio", async () => {
+  it("returns 0 hits and full uncached cost when memory is 'skip'", async () => {
     const run = (memoryMode?: 'use' | 'skip'): ReturnType<Preflighter['run']> =>
       pf().run({
         doc,
@@ -263,7 +262,7 @@ describe('Preflighter e translateDocument: mesma chave do Job Memory', () => {
   })
 })
 
-describe('Preflighter: amostra de falas', () => {
+describe('Preflighter: line sample', () => {
   const run = (d: typeof doc, scope?: { cueIds: Set<number> }): ReturnType<Preflighter['run']> =>
     pf().run({
       doc: d,
@@ -273,7 +272,7 @@ describe('Preflighter: amostra de falas', () => {
       ...(scope ? { scope: { cueIds: scope.cueIds, pinned: new Map() } } : {})
     })
 
-  it('mostra só as falas que vão à IA (sem as sem texto)', async () => {
+  it('includes only lines sent to AI (excluding non-text lines)', async () => {
     const r = await run(doc)
     expect(r.sample).toEqual([
       {
@@ -285,7 +284,7 @@ describe('Preflighter: amostra de falas', () => {
     ])
   })
 
-  it('tradução parcial: só as falas do escopo', async () => {
+  it('includes only in-scope lines for partial translation', async () => {
     const two = srtFormat.parse(
       '1\n00:00:01,000 --> 00:00:02,000\nHello there my friend.\n\n2\n00:00:03,000 --> 00:00:04,000\nWhere are you going now?\n'
     )

@@ -7,8 +7,7 @@ import type { Step } from '../step-context'
 const EXTRACT_FREE_BYTES = 100 * 1024 * 1024
 
 /**
- * Uma única passada para todas as faixas, dentro do diretório de trabalho: `mkvextract` num
- * Matroska, ffmpeg num MP4.
+ * Single pass for all tracks into the work directory: `mkvextract` for Matroska, `ffmpeg` for MP4.
  */
 export const extractStep: Step = async (ctx) => {
   const { spec } = ctx

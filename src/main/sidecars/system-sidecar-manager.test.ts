@@ -82,8 +82,8 @@ const errorOf = async (p: Promise<unknown>): Promise<AppError> => {
   return err as AppError
 }
 
-describe('SystemSidecarManager (modo system)', () => {
-  it('ferramentas presentes: pronto, origem sistema, sem LD_LIBRARY_PATH extra', async () => {
+describe('SystemSidecarManager (system mode)', () => {
+  it('reports ready with system source and no extra LD_LIBRARY_PATH when tools are present', async () => {
     for (const n of NAMES) await system(n)
     const m = manager()
     const report = await m.check()
@@ -107,7 +107,7 @@ describe('SystemSidecarManager (modo system)', () => {
     expect(log.error).not.toHaveBeenCalled()
   })
 
-  it('obrigatória ausente: não pronto, sem oferta de instalação e erro acionável', async () => {
+  it('reports not ready with no install offer and actionable error when a required tool is missing', async () => {
     await system('mkvextract')
     const m = manager()
     const report = await m.check()
@@ -130,7 +130,7 @@ describe('SystemSidecarManager (modo system)', () => {
     expect(emitChanged).toHaveBeenCalledOnce()
   })
 
-  it('ffmpeg ausente: opcional, não bloqueia nem vira erro no log', async () => {
+  it('treats missing optional ffmpeg as non-blocking and logs a warning instead of an error', async () => {
     await system('mkvmerge')
     await system('mkvextract')
     const m = manager()
@@ -142,7 +142,7 @@ describe('SystemSidecarManager (modo system)', () => {
     expect((await errorOf(m.resolve('ffmpeg'))).code).toBe('SIDECAR_MISSING')
   })
 
-  it('versão abaixo do mínimo: recusada, com versão encontrada, caminho e mínimo', async () => {
+  it('rejects versions below the minimum with found version, path, and minimum', async () => {
     await system('mkvmerge', '102.0')
     const err = await errorOf(manager().resolve('mkvmerge'))
     expect(err.code).toBe('SIDECAR_MISSING')
@@ -151,7 +151,7 @@ describe('SystemSidecarManager (modo system)', () => {
     )
   })
 
-  it('binário que não executa: recusado com o caminho', async () => {
+  it('rejects a non-executable binary with its path', async () => {
     await system('mkvmerge', 'crash')
     const err = await errorOf(manager().resolve('mkvmerge'))
     expect(err.message).toContain(
@@ -159,7 +159,7 @@ describe('SystemSidecarManager (modo system)', () => {
     )
   })
 
-  it('install recusa sem pedir consentimento; gc e cancel não fazem nada', async () => {
+  it('rejects install without asking consent and makes gc and cancel no-ops', async () => {
     const m = manager()
     const err = await errorOf(m.install(['mkvmerge']))
     expect(err.code).toBe('UNSUPPORTED_PLATFORM')
@@ -181,7 +181,7 @@ describe('createSidecarModule', () => {
     env
   })
 
-  it('system: sem manifesto, instalador, download nem prune', async () => {
+  it('system mode: skips manifest, installer, downloads, and pruning', async () => {
     const { manager: m, mode } = createSidecarModule({
       ...options({ PATH: join(root, 'system') }),
       mode: 'system'
@@ -197,7 +197,7 @@ describe('createSidecarModule', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
-  it('sem modo: managed, como no desktop', () => {
+  it('defaults to managed mode like desktop when mode is omitted', () => {
     const { mode } = createSidecarModule(options({ PATH: '' }))
     expect(mode).toBe('managed')
     expect(manifestClient).toHaveBeenCalledOnce()

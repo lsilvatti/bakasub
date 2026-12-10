@@ -3,7 +3,7 @@ import { cleaned, EMOJI, TAGS, type TextFormat } from '../test-support'
 
 const FORMATS: readonly TextFormat[] = ['srt', 'vtt']
 
-describe.each(FORMATS)('remover emojis: %s', (format) => {
+describe.each(FORMATS)('remove emoji: %s', (format) => {
   it.each([
     ['Oi 😀 você', 'Oi você'],
     ['😀 Oi', 'Oi'],
@@ -44,51 +44,51 @@ describe.each(FORMATS)('remover emojis: %s', (format) => {
     '...',
     '♪',
     'A  B'
-  ])('%j fica como está', (input) => {
+  ])('leaves %j unchanged', (input) => {
     expect(cleaned(format, input, EMOJI)).toBe(input)
   })
 
   it.each(['😀', '😀 !!!', '- 😀\n- 🎉', '♪ 🎵', '<i>😀</i>'])(
-    '%j fica sem letra nem dígito: a fala sai',
+    'drops %j when no letters or digits remain',
     (input) => {
       expect(cleaned(format, input, EMOJI)).toBeNull()
     }
   )
 
-  it('com as duas limpezas, tags e emojis saem juntos', () => {
+  it('removes tags and emoji together when both rules are enabled', () => {
     const both = { ...TAGS, removeEmoji: true }
     expect(cleaned(format, '<i>Oi 😀</i>', both)).toBe('Oi')
     expect(cleaned(format, '<i>😀</i>', both)).toBeNull()
   })
 
-  it('emoji formado ao remover tags também sai', () => {
+  it('removes emoji formed after stripping tags', () => {
     expect(cleaned(format, 'A ❤<b></b>️ B', { ...TAGS, removeEmoji: true })).toBe('A B')
   })
 })
 
-describe('remover emojis: particularidades', () => {
-  it('SRT: override mantido numa linha que ficou vazia passa para a seguinte', () => {
+describe('remove emoji: edge cases', () => {
+  it('SRT: moves a kept override from an emptied line to the next line', () => {
     expect(cleaned('srt', '{\\an8}😀\nOi', EMOJI)).toBe('{\\an8}Oi')
   })
 
-  it('SRT: linha que vira um timing não quebra o arquivo', () => {
+  it('SRT: escapes a line that would otherwise become a timing', () => {
     expect(cleaned('srt', '😀00:00:09,000 --> 00:00:10,000', EMOJI)).toBe(
       '00:00:09,000 -> 00:00:10,000'
     )
   })
 
-  it('VTT: emoji escrito como entidade sai, e o texto editado é escapado', () => {
+  it('VTT: removes entity-encoded emoji and escapes edited text', () => {
     expect(cleaned('vtt', '&#x1F600; Tom &amp; Jerry', EMOJI)).toBe('Tom &amp; Jerry')
     expect(cleaned('vtt', '<i>A &lt; B</i> 😀', EMOJI)).toBe('<i>A &lt; B</i>')
     expect(cleaned('vtt', '😀00:09.000 --> 00:10.000', EMOJI)).toBe('00:09.000 --&gt; 00:10.000')
   })
 
-  it('milhares de pares aninhados não estouram a pilha', () => {
+  it('does not overflow the stack with thousands of nested tag pairs', () => {
     const nested = `${'<i>'.repeat(5000)}😀${'</i>'.repeat(5000)}Oi`
     expect(cleaned('srt', nested, EMOJI)).toBe('Oi')
   })
 
-  it('VTT: espaço rígido não é colapsado', () => {
+  it('VTT: does not collapse non-breaking spaces', () => {
     expect(cleaned('vtt', 'A&nbsp;&nbsp;B 😀', EMOJI)).toBe('A&nbsp;&nbsp;B')
   })
 })

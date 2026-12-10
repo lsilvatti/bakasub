@@ -2,7 +2,7 @@ import { AppError } from '../../errors'
 import type { Step } from '../step-context'
 import { readSubtitle } from './subtitle-io'
 
-/** Job `mux`: cada legenda precisa parsear antes de tocar no MKV (não repara nada). */
+/** `mux` job: every subtitle must parse cleanly before touching the MKV (no repairs). */
 export const validateStep: Step = async (ctx) => {
   if (ctx.spec.kind !== 'mux') throw new AppError('INVALID_INPUT', 'validate step outside mux')
   for (const s of ctx.spec.subtitles) {

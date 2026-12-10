@@ -14,7 +14,7 @@ const model = (id: string, pricing: ModelInfo['pricing']): ModelInfo => ({
   responseFormat: false
 })
 
-/** Relógio virtual: `sleep` avança o tempo na hora (sem timers reais). */
+/** Virtual clock: `sleep` advances time immediately without real timers. */
 function clock(): {
   now: () => number
   sleep: (ms: number, signal?: AbortSignal) => Promise<void>
@@ -50,7 +50,7 @@ describe('laneOf', () => {
     expect(laneOf(model('a/b:free', { prompt: 0.1, completion: 0.1 }))).toBe('free')
     expect(laneOf(model('a/b', { prompt: 0, completion: 0 }))).toBe('free')
     expect(laneOf(model('a/b', { prompt: 1e-6, completion: 2e-6 }))).toBe('paid')
-    // Preço dinâmico (roteadores): pode ser pago.
+    // Dynamic pricing (routers): may be paid.
     expect(laneOf(model('openrouter/auto', null))).toBe('paid')
   })
 })
@@ -71,7 +71,7 @@ describe('RateLimiter', () => {
     await c.sleep(10_000)
     await l.acquire('free')
     await l.acquire('free')
-    // O 1º sai da janela em t0+60 s; agora é t0+10 s.
+    // 1st request leaves the window at t0+60s; now is t0+10s.
     expect(c.slept).toEqual([10_000, 50_000])
   })
 
@@ -152,10 +152,10 @@ describe('RateLimiter', () => {
   })
 })
 
-describe('RateLimiter: requisições em voo + AIMD', () => {
+describe('RateLimiter: in-flight requests + AIMD', () => {
   const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0))
 
-  it('segura além do teto de voo e libera na ordem de chegada quando uma vaga abre', async () => {
+  it('queues requests beyond the in-flight cap and releases them in FIFO order', async () => {
     const { l } = limiter({ paidMaxInFlight: 2 })
     const a = await l.acquire('paid')
     await l.acquire('paid')
@@ -166,14 +166,14 @@ describe('RateLimiter: requisições em voo + AIMD', () => {
     expect(order).toEqual([])
     expect(l.inFlight('paid')).toBe(2)
     a.release('ok')
-    a.release('ok') // idempotente
+    a.release('ok') // idempotent
     ;(await third).release('ok')
     await fourth
     expect(order).toEqual([3, 4])
     expect(l.inFlight('paid')).toBe(2)
   })
 
-  it('throttled corta pela metade o que estava em voo; 5 sucessos seguidos sobem +1 até o teto', async () => {
+  it('halves in-flight limit on throttle and increases by +1 after 5 consecutive successes up to the cap', async () => {
     const { l } = limiter({ paidMaxInFlight: 8 })
     const leases = await Promise.all(Array.from({ length: 8 }, () => l.acquire('paid')))
     leases[0].release('throttled')
@@ -185,17 +185,17 @@ describe('RateLimiter: requisições em voo + AIMD', () => {
     expect(l.inFlightLimit('paid')).toBe(8)
   })
 
-  it('rajada de 429 das requisições que já estavam em voo reduz uma vez só', async () => {
+  it('reduces limit only once for a burst of 429s from already in-flight requests', async () => {
     const { l } = limiter({ paidMaxInFlight: 8 })
     const burst = await Promise.all(Array.from({ length: 8 }, () => l.acquire('paid')))
     for (const x of burst) x.release('throttled')
     expect(l.inFlightLimit('paid')).toBe(4)
-    // Um 429 depois da redução (lease novo) é um evento novo.
+    // A 429 after the reduction (new lease) counts as a new event.
     ;(await l.acquire('paid')).release('throttled')
     expect(l.inFlightLimit('paid')).toBe(2)
   })
 
-  it('sem teto configurado, throttled ainda limita (metade do que estava em voo)', async () => {
+  it('still throttles to half of current in-flight count when no cap is configured', async () => {
     const { l } = limiter({})
     const leases = await Promise.all(Array.from({ length: 6 }, () => l.acquire('paid')))
     leases[5].release('throttled')
@@ -203,7 +203,7 @@ describe('RateLimiter: requisições em voo + AIMD', () => {
     expect(l.inFlightLimit('free')).toBe(Infinity)
   })
 
-  it('volta ao teto depois de 5 min ociosa', async () => {
+  it('restores cap after 5 minutes of inactivity', async () => {
     const { l, c } = limiter({ paidMaxInFlight: 8 })
     const leases = await Promise.all(Array.from({ length: 4 }, () => l.acquire('paid')))
     for (const x of leases) x.release('throttled')
@@ -213,7 +213,7 @@ describe('RateLimiter: requisições em voo + AIMD', () => {
     expect(l.inFlightLimit('paid')).toBe(8)
   })
 
-  it('cancelar enquanto espera vaga não ocupa vaga nem trava a fila', async () => {
+  it('aborting while waiting for a slot does not consume a slot or stall the queue', async () => {
     const { l } = limiter({ freeMaxInFlight: 1 })
     const a = await l.acquire('free')
     const ac = new AbortController()
@@ -227,7 +227,7 @@ describe('RateLimiter: requisições em voo + AIMD', () => {
     b.release('ok')
   })
 
-  it('esperar vaga em voo não é reportado como espera do OpenRouter', async () => {
+  it('does not report waiting for an in-flight slot as an OpenRouter wait', async () => {
     const { l } = limiter({ paidMaxInFlight: 1 })
     const a = await l.acquire('paid')
     const onWait = vi.fn()
@@ -239,7 +239,7 @@ describe('RateLimiter: requisições em voo + AIMD', () => {
   })
 })
 
-describe('RateLimiter: cancelamento na fila durante cooldown 429 (fake timers)', () => {
+describe('RateLimiter: queue cancellation during 429 cooldown (fake timers)', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.setSystemTime(1_000_000)
@@ -248,7 +248,7 @@ describe('RateLimiter: cancelamento na fila durante cooldown 429 (fake timers)',
     vi.useRealTimers()
   })
 
-  /** `sleep` real (setTimeout) sob fake timers: só avança com `advanceTimersByTime`. */
+  /** Real `sleep` (setTimeout) under fake timers: only advances via `advanceTimersByTime`. */
   const fakeLimiter = (config: Partial<RateLimitConfig> = {}): RateLimiter =>
     new RateLimiter({
       config: async () => ({ freeRpm: 20, paidRpm: null, ...config }),
@@ -256,7 +256,7 @@ describe('RateLimiter: cancelamento na fila durante cooldown 429 (fake timers)',
       now: () => Date.now()
     })
 
-  /** Registra quando (relógio fake) cada promessa assenta, sem deixar rejeição solta. */
+  /** Records when (fake clock) each promise settles without leaving unhandled rejections. */
   const track = <T>(p: Promise<T>): { settledAt: () => number | null; result: Promise<T> } => {
     let at: number | null = null
     const result = p.finally(() => (at = Date.now()))
@@ -264,7 +264,7 @@ describe('RateLimiter: cancelamento na fila durante cooldown 429 (fake timers)',
     return { settledAt: () => at, result }
   }
 
-  it('waiter atrás do cabeça rejeita na hora ao ser cancelado, sem esperar o cooldown', async () => {
+  it('rejects a queued waiter immediately on abort without waiting for cooldown', async () => {
     const l = fakeLimiter()
     l.cooldown('free', Date.now() + 60_000)
     const head = track(l.acquire('free'))
@@ -282,7 +282,7 @@ describe('RateLimiter: cancelamento na fila durante cooldown 429 (fake timers)',
     expect(l.inFlight('free')).toBe(1)
   })
 
-  it('cabeça cancelado no meio do cooldown sai na hora; o próximo herda a vez e ainda respeita o cooldown', async () => {
+  it('rejects head immediately on abort mid-cooldown while next waiter inherits the slot and respects cooldown', async () => {
     const l = fakeLimiter()
     l.cooldown('free', Date.now() + 60_000)
     const ac = new AbortController()
@@ -301,7 +301,7 @@ describe('RateLimiter: cancelamento na fila durante cooldown 429 (fake timers)',
     expect(l.inFlight('free')).toBe(1)
   })
 
-  it('cancelar um do meio não fura a fila: os restantes seguem em ordem e na cadência do rpm', async () => {
+  it('aborting a middle waiter preserves FIFO order and RPM pacing for remaining waiters', async () => {
     const l = fakeLimiter({ freeRpm: 1 })
     l.cooldown('free', Date.now() + 30_000)
     const order: string[] = []
@@ -317,7 +317,7 @@ describe('RateLimiter: cancelamento na fila durante cooldown 429 (fake timers)',
     await vi.advanceTimersByTimeAsync(25_000)
     await a.result
     expect(a.settledAt()).toBe(1_030_000)
-    // rpm = 1: o próximo só entra quando o de `a` sai da janela de 60 s.
+    // rpm = 1: next request enters only once `a` leaves the 60s window.
     await vi.advanceTimersByTimeAsync(59_999)
     expect(c.settledAt()).toBeNull()
     await vi.advanceTimersByTimeAsync(1)
@@ -326,7 +326,7 @@ describe('RateLimiter: cancelamento na fila durante cooldown 429 (fake timers)',
     expect(order).toEqual(['a', 'c'])
   })
 
-  it('signal já abortado rejeita sem entrar na fila nem atrasar quem vem depois', async () => {
+  it('rejects an already-aborted signal without queuing or delaying subsequent callers', async () => {
     const l = fakeLimiter()
     const ac = new AbortController()
     ac.abort(new DOMException('cancelado', 'AbortError'))

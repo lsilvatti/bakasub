@@ -1,7 +1,6 @@
 import type { Preset } from '../../shared/ipc-contract'
 import type { PresetSource } from '../jobs/job-spec'
 
-/** Só para testes. */
 export const TEST_PRESET: Preset = {
   id: 'p-test',
   builtin: false,

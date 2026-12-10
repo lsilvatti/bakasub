@@ -1,4 +1,4 @@
-/** Evento Server-Sent Events já montado (campos desconhecidos são ignorados). */
+/** Parsed Server-Sent Events message (unknown fields are ignored). */
 export interface SseEvent {
   readonly data: string
   readonly event?: string
@@ -6,15 +6,15 @@ export interface SseEvent {
 }
 
 /**
- * Decodificador SSE incremental (WHATWG): aceita bytes em pedaços arbitrários, inclusive no meio
- * de um caractere UTF-8 ou entre `\r` e `\n`. Comentários (`:`, ex.: o keep-alive
- * ": OPENROUTER PROCESSING") são descartados; um bloco sem `data` não é despachado; um bloco
- * final sem linha em branco é descartado (como no navegador).
+ * Incremental WHATWG SSE decoder: accepts arbitrarily chunked byte streams, including splits
+ * mid-UTF-8 character or between `\r` and `\n`. Comments (`:`, e.g. keep-alive
+ * ": OPENROUTER PROCESSING") are ignored, blocks without `data` are not dispatched, and a
+ * trailing block without a blank line is discarded (matching browser behavior).
  */
 export class SseDecoder {
   private readonly text = new TextDecoder('utf-8')
   private buf = ''
-  /** O último caractere processado foi `\r`: um `\n` imediato pertence à mesma quebra. */
+  /** Last processed char was `\r`, so an immediate `\n` belongs to the same line break. */
   private pendingCr = false
   private started = false
   private data: string[] = []
@@ -26,7 +26,7 @@ export class SseDecoder {
   }
 
   end(): SseEvent[] {
-    // O resto sem fim de linha nunca é despachado.
+    // Trailing data without a line terminator is never dispatched.
     const out = this.feed(this.text.decode())
     this.buf = ''
     return out
@@ -83,7 +83,7 @@ export class SseDecoder {
   }
 }
 
-/** Itera eventos de um corpo HTTP. `onBytes` é chamado a cada pedaço (base do timeout de inatividade). */
+/** Yields SSE events from an HTTP body. `onBytes` runs on each chunk (drives inactivity timeout). */
 export async function* readSse(
   body: AsyncIterable<Uint8Array>,
   onBytes?: () => void

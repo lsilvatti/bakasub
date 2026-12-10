@@ -88,7 +88,7 @@ export function JobDetail({
   const waiting = !history && job?.status === 'awaiting-confirmation'
   const translates = job?.kind === 'translate' || job?.kind === 'pipeline'
   const active = !history && !!job && ACTIVE_STATUSES.has(job.status)
-  // Na revisão e no fim: o que foi (ou vai ser) enviado no System Prompt.
+  // During review and after completion: shows what will be (or was) sent in the system prompt.
   const preflight = usePreflight(id, waiting || (translates && !active))
   const action = useJobAction()
   const remove = useRemoveJob()

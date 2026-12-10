@@ -21,7 +21,7 @@ const job = (id: string): NewJob => ({
 })
 
 describe('JobRepository', () => {
-  it('insert/get/list (mais recentes primeiro)', async () => {
+  it('inserts, gets, and lists jobs newest first', async () => {
     await repo.insert(job('a'))
     now += 10
     await repo.insert(job('b'))
@@ -30,14 +30,14 @@ describe('JobRepository', () => {
     expect(await repo.get('x')).toBeNull()
   })
 
-  it('nextQueued em FIFO', async () => {
+  it('returns queued jobs in FIFO order', async () => {
     await repo.insert(job('a'))
     now += 10
     await repo.insert(job('b'))
     expect((await repo.queued()).map((j) => j.id)).toEqual(['a', 'b'])
   })
 
-  it('update parcial com updated_at', async () => {
+  it('applies partial updates and refreshes updated_at', async () => {
     await repo.insert(job('a'))
     now += 5
     await repo.update('a', { status: 'running', step: 'translate', startedAt: new Date(now) })
@@ -46,7 +46,7 @@ describe('JobRepository', () => {
     expect(j.updatedAt.getTime()).toBe(now)
   })
 
-  it('updateWhileRunning: só altera jobs em running', async () => {
+  it('only updates running jobs in updateWhileRunning', async () => {
     await repo.insert({ ...job('run'), status: 'running' })
     await repo.insert({ ...job('done'), status: 'completed' })
     await repo.insert(job('queued'))
@@ -57,7 +57,7 @@ describe('JobRepository', () => {
     expect((await repo.get('queued'))!.progress).toEqual({ step: null })
   })
 
-  it('markInterrupted: só running vira interrupted', async () => {
+  it('transitions only running jobs to interrupted in markInterrupted', async () => {
     await repo.insert(job('a'))
     await repo.insert({ ...job('b'), status: 'running' })
     await repo.insert({ ...job('c'), status: 'completed' })
@@ -72,7 +72,7 @@ describe('JobRepository', () => {
     expect(await repo.get('a')).toBeNull()
   })
 
-  it('statsRows e listPage com paginação e filtro por status', async () => {
+  it('returns statsRows and paginated listPage with status filtering', async () => {
     await repo.insert({ ...job('j1'), status: 'completed' })
     now += 10
     await repo.insert({ ...job('j2'), status: 'failed' })
@@ -104,10 +104,10 @@ describe('JobRepository', () => {
   })
 })
 
-describe('JobRepository: lotes', () => {
+describe('JobRepository: batches', () => {
   const inBatch = (id: string, batchId: string): NewJob => ({ ...job(id), batchId })
 
-  it('byBatch: todos os jobs do lote, sem o teto de list(), mais recentes primeiro', async () => {
+  it('returns all batch jobs newest first without the list() cap', async () => {
     await t.db.insert(batches).values({
       id: 'b1',
       name: '',
@@ -120,7 +120,7 @@ describe('JobRepository: lotes', () => {
       await repo.insert(inBatch(`j${String(i).padStart(3, '0')}`, 'b1'))
       now += 1
     }
-    // Mais de 200 jobs avulsos mais novos: o lote fica fora de `list()`.
+    // Insert >200 newer standalone jobs so the batch falls outside `list()`'s default limit.
     for (let i = 0; i < 210; i++) {
       await repo.insert(job(`x${i}`))
       now += 1
@@ -132,7 +132,7 @@ describe('JobRepository: lotes', () => {
     expect(rows.at(-1)!.id).toBe('j000')
   })
 
-  it('warmupRowsByBatch: mesma ordem de byBatch, com só os marcadores de artefatos que o aquecimento lê', async () => {
+  it('matches byBatch order in warmupRowsByBatch with only warmup artifact markers', async () => {
     await t.db.insert(batches).values({
       id: 'b1',
       name: '',
@@ -161,7 +161,7 @@ describe('JobRepository: lotes', () => {
     expect(await repo.warmupRowsByBatch('vazio')).toEqual([])
   })
 
-  it('awaitingPreflights: só os que aguardam, dos lotes pedidos, com estimativa e repeats', async () => {
+  it('returns only awaiting jobs for requested batches with estimate and repeats', async () => {
     for (const id of ['b1', 'b2', 'b3'])
       await t.db.insert(batches).values({
         id,
@@ -180,7 +180,7 @@ describe('JobRepository: lotes', () => {
       artifacts: { preflight: { estimate, coverage: { big: 'x' }, repeats } }
     })
     now += 1
-    // Aguardando sem estimativa gravada: conta em `awaiting`, sem dados.
+    // Awaiting without a saved estimate: still included with null fields.
     await repo.insert(inBatch('b', 'b2'))
     await repo.update('b', { status: 'awaiting-confirmation' })
     await repo.insert(inBatch('c', 'b1'))
@@ -195,7 +195,7 @@ describe('JobRepository: lotes', () => {
     expect(await repo.awaitingPreflights([])).toEqual([])
   })
 
-  it('specsByStatus devolve só o spec dos status pedidos', async () => {
+  it('returns specs only for the requested statuses in specsByStatus', async () => {
     await repo.insert(job('a'))
     await repo.insert({
       ...job('b'),
@@ -213,7 +213,7 @@ describe('JobRepository: lotes', () => {
     expect(await repo.specsByStatus([])).toEqual([])
   })
 
-  describe('arquivar', () => {
+  describe('archiving', () => {
     const terminal = [
       'completed',
       'completed-with-warnings',
@@ -222,7 +222,7 @@ describe('JobRepository: lotes', () => {
       'interrupted'
     ] as const
 
-    it('archiveMany grava archived_at e os artefatos podados, só em terminais não arquivados', async () => {
+    it('sets archived_at and pruned artifacts only on non-archived terminal jobs', async () => {
       await repo.insert({ ...job('done'), status: 'completed' })
       await repo.insert(job('queued'))
       now += 5
@@ -241,14 +241,14 @@ describe('JobRepository: lotes', () => {
         updatedAt: new Date(now)
       })
       expect((await repo.get('queued'))!.archivedAt).toBeNull()
-      // Já arquivado: não regrava.
+      // Already archived: must not overwrite.
       now += 5
       expect(await repo.archiveMany([{ id: 'done', artifacts: {} }], terminal)).toEqual([])
       expect((await repo.get('done'))!.archivedAt).toEqual(new Date(now - 5))
       expect(await repo.archiveMany([], terminal)).toEqual([])
     })
 
-    it('a Fila (list, byBatch, idsByStatus, specsByStatus) não traz arquivados; get e stats trazem', async () => {
+    it('excludes archived jobs from queue queries while keeping them in get and stats', async () => {
       await repo.insert({ ...job('a'), status: 'completed' })
       now += 10
       await repo.insert({ ...job('b'), status: 'completed' })
@@ -262,7 +262,7 @@ describe('JobRepository: lotes', () => {
       expect(await repo.rowsByIds([])).toEqual([])
     })
 
-    it('listPage esconde os arquivados, salvo includeArchived', async () => {
+    it('hides archived jobs in listPage unless includeArchived is set', async () => {
       await repo.insert({ ...job('a'), status: 'completed' })
       now += 10
       await repo.insert({ ...job('b'), status: 'completed' })
@@ -273,7 +273,7 @@ describe('JobRepository: lotes', () => {
       expect(all.total).toBe(2)
     })
 
-    it('o índice de listagem existe uma única vez (archived_at, created_at)', async () => {
+    it('defines a single listing index on (archived_at, created_at)', async () => {
       const res = await t.client.execute("select name from pragma_index_list('jobs')")
       const names = res.rows.map((r) => String(r.name))
       expect(names).toContain('jobs_archived_created_idx')
@@ -286,7 +286,7 @@ describe('JobRepository: lotes', () => {
   })
 })
 
-describe('JobRepository: histórico', () => {
+describe('JobRepository: history', () => {
   const withSource = (
     id: string,
     source: string,
@@ -324,7 +324,7 @@ describe('JobRepository: histórico', () => {
     await repo.archiveMany([{ id: 'a', artifacts: {} }], terminal)
   }
 
-  it('inclui arquivados e terminais da Fila, nunca os ativos, e pagina com total exato', async () => {
+  it('includes archived and terminal queue jobs, excludes active ones, and paginates with exact total', async () => {
     await seed()
     const p1 = await repo.historyPage({ limit: 2, offset: 0, statuses: terminal })
     expect(p1.total).toBe(4)
@@ -335,14 +335,14 @@ describe('JobRepository: histórico', () => {
     expect(p2.rows[0].archivedAt).toBeNull()
   })
 
-  it('filtra por status', async () => {
+  it('filters by status', async () => {
     await seed()
     const r = await repo.historyPage({ limit: 10, offset: 0, statuses: ['failed'] })
     expect(r.rows.map((x) => x.id)).toEqual(['b'])
     expect(r.total).toBe(1)
   })
 
-  it('filtra por período de criação (from inclusivo, to exclusivo)', async () => {
+  it('filters by creation date range (from inclusive, to exclusive)', async () => {
     await seed()
     const at = (n: number): Date => new Date(1_000_000 + n)
     const r = await repo.historyPage({
@@ -356,7 +356,7 @@ describe('JobRepository: histórico', () => {
     expect(r.total).toBe(2)
   })
 
-  it('busca pelo nome do arquivo (sem a pasta), título da obra e do episódio, sem caixa nem acento', async () => {
+  it('searches by filename (excluding directory), work title, and episode title case- and accent-insensitively', async () => {
     await seed()
     const ids = async (query: string): Promise<string[]> =>
       (await repo.historyPage({ limit: 10, offset: 0, statuses: terminal, query })).rows.map(
@@ -365,7 +365,7 @@ describe('JobRepository: histórico', () => {
     expect(await ids('frieren')).toEqual(['c', 'a'])
     expect(await ids('CAFE')).toEqual(['b'])
     expect(await ids('piloto')).toEqual(['b'])
-    // Só o nome do arquivo conta: a pasta "anime" não casa.
+    // Only the filename is matched; the "anime" directory segment must not match.
     expect(await ids('anime')).toEqual([])
     expect(await ids('zzz')).toEqual([])
     const page = await repo.historyPage({
@@ -378,7 +378,7 @@ describe('JobRepository: histórico', () => {
     expect(page.rows.map((r) => r.id)).toEqual(['a'])
   })
 
-  it('a busca olha só a janela dos mais recentes', async () => {
+  it('restricts search to the most recent window', async () => {
     await repo.insert(withSource('old', '/needle.srt', 'completed'))
     for (let i = 0; i < HISTORY_SEARCH_WINDOW; i++) {
       now += 1
@@ -388,7 +388,7 @@ describe('JobRepository: histórico', () => {
     expect(r.total).toBe(0)
   }, 60_000)
 
-  it('archivedIdsBefore, deleteTerminal (só terminais)', async () => {
+  it('supports archivedIdsBefore and deletes only terminal jobs in deleteTerminal', async () => {
     await seed()
     now += 1000
     expect(await repo.archivedIdsBefore(new Date(now))).toEqual(['a'])

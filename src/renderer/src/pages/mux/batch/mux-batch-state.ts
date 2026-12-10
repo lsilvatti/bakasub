@@ -32,7 +32,6 @@ export interface MuxBatchState {
   source: BatchSource | null
   /** Subtitle path → the video it goes to, or `null` (left out). No key: the plan's choice. */
   assign: Record<string, string | null>
-  /** Videos the user left out. */
   excluded: Record<string, true>
   subs: Record<string, MuxSubEdit>
   /** Video → its default subtitle (`null`: none). No key: its first subtitle. */
@@ -98,7 +97,6 @@ export function muxBatchReducer(s: MuxBatchState, a: MuxBatchAction): MuxBatchSt
 
 export interface MuxSub {
   file: BatchMuxPlanSubtitle
-  /** Effective values: plan + edits. */
   language: string
   name: string
   isDefault: boolean
@@ -118,11 +116,9 @@ export interface MuxView {
   rows: MuxRow[]
   /** Subtitles with no video yet (the plan could not pair them): they block the batch. */
   unresolved: BatchMuxPlanSubtitle[]
-  /** Subtitles the user dropped. */
   ignored: BatchMuxPlanSubtitle[]
 }
 
-/** Plan + edits. Pure: the wizard recomputes it on every change. */
 export function buildView(plan: BatchMuxPlan, s: MuxBatchState): MuxView {
   const videos = [...plan.items.map((i) => i.video), ...plan.unmatchedVideos]
   const known = new Set(videos.map((v) => v.path))

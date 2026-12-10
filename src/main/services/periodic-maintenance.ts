@@ -1,4 +1,4 @@
-/** Uma limpeza independente: falhar não impede as outras. */
+/** Independent cleanup task; a failure here does not block subsequent tasks. */
 export interface MaintenanceTask {
   readonly name: string
   run(): Promise<unknown>
@@ -6,13 +6,13 @@ export interface MaintenanceTask {
 
 export interface PeriodicMaintenanceOptions {
   readonly tasks: readonly MaintenanceTask[]
-  /** Fila ocupada: a rodada é adiada para `retryMs` (nunca disputa disco/banco com um job). */
+  /** When true, defers the run by `retryMs` to avoid competing with active jobs for disk/DB. */
   readonly isBusy: () => boolean
-  /** Primeira rodada após `start()`: o boot já fez a sua coleta, não precisa ser imediata. */
+  /** Delay before the first run after `start()` (startup already ran initial cleanup). */
   readonly firstDelayMs: number
-  /** Entre rodadas concluídas. */
+  /** Delay between completed runs. */
   readonly intervalMs: number
-  /** Nova tentativa depois de uma rodada adiada por fila ocupada. */
+  /** Retry delay after a run is deferred because the queue is busy. */
   readonly retryMs: number
   readonly log: {
     info(m: string): void
@@ -21,10 +21,9 @@ export interface PeriodicMaintenanceOptions {
 }
 
 /**
- * Limpeza periódica para processos de vida longa (servidor headless): roda as tarefas em
- * sequência, só com a fila ociosa. Um único timer `unref()` por vez: não segura o event loop
- * nem atrasa o shutdown; `dispose()` cancela o próximo disparo e espera a rodada em curso, para
- * o banco não fechar no meio de um DELETE.
+ * Periodic cleanup for long-lived processes (headless server): runs tasks sequentially while
+ * the queue is idle. Uses a single `unref()` timer so it never keeps the event loop alive;
+ * `dispose()` cancels the next tick and awaits any in-flight run so the DB won't close mid-DELETE.
  */
 export class PeriodicMaintenance {
   private timer: ReturnType<typeof setTimeout> | null = null
@@ -39,8 +38,8 @@ export class PeriodicMaintenance {
   }
 
   /**
-   * Uma rodada agora. `false` = não rodou (fila ocupada, outra rodada em curso ou encerrado).
-   * Exposta para testes; o timer chama a mesma coisa.
+   * Runs one pass immediately. Returns `false` if skipped (busy, already running, or disposed).
+   * Exposed for tests; the timer invokes this same method.
    */
   async runOnce(): Promise<boolean> {
     if (this.disposed || this.running || this.o.isBusy()) return false

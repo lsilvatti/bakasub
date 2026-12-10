@@ -35,7 +35,7 @@ afterEach(() => {
   try {
     rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
   } catch {
-    /* Windows: libsql pode manter o arquivo aberto; limpeza best-effort */
+    /* Windows: libsql may keep the file handle open; best-effort cleanup */
   }
 })
 
@@ -52,7 +52,7 @@ const ctx = (over: Partial<Parameters<typeof JobMemoryService.context>[0]> = {})
   })
 
 describe('JobMemoryService', () => {
-  it('context canoniza idioma e glossário', () => {
+  it('context canonicalizes language and glossary', () => {
     expect(ctx().key).toEqual({
       targetLang: 'pt-BR',
       model: 'm/a',
@@ -61,7 +61,7 @@ describe('JobMemoryService', () => {
     })
   })
 
-  it('entradas gravadas com regras de prompt antigas viram miss (sem migração)', async () => {
+  it('entries saved under older prompt rules version become misses without migration', async () => {
     const current = ctx()
     const old: MemoryContext = {
       ...current,
@@ -78,7 +78,7 @@ describe('JobMemoryService', () => {
     expect(fresh.misses.map((m) => m.cueId)).toEqual([1, 2])
   })
 
-  it('miss total, commit e hit no reprocessamento', async () => {
+  it('full miss, commit, and hit on reprocessing', async () => {
     const c = ctx()
     const first = await svc.lookupDocument(doc, c)
     expect(first.hits.size).toBe(0)
@@ -95,7 +95,7 @@ describe('JobMemoryService', () => {
     expect(second.hits.get(1)?.translated).toBe('Hello <g1>world</g1> beautiful today')
   })
 
-  it('misses com o mesmo context hash: um representante e as cópias agrupadas', async () => {
+  it('misses with the same context hash produce one representative and grouped copies', async () => {
     const sign = 'The village chief is watching us.'
     const d = srtFormat.parse(
       [sign, 'Fine, then.', sign, sign]
@@ -111,7 +111,7 @@ describe('JobMemoryService', () => {
     expect(r.copies.size).toBe(1)
   })
 
-  it('mesma frase com atores diferentes: unidades distintas; mesmo ator: cópias', async () => {
+  it('same line with different actors yields distinct units; same actor groups as copies', async () => {
     const line = "I'm so tired of this, seriously."
     const ev = (name: string, s: number): string =>
       `Dialogue: 0,0:00:0${s}.00,0:00:0${s}.50,Default,${name},0,0,0,,${line}`
@@ -135,32 +135,29 @@ describe('JobMemoryService', () => {
     expect(again.misses.map((m) => m.cueId)).toEqual([4])
   })
 
-  describe('lookup compara sourceText normalizado', () => {
+  describe('lookup compares normalized sourceText', () => {
     const one = (text: string): ReturnType<typeof srtFormat.parse> =>
       srtFormat.parse(`1\n00:00:01,000 --> 00:00:02,000\n${text}\n`)
     const canonical = 'Café com leite está pronto agora'
     const variants: [string, string][] = [
       ['NBSP', 'Café com\u00A0leite está pronto agora'],
       ['NFD', canonical.normalize('NFD')],
-      ['espaços múltiplos', 'Café  com   leite está pronto agora']
+      ['multiple spaces', 'Café  com   leite está pronto agora']
     ]
 
-    it.each(variants)(
-      '%s gravado vira hit para a forma canônica (e vice-versa)',
-      async (_, variant) => {
-        const c = ctx()
-        const stored = computeContextHashes(one(variant))[0]
-        expect(stored.unit.payload).not.toBe(canonical)
-        await svc.commitChunk(c, [{ hashed: stored, translated: 'Coffee with milk is ready now' }])
-        const r = await svc.lookupDocument(one(canonical), c, { peek: true })
-        expect(r.hits.get(1)?.translated).toBe('Coffee with milk is ready now')
-        expect(r.misses).toHaveLength(0)
-        const back = await svc.lookupDocument(one(variant), c, { peek: true })
-        expect(back.hits.size).toBe(1)
-      }
-    )
+    it.each(variants)('stored %s hits the canonical form (and vice versa)', async (_, variant) => {
+      const c = ctx()
+      const stored = computeContextHashes(one(variant))[0]
+      expect(stored.unit.payload).not.toBe(canonical)
+      await svc.commitChunk(c, [{ hashed: stored, translated: 'Coffee with milk is ready now' }])
+      const r = await svc.lookupDocument(one(canonical), c, { peek: true })
+      expect(r.hits.get(1)?.translated).toBe('Coffee with milk is ready now')
+      expect(r.misses).toHaveLength(0)
+      const back = await svc.lookupDocument(one(variant), c, { peek: true })
+      expect(back.hits.size).toBe(1)
+    })
 
-    it('colisão de hash com texto normalizado distinto continua miss', async () => {
+    it('hash collision with different normalized text remains a miss', async () => {
       const c = ctx()
       const real = computeContextHashes(one(canonical))[0]
       const forged = { ...real, unit: { ...real.unit, payload: 'Something else entirely here' } }
@@ -171,8 +168,8 @@ describe('JobMemoryService', () => {
     })
   })
 
-  it('escritas simultâneas (lanes, jobs) vão em fila: sem SQLITE_BUSY', async () => {
-    // Transações do libsql pegam conexões distintas do pool; sem a fila, a 2ª dá database locked.
+  it('concurrent writes (lanes, jobs) are queued without SQLITE_BUSY', async () => {
+    // libsql transactions grab separate pool connections; without serialization, the second hits database locked.
     const c = ctx()
     const { misses } = await svc.lookupDocument(doc, c)
     const results = await Promise.all(
@@ -184,7 +181,7 @@ describe('JobMemoryService', () => {
     expect((await svc.lookupDocument(doc, c)).hits.get(2)?.translated).toBe('All good with you? 7')
   })
 
-  it('hit atualiza last_used_at (sobrevive ao prune)', async () => {
+  it('hit updates last_used_at so entry survives prune', async () => {
     const c = ctx()
     const { misses } = await svc.lookupDocument(doc, c)
     await svc.commitChunk(c, [{ hashed: misses[1], translated: 'All good?' }])
@@ -196,18 +193,18 @@ describe('JobMemoryService', () => {
     expect(await svc.prune(7)).toEqual({ deleted: 1 })
   })
 
-  it('commit rejeita tradução que não valida contra o esqueleto e grava o resto', async () => {
+  it('commit rejects translations that fail skeleton validation and writes the rest', async () => {
     const c = ctx()
     const { misses } = await svc.lookupDocument(doc, c)
     const r = await svc.commitChunk(c, [
-      { hashed: misses[0], translated: 'Hello world' }, // perdeu <g1>
+      { hashed: misses[0], translated: 'Hello world' }, // missing <g1>
       { hashed: misses[1], translated: 'All good?' }
     ])
     expect(r.written).toBe(1)
     expect(r.rejected).toEqual([1])
   })
 
-  it('hit corrompido (não valida mais) conta como miss', async () => {
+  it('corrupted hit that no longer validates counts as a miss', async () => {
     const c = ctx()
     const [h1] = computeContextHashes(doc)
     await repo.upsertMany(c.key, [
@@ -218,7 +215,7 @@ describe('JobMemoryService', () => {
     expect(r.misses.map((m) => m.cueId)).toContain(1)
   })
 
-  it('modelo, idioma e glossário diferentes não compartilham cache', async () => {
+  it('different model, language, glossary, or mediaScope do not share cache', async () => {
     const c = ctx()
     const { misses } = await svc.lookupDocument(doc, c)
     await svc.commitChunk(c, [{ hashed: misses[1], translated: 'All good?' }])
@@ -231,7 +228,7 @@ describe('JobMemoryService', () => {
       expect((await svc.lookupDocument(doc, other)).hits.size).toBe(0)
   })
 
-  it('mesma obra compartilha cache; outra obra e o cache sem obra não', async () => {
+  it('same media shares cache; different media or unscoped cache does not', async () => {
     const a = ctx({ mediaScope: 'tmdb:series:1' })
     const first = await svc.lookupDocument(doc, a)
     await svc.commitChunk(a, [
@@ -243,7 +240,7 @@ describe('JobMemoryService', () => {
     expect((await svc.lookupDocument(doc, ctx())).hits.size).toBe(0)
   })
 
-  it('signal abortado: nada é gravado', async () => {
+  it('aborted signal writes nothing', async () => {
     const c = ctx()
     const { misses } = await svc.lookupDocument(doc, c)
     const ac = new AbortController()
@@ -254,7 +251,7 @@ describe('JobMemoryService', () => {
     expect((await svc.stats()).rows).toBe(0)
   })
 
-  it('dispose espera a escrita corrente e recusa novas', async () => {
+  it('dispose waits for in-flight write and rejects new ones', async () => {
     const c = ctx()
     const { misses } = await svc.lookupDocument(doc, c)
     const pending = svc.commitChunk(c, [{ hashed: misses[1], translated: 'All good?' }])
@@ -266,15 +263,15 @@ describe('JobMemoryService', () => {
     ).rejects.toMatchObject({ code: 'CANCELLED' })
   })
 
-  it('prune bloqueado com job ativo', async () => {
+  it('blocks prune while a job is active', async () => {
     busy = true
     await expect(svc.prune('all')).rejects.toBeInstanceOf(AppError)
     await expect(svc.prune('all')).rejects.toMatchObject({ code: 'MEMORY_BUSY' })
   })
 })
 
-describe('lookupDocument com peek', () => {
-  it('não atualiza last_used_at (preflight cancelado não segura entradas velhas)', async () => {
+describe('lookupDocument with peek', () => {
+  it('does not update last_used_at so cancelled preflight does not keep stale entries alive', async () => {
     const c = ctx()
     const { misses } = await svc.lookupDocument(doc, c)
     await svc.commitChunk(c, [{ hashed: misses[1], translated: 'All good?' }])

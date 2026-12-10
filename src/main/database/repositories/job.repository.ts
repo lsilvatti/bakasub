@@ -24,16 +24,15 @@ export type JobPatch = Partial<
 export interface AwaitingPreflightRow {
   readonly id: string
   readonly batchId: string
-  /** `result.preflight` (JSON cru). */
+  /** Raw JSON from `result.preflight`. */
   readonly estimate: unknown
-  /** `artifacts.preflight.repeats` (JSON cru). */
+  /** Raw JSON from `artifacts.preflight.repeats`. */
   readonly repeats: unknown
 }
 
 /**
- * Projeção do aquecimento do cache (`jobs/warmup.ts`): sem `result`, `progress` nem os artefatos
- * (cobertura, prompt, amostras), que são o grosso da linha. `artifacts` carrega só os dois
- * marcadores que o aquecimento lê.
+ * Lightweight projection for cache warmup (`jobs/warmup.ts`), omitting bulky `result`, `progress`,
+ * and full `artifacts` payloads. `artifacts` carries only the two presence flags warmup reads.
  */
 export type WarmupRowProjection = Pick<
   JobRow,
@@ -42,7 +41,7 @@ export type WarmupRowProjection = Pick<
   readonly artifacts: { readonly patch?: true; readonly translate?: true }
 }
 
-/** `json_extract` devolve objetos como texto JSON; ausente = `null`. */
+/** `json_extract` returns JSON objects as text, or `null` when absent. */
 function parseJson(raw: string | null): unknown {
   if (raw === null || raw === undefined) return null
   try {
@@ -53,13 +52,12 @@ function parseJson(raw: string | null): unknown {
 }
 
 /**
- * Teto da busca por texto no histórico: só os N jobs mais recentes que passam nos outros filtros
- * entram na comparação. `spec` é JSON e o nome do arquivo/obra não tem índice: sem teto seria uma
- * varredura da tabela inteira a cada tecla.
+ * Upper bound on history text search candidates: `spec` is unindexed JSON, so without a cap every
+ * keystroke would scan the entire table.
  */
 export const HISTORY_SEARCH_WINDOW = 2000
 
-/** Sem acento nem caixa (o `lower()` do SQLite só cobre ASCII). */
+/** Strips diacritics and lowercases text (SQLite `lower()` only handles ASCII). */
 function fold(text: string | null | undefined): string {
   return (text ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 }
@@ -67,14 +65,14 @@ function fold(text: string | null | undefined): string {
 export interface HistoryQuery {
   limit: number
   offset: number
-  /** Estados que o histórico lista (os terminais, ou o do filtro). */
+  /** Statuses included in history (terminal states or an explicit filter). */
   statuses: readonly JobRow['status'][]
   from?: Date
   to?: Date
   query?: string
 }
 
-/** Persistência dos jobs. Cada `update` é um único statement (atômico). */
+/** Job persistence. Each `update` executes as a single atomic statement. */
 export class JobRepository {
   constructor(
     private readonly db: Database,
@@ -95,7 +93,7 @@ export class JobRepository {
     return row ?? null
   }
 
-  /** A Fila: só jobs não arquivados, do mais recente ao mais antigo (`jobs_archived_created_idx`). */
+  /** Queue view: non-archived jobs, newest first (`jobs_archived_created_idx`). */
   list(limit = 200): Promise<JobRow[]> {
     return this.db
       .select()
@@ -106,8 +104,8 @@ export class JobRepository {
   }
 
   /**
-   * Colunas leves para métricas agregadas, sem carregar `spec` nem `artifacts`. Inclui os arquivados:
-   * tirar um job da Fila não muda custo, contadores nem taxa de cache (`/api/v1/stats`).
+   * Lightweight columns for aggregate stats, excluding `spec` and `artifacts`. Includes archived
+   * jobs so removing a job from the Queue does not alter totals or cache rates (`/api/v1/stats`).
    */
   statsRows(): Promise<Pick<JobRow, 'status' | 'progress' | 'result' | 'archivedAt'>[]> {
     return this.db
@@ -121,9 +119,8 @@ export class JobRepository {
   }
 
   /**
-   * Impressão digital da tabela em O(log n) (`jobs_updated_at_idx`): muda em todo insert, delete
-   * e `update` (que sempre carimba `updated_at`), e o número de arquivados cobre um arquivamento no
-   * mesmo milissegundo. Invalida caches derivados de `statsRows`.
+   * O(log n) table fingerprint (`jobs_updated_at_idx`) to invalidate caches derived from
+   * `statsRows`. Includes archived count to catch archives occurring within the same millisecond.
    */
   async statsFingerprint(): Promise<string> {
     const row = await this.db.get<{ n: number; u: number | null; a: number }>(
@@ -132,10 +129,7 @@ export class JobRepository {
     return `${row?.n ?? 0}:${row?.u ?? ''}:${row?.a ?? 0}`
   }
 
-  /**
-   * Página de jobs mais recentes com total exato para paginação. Sem os arquivados, salvo
-   * `includeArchived`.
-   */
+  /** Paginated newest-first jobs with exact total count. Excludes archived unless `includeArchived`. */
   async listPage(opts: {
     limit: number
     offset: number
@@ -158,11 +152,9 @@ export class JobRepository {
   }
 
   /**
-   * Histórico: jobs nos `statuses` dados, arquivados ou não, do mais recente ao mais antigo, com
-   * total exato. Sem `query` usa `jobs_status_idx` (status, created_at) e `LIMIT/OFFSET`. Com
-   * `query` compara nome do arquivo (sem a pasta) e título da obra/episódio, só nos
-   * `HISTORY_SEARCH_WINDOW` mais recentes, lendo duas colunas extraídas do JSON (nunca o `spec`
-   * inteiro); `total` conta os acertos dentro dessa janela.
+   * History query (archived or not), newest first, with exact total. Without `query`, uses
+   * `jobs_status_idx` directly; with `query`, matches filename (excluding directory) and
+   * work/episode title within the latest `HISTORY_SEARCH_WINDOW` rows.
    */
   async historyPage(opts: HistoryQuery): Promise<{ total: number; rows: JobRow[] }> {
     const where = and(
@@ -210,7 +202,7 @@ export class JobRepository {
     }
   }
 
-  /** Ids arquivados antes de `cutoff` (quando o job saiu da Fila). */
+  /** Returns IDs of jobs archived before `cutoff`. */
   async archivedIdsBefore(cutoff: Date): Promise<string[]> {
     const rows = await this.db
       .select({ id: jobs.id })
@@ -219,7 +211,7 @@ export class JobRepository {
     return rows.map((r) => r.id)
   }
 
-  /** Fila em FIFO. */
+  /** Queued jobs in FIFO order. */
   queued(): Promise<JobRow[]> {
     return this.db
       .select()
@@ -229,8 +221,8 @@ export class JobRepository {
   }
 
   /**
-   * Todos os jobs não arquivados de um lote, sem teto (`jobs_batch_status_idx`), do mais recente ao
-   * mais antigo como `list()`. Usado pelo aquecimento do cache e pelo `BatchService` (lotes de até 2.000 arquivos).
+   * All non-archived jobs in a batch with no row cap (`jobs_batch_status_idx`), newest first.
+   * Used by cache warmup and `BatchService` (batches up to 2,000 files).
    */
   byBatch(batchId: string): Promise<JobRow[]> {
     return this.db
@@ -241,9 +233,8 @@ export class JobRepository {
   }
 
   /**
-   * Jobs de um lote na projeção do aquecimento (`WarmupRowProjection`): o que `heldForWarmup` e
-   * `warmupLaneShare` leem, sem carregar `artifacts` inteiro (a fila consulta isto a cada consumo).
-   * Mesma ordem de `byBatch`.
+   * Batch jobs in `WarmupRowProjection` shape for `heldForWarmup` and `warmupLaneShare`, avoiding
+   * full `artifacts` deserialization on every queue poll. Same order as `byBatch`.
    */
   async warmupRowsByBatch(batchId: string): Promise<WarmupRowProjection[]> {
     const present = (path: string): SQL<number> =>
@@ -271,10 +262,8 @@ export class JobRepository {
   }
 
   /**
-   * Projeção leve dos jobs em `awaiting-confirmation` dos lotes dados: só a estimativa
-   * (`result.preflight`) e as chaves de repetição (`artifacts.preflight.repeats`), extraídas no
-   * SQLite sem carregar `spec`, a cobertura completa nem o resto dos artefatos. Uma query para
-   * todos os lotes (sem N+1). Os valores saem como JSON cru: quem os tipa é o `JobManager`.
+   * Lightweight projection of `awaiting-confirmation` jobs across batches in a single query,
+   * extracting only `result.preflight` and `artifacts.preflight.repeats` as raw JSON.
    */
   async awaitingPreflights(batchIds: readonly string[]): Promise<AwaitingPreflightRow[]> {
     if (batchIds.length === 0) return []
@@ -304,8 +293,8 @@ export class JobRepository {
   }
 
   /**
-   * Como `update`, mas só toca o job se ele ainda estiver `running`: uma escrita de progresso
-   * atrasada não sobrescreve o estado de quem já terminou, pausou ou voltou à fila.
+   * Updates a job only if still `running`, preventing late progress writes from overwriting
+   * terminal, paused, or requeued states.
    */
   async updateWhileRunning(id: string, patch: JobPatch): Promise<void> {
     await this.db
@@ -314,7 +303,7 @@ export class JobRepository {
       .where(and(eq(jobs.id, id), eq(jobs.status, 'running')))
   }
 
-  /** Não terminais (fila, rodando, aguardando). */
+  /** Non-terminal jobs (`queued`, `running`, `awaiting-confirmation`). */
   active(): Promise<JobRow[]> {
     return this.db
       .select()
@@ -322,7 +311,7 @@ export class JobRepository {
       .where(inArray(jobs.status, ['queued', 'running', 'awaiting-confirmation']))
   }
 
-  /** Só o `spec` dos jobs não arquivados nos status dados (sem limite). */
+  /** Returns only `spec` for non-archived jobs matching `statuses` (uncapped). */
   async specsByStatus(statuses: readonly JobRow['status'][]): Promise<unknown[]> {
     const rows = await this.db
       .select({ spec: jobs.spec })
@@ -331,12 +320,12 @@ export class JobRepository {
     return rows.map((r) => r.spec)
   }
 
-  /** Boot: o que estava rodando quando o app morreu. */
+  /** Marks jobs that were `running` when the app terminated as `interrupted` on boot. */
   async markInterrupted(): Promise<number> {
     const res = await this.db
       .update(jobs)
       .set({ status: 'interrupted', updatedAt: new Date(this.now()) })
-      // `awaiting-confirmation` não estava rodando: continua aguardando após o reinício.
+      // `awaiting-confirmation` jobs were idle and remain awaiting after restart.
       .where(eq(jobs.status, 'running'))
     return res.rowsAffected
   }
@@ -345,7 +334,7 @@ export class JobRepository {
     await this.db.delete(jobs).where(eq(jobs.id, id))
   }
 
-  /** Ids dos jobs não arquivados nos status dados (sem limite: a limpeza da fila não pode deixar sobras). */
+  /** Uncapped IDs of non-archived jobs matching `statuses` (queue cleanup must not leave leftovers). */
   async idsByStatus(statuses: readonly JobRow['status'][]): Promise<string[]> {
     const rows = await this.db
       .select({ id: jobs.id })
@@ -354,7 +343,7 @@ export class JobRepository {
     return rows.map((r) => r.id)
   }
 
-  /** Linhas dos ids dados (a ordem não é garantida). */
+  /** Fetches rows by ID (order is not guaranteed). */
   rowsByIds(ids: readonly string[]): Promise<JobRow[]> {
     if (ids.length === 0) return Promise.resolve([])
     return this.db
@@ -364,9 +353,8 @@ export class JobRepository {
   }
 
   /**
-   * Arquiva jobs terminais: grava `archived_at` e troca `artifacts` pelo que o job guarda depois de
-   * sair da Fila, numa transação (tudo ou nada). Só toca quem ainda é terminal e não arquivado: um
-   * job que voltou à fila entre a leitura e a escrita fica como está. Devolve os ids arquivados.
+   * Atomically archives terminal non-archived jobs, setting `archived_at` and replacing `artifacts`
+   * with pruned data. Skips jobs that transitioned out of terminal states; returns archived IDs.
    */
   async archiveMany(
     entries: readonly { id: string; artifacts: Record<string, unknown> }[],
@@ -390,13 +378,13 @@ export class JobRepository {
     })
   }
 
-  /** Um único DELETE (atômico). */
+  /** Atomic bulk delete. */
   async deleteMany(ids: readonly string[]): Promise<void> {
     if (ids.length === 0) return
     await this.db.delete(jobs).where(inArray(jobs.id, [...ids]))
   }
 
-  /** Apaga só os que ainda são terminais, num DELETE; devolve os ids apagados (um job reaberto fica). */
+  /** Atomically deletes only jobs still in a terminal state and returns deleted IDs. */
   async deleteTerminal(
     ids: readonly string[],
     terminal: readonly JobRow['status'][]

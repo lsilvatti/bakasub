@@ -72,7 +72,7 @@ export interface LogExportOptions {
   keep: number
   home: string
   redactor: { text(s: string): string }
-  /** Só as linhas deste job (o resto dos arquivos é lido mas não sai). */
+  /** Restrict export to entries from this job (files are still scanned, non-matching lines dropped). */
   jobId?: string
 }
 

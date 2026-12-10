@@ -251,7 +251,6 @@ export function BatchDetail({
   )
 }
 
-/** One file: name, work, and either its live step + progress or its final state. */
 function FileRow({ job: j }: { job: Job }): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const status = j.status

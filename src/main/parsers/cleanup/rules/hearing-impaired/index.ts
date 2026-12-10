@@ -7,13 +7,13 @@ import { hasNote, lyricRanges } from './lyrics'
 
 export interface HearingImpairedOptions {
   readonly keepLyrics: boolean
-  /** `false` em arquivos escritos em maiúsculas, onde um rótulo não se distingue da fala. */
+  /** `false` for all-uppercase files where speaker labels cannot be distinguished from speech. */
   readonly labels: boolean
 }
 
 const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u
 
-/** Trechos para surdos: delimitados, letras (se não forem mantidas) e rótulos de quem fala. */
+/** Hearing-impaired cleanup: delimited spans, lyrics (unless kept), and speaker labels. */
 export function hearingImpairedRule({ keepLyrics, labels }: HearingImpairedOptions): CleanupRule {
   const spares = keepLyrics ? hasNote : undefined
   const hasSpeech = (line: string): boolean => LETTER_OR_DIGIT.test(line) || !!spares?.(line)

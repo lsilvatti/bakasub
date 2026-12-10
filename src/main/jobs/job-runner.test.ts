@@ -175,7 +175,7 @@ function hooks(signal = new AbortController().signal): RunHooks & {
 }
 
 describe('JobRunner', () => {
-  it('pipeline completo: substitui o MKV de origem, faixa com idioma/nome, avisos do mux', async () => {
+  it('full pipeline: replaces source MKV, sets track language/name, and preserves mux warnings', async () => {
     const h = hooks()
     const r = await runner().run({ spec: pipeline(), artifacts: {}, workDir }, h)
     expect(h.steps).toEqual(['probe', 'extract', 'preflight', 'translate', 'mux'])
@@ -200,7 +200,7 @@ describe('JobRunner', () => {
     expect(h.saved.at(-1)?.translate?.file.sha256).toMatch(/^[0-9a-f]{64}$/)
   })
 
-  it('resultado: o cache registra quantas falas foram preenchidas por repetição', async () => {
+  it('result cache records how many lines were filled via in-file repetition', async () => {
     translator.translate.mockImplementationOnce(async (input: { doc: unknown }) => ({
       doc: input.doc,
       failed: [],
@@ -213,7 +213,7 @@ describe('JobRunner', () => {
     expect(r.result.cache).toEqual({ hits: 4, misses: 5, copies: 2 })
   })
 
-  it('pipeline com alsoWriteSubtitle grava a legenda solta também', async () => {
+  it('pipeline with alsoWriteSubtitle writes the standalone subtitle as well', async () => {
     const r = await runner().run(
       { spec: pipeline({ alsoWriteSubtitle: true } as Partial<JobSpec>), artifacts: {}, workDir },
       hooks()
@@ -221,7 +221,7 @@ describe('JobRunner', () => {
     expect(r.result.outputs).toEqual([join(outDir, 'ep01.pt-BR.ass'), join(root, 'ep01.mkv')])
   })
 
-  it('pipeline subtitle: só a legenda ao lado, sem mux nem checagem de espaço do remux', async () => {
+  it('pipeline subtitle mode: writes only the sibling subtitle without muxing or remux space checks', async () => {
     const h = hooks()
     const r = await runner().run(
       { spec: pipeline({ outputMode: 'subtitle' } as Partial<JobSpec>), artifacts: {}, workDir },
@@ -235,7 +235,7 @@ describe('JobRunner', () => {
     expect(readFileSync(join(root, 'ep01.mkv'), 'utf8')).toBe('MKV-SOURCE')
   })
 
-  it('pipeline subtitle: um arquivo com o mesmo nome é substituído', async () => {
+  it('pipeline subtitle mode: overwrites an existing file with the same name', async () => {
     writeFileSync(join(outDir, 'ep01.pt-BR.ass'), 'antiga')
     const spec = { outputMode: 'subtitle' } as Partial<JobSpec>
     const a = await runner().run({ spec: pipeline(spec), artifacts: {}, workDir }, hooks())
@@ -244,7 +244,7 @@ describe('JobRunner', () => {
     expect(readdirSync(outDir)).toEqual(['ep01.pt-BR.ass'])
   })
 
-  it('pipeline subtitle: retomada reaproveita extract/translate e só regrava a legenda', async () => {
+  it('pipeline subtitle mode: resume reuses extract/translate and only rewrites the subtitle', async () => {
     const spec = pipeline({ outputMode: 'subtitle' } as Partial<JobSpec>)
     const first = hooks()
     await runner().run({ spec, artifacts: {}, workDir }, first)
@@ -260,7 +260,7 @@ describe('JobRunner', () => {
     expect(readdirSync(outDir)).toEqual(['ep01.pt-BR.ass'])
   })
 
-  it('pipeline subtitle: cancelar não deixa .partial nem toca o MKV', async () => {
+  it('pipeline subtitle mode: cancelling leaves no .partial files and does not touch the MKV', async () => {
     const ac = new AbortController()
     translator.translate.mockImplementationOnce(async () => {
       ac.abort()
@@ -276,7 +276,7 @@ describe('JobRunner', () => {
     expect(readFileSync(join(root, 'ep01.mkv'), 'utf8')).toBe('MKV-SOURCE')
   })
 
-  it('extract naming player: <base>.<lang>.<ext>; mesmo idioma ganha ordem', async () => {
+  it('extract player naming: uses <base>.<lang>.<ext> and numbers duplicate languages', async () => {
     mkv.probe.mockResolvedValue({
       attachments: 0,
       subtitles: [
@@ -320,13 +320,13 @@ describe('JobRunner', () => {
       join(outDir, 'ep01.en.2.ass'),
       join(outDir, 'ep01.pt-BR.ass')
     ])
-    // reextrair: substitui as anteriores
+    // Re-extracting overwrites previous files.
     const again = await runner().run({ spec, artifacts: {}, workDir }, hooks())
     expect(again.result.outputs).toEqual(r.result.outputs)
     expect(readdirSync(outDir)).toHaveLength(3)
   })
 
-  it('faixa de imagem: falha no probe', async () => {
+  it('fails at probe for image-based subtitle tracks', async () => {
     const err = await runner()
       .run({ spec: pipeline({ trackId: 4 } as Partial<JobSpec>), artifacts: {}, workDir }, hooks())
       .catch((e) => e)
@@ -335,7 +335,7 @@ describe('JobRunner', () => {
     expect(err.cause).toMatchObject({ code: 'INVALID_INPUT' })
   })
 
-  it('extract: arquivos com nome <base>.<id>.<lang>.<ext>', async () => {
+  it('extract: names output files as <base>.<id>.<lang>.<ext>', async () => {
     const spec = {
       kind: 'extract',
       source: join(root, 'ep01.mkv'),
@@ -348,7 +348,7 @@ describe('JobRunner', () => {
     expect(r.status).toBe('completed')
   })
 
-  it('translate de .srt solto: <base>.<lang>.srt substitui o que existir', async () => {
+  it('standalone .srt translate: writes <base>.<lang>.srt and overwrites existing files', async () => {
     writeFileSync(join(outDir, 'ep01.pt-BR.srt'), 'já existe')
     const spec = {
       kind: 'translate',
@@ -365,7 +365,7 @@ describe('JobRunner', () => {
     expect(readFileSync(r.result.outputs[0], 'utf8')).toBe(SRT)
   })
 
-  it('vagas extras do aquecimento chegam ao tradutor; sem o hook, nada muda', async () => {
+  it('forwards warmup extra laneShare to translator; omits it when hook is absent', async () => {
     writeFileSync(join(root, 'ep01.en.srt'), SRT)
     const spec = {
       kind: 'translate',
@@ -386,7 +386,7 @@ describe('JobRunner', () => {
     expect(translator.translate.mock.calls[0][1]).not.toHaveProperty('laneShare')
   })
 
-  it('translate: relatório de consistência de termos no resultado e no log, sem virar aviso', async () => {
+  it('translate: includes term consistency report in result and logs without adding a warning', async () => {
     const lines = (texts: string[]): string =>
       texts.map((t, i) => `${i + 1}\n00:00:0${i},000 --> 00:00:0${i},900\n${t}\n`).join('\n')
     const SOURCE = ['Bro, wait!', 'Thanks, Bro.', 'Come on, Bro.', 'Nice one, Bro!', 'Go, Bro!']
@@ -429,7 +429,7 @@ describe('JobRunner', () => {
     expect(info).toHaveBeenCalledWith(expect.stringContaining('Bro: mano ×3, Bro ×2'))
   })
 
-  it('translate de .vtt solto: grava .vtt, cabeçalho e entidades preservados', async () => {
+  it('standalone .vtt translate: writes .vtt preserving header and entities', async () => {
     const spec = {
       kind: 'translate',
       source: join(root, 'ep02.en.vtt'),
@@ -445,7 +445,7 @@ describe('JobRunner', () => {
     expect(readFileSync(r.result.outputs[0], 'utf8')).toBe(VTT)
   })
 
-  it('mux: legenda ilegível falha no validate, antes de tocar no MKV', async () => {
+  it('mux: unreadable subtitle fails at validate before touching the MKV', async () => {
     const spec = {
       kind: 'mux',
       source: join(root, 'ep01.mkv'),
@@ -465,7 +465,7 @@ describe('JobRunner', () => {
     expect(mkv.mux).not.toHaveBeenCalled()
   })
 
-  it('retry retoma da etapa que falhou quando os artefatos conferem', async () => {
+  it('retry resumes from the failed step when stored artifacts match', async () => {
     const first = hooks()
     translator.translate.mockRejectedValueOnce(
       Object.assign(new Error('LLM down'), { code: 'LLM_UNAVAILABLE' })
@@ -483,7 +483,7 @@ describe('JobRunner', () => {
     expect(mkv.extract).toHaveBeenCalledTimes(1)
   })
 
-  it('artefato adulterado: refaz a partir dele', async () => {
+  it('re-runs from the affected step when a stored artifact is modified', async () => {
     const first = hooks()
     translator.translate.mockRejectedValueOnce(new Error('x'))
     await runner()
@@ -496,7 +496,7 @@ describe('JobRunner', () => {
     expect(second.steps).toEqual(['extract', 'preflight', 'translate', 'mux'])
   })
 
-  it('falha no mux remove o .partial', async () => {
+  it('removes .partial output when mux fails', async () => {
     mkv.mux.mockImplementationOnce(async (plan: { output: string }) => {
       writeFileSync(plan.output, 'meio')
       throw Object.assign(new Error('boom'), { code: 'MEDIA_TOOL_FAILED' })
@@ -508,7 +508,7 @@ describe('JobRunner', () => {
     expect(readdirSync(outDir)).toEqual([])
   })
 
-  it('linhas não traduzidas => completed-with-warnings com failedLines', async () => {
+  it('untranslated lines result in completed-with-warnings with failedLines', async () => {
     translator.translate.mockImplementationOnce(async (input: { doc: unknown }) => ({
       doc: input.doc,
       failed: [{ cueId: 1, reason: 'UNTRANSLATED_VALIDATION_FAILED', issues: [] }],
@@ -532,7 +532,7 @@ describe('JobRunner', () => {
     ])
   })
 
-  it('nova tentativa de falas (pipeline both): substitui no lugar a legenda e o MKV de antes', async () => {
+  it('line retry (pipeline both): replaces the previous subtitle and MKV in place', async () => {
     const spec = pipeline({ outputMode: 'both' } as Partial<JobSpec>)
     translator.translate.mockImplementationOnce(async (input: { doc: unknown }) => ({
       doc: input.doc,
@@ -547,7 +547,7 @@ describe('JobRunner', () => {
     expect(first.result.failedLines).toHaveLength(1)
     const before = h1.saved.at(-1)!
 
-    // O que `JobManager.retryLines` monta: a tradução vira a base, as etapas seguintes são refeitas.
+    // Mirrors `JobManager.retryLines`: previous translation becomes `patch.base` and downstream steps re-run.
     const basePath = join(workDir, 'patch-base.ass')
     writeFileSync(basePath, readFileSync(before.translate!.file.path))
     const { fileArtifact } = await import('./artifacts')
@@ -592,14 +592,14 @@ describe('JobRunner', () => {
     )
     expect(h2.steps).toEqual(['preflight', 'translate', 'write', 'mux'])
     expect(translator.translate.mock.calls[1][0].scope).toMatchObject({ cueIds: new Set([1]) })
-    // Mesmos caminhos: nada de ` (2)` nem `.partial` sobrando.
+    // Same output paths: no ` (2)` suffix and no leftover `.partial` files.
     expect(r.result.outputs).toEqual([subtitle, mkvOut])
     expect(mkvOut).toBe(join(root, 'ep01.mkv'))
     expect(readdirSync(outDir)).toEqual(['ep01.pt-BR.ass'])
     expect(readdirSync(root).filter((f) => f.includes('partial'))).toEqual([])
     expect(mkv.mux.mock.calls[1][0].output).toContain('bakasub-partial')
     expect(readFileSync(subtitle, 'utf8')).toContain(',,Olá')
-    expect(r.status).toBe('completed-with-warnings') // o aviso do mux continua
+    expect(r.status).toBe('completed-with-warnings') // mux warning still present
     expect(r.result).toMatchObject({
       failedLines: [],
       lineRetry: { lines: 1, translated: 1, usage },
@@ -608,7 +608,7 @@ describe('JobRunner', () => {
     expect(h2.saved.at(-1)?.patch).toBeUndefined()
   })
 
-  it('cancelamento na tradução: StepFailure com o uso já gasto', async () => {
+  it('cancellation during translation throws StepFailure with accrued usage', async () => {
     translator.translate.mockRejectedValueOnce(new TranslationCancelled({ ...usage, cost: 0.2 }))
     const err = await runner()
       .run({ spec: pipeline(), artifacts: {}, workDir }, hooks())
@@ -619,7 +619,7 @@ describe('JobRunner', () => {
     expect(existsSync(join(outDir, 'ep01.pt-BR.mkv'))).toBe(false)
   })
 
-  it('confirmação exigida: para em awaiting-confirmation antes de traduzir', async () => {
+  it('pauses in awaiting-confirmation before translating when confirmation is required', async () => {
     const h = hooks()
     const r = await runner().run(
       {
@@ -637,7 +637,7 @@ describe('JobRunner', () => {
     })
     expect(translator.translate).not.toHaveBeenCalled()
 
-    // Confirmado: retoma em translate, sem refazer extract nem preflight.
+    // Once confirmed, resumes at translate without redoing extract or preflight.
     const artifacts = structuredClone(h.saved.at(-1)!)
     artifacts.preflight!.estimate.decision = 'confirmed'
     const h2 = hooks()
@@ -650,7 +650,7 @@ describe('JobRunner', () => {
     expect(preflightRuns).toBe(1)
   })
 
-  it('auto-confirma abaixo do limite configurado', async () => {
+  it('auto-confirms when estimated cost is below the configured threshold', async () => {
     threshold = 0.05
     const r = await runner().run(
       {
@@ -664,7 +664,7 @@ describe('JobRunner', () => {
     expect(translator.translate).toHaveBeenCalled()
   })
 
-  it('arquivo de um lote: o limite vale para o total, então para e espera o lote', async () => {
+  it('batch item: defers threshold decision to batch total and waits in awaiting-confirmation', async () => {
     threshold = 0.05
     const h = hooks()
     const r = await runner().run(
@@ -681,14 +681,14 @@ describe('JobRunner', () => {
     expect(r.status).toBe('awaiting-confirmation')
     expect(r.result.preflight?.decision).toBe('needs-confirmation')
     expect(translator.translate).not.toHaveBeenCalled()
-    // Chaves das falas para o total do lote contar as repetidas uma vez.
+    // Repeat keys stored so batch totals count duplicate lines once.
     expect(h.saved.at(-1)?.preflight?.repeats).toMatchObject({
       hashes: ['ab'.repeat(8)],
       tokens: [7]
     })
   })
 
-  it('arquivo de lote que segue sem confirmação: as chaves não são gravadas', async () => {
+  it('batch item without confirmation required does not store repeat keys', async () => {
     const h = hooks()
     const r = await runner().run(
       {
@@ -706,7 +706,7 @@ describe('JobRunner', () => {
     expect(h.saved.at(-1)?.preflight?.repeats).toBeUndefined()
   })
 
-  it("arquivo de lote com memory 'skip': sem chaves, cobrado por inteiro", async () => {
+  it("batch item with memory 'skip' stores no repeat keys and is billed in full", async () => {
     const h = hooks()
     await runner().run(
       {
@@ -724,7 +724,7 @@ describe('JobRunner', () => {
     expect(h.saved.at(-1)?.preflight?.repeats).toBeUndefined()
   })
 
-  it('limite 0 (padrão): só custo zero segue sozinho', async () => {
+  it('threshold 0 (default): auto-confirms only zero-cost jobs', async () => {
     const run = (cost: { low: number; high: number }): ReturnType<JobRunner['run']> => {
       const r = new JobRunner({
         mkv: mkv as unknown as StepDeps['mkv'],
@@ -752,7 +752,7 @@ describe('JobRunner', () => {
     expect((await run({ low: 0.001, high: 0.002 })).status).toBe('awaiting-confirmation')
   })
 
-  it('reestimativa pedida pela revisão: pede confirmação mesmo abaixo do limite', async () => {
+  it('reestimate requested during review requires confirmation even below threshold', async () => {
     threshold = 0.05
     const h = hooks()
     const spec = pipeline({ confirmBeforeTranslate: true, memory: 'skip' } as Partial<JobSpec>)
@@ -767,7 +767,7 @@ describe('JobRunner', () => {
     expect(h2.saved.at(-1)?.reestimate).toBeUndefined()
   })
 
-  it('retry de estimativa já aceita (preconfirmed): refaz o preflight sem parar de novo', async () => {
+  it('retry of an already accepted estimate (preconfirmed) re-runs preflight without pausing again', async () => {
     const spec = pipeline({ confirmBeforeTranslate: true } as Partial<JobSpec>)
     const h = hooks()
     const r = await runner().run({ spec, artifacts: { preconfirmed: true }, workDir }, h)
@@ -777,7 +777,7 @@ describe('JobRunner', () => {
     expect(h.saved.at(-1)?.preconfirmed).toBeUndefined()
   })
 
-  it('preconfirmed não dispensa o aviso de cota free insuficiente', async () => {
+  it('preconfirmed does not bypass the insufficient free-quota warning', async () => {
     freeQuota = {
       tier: 'under-10',
       source: 'auto',
@@ -793,7 +793,7 @@ describe('JobRunner', () => {
     expect(r.result.preflight?.decision).toBe('needs-confirmation')
   })
 
-  it('memory do spec chega ao preflight e à tradução', async () => {
+  it('forwards spec memory mode to preflight and translation', async () => {
     const calls: unknown[] = []
     const r = new JobRunner({
       mkv: mkv as unknown as StepDeps['mkv'],
@@ -815,7 +815,7 @@ describe('JobRunner', () => {
     expect(translator.translate.mock.calls.at(-1)![0]).toMatchObject({ memory: 'skip' })
   })
 
-  it('limite abaixo do custo máximo: pede confirmação', async () => {
+  it('requires confirmation when threshold is below high cost estimate', async () => {
     threshold = 0.015
     const r = await runner().run(
       {
@@ -828,7 +828,7 @@ describe('JobRunner', () => {
     expect(r.status).toBe('awaiting-confirmation')
   })
 
-  it('cota free insuficiente: pede confirmação mesmo abaixo do limite de custo, e avisa', async () => {
+  it('insufficient free quota requires confirmation even below cost threshold and adds warning', async () => {
     threshold = 0.05
     freeQuota = {
       tier: 'under-10',
@@ -851,7 +851,7 @@ describe('JobRunner', () => {
     expect(r.result.warnings).toContainEqual({ code: 'free-quota', requests: 2, remaining: 1 })
   })
 
-  describe('contexto de mídia (<media>) no System Prompt', () => {
+  describe('media context (<media>) in System Prompt', () => {
     const MEDIA = {
       details: {
         provider: 'tmdb' as const,
@@ -879,7 +879,7 @@ describe('JobRunner', () => {
       }
     }
 
-    it('contexto presente: o <media> entra no System Prompt gravado e vai ao tradutor', async () => {
+    it('includes <media> in the saved System Prompt and forwards it to the translator when present', async () => {
       const { artifacts, warnings, sent } = await run({ media: MEDIA, notes: 'Bro = mano' })
       const p = artifacts.preflight!.prompt!
       expect(p.media).toEqual({ tmdb: true, episode: true, notes: true })
@@ -891,7 +891,7 @@ describe('JobRunner', () => {
       expect(warnings).not.toContainEqual(expect.objectContaining({ code: 'media-not-sent' }))
     })
 
-    it('contexto vazio (nada pedido): sem <media> e sem aviso', async () => {
+    it('omits <media> and warnings when no media context was requested', async () => {
       const { artifacts, warnings, sent } = await run({})
       const p = artifacts.preflight!.prompt!
       expect(p.media).toEqual({ tmdb: false, episode: false, notes: false })
@@ -900,7 +900,7 @@ describe('JobRunner', () => {
       expect(warnings).not.toContainEqual(expect.objectContaining({ code: 'media-not-sent' }))
     })
 
-    it('lookup falho com contexto pedido: o job avisa e o resumo mostra o motivo', async () => {
+    it('warns and records the reason in prompt summary when requested media lookup failed', async () => {
       const why = 'NETWORK'
       const { artifacts, warnings, sent } = await run({ mediaUnavailable: why } as Partial<JobSpec>)
       const p = artifacts.preflight!.prompt!
@@ -910,7 +910,7 @@ describe('JobRunner', () => {
       expect(warnings).toContainEqual({ code: 'media-not-sent', notesSent: false })
     })
 
-    it('lookup falho com notas: só as notas vão, e o aviso diz isso', async () => {
+    it('sends only user notes and flags notesSent in warning when media lookup failed', async () => {
       const why = 'NETWORK'
       const { artifacts, warnings, sent } = await run({
         mediaUnavailable: why,
@@ -923,7 +923,7 @@ describe('JobRunner', () => {
       expect(warnings).toContainEqual({ code: 'media-not-sent', notesSent: true })
     })
 
-    it('aviso persiste depois de confirmar (o preflight não roda de novo)', async () => {
+    it('preserves media-not-sent warning after confirmation without re-running preflight', async () => {
       const spec = pipeline({
         confirmBeforeTranslate: true,
         mediaUnavailable: 'NETWORK'
@@ -976,7 +976,7 @@ describe('JobRunner with an MP4 source', () => {
       [{ streamId: 3, output: join(workDir, 'track-2.srt') }],
       { signal: expect.any(AbortSignal) }
     )
-    // De MP4 o vídeo vira MKV ao lado; o MP4 fica intacto.
+    // MP4 sources produce a sibling MKV while leaving the original MP4 intact.
     expect(r.result.outputs).toEqual([join(root, 'ep03.mkv')])
     expect(r.result.warnings).toEqual([EXTRACTED, ORIGINALS])
     expect(r.status).toBe('completed-with-warnings')

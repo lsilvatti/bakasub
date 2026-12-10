@@ -2,27 +2,27 @@ import { countWords } from '../memory/context-hash'
 import { normalizeForHash, tokenizePayload } from '../parsers'
 
 /**
- * Problemas de conteúdo que o validador de marcadores não vê. São "suaves": pedem reparo, mas na
- * última tentativa a linha é aceita com aviso (citação mantida no original, frases que coincidem
- * de verdade) em vez de falhar.
+ * Soft content issues not caught by the marker validator. They trigger repair retries, but on
+ * the final attempt the line is accepted with a warning (e.g. intentional quotes or identical
+ * phrasing) instead of failing.
  */
 export type GuardIssue =
-  /** Mesma tradução de outra linha com fonte diferente (`id` = a outra linha). */
+  /** Identical translation for a different source line (`id` is the conflicting cue). */
   | { readonly code: 'DUPLICATE_TRANSLATION'; readonly id: number }
-  /** A resposta trouxe falas iguais para linhas diferentes: as demais podem estar deslocadas. */
+  /** Companion lines held when duplicates suggest a shift in the response. */
   | { readonly code: 'MISALIGNED_ANSWER' }
-  /** Devolvida sem tradução (idiomas diferentes). */
+  /** Returned verbatim without translation across different languages. */
   | { readonly code: 'UNTRANSLATED_ECHO' }
-  /** Tamanho fora de proporção com a fonte: pedaço de outra fala, ou fala cortada. */
+  /** Length out of proportion to source (likely truncated or merged with another cue). */
   | { readonly code: 'LENGTH_RATIO'; readonly direction: 'long' | 'short' }
 
 export type GuardIssueCode = GuardIssue['code']
 
 export interface GuardLine {
   readonly cueId: number
-  /** Texto puro normalizado da fonte (`HashedUnit.plain`). */
+  /** Normalized plain source text (`HashedUnit.plain`). */
   readonly plain: string
-  /** Tradução com marcadores (já aprovada pelo validador). */
+  /** Marker-validated translated payload. */
   readonly translated: string
 }
 
@@ -31,17 +31,16 @@ export interface GuardOptions {
   readonly targetLang: string
 }
 
-/** Fonte "longa" para a duplicação: mais de 3 palavras ou mais de 20 caracteres. */
+/** Threshold for treating a source line as long enough for duplicate detection. */
 const DUP_MIN_WORDS = 3
 const DUP_MIN_CHARS = 20
-/** Eco e razão de tamanho só valem para falas com pelo menos isto (comprimento ponderado). */
+/** Minimum weighted length for echo and length-ratio checks. */
 export const LONG_LINE_CHARS = 40
 export const MAX_LENGTH_RATIO = 4
 export const MIN_LENGTH_RATIO = 0.2
 /**
- * Peso de um caractere CJK (Han, kana, hangul, largura total) no comprimento: um ideograma
- * carrega o que 2 a 3 letras latinas carregam. Sem isso, CJK -> PT passaria de 4× e PT -> CJK
- * ficaria perto de 0,2× em traduções corretas.
+ * Weight per CJK character (Han, kana, hangul, fullwidth): one ideograph carries roughly 2-3
+ * Latin letters. Without this, valid CJK<->Latin translations would trip the length-ratio bounds.
  */
 export const CJK_WEIGHT = 2.5
 const CJK =
@@ -49,7 +48,7 @@ const CJK =
 const PUNCT_OR_SYMBOL = /[\p{P}\p{S}]/gu
 const UNKNOWN_LANGS = new Set(['und', 'mul', 'zxx', 'mis', 'root'])
 
-/** Idioma principal (`eng` / `en-US` -> `en`); `null` quando ausente, inválido ou indeterminado. */
+/** Extracts the primary language subtag (`eng` / `en-US` -> `en`), or `null` if unknown/invalid. */
 export function primaryLanguage(tag: string | undefined): string | null {
   if (!tag) return null
   try {
@@ -60,14 +59,14 @@ export function primaryLanguage(tag: string | undefined): string | null {
   }
 }
 
-/** Eco e razão de tamanho só fazem sentido com os dois idiomas conhecidos e diferentes. */
+/** Returns true only when both source and target languages are known and distinct. */
 export function languagesDiffer(opts: GuardOptions): boolean {
   const src = primaryLanguage(opts.sourceLang)
   const dst = primaryLanguage(opts.targetLang)
   return src !== null && dst !== null && src !== dst
 }
 
-/** Só o texto da tradução: marcadores somem e `<br/>` vira espaço. */
+/** Extracts plain text from a translated payload, stripping markers and turning `<br/>` into spaces. */
 export function translationText(translated: string): string {
   const parts: string[] = []
   for (const tok of tokenizePayload(translated))
@@ -76,12 +75,12 @@ export function translationText(translated: string): string {
   return normalizeForHash(parts.join(''))
 }
 
-/** Chave de comparação: sem caixa, pontuação e símbolos, espaços colapsados. */
+/** Normalized comparison key: lowercased, stripped of punctuation/symbols, collapsed whitespace. */
 function compareKey(text: string): string {
   return normalizeForHash(text.toLocaleLowerCase().replace(PUNCT_OR_SYMBOL, ' '))
 }
 
-/** Comprimento com CJK ponderado (`CJK_WEIGHT`), espaços colapsados. */
+/** Weighted character length using `CJK_WEIGHT` on collapsed whitespace. */
 export function weightedLength(text: string): number {
   let n = 0
   for (const ch of normalizeForHash(text)) n += CJK.test(ch) ? CJK_WEIGHT : 1
@@ -93,16 +92,16 @@ function longSource(plain: string, lang: string | undefined): boolean {
 }
 
 /**
- * Checagem determinística de um lote de traduções já aprovadas pelo validador de marcadores.
+ * Deterministic content checks on a round of marker-validated translations.
  *
- * - Duplicação em bloco: 2+ linhas com fontes distintas e longas e a mesma tradução normalizada.
- *   Indica deslocamento (shift ±1) ou repetição; como o início do deslocamento é desconhecido,
- *   TODAS as linhas de `round` ficam retidas (as não duplicadas com `MISALIGNED_ANSWER`).
- *   `accepted` são linhas já aceitas do mesmo chunk: entram na comparação, mas nunca são marcadas.
- * - Eco verbatim e razão de tamanho (> 4× ou < 0,2×, CJK ponderado), só em falas longas
- *   (`LONG_LINE_CHARS`) e com idiomas de origem e destino conhecidos e diferentes.
+ * - Block duplication: 2+ distinct long sources sharing the same normalized translation suggest
+ *   an off-by-one shift; because the shift boundary is unknown, all lines in `round` are held
+ *   (non-duplicates as `MISALIGNED_ANSWER`). Previously `accepted` lines participate in the
+ *   comparison but are never flagged.
+ * - Verbatim echo and weighted length ratio (> 4x or < 0.2x) on long lines when source and
+ *   target languages are known and differ.
  *
- * Devolve só as linhas com problema.
+ * Returns only flagged cue IDs.
  */
 export function inspectChunk(
   round: readonly GuardLine[],
@@ -116,7 +115,6 @@ export function inspectChunk(
     else out.set(cueId, [issue])
   }
 
-  // Duplicação: agrupa por tradução normalizada as linhas de fonte longa.
   const byTranslation = new Map<string, { line: GuardLine; inRound: boolean; source: string }[]>()
   const consider = (line: GuardLine, inRound: boolean): void => {
     if (!longSource(line.plain, opts.sourceLang)) return
@@ -134,7 +132,7 @@ export function inspectChunk(
     if (new Set(group.map((g) => g.source)).size < 2) continue
     for (const g of group) {
       if (!g.inRound) continue
-      // A primeira outra linha com fonte diferente: referência para o prompt de reparo.
+      // Reference the first conflicting cue with a different source for the repair prompt.
       const other = group.find((o) => o.source !== g.source)!
       add(g.line.cueId, { code: 'DUPLICATE_TRANSLATION', id: other.line.cueId })
       duplicated = true

@@ -6,9 +6,9 @@ import { isAllUppercase } from './letter-case'
 const LETTER = /\p{L}/u
 
 /**
- * `true` quando a maioria das falas com letras está toda em maiúsculas. Mede o texto que sobra
- * depois da limpeza: descrições que vão sair não contam, e limpar a saída de novo dá a mesma
- * resposta. `outcomes[i]` é o resultado de `cleanCue` para `doc.items[i]` (ignorado se não for fala).
+ * `true` when most cues containing letters are all-uppercase. Measures post-cleanup text so
+ * removed descriptions do not count and re-cleaning yields the same result. `outcomes[i]` is the
+ * `cleanCue` result for `doc.items[i]` (ignored for non-cues).
  */
 export function isMostlyUppercase(
   doc: SubtitleDocument<unknown>,

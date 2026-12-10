@@ -1,11 +1,11 @@
 export interface Throttle<T> {
   push(value: T): void
-  /** Emite já o valor pendente (ex.: evento final de um job). */
+  /** Emits any pending value immediately (e.g., final event of a job). */
   flush(): void
   cancel(): void
 }
 
-/** Leading + trailing: o primeiro valor sai na hora; depois, no máximo um por janela (o último). */
+/** Leading + trailing: emits the first value immediately, then at most one per window (the latest). */
 export function createThrottle<T>(ms: number, emit: (value: T) => void): Throttle<T> {
   let timer: NodeJS.Timeout | null = null
   let pending: { value: T } | null = null

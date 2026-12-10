@@ -15,7 +15,7 @@ const unit = (cueId: number, payload: string, timeIndex = cueId - 1): HashedUnit
 })
 
 describe('estimateTokens', () => {
-  it('~4 caracteres por token em escrita latina; CJK ~1 por caractere', () => {
+  it('estimates ~4 chars per token for Latin script and ~1 per CJK character', () => {
     expect(estimateTokens('abcdefgh')).toBe(2)
     expect(estimateTokens('日本語です')).toBe(5)
     expect(estimateTokens('')).toBe(0)
@@ -23,27 +23,27 @@ describe('estimateTokens', () => {
 })
 
 describe('planChunks', () => {
-  it('ordena por timeIndex e respeita o limite de linhas', () => {
+  it('sorts by timeIndex and enforces the line limit', () => {
     const misses = Array.from({ length: 90 }, (_, i) => unit(i + 1, 'Oi', 89 - i))
     const chunks = planChunks(misses, { maxLines: 40, maxTokens: 10_000 })
     expect(chunks.map((c) => c.length)).toEqual([40, 40, 10])
     expect(chunks[0][0].cueId).toBe(90)
   })
-  it('respeita o orçamento de tokens; linha maior que o orçamento vai sozinha', () => {
+  it('enforces the token budget and isolates lines exceeding it', () => {
     const big = 'x'.repeat(4000) // ~1000 tokens
     const misses = [unit(1, big), unit(2, big), unit(3, 'x'.repeat(40_000)), unit(4, 'a')]
     const chunks = planChunks(misses, { maxLines: 40, maxTokens: 2000 })
     expect(chunks.map((c) => c.map((u) => u.cueId))).toEqual([[1, 2], [3], [4]])
   })
-  it('vazio => nenhum chunk', () => {
+  it('returns no chunks for empty input', () => {
     expect(planChunks([], { maxLines: 40, maxTokens: 2000 })).toEqual([])
   })
 })
 
 describe('buildContext', () => {
   const timeline = Array.from({ length: 12 }, (_, i) => unit(i + 1, `linha ${i + 1}`))
-  it('5 antes (com tradução conhecida) e 2 depois (só origem), fora do chunk', () => {
-    const chunk = [timeline[6], timeline[7]] // cues 7 e 8
+  it('includes 5 lines before (with known translations) and 2 after (source only), excluding the chunk', () => {
+    const chunk = [timeline[6], timeline[7]] // cues 7 and 8
     const known = new Map([
       [3, 'line <g1>3</g1>'],
       [6, 'line 6<br/>end']
@@ -61,12 +61,12 @@ describe('buildContext', () => {
       { cueId: 10, source: 'linha 10' }
     ])
   })
-  it('bordas da linha do tempo', () => {
+  it('handles timeline boundaries', () => {
     const ctx = buildContext(timeline, [timeline[0]], new Map(), { before: 5, after: 2 })
     expect(ctx.before).toEqual([])
     expect(ctx.after.map((c) => c.cueId)).toEqual([2, 3])
   })
-  it('chunk não contíguo (hits no meio): vizinhos do meio não entram, só antes/depois', () => {
+  it('excludes inner neighbors for non-contiguous chunks (cache hits in the middle)', () => {
     const ctx = buildContext(timeline, [timeline[3], timeline[5]], new Map(), {
       before: 1,
       after: 1
@@ -74,7 +74,7 @@ describe('buildContext', () => {
     expect(ctx.before.map((c) => c.cueId)).toEqual([3])
     expect(ctx.after.map((c) => c.cueId)).toEqual([7])
   })
-  it('leva o speaker do vizinho quando existe', () => {
+  it('carries over the neighbor speaker when present', () => {
     const t = [
       { ...unit(1, 'a'), speaker: 'Kamina' },
       unit(2, 'b'),
@@ -86,8 +86,8 @@ describe('buildContext', () => {
   })
 })
 
-describe('SortedTimeline / buildContext com busca binária', () => {
-  /** `buildContext` antes da busca binária: clona, ordena e filtra a linha do tempo inteira. */
+describe('SortedTimeline / buildContext with binary search', () => {
+  /** Reference O(N log N) implementation of `buildContext` prior to binary search. */
   function contextReference(
     timeline: readonly HashedUnit[],
     chunk: readonly HashedUnit[],
@@ -117,7 +117,7 @@ describe('SortedTimeline / buildContext com busca binária', () => {
     }
   }
 
-  it('lowerBound / upperBound com buracos na linha do tempo', () => {
+  it('computes lowerBound / upperBound with timeline gaps', () => {
     const t = new SortedTimeline([unit(1, 'a', 10), unit(2, 'b', 2), unit(3, 'c', 5)])
     expect(t.units.map((u) => u.timeIndex)).toEqual([2, 5, 10])
     expect([0, 2, 3, 5, 10, 11].map((x) => t.lowerBound(x))).toEqual([0, 0, 1, 1, 2, 3])
@@ -125,13 +125,13 @@ describe('SortedTimeline / buildContext com busca binária', () => {
     expect(new SortedTimeline([]).lowerBound(4)).toBe(0)
   })
 
-  it('não muta a entrada', () => {
+  it('does not mutate input', () => {
     const input = [unit(2, 'b', 1), unit(1, 'a', 0)]
     new SortedTimeline(input)
     expect(input.map((u) => u.cueId)).toEqual([2, 1])
   })
 
-  it('mesmo contexto da versão que ordenava a cada chamada (entradas aleatórias)', () => {
+  it('matches the sort-per-call reference on randomized inputs', () => {
     let seed = 42
     const rand = (): number => {
       seed = (seed * 1103515245 + 12345) % 2147483648
@@ -139,7 +139,7 @@ describe('SortedTimeline / buildContext com busca binária', () => {
     }
     for (let round = 0; round < 200; round++) {
       const n = 1 + Math.floor(rand() * 60)
-      // timeIndex com buracos (linhas fora da linha do tempo) e ordem embaralhada.
+      // Sparse timeIndex values (gaps) in shuffled order.
       const all = Array.from({ length: n }, (_, i) =>
         unit(i + 1, `linha ${i + 1}`, i * 2 + (i % 3))
       )

@@ -38,11 +38,11 @@ export interface JobModuleOptions {
   /** `userData/cache/jobs`. */
   readonly workRoot: string
   readonly emit: (event: JobProgressEvent) => void
-  /** Resumo de avisos/erros de um job no log, gravado ao terminar (ver `JobManagerDeps`). */
+  /** Summary of a job's warnings/errors from logs, persisted on completion (see `JobManagerDeps`). */
   readonly logExcerpt?: (jobId: string) => Promise<JobLogExcerpt>
-  /** Chaves públicas alteradas pelo usuário (além do que o módulo já trata). */
+  /** Public setting keys changed by the user (beyond those handled internally by this module). */
   readonly onSettingsChanged?: (keys: readonly string[]) => void
-  /** Busca de detalhes do TMDB para o contexto de mídia dos jobs. */
+  /** TMDB detail lookup used to populate job media context. */
   readonly mediaContext?: Pick<MediaContextService, 'lookup'>
   readonly log: {
     jobs: {
@@ -55,8 +55,8 @@ export interface JobModuleOptions {
 }
 
 /**
- * Composition root da camada de jobs (sem `electron`): LLM, catálogo, perfis, mkvtoolnix,
- * ffmpeg e fila. O `main/index.ts` só passa infraestrutura (banco, cofre, sidecars, IPC).
+ * Composition root for the jobs layer (Electron-free): LLM, catalog, presets, mkvtoolnix,
+ * ffmpeg, and queue. `main/index.ts` only supplies infrastructure (database, vault, sidecars, IPC).
  */
 export function createJobModule(o: JobModuleOptions): {
   jobs: JobManager
@@ -75,7 +75,7 @@ export function createJobModule(o: JobModuleOptions): {
   )
   const client = new OpenRouterClient({ apiKey: () => o.vault.get('openrouter.apiKey') })
   const models = new ModelCatalog(client, settings)
-  // Estimativa e tradução veem o preço por provedor e roteiam pelo mais barato.
+  // Estimation and translation use per-provider pricing and route to the cheapest endpoint.
   const routedModels = withRouting(
     models,
     new ModelEndpoints(client, {
@@ -84,7 +84,7 @@ export function createJobModule(o: JobModuleOptions): {
     })
   )
   const mkv = new MkvToolnix(o.runner, o.tools)
-  // Um limitador para o processo inteiro: os limites do OpenRouter são por conta, não por job.
+  // Process-wide limiter: OpenRouter rate limits are per account, not per job.
   const limiter = new RateLimiter({
     config: async () => ({
       freeRpm: await settings.get('llm.rateLimit.freeRpm'),
@@ -145,7 +145,7 @@ export function createJobModule(o: JobModuleOptions): {
       )
   }
 
-  // `presets` precisa de `jobs` (preset em uso) e vice-versa (cópia do preset): referência tardia.
+  // Late-bound refs to break the cycle between `presets` (in-use check) and `jobs` (preset lookup).
   let jobsRef: JobManager | null = null
   let batchesRef: BatchService | null = null
   const presets = new PresetService(new PresetRepository(o.db), {
@@ -218,7 +218,7 @@ export function createJobModule(o: JobModuleOptions): {
         () => true,
         () => false
       ),
-    // Mais slots => a fila anda na hora; menos slots valem conforme os jobs terminam.
+    // Raising concurrency wakes the queue immediately; lowering it takes effect as running jobs finish.
     onChanged: (keys) => {
       if (keys.includes('jobs.concurrency')) jobs.kick()
       if (keys.includes('llm.rateLimit.freeTier')) freeQuota.invalidate()

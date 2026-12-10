@@ -13,7 +13,7 @@ const t = (id: number, over: Partial<SubtitleTrack> = {}): SubtitleTrack => ({
 
 describe('selectTranslationSource', () => {
   const prefs = ['en']
-  it('idioma preferido antes de tudo', () => {
+  it('prioritizes preferred language above all else', () => {
     const r = selectTranslationSource(
       [t(2, { language: 'ja' }), t(3, { language: 'en', format: 'srt' })],
       [],
@@ -21,7 +21,7 @@ describe('selectTranslationSource', () => {
     )
     expect(r).toEqual({ origin: 'embedded', id: 3 })
   })
-  it('ordem da lista de preferência; variante regional casa com a primária', () => {
+  it('respects preference list order and matches regional variants to primary tags', () => {
     const r = selectTranslationSource(
       [t(2, { language: 'es' }), t(3, { language: 'en-US' })],
       [],
@@ -29,7 +29,7 @@ describe('selectTranslationSource', () => {
     )
     expect(r).toEqual({ origin: 'embedded', id: 3 })
   })
-  it('ASS antes de SRT; não forced; descarta sign/song/karaoke; mais eventos', () => {
+  it('prefers ASS over SRT, non-forced, non-sign/song/karaoke, and higher event count', () => {
     const tracks = [
       t(2, { language: 'en', format: 'srt', codecId: 'S_TEXT/UTF8', eventCount: 900 }),
       t(3, { language: 'en', name: 'Signs & Songs', eventCount: 50 }),
@@ -39,7 +39,7 @@ describe('selectTranslationSource', () => {
     ]
     expect(selectTranslationSource(tracks, [], prefs)).toEqual({ origin: 'embedded', id: 6 })
   })
-  it('placas só como último recurso', () => {
+  it('falls back to signs/karaoke tracks only as a last resort', () => {
     expect(selectTranslationSource([t(3, { language: 'en', name: 'Karaoke' })], [], prefs)).toEqual(
       {
         origin: 'embedded',
@@ -47,7 +47,7 @@ describe('selectTranslationSource', () => {
       }
     )
   })
-  it('nenhuma suportada => motivo', () => {
+  it('returns a reason when no supported subtitle track exists', () => {
     expect(
       selectTranslationSource(
         [t(2, { format: null, unsupported: 'image-based', codecId: 'S_HDMV/PGS' })],
@@ -57,7 +57,7 @@ describe('selectTranslationSource', () => {
     ).toEqual({ reason: 'no-supported-track' })
     expect(selectTranslationSource([], [], prefs)).toEqual({ reason: 'no-subtitle-track' })
   })
-  it('sem idioma preferido disponível ainda escolhe a melhor', () => {
+  it('still selects the best track when no preferred language is available', () => {
     expect(selectTranslationSource([t(2, { language: 'ja' }), t(3)], [], prefs)).toEqual({
       origin: 'embedded',
       id: 2
@@ -66,7 +66,7 @@ describe('selectTranslationSource', () => {
 })
 
 describe('selectExtractTracks', () => {
-  it('todas as faixas de texto suportadas, em ordem', () => {
+  it('returns all supported text tracks in order', () => {
     expect(
       selectExtractTracks([
         t(4),
@@ -75,7 +75,7 @@ describe('selectExtractTracks', () => {
       ])
     ).toEqual({ trackIds: [3, 4] })
   })
-  it('nenhuma => motivo', () => {
+  it('returns a reason when no extractable track exists', () => {
     expect(selectExtractTracks([t(2, { format: null, unsupported: 'no-parser' })])).toEqual({
       reason: 'no-supported-track'
     })

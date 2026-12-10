@@ -37,7 +37,7 @@ const ep = (season: number, episode: number): Record<string, unknown> => ({
 })
 
 describe('cacheGroupKey', () => {
-  it('idioma canônico, modelo, prompt e obra; contexto da fala fica de fora', () => {
+  it('keys by canonical language, model, prompt, and work; excludes cue-level context', () => {
     expect(cacheGroupKey(spec({ targetLang: 'pt-br' }))).toBe(cacheGroupKey(spec()))
     expect(cacheGroupKey(spec({ media: ep(1, 2) }))).toBe(cacheGroupKey(spec({ media: ep(1, 9) })))
     for (const other of [
@@ -49,7 +49,7 @@ describe('cacheGroupKey', () => {
       expect(cacheGroupKey(spec(other))).not.toBe(cacheGroupKey(spec()))
   })
 
-  it('fora do aquecimento: extração, mux e memory skip', () => {
+  it('excludes extract, mux, and memory skip from warmup', () => {
     expect(cacheGroupKey(spec({ kind: 'extract' }))).toBeNull()
     expect(cacheGroupKey(spec({ kind: 'mux' }))).toBeNull()
     expect(cacheGroupKey(spec({ memory: 'skip' }))).toBeNull()
@@ -58,20 +58,20 @@ describe('cacheGroupKey', () => {
 })
 
 describe('warmupLeader', () => {
-  it('temporada/episódio antes do nome do arquivo e da ordem de inserção', () => {
+  it('orders by season/episode before filename and insertion order', () => {
     const e3 = row(spec({ source: '/m/a.srt', media: ep(1, 3) }))
     const e10 = row(spec({ source: '/m/b.srt', media: ep(1, 10) }))
     const s2 = row(spec({ source: '/m/0.srt', media: ep(2, 1) }))
     expect(warmupLeader(s2, [s2, e10, e3])?.id).toBe(e3.id)
   })
 
-  it('sem episódio: nome do arquivo em ordem natural', () => {
+  it('falls back to natural filename order when episode metadata is absent', () => {
     const f10 = row(spec({ source: '/m/Show - 10.srt' }))
     const f2 = row(spec({ source: '/m/Show - 2.srt' }))
     expect(warmupLeader(f10, [f10, f2])?.id).toBe(f2.id)
   })
 
-  it('grupos separados no mesmo lote', () => {
+  it('keeps distinct groups separate within the same batch', () => {
     const a1 = row(spec({ source: '/m/1.srt' }))
     const b2 = row(spec({ source: '/m/2.srt', preset: { model: 'c/d', glossary: [], prompt: '' } }))
     expect(warmupLeader(b2, [a1, b2])?.id).toBe(b2.id)
@@ -88,7 +88,7 @@ describe('isHeldForWarmup', () => {
     return { leader, follower, batch: [follower, leader] }
   }
 
-  it('espera enquanto o 1º vai traduzir; o 1º nunca espera', () => {
+  it('holds followers while the leader is translating; the leader never waits', () => {
     for (const s of ['queued', 'running'] as const) {
       const { leader, follower, batch } = pair(s)
       expect(isHeldForWarmup(follower, batch)).toBe(true)
@@ -96,7 +96,7 @@ describe('isHeldForWarmup', () => {
     }
   })
 
-  it('libera com a tradução gravada ou com o 1º fora da fila', () => {
+  it('releases followers once the leader saves its translation or leaves the queue', () => {
     const translated = pair('running', { translate: {} })
     expect(isHeldForWarmup(translated.follower, translated.batch)).toBe(false)
     for (const s of [
@@ -111,7 +111,7 @@ describe('isHeldForWarmup', () => {
     }
   })
 
-  it('não espera: job avulso, memory skip e nova tentativa de falas', () => {
+  it('does not hold standalone jobs, memory skip, or line retries', () => {
     const { follower, batch } = pair('running')
     expect(isHeldForWarmup({ ...follower, batchId: null }, batch)).toBe(false)
     expect(isHeldForWarmup({ ...follower, spec: spec({ memory: 'skip' }) }, batch)).toBe(false)
@@ -131,7 +131,7 @@ describe('warmupLaneShare', () => {
     return { leader, rest }
   }
 
-  it('o 1º: a vaga dele mais uma por arquivo do grupo esperando, até jobs.concurrency', () => {
+  it('grants the leader its own slot plus one per waiting sibling, capped at jobs.concurrency', () => {
     const { leader, rest } = group(5)
     expect(warmupLaneShare(leader, [leader, ...rest], 2)).toBe(2)
     expect(warmupLaneShare(leader, [leader, ...rest], 4)).toBe(4)
@@ -139,7 +139,7 @@ describe('warmupLaneShare', () => {
     expect(warmupLaneShare(two.leader, [two.leader, ...two.rest], 4)).toBe(3)
   })
 
-  it('1: quem espera, o 1º sem ninguém esperando, job avulso, memory skip, nova tentativa', () => {
+  it('returns 1 for followers, solo leaders, standalone jobs, memory skip, and line retries', () => {
     const { leader, rest } = group(3)
     const batch = [leader, ...rest]
     expect(warmupLaneShare(rest[0], batch, 4)).toBe(1)
@@ -148,12 +148,12 @@ describe('warmupLaneShare', () => {
     expect(warmupLaneShare({ ...leader, artifacts: { patch: {} } }, batch, 4)).toBe(1)
     const skip = { ...leader, spec: spec({ source: '/m/Show - 01.srt', memory: 'skip' }) }
     expect(warmupLaneShare(skip, [skip, ...rest], 4)).toBe(1)
-    // Os que não vão traduzir agora não contam (aguardando confirmação, concluídos).
+    // Jobs that will not translate right now (awaiting confirmation, completed) do not count.
     const idle = group(3, 'awaiting-confirmation')
     expect(warmupLaneShare(idle.leader, [idle.leader, ...idle.rest], 4)).toBe(1)
   })
 
-  it('outro grupo esperando o 1º dele não conta', () => {
+  it('does not count followers waiting on another group leader', () => {
     const { leader, rest } = group(1)
     const otherLeader = row(spec({ source: '/m/A - 01.srt', media: series(2) }), 'running')
     const otherFollower = row(spec({ source: '/m/A - 02.srt', media: series(2) }))
@@ -162,17 +162,16 @@ describe('warmupLaneShare', () => {
     expect(warmupLaneShare(otherLeader, batch, 4)).toBe(2)
   })
 
-  it('lote grande: seguidores contados por Map, sem recalcular o hash do grupo por job', () => {
+  it('counts followers via Map in large batches without recomputing group hashes per job', () => {
     const { leader, rest } = group(1999)
     const batch = [leader, ...rest]
     const started = performance.now()
     expect(warmupLaneShare(leader, batch, 4)).toBe(4)
     expect(performance.now() - started).toBeLessThan(2000)
-    // Todos esperam o mesmo líder: 1 + 1999 seguidores, limitado por jobs.concurrency.
     expect(warmupLaneShare(leader, batch, 3000)).toBe(2000)
   })
 
-  it('só seguidores do próprio grupo contam, mesmo com a chave repetida em outro grupo', () => {
+  it('counts only followers of the same group even when other groups share similar keys', () => {
     const { leader, rest } = group(2)
     const otherLeader = row(spec({ source: '/m/B - 01.srt', targetLang: 'es' }), 'running')
     const otherRest = [2, 3, 4].map((i) =>

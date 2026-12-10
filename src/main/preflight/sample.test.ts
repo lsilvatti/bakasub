@@ -28,21 +28,21 @@ const ass = (...texts: string[]): string =>
   ].join('\n')
 
 describe('pickSample', () => {
-  it('escolhe uma fala só, a primeira a partir do meio, sempre a mesma', () => {
+  it('deterministically picks a single line starting from the midpoint', () => {
     const doc = srtFormat.parse(srt(40))
     const a = pickSample(doc, ids(doc))
     expect(a.map((l) => l.cueId)).toEqual([21])
     expect(pickSample(doc, ids(doc))).toEqual(a)
   })
 
-  it('traz timecode, número da linha do arquivo e o texto original', () => {
+  it('returns timecode, file line number, and original text', () => {
     const doc = srtFormat.parse(srt(3))
     const [first] = pickSample(doc, [2])
     expect(first).toMatchObject({ cueId: 2, line: 5, startMs: 121_000 })
     expect(first.parts).toEqual([{ kind: 'text', text: 'Line number 2 of the episode.' }])
   })
 
-  it('só considera falas que vão à IA e pula falas curtas ou longas demais', () => {
+  it('considers only lines sent to AI and skips overly short or long lines', () => {
     const doc = srtFormat.parse(
       srt(40, (i) =>
         i === 21
@@ -61,14 +61,14 @@ describe('pickSample', () => {
     ).toEqual([6])
   })
 
-  it('sem candidata depois do meio, usa a última antes dele', () => {
+  it('falls back to the last candidate before the midpoint when none follow it', () => {
     const doc = srtFormat.parse(
       srt(10, (i) => (i > 3 ? 'Oh.' : `Line number ${i} of the episode.`))
     )
     expect(pickSample(doc, ids(doc)).map((l) => l.cueId)).toEqual([3])
   })
 
-  it('nunca mostra placa, letreiro ou desenho; tira as tags do texto', () => {
+  it('skips signs, typesets, and drawings and strips tags from dialogue', () => {
     const doc = assFormat.parse(
       ass(
         '{\\fnArtistamp\\fs42\\pos(512,188)}ORION LINE PLATFORM NINE',
@@ -86,7 +86,7 @@ describe('pickSample', () => {
     ])
   })
 
-  it('sem fala com letras, devolve vazio', () => {
+  it('returns empty array when no lines contain letters', () => {
     const doc = srtFormat.parse(srt(4, () => '♪ ♪ ♪'))
     expect(pickSample(doc, ids(doc))).toEqual([])
     expect(pickSample(doc, [])).toEqual([])
@@ -100,7 +100,7 @@ describe('sampleParts', () => {
     return doc.items.find((i) => i.kind === 'cue')!
   }
 
-  it('só o texto, sem tags, com as quebras de linha (SRT)', () => {
+  it('keeps only text and line breaks without tags (SRT)', () => {
     const cue = cueOf('1\n00:00:01,000 --> 00:00:02,000\n<i>Hello</i>\nthere\n')
     if (cue.kind !== 'cue') throw new Error('cue')
     expect(sampleParts(cue)).toEqual([
@@ -110,7 +110,7 @@ describe('sampleParts', () => {
     ])
   })
 
-  it('tira as tags de override do ASS', () => {
+  it('strips ASS override tags', () => {
     const cue = cueOf(
       [
         '[Script Info]',
@@ -127,7 +127,7 @@ describe('sampleParts', () => {
     expect(sampleParts(cue)).toEqual([{ kind: 'text', text: 'Top line' }])
   })
 
-  it('limita a 120 caracteres com reticência', () => {
+  it('truncates to 120 characters with an ellipsis', () => {
     const long = 'a'.repeat(200)
     const cue = cueOf(`1\n00:00:01,000 --> 00:00:02,000\n<i>${long}</i>\n`)
     if (cue.kind !== 'cue') throw new Error('cue')
@@ -138,7 +138,7 @@ describe('sampleParts', () => {
     expect(parts.every((p) => p.kind === 'text')).toBe(true)
   })
 
-  it('torna os controles visíveis', () => {
+  it('renders control characters visibly', () => {
     const cue = cueOf('1\n00:00:01,000 --> 00:00:02,000\nA\u0001B\tC\n')
     if (cue.kind !== 'cue') throw new Error('cue')
     expect(

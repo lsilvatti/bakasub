@@ -7,13 +7,13 @@ const DT_NEEDED = 1n
 const DT_STRTAB = 5n
 
 /**
- * Lê as entradas DT_NEEDED (sonames) de um ELF64 little-endian.
- * Retorna [] para qualquer arquivo que não seja ELF64 LE (ex.: PE, scripts).
+ * Reads `DT_NEEDED` soname entries from a little-endian ELF64 binary.
+ * Returns `[]` for non-ELF64 LE files (e.g., PE binaries, scripts).
  */
 export async function readElfNeeded(file: string): Promise<string[]> {
   const buf = await readFile(file)
   if (buf.length < 64 || buf.readUInt32BE(0) !== 0x7f454c46) return []
-  if (buf[4] !== 2 || buf[5] !== 1) return [] // só ELFCLASS64 + ELFDATA2LSB
+  if (buf[4] !== 2 || buf[5] !== 1) return [] // ELFCLASS64 + ELFDATA2LSB only
 
   const phoff = Number(buf.readBigUInt64LE(0x20))
   const phentsize = buf.readUInt16LE(0x36)

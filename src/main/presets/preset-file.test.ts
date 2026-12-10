@@ -3,7 +3,7 @@ import { TEST_PRESET } from './test-presets'
 import { buildPresetFile, parsePresetFile } from './preset-file'
 
 describe('buildPresetFile', () => {
-  it('formato versionado, sem ids nem metadados locais', () => {
+  it('produces versioned format without IDs or local metadata', () => {
     const f = buildPresetFile([TEST_PRESET], new Date(0))
     expect(f).toEqual({
       format: 'bakasub-presets',
@@ -27,12 +27,12 @@ describe('parsePresetFile', () => {
     JSON.stringify({ format: 'bakasub-presets', version: 1, exportedAt: 'x', presets, ...over })
   const good = buildPresetFile([TEST_PRESET], new Date(0)).presets[0]
 
-  it('round-trip', () => {
+  it('round-trips', () => {
     const r = parsePresetFile(JSON.stringify(buildPresetFile([TEST_PRESET], new Date(0))))
     expect(r).toEqual({ valid: [{ index: 0, data: { ...good } }], invalid: [] })
   })
 
-  it('entradas inválidas são relatadas, as válidas seguem; campos extras ignorados', () => {
+  it('reports invalid entries while keeping valid ones and ignoring extra fields', () => {
     const r = parsePresetFile(
       file([{ ...good, id: 'x', builtin: true }, { ...good, temperature: 9 }, { name: 'só nome' }])
     )
@@ -42,13 +42,13 @@ describe('parsePresetFile', () => {
     expect(r.invalid[1].name).toBe('só nome')
   })
 
-  it('campos de versões antigas (model/targetLang) são ignorados', () => {
+  it('ignores legacy fields (model/targetLang)', () => {
     const r = parsePresetFile(file([{ ...good, model: 'a/b', targetLang: 'pt-br' }]))
     expect(r.valid[0].data).not.toHaveProperty('model')
     expect(r.valid[0].data).not.toHaveProperty('targetLang')
   })
 
-  it('tipo de mídia é livre (1..40)', () => {
+  it('accepts free-form mediaType (1..40 chars)', () => {
     const r = parsePresetFile(
       file([
         { ...good, mediaType: 'Sitcom' },
@@ -60,12 +60,12 @@ describe('parsePresetFile', () => {
   })
 
   it.each([
-    ['não é JSON', '{oops'],
-    ['formato errado', JSON.stringify({ format: 'other', version: 1, presets: [] })],
-    ['versão futura', JSON.stringify({ format: 'bakasub-presets', version: 2, presets: [] })],
-    ['sem presets', JSON.stringify({ format: 'bakasub-presets', version: 1 })],
+    ['not JSON', '{oops'],
+    ['wrong format', JSON.stringify({ format: 'other', version: 1, presets: [] })],
+    ['future version', JSON.stringify({ format: 'bakasub-presets', version: 2, presets: [] })],
+    ['missing presets', JSON.stringify({ format: 'bakasub-presets', version: 1 })],
     [
-      'presets demais',
+      'too many presets',
       JSON.stringify({ format: 'bakasub-presets', version: 1, presets: Array(501).fill({}) })
     ]
   ])('%s => INVALID_PRESET_FILE', (_l, text) => {

@@ -7,20 +7,20 @@ const CANONICAL_TIME = /^(?:\d{2,}:)?\d{2}:\d{2}\.\d{3}$/
 export interface ParsedVttTiming {
   readonly start: Timecode
   readonly end: Timecode
-  /** Configurações do cue (`align:`, `position:`…), cruas e com o espaço inicial. */
+  /** Raw cue settings (`align:`, `position:`, etc.) including the leading space. */
   readonly settings: string
-  /** Hora/minuto/segundo/milésimos fora do canônico, vírgula, ou espaçamento do `-->`. */
+  /** Non-canonical timestamp fields, comma separator, or invalid `-->` spacing. */
   readonly quirks: { readonly format: boolean }
-  /** O timestamp foi escrito com hora (preservado no reparo). */
+  /** Whether the original timestamp included hours (preserved on repair). */
   readonly hours: { readonly start: boolean; readonly end: boolean }
 }
 
 function toMs(h: string | undefined, m: string, s: string, frac: string | undefined): number {
-  // Mesmo critério do SRT (e do ffmpeg): a fração é um inteiro de milissegundos.
+  // Same rule as SRT/ffmpeg: fractional part is parsed as integer milliseconds.
   return ((Number(h ?? 0) * 60 + Number(m)) * 60 + Number(s)) * 1000 + (frac ? Number(frac) : 0)
 }
 
-/** `null` se a linha não for um timing reconhecível. */
+/** Returns `null` if the line is not a recognizable timing line. */
 export function parseVttTiming(line: string): ParsedVttTiming | null {
   const m = TIMING.exec(line)
   if (!m) return null
@@ -58,7 +58,7 @@ export function parseVttTiming(line: string): ParsedVttTiming | null {
   }
 }
 
-/** `mm:ss.ttt`, ou `hh:mm:ss.ttt` quando passa de 1h ou quando `withHours`. */
+/** Formats as `mm:ss.ttt`, or `hh:mm:ss.ttt` when >= 1h or `withHours` is set. */
 export function formatVttTimestamp(ms: number, withHours: boolean): string {
   const pad = (n: number, w: number): string => String(n).padStart(w, '0')
   const h = Math.floor(ms / 3_600_000)

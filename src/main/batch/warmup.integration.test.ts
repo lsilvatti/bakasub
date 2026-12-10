@@ -19,9 +19,9 @@ import { testPresetSource } from '../presets/test-presets'
 import { BatchService } from './batch-service'
 
 /**
- * Aquecimento do cache no lote, de ponta a ponta: Job Manager, runner, banco, Job Memory,
- * preflight e `translateDocument` reais; só o OpenRouter é falso (e lento, para os jobs se
- * sobreporem como na fila real).
+ * End-to-end batch cache warmup test: real JobManager, runner, DB, Job Memory, preflight, and
+ * `translateDocument`; only OpenRouter is stubbed (with artificial latency so jobs overlap as in
+ * the real queue).
  */
 
 const MODEL: ModelInfo = {
@@ -35,7 +35,7 @@ const MODEL: ModelInfo = {
   responseFormat: true
 }
 
-/** Abertura repetida em todos os episódios (frases longas: o hash não depende da fala anterior). */
+/** Opening lines repeated across episodes (long enough that context hashes ignore the previous line). */
 const OPENING = [
   'The night sky is burning again.',
   'We run until the morning comes.',
@@ -63,7 +63,7 @@ let t: Awaited<ReturnType<typeof openTestDatabase>>
 let root: string
 let jobs: JobManager
 let batches: BatchService
-/** Falas pedidas ao LLM, na ordem. */
+/** Lines sent to the LLM, in request order. */
 let sent: string[]
 
 function build(): void {
@@ -142,11 +142,11 @@ afterEach(async () => {
   t.close()
 })
 
-describe('aquecimento do cache no lote', () => {
-  it('o 2º episódio não manda ao LLM nenhuma fala que o 1º já traduziu', async () => {
+describe('batch cache warmup', () => {
+  it('does not send lines already translated by episode 1 to the LLM for episode 2', async () => {
     const ep1 = [...OPENING, 'Captain, the engine is failing.', 'Get the crew to the boats.']
     const ep2 = [...OPENING, 'The storm finally passed us by.', 'Count everyone on the shore.']
-    // O 2º na frente na lista: a ordem do lote vem do nome do arquivo, não da lista.
+    // Episode 2 is listed first to verify batch ordering follows filenames, not input order.
     writeFileSync(join(root, 'Show - 02.en.srt'), srt(ep2))
     writeFileSync(join(root, 'Show - 01.en.srt'), srt(ep1))
     const batch = await batches.create({
@@ -160,7 +160,7 @@ describe('aquecimento do cache no lote', () => {
 
     const done: Job[] = await batches.jobs(batch.id)
     expect(done.map((j) => j.status)).toEqual(['completed', 'completed'])
-    // Cada fala foi ao LLM uma vez; a abertura, só pelo 1º episódio (que traduziu antes).
+    // Each unique line hit the LLM once; the opening was translated only by episode 1.
     expect([...sent].sort()).toEqual([...new Set([...ep1, ...ep2])].sort())
     expect(sent.slice(0, ep1.length).sort()).toEqual([...ep1].sort())
     const second = done.find((j) => j.source === 'Show - 02.en.srt')!

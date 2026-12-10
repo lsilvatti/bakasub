@@ -148,7 +148,6 @@ export class AuthConfigStore {
     }
   }
 
-  /** Username and password of the `forms` method. */
   async verify(username: string, password: string): Promise<boolean> {
     const { username: stored, passwordHash } = this.data
     const sameUser = stored !== null && timingSafeEqualText(username.trim(), stored)

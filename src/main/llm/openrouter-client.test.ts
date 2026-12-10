@@ -57,7 +57,7 @@ const req = {
 }
 
 describe('OpenRouterClient.chat', () => {
-  it('acumula o conteúdo, lê usage e generation id; ignora keep-alive', async () => {
+  it('accumulates content, reads usage and generation id, and ignores keep-alives', async () => {
     const f = vi.fn(async () =>
       streamResponse([
         ': OPENROUTER PROCESSING\n\n',
@@ -75,7 +75,7 @@ describe('OpenRouterClient.chat', () => {
     })
   })
 
-  it('lê o provedor upstream e usa o id do chunk quando falta x-generation-id', async () => {
+  it('reads upstream provider and falls back to chunk id when x-generation-id is missing', async () => {
     const withProvider = (c: unknown): unknown => ({
       ...(c as object),
       id: 'gen-from-chunk',
@@ -94,7 +94,7 @@ describe('OpenRouterClient.chat', () => {
     })
   })
 
-  it('o header x-generation-id prevalece sobre o id do chunk', async () => {
+  it('prefers x-generation-id header over chunk id', async () => {
     const f = vi.fn(async () =>
       streamResponse([sse({ ...(chunk('x', 'stop') as object), id: 'other' }, '[DONE]')])
     )
@@ -103,7 +103,7 @@ describe('OpenRouterClient.chat', () => {
     expect(r).not.toHaveProperty('provider')
   })
 
-  it('conta os caracteres de delta.reasoning (raciocínio no stream)', async () => {
+  it('counts delta.reasoning characters in the stream', async () => {
     const thinking = {
       object: 'chat.completion.chunk',
       choices: [{ delta: { content: '', reasoning: 'Hmm, ' }, finish_reason: null }]
@@ -116,7 +116,7 @@ describe('OpenRouterClient.chat', () => {
     expect(r.content).toBe('{"1":"a"}')
   })
 
-  it('monta a requisição: stream, headers, response_format e require_parameters', async () => {
+  it('builds request with stream, headers, response_format, and require_parameters', async () => {
     const f = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
       streamResponse([sse(chunk('x', 'stop'), '[DONE]')])
     )
@@ -145,7 +145,7 @@ describe('OpenRouterClient.chat', () => {
     })
   })
 
-  it('roteamento: sort e quantizations no mesmo `provider` do require_parameters', async () => {
+  it('merges routing sort and quantizations into the provider object alongside require_parameters', async () => {
     const f = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
       streamResponse([sse(chunk('x', 'stop'), '[DONE]')])
     )
@@ -161,7 +161,7 @@ describe('OpenRouterClient.chat', () => {
     })
   })
 
-  it('listEndpoints lê data.endpoints da rota do modelo', async () => {
+  it('listEndpoints reads data.endpoints from the model route', async () => {
     const f = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(
       async () => new Response(JSON.stringify({ data: { endpoints: [{ tag: 'x' }] } }))
     )
@@ -170,7 +170,7 @@ describe('OpenRouterClient.chat', () => {
     expect(r).toEqual([{ tag: 'x' }])
   })
 
-  it('reasoning vai no corpo quando pedido; reasoning_tokens lido do usage', async () => {
+  it('sends reasoning in request body when requested and reads reasoning_tokens from usage', async () => {
     const f = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
       streamResponse([
         sse(
@@ -197,7 +197,7 @@ describe('OpenRouterClient.chat', () => {
     expect(r.finishReason).toBe('length')
   })
 
-  it('sem reasoning pedido: corpo sem a chave', async () => {
+  it('omits reasoning key when not requested', async () => {
     const f = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
       streamResponse([sse(chunk('x', 'stop'), '[DONE]')])
     )
@@ -205,7 +205,7 @@ describe('OpenRouterClient.chat', () => {
     expect(JSON.parse(f.mock.calls[0][1].body as string)).not.toHaveProperty('reasoning')
   })
 
-  it('json_schema sem require_parameters: corpo sem `provider` (preferência suave)', async () => {
+  it('omits provider when json_schema is set without require_parameters (soft preference)', async () => {
     const f = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
       streamResponse([sse(chunk('x', 'stop'), '[DONE]')])
     )
@@ -227,7 +227,7 @@ describe('OpenRouterClient.chat', () => {
     })
   })
 
-  it('sem API key: erro auth sem chamar a rede', async () => {
+  it('throws auth error without calling fetch when API key is missing', async () => {
     const f = vi.fn()
     await expect(
       client(f as unknown as typeof fetch, { apiKey: async () => null }).chat(req)
@@ -258,7 +258,7 @@ describe('OpenRouterClient.chat', () => {
     expect(err.kind).toBe(kind)
     expect(err.status).toBe(status)
     expect(err.message).not.toContain('SECRET')
-    // Corpo do erro guardado para o log, sem a key.
+    // Error body is preserved for logging with the API key redacted.
     expect(err.details.body).toContain(`"code":${status}`)
     expect(err.details.body).not.toContain('SECRET')
     if (status === 429 || status === 503) expect(err.retryAfterMs).toBe(2000)
@@ -277,7 +277,7 @@ describe('OpenRouterClient.chat', () => {
     expect(err.kind).toBe(kind)
   })
 
-  it('429 lê X-RateLimit-* (limite, restante, reset em epoch ms)', async () => {
+  it('reads X-RateLimit-* headers on 429 (limit, remaining, reset epoch ms)', async () => {
     const f = async (): Promise<Response> =>
       new Response('{"error":{"code":429,"message":"Rate limit exceeded"}}', {
         status: 429,
@@ -294,7 +294,7 @@ describe('OpenRouterClient.chat', () => {
     expect(err.details.rateLimit).toMatchObject({ limit: 20, remaining: 0 })
   })
 
-  it('429 da cota diária de modelos free => daily-limit (não repete)', async () => {
+  it('classifies free-model daily quota 429 as daily-limit (non-retryable)', async () => {
     const reset = Date.now() + 6 * 3_600_000
     const f = async (): Promise<Response> =>
       new Response('{"error":{"code":429,"message":"free-models-per-day"}}', {
@@ -311,7 +311,7 @@ describe('OpenRouterClient.chat', () => {
     })
   })
 
-  it('429 dentro do stream => rate-limit', async () => {
+  it('classifies in-stream 429 as rate-limit', async () => {
     const f = async (): Promise<Response> =>
       streamResponse([
         sse({
@@ -332,7 +332,7 @@ describe('OpenRouterClient.chat', () => {
     [403, { metadata: { limit_source: 'openrouter_in_flight_budget' } }, 'budget-busy'],
     [402, {}, 'credits']
   ])(
-    'HTTP %i %j => %s (orçamento em voo cheio passa sozinho; falta de saldo é fatal)',
+    'HTTP %i %j => %s (in-flight budget exhaustion is transient; insufficient balance is fatal)',
     async (status, extra, kind) => {
       const f = async (): Promise<Response> =>
         new Response(JSON.stringify({ error: { code: status, message: 'x', ...extra } }), {
@@ -346,7 +346,7 @@ describe('OpenRouterClient.chat', () => {
     }
   )
 
-  it('session_id vai no corpo quando informado', async () => {
+  it('includes session_id in request body when provided', async () => {
     const f = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
       streamResponse([sse(chunk('x', 'stop'), '[DONE]')])
     )
@@ -354,7 +354,7 @@ describe('OpenRouterClient.chat', () => {
     expect(JSON.parse(f.mock.calls[0][1].body as string)).toMatchObject({ session_id: 'job-1' })
   })
 
-  it('403 com budget (não moderação) => credits', async () => {
+  it('classifies budget-related 403 (non-moderation) as credits', async () => {
     const f = async (): Promise<Response> =>
       new Response(
         JSON.stringify({
@@ -367,7 +367,7 @@ describe('OpenRouterClient.chat', () => {
     })
   })
 
-  it('erro no meio do stream (HTTP 200)', async () => {
+  it('throws stream-error on mid-stream error (HTTP 200)', async () => {
     const f = async (): Promise<Response> =>
       streamResponse([
         sse(chunk('{"1":"a'), {
@@ -382,7 +382,7 @@ describe('OpenRouterClient.chat', () => {
     })
   })
 
-  it('finish_reason content_filter => moderation', async () => {
+  it('classifies finish_reason content_filter as moderation', async () => {
     const f = async (): Promise<Response> =>
       streamResponse([sse(chunk('', 'content_filter'), '[DONE]')])
     await expect(client(f as unknown as typeof fetch).chat(req)).rejects.toMatchObject({
@@ -390,20 +390,20 @@ describe('OpenRouterClient.chat', () => {
     })
   })
 
-  it('finish_reason length é devolvido (quem chama decide dividir)', async () => {
+  it('returns finish_reason length so caller can decide whether to split', async () => {
     const f = async (): Promise<Response> =>
       streamResponse([sse(chunk('{"1":"a', 'length'), '[DONE]')])
     expect((await client(f as unknown as typeof fetch).chat(req)).finishReason).toBe('length')
   })
 
-  it('stream que termina sem [DONE] nem finish_reason => stream-error', async () => {
+  it('throws stream-error when stream ends without [DONE] or finish_reason', async () => {
     const f = async (): Promise<Response> => streamResponse([sse(chunk('{"1":'))])
     await expect(client(f as unknown as typeof fetch).chat(req)).rejects.toMatchObject({
       kind: 'stream-error'
     })
   })
 
-  it('inatividade: aborta e lança timeout', async () => {
+  it('aborts and throws timeout on stream inactivity', async () => {
     const f = async (_u: string, init: RequestInit): Promise<Response> => {
       const body = new ReadableStream<Uint8Array>({
         start(c) {
@@ -418,14 +418,14 @@ describe('OpenRouterClient.chat', () => {
     ).rejects.toMatchObject({ kind: 'timeout', generationId: 'gen-9' })
   })
 
-  it('keep-alives contam como atividade', async () => {
+  it('treats keep-alives as stream activity', async () => {
     const f = async (): Promise<Response> =>
       streamResponse([': k\n\n', ': k\n\n', ': k\n\n', sse(chunk('ok', 'stop'), '[DONE]')], {}, 30)
     const r = await client(f as unknown as typeof fetch, { idleTimeoutMs: 50 }).chat(req)
     expect(r.content).toBe('ok')
   })
 
-  it('abort do chamador => aborted, com generation id', async () => {
+  it('throws aborted with generation id when caller aborts', async () => {
     const ac = new AbortController()
     const f = async (_u: string, init: RequestInit): Promise<Response> => {
       const body = new ReadableStream<Uint8Array>({
@@ -443,7 +443,7 @@ describe('OpenRouterClient.chat', () => {
     })
   })
 
-  it('falha de rede => network', async () => {
+  it('classifies network failure as network', async () => {
     const f = async (): Promise<Response> => {
       throw new TypeError('fetch failed')
     }
@@ -454,7 +454,7 @@ describe('OpenRouterClient.chat', () => {
 })
 
 describe('OpenRouterClient.generationCost', () => {
-  it('lê total_cost e tokens', async () => {
+  it('reads total_cost and token counts', async () => {
     const f = vi.fn(async () =>
       Response.json({
         data: { total_cost: 0.5, tokens_prompt: 3, tokens_completion: 4, cancelled: true }
@@ -469,14 +469,14 @@ describe('OpenRouterClient.generationCost', () => {
       'https://openrouter.ai/api/v1/generation?id=gen-1'
     )
   })
-  it('qualquer falha => null (melhor esforço)', async () => {
+  it('returns null on any failure (best effort)', async () => {
     const f = async (): Promise<Response> => new Response('nope', { status: 404 })
     expect(await client(f as unknown as typeof fetch).generationCost('gen-1')).toBeNull()
   })
 })
 
 describe('OpenRouterClient.keyInfo', () => {
-  it('lê is_free_tier e free_model_daily_requests de GET /key', async () => {
+  it('reads is_free_tier and free_model_daily_requests from GET /key', async () => {
     const f = vi.fn(async () =>
       Response.json({
         data: {
@@ -493,7 +493,7 @@ describe('OpenRouterClient.keyInfo', () => {
     expect((f.mock.calls[0] as unknown as [string])[0]).toBe('https://openrouter.ai/api/v1/key')
   })
 
-  it('sem o objeto de cota => freeDaily null; 401 => auth', async () => {
+  it('returns null freeDaily when quota object is absent and throws auth on 401', async () => {
     const a = async (): Promise<Response> => Response.json({ data: { is_free_tier: true } })
     expect(await client(a as unknown as typeof fetch).keyInfo()).toEqual({
       isFreeTier: true,
@@ -506,19 +506,19 @@ describe('OpenRouterClient.keyInfo', () => {
   })
 })
 
-describe('utilitários', () => {
-  it('parseRetryAfter: segundos, data HTTP, inválido', () => {
+describe('utilities', () => {
+  it('parseRetryAfter handles seconds, HTTP dates, and invalid values', () => {
     expect(parseRetryAfter('3', 0)).toBe(3000)
     expect(parseRetryAfter(new Date(10_000).toUTCString(), 4_000)).toBe(6000)
     expect(parseRetryAfter('abc', 0)).toBeUndefined()
     expect(parseRetryAfter(null, 0)).toBeUndefined()
   })
-  it('parseRateLimitHeaders: ignora ausentes e inválidos', () => {
+  it('parseRateLimitHeaders ignores missing and invalid values', () => {
     const h = new Headers({ 'x-ratelimit-limit': '20', 'x-ratelimit-remaining': 'x' })
     expect(parseRateLimitHeaders(h)).toEqual({ limit: 20 })
     expect(parseRateLimitHeaders(new Headers())).toBeUndefined()
   })
-  it('redact remove a key e padrões sk-or-*', () => {
+  it('redact strips the API key and sk-or-* patterns', () => {
     expect(redact(`x ${KEY} y sk-or-v1-abc123 z`, KEY)).toBe('x [REDACTED] y [REDACTED] z')
   })
 })

@@ -1,16 +1,16 @@
 import { br, tag, text } from '../core/nodes'
 import type { Node } from '../core/types'
 
-/** Bloco com UMA única tag booleana (`{\i1}`, `{\b0}`…): vira par abrir/fechar. */
+/** Single boolean tag block (`{\i1}`, `{\b0}`, etc.), emitted as an open/close pair. */
 const BOOLEAN_BLOCK = /^\{\\([ibus])([01])\}$/
 
 /**
- * Tokeniza o campo `Text` de um evento. Invariante: a concatenação dos `raw` é exatamente `input`,
- * sem TextNode vazio nem dois TextNodes adjacentes.
+ * Tokenizes an event's `Text` field. Invariant: concatenating all `raw` values equals `input`,
+ * with no empty TextNodes and no adjacent TextNodes.
  *
- * - Todo `{...}` é Tag (libass trata blocos sem barra como comentário invisível, diferente do SRT).
- * - `\N` e `\n` são quebras de linha (`raw` guarda a sequência de duas letras); `\h` fica no texto.
- * - `{` sem `}` correspondente é texto.
+ * - Every `{...}` is a Tag (libass treats slash-less blocks as invisible comments, unlike SRT).
+ * - `\N` and `\n` are line breaks (`raw` keeps the two-character escape); `\h` stays in text.
+ * - Unclosed `{` is treated as plain text.
  */
 export function lexInline(input: string): Node[] {
   const nodes: Node[] = []

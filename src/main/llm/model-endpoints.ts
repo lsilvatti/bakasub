@@ -1,16 +1,15 @@
 import { z } from 'zod'
 import type { CatalogSnapshot, ModelInfo, ModelRouting } from './model-catalog'
 
-/** Preços por provedor mudam ao longo do dia (promoções); 1 h basta para a estimativa e o job. */
+/** Provider prices fluctuate intraday; 1h TTL suffices for preflight estimates and jobs. */
 export const ENDPOINTS_TTL_MS = 3_600_000
 
-/** Quantizações que pioram a tradução: fora do roteamento quando o modelo tem alternativa. */
+/** Low-precision quantizations excluded from routing when alternatives exist. */
 const LOW_QUANTIZATIONS = new Set(['fp4', 'int4'])
 
 /**
- * Peso da entrada contra a saída ao escolher o endpoint mais barato. Um pedido de tradução manda
- * System Prompt + `<context>` + alvos e recebe só os alvos (~1,2× + JSON): ~3 tokens de entrada
- * por token de saída.
+ * Input-to-output token ratio used to pick the cheapest endpoint. Translation requests send
+ * System Prompt + `<context>` + targets and receive only targets (~1.2x + JSON): ~3:1.
  */
 export const PROMPT_TO_COMPLETION_RATIO = 3
 
@@ -42,9 +41,9 @@ function parseEndpoint(raw: unknown): Endpoint | null {
 }
 
 /**
- * Como os pedidos do modelo são roteados (`provider.sort: 'price'`) e o preço do provedor mais
- * barato que eles podem alcançar. Sem fp4/int4 quando há outro endpoint; com `structuredOutputs`,
- * o piso vem dos endpoints que suportam o esquema estrito (o 1º modo de saída).
+ * Computes price-sorted routing (`provider.sort: 'price'`) and the cheapest reachable floor
+ * pricing. Excludes fp4/int4 when alternatives exist; when `structuredOutputs` is enabled,
+ * derives the floor from endpoints supporting strict schemas.
  */
 export function routingOf(
   raw: readonly unknown[],
@@ -59,7 +58,6 @@ export function routingOf(
   const reachable = good.length ? good : all
   const strict = model.structuredOutputs ? reachable.filter((e) => e.structuredOutputs) : []
   const pool = strict.length ? strict : reachable
-  // "Mais barato" como o pedido de tradução gasta: entrada e saída na proporção da tradução.
   const cost = (e: Endpoint): number => e.prompt * PROMPT_TO_COMPLETION_RATIO + e.completion
   const floor = pool.reduce<Endpoint | null>(
     (best, e) => (!best || cost(e) < cost(best) ? e : best),
@@ -76,8 +74,8 @@ export interface EndpointSource {
 }
 
 /**
- * Um `GET /endpoints` em voo, dividido por todos que pediram o mesmo modelo. Só é abortado quando
- * todos os que esperam desistem (um lote cancelado não derruba o preflight de outro arquivo).
+ * Shared in-flight `GET /endpoints` request. Aborted only when every waiter cancels so a
+ * cancelled batch does not abort another file's preflight.
  */
 interface Flight {
   readonly promise: Promise<ModelRouting | undefined>
@@ -86,9 +84,8 @@ interface Flight {
 }
 
 /**
- * `routingOf` com cache em memória. Pedidos simultâneos do mesmo modelo (um lote estimando N
- * arquivos) dividem uma única requisição. Falha de rede: sem roteamento (preço de vitrine, como
- * antes).
+ * In-memory cache for `routingOf` with request coalescing for concurrent callers.
+ * Network failures fall back to stale cache or undefined (catalog pricing).
  */
 export class ModelEndpoints {
   private readonly cache = new Map<string, { at: number; routing: ModelRouting }>()
@@ -113,7 +110,7 @@ export class ModelEndpoints {
     return this.join(this.inFlight.get(key) ?? this.start(key, model), signal)
   }
 
-  /** A requisição compartilhada. Nunca rejeita: falha = último valor do cache (ou nada). */
+  /** Starts a shared request. Never rejects; failures fall back to cached routing or undefined. */
   private start(key: string, model: ModelInfo): Flight {
     const controller = new AbortController()
     const run = async (): Promise<ModelRouting | undefined> => {
@@ -136,7 +133,7 @@ export class ModelEndpoints {
     return flight
   }
 
-  /** Espera a requisição compartilhada; o `signal` de quem chama só desiste da espera dele. */
+  /** Joins an in-flight request; aborting `signal` only cancels this waiter unless it is the last. */
   private join(flight: Flight, signal?: AbortSignal): Promise<ModelRouting | undefined> {
     flight.waiters++
     if (!signal) return flight.promise
@@ -144,7 +141,7 @@ export class ModelEndpoints {
       const onAbort = (): void => {
         flight.waiters--
         if (flight.waiters === 0) {
-          // Ninguém mais espera: solta a requisição e deixa o próximo pedido começar outra.
+          // Last waiter left: evict and abort so the next caller starts a fresh request.
           for (const [k, f] of this.inFlight) if (f === flight) this.inFlight.delete(k)
           flight.controller.abort(signal.reason)
         }
@@ -164,7 +161,7 @@ interface ModelLookup {
   get(options?: { signal?: AbortSignal }): Promise<CatalogSnapshot>
 }
 
-/** O catálogo, com `routing` em cada modelo achado por `find` (estimativa e tradução). */
+/** Wraps a catalog so `find` enriches matched models with endpoint `routing`. */
 export function withRouting(catalog: ModelLookup, endpoints: ModelEndpoints): ModelLookup {
   return {
     get: (options) => catalog.get(options),

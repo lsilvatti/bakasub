@@ -5,7 +5,7 @@ import { presets } from '../schema'
 export type PresetRow = typeof presets.$inferSelect
 export type PresetValues = Omit<typeof presets.$inferInsert, 'id' | 'createdAt'>
 
-/** Só presets personalizados (os embutidos não estão no banco). */
+/** Custom presets only (built-in presets are not stored in the database). */
 export class PresetRepository {
   constructor(private readonly db: Database) {}
 
@@ -31,7 +31,7 @@ export class PresetRepository {
     return row
   }
 
-  /** Tudo ou nada (import). */
+  /** Atomic bulk insert (all-or-nothing, used for preset imports). */
   async insertMany(rows: readonly { id: string; values: PresetValues }[]): Promise<PresetRow[]> {
     if (rows.length === 0) return []
     return this.db.transaction(async (tx) => {

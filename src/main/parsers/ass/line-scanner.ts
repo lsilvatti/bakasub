@@ -2,18 +2,18 @@ import type { FormatId } from '../core/types'
 import { DEFAULT_EVENT_FORMAT, parseEventFormat, type EventFormat } from './event-format'
 
 export interface ScannedEvent {
-  /** Offset do primeiro caractere de `Dialogue:`. */
+  /** Offset of the first character of `Dialogue:`. */
   start: number
-  /** Offset logo após o último caractere do conteúdo (antes do EOL). */
+  /** Offset immediately after the last content character (before EOL). */
   end: number
   /** 1-based. */
   line: number
-  /** Colunas vigentes para este evento. */
+  /** Active column layout for this event. */
   format: EventFormat
 }
 
 export interface FormatNote {
-  /** `missing`: nenhum `Format:` antes do primeiro evento; `invalid`: `Format:` inutilizável. */
+  /** `missing`: no `Format:` before the first event; `invalid`: unusable `Format:` line. */
   reason: 'missing' | 'invalid'
   line: number
 }
@@ -30,9 +30,9 @@ const SCRIPT_TYPE = /^\s*ScriptType\s*:\s*(.*?)\s*$/i
 const DIALOGUE = /^Dialogue:/i
 
 /**
- * Percorre o arquivo linha a linha e localiza os `Dialogue:` de `[Events]`. Todo o resto
- * (Script Info, estilos, `Comment:`, fontes, `;`, linhas em branco) é trivia: o consumidor
- * a recupera por `input.slice(prevEnd, event.start)`.
+ * Scans the file line-by-line for `Dialogue:` lines under `[Events]`. Everything else
+ * (`[Script Info]`, styles, `Comment:`, fonts, `;`, blank lines) is trivia, recovered by callers
+ * via `input.slice(prevEnd, event.start)`.
  */
 export function scanEvents(input: string): ScanResult {
   const events: ScannedEvent[] = []

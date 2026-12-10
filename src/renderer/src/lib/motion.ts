@@ -37,7 +37,6 @@ export function withViewTransition(update: () => void, types: string[] = []): vo
   else document.startViewTransition(run)
 }
 
-/** `step-forward` or `step-back`, from the positions of the current and the target step. */
 export function stepDirection(from: number, to: number): 'step-forward' | 'step-back' {
   return to < from ? 'step-back' : 'step-forward'
 }

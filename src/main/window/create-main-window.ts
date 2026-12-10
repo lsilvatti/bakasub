@@ -35,7 +35,7 @@ export function createMainWindow(): BrowserWindow {
     return { action: 'deny' }
   })
 
-  // Bloqueia navegação para fora da origem do app.
+  // Block navigation away from the app origin.
   win.webContents.on('will-navigate', (event, url) => {
     const devUrl = process.env['ELECTRON_RENDERER_URL']
     if (is.dev && devUrl && url.startsWith(devUrl)) return

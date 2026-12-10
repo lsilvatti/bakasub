@@ -4,16 +4,16 @@ import { canonicalTag } from './languages'
 
 const KNOWN = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' })
 
-/** Sufixo de idioma antes da extensão (`ep01.pt-BR.ass` -> `pt-BR`). Só tags curtas e válidas. */
+/** Extracts a language suffix before the extension (`ep01.pt-BR.ass` -> `pt-BR`), matching only short valid tags. */
 export function langFromFilename(path: string): string | undefined {
   const stem = basename(path, extname(path))
-  // Subtag primária em minúsculas (tags de cena como "WEB"/"DUAL" são maiúsculas) e conhecida pelo ICU.
+  // Lowercase primary subtag (scene tags like "WEB"/"DUAL" are uppercase) recognized by ICU.
   const m = /\.([a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)$/.exec(stem)
   if (!m || !KNOWN.of(m[1].split('-')[0])) return undefined
   return canonicalTag(m[1])
 }
 
-/** Nome-base sem extensão e sem um sufixo de idioma já presente. */
+/** Base filename without extension or any trailing language suffix. */
 function stemOf(path: string): string {
   const stem = basename(path, extname(path))
   const lang = langFromFilename(path)
@@ -21,7 +21,7 @@ function stemOf(path: string): string {
 }
 
 export const outputNames = {
-  /** Vídeo com as legendas: o próprio MKV de origem (substituído) ou, de outro contêiner, `<base>.mkv`. */
+  /** Muxed video path: replaces the source MKV in place, or emits `<base>.mkv` for other containers. */
   muxed: (source: string): string =>
     extname(source).toLowerCase() === '.mkv'
       ? source
@@ -30,14 +30,14 @@ export const outputNames = {
     `${stemOf(source)}.${lang}.${ext}`,
   extracted: (source: string, trackId: number, lang: string | undefined, ext: string): string =>
     `${stemOf(source)}.${trackId}.${lang ?? 'und'}.${ext}`,
-  /** Compatível com players: `<base>.<lang>.<ext>` (`index` = `<base>.<lang>.<n>.<ext>`). */
+  /** Player-compatible naming: `<base>.<lang>.<ext>` (with `index`: `<base>.<lang>.<n>.<ext>`). */
   extractedForPlayer: (
     source: string,
     lang: string | undefined,
     ext: string,
     index?: number
   ): string => `${stemOf(source)}.${lang ?? 'und'}${index === undefined ? '' : `.${index}`}.${ext}`,
-  /** Temporário no MESMO diretório (rename atômico), oculto em Unix. */
+  /** Temp file in the same directory for atomic rename; hidden on Unix. */
   partial: (finalPath: string): string =>
     join(
       dirname(finalPath),
@@ -52,9 +52,9 @@ const exists = (p: string): Promise<boolean> =>
   )
 
 /**
- * Nomes das faixas extraídas no modo `player`, na ordem dada. Idioma único na lista:
- * `<base>.<lang>.<ext>`; repetido: `<base>.<lang>.<n>.<ext>` (n = ordem da faixa dentro do idioma,
- * a partir de 1), de modo que duas faixas nunca resultem no mesmo nome.
+ * Computes player-mode filenames for extracted tracks in order. Unique languages use
+ * `<base>.<lang>.<ext>`; duplicate languages get 1-based suffixes `<base>.<lang>.<n>.<ext>`
+ * so two tracks never collide.
  */
 export function playerNames(
   source: string,
@@ -76,7 +76,7 @@ export function playerNames(
   })
 }
 
-/** Destino da saída: o nome exato (substitui o que existir), salvo se for o próprio `protect`. */
+/** Target output path: overwrites any existing file unless it matches `protect`, in which case a unique name is chosen. */
 export async function resolveOutputPath(
   dir: string,
   name: string,
@@ -86,7 +86,7 @@ export async function resolveOutputPath(
   return target === opts.protect ? uniquePath(dir, name) : target
 }
 
-/** `dir/name`, ou `name (2)`, `name (3)`… até um nome livre. */
+/** Returns `dir/name`, or `name (2)`, `name (3)`, … until an unused path is found. */
 export async function uniquePath(dir: string, name: string): Promise<string> {
   const ext = extname(name)
   const stem = basename(name, ext)

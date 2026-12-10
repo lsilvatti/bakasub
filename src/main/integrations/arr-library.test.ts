@@ -189,10 +189,7 @@ describe('SonarrLibraryService', () => {
     const detail = await service.getSeriesDetail({ seriesId: 299 })
     expect(detail.series.id).toBe(299)
 
-    await waitUntil(() => {
-      // Poll synchronously via service internals isn't needed; wait for all 300 via listSeries
-      return updatedBatches.flat().length >= 300
-    }, 10_000)
+    await waitUntil(() => updatedBatches.flat().length >= 300, 10_000)
 
     const done = await service.listSeries()
     expect(done.pendingCount).toBe(0)
@@ -212,7 +209,6 @@ describe('SonarrLibraryService', () => {
       warningsCount: 0
     })
 
-    // Critical assertion: never more than 4 simultaneous open HTTP connections to Sonarr!
     expect(server.getMaxConcurrent()).toBeLessThanOrEqual(4)
     expect(server.getMaxConcurrent()).toBeGreaterThan(1)
   })
@@ -288,7 +284,6 @@ describe('SonarrLibraryService', () => {
     })
     activeServices.push(service)
 
-    // Start background computation at row 1, then immediately prioritize visible rows 38, 39, 40.
     await service.listSeries()
     await service.prioritize([38, 39, 40])
 
@@ -297,7 +292,6 @@ describe('SonarrLibraryService', () => {
         completionOrder.includes(38) && completionOrder.includes(39) && completionOrder.includes(40)
     )
 
-    // Visible items 38, 39, 40 must finish well before the tail of the background queue.
     const pos38 = completionOrder.indexOf(38)
     const pos39 = completionOrder.indexOf(39)
     const pos40 = completionOrder.indexOf(40)
@@ -318,7 +312,6 @@ describe('SonarrLibraryService', () => {
         hasFile: true
       }
     })
-    // Add 2 episodes without files: must NOT count in X or Y or detail.episodes.
     episodes.push(
       {
         id: 201,
@@ -372,11 +365,9 @@ describe('SonarrLibraryService', () => {
           entries.push(`Show.${ep}.mkv`)
         }
         if (idx === 1) {
-          // Forced subtitle in target language must NOT cover!
           entries.push(`Show.${ep}.pt-BR.forced.srt`)
         }
         if (idx === 2) {
-          // Non-forced external subtitle DOES cover!
           entries.push(`Show.${ep}.pt-BR.ass`)
         }
       }
@@ -425,9 +416,9 @@ describe('SonarrLibraryService', () => {
     expect(readdir).toHaveBeenCalledTimes(4)
     expect(detail.episodes).toHaveLength(100)
     expect(detail.coverage).toEqual({
-      covered: 2, // idx 0 (embedded pt-BR) + idx 2 (external pt-BR.ass); idx 1 forced does NOT count!
-      total: 100, // 2 episodes with hasFile=false excluded
-      missingFiles: 1, // idx 3 missing on disk
+      covered: 2,
+      total: 100,
+      missingFiles: 1,
       warningsCount: 0
     })
     expect(detail.episodes[0].covered).toBe(true)
@@ -537,7 +528,6 @@ describe('SonarrLibraryService', () => {
       expect((await service.getSeriesDetail({ seriesId: 12 })).coverage.covered).toBe(0)
       expect(server.getRequestCount()).toBe(countAfterFirst)
 
-      // Job completion event invalidates series 12 immediately.
       events.emit('jobs:progress', {
         id: 'job-1',
         status: 'completed',
@@ -546,17 +536,14 @@ describe('SonarrLibraryService', () => {
       await sleep(15)
       expect((await service.getSeriesDetail({ seriesId: 12 })).coverage.covered).toBe(1)
 
-      // Rescan hook invalidates series 12 again.
       hasSub = false
       await client.rescanSeries(12)
       expect((await service.getSeriesDetail({ seriesId: 12 })).coverage.covered).toBe(0)
 
-      // 6h TTL expiry refreshes from Sonarr.
       hasSub = true
       nowMs += 6 * 60 * 60 * 1000
       expect((await service.getSeriesDetail({ seriesId: 12 })).coverage.covered).toBe(1)
 
-      // Explicit refresh clears everything.
       hasSub = false
       expect(
         (await service.getSeriesDetail({ seriesId: 12, refresh: true })).coverage.covered
@@ -874,7 +861,6 @@ describe('RadarrLibraryService', () => {
     expect(readdirCalls.get('/movies/Spirited')).toBe(1)
     expect(readdirCalls.get('/movies/Akira')).toBe(2)
 
-    // The list cache picked up the refreshed movie and the others kept their coverage.
     const list = await service.listMovies()
     expect(list.items.map((m) => [m.id, m.filePath, m.coverage.state])).toEqual([
       [77, '/movies/Akira/Akira.v2.mkv', 'ready'],
@@ -897,7 +883,6 @@ describe('RadarrLibraryService', () => {
           path: '/movies/Akira/Akira.mkv',
           mediaInfo: {
             subtitles: 'eng/por',
-            // Portuguese is forced-only in subtitleStreams -> must NOT cover pt-BR!
             subtitleStreams: [
               { language: 'eng', forced: false, hearingImpaired: false },
               { language: 'por', forced: true, hearingImpaired: false }
@@ -992,7 +977,7 @@ describe('RadarrLibraryService', () => {
     const akira = await service.getMovieDetail({ movieId: 77 })
     expect(akira.coverage).toEqual({
       state: 'ready',
-      covered: false, // both embedded `por` and external `pt-BR.forced.srt` are forced!
+      covered: false,
       fileMissing: false,
       warnings: [],
       subtitles: [
@@ -1144,7 +1129,6 @@ describe('RadarrLibraryService', () => {
     expect(animeDetail.targetLang).toBe('en')
     expect(animeDetail.coverage.covered).toBe(1)
 
-    // Turning tag overrides off falls back to Sonarr's defaultTargetLang ('es') for series 1.
     sonarrConfig = { ...sonarrConfig, tagTargetLangsEnabled: false }
     const seriesWithoutTags = await sonarrService.listSeries()
     expect(seriesWithoutTags.items.find((s) => s.id === 1)).toMatchObject({
@@ -1152,7 +1136,6 @@ describe('RadarrLibraryService', () => {
       coverage: { state: 'ready', covered: 0, total: 1 }
     })
 
-    // Radarr movies resolve tag overrides, integration default, and global fallback.
     const radarrConfig: IntegrationConfig = {
       enabled: true,
       url: server.url,
