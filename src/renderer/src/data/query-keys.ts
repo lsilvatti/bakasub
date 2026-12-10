@@ -80,6 +80,9 @@ export const qk = {
     radarrMovieDetail: (movieId: number, targetLang?: string) =>
       ['library', 'radarr', 'movie-detail', movieId, targetLang ?? '__default__'] as const
   },
+  logs: {
+    job: (id: string, minLevel: string) => ['logs', 'job', id, minLevel] as const
+  },
   jobs: {
     all: ['jobs'] as const,
     list: () => ['jobs', 'list'] as const,

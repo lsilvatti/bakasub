@@ -25,6 +25,7 @@ import {
 } from '@renderer/data/jobs'
 import { errorMessage } from '@renderer/i18n/error-message'
 import { JobHeader } from './job-header'
+import { JobLogs } from './job-logs'
 import { JobProgress } from './job-progress'
 import { JobResult } from './job-result'
 import { JobSetup } from './job-setup'
@@ -240,6 +241,8 @@ export function JobDetail({
           </div>
         </Disclosure>
       ) : null}
+
+      <JobLogs job={job} />
 
       {retryable ? (
         <MemoryOption value={retryMemory} onChange={setRetryMemory} disabled={busy} />

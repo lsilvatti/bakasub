@@ -621,6 +621,18 @@ export const common = {
     details: 'Details',
     openQueue: 'Open in Queue',
     logs: 'Show logs',
+    taskLogs: {
+      title: 'Task logs',
+      level: 'Level',
+      levels: { warn: 'Warnings and errors', all: 'Everything' },
+      export: "Export this job's logs",
+      emptyWarn: 'No warnings or errors in this job.',
+      emptyAll: 'No log lines for this job.',
+      discarded: 'The full log of this job was removed to save space.',
+      kept: 'Only its warnings and errors were kept.',
+      keptTruncated: 'Only its latest warnings and errors were kept.',
+      none: 'It had no warnings or errors.'
+    },
     reveal: 'Show in folder',
     deleteFromHistory: 'Delete from history',
     revealMissing_one: 'The file is no longer at {{paths}}. It was deleted or moved.',
