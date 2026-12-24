@@ -27,7 +27,7 @@ RUN npm run build:web && npm run build:server \
 # ---------- Stage 2: lean runtime ----------
 # Debian Forky (Testing) ships mkvtoolnix >= 103.0 and ffmpeg >= 9.0.2 required by SystemSidecarManager.
 # Testing has no Debian security team support: the weekly rebuild is what picks up its fixes.
-FROM debian:forky-slim@sha256:d337dc50fa1d5493005d8356c64244e64ec221f72204033e93a62845f2358b05 AS runtime
+FROM debian:forky-slim@sha256:bb5ddb306e3f22778718ecf5a431d5238d01301ff307429a3f0ca9f3fbd0015c AS runtime
 
 ARG BAKASUB_UID=1000
 ARG BAKASUB_GID=1000
